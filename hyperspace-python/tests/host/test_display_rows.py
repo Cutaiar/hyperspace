@@ -127,7 +127,7 @@ def rows(tmp_path, monkeypatch):
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+        r.panel.go_page(PAGE_KEYS.index("output"))
         d.run(d.wait(3))
         r.d = d
         yield r
@@ -251,7 +251,7 @@ def test_every_output_slot_exists_from_launch(monkeypatch):
     assert set(g.size) == {slots[2].win, ctrl}
     reg = Registry()
     ids = register_switches(reg, slots)
-    assert {f"output.{n}.{k}" for n in (1, 2, 3, 4) for k in ("picture", "hands", "flip_x", "flip_y", "dim", "cut_through")} == set(ids)
+    assert {f"output.{n}.{k}" for n in (1, 2, 3, 4) for k in ("picture", "flip_x", "flip_y", "dim", "cut_through")} == set(ids)
 
 
 def test_the_switches_are_registered_from_the_configs_launch_values(monkeypatch, tmp_path):
@@ -327,7 +327,7 @@ def test_names_survive_plug_order_and_twins_come_and_go_as_one_memory(macs, tmp_
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+        r.panel.go_page(PAGE_KEYS.index("output"))
         d.run(d.wait(3))
         assert run.opened == {"TV": "output.1", "Built-in": CONTROL}
         scr.append(TV_RIGHT)                # the second plugged in: "TV" is "TV #1" now

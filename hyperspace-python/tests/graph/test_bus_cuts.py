@@ -9,8 +9,8 @@ def test_a_show_with_every_cable_standing_writes_no_meta():
     """The environment as it ships writes nothing (a factory show's file is as it
     was); a hand-edited `rig` that is not wires is left out, never an error."""
     assert G.BusCuts().to_json() == {}
-    bus_cuts = G.BusCuts().cutting(G.bus_wire(2, "image")).cutting(G.bus_wire(1, "guide"))
-    assert bus_cuts.to_json() == {"cut": [{"from": "output.all.guide", "to": "output.1.guide"},
+    bus_cuts = G.BusCuts().cutting(G.bus_wire(2, "image")).cutting(G.bus_wire(1, "image"))
+    assert bus_cuts.to_json() == {"cut": [{"from": "output.all.image", "to": "output.1.image"},
                                      {"from": "output.all.image", "to": "output.2.image"}]}
     assert G.BusCuts.read(bus_cuts.to_json()) == bus_cuts
     assert G.BusCuts.read({"cut": [{"from": "x"}, 3, {"from": "a", "to": "b"},
@@ -22,18 +22,15 @@ def test_a_window_port_is_its_own_wire_else_the_bus_cable_else_nothing():
     """`window_ports`, the one rule: a loadable patch's wire into the port takes it
     (the bus cable is then not read); with none, All outputs' wire into the
     same port while the bus cable stands; cut, nothing — no other fallback."""
-    wires = [G.Wire("composite.1", "output.all.image"), G.Wire("hands.1.layer", "output.all.hands"),
-             G.Wire("scene", "output.1.image")]
-    # (and the depth the hands are laid against, the fourth port)
-    assert G.window_ports(wires, 1) == {"image": wires[2], "hands": wires[1], "guide": None,
-                                        "depth": None}
-    assert G.window_ports(wires, 2) == {"image": wires[0], "hands": wires[1], "guide": None,
-                                        "depth": None}
+    wires = [G.Wire("composite.1", "output.all.image"), G.Wire("scene", "output.1.image")]
+    # (a window has the one port, its picture)
+    assert G.window_ports(wires, 1) == {"image": wires[1]}
+    assert G.window_ports(wires, 2) == {"image": wires[0]}
     cut = G.BusCuts().cutting(G.bus_wire(2, "image")).cutting(G.bus_wire(1, "image"))
     assert G.window_ports(wires, 2, cut)["image"] is None
-    assert G.window_ports(wires, 1, cut)["image"] == wires[2]   # its own wire stands
-    assert G.is_bus(G.bus_wire(3, "guide"))
-    assert not G.is_bus(G.Wire("output.all.image", "output.1.hands"))
+    assert G.window_ports(wires, 1, cut)["image"] == wires[1]   # its own wire stands
+    assert G.is_bus(G.bus_wire(3, "image"))
+    assert not any(G.is_bus(G.bus_wire(3, p)) for p in ("hands", "guide", "depth"))
     assert not G.is_bus(G.Wire("composite.1", "output.1.image"))
 
 

@@ -88,9 +88,8 @@ dream.py, too, is imported only when its gate is open.
                             # mode, never a mode switch (the config
                             # says; output.monitor / output.fullscreen on the
                             # OUTPUT page are output 1's only)
-    picture = true          # optional launch values of this window's mutes:
-    hands = true            #   the picture, the hands ("hands through the
-                            #   effects" is the loadable patch's wiring, no key here), and
+    picture = true          # optional launch values: this window's picture mute
+                            #   (off, it shows its ground), and
     dim = 1.0               #   its own dim, times the master's; under 0.1 is 0.1,
                             #   with a note — the config cannot launch an output black
     flip_x = false          #   mirror this output left-right / top-bottom, its last
@@ -128,7 +127,7 @@ and the file is left as it is (`older_form`).
     role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
     kind = "midi"           # "midi", "gamepad", "hands", "bridge", "midi-out",
                             # "osc", "cloud", "kinect", "ndi", "syphon",
-                            # "camera", "audio-in", "analyzer";
+                            # "camera", "audio-in", "analyzer", "control";
                             # an unknown kind is an
                             # error line on the SYSTEM page, never a dead launch
     enabled = true          # false lists it as `off`: nothing opened, nothing imported
@@ -300,6 +299,14 @@ and the file is left as it is (`older_form`).
                             # pinch exactly as they have always been
                             # (docs/DEBT.md: private-multitouch)
 
+    [record]                # OUTPUT's Record and record.on: output 1 to a video
+                            # file (media/record.py)
+    folder = "~/Movies/Hyperspace"   # where the files go; `~` is expanded, a
+                            # relative path is relative to the home. The preset
+                            # (Reel 9:16 or HD 16:9, both 60 fps) and the sound are
+                            # chosen on the OUTPUT page, and kept per Mac in
+                            # <home>/record.here.json
+
     [library]               # where the loadable patches live
     path = ""               # the one place patches live: a folder, typically the
                             # cloud-synced one (Google Drive) shared with whoever you
@@ -359,6 +366,8 @@ DEFAULTS: dict = {
     # GRAPH canvas pans and zooms from one gesture — off, and the public
     # scroll and pinch stand
     "trackpad": {"multitouch": False},
+    # media/record.py: where a recording of output 1 is saved
+    "record": {"folder": "~/Movies/Hyperspace"},
     # library.py: [library] path, the library root; "" = no library (never the home).
     # load() resolves it to an absolute path
     "library": {"path": ""},
@@ -368,7 +377,7 @@ DEFAULTS: dict = {
 # one [[output.screens]] entry's keys and their defaults; the
 # switches are outputs.Switches' launch values
 SCREEN: dict = {"name": "", "monitor": -1, "fullscreen": False,
-                "picture": True, "hands": True, "dim": 1.0,
+                "picture": True, "dim": 1.0,
                 "flip_x": False, "flip_y": False,
                 "syphon": "", "ndi": "", "window": True}
 # the keys that publish an output: a Syphon server's and an
@@ -379,14 +388,14 @@ ONE_WINDOW = ("whether output 1 has a window is the display rows' to say, on the
 DIM_FLOOR = 0.1          # the config cannot launch an output black
 # an entry's `through` is the loadable patch's wiring — read, ignored, said once
 THROUGH_IS_WIRING = ("config: [[output.screens]] output {n}: through is wiring now — "
-                     "OUTPUT's 'hands through the effects' writes it into the patch")
+                     "GRAPH's starters ▸ hands over, on the cable before the effects")
 
 # the kinds whose first entry is folded into a section of the config
-# (`take_devices`), so what reads ``cfg["midi"]`` / ``cfg["hands"]`` reads
-# what that entry says: (section, kind). The section's defaults are the
-# kind's own keys beyond role / kind / enabled (`_kind_defaults`)
-DEVICE_TABLES = (("gamepad", "gamepad"), ("midi", "midi"), ("hands", "hands"),
-                 ("bridge", "bridge"))
+# (`take_devices`), so what reads ``cfg["midi"]`` reads what that entry
+# says: (section, kind). The section's defaults are the kind's own keys
+# beyond role / kind / enabled (`_kind_defaults`). A hands entry is read
+# where it is used (`hands_entry`), never folded
+DEVICE_TABLES = (("gamepad", "gamepad"), ("midi", "midi"), ("bridge", "bridge"))
 DEVICE_KEYS = ("role", "kind", "enabled")
 # the device list with no `[[devices]]`: the devices that are there with no config,
 # and one analyzer on the source AUDIO picks (`audio.AUDIO_SOURCE`)
@@ -401,13 +410,14 @@ DEFAULT_DEVICES: tuple[dict, ...] = (
 # sections an older config.toml held that the current one does not: the
 # window's section before it was [output], and the device tables before
 # the device list. A file holding one is refused whole (`older_form`)
-OLDER_SECTIONS = ("overlay", *(section for section, _ in DEVICE_TABLES))
+OLDER_SECTIONS = ("overlay", *(section for section, _ in DEVICE_TABLES), "hands")
 # keys an older config.toml held: the library's git switch, before the
 # library was a shared folder
 OLDER_KEYS = (("library", "git"),)
 # an `[[output.screens]]` entry's keys an older config.toml held: the
-# picture mute's launch value before it was `picture`
-OLDER_SCREEN_KEYS = ("scene",)
+# picture mute's launch value before it was `picture`, and a window's hands
+# mute (the hands are a patch's own nodes)
+OLDER_SCREEN_KEYS = ("scene", "hands")
 MIGRATE_WORDS = ("config: {path} is an older form ({what}): not read, the defaults stand "
                  "and the file is left as it is — run tools/migrate_library.py --apply "
                  "to lift it")
@@ -463,7 +473,7 @@ def _screen(n: int, e: dict, cfg: dict) -> dict:
         if bad:
             _note(cfg, f"{where} monitor = {e['monitor']!r} is not a screen index — "
                        "using the last position")
-    for key in ("fullscreen", "picture", "hands", "flip_x", "flip_y"):
+    for key in ("fullscreen", "picture", "flip_x", "flip_y"):
         if key in e:
             if isinstance(e[key], bool):
                 out[key] = e[key]
@@ -607,16 +617,23 @@ def _kind_defaults(kind: str) -> dict:
         return copy.deepcopy(AUDIO_IN)
     if kind == "analyzer":
         return copy.deepcopy(ANALYZER)
+    if kind == "hands":
+        from .hands.core import DEFAULTS as HANDS  # the hands entry's one table of defaults
+        return {key: copy.deepcopy(v) for key, v in HANDS.items() if key != "enabled"}
     for section, k in DEVICE_TABLES:
-        if k != kind:
-            continue
-        if section == "hands":
-            from .hands.core import DEFAULTS as HANDS
-            base = HANDS
-        else:
-            base = DEFAULTS[section]
-        return {key: copy.deepcopy(v) for key, v in base.items() if key != "enabled"}
+        if k == kind:
+            return {key: copy.deepcopy(v) for key, v in DEFAULTS[section].items()
+                    if key != "enabled"}
     return {}
+
+
+def hands_entry(cfg: dict) -> dict | None:
+    """The first hands device's entry of the device list (`devices`), its
+    keys beyond role and kind with their defaults and its paths resolved —
+    what the hands setup reads (`HandSettings.from_config`); None with no
+    hands device listed."""
+    return next(({k: v for k, v in e.items() if k not in ("role", "kind")}
+                 for e in devices(cfg) if e.get("kind") == "hands"), None)
 
 
 def _device(n: int, e: dict, cfg: dict, roles: set[str], problems: list[str],
@@ -734,7 +751,7 @@ def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:
     `[[devices]]` entries, else `DEFAULT_DEVICES`. The first entry of each
     kind in `DEVICE_TABLES` is folded into its section (`take_devices`); a
     relative `calibration` or `tape` is resolved against the file's
-    folder in both."""
+    folder (`_resolve`)."""
     raw = data.get("devices")
     listed = raw is not None
     # what `devicelist` takes from this file: the seed of `<library>/devices.json`, what
@@ -887,10 +904,7 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
     `path` (a relative path in it is relative to that file's folder); None
     is no file. An older form (`older_form`) is refused whole: the defaults
     stand and ``cfg["error"]`` says why."""
-    from .hands.core import DEFAULTS as HANDS  # the hands entry's one table of defaults
-
     cfg = copy.deepcopy(DEFAULTS)                 # a file may append to a list
-    cfg["hands"] = copy.deepcopy(HANDS)
     if error:
         cfg["error"] = error
     data: dict = {}
@@ -973,6 +987,12 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
     if not isinstance(v, bool):
         cfg["trackpad"]["multitouch"] = False
         _note(cfg, f"config: [trackpad] multitouch = {v!r} is not true or false — false")
+    # [record] folder is a path: anything else is the default, said
+    v = cfg["record"].get("folder", DEFAULTS["record"]["folder"])
+    if not isinstance(v, str) or not v.strip():
+        cfg["record"]["folder"] = DEFAULTS["record"]["folder"]
+        _note(cfg, f"config: [record] folder = {v!r} is not a path — "
+                   f"{DEFAULTS['record']['folder']}")
     # [output] syphon / ndi / window (the one-output form):
     # output 1's publishing, checked as an entry's would be. With a list
     # the entries say (`_screens` noted these were ignored)
@@ -1004,8 +1024,4 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
         cfg["library"]["path"] = str(q.resolve())
     else:
         cfg["library"]["path"] = ""
-    for key in ("calibration", "tape"):
-        c = cfg["hands"].get(key)
-        if c and not Path(c).is_absolute():
-            cfg["hands"][key] = str(path.parent / c)
     return cfg

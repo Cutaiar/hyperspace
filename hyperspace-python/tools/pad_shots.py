@@ -104,7 +104,7 @@ def main() -> None:
     shot.OUT = OUT
     h = Hidden("pad shots")
     panel = h.panel
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     panel.pad_diagram = True
     table = h.r.router.table
     for b in ROWS:
@@ -114,7 +114,7 @@ def main() -> None:
     views = ui_pad_views.VIEWS
     panel.pad = gamepad.Pad()                 # no pad connected: the Xbox face
     for k, view in enumerate(views):
-        panel.reg["ui.pad_view"].set(k)
+        panel.pad_view = k
         h.draw(6)
         name = "pad-xbox.png" if view == "map" else f"pad-xbox-{view}.png"
         print(f"wrote {crop(h.save(name))}")
@@ -126,7 +126,7 @@ def main() -> None:
         sent = sony.Effects(light=(255, 0, 128), players=sony.player_bits(1), rumble_low=0.6,
                             right=sony.Trigger("resist", 0.15, 0.75))
         for k, view in enumerate(views):
-            panel.reg["ui.pad_view"].set(k)
+            panel.pad_view = k
             for _ in range(45):               # long enough for the tilt to settle
                 pad.poll(1 / 60)
                 pad.effects = sent
@@ -140,7 +140,7 @@ def main() -> None:
         panel.pad = pad
         sent = sony.Effects(players=sony.player_bits(1), rumble_high=0.4)
         for k, view in enumerate(views):
-            panel.reg["ui.pad_view"].set(k)
+            panel.pad_view = k
             for _ in range(45):
                 pad.poll(1 / 60)
                 pad.effects = sent

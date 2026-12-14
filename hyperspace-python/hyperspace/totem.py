@@ -180,8 +180,8 @@ def register(reg, state: TotemState) -> None:
                persist=False, modulatable=False,
                tip="The Joy-Con as a 4D totem (an experiment): its gyro turns "
                    "three of the six rotation planes, and a DualSense's tilt moves the shape (a Joy-Con's "
-                   "moves nothing). X / Y / B "
-                   "throw the x / y / z turn into the W planes; A (a Joy-Con's − or +) resets.")
+                   "moves nothing). The west / north / east buttons "
+                   "throw the x / y / z turn into the W planes; the south button (a Joy-Con's − or +) resets.")
     for i, axis in enumerate(AXES):
         def set_w(v, i=i, axis=axis) -> None:
             v = bool(v)
@@ -213,7 +213,7 @@ def register(reg, state: TotemState) -> None:
         reset(state, reg)
     reg.trigger(f"{GROUP}.reset", "Totem reset", fire_reset, group=GROUP, modulatable=False,
                 tip="The view's own reset (every phase, the turn, the zoom and the pan) "
-                    "and the pad's pose now the reference. The pad's A (a Joy-Con's − or +).")
+                    "and the pad's pose now the reference. The pad's south button (a Joy-Con's − or +).")
 
 
 def reset(state: TotemState, reg) -> None:

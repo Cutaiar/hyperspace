@@ -305,7 +305,9 @@ def test_one_output_draws_what_renderer_draw_would():
     ((ho, size),) = shown
     assert ho.frame == root.frame.tex and ho.frame_size == size == (800, 500)
     assert ho.rect == (0, 0, 800, 500) and ho.bg_alpha == 0.4
-    assert ho.hands is None and ho.mix is None and ho.factor == 1.0 and ho.flip == (False, False)
+    assert ho.mix is None and ho.factor == 1.0 and ho.flip == (False, False)
+    # the frame is the whole picture: a presenter is handed no hands to lay on it
+    assert not {"hands", "guide", "alpha", "guide_alpha", "blend"} & set(vars(ho))
     # the frame's MSAA: an offscreen target says 0 samples, so the view must say 4
     assert v.samples == app.FRAME_SAMPLES == 4
 

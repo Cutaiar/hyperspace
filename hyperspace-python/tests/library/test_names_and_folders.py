@@ -7,7 +7,7 @@ import pytest
 from support.patches import ACID_WASH, example
 from support.ui_shell import build_rig
 
-from hyperspace import ui_loadable
+from hyperspace import ui_client, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES, Library, LibraryError
 
 from ._2 import make_shared
@@ -49,6 +49,7 @@ def test_a_slash_in_a_name_is_never_a_folder(tmp_path):
         lib = r.panel.library
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
         assert ui_loadable._name_in_folder(r.panel, "AC/DC")
+        ui_client.frame(r.panel)                    # the save lands in the next frame
         assert lib.current(LOADABLE) == f"{FOLDER}/AC - DC"
         assert lib.path_of(LOADABLE, f"{FOLDER}/AC - DC").parent == lib.home / "loadable" / FOLDER
 

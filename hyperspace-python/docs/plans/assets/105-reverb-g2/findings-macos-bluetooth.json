@@ -1,0 +1,42 @@
+{
+  "mac": {
+    "macos": "26.6 (25G72)",
+    "bluetooth_chip": "BCM_4388, LMP 12 (Bluetooth 5.3), PCIe, Apple's own stack (bluetoothd)"
+  },
+  "controllers": {
+    "left": {"name": "Motion controller - Left", "address": "B4:A9:FC:ED:3E:AB"},
+    "right": {"name": "Motion controller - Right", "address": "B4:A9:FC:ED:11:F2"},
+    "transport": "Bluetooth Classic (BR/EDR), class of device 0x2508 gamepad, SDP lists HID",
+    "radio": "LMP version 8 (Bluetooth 4.2), manufacturer 0x0131 (Cypress), subversion 0x220B",
+    "remote_features": "BF FE CF FE DB FF 7B 87; extended page 1: 0F (supports Secure Simple Pairing)"
+  },
+  "hidapi_list": "never listed: neither controller ever became a HID device on this Mac",
+  "connect": {
+    "paired": false,
+    "attempts": 9,
+    "what_happens": [
+      "In pairing mode the controller answers inquiry: macOS shows it, at first as 'Gamepad' until the name request returns 'Motion controller - Left/Right'.",
+      "A page sent within about 2 s of the controller answering an inquiry opens the link (ACL up, Bluetooth 4.2, SSP supported). Every page sent later, or after a failed connect, gets Page Timeout until the controller is switched off and on.",
+      "macOS then runs service discovery before any pairing, at security level 0 with no link key: the controller answers the service search (2 records) and the first part of the HID record (continuation pending), then answers nothing.",
+      "The link closes exactly 5.0 s after it opened (SDP status 708, ACL reason 328); macOS retries, gets Page Timeout, and gives up. No IO-capability exchange, user confirmation or link key is ever logged.",
+      "Afterwards the controller flashes on until its pairing window ends, buzzes three times and returns to a steady ring."
+    ],
+    "tried": {
+      "settings_connect": "link up, SDP stall, dropped at 5 s (left twice, right twice)",
+      "blueutil_pair_loop": "Page Timeout every time; the loop's paging also kept Settings' scan from seeing the controller",
+      "blueutil_inquiry": "returns no devices at all on this macOS",
+      "iobluetooth_openConnection_authenticationRequired_then_IOBluetoothDevicePair": "fired 2 s after a scan saw the right controller: link up, but bluetoothd still ran SDP first at security level 0; same stall, same 5 s drop, pairing ended with Page Timeout",
+      "iobluetooth_pair_on_the_settings_link": "never fired: IOBluetoothDevice.isConnected stayed false in the probe process while Settings held the link"
+    },
+    "evidence": "bluetoothd-connect.log"
+  },
+  "reports": "not measured: no link lasted past service discovery",
+  "calibration": "not read: no link, so no firmware blocks and no LED count",
+  "led": {
+    "on_not_paired": "steady, to the eye",
+    "pairing_mode": "flashing half on, half off, to the eye",
+    "phone_front_camera": "not checked",
+    "with_sensors_on": "not reached"
+  },
+  "row": "Not listed, or won't pair"
+}

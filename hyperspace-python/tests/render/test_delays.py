@@ -12,7 +12,7 @@ import frame_runs
 import numpy as np
 import pytest
 from support.faces_view import faces_view
-from support.ghost import hand_mask, tracker
+from support.ghost import tracker
 from support.graph_faces import _faces, _fbo, _px
 from support.outputs import (
     ECHOES,
@@ -25,13 +25,15 @@ from support.outputs import (
     with_echoes,
     wviews,
 )
-from wiredframe import Thru
+from wiredframe import Shows, Thru
 
 from hyperspace import graph as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
+from hyperspace.ghost import OneTracker
 from hyperspace.outputs import OutputDraw, Switches
 from hyperspace.view import SHAPE, ShapeState, shape_of
+from render._17 import hand_mask
 
 moderngl = pytest.importorskip("moderngl")
 
@@ -138,8 +140,8 @@ def test_a_delay_is_turned_once_a_frame_whatever_the_switches(ctx):
     echoes' delay, its stack gains one entry a frame."""
     S = O.Switches
     frames = 3
-    for combo in ((S(),), (S(), S(hands=False), S(picture=False)),
-                  (S(picture=False), S(picture=False, hands=False)), (S(), S()),
+    for combo in ((S(),), (S(), Shows(hands=False), S(picture=False)),
+                  (S(picture=False), Shows(picture=False, hands=False)), (S(), S()),
                   (S(), Thru(), Thru(picture=False)),
                   (Thru(picture=False),)):
         for effects in ((), ("warp.1",)):
@@ -232,8 +234,8 @@ def _dim_renderer(ctx, *, hands=True):
     r = Renderer(ctx, fx=fx)
     r.wiring = frame_runs.of_fx(fx)
     r.bg_alpha = 1.0
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
-    r.hands_source = _hands() if hands else None
+    r.ghost_of("hands.1").state.on = hands
+    r.hands_devices = OneTracker(_hands() if hands else None)
     main, faces = frame_runs.on(fx)
     return r, frame_runs.section(*main, faces=faces)
 

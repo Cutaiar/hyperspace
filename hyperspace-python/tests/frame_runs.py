@@ -2,10 +2,10 @@
 
 A render or graph test that wants effects drawn says which, and gets the
 frame a loadable patch saves for them: the shape into the scene, the scene
-through the effects in turn into All outputs' picture, the hands laid over
-with their guide, the faces pattern onto the shape's faces (or through the
+through the effects in turn, the hands in a scene of their own laid over
+by one composite and their guide by a second into All outputs' picture, the faces pattern onto the shape's faces (or through the
 effects aimed at the faces first). A test may ask for the hands drawn in the
-scene, their layer laid another way, or the scene's trail; `over` wires a
+scene, their scene laid by another blend, or the scene's trail; `over` wires a
 test's own pairs over a frame. Nothing here reads an old document.
 
     r.wiring = frame_runs.run("acid.1", "wobble.1")
@@ -14,6 +14,7 @@ test's own pairs over a frame. Nothing here reads an old document.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from hyperspace import graph as G
@@ -46,6 +47,14 @@ TRAIL_WIRES = (("scene", "fade.1.slot.1.image"), ("fade.1.slot.1", "resize.1.ima
                ("scene.cover", "cut.2.mask"))
 
 
+# the composites `section` lays the hands and their guide over the picture
+# by, and the scene of their own the hands are drawn in: high numbers, so a
+# test's own composites and scenes keep the low ones
+HANDS, GUIDE = 8, 9
+HANDS_OVER, GUIDE_OVER = f"composite.{HANDS}", f"composite.{GUIDE}"
+HANDS_SCENE = f"scene.{HANDS}"
+
+
 def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ...] = (),
             more_hands: tuple[int, ...] = (), laid: str = "over", trail: int = 0,
             media: str = "", backdrop: str = "") -> dict:
@@ -54,11 +63,13 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
     `faces` in turn between the faces pattern and the shape's faces.
 
     `scene_hands`: the hands nodes drawn inside the scene (into
-    `scene.geometry`, ahead of the shape), the first one's guide All
-    outputs' guide; with none, hands 1's layer is laid over All outputs'
-    picture and is its guide. `more_hands`: further hands nodes, an entry
-    each and no wire. `laid`: how hands 1's layer is laid on (`depth`
-    reads the scene's depth at All outputs). `trail`: the scene's trail
+    `scene.geometry`, ahead of the shape), the first one's guide laid over
+    the picture by `composite.<GUIDE>`; with none, hands 1 in a scene of
+    their own (`HANDS_SCENE`) laid over the picture by `composite.<HANDS>`
+    and their guide over that by `composite.<GUIDE>`, which feeds All
+    outputs. `more_hands`: further hands nodes, an entry each and no wire.
+    `laid`: the blend `composite.<HANDS>` lays that scene by (`depth` reads
+    the main scene's depth). `trail`: the scene's trail
     added onto it at the run's head by `composite.<trail>` (`TRAIL_NODES`,
     `TRAIL_WIRES`; 0, none).
     `media`: the channel (a letter) the faces pattern shows. `backdrop`: a
@@ -79,21 +90,26 @@ def section(*names: str, faces: tuple[str, ...] = (), scene_hands: tuple[int, ..
         pairs += [("scene", f"{head}.under"), ("cut.2", f"{head}.over")]
     if backdrop:
         pairs.append(("scene", "composite.1.over"))
-    pairs += _chain(head, names, "output.all.image")
-    if scene_hands:
-        pairs.append((f"hands.{scene_hands[0]}.guide", "output.all.guide"))
-    else:
-        pairs += [("hands.1.layer", "output.all.hands"), ("hands.1.layer", "output.all.guide")]
+    a, b = f"composite.{HANDS}", f"composite.{GUIDE}"
+    k = scene_hands[0] if scene_hands else 1
+    pairs += _chain(head, names, f"{b if scene_hands else a}.under")
+    if not scene_hands:
+        pairs += [(HANDS_SCENE, f"{a}.over"), (a, f"{b}.under")]
+    pairs += [(f"hands.{k}.guide", f"{b}.over"), (b, "output.all.image")]
     if not faces:
         pairs.append(("pattern.1", "shape.1.faces"))
-    if scene_hands:
-        pairs.append((f"hands.{scene_hands[0]}", f"hands.{scene_hands[0]}.guide.hands"))
-    else:
-        pairs.append(("hands.1", "hands.1.layer.hands"))
+    if not scene_hands:
+        pairs.append(("hands.1", f"{HANDS_SCENE}.geometry"))
+    pairs.append((f"hands.{k}", f"hands.{k}.guide.hands"))
     if laid == "depth" and not scene_hands:
-        pairs.append(("scene.depth", "output.all.depth"))
-    nodes: list[dict] = [{"kind": "hands", **({"laid": laid} if laid != "over" else {})}]
+        pairs.append(("scene.depth", f"{a}.depth"))
+    nodes: list[dict] = [{"kind": "hands"}]
     nodes += [{"kind": "hands", "instance": n} for n in more_hands]
+    if not scene_hands:
+        nodes.append({"kind": "scene", "instance": HANDS})
+        nodes.append({"kind": "composite", "instance": HANDS,
+                      **({"blend": laid} if laid != "over" else {})})
+    nodes.append({"kind": "composite", "instance": GUIDE})
     if trail:
         nodes.append({"kind": "composite", **({"instance": trail} if trail != 1 else {}),
                       "blend": "add"})
@@ -148,12 +164,12 @@ def cameras(sec: dict) -> dict:
 
 
 def as_saved(sec: dict) -> dict:
-    """Wired section `sec` as a save writes it: hands 1's entry with how
-    its layer is laid (`over`, if `sec` declares no hands node), and each
-    scene seen through its own camera (`cameras`)."""
+    """Wired section `sec` as a save writes it: hands 1's entry (if `sec`
+    declares no hands node), and each scene seen through its own camera
+    (`cameras`)."""
     nodes = list(sec.get("nodes") or [])
     if not any(e.get("kind") == "hands" for e in nodes):
-        nodes.insert(0, {"kind": "hands", "laid": "over"})
+        nodes.insert(0, {"kind": "hands"})
     return cameras({**sec, "nodes": nodes})
 
 
@@ -182,8 +198,26 @@ def instanced(sec: dict, geometry: str = "shape.1", node: str = "instances.1") -
 
 
 def run(*names: str, **kw: Any) -> G.Wiring:
-    """`section`'s frame as the renderer takes it."""
-    return G.read_graph(section(*names, **kw)).wiring()
+    """`section`'s frame as the renderer takes it, its hands-over
+    composites a hands overlay group's (`Wiring.overlays`)."""
+    return wiring_of(G.read_graph(section(*names, **kw)))
+
+
+def wiring_of(spec: G.GraphSpec) -> G.Wiring:
+    """`spec`'s wiring, the hands-over composites `section` adds held by a
+    hands overlay group (`Wiring.overlays`), as a loaded patch's are."""
+    held = {c.name for c in spec.composites()}
+    return replace(spec.wiring(), overlays=frozenset({HANDS_OVER, GUIDE_OVER} & held))
+
+
+def groups() -> list[dict]:
+    """A loadable patch's `groups` holding `section`'s hands overlay — hands
+    1, its scene, its guide and the two composites laying them — as one
+    folded **hands overlay** group (`G.HANDS_GROUP`), so the loaded patch
+    sees through those composites."""
+    members = ["hands.1", HANDS_SCENE, HANDS_OVER, "hands.1.guide", GUIDE_OVER]
+    return [{"id": "group.1", "name": G.HANDS_GROUP, "open": False,
+             "nodes": [f"render:{m}" for m in members]}]
 
 
 def _spec(fx: Any, name: str) -> tuple[float, float]:
@@ -216,7 +250,7 @@ def on(fx: Any, aimed: Any = ()) -> tuple[tuple[str, ...], tuple[str, ...]]:
 def of_fx(fx: Any, aimed: Any = (), **kw: Any) -> G.Wiring:
     """The frame for the effects `fx` has on (`on`), with `section`'s
     other words `kw`."""
-    return G.read_graph(section_of_fx(fx, aimed, **kw)).wiring()
+    return wiring_of(G.read_graph(section_of_fx(fx, aimed, **kw)))
 
 
 def section_of_fx(fx: Any, aimed: Any = (), **kw: Any) -> dict:

@@ -16,6 +16,7 @@ from support.outputs import VIEW, H, W, fbo, px, scene_view
 from wiredframe import Thru
 
 from hyperspace.control import Control
+from hyperspace.ghost import OneTracker
 from hyperspace.params import build_registry
 from hyperspace.view import SHAPE, ShapeState, shape_of
 
@@ -61,8 +62,8 @@ def dim_renderer(ctx, *, effect=True, hands=True, bg_alpha=1.0):
     r = Renderer(ctx, fx=fx)
     r.wiring = frame_runs.of_fx(fx)  # its run, as a load lands it
     r.bg_alpha = bg_alpha
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha = hands, 1.0
-    r.hands_source = tracker() if hands else None
+    r.ghost_of("hands.1").state.on = hands
+    r.hands_devices = OneTracker(tracker() if hands else None)
     return r
 
 

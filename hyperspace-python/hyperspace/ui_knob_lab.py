@@ -4,7 +4,8 @@ them in the app beside the faders they could stand in for.
 Shown while `ui.knob_lab` is on (the SYSTEM section's switch). Its
 values are its own: no param, no route, nothing saved; they start over
 each launch and when the lab's state is reset. Nothing here draws or
-changes a param's control.
+changes a param's control. The switch is turned off through the panel's
+client (`ui_client`), as a command.
 
   `window`   the lab, its own movable window, drawn each frame (Panel._draw)
   `Lab`      what the knobs are set to, kept on the panel as ``_knob_lab``
@@ -17,7 +18,8 @@ from dataclasses import dataclass, field
 
 from imgui_bundle import imgui
 
-from . import ui, ui_knobs
+from . import ui, ui_client, ui_knobs
+from .surface import Command
 from .ui_knobs import Detent, Pickup
 
 MODES = ["off", "sine", "tri", "saw", "square", "noise"]
@@ -28,6 +30,8 @@ ROWS = ("Low", "Mid", "High")
 COLS = ("Gain", "Attack", "Release")
 BANDS = 6
 BAND_KNOBS = ("f", "q", "trim", "exp", "trn", "pre", "post", "atk", "dec", "thr")
+SWITCH = "ui.knob_lab"          # the switch that shows the lab
+LABEL = "Knob lab"              # …and its label
 
 
 @dataclass
@@ -59,7 +63,7 @@ def lab_of(panel) -> Lab:
 
 def declare(panel, r) -> None:
     """`ui.knob_lab`, the switch that shows the lab."""
-    r.toggle("ui.knob_lab", "Knob lab",
+    r.toggle(SWITCH, LABEL,
              lambda: bool(getattr(panel, "knob_lab", False)),
              lambda on: setattr(panel, "knob_lab", bool(on)), group="ui",
              persist=False, modulatable=False,
@@ -69,9 +73,10 @@ def declare(panel, r) -> None:
 
 def switch(panel) -> None:
     """The lab's switch on the SYSTEM section's row of switches."""
-    if "ui.knob_lab" in panel.reg:
-        ui.beside(ui.check_w(panel.reg["ui.knob_lab"].label))
-        panel._check("ui.knob_lab")
+    client = ui_client.of(panel)
+    if client is not None and client.entry(SWITCH) is not None:
+        ui.beside(ui.check_w(LABEL))
+        panel._check(SWITCH)
 
 
 def window(panel) -> None:
@@ -100,9 +105,9 @@ def window(panel) -> None:
     finally:
         imgui.end()
     if not shown:
-        p = panel.reg.get("ui.knob_lab") if hasattr(panel, "reg") else None
-        if p is not None:
-            p.set(False)
+        client = ui_client.of(panel)
+        if client is not None and client.entry(SWITCH) is not None:
+            client.send(Command("set", SWITCH, {"on": False}), label="knob lab closed")
         panel.knob_lab = False
 
 

@@ -34,6 +34,7 @@ for p in (ROOT, ROOT / "tests"):
 from fake_hands import hand  # tests/fake_hands.py
 
 from hyperspace.fx import FxState
+from hyperspace.ghost import OneTracker
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
@@ -67,7 +68,7 @@ def shot(ctx, dim: float, effect: str, frames: int) -> np.ndarray:
         fx.values[f"{effect}.1"]["on"] = True
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run, as a load lands it
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha, r.hands_source = True, 1.0, hands()
+    r.ghost_of("hands.1").state.on, r.hands_devices = True, OneTracker(hands())
     r.dim = dim
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((W, H), 4)])
     s = view()

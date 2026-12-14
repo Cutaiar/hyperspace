@@ -4,8 +4,9 @@ patch can show."""
 from support.loadable import boot as loadable_boot
 from support.undo import boot, labels, settle
 
-from hyperspace import apc40, learn, ui_desk
+from hyperspace import apc40, learn
 from hyperspace.learn import DESKED, MOVED, ON, ROUTED, Learn, cannot_show, ranked
+from hyperspace.surface import desks
 
 PARAMS = [("shape.1.bright", "view"), ("shape.1.speed", "view"), ("pattern.1.mode", "view"),
           ("pattern.1.mix", "view"), ("shape.1.scale", "camera"), ("kaleido.1.mix", "fx"),
@@ -23,7 +24,7 @@ DEFAULTS = {"shape.1.bright": 1.0, "shape.1.speed": 0.5, "pattern.1.mode": 0, "p
 
 
 def test_a_picked_blocked_control_is_refused_in_the_learns_words_and_stays_picked(tmp_path):
-    """`ui_desk.mappable` gives the reason before the click, and
+    """`surface.desks.mappable` gives the reason before the click, and
     `map_picked` refuses in the knob learn's words — the table untouched,
     no undo step, no learn left armed, the control still picked."""
     r = boot(tmp_path / "home")
@@ -42,7 +43,7 @@ def test_a_picked_blocked_control_is_refused_in_the_learns_words_and_stays_picke
     # one rule, asked before the click and refused by after it (`learn.blocked`)
     assert learn.blocked(table, s3.source) == "invariant"
     assert learn.blocked(table, "cc:0:48") is None
-    assert ui_desk.mappable(table, s3) == "SM (MASTER fader) is invariant (the meta controller's)"
+    assert desks.mappable(table, s3.source) == "SM (MASTER fader) is invariant (the meta controller's)"
     lrn.pick(s3.source)
     assert not lrn.map_picked("shape.1.speed", apc40)
     assert lrn.refused and lrn.last == "SM (MASTER fader) is invariant (the meta controller's) — not learned"
@@ -54,20 +55,20 @@ def test_a_picked_blocked_control_is_refused_in_the_learns_words_and_stays_picke
     for glyph in ("SM", "G1·1", "G1·8", "⇧", "B20", "B12", "B21", "B22", "B13", "B14",
                   "X", "B11", "G4·1", "G5·8"):
         c = control(glyph)
-        assert "is invariant (the meta controller's)" in (ui_desk.mappable(table, c) or ""), glyph
+        assert "is invariant (the meta controller's)" in (desks.mappable(table, c.source) or ""), glyph
         lrn.pick(c.source)
         assert not lrn.map_picked("shape.1.speed", apc40) and lrn.refused, glyph
     assert rows() == before
     # the global layer: nothing is mapped while it is up, a free knob included
     k1, k6 = control("K1"), control("K6")
-    assert ui_desk.mappable(table, k1) is None and ui_desk.mappable(table, k6) is None
+    assert desks.mappable(table, k1.source) is None and desks.mappable(table, k6.source) is None
     table.set_layer("global")
     assert learn.blocked(table, k1.source) == "global"
     assert learn.blocked(table, s3.source) == "invariant"       # invariant on both layers
-    assert ui_desk.mappable(table, k1) == (
+    assert desks.mappable(table, k1.source) == (
         "K1 (track knob 1) is on the global layer (the meta controller's) — latch SHIFT off to map "
         "into the patch")
-    assert ui_desk.mappable(table, k6) is not None
+    assert desks.mappable(table, k6.source) is not None
     lrn.pick(k1.source)
     assert not lrn.map_picked("shape.1.depth4", apc40)
     assert lrn.refused and lrn.last == (

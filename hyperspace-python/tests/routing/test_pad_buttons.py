@@ -15,6 +15,7 @@ from support.routing import rig as registry_rig
 
 import hyperspace.gamepad as gp
 from hyperspace import devices, osc, routing, totem
+from hyperspace.bands import CEIL
 from hyperspace.pads.models import MODELS
 from hyperspace.params import CHASE_LABEL, CHASE_PARAM
 from hyperspace.players import Duty
@@ -106,6 +107,9 @@ def _the_chase_on_back(learn_rig):
     return NS(hold=hold, release=release, on=lambda: learn_rig.reg.chasing, lose=None)
 
 
+EDGE_CHASE = ("LP", "RP", "LFN", "RFN")     # the Edge's two back buttons and its two Fn buttons
+
+
 def _a_joycon_shoulder_on_the_chase(model, button):
     def case(_):
         reg, _, router, pad = layout_rig(model)
@@ -148,8 +152,10 @@ def _a_layout_row(_):
     ("learn_rig", _the_chase_on_back),
     ("tmp_path", _a_joycon_shoulder_on_the_chase(JOYCON, "LB")),
     ("tmp_path", _a_joycon_shoulder_on_the_chase(MODELS["joycon-r"], "RB")),
+    *[("tmp_path", _a_joycon_shoulder_on_the_chase(EDGE, name)) for name in EDGE_CHASE],
     ("tmp_path", _a_layout_row),
-], ids=["toggle", "chase-on-back", "joycon-L-chase", "joycon-R-chase", "layout-row"])
+], ids=["toggle", "chase-on-back", "joycon-L-chase", "joycon-R-chase",
+        *[f"edge-{name}-chase" for name in EDGE_CHASE], "layout-row"])
 def test_a_momentary_row_holds_until_its_release(request, fixture, case):
     h = case(request.getfixturevalue(fixture))
     for _ in range(5):
@@ -473,6 +479,29 @@ def _an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone(edge_is_primary):
 ], ids=["layout-once", "any-table", "entry-primary", "entry-second"])
 def test_the_edges_layout_saves_on_a_long_hold_only_for_its_own_pad(request, fixture, scenario):
     scenario(request.getfixturevalue(fixture))
+
+
+def test_the_edges_back_and_fn_buttons_hold_the_chase_beside_back_and_on_no_other_pad():
+    assert {c: (t, op) for c, t, op, _ in EDGE.layout if t == CHASE_PARAM} == {
+        name: (CHASE_PARAM, "momentary") for name in EDGE_CHASE}
+    assert not [row for row in MODELS["dualsense"].layout if row[1] == CHASE_PARAM]
+    # BACK's factory row is every pad's, the Edge's too
+    assert ("pad:VIEW", CHASE_PARAM, "momentary") in {
+        (b.source, b.target, b.op) for b in routing.padmap()}
+    assert "pad:VIEW" not in routing.layout_of(EDGE).sources
+    # a table row on one of the four is not heard by the Edge, and is by a pad with no such layout
+    for model, heard in ((EDGE, False), (MODELS["dualsense"], True)):
+        reg, _, router, pad = layout_rig(model)
+        lines = reg["shape.1.lines"].value
+        press(router, pad, "LP")
+        assert (reg["shape.1.lines"].value != lines) is heard, model.id
+        assert reg[CHASE_PARAM].value is False
+    # two of the four held: the chase lasts until the last lets go
+    reg, _, router, pad = layout_rig(EDGE)
+    for held, on in ((("LP",), True), (("LP", "RFN"), True), (("RFN",), True), ((), False)):
+        pad.frame(hold=held)
+        router.pad(pad, buttons=True)
+        assert reg[CHASE_PARAM].value is on, held
 
 
 # ---------------------------------------------------------------- the Joy-Con's layout
@@ -837,3 +866,54 @@ def test_a_route_gated_on_a_pad_button_acts_only_while_it_is_held(tmp_path):
     router.modulate(DT, 0.0)
     r.reg.apply()
     assert zoom.value == rest                           # the pad gone: shut, not held open
+
+
+# ---------------------------------------------------------------- what the chase commits
+
+
+@pytest.mark.parametrize(("source", "when", "played"), [
+    ("axis:RT", None, True), ("axis:LX", None, True), ("axis@p2:L.N", None, True),
+    ("pair:RB/LB", None, True), ("touch:x", None, True), ("motion:roll", None, True),
+    ("hand:left.x", None, True), ("hands:gap", None, True), ("phone:x", None, True),
+    ("ext:0", None, True),
+    ("lfo:0", None, False), ("env:1", None, False), ("seq:0", None, False),
+    ("mod:2", None, False), ("lane@analyzer:0", None, False),
+    ("lfo:0", "pad:RP", True), ("lfo:0", "pad@p2:LP", True),
+    ("lane@analyzer:0", "hand:right.pinch.index", True),
+    ("lfo:0", "mod:3", False), ("axis:RT", "mod:3", True),
+])
+def test_a_row_is_played_when_a_controller_feeds_it_or_lets_it_through(source, when, played):
+    assert Binding(source, "shape.1.bright", "push", 0.5, when=when).is_played is played
+    assert Binding(source, "shape.1.bright", "position", 1.0, when=when).is_played is played
+
+
+def test_the_chase_commits_the_pads_rows_and_a_modulators_only_behind_a_button(tmp_path):
+    r = registry_rig(tmp_path=tmp_path, full=True)
+    table = Bindings([Binding("axis:RT", "shape.1.scale", "push", 0.2),
+                      Binding("lane@analyzer:0", "shape.1.bright", "push", 0.2),
+                      Binding("lane@analyzer:0", "shape.1.lines_alpha", "push", 0.2, when="pad:RP")])
+    router = Router(r.reg, table)
+    pad = GatePad()
+    pad.down_now = {gp.RP}
+    ids = ("shape.1.scale", "shape.1.bright", "shape.1.lines_alpha")
+    for pid in ids:
+        r.reg[pid].set_norm(0.4)
+    r.chain.out[:] = CEIL
+
+    def frame():
+        router.pad(pad, buttons=False)
+        feed(router, r.chain)
+        router.modulate(DT, 0.0)
+        r.reg.apply()
+
+    frame()
+    shown = {pid: r.reg[pid].eff_norm for pid in ids}
+    assert all(shown[pid] == pytest.approx(0.6) for pid in ids)
+    r.reg.base_chase(True)
+    frame()
+    r.reg.base_chase(False)
+    frame()
+    assert {pid: r.reg[pid].eff_norm for pid in ids} == pytest.approx(shown), "nothing shown moved"
+    assert r.reg["shape.1.scale"].norm == pytest.approx(0.6), "the trigger's push is in the base"
+    assert r.reg["shape.1.bright"].norm == pytest.approx(0.4), "the band's is not"
+    assert r.reg["shape.1.lines_alpha"].norm == pytest.approx(0.6), "behind a held button, it is"

@@ -22,14 +22,15 @@ FOLDER = "world check"
 
 GRAPH = {
     "frame": "wired",
-    "nodes": [{"kind": "effect", "file": "palette"}],
+    "nodes": [{"kind": "effect", "file": "palette"}, {"kind": "composite"}],
     "wires": [
         {"from": "shape.1", "to": "scene.geometry"},
         {"from": "hands.1", "to": "scene.geometry"},      # the hands inside the scene, with depth
         {"from": "scene", "to": "palette.1.image"},       # one effect after the scene
-        {"from": "palette.1", "to": "output.all.image"},
-        {"from": "hands.1", "to": "hands.1.layer.hands"},
-        {"from": "hands.1.layer", "to": "output.all.guide"},   # the guide over it, clean
+        {"from": "palette.1", "to": "composite.1.under"},
+        {"from": "hands.1", "to": "hands.1.guide.hands"},
+        {"from": "hands.1.guide", "to": "composite.1.over"},   # the guide over it, clean
+        {"from": "composite.1", "to": "output.all.image"},
     ],
 }
 STILL = {f"shape.1.rate.{p}": 0.0 for p in ("XY", "XZ", "YZ", "XW", "YW", "ZW")}
@@ -39,7 +40,7 @@ BASE = {
     "shape.1.depth4": 2.6,
     "shape.1.scale": 1.0, "shape.1.orientation.y": 0.5, "shape.1.orientation.x": 0.35,
     "shape.1.position.x": 0.0, "shape.1.position.y": 0.0,
-    "hands.1.on": True, "hands.1.alpha": 1.0, "hands.1.guide": 1, "hands.1.style": 0,
+    "hands.1.on": True, "hands.1.guide.show": 1, "hands.1.style": 0,
     "dream.on": False,
     "palette.1.on": True, "palette.1.mix": 1.0, "palette.1.mode": 0,
     "palette.1.hue_from": 170.0, "palette.1.hue_to": 300.0, "palette.1.sat_from": 0.55,
@@ -76,7 +77,7 @@ def script(d, panel):
         report[name] = {"missing": missing, "path": str(path)}
         yield from d.wait(150)                  # screenshots of this one
     lp.load(f"{FOLDER}/1 one shape")
-    panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))     # Reset world: the grip's
+    panel.go_page(PAGE_KEYS.index("hands"))     # Reset world: the grip's
     yield from d.wait(20)
     yield from d.click("world.reset", frames=10)
     yield from d.park()

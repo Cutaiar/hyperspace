@@ -1,0 +1,57 @@
+# bluetoothd: IOBluetooth openConnection(authenticationRequired: true) to Motion controller - Right, 2 s after a scan saw it (filtered: link, security, SDP). Settings ▸ Connect logs the same sequence.
+2026-12-09 16:15:58.131 Df bluetoothd[48514:c3dcbba] [com.apple.bluetooth:Stack.HCI]  Allocating ACL connection for B4:A9:FC:ED:11:F2 at state:1 while numAclConnections is 0
+2026-12-09 16:16:00.423 Df bluetoothd[48514:c3eb2fc] [com.apple.bluetooth:CBStackDeviceMonitor] ACL connected: B4:A9:FC:ED:11:F2, result 0
+2026-12-09 16:16:00.433 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.DEVMGR]  Remote classic version information: status=OI_OK, addr=B4:A9:FC:ED:11:F2 LMPVersion=00000008, mfgrName=00000131, LMPSubVersion=0000220B
+2026-12-09 16:16:00.448 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Stack.MagicPairing]  Not delaying security enforcement for Address=B4:A9:FC:ED:11:F2 keys available ? No pairing state :(STATE_IDLE)0
+2026-12-09 16:16:00.448 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Stack.SECMGR]  Enforce policy for B4:A9:FC:ED:11:F2, ServiceDiscoveryServerServiceClassID
+2026-12-09 16:16:00.448 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Server.Security] Device <mask.hash: 'F4fUJ1WOeDB21VB1PYGaQw=='> running UUID 0x1000 has security level 0 and enforcing
+2026-12-09 16:16:00.448 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Stack.SECMGR]  Deferred enforcement request
+2026-12-09 16:16:00.448 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Server.Security] Link key requested for device <mask.hash: 'F4fUJ1WOeDB21VB1PYGaQw=='>
+2026-12-09 16:16:00.448 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Stack.SECMGR]  Deferred security enforcement with linkKeyExists 0, remoteSupportsSSP 1, bothTwoDotOne 1, seclevel 0
+2026-12-09 16:16:00.448 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Stack.SECMGR]  Enforcement complete with OI_OK
+2026-12-09 16:16:00.464 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Server.SDP] Statemachine start: SDP_CONNECT_STATE, d2d 0, isLocalServiceDiscoveryClassExist 0, AppleBT 0 isFullSDPRequired 0
+2026-12-09 16:16:00.464 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Server.SDP] Executing full SDP
+2026-12-09 16:16:00.472 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Server.SDP] Service search response with 2 records, status 0 with state SDP_SEARCH_STATE
+2026-12-09 16:16:00.483 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Server.SDP] Service attribute response, more 1, state is SDP_SEARCH_STATE
+2026-12-09 16:16:00.483 Df bluetoothd[48514:c3dcbbc] [com.apple.bluetooth:Server.SDP] Found service class HumanInterfaceDeviceService HFP: 1
+2026-12-09 16:16:05.494 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Server.Core] Disconnect OI_HCI_LM_HANDLE: 0x16 (22) wakeUp: No
+2026-12-09 16:16:05.495 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.SDP]  B4:A9:FC:ED:11:F2 disconnected with reason  STATUS 708
+2026-12-09 16:16:05.495 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.SDP]  B4:A9:FC:ED:11:F2 disconnected with reason OI_OK
+2026-12-09 16:16:05.496 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.HCI]  Releasing ACL connection 0x00000016 with addr B4:A9:FC:ED:11:F2 numAclConnections:1
+2026-12-09 16:16:05.496 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:CBStackDeviceMonitor] ACL disconnected: B4:A9:FC:ED:11:F2, result 0, reason 328
+2026-12-09 16:16:05.497 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.SDP] SDP disconnected from device B4:A9:FC:ED:11:F2 with result 1, outstanding attempts 0, state SDP_SEARCH_STATE
+2026-12-09 16:16:05.497 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.SDP] SDP disconnected during query states, version 0
+2026-12-09 16:16:05.497 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.SDP] handleDisconnectInd: device B4:A9:FC:ED:11:F2, result 1, attempts 0, totalRetries 2
+2026-12-09 16:16:05.497 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.Core] SDP query has completed for device B4:A9:FC:ED:11:F2 with status 1
+2026-12-09 16:16:05.498 E  bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Stack.SECMGR] OI_SECMGR_RemoteSupportSSP: invalid address
+2026-12-09 16:16:05.500 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.Core] Device: B4:A9:FC:ED:11:F2 with Services: 0xffffc6bf and in state 0
+2026-12-09 16:16:05.500 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.Core] Removing device B4:A9:FC:ED:11:F2 from connection request queue
+2026-12-09 16:16:18.133 Df bluetoothd[48514:c3dcbba] [com.apple.bluetooth:Stack.HCI]  Allocating ACL connection for B4:A9:FC:ED:11:F2 at state:1 while numAclConnections is 0
+2026-12-09 16:16:23.260 E  bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.DEVMGR] OI_HCIEventHandler_ConnectionComplete with status  STATUS 704, bdaddr B4:A9:FC:ED:11:F2, lm 0x0000FFFF, type 1, mode 0
+2026-12-09 16:16:23.260 Df bluetoothd[48514:c3e90ec] [com.apple.bluetooth:CBStackDeviceMonitor] ACL connected: B4:A9:FC:ED:11:F2, result 329
+2026-12-09 16:16:23.260 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.SDP]  B4:A9:FC:ED:11:F2 disconnected with reason  STATUS 704
+2026-12-09 16:16:23.260 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.HCI]  Releasing ACL connection 0x0000FFFF with addr B4:A9:FC:ED:11:F2 numAclConnections:1
+2026-12-09 16:16:23.260 Df bluetoothd[48514:c3e90ec] [com.apple.bluetooth:Server.SDP] SDP disconnected from device B4:A9:FC:ED:11:F2 with result 329, outstanding attempts 0, state SDP_CONNECT_STATE
+2026-12-09 16:16:23.260 Df bluetoothd[48514:c3e90ec] [com.apple.bluetooth:Server.SDP] handleDisconnectInd: device B4:A9:FC:ED:11:F2, result 329, attempts 0, totalRetries 2
+2026-12-09 16:16:23.261 Df bluetoothd[48514:c3e90ec] [com.apple.bluetooth:Server.SDP] Retrying connection to SDP server for device B4:A9:FC:ED:11:F2
+2026-12-09 16:16:23.261 Df bluetoothd[48514:c3e90ec] [com.apple.bluetooth:Stack.L2CAP]  OI_L2CAP_Connect B4:A9:FC:ED:11:F2 PSM = 0x00000001, Cb 0x04E4732C
+2026-12-09 16:16:23.261 Df bluetoothd[48514:c3dcbba] [com.apple.bluetooth:Stack.HCI]  Allocating ACL connection for B4:A9:FC:ED:11:F2 at state:1 while numAclConnections is 0
+2026-12-09 16:16:28.385 E  bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.DEVMGR] OI_HCIEventHandler_ConnectionComplete with status  STATUS 704, bdaddr B4:A9:FC:ED:11:F2, lm 0x0000FFFF, type 1, mode 0
+2026-12-09 16:16:28.385 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:CBStackDeviceMonitor] ACL connected: B4:A9:FC:ED:11:F2, result 329
+2026-12-09 16:16:28.385 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.SDP]  B4:A9:FC:ED:11:F2 disconnected with reason  STATUS 704
+2026-12-09 16:16:28.385 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.HCI]  Releasing ACL connection 0x0000FFFF with addr B4:A9:FC:ED:11:F2 numAclConnections:1
+2026-12-09 16:16:28.385 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.SDP] SDP disconnected from device B4:A9:FC:ED:11:F2 with result 329, outstanding attempts 1, state SDP_CONNECT_STATE
+2026-12-09 16:16:28.385 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.SDP] handleDisconnectInd: device B4:A9:FC:ED:11:F2, result 329, attempts 1, totalRetries 2
+2026-12-09 16:16:28.385 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Server.SDP] Retrying connection to SDP server for device B4:A9:FC:ED:11:F2
+2026-12-09 16:16:28.386 Df bluetoothd[48514:c3eb6f3] [com.apple.bluetooth:Stack.L2CAP]  OI_L2CAP_Connect B4:A9:FC:ED:11:F2 PSM = 0x00000001, Cb 0x04E4732C
+2026-12-09 16:16:28.386 Df bluetoothd[48514:c3dcbba] [com.apple.bluetooth:Stack.HCI]  Allocating ACL connection for B4:A9:FC:ED:11:F2 at state:1 while numAclConnections is 0
+2026-12-09 16:16:33.508 E  bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.DEVMGR] OI_HCIEventHandler_ConnectionComplete with status  STATUS 704, bdaddr B4:A9:FC:ED:11:F2, lm 0x0000FFFF, type 1, mode 0
+2026-12-09 16:16:33.508 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.SDP]  B4:A9:FC:ED:11:F2 disconnected with reason  STATUS 704
+2026-12-09 16:16:33.508 Df bluetoothd[48514:c3eb2fc] [com.apple.bluetooth:CBStackDeviceMonitor] ACL connected: B4:A9:FC:ED:11:F2, result 329
+2026-12-09 16:16:33.508 Df bluetoothd[48514:c3dcbbb] [com.apple.bluetooth:Stack.HCI]  Releasing ACL connection 0x0000FFFF with addr B4:A9:FC:ED:11:F2 numAclConnections:1
+2026-12-09 16:16:33.508 Df bluetoothd[48514:c3eb2fc] [com.apple.bluetooth:Server.SDP] SDP disconnected from device B4:A9:FC:ED:11:F2 with result 329, outstanding attempts 2, state SDP_CONNECT_STATE
+2026-12-09 16:16:33.508 Df bluetoothd[48514:c3eb2fc] [com.apple.bluetooth:Server.SDP] handleDisconnectInd: device B4:A9:FC:ED:11:F2, result 329, attempts 2, totalRetries 2
+2026-12-09 16:16:33.509 Df bluetoothd[48514:c3ece82] [com.apple.bluetooth:Server.Core] SDP query has completed for device B4:A9:FC:ED:11:F2 with status 329
+2026-12-09 16:16:33.509 E  bluetoothd[48514:c3ece82] [com.apple.bluetooth:Stack.SECMGR] OI_SECMGR_RemoteSupportSSP: invalid address
+2026-12-09 16:16:33.510 Df bluetoothd[48514:c3ece82] [com.apple.bluetooth:Server.Core] Device: B4:A9:FC:ED:11:F2 with Services: 0xffffc6bf and in state 0
+2026-12-09 16:16:33.510 Df bluetoothd[48514:c3ece82] [com.apple.bluetooth:Server.Core] Removing device B4:A9:FC:ED:11:F2 from connection request queue

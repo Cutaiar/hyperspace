@@ -79,7 +79,7 @@ def test_a_frame_with_no_devices_runs_the_same_order_without_their_steps():
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
     without = [s for s in ORDER
                if not s.startswith(("pad.", "router.pad", "router.claimed", "router.felt", "midi.",
-                                    "hands.", "bridge.", "table.sinks"))]
+                                    "hands.", "bridge.", "table.sinks", "clients."))]
     assert log == without
     log.clear()
     h.devices = devices.DeviceRegistry([])

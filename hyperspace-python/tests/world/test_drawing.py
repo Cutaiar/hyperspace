@@ -51,7 +51,7 @@ def _view(**kw) -> ViewState:
 def test_the_world_places_the_shape_node_at_its_pose_with_y_up():
     w = W.World.default()
     sh = ShapeState.at(zoom=1.5, pan=[0.25, -0.5], yaw=0.3)
-    h = NS(world=w, view=NS(nodes={SHAPE: sh}), renderer=NS(hands_source=None))
+    h = NS(world=w, view=NS(nodes={SHAPE: sh}), renderer=NS(hands_devices=None))
     app._step_world(h, 1 / 60)
     got = w["shape.1"].home
     assert got is sh.pose and w["shape.1"].kind == "shape"

@@ -1,4 +1,4 @@
-"""Step 6 for a warped slice: drawn as its mesh. A grid that bends nothing draws as the pin
+"""Step 5 for a warped slice: drawn as its mesh. A grid that bends nothing draws as the pin
 does through its homography; a known bend lands known pixels; the mesh shows each window
 pixel the picture's point `evaluate` puts there, within a pixel; slices stay in list order
 and masks over them; the buffers are kept, and made again on an edit, a resize and a

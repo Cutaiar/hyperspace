@@ -67,7 +67,7 @@ def _passes(out) -> tuple[bool, bool]:
     return tuple(lo) == WHITE, tuple(ro) == WHITE
 
 
-@pytest.mark.parametrize("dst", ["output.2.image", "output.3.hands", "acid.2.slot.1.image",
+@pytest.mark.parametrize("dst", ["output.2.image", "composite.1.under", "acid.2.slot.1.image",
                                  "acid.2.slot.1.aux", "composite.1.over", "switch.1.in1", "shape.1.faces",
                                  "delay.1.image", "resize.1.image", "cut.1.image"])
 def test_a_mask_goes_wherever_a_picture_is_taken_through_one_promoted_picture(dst):
@@ -78,7 +78,7 @@ def test_a_mask_goes_wherever_a_picture_is_taken_through_one_promoted_picture(ds
 
     # a cut is a picture wherever one is taken, and never a mask
     cut_nodes = [CUT, MATTE, MATTE2, COMPOSITE, ACID2]
-    cut_dst = {"output.2.image": "output.2.image", "output.3.hands": "composite.1.under",
+    cut_dst = {"output.2.image": "output.2.image", "composite.1.under": "composite.1.under",
                "acid.2.slot.1.image": "acid.2.slot.1.image", "acid.2.slot.1.aux": "shape.1.faces",
                "composite.1.over": "composite.1.over", "switch.1.in1": "matte.2.image"}.get(dst)
     if cut_dst:
@@ -165,9 +165,12 @@ def test_a_picture_into_a_mask_field_stack_depth_or_geometry_port_is_refused_nam
     spec = _read(("channel.a", "matte.1.image"), ("matte.1", "scene.geometry"), nodes=(MATTE,))
     assert spec.notes == (("wire matte.1 → scene.geometry — matte.1 makes a mask, "
                            "scene.geometry takes geometry"),)
-    spec = _read(("channel.a", "matte.1.image"), ("matte.1", "output.2.depth"),
-                 ("channel.a", "output.2.image"), nodes=(MATTE,))
-    assert spec.notes and "scene.depth" in spec.notes[0], spec.notes
+    spec = _read(("channel.a", "matte.1.image"), ("matte.1", "composite.1.depth"),
+                 ("channel.a", "composite.1.under"), ("composite.1", "output.2.image"),
+                 nodes=(MATTE, {"kind": "composite", "blend": "depth"}))
+    assert spec.notes == ("wire matte.1 → composite.1.depth — "
+                          + G.DEPTH_TAKES.format(dst="composite.1.depth"),), spec.notes
+    assert "scene.depth" in spec.notes[0]
     # a segment makes its pictures on its pins, and each goes where its type is taken
     spec = _read(("channel.a", "segment.1.image"), ("segment.1", "output.2.image"),
                  nodes=(SEGMENT,))

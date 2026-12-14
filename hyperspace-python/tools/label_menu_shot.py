@@ -74,7 +74,7 @@ class Hidden:
         if key == "shape":                  # the shape's panel: its node selected
             self.panel.select_graph_node("render:shape.1")
         else:
-            self.panel.reg["ui.page"].set(PAGE_KEYS.index(key))
+            self.panel.go_page(PAGE_KEYS.index(key))
 
     def draw(self, n: int = 4, button: tuple[int, bool] | None = None) -> None:
         """`n` frames; `button` (which, down) is fed on the first."""

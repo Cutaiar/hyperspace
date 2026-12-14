@@ -9,7 +9,7 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import graph as G
-from hyperspace import graphview, ui_graph, ui_media
+from hyperspace import graphview, ui_client, ui_graph, ui_media
 from hyperspace.media.folder import Entry
 
 CLIP = "shared:loops/tunnel.mp4"
@@ -89,6 +89,7 @@ def test_a_drop_with_no_channel_makes_one(tmp_path):
         assert list(r.reg.media.channels) == []
         r.panel.media = type("M", (), {"folder": Folder(), "state": r.reg.media})()
         ui_media.intake(r.panel, [str(png)])
+        ui_client.frame(r.panel)                     # the drop lands in the next slot
         assert list(r.reg.media.channels) == ["a"]
         assert r.reg.media.channels["a"].bin[0] == f"file:{png}"
 

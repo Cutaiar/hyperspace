@@ -11,6 +11,8 @@ from hyperspace import routing, undo
 from hyperspace.params import part_of
 from hyperspace.players import UNPLUGGED
 from hyperspace.routing import Binding
+from hyperspace.surfacelist import Kept, SurfaceList
+from hyperspace.surfaces import NONE, Slice, Surface
 from hyperspace.ui import Panel
 from undo._2 import pointed, stacks  # noqa: F401
 
@@ -250,6 +252,68 @@ def test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_their_file(s
     assert m.redo()
     assert all(any(b.source == "key:F13" for b in t.bindings) for t in (t1, t2))
     assert "F13" in path.read_text() and "bindings" in json.loads(path.read_text())
+
+
+def test_the_displays_surfaces_are_a_step_on_the_meta_stack_and_their_undo_writes_their_file(
+        stacks, tmp_path):
+    """Each display's surface is the meta controller's: taking the rows on is no step, a
+    change to one is a step on its stack alone, and its undo chooses the surface again,
+    which reaches `surfaces.json`."""
+    rig = stacks
+    (tmp_path / "Drive").mkdir()
+    rows = SurfaceList(tmp_path / "Drive", tmp_path / "mac")
+    pinned = Surface(slices=(Slice(dst=((0.1, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))),))
+    rows.set("TV", pinned)
+    m = rig.meta.undo
+    m.holds(Kept(rows))
+    go(rig)
+    assert m.stack == []
+    rows.set("TV", NONE)
+    go(rig)
+    assert [s.label for s in m.stack] == ["surfaces"]
+    assert rig.one.undo.stack == [] and rig.two.undo.stack == []
+    assert m.undo() and rows.get("TV") == pinned
+    rows.sync()
+    assert SurfaceList(rows.root).get("TV") == pinned
+    go(rig)
+    assert m.redo() and rows.get("TV") == NONE
+    rows.close()
+
+
+def test_the_other_macs_surface_is_no_step_and_no_undo_takes_it_back(stacks, tmp_path):
+    rig = stacks
+    root = tmp_path / "Drive"
+    root.mkdir()
+    here, there = SurfaceList(root, tmp_path / "a"), SurfaceList(root, tmp_path / "b")
+    pin = Surface(slices=(Slice(dst=((0.1, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))),))
+    m = rig.meta.undo
+    m.holds(Kept(here))
+    here.set("TV", pin)                    # this Mac's edit, a step
+    go(rig)
+    assert [s.label for s in m.stack] == ["surfaces"]
+    there.set("EPSON", pin)                # the other Mac's
+    there.sync()
+    here.sync()
+    go(rig)
+    assert here.get("EPSON") == pin and [s.label for s in m.stack] == ["surfaces"]
+    assert m.undo()
+    assert here.get("TV") == NONE and here.get("EPSON") == pin, "only this Mac's edit goes back"
+    here.close()
+    there.close()
+
+
+def test_a_surfaces_step_is_refused_in_words_while_no_file_could_keep_it(stacks, tmp_path):
+    rig = stacks
+    rows = SurfaceList(tmp_path / "Drive", tmp_path / "mac")
+    m = rig.meta.undo
+    m.holds(Kept(rows))
+    rows.set("TV", Surface(on=False))
+    go(rig)
+    rows._copy_refused, rows._shared_ok = "surfaces.last.json: an older schema", False
+    assert not m.undo()
+    assert m.status.startswith("not undone: Surfaces can't be edited")
+    assert len(m.stack) == 1 and rows.get("TV") == Surface(on=False)
+    rows.close()
 
 
 def test_a_players_step_the_controller_refuses_is_said_and_stays(stacks):

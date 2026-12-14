@@ -228,7 +228,7 @@ def test_what_the_other_mac_chose_waits_behind_a_line_and_a_button(rig, tmp_path
         d = Driver(step=lambda: frame(rg.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        rg.reg["ui.page"].set(PAGE_KEYS.index("output"))
+        rg.panel.go_page(PAGE_KEYS.index("output"))
         d.run(d.wait(3))
         said: list[str] = []
         real = imgui.text_colored

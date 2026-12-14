@@ -509,7 +509,8 @@ def test_wired_straight_into_an_output_it_draws(ctx):
     nothing."""
     from support.mandel import _drawn, _wired
 
-    from hyperspace import graphview, ui_fx
+    from hyperspace import graphview
+    from hyperspace.surface import effects
 
     r, s, vs = _wired(ctx, [("colour.1.slot.1", "output.1.image")],
                       {"colour": {"on": True, "hue": 2 / 3, "saturation": 1.0, "value": 1.0}})
@@ -521,4 +522,4 @@ def test_wired_straight_into_an_output_it_draws(ctx):
                           "wires": [{"from": "colour.1.slot.1", "to": "output.1.image"}]},
                          effects=set(FxState().specs))
     assert "colour.1" not in G.unfed(spec_) and "colour.1" not in graphview.unreached(spec_)
-    assert dict(ui_fx.groups(spec_)) == {"→ output 1": ["colour.1"]}
+    assert dict(effects.groups(spec_)) == {"→ output 1": ["colour.1"]}

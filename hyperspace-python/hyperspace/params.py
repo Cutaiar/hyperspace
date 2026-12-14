@@ -53,15 +53,19 @@ targets move with hysteresis so a noisy lane cannot flap them; a trigger
 fires on a rising edge.
 
 The base chase is the one way a performer reaches a base: while
-`Registry.base_chase` is on, each landing also writes what the param shows
-into its base. `_trim` is the ledger that keeps that from counting twice:
-how much of the pushes' offset the base already holds. The offset rides on
-top less the trim, and once the verb is let go the trim only falls, with the
-offset on its way home (`_came_home`), so the look stays where the performer
-left it. A source flickering out leaves it, since the offset coming back is
-the one the base holds. A base replaced replaces it too: a load's holds no
-commit, and an undo's holds what it held then (`Registry.restore`). The table
-is not touched: a route's depth is the depth it was.
+`Registry.base_chase` is on, each landing also writes into the param's base
+what the **played** rows are adding to it: the rows a person plays (a pad, a
+hand), which the Router marks as it calls (`modulate(played=True)`). A
+modulator's offset (an LFO, an envelope, a band) is never committed: it goes
+on riding the new base. `_trim` is the ledger that keeps a commit from
+counting twice: how much of the played pushes' offset the base already holds.
+That offset rides on top less the trim, and once the verb is let go the trim
+only falls, with the played offset on its way home (`_came_home`), so the
+look stays where the performer left it. A played source flickering out leaves
+it, since the offset coming back is the one the base holds. A base replaced
+replaces it too: a load's holds no commit, and an undo's holds what it held
+then (`Registry.restore`). The table is not touched: a route's depth is the
+depth it was.
 """
 
 from __future__ import annotations
@@ -77,8 +81,8 @@ from typing import Any, NamedTuple
 
 from . import fractal, groupwords, patterns, tapers, undo, writes
 from . import ghost as ghosts
-from .analyzer import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .bands import CEIL, NORMS, SHAPERS
+from .bandshape import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .fx import FACE_MAPS, FxState
 from .fx import declare as declare_fx
 from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES
@@ -170,7 +174,7 @@ F_KEYS = 8
 # the loadable patch's, declared while its graph holds the node
 # (`declare_nodes`, `NODE_PARAMS`); `fx`: each effect node's, `<node id>.<key>`
 # (`acid.1.mix`), likewise (`fx.declare`), and `shape.1.face_map`, the shape's;
-# `ghost`: each hands node's look, `<node id>.<key>` (`hands.1.alpha`),
+# `hands.node`: each hands node's look, `<node id>.<key>` (`hands.1.style`),
 # likewise (`declare_nodes`); `channel`: each media channel's,
 # `channel.<c>.<key>` (`channel.a.rate`), while the patch has the channel
 # (`declare_channels`)
@@ -190,7 +194,7 @@ F_KEYS = 8
 # is about the hardware, and stays the meta controller's
 PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
-                      "ghost",
+                      "hands.node", "guide",
                       "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
@@ -335,9 +339,13 @@ class Param:
     # param something in the pass reads and `Registry.apply` skip it
     _mark: int | None = field(default=None, repr=False)
     # the base chase: position rows' share of `_mod` this frame
-    # (None: no position row called); the verb is held on this param; how
-    # much of the pushes' offset the base already holds
+    # (None: no position row called); the played rows' share, their pushes
+    # and their position rows apart (None: none called); the verb is held on
+    # this param; how much of the played pushes' offset the base already holds
     _pos: float | None = field(default=None, repr=False)
+    _played: float | None = field(default=None, repr=False)
+    _played_pos: float | None = field(default=None, repr=False)
+    _played_on: bool = field(default=False, repr=False)    # a played push landed last frame
     _chase: bool = field(default=False, repr=False)
     _trim: float = field(default=0.0, repr=False)
     # how far `follow` has moved the base, normalized, all told:
@@ -478,17 +486,22 @@ class Param:
 
     def set_value(self, v: float) -> None:
         """Set a real value, clamped (or wrapped) into range."""
+        self.set(self.value_in_range(v))
+
+    def value_in_range(self, v: float):
+        """What `set_value(v)` writes: `v` on a detent of a taper, else
+        clamped (or wrapped) into range and rounded for an integer. Writes
+        nothing."""
         if self.kind is not Kind.CONTINUOUS:
             raise TypeError(f"{self.id} is {self.kind.value}, not continuous")
         if self.taper is not None:
-            self.set(self.taper.map(self.taper.unmap(v)))
-            return
+            return self.taper.map(self.taper.unmap(v))
         if self.wrap:
             span = self.hi - self.lo
             v = self.lo + (v - self.lo) % span
         else:
             v = _clamp(v, self.lo, self.hi)
-        self.set(round(v) if self.integer else v)
+        return round(v) if self.integer else v
 
     def position(self) -> int:
         """Detent index of the current setting, 0..steps."""
@@ -500,11 +513,13 @@ class Param:
         return round(self._raw_norm(v) * self.steps)
 
     def set_position(self, p: int) -> None:
+        self.set(self._value_at_position(p))
+
+    def _value_at_position(self, p: int):
         p = _clamp(int(p), 0, self.steps)
         if self.taper is not None:
-            self.set(self.taper.map(p))
-        else:
-            self.set(self._raw_value(p / self.steps))
+            return self.taper.map(p)
+        return self._raw_value(p / self.steps)
 
     def _raw_norm(self, v: float) -> float:
         if self.log:
@@ -536,16 +551,25 @@ class Param:
 
     def set_norm(self, u: float) -> None:
         """Set from a float in [0, 1] — what a MIDI value or a fader is."""
+        if self.kind is Kind.TRIGGER:
+            if u >= 0.5:
+                self.fire()
+        elif self.kind is not Kind.TEXT:
+            self.set(self.value_at_norm(u))
+
+    def value_at_norm(self, u: float):
+        """What `set_norm(u)` writes on a param that is not a trigger: a
+        continuous one's nearest detent, a choice's index, a toggle's state.
+        Writes nothing."""
         u = _clamp(float(u), 0.0, 1.0)
         k = self.kind
         if k is Kind.CONTINUOUS:
-            self.set_position(round(u * self.steps))
-        elif k is Kind.ENUM:
-            self.set(round(u * self.steps))
-        elif k is Kind.TOGGLE:
-            self.set(u >= 0.5)
-        elif k is Kind.TRIGGER and u >= 0.5:
-            self.fire()
+            return self._value_at_position(round(u * self.steps))
+        if k is Kind.ENUM:
+            return round(u * self.steps)
+        if k is Kind.TOGGLE:
+            return u >= 0.5
+        raise TypeError(f"{self.id} is {k.value}: it has no value to set")
 
     # ---- discrete moves ----
 
@@ -705,7 +729,7 @@ class Param:
 
     # ---- modulation: any source, one rule ----
 
-    def modulate(self, u: float, *, position: bool = False) -> None:
+    def modulate(self, u: float, *, position: bool = False, played: bool = False) -> None:
         """Add a source's offset for this frame, in normalized units.
 
         A source calls this every frame it is routed here, even with 0 —
@@ -713,6 +737,8 @@ class Param:
         the frame nothing calls, `apply()` writes the base back. `position`:
         the offset is a position row's, which lands an absolute value
         whatever the base is, so the base chase's ledger leaves it out.
+        `played`: the row is one a person plays, the only offsets the base
+        chase commits.
         """
         if not self.modulatable:
             return
@@ -727,6 +753,10 @@ class Param:
             self._mod += u
             if position:
                 self._pos = (self._pos or 0.0) + u
+            if played and position:
+                self._played_pos = (self._played_pos or 0.0) + u
+            elif played:
+                self._played = (self._played or 0.0) + u
         else:                   # a NaN or an inf never reaches the base
             self._bad = True
         self._held = True
@@ -747,7 +777,9 @@ class Param:
         if self._base is None:
             return
         held, mod, pos = self._held, self._mod, self._pos
+        played, played_pos = self._played, self._played_pos
         self._held, self._mod, self._pos = False, 0.0, None
+        self._played = self._played_pos = None
         k = self.kind
         if not held:                          # last source left: restore base
             if k is not Kind.TRIGGER:
@@ -755,6 +787,7 @@ class Param:
             # (the trim stays: a source back next frame, after a gate's or a
             # lane's flicker, brings the offset the base already holds)
             self._base = self._last = self._disc = None
+            self._played_on = False
             writes.mark()
             return
         if k is not Kind.TRIGGER:
@@ -770,12 +803,18 @@ class Param:
                     writes.mark()
         target = self._base + mod
         if k is Kind.CONTINUOUS:
-            push = mod if pos is None else mod - pos
-            if self._trim and not self._chase:
-                self._trim = _came_home(self._trim, push)
-            if pos is None:                   # a position row lands absolutely: no trim on it
-                target -= self._trim
-            raw = target
+            # the trim is the played pushes' alone: with none calling it waits,
+            # and a position row lands absolutely, so none comes off under one.
+            # Under the verb a commit rewrites it each frame; a played row back
+            # after a gap (its gate shut meanwhile) first comes home as far as it
+            # went unseen, so a press with the source at rest takes nothing back
+            back = played is not None and not self._played_on
+            self._played_on = played is not None
+            if played is not None:
+                if self._trim and (back or not self._chase):
+                    self._trim = _came_home(self._trim, played)
+                if pos is None:
+                    target -= self._trim
             target = target % 1.0 if self.wrap else _clamp(target, 0.0, 1.0)
             if self.integer and self.taper is not None:
                 self.put(self.taper.map(self._snap(target * self.steps)))
@@ -783,8 +822,8 @@ class Param:
                 self.put(self._raw_value(self._snap(target * self.steps) / self.steps))
             else:
                 self.put(self._value_of_norm(target))
-            if self._chase:
-                self._commit(raw, target, push)
+            if self._chase and (played is not None or played_pos is not None):
+                self._commit(played or 0.0, played_pos)
         elif k is Kind.ENUM:
             self.put(int(self._snap(target * self.steps)))
         elif k is Kind.TOGGLE:
@@ -801,15 +840,31 @@ class Param:
             return
         self._last = self._norm_of(self.get())
 
-    def _commit(self, raw: float, target: float, push: float) -> None:
-        """The base chase's landing: what the param shows now
-        becomes its base, and the trim says how much of the pushes' offset
-        that holds. The part a range's end cut off (`raw` past `target`) is
+    def _commit(self, played: float, played_pos: float | None) -> None:
+        """The base chase's landing: what the played rows add to the
+        base this frame becomes part of it, and the trim says how much of
+        their pushes' offset that holds. `played` is their pushes' offset,
+        `played_pos` their position rows' (None: none called). A modulator's
+        offset is no part of it, so the look is the same the frame after and the
+        modulator rides the new base. The part a range's end cuts off is
         not in the base, so it stays on the offset's side of the ledger: the
-        next frame lands where it would have with no verb held."""
-        shown = self._norm_of(self.get()) if self.integer else target
-        self._trim = push - (0.0 if self.wrap else raw - shown)
-        self._base = shown
+        next frame lands where it would have with no verb held. A
+        whole-number param's base is the detent it shows while the played
+        rows alone account for it, else the one nearest."""
+        at = self._base or 0.0               # (a param landing is modulated: it has a base)
+        if played_pos is not None:           # the fader's own place, whatever the base held
+            raw = at + played_pos + played
+        else:
+            raw = at + played - self._trim
+        base = raw % 1.0 if self.wrap else _clamp(raw, 0.0, 1.0)
+        if self.integer and self.steps:
+            shown = self._norm_of(self.get())
+            if abs(base - shown) * self.steps <= 0.5 + MOD_DEADBAND:
+                base = shown
+            else:
+                base = round(base * self.steps) / self.steps
+        self._trim = played - (0.0 if self.wrap else raw - base)
+        self._base = base
         writes.mark()
 
     def _snap(self, x: float) -> float:
@@ -822,7 +877,7 @@ class Param:
 
 
 def _came_home(trim: float, push: float) -> float:
-    """The trim after this frame's push: it only falls, following
+    """The trim after this frame's played push: it only falls, following
     an offset on its way to zero and never past it. So a source going home
     moves nothing (offset less trim stays 0), one pushing further than it
     was moves the look on from where it stands, and one past zero rides in
@@ -1243,7 +1298,7 @@ class Registry:
             q = src._p.get(p.id)
             if q is None or q is p or part_of(p) != "patch":
                 continue
-            p._trim = q._trim
+            p._trim, p._played_on = q._trim, q._played_on
             if p.kind is not Kind.TRIGGER and p.get() != q.get():
                 p.put(q.get())                 # what it shows, as `_last` says it does
             p._base, p._last, p._disc, p._armed = q._base, q._last, q._disc, q._armed
@@ -1508,6 +1563,8 @@ def _item(get_list, i):
 # its knobs `<node id>.key.<knob>` (`declare_keys`). Whose a param is, is read
 # off its id (`node_of_param`).
 _NUMBERED_SID = re.compile(r"([a-z]+)\.([1-9][0-9]*)")
+# a hands guide node's store id (`hands.1.guide`)
+_GUIDE_SID = re.compile(r"hands\.[1-9][0-9]*\.guide")
 _KEY_SID = ".key"
 
 
@@ -1524,9 +1581,12 @@ def node_store(r: Registry) -> dict[str, Any]:
 
 def store_kind(sid: str) -> str | None:
     """The kind of the state stored under `sid`: `delay` for `delay.1`,
-    `key` for a keyed node's `<node>.key`; None for any other id."""
+    `key` for a keyed node's `<node>.key`, `guide` for a hands guide's
+    `hands.1.guide`; None for any other id."""
     if sid.endswith(_KEY_SID):
         return KEY_GROUP
+    if _GUIDE_SID.fullmatch(sid):
+        return GUIDE_KIND
     m = _NUMBERED_SID.fullmatch(sid)
     return m.group(1) if m is not None and m.group(1) in NODE_PARAMS else None
 
@@ -2139,8 +2199,8 @@ def _declare_channel(r: Registry, c: str, ch) -> None:
            group=g, tip="At the clip's end: loop, play back (pingpong), or hold the "
                         "last frame (once).")
     r.toggle(f"{pre}.audio", f"{c.upper()} audio", *_attr(ch, "play_audio"), group=g,
-             tip="Play the video's own sound, read at the playhead. Forward "
-                 "play only, with an occasional click; other rates stutter.")
+             tip="Play the video's own sound, read at the playhead. Other rates, "
+                 "reverse and a scrub sound like tape; 0 is silent.")
     r.continuous(f"{pre}.gain", f"{c.upper()} gain", *_attr(ch, "gain"),
                  taper=tapers.T_MEDIA_GAIN, fmt=tapers.fmt_level, group=g,
                  tip="The channel's sound level, off to +6 dB; unity at the notch.")
@@ -2371,6 +2431,8 @@ def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
 
 # ---- black is clear, on any picture node ----
 KEY_GROUP = "key"
+# a hands guide node's kind (`hands.<n>.guide`, its params `hands.<n>.guide.*`)
+GUIDE_KIND = "guide"
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
 # `<node>.key.<k>`: the knobs of a node the loadable patch's graph keys
 # (`"keys"`), in the panel's order
@@ -2385,7 +2447,7 @@ _KEY_TIPS = {
     "measure": "What counts as bright in {name}: peak, the largest of red, green and blue "
                "(a saturated colour stays); luma, the eye's brightness (a deep blue goes "
                "with the black).",
-    "feather": "Blurs {name}'s clear edge by this many pixels. Two passes more while "
+    "feather": "Blurs {name}'s clear edge by this many pixels. Three passes more while "
                "above 0.",
     "keep": "Keep colour: a dim glow in {name} stays as bright over what is under it "
             "(only the alpha comes from the brightness). Off, colour goes with alpha and "
@@ -2497,7 +2559,7 @@ def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
     g = PATTERN_GROUP
     r.enum(f"{name}.mode", "Pattern", *_attr(st, "mode"), PATTERNS, group=g,
            tip="Face pattern — edit hyperspace/shaders/patterns.glsl while the app runs; "
-               "it hot-reloads on save. Every pattern reads the same eight inputs: "
+               "it hot-reloads on save. Every pattern but flat reads the same eight inputs: "
                + ", ".join(i.name for i in patterns.INPUTS) + ".")
     r.continuous(f"{name}.mix", "Pattern mix", *_attr(st, "mix"),
                  lo=0.0, hi=1.0, fmt=lambda v: f"mix {v:.2f}", group=g)
@@ -2518,14 +2580,21 @@ def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
 
 
 def _composite_param(r: Registry, name: str, st: CompositeState, pid: str, key: str) -> None:
-    """A composite's `under_alpha` 0–1: how opaque its `under` picture lies
-    over the ground."""
+    """A composite's `under_alpha` 0–1, how opaque its `under` picture lies
+    over the ground, and its `over_alpha` 0–1, how opaque its `over` is laid
+    on (the hands' opacity, where it lays hands over a picture)."""
     title = name.replace(".", " ").capitalize()
     word = title.lower()
+    if key == "over_alpha":
+        r.continuous(pid, f"{title} over alpha", *_attr(st, "over_alpha"), lo=0.0, hi=1.0,
+                     fmt=lambda v, t=word: f"{t} over {v:.2f}", group=COMPOSITE_GROUP,
+                     tip=f"How opaque {name}'s over picture is laid on: 0 none, 1 all — "
+                         "the hands' opacity, where it lays hands over a picture.")
+        return
     r.continuous(pid, f"{title} under alpha", *_attr(st, "under_alpha"), lo=0.0, hi=1.0,
                  fmt=lambda v, t=word: f"{t} under {v:.2f}", group=COMPOSITE_GROUP,
                  tip=f"How opaque {name}'s under picture lies over the ground: 0 none, "
-                     "1 all. Its over is laid on at its own opacity.")
+                     "1 all. Its over is laid on at its over alpha.")
 
 
 @dataclass(frozen=True)
@@ -2556,6 +2625,8 @@ class NodeParams:
 NODE_PARAMS: dict[str, NodeParams] = {
     HANDS_KIND: NodeParams(ghosts.show_look, ghosts.KEYS, params=ghosts.register,
                            group=ghosts.GROUP),
+    GUIDE_KIND: NodeParams(ghosts.GuideState, ghosts.GUIDE_KEYS, params=ghosts.register_guide,
+                           group=ghosts.GUIDE_GROUP),
     SWITCH_GROUP: NodeParams(SwitchState, ("select",), _switch_param),
     RESIZE_GROUP: NodeParams(ResizeState, _RESIZE_KEYS, _resize_param),
     DELAY_GROUP: NodeParams(DelayState, _DELAY_KEYS, _delay_param),
@@ -2566,7 +2637,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     SEGMENT_GROUP: NodeParams(SegmentState, _SEGMENT_KEYS, _segment_param),
     KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
     CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
-    COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha",), _composite_param),
+    COMPOSITE_GROUP: NodeParams(CompositeState, ("under_alpha", "over_alpha"), _composite_param),
     # DEBT: deck-always-holds-shape-1
     SHAPE_KIND: NodeParams(ShapeState, _SHAPE_KEYS, params=_shape_params, always=(SHAPE,)),
     PATTERN_GROUP: NodeParams(PatternState, PATTERN_KEYS, params=_pattern_params),
@@ -2669,7 +2740,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
                      lambda: chain().gain, lambda v: setattr(chain(), "gain", v),
                      taper=tapers.T_DRIVE, fmt=tapers.fmt_gain, group=g, modulatable=False,
                      alias=alias, widget="knob",
-                     tip="Gain on every band's fader of this analyzer, after the transfer stage.")
+                     tip="Gain on the routes scaled by this analyzer's drive, after the transfer stage.")
         r.continuous(f"{pre}.dyn", f"{label} dynamics",
                      lambda: chain().dyn, lambda v: setattr(chain(), "dyn", v),
                      taper=tapers.T_DYN, fmt=tapers.fmt_gain, group=g, modulatable=False,
@@ -2872,7 +2943,9 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
     r.trigger("edit.undo", "Undo", lambda: undo.undo(), group="ui", modulatable=False,
               tip="Take back the last gesture or the last load, learn or delete on the "
                   "deck the panel is on; with the mouse on a meta controller setting, or in the output, "
-                  "audio, analyzer, hands or players section, the last meta controller change (Cmd+Z or Ctrl+Z). "
+                  "audio or hands section, the last meta controller change; over an analyzer's "
+                  "controls, that analyzer's last change; over the players board, the last "
+                  "player's move (Cmd+Z or Ctrl+Z). "
                   "After you come to a deck or a meta section it takes nothing back until "
                   "you change something there; after that it goes all the way down.")
     r.trigger("edit.redo", "Redo", lambda: undo.redo(), group="ui", modulatable=False,
@@ -2917,13 +2990,14 @@ def build_patch(view, bank=None, fx=None, media=None, *,
             pass
     r.node_state = store
     # The base chase, held. The deck's meta control, so every deck has
-    # its own: a pad's BACK (the factory row) or a learned button presses it, and it is `Deck.chase`'s
+    # its own: a pad's BACK (the factory row), a pad model's own button or a learned one presses it, and it is `Deck.chase`'s
     # road: `base_chase` with this deck's undo (`chase_undo`)
     r.toggle(CHASE_PARAM, "Base chase", lambda: r.chasing, lambda v: r.base_chase(bool(v)),
              group="deck", persist=False, modulatable=False,
-             tip="While held, whatever the performers are doing to the look is written "
-                 "into its values; let go and the look stays where they left it. One undo "
-                 "step per hold.")
+             tip="While held, whatever a controller or a hand is pushing on the look is "
+                 "written into its values; let go and the look stays where they left it. "
+                 "An LFO, an envelope or a band goes on riding it. A tap keeps it once. "
+                 "One undo step per tap or hold.")
     # ---- the shape node: its state in the store, its params in the
     # registry's order, its sections between the copies' and the channels'
     # (`declare_nodes` then finds them all there)
@@ -2955,7 +3029,8 @@ def build_patch(view, bank=None, fx=None, media=None, *,
     # the room's mirror every hands node's state follows, the tracker's
     # (`hands.mirror`: the meta controller's); the nodes' own params come
     # with the loadable patch's graph (`declare_nodes`)
-    ghosts.declare_mirror(r)
+    from .hands.room import declare_mirror  # (here: the registry pulls in no part
+    declare_mirror(r)                         # of the instrument)
     declare_dial(r)                     # the sticks' dial readings, this deck's
 
     # ---- macros: the chaining knobs ----

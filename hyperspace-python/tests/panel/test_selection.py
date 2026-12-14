@@ -17,15 +17,18 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 from hyperspace import (
     app,
     devices,
+    envelope,
     graphview,
     kinect,
     ui,
+    ui_client,
     ui_graph,
     ui_kinect,
     ui_lfo,
     ui_pane,
     ui_tempo,
 )
+from hyperspace.hands import panel as ui_hands
 from hyperspace.ui import PAGE_KEYS
 
 from ._3 import ANALYZER_NODE, list_analyzer, pane  # noqa: F401
@@ -61,8 +64,8 @@ def node_point(monkeypatch, st) -> dict:
 def in_view(r, nid: str = "source:key", at=(650, 80)) -> None:
     """Node `nid` at a saved position the open canvas shows, clear of the laid-out nodes:
     a node with no page of its own for `node_point` to find."""
-    pre, show = ui_graph._layouts(r.panel)
-    (show if show is not None else pre)[nid] = list(at)
+    pre, show = ui_graph._owners(r.panel)
+    (show if show is not None else pre).layout[nid] = list(at)
 
 
 def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, monkeypatch):  # noqa: F811
@@ -106,7 +109,7 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     # graph_selected follows the canvas with any section focused
     other = next(n.id for n in view.nodes if n.id not in (nid, node.id)
                  and n.kind != "modifier" and ui_graph.drawn_node(st, n))
-    r.reg["ui.page"].set(PAGE_KEYS.index("system"))
+    r.panel.go_page(PAGE_KEYS.index("system"))
     d.run(d.wait(2))
     st["select_node"] = other                          # the canvas's selection, no page moved
     d.run(d.wait(3))
@@ -114,7 +117,7 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     assert PAGE_KEYS[r.panel.page] == "system"
 
     # selecting by code does not move the view: the section being worked in stays
-    r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+    r.panel.go_page(PAGE_KEYS.index("output"))
     d.run(d.wait(2))
     ui_graph.select_node(r.panel, "output.all")
     d.run(d.wait(2))
@@ -217,14 +220,20 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
 
 def test_open_on_shows_the_nodes_section_and_back_returns(pane):  # noqa: F811
     """A node's **open on …** shows its section at the pane's height, with a
-    ← chip back to the node; a section the node does not lead to has none."""
+    ← chip back to the node; a section the node does not lead to has none.
+    An envelope's section is the sequencer's (SEQ), its strip open."""
     r, d = pane
     st = _st(r)
-    view = ui_graph.view_of(r.panel)
-    node, home = next((n, ui_graph.home_page(n)) for n in view.nodes
-                      if ui_graph.home_page(n) is not None and ui_graph.drawn_node(st, n))
-    r.panel.select_graph_node(node.id)
+    envs = envelope.Envelopes()
+    envelope.register(r.reg, envs, r.clock)
+    r.router.use_bank(envs, r.clock)
+    d.run(d.wait(1))
+    node = ui_graph.view_of(r.panel).node("env.2")
+    home = ui_graph.home_page(node)
+    assert home is not None and home[0] == "seq"
+    ui_graph.bring_on(r.panel, node)
     d.run(d.wait(3))
+    assert ui_graph.drawn_node(st, node) and r.panel.graph_selected == node.id
     d.run(d.click("graph.side.open"), d.park(), d.wait(2))
     assert ui_pane.showing(r.panel) == home[0] and st["pane_drawn"] == [home[0]]
     assert "pane.back" in d.rects
@@ -234,6 +243,30 @@ def test_open_on_shows_the_nodes_section_and_back_returns(pane):  # noqa: F811
     other = next(k for k in ui_pane.TABS if k not in ("selection", home[0]))
     d.run(d.click(f"pane.{other}"), d.park(), d.wait(1))
     assert "pane.back" not in d.rects
+
+
+def test_a_hands_nodes_selection_is_its_own_block(pane, monkeypatch):  # noqa: F811
+    """A selected hands node, the second as the first, shows its own block
+    (`ghost_node`): its switch and, while on, its Style, Material and Draw;
+    no other hands node's, none of the tracker's page (the room's Mirror), and
+    no "open on" chip. With no note to read there is no "! more ▸" chip."""
+    r, d = pane
+    assert ui_graph.add_render(r.panel, ui_graph.render_edit(r.panel), "hands", None,
+                               (650.0, 80.0)) is None
+    d.run(d.wait(2))
+    r.reg["hands.2.on"].set(True)
+    blocks = []
+    real = ui_hands.ghost_node
+    monkeypatch.setattr(ui_hands, "ghost_node",
+                        lambda panel, node: (blocks.append(node), real(panel, node))[1])
+    r.panel.select_graph_node("render:hands.2")
+    d.run(d.wait(3))
+    assert ui_pane.showing(r.panel) == "selection" and r.panel.graph_selected == "render:hands.2"
+    assert blocks and set(blocks) == {"hands.2"}
+    drawn = {k.split("##")[-1] for k in d.rects}
+    assert {"hands.2.on", "hands.2.style", "hands.2.material", "hands.2.draw"} <= drawn
+    assert not {"hands.1.on", "hands.mirror", "hands.2.more", "graph.side.open"} & drawn
+    assert ui_graph.home_page(ui_graph.view_of(r.panel).node("render:hands.2")) is None
 
 
 def test_an_lfo_nodes_view_is_its_whole_editor_its_scope_above_its_knobs(pane, monkeypatch):  # noqa: F811
@@ -247,7 +280,7 @@ def test_an_lfo_nodes_view_is_its_whole_editor_its_scope_above_its_knobs(pane, m
     real_scope, real_where = ui_lfo.scope, ui_lfo.where
     monkeypatch.setattr(ui_lfo, "scope", lambda lf, *a, **k: (scoped.append(lf),
                                                               real_scope(lf, *a, **k))[1])
-    monkeypatch.setattr(ui_lfo, "where", lambda lf, clock: said.append(real_where(lf, clock))
+    monkeypatch.setattr(ui_lfo, "where", lambda lf, bpm: said.append(real_where(lf, bpm))
                         or said[-1])
     d.run(d.wait(1))
     node = next(n for n in ui_graph.view_of(r.panel).nodes if n.id == "lfo.2")
@@ -267,7 +300,7 @@ def test_the_clock_is_on_the_head_whatever_the_pane_shows(pane):  # noqa: F811
     press on the pad reaches the one clock."""
     r, d = pane
     for key in ("selection", "seq", "routing"):
-        r.reg["ui.page"].set(PAGE_KEYS.index("graph" if key == "selection" else key))
+        r.panel.go_page(PAGE_KEYS.index("graph" if key == "selection" else key))
         d.run(d.wait(2))
         assert ui_pane.showing(r.panel) == key
         for pid in (ui_tempo.TAP, ui_tempo.TRIGGER, ui_tempo.METER, f"{ui_tempo.BPM}.+",
@@ -341,6 +374,7 @@ def test_a_selected_pad_node_sets_its_dial_readings(tmp_path, monkeypatch):
         pad = ScriptedPad()
         r.panel.pad = pad
         _pad_pane(r.panel, pad)
+        ui_client.frame(r.panel)                 # the picks land in the slot after the frame
         assert r.reg.dial_modes == {"L": "blend", "R": "petal"}
 
 

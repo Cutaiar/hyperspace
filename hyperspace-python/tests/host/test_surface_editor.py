@@ -18,10 +18,14 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import app, surfaces, ui, ui_kit, ui_surface, undo
+from hyperspace.deck import NoRows
 from hyperspace.displays import CONTROL, DisplayList, Running, row
 from hyperspace.outputs import MARK_SELECTED, Handoff
+from hyperspace.params import Registry
 from hyperspace.placement import Screen
-from hyperspace.surfacelist import SurfaceList
+from hyperspace.surface import Reply
+from hyperspace.surface.refusal import BUSY, Refusal
+from hyperspace.surfacelist import Kept, SurfaceList
 from hyperspace.surfaces import Mask, Slice, Surface
 from hyperspace.ui import PAGE_KEYS
 
@@ -52,7 +56,7 @@ def ed(tmp_path, monkeypatch):
         d = Driver(step=lambda: frame(r.panel))
         d.record(monkeypatch.setattr)
         d.run(d.wait(2))
-        r.reg["ui.page"].set(PAGE_KEYS.index("output"))
+        r.panel.go_page(PAGE_KEYS.index("output"))
         d.run(d.wait(3))
         r.d = d
         yield r
@@ -64,6 +68,11 @@ def _open(r) -> tuple[float, float, float, float]:
     assert r.surfaces.editing is not None and r.surfaces.editing.tag == "TV"
     d.run(d.reveal("surface.1.canvas"), d.wait(1))
     return ui_surface.window_rect(d.rect("surface.1.canvas"))
+
+
+def _ed(r) -> ui_surface.Editor:
+    """The panel's own editor state on "TV": the selection, the mode, the drag."""
+    return ui_surface.editor(r.panel, "TV")
 
 
 def _drag(d, a, b):
@@ -82,18 +91,67 @@ def test_a_corner_dragged_lands_where_it_was_let_go_and_reaches_the_file(ed):
     assert SurfaceList(ed.surfaces.root).get("TV").pinned
 
 
+def test_a_dragged_corner_is_one_step_on_the_meta_stack_and_its_undo_drops_the_selection(ed):
+    meta = undo.Undo(Registry(), NoRows())
+    meta.holds(Kept(ed.surfaces))
+    undo.install_meta(meta)
+    try:
+        x0, y0, x1, y1 = _open(ed)
+        w, h = x1 - x0, y1 - y0
+        before = ed.surfaces.get("TV")
+        _drag(ed.d, (x0 + 1, y0 + 1), (x0 + 0.1 * w, y0 + 0.2 * h))
+        assert ed.surfaces.get("TV") != before and _ed(ed).picked == ("dst", 0, 0)
+        assert [s.label for s in meta.stack] == ["panel: move a corner on the wall"]
+        assert meta.undo() and ed.surfaces.get("TV") == before
+        ed.d.run(ed.d.wait(1))
+        assert _ed(ed).picked == (), "a row the editor did not choose drops its selection"
+    finally:
+        undo.install_meta(None)
+        undo.by_hand(False)
+
+
+def test_a_choice_that_lands_frames_later_keeps_the_selection_and_another_row_drops_it():
+    e = ui_surface.Editor("TV")
+    a, b, c, other = (Surface(slices=(Slice(name=n),)) for n in "abcd")
+    ui_surface._follow(e, a)
+    e.picked = ("dst", 0, 0)
+    ui_surface._choose(e, b, "one")
+    ui_surface._choose(e, c, "two")
+    ui_surface._follow(e, a)                         # neither has landed yet
+    assert ui_surface._now(e) == c and e.picked == ("dst", 0, 0)
+    ui_surface._follow(e, b)
+    assert e.chosen == [c] and e.picked == ("dst", 0, 0)
+    ui_surface._follow(e, c)
+    assert e.chosen == [] and e.picked == ("dst", 0, 0)
+    ui_surface._follow(e, other)
+    assert e.picked == ()
+
+
+def test_a_refused_write_is_no_longer_awaited_and_the_projectors_view_goes_again():
+    e = ui_surface.Editor("TV")
+    ui_surface._follow(e, Surface())
+    b = Surface(on=False)
+    ui_surface._choose(e, b, "off")
+    e.shown = {"testcard": True}
+    ui_surface._refused(e, b)(Reply(False, Refusal(BUSY, "busy")))
+    assert e.chosen == [] and e.shown == {} and ui_surface._now(e) == Surface()
+    e.shown = {"testcard": True}
+    ui_surface._refused(e)(Reply(True, results=[{"superseded": True}]))
+    assert e.shown == {}
+
+
 def test_an_arrow_moves_the_selected_corner_one_projector_pixel_and_shift_ten(ed):
     _, _, x1, y1 = _open(ed)
     d = ed.d
     d.run(d.click((x1 - 1, y1 - 1)), d.park(), d.wait(1))
-    assert ed.surfaces.editing.picked == ("dst", 0, 2)
+    assert _ed(ed).picked == ("dst", 0, 2)
     d.run(d.key(imgui.Key.left_arrow), d.wait(1))
     assert ed.surfaces.get("TV").slices[0].dst[2][0] == pytest.approx(1 - 1 / 1920)
     d.run(d.key(imgui.Key.up_arrow, imgui.Key.mod_shift), d.wait(1))
     assert ed.surfaces.get("TV").slices[0].dst[2][1] == pytest.approx(1 - 10 / 1080)
     assert imgui.get_io().want_capture_keyboard, "the loop's arrows stand aside meanwhile"
     d.run(d.key(imgui.Key.escape), d.wait(2))
-    assert ed.surfaces.editing.picked == ()
+    assert _ed(ed).picked == ()
 
 
 def test_a_mask_is_drawn_point_by_point_and_closed_on_its_first_point(ed):
@@ -106,7 +164,7 @@ def test_a_mask_is_drawn_point_by_point_and_closed_on_its_first_point(ed):
     pts = [(0.2, 0.2), (0.8, 0.25), (0.5, 0.8)]
     for fx, fy in pts:
         d.run(d.click((x0 + fx * w, y0 + fy * h)), d.wait(1))
-    assert len(ed.surfaces.editing.adding) == 3
+    assert len(_ed(ed).adding) == 3
     assert any(k == MARK_SELECTED for *_, k in ed.surfaces.editing.marks)
     d.run(d.click((x0 + 0.2 * w, y0 + 0.2 * h)), d.park(), d.wait(2))
     (m,) = ed.surfaces.get("TV").masks
@@ -156,9 +214,9 @@ def test_a_handle_dragged_past_the_window_can_be_picked_again(ed):
     assert tl == pytest.approx((-ui_surface.MARGIN, -ui_surface.MARGIN), abs=2 / w)
     d = ed.d
     d.run(d.key(imgui.Key.escape), d.wait(1))
-    assert ed.surfaces.editing.picked == ()
+    assert _ed(ed).picked == ()
     d.run(d.click((x0 + tl[0] * w, y0 + tl[1] * h)), d.park(), d.wait(1))
-    assert ed.surfaces.editing.picked == ("dst", 0, 0)
+    assert _ed(ed).picked == ("dst", 0, 0)
 
 
 def test_leaving_the_section_closes_the_editor_and_its_test_card(ed):
@@ -168,7 +226,7 @@ def test_leaving_the_section_closes_the_editor_and_its_test_card(ed):
     ed.surfaces.look()                                   # the loop's, each frame
     d.run(d.wait(1))
     assert ed.surfaces.shown("TV")[1] is True
-    ed.reg["ui.page"].set(PAGE_KEYS.index("seq"))
+    ed.panel.go_page(PAGE_KEYS.index("seq"))
     d.run(d.wait(2))
     ed.surfaces.look()
     ed.surfaces.look()
@@ -185,7 +243,7 @@ def _hold_alt(down: bool):
 
 def _split(ed, n: int, across: bool = True):
     d = ed.d
-    if n != ed.surfaces.editing.split:
+    if n != _ed(ed).split:
         d.run(d.reveal("surface.1.split"), d.enter("surface.1.split", n), d.park(), d.wait(1))
     words = "across" if across else "down"
     d.run(d.reveal(f"surface.1.split.{words}"), d.click(f"surface.1.split.{words}"), d.park(),
@@ -218,7 +276,7 @@ def test_a_welded_corner_drags_and_nudges_both_slices_and_alt_pulls_it_apart(ed)
     _drag(d, (x0 + 0.5 * w, y0 + 1), (x0 + 0.6 * w, y0 + 0.1 * h + 1))      # the shared top
     a, b = ed.surfaces.get("TV").slices
     assert a.dst[1] == b.dst[0] == pytest.approx((0.6, 0.1), abs=2 / w)
-    assert set(ed.surfaces.editing.welded) == {(0, 1), (1, 0)}
+    assert set(_ed(ed).welded) == {(0, 1), (1, 0)}
     d.run(d.key(imgui.Key.right_arrow), d.wait(1))
     a2, b2 = ed.surfaces.get("TV").slices
     assert a2.dst[1] == b2.dst[0] and a2.dst[1][0] == pytest.approx(a.dst[1][0] + 1 / 1920)
@@ -242,7 +300,7 @@ def test_the_slice_list_adds_duplicates_renames_turns_off_reorders_and_deletes(e
     d = ed.d
     d.run(d.click("surface.1.add"), d.park(), d.wait(1))
     s = ed.surfaces.get("TV")
-    assert len(s.slices) == 2 and ed.surfaces.editing.slice == 1
+    assert len(s.slices) == 2 and _ed(ed).slice == 1
     d.run(d.click("surface.1.name"), d.key(imgui.Key.a, d.ctrl), d.type("top"),
           d.key(imgui.Key.enter), d.park(), d.wait(1))
     assert ed.surfaces.get("TV").slices[1].name == "top"
@@ -253,7 +311,7 @@ def test_the_slice_list_adds_duplicates_renames_turns_off_reorders_and_deletes(e
     d.run(d.click("surface.1.slice.0.down"), d.park(), d.wait(1))
     assert [sl.on for sl in ed.surfaces.get("TV").slices] == [True, False, True]
     d.run(d.click("surface.1.slice.1"), d.park(), d.wait(1))
-    assert ed.surfaces.editing.slice == 1
+    assert _ed(ed).slice == 1
     d.run(d.click("surface.1.delete"), d.park(), d.wait(1))
     assert [sl.on for sl in ed.surfaces.get("TV").slices] == [True, True]
 
@@ -319,7 +377,7 @@ def _warp(ed, cols: int = 3, rows: int = 3) -> tuple[float, float, float, float]
     _open(ed)
     d = ed.d
     d.run(d.click("surface.1.warp"), d.park(), d.wait(1))
-    assert ed.surfaces.editing.mode == "warp"
+    assert _ed(ed).mode == "warp"
     for axis, n in (("cols", cols), ("rows", rows)):
         if n != 3:
             d.run(d.reveal(f"surface.1.{axis}"), d.enter(f"surface.1.{axis}", n), d.park(), d.wait(1))
@@ -357,7 +415,7 @@ def test_shift_click_takes_several_points_and_a_drag_moves_them_together(ed):
     a, b = _point(r, sl, 5), _point(r, sl, 6)
     d.run(d.click(a), d.wait(1), _hold(imgui.Key.left_shift, imgui.Key.mod_shift, True),
           d.click(b), _hold(imgui.Key.left_shift, imgui.Key.mod_shift, False), d.wait(1))
-    assert ed.surfaces.editing.points == (5, 6)
+    assert _ed(ed).points == (5, 6)
     _drag(d, a, (a[0] + 0.05 * w, a[1] + 0.1 * h))
     after = surfaces.control_points(ed.surfaces.get("TV").slices[0])
     before = surfaces.control_points(sl)
@@ -374,7 +432,7 @@ def test_a_click_on_a_grid_line_takes_its_row_or_column_and_arrows_nudge_it(ed):
     sl = ed.surfaces.get("TV").slices[0]
     a, b = _point(r, sl, 4), _point(r, sl, 5)                    # row 1, between columns 0 and 1
     d.run(d.click(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)), d.wait(1))
-    assert ed.surfaces.editing.points == (4, 5, 6, 7)
+    assert _ed(ed).points == (4, 5, 6, 7)
     d.run(d.key(imgui.Key.down_arrow), d.wait(1))
     pts = surfaces.control_points(ed.surfaces.get("TV").slices[0])
     assert [p[1] for p in pts[4:8]] == pytest.approx([1 / 3 + 1 / 1080] * 4)
@@ -384,7 +442,7 @@ def test_a_click_on_a_grid_line_takes_its_row_or_column_and_arrows_nudge_it(ed):
     assert imgui.get_io().want_capture_keyboard
     top, below = _point(r, sl, 1), _point(r, sl, 5)            # column 1, rows 0 and 1
     d.run(d.click((top[0], (top[1] + below[1]) / 2)), d.wait(1))
-    assert ed.surfaces.editing.points == (1, 5, 9, 13)
+    assert _ed(ed).points == (1, 5, 9, 13)
 
 
 def test_a_box_dragged_across_the_wall_takes_the_points_in_it(ed):
@@ -392,7 +450,7 @@ def test_a_box_dragged_across_the_wall_takes_the_points_in_it(ed):
     w, h = r[2] - r[0], r[3] - r[1]
     d = ed.d
     _drag(d, (r[0] + 0.2 * w, r[1] + 0.2 * h), (r[0] + 0.9 * w, r[1] + 0.9 * h))
-    assert ed.surfaces.editing.points == (5, 6, 9, 10)
+    assert _ed(ed).points == (5, 6, 9, 10)
     assert ed.surfaces.get("TV").slices[0].grid.offsets == ((0.0, 0.0),) * 16
 
 
@@ -462,10 +520,10 @@ def test_on_a_fine_grid_a_click_takes_the_point_under_it_and_a_line_between_poin
     g = sl.grid
     mid = g.index(8, 8)
     d.run(d.click(_point(r, sl, mid)), d.wait(1))
-    assert ed.surfaces.editing.points == (mid,)
+    assert _ed(ed).points == (mid,)
     a, b = _point(r, sl, g.index(3, 8)), _point(r, sl, g.index(4, 8))
     d.run(d.click(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)), d.wait(1))
-    assert ed.surfaces.editing.points == tuple(g.index(i, 8) for i in range(17))
+    assert _ed(ed).points == tuple(g.index(i, 8) for i in range(17))
 
 
 def test_a_long_slice_name_leaves_the_warp_sizes_inside_the_pane(ed):
@@ -492,7 +550,7 @@ def test_a_crowded_row_leaves_the_other_handles_their_whole_reach(ed):
     sl = ed.surfaces.get("TV").slices[0]
     x, y = _point(r, sl, 9)                                      # row 2, far from the crowd
     d.run(d.click((x + 3, y)), d.wait(1))
-    assert ed.surfaces.editing.points == (9,)
+    assert _ed(ed).points == (9,)
 
 
 def test_the_editor_shows_why_and_no_controls_while_no_file_could_keep_an_edit(ed):
@@ -528,7 +586,7 @@ def _slice_feather(r):
 
 
 def _split_count(r):
-    e = r.surfaces.editing
+    e = _ed(r)
     return lambda: e.split, lambda: setattr(e, "split", 2)
 
 
@@ -543,7 +601,7 @@ def _mask_feather(r):
 
 def _cells(r):
     r.d.run(r.d.click("surface.1.warp"), r.d.park(), r.d.wait(1))
-    e = r.surfaces.editing
+    e = _ed(r)
     return lambda: e.cells[0], lambda: setattr(e, "cells", (1, 3))
 
 
@@ -614,8 +672,14 @@ def test_a_slider_let_go_chooses_the_surface_and_reaches_the_file(case, either):
     assert fresh == either.surfaces.get("TV")
 
 
+# the sliders that set the editor's own count, which reaches a surface only by a chip
+EDITOR_COUNTS = ("split", "cols")
+
+
 @pytest.mark.parametrize("case", SLIDERS)
 def test_a_slider_drag_reports_the_hand_to_undo(case, either, monkeypatch):
+    """The frame's start reports the held mouse (`ui_pane.left`); a slider that writes the
+    surface is reported again where the engine lands its write (`Surface.land`)."""
     key, setup, dx = SLIDERS[case]
     _open(either)
     read, reset = setup(either)
@@ -634,4 +698,5 @@ def test_a_slider_drag_reports_the_hand_to_undo(case, either, monkeypatch):
     before = read()
     d.run(drag(d, key, 3 * dx))
     assert read() != before
-    assert {"inline_raw", "_raw_slider"} & set(said)
+    assert "left" in said
+    assert ("land" in said) == (case not in EDITOR_COUNTS)

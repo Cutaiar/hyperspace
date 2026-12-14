@@ -71,7 +71,7 @@ the cap of 16, come and go by stable id like the LFOs. Its loadable patch key,
 ``"envs"``, is written only when there are extras (`loadable.LoadedPatch.document`
 compares with `DEFAULT`), so a file saved without any is the file it was.
 
-Nothing here imports from the host but the leaf `modbank`: the clock and
+Nothing here imports from the host but the leaves `adsr` and `modbank`: the clock and
 the registry are duck-typed arguments (tests/modulators/test_boundary.py).
 """
 
@@ -80,6 +80,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from .adsr import shape
 from .modbank import Bank
 from .writes import Observed
 from .writes import cell as cell_of
@@ -93,9 +94,6 @@ LEGATO, RESET = 0, 1
 STAGES = ("idle", "attack", "hold", "decay", "sustain", "release")
 IDLE, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE = range(6)
 T_LO, T_HI = 0.001, 8.0      # every stage time's log range, s (or beats)
-# the modifiers' curve exponent (modifiers.CURVE_POW) — copied, not
-# imported: a leaf imports nothing from the host
-CURVE_POW = 4.0
 REST = 0.0
 GROUP = "env"                # the registry group and the id prefix ``env.<n>``
 KNOBS = ("mode", "attack", "hold", "decay", "sustain", "release", "curve", "sync",
@@ -104,13 +102,6 @@ KNOBS = ("mode", "attack", "hold", "decay", "sustain", "release", "curve", "sync
 ATTR = {"release": "rel"}
 _FIRE, _RELEASE = 0, 1
 _RUNNING = (ATTACK, HOLD, DECAY, RELEASE)   # the stages that end on their own
-
-
-def shape(x: float, curve: float) -> float:
-    """How far a stage x ∈ [0, 1] of the way through has travelled."""
-    x = 0.0 if x < 0.0 else min(x, 1.0)
-    c = -1.0 if curve < -1.0 else min(curve, 1.0)
-    return x ** (CURVE_POW ** c)
 
 
 @dataclass

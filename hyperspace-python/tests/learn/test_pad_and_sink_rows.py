@@ -19,6 +19,7 @@ from hyperspace.control import Control
 from hyperspace.learn import Learn
 from hyperspace.params import build_registry
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.surface import learns
 from hyperspace.view import ViewState
 
 
@@ -139,8 +140,9 @@ def test_learn_sink_sends_a_param_on_a_port_as_a_meta_row_at_once(tmp_path):
     rig = devices.DeviceRegistry(devices=[d], ctx=d.ctx)
     learn = Learn(r.reg, r.table, devices=rig)
     hand_row = r.table.add(Binding("hand:right.y", "shape.1.bright", "position"))
-    assert [a for a, _ in ui.sink_items(learn)][:2] == ["bridge:0", "bridge:1"]
-    assert ui.sink_items(learn)[2][1] == "bridge:2  ·  pitch ch3"
+    items = ui.sink_items(learns.reading(NS(learn=learn), rig)["sinks"])
+    assert [a for a, _ in items][:2] == ["bridge:0", "bridge:1"]
+    assert items[2][1] == "bridge:2  ·  pitch ch3"
     b = learn.learn_sink("shape.1.bright", "bridge:2")
     assert (b.source, b.target, b.op) == ("param:shape.1.bright", "bridge:2", "send")
     assert learn.pending is None and not learn.refused and learn.learning is None

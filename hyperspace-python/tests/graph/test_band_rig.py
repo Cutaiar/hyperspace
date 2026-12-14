@@ -41,7 +41,7 @@ class _Store:
 def rig(shell_rig):  # noqa: F811
     reg = DeviceRegistry([], devices=[])
     reg.store, reg.relist = _Store(), lambda: None
-    shell_rig.panel.devices = reg
+    shell_rig.panel.devices = shell_rig.api.devices = reg
     return shell_rig
 
 

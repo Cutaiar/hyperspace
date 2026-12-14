@@ -65,13 +65,13 @@ def test_above_the_end_the_off_air_deck_draws_first_at_each_outputs_size(monkeyp
 
     main = SimpleNamespace(cloud_source=None, poi_source=None, bands=(0.5,), bg_alpha=0.5,
                            max_frame=(1920, 1080), dim=0.3,
-                           hands_source=None)
-    r = SimpleNamespace(hands_source="hands", wiring="its own", media="its own",
+                           hands_devices=None)
+    r = SimpleNamespace(hands_devices="hands", wiring="its own", media="its own",
                         cloud_source="clouds", poi_source="poi")
     hand_over(main, r)
     assert r.max_frame == (1920, 1080) and r.dim == 1.0 and r.bg_alpha == 0.5
     assert r.bands == (0.5,)
-    assert (r.cloud_source, r.poi_source, r.hands_source) == ("clouds", "poi", "hands")
+    assert (r.cloud_source, r.poi_source, r.hands_devices) == ("clouds", "poi", "hands")
     assert r.wiring == "its own" and r.media == "its own"
 
     log: list[str] = []
@@ -146,7 +146,7 @@ def test_the_mix_is_linear_ends_on_the_other_decks_bytes_and_comes_before_the_di
     pic = _solid(ctx, size, (0, 0, 0, 255))
     _, fbo = _target(ctx, size, (0, 0, 0, 255))
     v = OutputDraw(Switches(dim=0.5), size, target=fbo, viewport=(0, 0, *size), mix=white, mix_k=1.0)
-    r._compose(v, "k", False, {"k": pic}, set(), size)
+    r._compose(v, "k", {"k": pic}, set(), size)
     assert abs(int(_read(fbo, size)[0, 0, 0]) - 128) <= 1
 
     # a presenter mixes as the pass does: the same bytes at 1, half at 0.5, and before the dim

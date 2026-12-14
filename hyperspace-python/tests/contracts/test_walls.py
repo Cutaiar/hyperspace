@@ -65,24 +65,24 @@ def _mods(*names: str) -> set[str]:
 # what a patch is made of, and what draws one
 PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
-    "lfo", "envelope", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
-    "field", "geometry", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
-    "segment", "dream", "dreamhook", "media", "previews", "crops")
+    "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
+    "field", "geometry", "catalog", "glyphs", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
+    "segment", "dream", "dreamhook", "media", "previews", "crops", "cropquads")
 # what is set for a performance or an install
 META_MODULES = _mods(
-    "deck", "playlist", "players", "pointer", "app", "devices", "devicelist", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
-    "hotreload", "watchdog", "midiports", "midi", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
-    "osc", "kinect", "skeleton", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands",
-    "tempo", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
+    "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicelist", "interface_map", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement",
+    "hotreload", "watchdog", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "osc", "kinect", "kinectspec", "skeleton", "bodyspec", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
+    "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
 # below stands guard over what a patch module takes from them. DEBT: both-layers-modules
 BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "learn",
                     "outputs", "groupwords", "hot_slots", "writes")
-# above both: the panel and the headless tools, which may read either
-# (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
+# above both: the panel, the edit layer, the control API and the headless tools, which may
+# read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
 # the package's)
-ABOVE = _mods("ui", "graphview", "headless", "offline", "dkit")
+ABOVE = _mods("ui", "graphview", "headless", "offline", "dkit", "surface")
 
 # The named surface: every way a patch module reaches a module of the meta controller's today,
 # (module, what it imports, the names) and why. A new crossing fails the wall until it is named
@@ -104,6 +104,9 @@ SURFACE = {
     ("graph", "world"): ({"aligned"},
                          "a point cloud is drawn at its world pose: the world's offset on it"),
     ("ghost", "world"): ({"Pose", "quat_of"}, "the hands' calibration is their world pose"),
+    ("ghost", "hands.room"): ({"MODES", "declare_mirror"},
+                              ("the tracker's: its tracking modes' basis and the room's "
+                               "mirror every hands node follows")),
     ("render", "poi"): ({"*"}, "LISTED, should not cross: the guide's state, an experiment's"),
     ("render", "poi_guide"): ({"PoiGuide"}, "LISTED, should not cross: drawn over the outputs"),
 }

@@ -1,5 +1,5 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/28",
  "name": "1 one shape",
  "note": "659: the shape, hands in the scene, one effect",
  "values": {
@@ -128,9 +128,9 @@
   "palette.1.a4_sat": 0.0,
   "palette.1.a4_val": 1.0,
   "hands.1.on": true,
-  "hands.1.alpha": 1.0,
-  "hands.1.guide": 1,
-  "hands.1.tethers": false,
+  "composite.1.over_alpha": 1.0,
+  "hands.1.guide.show": 1,
+  "hands.1.guide.tethers": false,
   "hands.1.style": 0,
   "pad.dial.left": 0,
   "pad.dial.right": 1,
@@ -310,18 +310,41 @@
  },
  "graph": {"frame": "wired",
  "nodes": [
-  {"kind": "hands", "laid": "over"},
+  {"kind": "hands"},
   {"kind": "effect", "file": "palette"},
-  {"kind": "camera"}
+  {"kind": "camera"},
+  {"kind": "composite"}
  ],
  "wires": [
   {"from": "camera.1", "to": "scene.camera"},
   {"from": "shape.1", "to": "scene.geometry"},
   {"from": "hands.1", "to": "scene.geometry"},
   {"from": "scene", "to": "palette.1.slot.1.image"},
-  {"from": "palette.1.slot.1", "to": "output.all.image"},
-  {"from": "hands.1", "to": "hands.1.layer.hands"},
-  {"from": "hands.1.layer", "to": "output.all.guide"}
+  {"from": "hands.1", "to": "hands.1.guide.hands"},
+  {"from": "palette.1.slot.1", "to": "composite.1.under"},
+  {"from": "hands.1.guide", "to": "composite.1.over"},
+  {"from": "composite.1", "to": "output.all.image"},
+  {"from": "camera.1", "to": "hands.1.guide.camera"}
  ]},
- "state": {"shape.1": {"spin": {"ql": [-0.099833417, 0.0, 0.0, 0.995004165], "qr": [0.188858895, 0.0, 0.0, 0.982004235]}}}
+ "state": {
+  "shape.1": {
+   "spin": {
+    "ql": [
+     -0.099833417,
+     0.0,
+     0.0,
+     0.995004165
+    ],
+    "qr": [
+     0.188858895,
+     0.0,
+     0.0,
+     0.982004235
+    ]
+   }
+  }
+ },
+ "groups": [
+  {"id": "group.1", "name": "hands overlay", "nodes": ["render:hands.1.guide", "render:composite.1"], "open": false}
+ ]
 }

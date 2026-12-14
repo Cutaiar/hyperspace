@@ -13,8 +13,8 @@ Top to bottom (`SECTIONS`):
   (`Renderer.want_swatches`): what face 0 shows of that mode on the
   inputs as they are now, one mode redrawn a frame, so the strip is also
   a preview of the current inputs on every pattern. A chip's hover is its
-  mode's one line (`patterns.MODES[k].about`); a click is its `mode`'s
-  Param.set — one undo step, like any choice; a right-click is the
+  mode's one line (`patterns.MODES[k].about`); a click sets its `mode`
+  — one undo step, like any choice; a right-click is the
   param's menu (learn a knob to step the patterns). Under the chips: the
   mode on show, its line, and the GLSL error while patterns.glsl does not
   compile (the last good version keeps drawing); while the faces of the
@@ -33,7 +33,8 @@ Top to bottom (`SECTIONS`):
   the convention puts on it
   (`suggest`: lane k for SCALE … SHARP, the factory's layout; LFO 1 and
   LFO 2 for HUE and SPREAD), into the loaded patch, staying on this
-  panel. "all neutral" puts every base back at 1.0 as one undo step. On
+  panel. Should a performer take the input before it lands, the engine
+  asks Replace / Keep, and the panel's modal draws it (`ui_routing.modal`). "all neutral" puts every base back at 1.0 as one undo step. On
   FLAT, which runs no pattern, the rows are dimmed but live.
 - **media**: the layer over the pattern — the picture wired into
   its `media` — its alpha, size and path, and the path's depth and
@@ -42,24 +43,27 @@ Top to bottom (`SECTIONS`):
   header of its own, so the panel shows every one of the node's params;
 - a last faint line: what a right-click on an input offers.
 
-Every value is read through the registry by its id, never off the deck's
-render state. A function over the Panel, like ui_fx: no state of its own,
-and a save of this file lands live (hotreload.MODULES). Every write is a base through
-the param (Param.set / set_value) or a row into the live table — the
-undo watcher makes each its step — except "all neutral", which pushes its
-own named step first.
+It reaches the engine through the panel's client alone (`ui_client`): a
+value from its mirror, a param's label and kind from its description, what
+drives an input and a source's name from the table's reads (`Surface.rows`,
+`source`), where the node is wired (`wires`, `matching`), the swatches as
+pictures by name (`pictures`, ``swatch``) and the shader's error
+(`render_error`). Every write is a command, one undo step each: a base
+(``set``), a route (``route``), and "all neutral" one batch of sets. A
+function over the Panel, like ui_fx: no state of its own, and a save of this
+file lands live (hotreload.MODULES).
 """
 
 from __future__ import annotations
 
-import re
-
 from imgui_bundle import imgui
 
-from . import learn, patterns, ui, ui_routing, undo
+from . import patterns, ui, ui_client, ui_nav, ui_routing
 from .params import Kind
 from .patterns import INPUTS, MODES, N_INPUTS
 from .routing import PATTERN_DEPTH
+from .surface import Command
+from .surface.pictures import SWATCH_KIND
 from .view import SHAPE_KIND
 
 # each section's params by their keys, under the node's id
@@ -67,7 +71,7 @@ MODE, MIX = "mode", "mix"
 MOD_KEYS = tuple(f"mod.{k}" for k in range(N_INPUTS))
 MEDIA = tuple(f"media_{k}" for k in ("alpha", "scale", "path", "amp", "rate"))
 # a shape's faces switch, which a pattern shows on
-SHAPE_FACES = re.compile(rf"{SHAPE_KIND}\.[1-9][0-9]*\.faces")
+SHAPE_FACES = rf"{SHAPE_KIND}\.[1-9][0-9]*\.faces"
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("pattern", "pattern", (MODE, MIX)),
@@ -85,7 +89,8 @@ NEUTRAL_CHIP = "1"
 NEUTRAL_TIP = "Back to 1.0 — the pattern as designed."
 ALL_NEUTRAL = "all neutral"
 ALL_NEUTRAL_TIP = "Every input back to 1.0 — the pattern as designed. One undo step."
-NEUTRAL_STEP = "neutral pattern inputs"     # the undo step "all neutral" pushes
+NEUTRAL_STEP = "neutral pattern inputs"     # the undo step "all neutral" is
+FACES_ON = "faces on"                       # …and the faces chip
 PREV, NEXT = "‹", "›"
 FACES_OFF = "Faces is off"
 FLAT_NOTE = "a plain fill: no pattern runs, so the inputs do nothing"
@@ -105,55 +110,63 @@ def ids(name: str, keys) -> tuple[str, ...]:
     return tuple(f"{name}.{k}" for k in keys)
 
 
+def swatch_id(name: str, k: int) -> str:
+    """Mode `k`'s swatch of pattern node `name`, as a picture by name."""
+    return f"{name}:{k}"
+
+
 def faces_of(panel, name: str) -> list[str]:
     """The faces switches pattern node `name` shows on: those of the shapes
     its wires go into the faces of (`shape.2.faces`); with none straight (a
     run of effects between, or no graph to ask), every shape's."""
-    spec = panel.graph_now()[1] if hasattr(panel, "graph_now") else None
-    wires = spec.all_wires() if spec is not None else ()
-    fed = [f"{w.node}.faces" for w in wires if w.src == name and w.port == "faces"]
-    got = fed or [p.id for p in panel.reg if SHAPE_FACES.fullmatch(p.id)]
-    return [pid for pid in got if pid in panel.reg]
+    c = ui_client.of(panel)
+    if c is None:
+        return []
+    fed = [f"{w['node']}.faces" for w in c.wires(name) if w["port"] == "faces"]
+    got = fed or c.matching(SHAPE_FACES)
+    return [pid for pid in got if c.describe(pid) is not None]
 
 
 def draw(panel, name: str, pids) -> None:
     """Pattern node `name`'s sections (`SECTIONS`), then any of `pids` — the
     node's param ids — that no section names, under `OTHER`, then the hint."""
-    r = panel.reg
-    if f"{name}.{MODE}" not in r:
+    c = ui_client.of(panel)
+    p = None if c is None else c.view(f"{name}.{MODE}")
+    if c is None or p is None:
         return
-    rend = panel.renderer
-    if rend is not None and hasattr(rend, "want_swatches"):
-        rend.want_swatches(name)        # the strip's pictures: drawn only while asked
-    p = r[f"{name}.{MODE}"]
-    mode = int(p.value)                 # what shows: the effective choice
+    # the strip's pictures: drawn only while asked
+    c.ask_pictures(SWATCH_KIND, [swatch_id(name, k) for k in range(len(MODES))])
+    mode = int(p.value or 0)            # what shows: the effective choice
     mode = mode if 0 <= mode < len(MODES) else 0
 
     imgui.spacing()
     panel._section("pattern", "pattern")
     panel._slider(f"{name}.{MIX}")
-    _browser(panel, p, mode)
+    _browser(panel, name, p, mode)
     _about(panel, name, p, mode)
     imgui.spacing()
     _inputs(panel, name, mode)
     imgui.spacing()
     panel._section("media", note=f"the picture wired into {name}.media")
     for pid in ids(name, MEDIA):
-        ui._micro(panel.reg[pid].label, ui.FAINT)     # its name over it: the slider says the value
-        _stock(panel, pid)
+        v = c.view(pid)
+        if v is None:
+            continue
+        ui._micro(v.label, ui.FAINT)     # its name over it: the slider says the value
+        _stock(panel, v)
     named = {pid for _, _, keys in SECTIONS for pid in ids(name, keys)}
-    rest = [pid for pid in pids if pid not in named and pid in r]
+    rest = [v for v in (c.view(pid) for pid in pids if pid not in named) if v is not None]
     if rest:
         imgui.spacing()
         panel._section(OTHER)
-        for pid in rest:
-            _stock(panel, pid)
+        for v in rest:
+            _stock(panel, v)
     _faint(HINT)
 
 
-def _stock(panel, pid: str) -> None:
+def _stock(panel, v: ui_client.ParamView) -> None:
     """One param as the stock widget for its kind."""
-    kind = panel._real(panel.reg[pid]).kind
+    pid, kind = v.id, v.kind
     if kind is Kind.CONTINUOUS:
         panel._slider(pid)
     elif kind is Kind.TOGGLE:
@@ -166,7 +179,7 @@ def _stock(panel, pid: str) -> None:
 
 # ---- the patterns ----
 
-def _browser(panel, p, mode: int) -> None:
+def _browser(panel, name: str, p: ui_client.ParamView, mode: int) -> None:
     """A chip per mode, COLS to a row, the rows close together."""
     sp = imgui.get_style().item_spacing.x
     n = len(MODES)
@@ -176,19 +189,19 @@ def _browser(panel, p, mode: int) -> None:
     for k in range(n):
         if k % COLS:
             imgui.same_line()
-        if _mode_chip(panel, p, k, k == mode, w) and k != int(p.base):
-            p.set(k)
+        if _mode_chip(panel, name, p, k, k == mode, w) and k != int(p.base):
+            panel._choose(p, k)
     imgui.pop_style_var()
 
 
-def _steps(panel, p) -> None:
+def _steps(panel, p: ui_client.ParamView) -> None:
     """‹ and ›: the previous and the next pattern, round the ends."""
     n = len(MODES)
     for step, label in zip((-1, 1), _step_labels(p), strict=True):
         if step > 0:
             imgui.same_line()
         if ui.chip(label):
-            p.set((int(p.base) + step) % n)     # a scene-setter's write to the base
+            panel._choose(p, (int(p.base) + step) % n)
         panel._tip(p, "previous pattern" if step < 0 else "next pattern")
         panel._ctx(p, key=f".step{step}")
 
@@ -197,7 +210,7 @@ def _step_labels(p) -> tuple[str, str]:
     return f"{PREV}##prev.{p.id}", f"{NEXT}##next.{p.id}"
 
 
-def _mode_chip(panel, p, k: int, lit: bool, w: float) -> bool:
+def _mode_chip(panel, name: str, p: ui_client.ParamView, k: int, lit: bool, w: float) -> bool:
     """One mode: its swatch, a disc at the left end, and its name; solid
     red while it is the one on show. Returns the click."""
     pos = imgui.get_cursor_screen_pos()
@@ -211,11 +224,11 @@ def _mode_chip(panel, p, k: int, lit: bool, w: float) -> bool:
     d = CELL_H - 2 * SWATCH_INSET
     a = imgui.ImVec2(pos.x + SWATCH_INSET, pos.y + SWATCH_INSET)
     b = imgui.ImVec2(a.x + d, a.y + d)
-    tex = _swatch(panel, k)
-    if tex is not None:
-        # GL's way up: the picture's first row is its bottom
-        dl.add_image_rounded(imgui.ImTextureRef(tex.glo), a, b, imgui.ImVec2(0, 1),
-                             imgui.ImVec2(1, 0), ui.u32(imgui.ImVec4(1, 1, 1, 1)), d / 2)
+    c = ui_client.of(panel)
+    got = None if c is None else c.picture(SWATCH_KIND, swatch_id(name, k))
+    if got is not None:
+        dl.add_image_rounded(imgui.ImTextureRef(got["glo"]), a, b, imgui.ImVec2(*got["uv0"]),
+                             imgui.ImVec2(*got["uv1"]), ui.u32(imgui.ImVec4(1, 1, 1, 1)), d / 2)
     else:
         dl.add_circle_filled(imgui.ImVec2(a.x + d / 2, a.y + d / 2), d / 2, ui.u32(ui.LINE))
     imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
@@ -235,24 +248,19 @@ def _mode_chip(panel, p, k: int, lit: bool, w: float) -> bool:
     return hit
 
 
-def _swatch(panel, k: int):
-    """Mode `k`'s swatch texture from the renderer, or None (no renderer,
-    a headless test, not drawn yet)."""
-    rend = panel.renderer
-    get = getattr(rend, "swatch", None)
-    return get(k) if get is not None else None
-
-
-def _about(panel, name: str, p, mode: int) -> None:
+def _about(panel, name: str, p: ui_client.ParamView, mode: int) -> None:
     """The mode on show: its name and its line, wrapped short of ‹ ›,
     which sit at the right end of its first line. In the line's place, so
     the panel is no taller for them: the GLSL error while patterns.glsl
     does not compile, else while the faces it shows on are off a line
     saying so and a chip that switches them on."""
     m = MODES[mode]
-    err = " ".join((getattr(panel.renderer, "pattern_error", "") or "").split())
+    c = ui_client.of(panel)
+    if c is None:
+        return
+    err = c.render_error("pattern")
     faces = faces_of(panel, name)
-    off = bool(faces) and not any(panel.reg[pid].value for pid in faces)
+    off = bool(faces) and not any(c.base(pid) for pid in faces)
     sp = imgui.get_style().item_spacing.x
     avail = imgui.get_content_region_avail().x
     left, y0 = imgui.get_cursor_pos_x(), imgui.get_cursor_pos_y()
@@ -270,11 +278,10 @@ def _about(panel, name: str, p, mode: int) -> None:
     elif off:
         imgui.text_colored(ui.WARN, FACES_OFF)
         imgui.same_line()
-        f = panel.reg[faces[0]]
-        if ui.chip(f"faces on##idle.{f.id}"):
-            for pid in faces:
-                panel.reg[pid].set(True)
-        panel._tip(f, "Switch the faces on.")
+        f = faces[0]
+        if ui.chip(f"{FACES_ON}##idle.{f}"):
+            c.send(*(Command("set", pid, {"on": True}) for pid in faces), label=FACES_ON)
+        panel._tip(c.view(f), "Switch the faces on.")
     else:
         imgui.push_text_wrap_pos(stop)
         imgui.text_colored(ui.FAINT, FLAT_NOTE if mode == 0 else m.about)
@@ -318,7 +325,10 @@ def _input_row(panel, node: str, k: int, mode: int, sp: float) -> None:
     """Two lines: the name, what it does in this mode and what drives it;
     then the slider and the neutral chip."""
     pid = f"{node}.{MOD_KEYS[k]}"
-    p = panel.reg[pid]
+    c = ui_client.of(panel)
+    p = None if c is None else c.view(pid)
+    if c is None or p is None:
+        return
     name = INPUTS[k].name
     x0 = imgui.get_cursor_pos_x()
     avail = imgui.get_content_region_avail().x
@@ -347,11 +357,14 @@ def _input_row(panel, node: str, k: int, mode: int, sp: float) -> None:
                 open_routing(panel, pid)
             if imgui.is_item_hovered():
                 ui.tooltip(f"{said}\n{ROUTING_TIP}")
-        elif _link(f"+ {offer[1]}##route.{pid}", ui.DIM):
-            ui_routing.add_route(panel, pid, source=offer[0], depth=ROUTE_DEPTH)
-        elif imgui.is_item_hovered():
-            ui.tooltip(f"Route {offer[1]} here: a push at depth {ROUTE_DEPTH}, into "
-                              "the loaded patch. ROUTING shows and edits it.")
+        elif offer is not None:
+            src, named = offer
+            if _link(f"+ {named}##route.{pid}", ui.DIM):
+                c.send(Command("route", pid, {"source": src, "depth": ROUTE_DEPTH}),
+                       label=f"route {named} into {p.label}")
+            elif imgui.is_item_hovered():
+                ui.tooltip(f"Route {named} here: a push at depth {ROUTE_DEPTH}, into "
+                           "the loaded patch. ROUTING shows and edits it.")
     imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() - (ROWS_GAP - ROW_GAP))
     # the second line: the slider, then neutral
     chip = f"{NEUTRAL_CHIP}##neutral.{pid}"
@@ -360,7 +373,7 @@ def _input_row(panel, node: str, k: int, mode: int, sp: float) -> None:
     at = abs(p.base - NEUTRAL) < 1e-9
     imgui.push_style_color(imgui.Col_.text, ui.FAINT if at else ui.TEXT)
     if ui.chip(chip) and not at:
-        p.set_value(NEUTRAL)
+        panel._set(p, {"value": NEUTRAL})
     imgui.pop_style_color()
     if imgui.is_item_hovered():
         ui.tooltip(NEUTRAL_TIP)
@@ -373,22 +386,17 @@ def drivers(panel, pid: str) -> str:
     sets its base ("macro.4 sets its base"). A desk control is the loaded
     loadable patch's or the meta controller's (bindings.json's): either sets the base, so
     a row it drives offers no "+ <source>". "" when nothing does, or with
-    no table."""
-    table = panel._table()
-    if table is None:
+    no table (`Surface.rows`)."""
+    c = ui_client.of(panel)
+    if c is None:
         return ""
-    router = ui_routing.router_of(panel)
-    desk, routes, meta_rows = learn.bound(table, (pid,))
-    macros = getattr(table, "macros", {}) or {}
+    got = c.rows(pid)
     said = []
-    for b in routes:
-        line = router.describe(b) if router is not None else b.describe()
-        for mid, _sub in table.depth_subs(b):
-            line += f" × {macros[mid].label or mid}"
-        said.append(line if b.enabled else f"{line} (off)")
-    said += [f"{ui_routing.control_glyph(table, b)} sets it" for b in desk + meta_rows]
-    said += [f"{m.label or mid} sets its base" for mid, m in macros.items()
-             if any(s.base == pid for s in m.subs)]
+    for r in got["routes"]:
+        line = r["words"] + "".join(f" × {m}" for m in r["scaled"])
+        said.append(line if r["enabled"] else f"{line} (off)")
+    said += [f"{r['words']} sets it" for r in got["desk"] + got["meta"]]
+    said += [f"{m} sets its base" for m in got["macros"]]
     return " · ".join(said)
 
 
@@ -396,44 +404,31 @@ def suggest(panel, k: int) -> tuple[str, str] | None:
     """(source, its name) the convention puts on input `k`: lane k of the
     analyzer the desk controls for SCALE … SHARP (the factory routes' layout —
     SUB on SCALE … AIR on SHARP), LFO 1 and 2 for HUE and SPREAD while the
-    patch has them. None with no table, or no analyzer for a lane."""
-    router = ui_routing.router_of(panel)
-    if router is None:
+    patch has them (an LFO is added on the canvas, not offered here). None
+    with no table, or no analyzer for a lane (`Surface.source`)."""
+    c = ui_client.of(panel)
+    if c is None:
         return None
-    lst = panel.control.lst
-    if k not in SUGGEST and lst is None:
-        return None
-    source = SUGGEST.get(k) or f"lane@{lst.id}:{k}"
-    scheme, i = router.lane(source)
-    lfos = router.__dict__.get("lfos")
-    if scheme == "lfo" and lfos is not None and i + 1 not in lfos:
-        return None                     # (an LFO is added on the canvas, not offered here)
-    labels = getattr(router, "labels", {}).get(scheme) or []
-    if lst is not None and scheme == f"lane@{lst.id}" and not labels:
-        labels = lst.chain.band_names
-    if scheme == "lfo" and not labels:
-        labels = [f"LFO {j + 1}" for j in range(i + 1)]
-    if not 0 <= i < len(labels):
-        return None
-    return source, str(labels[i])
+    got = c.source(SUGGEST[k]) if k in SUGGEST else c.source(lane=k)
+    return None if got is None else (got["source"], got["name"])
 
 
 def neutral_all(panel, name: str) -> None:
-    """Every input of pattern node `name` back to 1.0, as one named undo
-    step — pushed before the first write and only when something moves."""
-    ps = [panel.reg[pid] for pid in ids(name, MOD_KEYS)]
-    moved = [p for p in ps if abs(p.base - NEUTRAL) > 1e-9]
-    if not moved:
+    """Every input of pattern node `name` back to 1.0, as one batch: one
+    named undo step, sent only when something moves."""
+    c = ui_client.of(panel)
+    if c is None:
         return
-    undo.push(NEUTRAL_STEP)
-    for p in moved:
-        p.set_value(NEUTRAL)
+    moved = [pid for pid in ids(name, MOD_KEYS)
+             if (v := c.base(pid)) is not None and abs(v - NEUTRAL) > 1e-9]
+    if moved:
+        c.send(*(Command("set", pid, {"value": NEUTRAL}) for pid in moved), label=NEUTRAL_STEP)
 
 
 def open_routing(panel, pid: str) -> None:
     """ROUTING, its rows filtered to `pid`'s."""
     ui_routing._state(panel)["find"] = pid
-    panel.reg["ui.page"].set(ui.PAGE_KEYS.index("routing"))
+    ui_nav.go(panel, ui.PAGE_KEYS.index("routing"))
 
 
 # ---- small drawing helpers ----

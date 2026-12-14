@@ -234,7 +234,10 @@ def test_spawning_a_patch_is_one_undo_step_and_writes_no_file(rig):  # noqa: F81
     e = ui_graph.group_edit(rig.panel)
     assert e.wire_as_saved(entry["id"]) == "output.all.image is taken"
     assert ("scene", "acid.1.slot.1.image") in wires(rig) and ("delay.1", "output.1.image") in wires(rig)
-    assert ("scene", "output.all.image") in wires(rig)        # never cut
+    # the wire into All outputs is never cut: the hands' composites over the scene
+    assert [w for w in wires(rig) if w[1] == "output.all.image"] == [
+        ("composite.9", "output.all.image")]
+    assert ("scene", "composite.8.under") in wires(rig)
     assert [p["id"] for p in graphview.open_ports(pre.graph.spec, entry)] == ["out"]
     assert _files(rig.lib.home) == files
 

@@ -241,6 +241,26 @@ axes = ["/1/fader1", "/1/fader2"]   # → phone:1/fader1, phone:1/fader2
 hits = ["/1/push1"]                 # → phone:1/push1, a button
 ```
 
+## Rekordbox's tempo
+
+With Rekordbox on the same Mac, the clock can follow the DJ: tempo and beat.
+
+1. In Rekordbox (Performance mode), turn on the global **LINK** button,
+   then **LINK** on the deck that should set the tempo — usually the one
+   you press **MASTER** on.
+2. In Hyperspace, press **Link to Rekordbox** under the tempo pad on
+   GRAPH's head. The row says what it hears: "Rekordbox isn't running",
+   "Turn on LINK in Rekordbox", then "Linked · 1 Link peer". The pad
+   says LINK.
+3. Press **one** on a downbeat. Rekordbox's bar 1 does not come over
+   Link, so the clock keeps yours; it lands on Rekordbox's nearest beat.
+   **Nudge** shifts the grid against the DJ's beat, to make up for a
+   projector's delay.
+
+Nothing Hyperspace does changes Rekordbox's tempo. Press the row again to
+unlink; the clock runs on from where it was. A launch starts unlinked.
+CDJs and DJM mixers on a network (Pro DJ Link) are not followed.
+
 ## The Ultraleap hands
 
 1. Install **Ultraleap Hand Tracking** for macOS and check its control
@@ -282,6 +302,38 @@ hits = ["/1/push1"]                 # → phone:1/push1, a button
 
 Only the desktop mode's axes have been measured; with `screentop` or
 `hmd` and the ghost hands on, the HANDS page says so.
+
+## The Reverb G2 controllers
+
+HP Reverb G2 motion controllers, without the headset, through a **TP-Link
+UB500** USB Bluetooth dongle (Realtek RTL8761B, USB id `2357:0604`). macOS's
+own Bluetooth cannot pair them: do not pair them in System Settings.
+
+1. Plug the dongle in, away from USB 3 ports and cables if it can be (a
+   short USB 2.0 extension helps). macOS leaves it alone; System Settings
+   still shows only the Mac's own Bluetooth.
+2. Fetch the dongle's firmware, once per Mac:
+   `uv run python tools/wmr_bumble.py --fetch-firmware`.
+3. Close the app (the dongle is opened by one program at a time), then pair
+   each controller once. Start the probe first:
+
+   ```bash
+   uv run python tools/wmr_probe.py --dongle usb:2357:0604 --list --scan-s 180
+   ```
+
+   then turn the controller on (hold the Windows button), take off the
+   battery cover and hold the small button near the wrist strap until the
+   ring flashes half on, half off. The probe pairs it and prints its name.
+   Do the other one the same way.
+4. From then on a controller needs only waking (the Windows button, or
+   picking it up) after the program that reads it has started; it
+   connects by itself. Each sleeps after lying still for a while.
+   The pairing lives in `~/Hyperspace/reverb-g2-keys.json` and
+   `reverb-g2-keys-names.json`; delete both to pair again from scratch.
+5. Check them live: `uv run python tools/wmr_probe.py --dongle
+   usb:2357:0604 --want 2` (a line a second per controller; Ctrl-C ends it
+   and prints the timing). `--check --side left` walks one through every
+   control.
 
 ## FL Studio (or another DAW) over the IAC bus
 

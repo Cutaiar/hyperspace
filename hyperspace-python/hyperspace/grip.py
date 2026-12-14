@@ -271,8 +271,8 @@ def register(reg, state: GripState) -> None:
                        "about that line, below 0 lighter. The ratio stays within 0.25–4.")
     reg.toggle(f"{GROUP}.skater", "Skater", *writes.cell(state, "skater", bool),
                group=GROUP,
-               tip="Keep the spin's momentum when the inertia changes: hands apart slow "
-                   "it, together speed it up. Off: the spin stays as it is.")
+               tip="Keep the spin's momentum when the inertia changes: with Shape above 0, hands "
+                   "apart slow it and together speed it up (below 0, the reverse). Off: the spin stays as it is.")
     reg.text(f"{GROUP}.clutch", "Clutch", *writes.cell(state, "clutch", str),
              group=GROUP, tip="The holding gate, a lane that reads 1 while held "
                               "(hand:right.pinch.index, hand:right.pinch.middle). Empty: the "

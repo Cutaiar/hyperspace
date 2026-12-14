@@ -65,7 +65,7 @@ def test_a_section_declares_it_by_its_entry_and_wires_it_between_the_shape_and_t
 
 
 def views_of():
-    return [NS(index=0, switches=Switches(), size=(W, H), through=None)]
+    return [NS(index=0, switches=Switches(), size=(W, H))]
 
 
 def test_a_clouds_instancing_node_is_solid_as_the_cloud_is():

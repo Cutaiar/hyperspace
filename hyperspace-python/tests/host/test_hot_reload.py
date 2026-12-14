@@ -236,13 +236,14 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # never the running app's
     # pinch and multitouch are cold too: each adds to the module its callback
     # was made in, so a reloaded copy would sum nothing
-    # segment and bodytrack are cold: worker modules, their threads outlive a reload
+    # segment, bodytrack and media.record are cold: worker modules, their threads
+    # outlive a reload
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
     cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
-            "segment", "bodytrack",
+            "segment", "bodytrack", "media.record",
             "hot_slots",
             "imgui_gl"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
@@ -765,7 +766,7 @@ def test_a_save_of_ghost_py_keeps_each_hands_nodes_state_in_the_store(tmp_path, 
     r = boot(tmp_path / "home")
     deck = r.deck
     paramsmod.declare_nodes(deck.reg, "hands", ["hands.1", "hands.2"])
-    deck.reg["hands.2.alpha"].set(0.25)
+    deck.reg["hands.2.style"].set(2)
     assert ("ghost", "GhostState") in {(m, c) for o, m, c in deck.targets()
                                        if o is deck.view.nodes["hands.2"]}
     mod = sys.modules["hyperspace.ghost"]
@@ -791,10 +792,10 @@ def test_a_save_of_ghost_py_keeps_each_hands_nodes_state_in_the_store(tmp_path, 
         assert hot.poll(now=1.0) and hot.error == "", hot.error
         fresh = sys.modules["hyperspace.ghost"]
         two = deck.view.nodes["hands.2"]
-        assert fresh is not mod and type(two) is fresh.GhostState and two.alpha == 0.25
-        deck.reg["hands.2.alpha"].set(0.5)
+        assert fresh is not mod and type(two) is fresh.GhostState and two.style == 2
+        deck.reg["hands.2.style"].set(5)
         deck.reg["hands.mirror"].set(True)
-        assert two.alpha == 0.5 and two.mirror and deck.view.nodes["hands.1"].mirror
+        assert two.style == 5 and two.mirror and deck.view.nodes["hands.1"].mirror
     finally:
         for o, cls in kept:
             o.__class__ = cls
@@ -904,4 +905,60 @@ def test_a_save_of_view_py_keeps_every_placed_node_and_the_grip_in_the_world(
         assert w.joints["shape.1"] is joint and w.bodies["shape.1"] is body
     finally:
         for o, cls in kept:
+            o.__class__ = cls
+
+
+def test_a_save_of_the_control_api_keeps_every_client_connected(tmp_path, monkeypatch):
+    """The reloader over the control server's targets: a save of
+    `surface/engine.py` re-executes it and the modules after it (the
+    clients device, the server) and re-classes the live surface, device and
+    server; a client connected before it keeps its session and its socket,
+    and its next batch lands. Each module is re-executed from a copy, as
+    for deck.py above, and the classes are put back afterwards."""
+    from support.wire import Engine as Rig
+
+    from hyperspace.surface.wire import server as wire_server  # imported, so it can be reloaded
+    from hyperspace.surface.wire.client import Engine
+
+    names = ("surface.engine", "surface.device", "surface.wire.server")
+    assert wire_server.__name__ == "hyperspace.surface.wire.server"
+    copies = {}
+    for name in names:
+        mod = sys.modules[f"hyperspace.{name}"]
+        copy = tmp_path / f"{name}.py"
+        copy.write_text(Path(mod.__file__).read_text())
+        monkeypatch.setattr(mod, "__file__", str(copy))
+        copies[f"hyperspace.{name}"] = copy
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location(m.__name__, copies[m.__name__])
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, m.__name__, fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    rig = Rig(tmp_path / "home")
+    live = [(o, type(o)) for o, _, _ in rig.devices.targets()]
+    try:
+        hot = HotReloader(rig.devices.targets, modules=names, period=0.0)
+        rig.start()
+        eng = Engine.connect(rig.dir, name="telephone")
+        server = rig.control.io
+        with rig.held():
+            st = copies["hyperspace.surface.engine"].stat()
+            os.utime(copies["hyperspace.surface.engine"], (st.st_atime, st.st_mtime + 5))
+            assert hot.poll(now=1.0) and hot.error == "", hot.error
+            assert type(rig.api) is sys.modules["hyperspace.surface.engine"].Surface
+            assert type(server) is sys.modules["hyperspace.surface.wire.server"].Server
+            assert type(rig.clients) is sys.modules["hyperspace.surface.device"].ClientsDevice
+        assert eng.set("shape.1.bright", value=2.0).ok
+        with rig.held() as r:
+            assert r.reg["shape.1.bright"].base == pytest.approx(2.0)
+            assert rig.control.io is server and list(rig.api.clients) == ["telephone"]
+        assert eng.snapshot()["client"] == "telephone"
+        eng.close()
+    finally:
+        rig.close()
+        for o, cls in live:
             o.__class__ = cls

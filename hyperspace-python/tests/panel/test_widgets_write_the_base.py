@@ -21,7 +21,7 @@ from support.ui_shell import (
 )
 from ui_driver import Driver
 
-from hyperspace import tapers, ui, ui_kit, ui_pattern, ui_routing
+from hyperspace import tapers, ui, ui_client, ui_kit, ui_pattern, ui_routing
 from hyperspace.bands import CEIL
 from hyperspace.field import NAMES
 from hyperspace.params import Kind
@@ -126,7 +126,9 @@ def _macro(tmp_path, monkeypatch):
         table.set_macros({"macro.2": {"subs": [
             {"depth": {"source": "lane@analyzer:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
         router = panel.router = Router(reg, table)
-        assert ui_routing._depth_chips(router, table.bindings[0]) == ["× macro.2"]
+        ui_client.of(panel).frame()
+        (row, _) = ui_client.of(panel).routing()["routes"]
+        assert row["scaled"] == ["macro.2"]
         router.feed("hand", [0.6])
         router.labels["hand"] = ["R height"]
         fmts: list[str] = []
@@ -176,8 +178,9 @@ def _live_route_row(tmp_path, monkeypatch):
         rows(panel)                                 # the row, as GRAPH's side pane draws it
         assert panel.ghosts == 1                    # the live bar's red hairline
         feed(router, None)                          # the analyzer's lanes let go
-        assert ui_routing._live(panel, router, router.table.routes()[-1]) is None
         reg.apply()
+        ui_client.of(panel).frame()
+        assert ui_routing._live(panel, router, router.table.routes()[-1]) is None
         rows(panel)
         assert panel.ghosts == 0
 
@@ -440,6 +443,7 @@ def _pick_the_stick_feel_on_system(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         r.panel.pad = ScriptedPad()
         frame(r.panel, "system")
+        frame(r.panel, "system")                 # the choice lands in the slot after the frame
         assert r.reg["desk.pad.feel"].text() == "spring"
 
 
@@ -521,20 +525,22 @@ def _faces_off_mend(faces, monkeypatch):
 
 
 def _neutral_and_all_neutral(faces, monkeypatch):
-    from hyperspace import undo
-
     ps = [faces.reg[f"pattern.1.mod.{k}"] for k in range(ui_pattern.N_INPUTS)]
     for k, p in enumerate(ps):
         p.set_value(0.2 + 0.3 * k)
     faces.click("neutral.pattern.1.mod.2")
     assert ps[2].base == 1.0 and ps[0].base == pytest.approx(0.2)
-    pushes = []
-    monkeypatch.setattr(undo, "push", lambda label, **k: pushes.append(label))
+    sent = []
+    client = faces.panel.client
+    real = client.send_batch
+    monkeypatch.setattr(client, "send_batch", lambda b, *a: (sent.append(b), real(b, *a))[1])
     faces.click("neutral.all")
     assert [p.base for p in ps] == [1.0] * ui_pattern.N_INPUTS
-    assert pushes == [ui_pattern.NEUTRAL_STEP]
+    (batch,) = sent                                  # one batch: one undo step, named
+    assert batch.label == ui_pattern.NEUTRAL_STEP
+    assert [c.id for c in batch.commands] == [ps[k].id for k in range(ui_pattern.N_INPUTS) if k != 2]
     faces.click("neutral.all")                       # nothing to move: no step
-    assert pushes == [ui_pattern.NEUTRAL_STEP]
+    assert len(sent) == 1
 
 
 CHIPS = {

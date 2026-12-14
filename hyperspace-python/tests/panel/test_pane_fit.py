@@ -89,7 +89,7 @@ def test_every_section_stays_inside_the_pane_at_every_layout(tmp_path, monkeypat
             r.reg["grip.on"].set(True)
             r.reg["grip.inertia"].set(True)
         d = _focus_rig(r, monkeypatch, layout)
-        r.reg["ui.page"].set(PAGE_KEYS.index(key))
+        r.panel.go_page(PAGE_KEYS.index(key))
         d.run(d.wait(4))
         st = _st(r)
         assert key in st["pane_drawn"]
@@ -527,18 +527,18 @@ LONG_GHOST_ERROR = ("ghost hands: ValueError: setting an array element with a se
 
 
 def _every_ghost_line(rig) -> None:
-    """The ghost at its fullest: on, a guide, tethers, MARIONETTE (the longest style), an
-    unmeasured mode and a long error."""
-    for pid, v in (("hands.1.on", True), ("hands.1.guide", 2), ("hands.1.tethers", True),
-                   ("hands.1.style", 4)):
+    """The ghost at its fullest: on, MARIONETTE (the longest style), an unmeasured mode and
+    a long error."""
+    for pid, v in (("hands.1.on", True), ("hands.1.style", 4)):
         rig.reg[pid].set(v)
     rig.panel.hands.cfg["mode"] = "screentop"
     rig.panel.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error=LONG_GHOST_ERROR)})
 
 
 def _ghost_rects(rig, monkeypatch, display, panel_w):
-    """Every item the ghost block draws as screen rects, and the page's right edge, after three
-    frames at `display`; with `panel_w`, at a window that makes CONTROLS that wide."""
+    """Every item hands 1's block draws as screen rects, and the room it had's right edge,
+    after three frames of GRAPH with `render:hands.1` selected at `display`; with
+    `panel_w`, at a window that makes CONTROLS that wide."""
     import hyperspace.hands.panel as hp
 
     rects: list[tuple[str, tuple]] = []
@@ -554,33 +554,31 @@ def _ghost_rects(rig, monkeypatch, display, panel_w):
                 rects.append((key, (lo.x, lo.y, hi.x, hi.y)))
             return out
         return rec
-    real_ghost = hp._ghost
+    real_block = hp.ghost_node
 
-    def ghost(panel):
+    def block(panel, node, **kw):
+        if node != "hands.1":
+            return real_block(panel, node, **kw)
         right.append(imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x)
         live[0] = True
         try:
-            real_ghost(panel)
+            return real_block(panel, node, **kw)
         finally:
             live[0] = False
     with monkeypatch.context() as m:
         for fn in ("checkbox", "slider_float", "slider_int", "combo", "button", "dummy",
                    "invisible_button"):
             m.setattr(ui.imgui, fn, item(fn, getattr(imgui, fn)))
-        m.setattr(hp, "_ghost", ghost)
+        m.setattr(hp, "ghost_node", block)
         if panel_w is not None:
             display = (panel_w, display[1])
-            rig.panel.desk = False
+        rig.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(*display)
+        rig.panel.select_graph_node("render:hands.1")
         for _ in range(3):
             rects.clear()
-            if panel_w is None:
-                page_frame(rig.panel, "hands")
-                continue
-            imgui.new_frame()
-            rig.panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
-            rig.panel.draw(1 / 60, 60.0)
-            imgui.end_frame()
+            frame(rig.panel, "graph")
+    assert right, "hands 1's block was not drawn"
     return rects, right[-1]
 
 
@@ -592,7 +590,7 @@ def _ghost_controls(tmp_path, monkeypatch, display, panel_w):
         _every_ghost_line(rig)
         rects, right = _ghost_rects(rig, monkeypatch, display, panel_w)
         names = [k.split("##")[-1] for k, _ in rects]
-        for want in ("hands.1.on", "hands.1.alpha", "hands.1.style", "hands.1.material", "hands.1.guide",
+        for want in ("hands.1.on", "hands.1.style", "hands.1.material", "hands.1.draw",
                      "hands.1.more"):
             assert want in names, (want, names)
         for k, (a, ra) in enumerate(rects):
@@ -686,7 +684,7 @@ def _players_section(tmp_path, monkeypatch, side):
         d.run(d.wait(2))
         st = ui_graph._state(r.panel)
         st["side_w"] = side
-        r.reg["ui.page"].set(PAGE_KEYS.index("players"))
+        r.panel.go_page(PAGE_KEYS.index("players"))
         d.run(d.wait(4))
         (x, _y), (w, _h) = st["details_rect"]
         ids = [k for k in d.rects if k.startswith("players.") and k != "players.open"]
@@ -831,3 +829,71 @@ def test_no_view_of_the_pane_scrolls_sideways(tmp_path, monkeypatch, layout):
             d.run(d.wait(4))
             wide.update({(n.id, w): px for w, px in _sideways(st).items()})
         assert not wide, wide
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_an_interfaces_pane_stays_inside_the_pane_at_every_layout(tmp_path, monkeypatch, layout):
+    """An 18-channel interface selected, with analyzers named at the limit on every channel
+    and a band patch each: every control inside the pane's right edge, no body scrolls
+    sideways, and the new-analyzer row is up."""
+    from types import SimpleNamespace
+
+    from hyperspace import devices as D
+    from hyperspace import interface_map
+    from hyperspace.audio import AudioEngine, Bus
+
+    entries = [{"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20"}]
+    for k in (1, 2, 3):
+        entries.append(interface_map.analyzer_entry(
+            "scarlett", f"scarlett-{k}", "n" * interface_map.NAME_MAX, range(1, 19)))
+    eng = AudioEngine()
+    bus = Bus(18, 48_000.0)
+    eng.attach_bus("scarlett", bus)
+    with build_rig(tmp_path, audio=eng) as r:
+        reg = D.DeviceRegistry(entries, D.Context(audio=eng))
+        reg.open_all()
+        face = reg.devices[0]
+        face.bus, face.io = bus, SimpleNamespace(active=True)
+        r.panel.devices = reg
+        d = _focus_rig(r, monkeypatch, layout)
+        size = imgui.get_io().display_size
+        imgui.get_io().display_size = imgui.ImVec2(size.x, 3000)   # (every row on screen)
+        r.panel.select_graph_node("device:scarlett")
+        _only(r, ui_pane.SELECTION)
+        d.run(d.wait(4))
+        st = _st(r)
+        assert r.panel.graph_selected == "device:scarlett"
+        last = "interface.scarlett-1" if layout == "band" else "interface.scarlett-3"
+        for pid in (f"{last}.ch.18", "interface.scarlett-1.name", "interface.scarlett-1.remove"):
+            d.rect(pid)
+        assert not _spills(d, st), sorted(_spills(d, st))
+        assert not _sideways(st), _sideways(st)
+        lines = {round(d.rect(f"interface.scarlett-1.ch.{c}")[1]) for c in range(1, 19)}
+        if layout == "min":
+            assert len(lines) > 1, "the chips wrap at the narrowest"
+
+
+@pytest.mark.parametrize("layout", LAYOUTS)
+def test_a_folded_hands_over_groups_pane_holds_the_hands_controls_inside_it(tmp_path, monkeypatch,
+                                                                             layout):
+    """The hands-over starter's folded group selected: the hands node's on, the two
+    composites' over alpha (the hands' and the guide's opacity) and the guide's show and
+    tethers are on its pane, none past its right edge."""
+    with build_rig(tmp_path) as r:
+        d = _focus_rig(r, monkeypatch, layout)
+        r.lib.loaded_patch.new((0.0, 0.0))
+        d.run(d.wait(2))
+        assert ui_graph.add_starter(r.panel, "hands", ("scene", "output.all.image"),
+                                    (0.0, 0.0)) is None
+        (group,) = r.lib.loaded_patch.groups
+        assert group["name"] == "hands overlay" and not group.get("open")
+        r.panel.select_graph_node("render:composite.2")     # a member: its folded group
+        d.run(d.wait(4))
+        st = _st(r)
+        assert ui_pane.showing(r.panel) == "selection"
+        for pid in ("hands.1.on", "composite.1.over_alpha", "composite.2.over_alpha",
+                    "hands.1.guide.show", "hands.1.guide.tethers"):
+            d.rect(pid)                                  # drawn (raises if not)
+        spills = _spills(d, st)
+        assert not spills, sorted(spills)

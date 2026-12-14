@@ -13,7 +13,7 @@ from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import graph as G
-from hyperspace import graphview, learn, ui_graph, ui_menu, ui_routing, undo
+from hyperspace import graphview, learn, ui_client, ui_graph, ui_menu, ui_routing, undo
 from hyperspace.learn import Learn
 from hyperspace.library import LOADABLE
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
@@ -384,6 +384,7 @@ def test_learn_from_a_port_lands_as_a_cable(rig, monkeypatch):
     m = ui_menu.Menu("t.pin")
     ui_graph.menu(panel, st, st["view"], m)
     assert m.choose("Learn hand", "right"), m.labels()
+    ui_client.frame(panel)                                # the arm lands in the next frame's slot
     monkeypatch.undo()
     assert seen == [(p.id, p.id)]
     assert (panel.learn.learning, panel.learn.want) == (p.id, "hand:right")

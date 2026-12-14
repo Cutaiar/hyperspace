@@ -89,15 +89,19 @@ def _composites():
     assert not [p for p in reg if p.group == "composite"]
     assert reg.node_state is state.nodes
     got = params.declare_nodes(reg, "composite", ["composite.1", "composite.2", "composite.3"])
-    assert sorted(got) == ["composite.1.under_alpha", "composite.2.under_alpha",
-                           "composite.3.under_alpha"]
+    assert sorted(got) == sorted(f"composite.{n}.{k}" for n in (1, 2, 3)
+                                 for k in ("under_alpha", "over_alpha"))
     assert reg["composite.2.under_alpha"].group == "composite"
+    assert reg["composite.2.over_alpha"].group == "composite"
     assert "composite" in params.PATCH_GROUPS and "backdrop" not in params.PATCH_GROUPS
     assert reg["composite.1.under_alpha"].value == 1.0
+    assert reg["composite.1.over_alpha"].value == 1.0
     reg["composite.2.under_alpha"].set(0.3)
+    reg["composite.2.over_alpha"].set(0.5)
     assert state.nodes["composite.2"].under_alpha == 0.3
-    assert params.declare_nodes(reg, "composite", ["composite.1", "composite.2"]) == [
-        "composite.3.under_alpha"]
+    assert state.nodes["composite.2"].over_alpha == 0.5
+    assert sorted(params.declare_nodes(reg, "composite", ["composite.1", "composite.2"])) == [
+        "composite.3.over_alpha", "composite.3.under_alpha"]
     assert "composite.3" not in state.nodes
     assert params.declare_nodes(reg, "composite", ["composite.1", "composite.2"]) == []   # (nothing moved)
     assert state.nodes["composite.2"].under_alpha == 0.3
@@ -124,7 +128,7 @@ def _keys():
     declare_keys(r, ["scene"])                            # acid.2 no longer keyed: gone
     assert not any(i in r for i in key_ids("acid.2")) and "acid.2.key" not in r.node_state
     assert r["scene.key.level"].value == 0.3             # the one kept keeps its value
-    assert is_node_param("channel.a.key.soft") and is_node_param("hands.2.layer.key.invert")
+    assert is_node_param("channel.a.key.soft") and is_node_param("scene.2.key.invert")
     assert not is_node_param("media.a.key") and not is_node_param("key.scene.colour")
 
 

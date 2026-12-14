@@ -12,7 +12,7 @@ from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import loadable, ui, ui_graph, ui_loadable
+from hyperspace import loadable, ui, ui_client, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE
 
 FOLDER = "4-install-nov/distort"
@@ -35,6 +35,15 @@ def _values(reg) -> dict:
 
 def _naming(r):
     return ui_loadable._state(r.panel).get("naming")
+
+
+def _duplicated(r) -> str | None:
+    """One press of duplicate, landed: the name the chip shows, or None."""
+    ui_loadable._state(r.panel).pop("saved", None)
+    assert ui_loadable.duplicate(r.panel)
+    ui_client.frame(r.panel)                        # the press lands in the next frame
+    said = ui_loadable._state(r.panel).get("saved")
+    return said[0] if said else None
 
 
 def test_a_picked_patch_loads_off_air_by_the_pads_road(rig):  # noqa: F811
@@ -104,9 +113,9 @@ def _second_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        first = ui_loadable.duplicate(r.panel)
+        first = _duplicated(r)
         moo = (lib.home / "loadable" / FOLDER / "moo.json").read_text()
-        second = ui_loadable.duplicate(r.panel)
+        second = _duplicated(r)
         assert (first, second) == (f"{FOLDER}/moo 2", f"{FOLDER}/moo 3")
         assert (lib.home / "loadable" / FOLDER / "moo.json").read_text() == moo
         assert len(list((lib.home / "loadable" / FOLDER).glob("*.json"))) == 3
@@ -117,7 +126,7 @@ def _nothing_loaded(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         assert lib.current(LOADABLE) is None
-        name = ui_loadable.duplicate(r.panel)
+        name = _duplicated(r)
         assert name is not None and "/" not in name and name.startswith("PATCH ")
         assert lib.path_of(LOADABLE, name).parent == lib.home / "loadable"
 
@@ -149,6 +158,7 @@ def _dialog(tmp_path, monkeypatch):
         assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
         ui_browse.draw(r.panel)
         assert not ui_browse.is_open(r.panel)
+        ui_client.frame(r.panel)                    # the save lands in the next frame
         assert lib.current(LOADABLE) == f"{FOLDER}/picked"
 
 
@@ -229,15 +239,16 @@ def _location_names(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         base = lib.home / "loadable"
-        assert ui_browse.save_name(lib, base / "top.json") == "top"
+        assert ui_browse.save_name(base, base / "top.json") == "top"
         assert ui_browse.save_name(
-            lib, base / "party" / "deep" / "Last One.json") == "party/deep/Last One"
-        assert ui_browse.save_name(lib, base / "plain") == "plain"           # no suffix typed
-        assert ui_browse.save_name(lib, tmp_path / "Desktop" / "x.json") is None
-        assert ui_browse.save_name(lib, base.parent / "installs" / "x.json") is None
+            base, base / "party" / "deep" / "Last One.json") == "party/deep/Last One"
+        assert ui_browse.save_name(base, base / "plain") == "plain"          # no suffix typed
+        assert ui_browse.save_name(base, tmp_path / "Desktop" / "x.json") is None
+        assert ui_browse.save_name(base, base.parent / "installs" / "x.json") is None
         # a new folder made in the dialog: saved there, loaded, on a pad
         (base / "new era").mkdir(parents=True)
         assert ui_browse.save_at(r.panel, base / "new era" / "opener.json") == "new era/opener"
+        ui_client.frame(r.panel)                    # the save lands in the next frame
         assert lib.current(LOADABLE) == "new era/opener"
         assert lib.path_of(LOADABLE, "new era/opener").parent == base / "new era"
         assert "new era/opener" in lib.install.bank
@@ -250,7 +261,7 @@ def _location_refused(tmp_path, monkeypatch):
         lib.loaded_patch.save_as("moo")
         before = set(tmp_path.rglob("*.json"))
         assert ui_browse.save_at(r.panel, tmp_path / "Desktop" / "x.json") is None
-        assert "patches folder" in lib.warning
+        assert "patches folder" in ui_client.of(r.panel).warning
         assert set(tmp_path.rglob("*.json")) == before
 
 
@@ -266,6 +277,7 @@ def _location_replaces(tmp_path, monkeypatch):
         was = moo.read_text()
         r.reg["shape.1.bright"].set(0.37)              # something to write over it
         assert ui_browse.save_at(r.panel, moo) == "moo"
+        ui_client.frame(r.panel)                    # the save lands in the next frame
         assert moo.read_text() != was
         assert any(item.name == "moo" for item in lib.trash())
 
@@ -293,6 +305,7 @@ def _location_replaces_the_file_picked(tmp_path, monkeypatch):
 
         r.reg["shape.1.bright"].set(0.37)
         assert ui_browse.save_at(r.panel, picked) == "Last One"
+        ui_client.frame(r.panel)
 
         assert bystander.read_text() == safe        # not the file the dialog asked about
         assert lib.name_at(picked) == "Last One"    # its name, so a pad still finds it
@@ -317,6 +330,7 @@ def _location_replaces_a_link_not_its_target(tmp_path, monkeypatch):
 
         r.reg["shape.1.bright"].set(0.37)
         assert ui_browse.save_at(r.panel, link) == "b"
+        ui_client.frame(r.panel)
         assert not link.is_symlink()                # written as a patch of its own
         assert lib.name_at(target) == "A"           # the target is untouched
 
@@ -400,12 +414,12 @@ def _a_row_on_the_chord_wins(tmp_path, monkeypatch):
     the press that row fires, by the table's own rule (`routing.keys_fire`) —
     so a row on ⌘O leaves Ctrl+O, a row on bare O takes both, and a row on
     ⌘⇧O takes neither."""
-    from hyperspace import routing, ui_browse
+    from hyperspace import routing
 
     def rows(*sources):
         return [routing.Binding(f"key:{s}", "shape.1.points", "toggle") for s in sources]
 
-    fires = ui_browse.routing.keys_fire
+    fires = routing.keys_fire
     cmd, ctrl, bare = frozenset({"SUPER"}), frozenset({"CONTROL"}), frozenset()
     assert fires(rows("SUPER+O"), "O", cmd) and not fires(rows("SUPER+O"), "O", ctrl)
     assert fires(rows("CONTROL+O"), "O", ctrl) and not fires(rows("CONTROL+O"), "O", cmd)
@@ -459,6 +473,23 @@ KEY_CASES = {
 @pytest.mark.parametrize("case", sorted(KEY_CASES))
 def test_the_load_chord_opens_the_file_picker(tmp_path, monkeypatch, case):
     KEY_CASES[case](tmp_path, monkeypatch)
+
+
+def test_a_pick_that_is_no_patch_is_said_on_the_footer_and_a_patch_loads_next_frame(tmp_path):
+    from hyperspace import ui_browse
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as("trip")
+        lib.loaded_patch.save_as("wake")
+        r.panel._message(now=0.0)                   # the footer's first look only remembers
+        stray = tmp_path / "Desktop" / "x.json"
+        assert ui_browse.take(r.panel, stray) is None
+        words = f"x.json: not a patch in this library — its patches are under {lib.home / LOADABLE}"
+        assert r.panel._message(now=0.1) == (words, True)
+        assert ui_browse.take(r.panel, lib.path_of(LOADABLE, "trip")) == "trip"
+        assert lib.current(LOADABLE) == "wake"      # sent: it lands in the next frame
+        ui_client.frame(r.panel)
+        assert lib.current(LOADABLE) == "trip"
 
 
 # ---- new and save, beside save as ----

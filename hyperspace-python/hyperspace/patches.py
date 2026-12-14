@@ -98,7 +98,11 @@ from .routing import Binding, Macro, base_scheme, is_continuous, is_macro, meta_
 from .routing_sources import nsew
 
 KIND = "hyperspace.patch"
-# `/16` is what every save writes and the one version a load reads: a `/15`
+# `/18` is what every save writes and the one version a load reads: a `/17`
+# may name a hands guide's old params (`hands.<n>.guide`, `hands.<n>.tethers`:
+# a value, a route's end), a `/16`
+# may say how a hands layer is laid at an output (`laid` on a hands entry) or
+# hold an outlet that fed an output's `hands`, `guide` or `depth`, a `/15`
 # still names an effect's first picture by its node (`acid.1`, `acid.1.image`)
 # and not its slot 1 (`acid.1.slot.1`), a placed node's turn `yaw` and `pitch`
 # and a cloud's place `pan.*` (a route's ends, a value), a `/14`
@@ -117,7 +121,7 @@ KIND = "hyperspace.patch"
 # backdrop, and a `/3` the retired Hue cycle, look-back or dream, so each
 # is lifted by tools/migrate_library.py (`tools/migration/fragments.py`),
 # as is every older patch and module preset
-VERSION = 16
+VERSION = 18
 SCHEMA = f"{KIND}/{VERSION}"
 READS = (VERSION,)
 # a module preset — `hyperspace.preset/1` with a `group`: refused, in
@@ -179,7 +183,7 @@ DEVICE_KINDS = ("audio-in", "analyzer")
 # frame's too. Not here: the meta controller's (`FIXTURE_KINDS`), and
 # what is a name but no node of a wired frame (`fx`, `frame`)
 MAY_HOLD = ("effect", "composite", "switch", "delay", "resize", "matte", "cut",
-            "segment", "hands", "layer", "guide", "scene", "shape", "pattern",
+            "segment", "hands", "guide", "scene", "shape", "pattern",
             "cloud", "handmask", "bodymask", "channel", "camera", "instances")
 # the modulation banks a patch carries voices of, and the canvas ids
 LFO, ENV, MOD, MACRO = "lfo", "env", modmod.SCHEME, "macro"
@@ -343,16 +347,16 @@ def _node_of(src: str) -> str:
 
 def _family(name: str) -> tuple[str, int, str]:
     """A render node name → (its base, its instance, a suffix): `acid.2` →
-    ("acid", 2, ""), `hands.3.layer` → ("hands", 3, ".layer"). The base and
-    instance are what a rename moves — a hands node, its layer and its
-    guide move together; an effect's slot moves with its effect,
+    ("acid", 2, ""), `hands.3.guide` → ("hands", 3, ".guide"). The base and
+    instance are what a rename moves — a hands node and its guide move
+    together; an effect's slot moves with its effect,
     `acid.1.slot.2` → ("acid", 1, ".slot.2")."""
     kind = _kind(name)
     if kind == "slot":
         effect, k = G.slot_parts(name)
         base, n, _ = _family(effect)
         return base, n, f".{G.SLOT_WORD}.{k}"
-    if kind in ("layer", "guide"):
+    if kind == "guide":
         base, n = G.split_instance(G.hands_of(name))
         return base, n, f".{kind}"
     if kind == "channel":                       # its letter's place: `channel.b` → 2
@@ -404,8 +408,6 @@ def entry_name(e: Mapping) -> str | None:
         return G.instance_name(f, n) if isinstance(f, str) and f else None
     if kind == "hands":
         return G.wired_hands_name(n)
-    if kind == "layer":
-        return G.wired_layer_name(n)
     if kind == "guide":
         return G.wired_guide_name(n)
     if kind == CHANNEL:
@@ -608,8 +610,8 @@ class _Renamer:
 
     # names
     def name(self, name: str) -> str:
-        """A render name renamed when it is a member's (a member hands' layer
-        and guide with it); any other as it is."""
+        """A render name renamed when it is a member's (a member hands' guide
+        with it); any other as it is."""
         base, n, suffix = _family(name)
         if (base, n) not in self._families:
             return name
@@ -944,26 +946,61 @@ class DevicePlan:
     (`device_plan`): the entries to `add` (no device of that role is
     listed), the roles listed already and set up `same`, and those set up
     differently (`differ`: role → (the environment's entry, the group's)),
-    which keep the environment's."""
+    which keep the environment's unless the spawn takes the group's
+    (`fields`)."""
 
     add: tuple[dict, ...]
     same: tuple[str, ...]
     differ: dict[str, tuple[dict, dict]]
 
     @property
-    def words(self) -> str:
-        """What the landing says of its devices, "" when nothing to say."""
+    def offered(self) -> dict[str, tuple[dict, dict]]:
+        """The differing roles the group's setup can be taken for: one of
+        the fields `DeviceList.update` sets differs. The rest keep the
+        environment's, with no question."""
+        return {r: v for r, v in self.differ.items() if _changes(*v)[0]}
+
+    def fields(self, role: str) -> dict:
+        """The group's values of the fields of `role` that differ
+        (`differing`), what `DeviceList.update` sets to take its setup."""
+        return self.differing(role)[1]
+
+    def differing(self, role: str) -> tuple[dict, dict]:
+        """What of the differing `role`'s own fields (`DEVICE_FIELDS`, less
+        the name) differs: (the environment's values, the group's), each only
+        the keys the group's entry holds and the two disagree on."""
+        have, mine = self.differ[role]
+        keys = _changes(have, mine)[0]
+        return ({k: have[k] for k in keys if k in have}, {k: mine[k] for k in keys})
+
+    def words_for(self, taken: Iterable[str] = ()) -> str:
+        """What the landing says of its devices, "" when nothing to say;
+        `taken` the differing roles landed as the group has them."""
+        taken = [r for r in self.differ if r in set(taken)]
+        kept = [r for r in self.differ if r not in taken]
         parts = []
         if self.add:
             parts.append("added " + ", ".join(e["role"] for e in self.add))
         if self.same:
             parts.append("already here: " + ", ".join(self.same))
-        if self.differ:
-            parts.append(DIFFER_WORDS.format(roles=", ".join(self.differ)))
+        if kept:
+            parts.append(DIFFER_WORDS.format(roles=", ".join(kept)))
+        if taken:
+            parts.append(TAKEN_WORDS.format(roles=", ".join(taken)))
         return "; ".join(parts)
+
+    @property
+    def words(self) -> str:
+        """What the landing says of its devices when it takes none of the group's."""
+        return self.words_for()
 
 
 DIFFER_WORDS = "{roles} set up differently here: kept as this environment has them"
+TAKEN_WORDS = "{roles} set up differently here: now as the group has them"
+# the entry's own fields `DeviceList.update` sets (restated: a leaf;
+# `devicelist.EDITABLE`); a spawn takes the group's but the name, which is
+# the environment's to give
+DEVICE_FIELDS = ("name", "taps", "source", "device", "channels")
 
 
 def _setup(e: Mapping) -> dict:
@@ -971,19 +1008,29 @@ def _setup(e: Mapping) -> dict:
     return {k: v for k, v in e.items() if k not in ("enabled", "name")}
 
 
+def _changes(have: Mapping, mine: Mapping) -> tuple[list[str], list[str]]:
+    """How the group's entry `mine` sets a listed one `have` up differently:
+    (the own fields it holds that differ, the other keys that differ). A field
+    the group's entry lacks is no difference."""
+    a, b = _setup(have), _setup(mine)
+    own = [k for k in DEVICE_FIELDS if k != "name" and k in b and a.get(k) != b[k]]
+    rest = [k for k in dict.fromkeys([*a, *b]) if k not in DEVICE_FIELDS and a.get(k) != b.get(k)]
+    return own, rest
+
+
 def device_plan(devices: Iterable[Mapping], listed: Iterable[Mapping]) -> DevicePlan:
     """A group's device members (`Landing.devices`) against the environment's
     list (`listed`, its entries): each is landed once, by role. One whose role
     is listed is never copied — spawning the same group on both decks, or
     again tomorrow, leaves the running devices alone — and one set up
-    differently keeps the environment's."""
+    differently is the spawn's to answer (`DevicePlan.differ`)."""
     have = {str(e.get("role", "")): e for e in listed}
     add, same, differ = [], [], {}
     for e in devices:
         role = str(e.get("role", ""))
         if role not in have:
             add.append(dict(e))
-        elif _setup(have[role]) == _setup(e):
+        elif not any(_changes(have[role], e)):
             same.append(role)
         else:
             differ[role] = (dict(have[role]), dict(e))
@@ -1210,7 +1257,7 @@ def select(spec: G.GraphSpec | None, table, node_ids: Iterable[str]
            ) -> tuple[_Members, list[str]]:
     """The members a region of GRAPH canvas ids may hold, and, in words,
     every id it may not (`lift`'s rule, and the GRAPH page's Group):
-    an output, a media channel, a hands' layer or
+    an output, a media channel, a hands'
     guide without its hands, the sequencer, a lane envelope, a node the section lacks, a modifier
     the table lacks, a group (no nesting),
     any other canvas id (a device, the analyzer: the meta controller's). Pure.
@@ -1269,8 +1316,8 @@ def _select(spec: G.GraphSpec | None, table, node_ids: Iterable[str], *, save: b
         else:
             voices[vo[0]].append(vo[1])
     for name in list(render) if save else ():
-        if _kind(name) in ("layer", "guide") and G.hands_of(name) not in render:
-            # (a hands' layer alone would land as a layer of a hands no one holds)
+        if _kind(name) == "guide" and G.hands_of(name) not in render:
+            # (a hands' guide alone would land as a guide of a hands no one holds)
             refused.append(LAYER_WORDS.format(name=name, of=G.hands_of(name)))
             render.remove(name)
     return _Members(tuple(render), tuple(sorted(voices[MOD])), tuple(sorted(voices[LFO])),
@@ -1433,8 +1480,6 @@ def lift(spec: G.GraphSpec | None, table, values: Mapping[str, Any],
     nodes = []
     for name in render:
         e = dict(entries.get(name) or _entry_for(name))
-        if e.get("kind") == "hands":
-            e.pop("laid", None)          # how the frame's one layer is laid: the host's
         nodes.append(rn.entry(e))
     nodes.sort(key=lambda e: entry_name(e) or "")
     wires, ports = [], []
@@ -1922,12 +1967,14 @@ def is_control_source(addr: str) -> bool:
 
 __all__ = [
     "CONTROL",
+    "DEVICE_FIELDS",
     "INSIDE",
     "INTO",
     "KIND",
     "OUT",
     "SCHEMA",
     "Conflict",
+    "DevicePlan",
     "Host",
     "Landing",
     "Patch",

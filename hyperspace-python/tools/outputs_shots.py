@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import weakref
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -35,14 +36,16 @@ for p in (ROOT, ROOT / "tests"):
 
 from fake_hands import hand  # tests/fake_hands.py
 
+from hyperspace import ghost as G
 from hyperspace import outputs as O
 from hyperspace.fx import FxState
-from hyperspace.ghost import _font
+from hyperspace.ghost import OneTracker, _font
 from hyperspace.graph import read_graph
 from hyperspace.hands import skeleton
 from hyperspace.render import Renderer
 from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
 from tools.migration import graphmigrate as M
+from tools.migration import outputports
 from tools.migration.graphmigrate import wiring_of
 
 OUT = ROOT / "docs" / "plans" / "assets" / "21-outputs-and-the-hands"
@@ -76,25 +79,34 @@ def renderer(ctx, effects=("warp",), guide=0, **values) -> Renderer:
         fx.values[f"{n}.1"].update(values.get(n, {}))
     r = Renderer(ctx, fx=fx)
     r.wiring = wiring_of(fx)  # its run as a load lands it
-    r.ghost_of("hands.1").state.on, r.ghost_of("hands.1").state.alpha, r.ghost_of("hands.1").state.guide = True, 1.0, guide
-    r.hands_source = hands(guide=bool(guide))
+    r.ghost_of("hands.1").state.on = True
+    GUIDES[r] = G.GuideState(show=guide)
+    r.hands_devices = OneTracker(hands(guide=bool(guide)))
     return r
 
 
 def wire(r, *shows: M.Shows) -> None:
-    """`r`'s run with each output's state (`graphmigrate.Shows`,
-    the retired switches: "hands through the effects" is wiring now) written
-    into its wiring, as a load and the golden tool write them; every
-    window's mutes stay on."""
+    """`r`'s run with each output's state (`graphmigrate.Shows`: its
+    picture, its hands, over or through the effects) written into its
+    wiring as the migration writes an old file's — each window's own
+    picture, the hands laid on by composites (`outputports`); every
+    window's mute stays on."""
     sec = M.wired_of(r.wiring)
     for k, sh in enumerate(shows):
         if sh != M.Shows():
             sec = M.with_output_wires(sec, k + 1, sh)
-    r.wiring = read_graph(sec).wiring()
+    r.wiring = read_graph(outputports.loadable({"graph": sec})["graph"]).wiring()
 
 
-def view_state() -> ViewState:
-    return ViewState(nodes={PATTERN: PatternState(mode=2), SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
+# each renderer's guide (`renderer`'s `guide`): the state its view holds
+GUIDES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def view_state(r=None) -> ViewState:
+    s = ViewState(nodes={PATTERN: PatternState(mode=2), SHAPE: ShapeState.at(form=10, ang=[0.3, 0.7, 1.1, 0.5, 0.9, 1.3], yaw=0.4, pitch=0.25, faces=True)})
+    if r is not None and r in GUIDES:
+        s.nodes["hands.1.guide"] = GUIDES[r]
+    return s
 
 
 def target(ctx, size):
@@ -109,7 +121,7 @@ def pixels(f) -> Image.Image:
 
 def frames(ctx, r, views, n=12, t0=2.0):
     """`n` frames at 30 fps (the hands fade in, the effects move)."""
-    s = view_state()
+    s = view_state(r)
     for k in range(n):
         s.ang = [a + 0.01 for a in s.ang]
         r.draw_outputs(s, FW, FH, 1.0, views, t_now=t0 + k / 30)
@@ -119,15 +131,15 @@ def stats_line(r) -> str:
     st = r.stats
     names = ", ".join(st["ends"]) or "none"
     return (f"Renderer.stats: ends [{names}] · chain runs {st['chain_runs']} · "
-            f"direct {st['direct']} · captures {st['captures']} · hands' layer {st['layer']}")
+            f"direct {st['direct']} · hands {st['hands']}")
 
 
 def compose(ctx) -> Path:
     """Three switch combinations, each on two outputs at once: the glass
     (the frame's size) and a square projector, letterboxed and at 60%."""
-    S = O.Switches
+    S = M.Shows
     rows = [("scene + hands", S()), ("scene only", S(hands=False)),
-            ("hands only", S(picture=False))]
+            ("hands only", S(scene=False))]
     side = 400
     pad, head, foot = 16, 30, 26
     title = _font(18)
@@ -136,14 +148,15 @@ def compose(ctx) -> Path:
     height = pad + 34 + len(rows) * (head + max(FH, side) + foot + pad)
     sheet = Image.new("RGB", (width, height), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((pad, pad), "One frame, two outputs, three switch states "
+    d.text((pad, pad), "One frame, two outputs, three wirings "
            "(offscreen, synthetic hands, warp on)", fill=INK, font=title)
     y = pad + 34
     for label, sw in rows:
         r = renderer(ctx)
-        glass = O.OutputDraw(sw, (FW, FH), target=target(ctx, (FW, FH)))
-        proj = O.OutputDraw(O.Switches(picture=sw.picture, hands=sw.hands, dim=0.6), (side, side),
-                      target=target(ctx, (side, side)))
+        wire(r, sw, sw)
+        glass = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
+        proj = O.OutputDraw(O.Switches(dim=0.6), (side, side),
+                            target=target(ctx, (side, side)))
         frames(ctx, r, [glass, proj])
         d.text((pad, y), f"{label}:  output 1 'glass' {FW}×{FH}", fill=INK, font=small)
         _, y0, w0, h0 = O.fit((FW, FH), (side, side))
@@ -168,7 +181,7 @@ EIGHT = [M.Shows(scene=a, hands=b, through=c)
 
 
 def _state_label(k: int, sw: M.Shows) -> str:
-    return (f"{k}  picture {'on' if sw.picture else 'off'} · hands {'on' if sw.hands else 'off'}"
+    return (f"{k}  picture {'on' if sw.scene else 'off'} · hands {'on' if sw.hands else 'off'}"
             f" · {'through' if sw.through else 'over'} effects")
 
 
@@ -213,7 +226,7 @@ def through(ctx) -> Path:
            "them (offscreen, synthetic hands, warp + kaleido, guide beside)", fill=INK,
            font=title)
     for k, (v, lab) in enumerate(((glass, "output 1 'glass' — hands over the effects"),
-                                  (proj, "output 2 'projector' — hands through the effects"))):
+                                  (proj, "output 2 'projector' — hands laid on before the effects"))):
         x = pad + k * (FW + pad)
         d.text((x, 34), lab, fill=(240, 200, 120), font=small)
         sheet.paste(pixels(v.target), (x, 34 + head))
@@ -232,8 +245,6 @@ def style(ctx, name: str = "CAGE") -> Path:
 
     from render._17 import routed_rig
 
-    from hyperspace import ghost as G
-
     pad, head = 14, 26
     small, title = _font(14), _font(17)
     router, io = routed_rig(Path(tempfile.mkdtemp()),
@@ -241,11 +252,12 @@ def style(ctx, name: str = "CAGE") -> Path:
     for st in io.state:
         st.follow.y = 0.65
     r = renderer(ctx, effects=("warp", "kaleido"), guide=1)
-    sk = r.hands_source.skeleton
-    r.hands_source = NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes, state=io.state,
-                        gates=io.gates, layout=io.layout, frame=io.frame)
+    sk = r.hands_tracker().skeleton
+    r.hands_devices = OneTracker(NS(skeleton=sk, cfg={"mode": "desktop"}, axes=io.axes,
+                                    state=io.state, gates=io.gates, layout=io.layout,
+                                    frame=io.frame))
     r.hands_router = router
-    r.ghost_of("hands.1").state.tethers = True
+    GUIDES[r].tethers = True
     r.ghost_of("hands.1").state.style = G.STYLES.index(name)
     glass = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
     proj = O.OutputDraw(O.Switches(), (FW, FH), target=target(ctx, (FW, FH)))
@@ -303,7 +315,7 @@ def timing(ctx, n: int = 120) -> Path:
         wire(r, *sws)
         views = [O.OutputDraw(O.Switches(), size, target=fb(4 if k == 0 else 0))
                  for k in range(len(sws))]
-        s = view_state()
+        s = view_state(r)
         times = []
         for k in range(n + 20):
             s.ang = [a + 0.01 for a in s.ang]

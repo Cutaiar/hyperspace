@@ -16,6 +16,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless pan
 from support.undo import boot
 
 from hyperspace import (
+    apc40spec,
     devices,
     gamepad,
     graphview,
@@ -29,6 +30,7 @@ from hyperspace import (
 )
 from hyperspace.midi import MidiIO
 from hyperspace.routing import Binding
+from hyperspace.surface import desks
 
 from ._8 import run_scenario
 
@@ -497,10 +499,10 @@ def test_the_pane_counts_this_desks_resting_routes(rig):
 def test_the_on_screen_desk_shows_the_node_row(rig):
     node, params = pick_node(rig.one)
     t = rig.one.table
-    before = ui_desk._key(t)
+    before = desks.key(t)
     rig.one.loaded_patch.point_node_mode(1, "midi", node)
-    assert ui_desk._key(t) != before
-    b = ui_desk.lit(t)["K1"]
+    assert desks.key(t) != before
+    b = desks.lit(t)["K1"]
     assert b is rig.nd1.rows()[0] and b.target == params[0]
     assert ui_desk.text(rig.one.reg, b) == b.words == rig.one.reg[params[0]].label
-    assert ui_desk.mappable(t, next(c for c in ui_desk.apc40.LAYOUT if c.glyph == "K1")) is None
+    assert desks.mappable(t, next(c for c in apc40spec.LAYOUT if c.glyph == "K1").source) is None

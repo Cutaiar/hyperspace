@@ -1,5 +1,6 @@
-"""The base chase (`deck.chase`): while held, each landing commits what a param shows into its
-base and nothing shown changes; let go, the look stays where the performer left it. Taking
+"""The base chase (`deck.chase`): while held, each landing commits what the played rows add to
+a param into its base and nothing shown changes; let go, the look stays where the performer
+left it, and a modulator rides the new base. Taking
 another deck's running state (`take_running`) carries what a param is in the middle of."""
 
 from __future__ import annotations
@@ -35,11 +36,20 @@ def declare(r: Registry, pid: str, v: float = 0.5, **kw):
     return r.continuous(pid, pid, lambda: cell[0], lambda x: cell.__setitem__(0, x), **kw)
 
 
-def land(p, push: float = 0.0, pos: float | None = None, mark=None) -> None:
-    """One frame of this param's sources, then its landing."""
-    p.modulate(push)
+def land(p, push: float | None = 0.0, pos: float | None = None, mark=None, *,
+         lfo: float | None = None, lfo_pos: float | None = None) -> None:
+    """One frame of this param's sources, then its landing: a played row's
+    `push` and its fader row at `pos`, a modulator's push `lfo` and its fader
+    row at `lfo_pos` (None: that row does not call)."""
+    if push is not None:
+        p.modulate(push, played=True)
+    if lfo is not None:
+        p.modulate(lfo)
+    at = p.norm
     if pos is not None:
-        p.modulate(pos - p.norm, position=True)
+        p.modulate(pos - at, position=True, played=True)
+    if lfo_pos is not None:
+        p.modulate(lfo_pos - at, position=True)
     p.apply(mark)
 
 
@@ -216,6 +226,34 @@ def test_a_source_flickering_under_the_hold_commits_once(reg):
     assert p.base == pytest.approx(0.6)
 
 
+def test_a_press_with_the_source_back_at_rest_takes_nothing_back(reg):
+    """A row behind a gate (a paddle's clutch) is gone between two holds, so
+    its way home is never seen: the next press, the source at rest, keeps
+    the look and the row rides on from there."""
+    p = declare(reg, "view.a", 0.5)
+    reg.base_chase(True)
+    land(p, 0.3)
+    reg.base_chase(False)
+    p.apply()                                  # the gate shut: the row gone
+    assert p.value == pytest.approx(0.8)
+    reg.base_chase(True)
+    land(p, 0.0)
+    assert p.value == pytest.approx(0.8) and p.base == pytest.approx(0.8)
+    land(p, 0.1)
+    assert p.value == pytest.approx(0.9) and p.base == pytest.approx(0.9)
+    reg.base_chase(False)
+
+    # beside a modulator that never lets the param go
+    q = declare(reg, "view.b", 0.5)
+    reg.base_chase(True)
+    land(q, 0.3, lfo=0.05)
+    reg.base_chase(False)
+    land(q, None, lfo=0.05)
+    reg.base_chase(True)
+    land(q, 0.0, lfo=0.05)
+    assert q.value == pytest.approx(0.85) and q.base == pytest.approx(0.8)
+
+
 def test_a_push_past_a_range_end_keeps_its_cut_off_part_on_the_offset_side(reg):
     p = declare(reg, "view.a", 0.5)
     reg.base_chase(True)
@@ -267,6 +305,103 @@ def test_a_position_row_is_left_out_of_the_ledger():
     assert p.value == pytest.approx(0.5), "the base already holds the push"
 
 
+def test_only_the_played_rows_are_committed_and_a_modulator_rides_the_new_base(reg):
+    # a modulator alone: the verb commits nothing of it
+    p = declare(reg, "view.a", 0.5)
+    reg.base_chase(True)
+    for off in (0.2, -0.1, 0.3):
+        land(p, None, lfo=off)
+        assert p.value == pytest.approx(0.5 + off) and p.base == pytest.approx(0.5)
+    reg.base_chase(False)
+    assert p._trim == 0.0
+    p.apply()
+
+    # a played push beside it: the base takes the push and never the swing
+    p = declare(reg, "view.b", 0.3)
+    land(p, 0.2, lfo=0.1)
+    assert p.value == pytest.approx(0.6)
+    reg.base_chase(True)
+    land(p, 0.2, lfo=0.1)
+    assert p.value == pytest.approx(0.6), "the press moves nothing"
+    assert p.base == pytest.approx(0.5), "the push is in the base, the swing is not"
+    land(p, 0.25, lfo=-0.1)
+    assert p.value == pytest.approx(0.45) and p.base == pytest.approx(0.55)
+    reg.base_chase(False)
+    # the played source goes home and leaves: the swing is about the new base all the way
+    for push, swing in ((0.25, 0.1), (0.1, -0.05), (0.0, 0.08), (None, -0.1), (None, 0.1)):
+        land(p, push, lfo=swing)
+        assert p.value == pytest.approx(0.55 + swing), (push, swing)
+        assert p.base == pytest.approx(0.55)
+    assert p._trim == pytest.approx(0.0)
+    land(p, 0.1, lfo=0.05)
+    assert p.value == pytest.approx(0.7), "home, the played row rides in full"
+
+
+def twins(kw, seed: int = 7):
+    """Two params alike, `a` under the verb and `b` out of its reach, after 300
+    frames of one played walk and one modulator's swing on both, each frame
+    checked alike. Returns them with the walk's last offset."""
+    reg = Registry()
+    rnd = random.Random(seed)
+    v = kw.get("lo", 0.0) + (kw.get("hi", 1.0) - kw.get("lo", 0.0)) / 3 if "taper" not in kw else 2.0
+    a, b = declare(reg, "view.a", v, **kw), declare(reg, "view.b", v, **kw)
+    reg.base_chase(True)
+    b._chase = False
+    off = 0.0
+    for i in range(300):
+        off = max(-1.2, min(1.2, off + rnd.uniform(-0.1, 0.1)))
+        swing = 0.3 * math.sin(i * 0.4)
+        land(a, off, lfo=swing)
+        land(b, off, lfo=swing)
+        assert a.value == pytest.approx(b.value, abs=1e-6), i
+    return reg, a, b, off
+
+
+@pytest.mark.parametrize("kw", SWEEP, ids=["plain", "wrap", "log", "taper", "integer"])
+def test_a_hold_beside_a_modulator_shows_what_a_twin_nobody_chases_shows(kw):
+    twins(kw)
+
+
+# DEBT: chase-detent-trim (a whole-number param is not in this sweep)
+@pytest.mark.parametrize("kw", SWEEP[:4], ids=["plain", "wrap", "log", "taper"])
+def test_letting_go_beside_a_modulator_jumps_nothing(kw):
+    reg, a, b, off = twins(kw)
+    reg.base_chase(False)
+    for i in range(300, 330):                  # the played source held still
+        swing = 0.3 * math.sin(i * 0.4)
+        land(a, off, lfo=swing)
+        land(b, off, lfo=swing)
+        assert a.value == pytest.approx(b.value, abs=1e-6), i
+
+
+def test_a_played_source_flickering_beside_a_modulator_commits_once(reg):
+    p = declare(reg, "view.a", 0.5)
+    reg.base_chase(True)
+    for _ in range(6):
+        land(p, 0.1, lfo=0.05)
+        assert p.value == pytest.approx(0.65) and p.base == pytest.approx(0.6)
+        land(p, None, lfo=0.05)                # the gap: the modulator still holds the param
+        assert p.value == pytest.approx(0.65) and p.base == pytest.approx(0.6)
+    reg.base_chase(False)
+    land(p, None, lfo=0.05)
+    land(p, 0.1, lfo=0.05)
+    assert p.value == pytest.approx(0.65), "back after the release: the base holds its push"
+
+
+def test_a_modulators_fader_row_is_not_committed_and_a_push_beside_it_is(reg):
+    p = declare(reg, "view.a", 0.5)
+    reg.base_chase(True)
+    land(p, None, lfo_pos=0.2)
+    assert p.value == pytest.approx(0.2) and p.base == pytest.approx(0.5)
+    land(p, 0.1, lfo_pos=0.2)
+    assert p.value == pytest.approx(0.3) and p.base == pytest.approx(0.6)
+    land(p, 0.1, lfo_pos=0.4)
+    assert p.value == pytest.approx(0.5) and p.base == pytest.approx(0.6), "committed once"
+    reg.base_chase(False)
+    land(p, 0.1)                               # the fader row gone: the push alone
+    assert p.value == pytest.approx(0.6), "the base already holds the push"
+
+
 def test_a_knob_turned_under_the_hold_moves_the_base_and_the_look(reg):
     p = declare(reg, "view.a", 0.5)
     reg.base_chase(True)
@@ -316,7 +451,7 @@ def test_one_deck_chasing_leaves_the_other_deck_and_the_shared_params_alone():
     m = meta_reg["band.analyzer.gain"]
     gain = m.base
     for q in (pa, pb, m):
-        q.modulate(0.05)
+        q.modulate(0.05, played=True)
         q.apply()
     assert pa.base != pytest.approx(was_a), "this deck's look took it"
     assert pb.base == pytest.approx(was_b), "the other deck's did not"
@@ -405,7 +540,7 @@ def test_take_running_makes_the_next_landing_here_equal_the_next_landing_there()
     # deck a is in the middle of a chase: bases adopted, a ledger committed, toggles on
     a.base_chase(True)
     for pid in ids:
-        a[pid].modulate(0.6)
+        a[pid].modulate(0.6, played=True)
         a[pid].apply()
     a.base_chase(False)
     assert any(a[pid]._trim for pid in ids)
@@ -428,8 +563,8 @@ def test_take_running_makes_the_next_landing_here_equal_the_next_landing_there()
     # the next landing here equals the next landing there, for every patch param
     for push in (0.1, -0.2, 0.0):
         for pid in ids:
-            a[pid].modulate(push)
-            b[pid].modulate(push)
+            a[pid].modulate(push, played=True)
+            b[pid].modulate(push, played=True)
         a.apply()
         b.apply()
         for pid in ids:

@@ -131,6 +131,7 @@ from . import (
     routing,
     schema,
     undo,
+    writes,
 )
 from .fx import declare as declare_fx
 from .geometry import SHAPES
@@ -143,10 +144,12 @@ from .graph import (
     BusCuts,
     GraphError,
     GraphSpec,
+    GuideAt,
     PatternAt,
     ShapeAt,
     Wiring,
     channel_name,
+    overlay_composites,
     read_graph,
     split_instance,
     wired_hands_name,
@@ -154,9 +157,12 @@ from .graph import (
 )
 from .library import (
     LOADABLE,
+    UNTITLED_PATCH,
     DocKind,
     LibraryError,
+    gave_layout,
     read_positions,
+    written_layout,
 )
 from .media import channels as media_channels
 from .modifiers import Modifier
@@ -166,6 +172,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     DELAY_GROUP,
     DEPTH_TAPER,
     DEPTH_UNIT,
+    GUIDE_KIND,
     HANDMASK_GROUP,
     HANDS_KIND,
     MATTE_GROUP,
@@ -251,9 +258,7 @@ V3_GROUPS = ("env", "seq")
 # the loadable patch keys a bank writes only off its default (modbank)
 V3_KEYS = ("lfos", "envs")
 GROUP = LOADABLE                   # the library folder, and the strip's group
-# the new loadable patch — what the strip's `new` chip starts,
-# named until it is saved, and what it says
-UNTITLED_PATCH = "untitled"
+# what the new loadable patch (`UNTITLED_PATCH`, the strip's `new`) says
 NEW_SAID = "new patch: default values, shape → scene → All outputs — a shape on every window"
 # the default patch (`LoadedPatch.default`): the same fresh look under a
 # name of its own, landed at a launch that opens no startup patch, so the
@@ -292,6 +297,15 @@ def _numbered(spec: GraphSpec, cls, kind: str) -> list[str]:
     names |= {n for w in spec.all_wires() for n in (w.src, w.node)
               if store_kind(n) == kind}
     return sorted(names, key=lambda n: split_instance(n)[1])
+
+
+def _guides(spec: GraphSpec) -> list[str]:
+    """The hands guides section `spec` holds, by their entries or a wire
+    naming one (`hands.1.guide` …), in number order."""
+    names = {x.name for x in spec.frame_nodes if isinstance(x, GuideAt)}
+    names |= {n for w in spec.all_wires() for n in (w.src, w.node)
+              if store_kind(n) == GUIDE_KIND}
+    return sorted(names, key=lambda n: int(n.split(".")[1]))
 
 
 def shape_states(doc: Any) -> dict[str, dict]:
@@ -444,6 +458,10 @@ class GraphSection:
     Owned by `LoadedPatch` (`LoadedPatch.graph`); the app and the tools attach the
     renderer."""
 
+    # the graph epoch this section last landed under (`writes.landed`); class-level
+    # so a section from before a hot reload has one
+    epoch: int = 0
+
     def __init__(self, reg, fx=None, renderer=None):
         self.reg = reg
         self.fx = fx if fx is not None else getattr(reg, "fx_state", None)
@@ -460,6 +478,9 @@ class GraphSection:
         # points it at `settle_groups`, so a group's member list loses a
         # deleted node in the same operation, never on the next draw or save
         self.on_land: Callable[[], None] | None = None
+        # the loaded patch whose groups say which composites lay the hands
+        # over a picture (`graph.overlay_composites`); `LoadedPatch` sets it
+        self.groups_of: Any = None
         if renderer is not None:
             self.attach(renderer)
 
@@ -522,7 +543,8 @@ class GraphSection:
         Every media channel the graph has gets an entry of its own
         (`graph.with_channels`): one a wire or a key alone declared stays
         when a later edit takes that wire or key away, so only a Delete
-        removes a channel and its bin."""
+        removes a channel and its bin. Every landing moves the graph epoch
+        and keeps it as the section's (`epoch`, `writes.landed`)."""
         if spec is not None:
             entered = with_channels(spec, spec.channel_letters())
             if entered is not spec:
@@ -530,6 +552,7 @@ class GraphSection:
         self._settle(spec)
         self.spec, self.doc = spec, copy.deepcopy(doc)
         self.free = copy.deepcopy(free)
+        self.epoch = writes.landed()
         self._push()
         if self.on_land is not None:
             self.on_land()
@@ -563,6 +586,8 @@ class GraphSection:
                 "cloud": [c.name for c in spec.clouds],
                 # the composites, by their entries
                 "composite": [c.name for c in spec.composites()],
+                # the hands guides, by a wire naming one
+                "guide": _guides(spec),
                 # the shapes and the faces patterns, by their entries or a
                 # wire naming one
                 "shape": _numbered(spec, ShapeAt, SHAPE_KIND),
@@ -633,6 +658,7 @@ class GraphSection:
         if r is None:
             return
         r.wiring = self.wiring
+        r.overlays_of = lambda: overlay_composites(self.groups_of)
         store = node_store(self.reg)
         r.ghost_states = {sid: st for sid, st in store.items()
                           if store_kind(sid) == HANDS_KIND}
@@ -909,6 +935,7 @@ class LoadedPatch:
         # membership is settled where what the loadable patch holds changes
         # — a landing, the table's modifiers, a bank's voices
         self.graph.on_land = self.settle_groups
+        self.graph.groups_of = self
         router.table.on_modifiers = self.settle_groups
         for bank in self.banks().values():
             bank.on_change = self.settle_groups
@@ -985,9 +1012,9 @@ class LoadedPatch:
         written out as the default patch layer (a file with no `desk` key
         gets that layer and `"desk": []` an empty one — the blank loadable patch
         says which), and a section of the scene chain and no media channel —
-        `shape → scene → output.all.image`, plain faces
+        `shape → scene → output.all.image` and `camera.1 → scene.camera`, plain faces
         (`graphview.SCENE_CHAIN`) — so, with the meta controller's bus cables, a shape
-        on every window. Its three nodes are laid left to right in the
+        on every window. Its nodes are laid out in the
         loadable patch's layout map from `at`
         (`graphview.new_layout`; layout units: the GRAPH page's
         `ui_graph.in_view`), not left to the automatic layout. The
@@ -1033,7 +1060,7 @@ class LoadedPatch:
         """Land the fresh look — the library's fresh values for every patch
         group, no routes, the default patch layer, the scene chain — as the
         unsaved loadable patch `name`, and say `said`. `at` lays the chain's
-        three nodes out from there; None carries no layout at all, leaving
+        nodes out from there; None carries no layout at all, leaving
         every node to the canvas's own."""
         lib, reg = self.lib, self.reg
         values = {k: v for k, v in lib._fresh_all().items()
@@ -1043,8 +1070,9 @@ class LoadedPatch:
         doc = {"schema": SAVE_SCHEMA, "name": name, "values": values,
                "routes": [], "macros": {},
                "desk": desk_json(fresh_desk(self.router.table.profile)),
-               GRAPH_KEY: read_graph({FRAME_KEY: WIRED_FRAME, "wires": [
-                   {"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
+               GRAPH_KEY: read_graph({
+                   FRAME_KEY: WIRED_FRAME, "nodes": [dict(e) for e in graphview.SCENE_NODES],
+                   "wires": [{"from": a, "to": b} for a, b in graphview.SCENE_CHAIN]}).to_json()}
         # each bank's voices a new patch starts with, and only their knobs
         voices = {f"{bank.SCHEME}.{n}." for bank in self.banks().values() for n in bank.fresh()}
         for bank in self.banks().values():
@@ -1366,6 +1394,7 @@ class LoadedPatch:
         #     automatic layout; an entry that is not a name and two numbers
         #     is dropped with a note
         self.layout, bad = read_positions(doc.get(LAYOUT_KEY))
+        gave_layout(self)
         if bad:
             notes.append(f"layout: {bad} entr{'y' if bad == 1 else 'ies'} unreadable, ignored")
         #     and its groups — a member the graph does not
@@ -1461,7 +1490,7 @@ class LoadedPatch:
         bus = self.bus.to_json()
         if bus:
             doc[BUS_KEY] = bus
-        layout = getattr(self, "layout", None)
+        layout = written_layout(self)
         if layout:                      # a loadable patch with none writes none
             doc[LAYOUT_KEY] = {k: list(layout[k]) for k in sorted(layout)}
         # the groups, after the layout, each of what the
@@ -1672,6 +1701,7 @@ class LoadedPatch:
         if gs is None:
             gs = self.graph = GraphSection(self.reg)
             gs.on_land = self.settle_groups
+            gs.groups_of = self
         return gs
 
     def parts(self) -> tuple:
@@ -1683,7 +1713,7 @@ class LoadedPatch:
         layout. Reads only."""
         return (getattr(self._graph_section(), "spec", None), self.router.table,
                 self.reg.snapshot(part="patch"),
-                dict(getattr(self, "layout", None) or {}))
+                written_layout(self))
 
     def _held_canvas(self) -> set[str]:
         """The GRAPH canvas ids the loaded patch holds that a
@@ -1819,7 +1849,7 @@ class LoadedPatch:
                 # an LFO added or removed
                 {s: b.doc() for s, b in self.banks().items()},
                 # a node moved on the GRAPH page; none, no part
-                json.dumps(getattr(self, "layout", None) or None, sort_keys=True),
+                json.dumps(written_layout(self) or None, sort_keys=True),
                 # a bin entry assigned or cleared
                 None if self.media is None else json.dumps(self.media.to_json()),
                 # a group made, opened, renamed or taken apart

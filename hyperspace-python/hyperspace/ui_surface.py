@@ -2,10 +2,19 @@
 masks, on canvases in the shape of the display's window, the same handles drawn on the
 projector while the editor is open.
 
-What a surface is, and the file it goes to, is `surfaces.py` and `surfacelist.py`. The editor
-is open on one display at a time (`SurfaceList.editing`, a `surfacelist.Editing`, which holds
-its state). A drag shows on the projector as it goes (`Editing.draft`) and is chosen when it
-ends; a tick, a slider's let-go and a key are chosen at once.
+What a surface is, and the file it goes to, is `surfaces.py` and `surfacelist.py`. The page
+reaches them through the panel's client alone (`surface.projection`): it reads a display's
+row, its window's size and flips and whether the editor is open there (`projection`), and
+writes with two verbs. ``surface_editor`` opens and closes the editor, one display at a time,
+and says what the projector shows for it: the test card, solo, the selected slice and the
+handles. ``surface`` chooses a surface: a tick, a key, a click and a let-go are each one step
+on the meta controller's undo stack (⌘Z over this section takes it back). A drag's frames are
+drafts (``held``), one batch a frame under one gesture (`PanelClient.drag`), shown on the
+projector as it goes and on the canvas at once; its let-go chooses, so a drag is one step.
+What is selected, the mode and the drag under way are the panel's own (`Editor`), never the
+engine's: the projector reads only the handles the editor sends. A row that changes other
+than by the editor's own choice (an undo, the other Mac's) drops the selection, which names
+handles by place.
 
 - **slices**: the list, in draw order (a later slice on top): select, tick on or off, move
   up or down; **add**, **duplicate**, **delete**, a name and a feather for the selected one,
@@ -44,15 +53,16 @@ host reads as typing). Esc lets go.
 from __future__ import annotations
 
 import math
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
+from typing import Any
 
 import numpy as np
 from imgui_bundle import imgui
 
-from . import surfaces, ui
+from . import surfaces, ui, ui_client
 from .outputs import MARK_CORNER, MARK_POINT, MARK_SELECTED, MAX_MARKS
-from .surfacelist import Editing
+from .surface import Command
 from .surfaces import Mask, Slice, Surface
 
 DEFAULT_SIZE = (1920, 1080)          # a display with no window open here
@@ -97,51 +107,120 @@ TIP_CELLS = "The grid's columns and rows: a new size keeps the shape."
 TIP_SPLINE = "A smooth curve through every point."
 TIP_LINEAR = "Straight between the points: a faceted shape."
 TIP_UNWARP = "Takes the grid away: the slice is its corner pin again."
+# a drag's undo step, by what it moves
+_DRAGGED = {"dst": "move a corner on the wall", "src": "move a corner of the source",
+            "point": "move a mask point"}
+_WARPED = {"move": "move warp points", "spread": "spread warp points", "box": "warp points"}
 LINE_STEPS = 8                       # a grid line drawn on the wall in this many pieces per cell
 
 
-def opened_on(run, tag: str) -> bool:
-    e = getattr(run.surfaces, "editing", None) if run.surfaces is not None else None
-    return e is not None and e.tag == tag
+@dataclass
+class Editor:
+    """The editor on display `tag`, as the panel keeps it: what it shows and what is selected,
+    the drag under way, and what it has sent the engine (`projection`).
+
+    `picked` is the selected handle: ("dst", slice, corner) on the wall, ("src", slice,
+    corner) on the source, ("point", mask, i); `welded` the (slice, corner)s a `dst` drag
+    moves; `points` the selected slice's selected control points (warp); `gesture` the warp
+    canvas's drag under way: ("move" | "spread", the surface as it began, where it began) or
+    ("box", where it began, the points selected before it); `resizing` the surface a cols
+    or rows slider's drag began from; `grab` the picked handle less the cursor, as it was
+    taken; `adding` a new mask's points so far. `draft` is what a drag under way shows,
+    chosen when it ends."""
+
+    tag: str
+    testcard: bool = False
+    handles: bool = True            # the handles on the projector too
+    mode: str = "slices"            # "slices", "warp" or "masks": what the canvases edit
+    slice: int = 0                  # the selected slice
+    solo: bool = False              # the projector shows the selected slice alone, the test card
+    split: int = 2                  # how many slices the split helpers make
+    picked: tuple = ()
+    welded: tuple[tuple[int, int], ...] = ()
+    points: tuple[int, ...] = ()
+    gesture: tuple = ()
+    resizing: Surface | None = None
+    cells: tuple[int, int] = (3, 3)  # the size a new warp gets
+    grab: tuple[float, float] = (0.0, 0.0)
+    adding: tuple[tuple[float, float], ...] | None = None
+    draft: Surface | None = None
+    size: tuple[int, int] = DEFAULT_SIZE      # the window's, in px
+    flips: tuple[bool, bool] = (False, False)
+    stored: Surface = surfaces.NONE  # the display's surface as last read
+    seen: Surface | None = None      # …as the frame before read it, to tell a new row
+    chosen: list = field(default_factory=list)  # surfaces sent to be chosen, not yet read back
+    sends: list = field(default_factory=list)   # (surface, label) to choose, this frame
+    drag: tuple = ()                 # (gesture key, its draft, label), this frame
+    shown: dict = field(default_factory=dict)   # what the projector was last told
 
 
-def toggle(run, tag: str) -> None:
-    """Open the editor on `tag`, or close it there."""
-    store = run.surfaces
-    store.editing = None if opened_on(run, tag) else Editing(tag)
+# the rows as last parsed, by display: (the row as read, its surface)
+_PARSED: dict[str, tuple[Any, Surface]] = {}
 
 
-def chip(run, tag: str, k: int) -> None:
-    """The row's way in: **surface** with what it does beside it."""
-    store = run.surfaces
-    if store is None:
+def _read(panel, tag: str) -> dict[str, Any] | None:
+    client = ui_client.of(panel)
+    return client.projection(tag) if client is not None else None
+
+
+def surface_of(got: dict[str, Any]) -> Surface:
+    """The surface a `projection` read holds, parsed once per row."""
+    row = got["row"]
+    if row is None:
+        return surfaces.NONE
+    have = _PARSED.get(got["tag"])
+    if have is not None and have[0] is row:
+        return have[1]
+    s = surfaces.read(row)[0]
+    _PARSED[got["tag"]] = (row, s)
+    return s
+
+
+def editor(panel, tag: str) -> Editor:
+    """The panel's editor on `tag`: a fresh one where it held another display's."""
+    got = panel.__dict__.get("surface_editor")
+    if got is None or got.tag != tag:
+        got = panel.__dict__["surface_editor"] = Editor(tag)
+    return got
+
+
+def opened_on(panel, tag: str) -> bool:
+    got = _read(panel, tag)
+    return bool(got and got["open"])
+
+
+def toggle(panel, tag: str) -> None:
+    """Open the editor on `tag`, afresh, or close it there."""
+    client = ui_client.of(panel)
+    if client is None:
         return
-    words = store.get(tag).words()
+    opening = not opened_on(panel, tag)
+    if opening:
+        panel.__dict__["surface_editor"] = Editor(tag)
+    client.send(Command("surface_editor", tag, {"open": opening}),
+                label=f"surface editor {'open' if opening else 'closed'} on {tag}")
+
+
+def chip(panel, tag: str, k: int) -> None:
+    """The row's way in: **surface** with what it does beside it."""
+    got = _read(panel, tag)
+    if got is None:
+        return
+    words = surface_of(got).words()
     label = f"surface{' · ' + words if words else ''}##display.{k}.surface"
-    if ui.chip(label, lit=opened_on(run, tag)):
-        toggle(run, tag)
+    if ui.chip(label, lit=got["open"]):
+        toggle(panel, tag)
     if imgui.is_item_hovered():
         ui.tooltip(TIP_OPEN)
 
 
-def window_size(run, tag: str) -> tuple[int, int]:
-    """The framebuffer of the window open on `tag` here, else a common projector's."""
-    open_on = run.window_on(tag)
-    if open_on is not None:
-        sl, also = open_on
-        size = also.size if also is not None else sl.size
-        if size[0] > 0 and size[1] > 0:
-            return int(size[0]), int(size[1])
-    return DEFAULT_SIZE
-
-
-def _sel(s: Surface, e: Editing) -> int:
+def _sel(s: Surface, e: Editor) -> int:
     """The selected slice, kept inside the list."""
     e.slice = min(max(e.slice, 0), len(s.slices) - 1)
     return e.slice
 
 
-def marks(s: Surface, e: Editing) -> tuple[tuple[float, float, int], ...]:
+def marks(s: Surface, e: Editor) -> tuple[tuple[float, float, int], ...]:
     """The handles the projector shows for `e`: the selected slice's corners (others
     small; none but its own while solo), or the masks' points."""
     if not e.handles:
@@ -170,17 +249,96 @@ def marks(s: Surface, e: Editing) -> tuple[tuple[float, float, int], ...]:
                             else MARK_POINT))
         for p in e.adding or ():
             out.append((p[0], p[1], MARK_SELECTED))
-    return tuple(out)
+    return tuple(out[:MAX_MARKS])
 
 
 # ---------------------------------------------------------------- choosing
 
-def _choose(run, tag: str, s: Surface) -> None:
-    run.surfaces.set(tag, s)
-    run.surfaces.editing.draft = None
+def _now(e: Editor) -> Surface:
+    """The surface as the editor draws it: a drag's draft, else the last it chose that has
+    not landed yet, else the display's as read."""
+    if e.draft is not None:
+        return e.draft
+    return e.chosen[-1] if e.chosen else e.stored
 
 
-def _handles(s: Surface, e: Editing, which: str) -> list[tuple[tuple, surfaces.Point]]:
+def _choose(e: Editor, s: Surface, label: str) -> None:
+    """`s` chosen: one step, sent when the frame's editor is drawn (`_send`)."""
+    e.sends.append((s, label))
+    e.chosen.append(s)
+    e.draft = None
+
+
+def _hold(e: Editor, key: str, s: Surface, label: str) -> None:
+    """`s` shown while drag `key` holds it: a draft, the frame's write of the gesture."""
+    e.draft = s
+    e.drag = (key, s, label)
+
+
+def _let_go(e: Editor, label: str) -> None:
+    """The drag's draft chosen."""
+    if e.draft is not None:
+        _choose(e, e.draft, label)
+
+
+def _follow(e: Editor, stored: Surface) -> None:
+    """The display's surface as read this frame. A row the editor chose is read back, and
+    what it chose before it has landed or been refused; any other new row (an undo, the
+    other Mac's) drops the selection, which names handles by place."""
+    if stored is not e.seen and stored != e.seen:
+        mine = next((i for i, s in enumerate(e.chosen) if s == stored), None)
+        if mine is not None:
+            del e.chosen[:mine + 1]
+        elif e.seen is not None:
+            e.picked, e.welded, e.adding, e.draft = (), (), None, None
+            e.points, e.gesture, e.resizing = (), (), None
+            e.chosen.clear()
+    e.seen = e.stored = stored
+
+
+def _refused(e: Editor, chosen: Surface | None = None):
+    """What a reply to the editor's write does: a choice refused is no longer awaited, and
+    what the projector shows is sent again whole, since that write may have carried it."""
+    def heard(reply) -> None:
+        if reply.ok and not any(r.get("superseded") for r in reply.results):
+            return
+        e.shown.clear()
+        if chosen is not None and not reply.ok:
+            e.chosen[:] = [s for s in e.chosen if s is not chosen]
+    return heard
+
+
+def _send(panel, e: Editor, *, handles: bool = True) -> None:
+    """The frame's writes: the choices, each a batch and a step; the drag's draft; and what
+    the projector shows (no handles but with `handles`), where it changed, in the same batch
+    as one of those. So a frame of a drag is one batch."""
+    client = ui_client.of(panel)
+    s = _now(e)
+    want = {"testcard": e.testcard, "solo": e.solo, "slice": _sel(s, e),
+            "marks": [list(m) for m in marks(s, e)] if handles else []}
+    show = {k: v for k, v in want.items() if e.shown.get(k) != v}
+    sends, drag = e.sends, e.drag
+    e.sends, e.drag = [], ()
+    if client is None:
+        return
+    e.shown.update(show)
+    view = [Command("surface_editor", e.tag, show)] if show else []
+    if drag:
+        # whole, as a newer frame of the drag takes the place of this one while it waits
+        key, draft, label = drag
+        client.drag(key, Command("surface", e.tag, {"surface": surfaces.row_of(draft, 0.0),
+                                                     "held": True}),
+                    Command("surface_editor", e.tag, want), label=label, heard=_refused(e))
+        view = []
+    for chosen, label in sends:
+        client.send(Command("surface", e.tag, {"surface": surfaces.row_of(chosen, 0.0)}), *view,
+                    label=label, heard=_refused(e, chosen))
+        view = []
+    if view:
+        client.send(*view, label="surface editor", heard=_refused(e))
+
+
+def _handles(s: Surface, e: Editor, which: str) -> list[tuple[tuple, surfaces.Point]]:
     """(what it is, where) of each handle the canvas `which` ("dst" the wall, "src" the
     source) can pick, the selected slice's first."""
     if e.mode == "slices":
@@ -196,7 +354,7 @@ def _clamped(p: surfaces.Point, which: str) -> surfaces.Point:
     return min(max(p[0], lo), hi), min(max(p[1], lo), hi)
 
 
-def _moved(s: Surface, e: Editing, p: surfaces.Point) -> Surface | None:
+def _moved(s: Surface, e: Editor, p: surfaces.Point) -> Surface | None:
     """`s` with the picked handle (and every corner welded to it) at `p`, or None where that
     would leave no quad."""
     picked = e.picked
@@ -211,7 +369,7 @@ def _moved(s: Surface, e: Editing, p: surfaces.Point) -> Surface | None:
     return surfaces.with_mask(s, m_i, replace(m, points=tuple(pts)))
 
 
-def _weld(s: Surface, e: Editing, size: tuple[int, int], alone: bool) -> None:
+def _weld(s: Surface, e: Editor, size: tuple[int, int], alone: bool) -> None:
     """The corners the picked `dst` corner moves with: those within `WELD_PX`, none with ⌥."""
     if e.picked[:1] == ("dst",):
         at = (e.picked[1], e.picked[2])
@@ -246,10 +404,10 @@ def window_rect(canvas: tuple[float, float, float, float]) -> tuple[float, float
     return x0 + MARGIN * w, y0 + MARGIN * h, x0 + MARGIN * w + w, y0 + MARGIN * h + h
 
 
-def _canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int],
-            which: str = "dst") -> None:
+def _canvas(s: Surface, e: Editor, k: int, which: str = "dst") -> None:
     """The wall (`which` "dst": the window, each slice's quad on it, the masks) or the
     source ("src": the picture, each slice's part of it)."""
+    size = e.size
     k_all = 1.0 + 2.0 * MARGIN
     w = imgui.get_content_region_avail().x / k_all
     h = min(w * size[1] / size[0], (CANVAS_MAX_H if which == "dst" else SOURCE_MAX_H) / k_all)
@@ -269,7 +427,7 @@ def _canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int]
     io = imgui.get_io()
     mouse = imgui.get_mouse_pos()
     here = ((mouse.x - c0.x) / w, (mouse.y - c0.y) / h)
-    flip_x, flip_y = _flips(run, tag)
+    flip_x, flip_y = e.flips
     if flip_x:
         here = (1.0 - here[0], here[1])
     if flip_y:
@@ -323,7 +481,7 @@ def _canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int]
     if hovered and imgui.is_mouse_clicked(imgui.MouseButton_.left):
         if e.adding is not None:
             if len(e.adding) >= 3 and near(e.adding[0]):
-                _close_new(run, tag, s, e)
+                _close_new(s, e)
             elif len(e.adding) < surfaces.MAX_POINTS:
                 e.adding = (*e.adding, here)
             return
@@ -333,7 +491,7 @@ def _canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int]
                 edge = _near_edge(m, here, (w, h))
                 if edge is not None and len(m.points) < surfaces.MAX_POINTS:
                     pts = (*m.points[:edge], here, *m.points[edge:])
-                    _choose(run, tag, surfaces.with_mask(s, m_i, replace(m, points=pts)))
+                    _choose(e, surfaces.with_mask(s, m_i, replace(m, points=pts)), "add a mask point")
                     picked = ("point", m_i, edge)
                     break
         if slicing:
@@ -360,43 +518,32 @@ def _canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int]
         if moved is None:
             moved = _moved(s, e, to)
         if moved is not None:
-            e.draft = moved
+            _hold(e, f"surface.{e.tag}.{which}", moved, _DRAGGED[e.picked[0]])
     elif e.draft is not None and not imgui.is_mouse_down(imgui.MouseButton_.left):
-        _choose(run, tag, e.draft)
+        _let_go(e, _DRAGGED[e.picked[0]] if e.picked else "drag on the wall")
 
 
-def _flips(run, tag: str) -> tuple[bool, bool]:
-    """The display's flips, so the canvas is the way the picture is on the wall."""
-    open_on = run.window_on(tag)
-    if open_on is None:
-        return False, False
-    sl, also = open_on
-    if also is not None:
-        return bool(also.flip_x), bool(also.flip_y)
-    return bool(sl.switches.flip_x), bool(sl.switches.flip_y)
-
-
-def _close_new(run, tag: str, s: Surface, e: Editing) -> None:
+def _close_new(s: Surface, e: Editor) -> None:
     pts = e.adding or ()
     e.adding = None
     if len(pts) >= 3 and len(s.masks) < surfaces.MAX_MASKS:
-        _choose(run, tag, surfaces.with_mask(s, len(s.masks), Mask(tuple(pts))))
+        _choose(e, surfaces.with_mask(s, len(s.masks), Mask(tuple(pts))), "new mask")
         e.picked = ("point", len(s.masks), 0)
 
 
-def _keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> None:
+def _keys(s: Surface, e: Editor) -> None:
     """The arrows, Enter and Backspace, while the panel has no text field typing."""
     io = imgui.get_io()
     if io.want_text_input:
         return
     if e.adding is not None:
         if imgui.is_key_pressed(imgui.Key.enter):
-            _close_new(run, tag, s, e)
+            _close_new(s, e)
         elif imgui.is_key_pressed(imgui.Key.escape):
             e.adding = None
         return
     if e.mode == "warp":
-        _warp_keys(run, tag, s, e, size)
+        _warp_keys(s, e)
         return
     if not e.picked:
         return
@@ -404,6 +551,7 @@ def _keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> None:
         e.picked, e.welded = (), ()
         return
     step = NUDGE_BIG if io.key_shift else NUDGE
+    size = e.size
     for key, (dx, dy) in ((imgui.Key.left_arrow, (-1, 0)), (imgui.Key.right_arrow, (1, 0)),
                           (imgui.Key.up_arrow, (0, -1)), (imgui.Key.down_arrow, (0, 1))):
         if imgui.is_key_pressed(key):
@@ -412,38 +560,43 @@ def _keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> None:
                 _weld(s, e, size, io.key_alt)
                 moved = _moved(s, e, (p[0] + dx * step / size[0], p[1] + dy * step / size[1]))
                 if moved is not None:
-                    _choose(run, tag, moved)
+                    _choose(e, moved, "nudge " + _DRAGGED[e.picked[0]].removeprefix("move "))
             return
     if e.picked[0] == "point" and imgui.is_key_pressed(imgui.Key.backspace):
         _, m_i, i = e.picked
         m = s.masks[m_i]
         pts = m.points[:i] + m.points[i + 1:]
-        _choose(run, tag, surfaces.with_mask(s, m_i, replace(m, points=pts) if len(pts) >= 3 else None))
+        _choose(e, surfaces.with_mask(s, m_i, replace(m, points=pts) if len(pts) >= 3 else None),
+                "remove a mask point")
         e.picked = ()
 
 
 # ---------------------------------------------------------------- the pane
 
-def body(panel, run, tag: str, k: int) -> None:
+def body(panel, tag: str, k: int) -> None:
     """The editor for the display `tag`, under its row, drawn on `panel`: its sliders are
     the panel's raw sliders (`Panel._raw_slider`)."""
-    store = run.surfaces
-    e = store.editing
-    e.drawn = True
-    s = e.draft if e.draft is not None else store.get(tag)
-    size = window_size(run, tag)
-    why = store.refusal()
-    if why:
+    got = _read(panel, tag)
+    if got is None or not got["open"]:
+        return
+    e = editor(panel, tag)
+    _follow(e, surface_of(got))
+    e.size = (int(got["size"][0]), int(got["size"][1])) if got["size"] else DEFAULT_SIZE
+    e.flips = (bool(got["flips"][0]), bool(got["flips"][1]))
+    s = _now(e)
+    size = e.size
+    if got["refusal"]:
         # nothing could keep an edit: the words, and no control that looks as if it took
         e.draft, e.picked, e.points, e.adding, e.gesture = None, (), (), None, ()
-        e.marks, e.card = (), ()
-        imgui.text_wrapped(why)
+        e.sends, e.drag = [], ()
+        imgui.text_wrapped(got["refusal"])
+        _send(panel, e, handles=False)
         return
     hit, on = ui.checkbox(f"on##surface.{k}.on", s.on)
     if imgui.is_item_hovered():
         ui.tooltip(TIP_ON)
     if hit:
-        _choose(run, tag, replace(s, on=on))
+        _choose(e, replace(s, on=on), f"surface {'on' if on else 'off'}")
     ui.beside(ui.check_w("test card"))
     hit, card = ui.checkbox(f"test card##surface.{k}.card", e.testcard)
     if imgui.is_item_hovered():
@@ -463,17 +616,14 @@ def body(panel, run, tag: str, k: int) -> None:
         e.mode, e.picked, e.welded, e.adding = modes[mode], (), (), None
         e.points, e.gesture = (), ()
     if e.mode == "slices":
-        _slice_rows(panel, run, tag, s, e, k)
-        s = e.draft if e.draft is not None else store.get(tag)
+        _slice_rows(panel, _now(e), e, k)
         imgui.text_disabled("wall")
-        _canvas(run, tag, s, e, k, size, "dst")
-        s = e.draft if e.draft is not None else store.get(tag)
+        _canvas(_now(e), e, k, "dst")
         imgui.text_disabled("source")
-        _canvas(run, tag, s, e, k, size, "src")
+        _canvas(_now(e), e, k, "src")
     elif e.mode == "warp":
-        _warp_rows(panel, run, tag, s, e, k)
-        s = e.draft if e.draft is not None else store.get(tag)
-        _warp_canvas(run, tag, s, e, k, size)
+        _warp_rows(panel, _now(e), e, k)
+        _warp_canvas(_now(e), e, k)
     else:
         if e.adding is None and len(s.masks) < surfaces.MAX_MASKS:
             ui.beside(ui.chip_w("new mask"))
@@ -481,21 +631,18 @@ def body(panel, run, tag: str, k: int) -> None:
                 e.adding, e.picked = (), ()
         elif e.adding is not None:
             imgui.text_disabled("click to add points; the first point or Enter closes it")
-        _canvas(run, tag, s, e, k, size, "dst")
-    s = e.draft if e.draft is not None else store.get(tag)
-    _keys(run, tag, s, e, size)
-    s = e.draft if e.draft is not None else store.get(tag)
+        _canvas(_now(e), e, k, "dst")
+    _keys(_now(e), e)
     if e.mode == "masks":
-        _mask_rows(panel, run, tag, s, e, k)
-    e.marks = marks(s, e)
-    e.card = surfaces.card_grid(s.slices[_sel(s, e)])
+        _mask_rows(panel, _now(e), e, k)
     if e.picked or e.points or e.adding is not None:
         # the keys are the editor's while a handle is held, not the loop's (↑ / ↓, the rows)
         imgui.set_next_frame_want_capture_keyboard(True)
     imgui.text_disabled(f"{size[0]} × {size[1]} px")
+    _send(panel, e)
 
 
-def _slice_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
+def _slice_rows(panel, s: Surface, e: Editor, k: int) -> None:
     """The slice list, in draw order, and the selected slice's name, feather, solo and
     reset; add, duplicate, delete and split."""
     sel = _sel(s, e)
@@ -507,7 +654,8 @@ def _slice_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
         if imgui.is_item_hovered():
             ui.tooltip(TIP_SLICE_ON)
         if hit:
-            _choose(run, tag, surfaces.with_slice(s, i, replace(sl, on=on)))
+            _choose(e, surfaces.with_slice(s, i, replace(sl, on=on)),
+                    f"{sl.name or f'slice {i + 1}'} {'on' if on else 'off'}")
         imgui.same_line()
         room = imgui.get_content_region_avail().x - (2 * (fh + gap) if many else 0.0)
         why = surfaces.quad_refusal(sl.src) or surfaces.quad_refusal(sl.dst)
@@ -519,15 +667,16 @@ def _slice_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
         if many:
             imgui.same_line()
             if ui.arrow_button(f"##surface.{k}.slice.{i}.up", imgui.Dir.up) and i > 0:
-                _reorder(run, tag, s, e, i, i - 1)
+                _reorder(s, e, i, i - 1)
             imgui.same_line()
             if ui.arrow_button(f"##surface.{k}.slice.{i}.down", imgui.Dir.down) and i < len(s.slices) - 1:
-                _reorder(run, tag, s, e, i, i + 1)
-    s = e.draft if e.draft is not None else run.surfaces.get(tag)
+                _reorder(s, e, i, i + 1)
+    s = _now(e)
     sel = _sel(s, e)
     full = len(s.slices) >= surfaces.MAX_SLICES
     if not full and ui.chip(f"add##surface.{k}.add"):
-        _choose(run, tag, surfaces.with_slices(s, (*s.slices, Slice(name=f"slice {len(s.slices) + 1}"))))
+        _choose(e, surfaces.with_slices(s, (*s.slices, Slice(name=f"slice {len(s.slices) + 1}"))),
+                "add a slice")
         e.slice, e.picked = len(s.slices), ()
         return
     if not full:
@@ -535,19 +684,20 @@ def _slice_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
         if ui.chip(f"duplicate##surface.{k}.duplicate"):
             out = list(s.slices)
             out.insert(sel + 1, s.slices[sel])
-            _choose(run, tag, surfaces.with_slices(s, out))
+            _choose(e, surfaces.with_slices(s, out), "duplicate a slice")
             e.slice, e.picked = sel + 1, ()
             return
     if many:
         if not full:
             ui.beside(ui.chip_w("delete"))
         if ui.chip(f"delete##surface.{k}.delete"):
-            _choose(run, tag, surfaces.with_slices(s, s.slices[:sel] + s.slices[sel + 1:]))
+            _choose(e, surfaces.with_slices(s, s.slices[:sel] + s.slices[sel + 1:]), "delete a slice")
             e.slice, e.picked, e.welded = max(sel - 1, 0), (), ()
             return
     ui.beside(ui.chip_w("reset"))
     if ui.chip(f"reset##surface.{k}.reset"):
-        _choose(run, tag, surfaces.with_slice(s, sel, replace(s.slices[sel], dst=s.slices[sel].src)))
+        _choose(e, surfaces.with_slice(s, sel, replace(s.slices[sel], dst=s.slices[sel].src)),
+                "reset a slice")
         e.picked = ()
     if imgui.is_item_hovered():
         ui.tooltip(TIP_RESET)
@@ -555,15 +705,17 @@ def _slice_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
     imgui.set_next_item_width(-1)
     hit, name = ui.input_text_with_hint(f"##surface.{k}.name", f"slice {sel + 1}", sl.name)
     if hit:
-        _choose(run, tag, surfaces.with_slice(s, sel, replace(sl, name=name[:surfaces.MAX_NAME])))
-        s = run.surfaces.get(tag)
+        _choose(e, surfaces.with_slice(s, sel, replace(sl, name=name[:surfaces.MAX_NAME])),
+                "name a slice")
+        s = _now(e)
         sl = s.slices[sel]
     hit, f = panel._raw_slider(f"surface.{k}.feather", sl.feather, 0.0, surfaces.MAX_FEATHER,
                                "feather %.0f px", TIP_SLICE_FEATHER)
     if hit:
-        e.draft = surfaces.with_slice(s, sel, replace(sl, feather=surfaces.clamp_feather(f)))
-    if imgui.is_item_deactivated_after_edit() and e.draft is not None:
-        _choose(run, tag, e.draft)
+        _hold(e, f"surface.{e.tag}.feather", surfaces.with_slice(
+            s, sel, replace(sl, feather=surfaces.clamp_feather(f))), "slice feather")
+    if imgui.is_item_deactivated_after_edit():
+        _let_go(e, "slice feather")
     hit, solo = ui.checkbox(f"solo##surface.{k}.solo", e.solo)
     if imgui.is_item_hovered():
         ui.tooltip(TIP_SOLO)
@@ -582,7 +734,7 @@ def _slice_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
     for across, words in ((True, "across"), (False, "down")):
         ui.beside(ui.chip_w(words))
         if ui.chip(f"{words}##surface.{k}.split.{words}"):
-            _choose(run, tag, surfaces.with_slices(s, surfaces.split(e.split, across)))
+            _choose(e, surfaces.with_slices(s, surfaces.split(e.split, across)), f"split {words}")
             e.slice, e.picked, e.welded = 0, (), ()
             return
 
@@ -594,11 +746,11 @@ def _whole(v: float, lo: int, hi: int) -> int:
     return min(max(round(v), lo), hi) if math.isfinite(v) else lo
 
 
-def _reorder(run, tag: str, s: Surface, e: Editing, i: int, j: int) -> None:
+def _reorder(s: Surface, e: Editor, i: int, j: int) -> None:
     """Slice `i` to place `j` in the draw order, the selection following it."""
     out = list(s.slices)
     out.insert(j, out.pop(i))
-    _choose(run, tag, surfaces.with_slices(s, out))
+    _choose(e, surfaces.with_slices(s, out), "reorder the slices")
     if e.slice == i:
         e.slice = j
     elif e.slice == j:
@@ -606,30 +758,32 @@ def _reorder(run, tag: str, s: Surface, e: Editing, i: int, j: int) -> None:
     e.picked, e.welded = (), ()
 
 
-def _mask_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
+def _mask_rows(panel, s: Surface, e: Editor, k: int) -> None:
     for m_i, m in enumerate(s.masks):
         imgui.align_text_to_frame_padding()
         imgui.text(f"mask {m_i + 1}")
         imgui.same_line()
         hit, inv = ui.checkbox(f"invert##surface.{k}.mask.{m_i}.invert", m.invert)
         if hit:
-            _choose(run, tag, surfaces.with_mask(s, m_i, replace(m, invert=inv)))
+            _choose(e, surfaces.with_mask(s, m_i, replace(m, invert=inv)),
+                    f"mask {m_i + 1} {'inverted' if inv else 'plain'}")
         ui.beside(ui.chip_w("remove"))
         if ui.chip(f"remove##surface.{k}.mask.{m_i}.remove"):
-            _choose(run, tag, surfaces.with_mask(s, m_i, None))
+            _choose(e, surfaces.with_mask(s, m_i, None), f"remove mask {m_i + 1}")
             e.picked = ()
             return
         hit, f = panel._raw_slider(f"surface.{k}.mask.{m_i}.feather", m.feather, 0.0,
                                    surfaces.MAX_FEATHER, "feather %.0f px", TIP_FEATHER)
         if hit:
-            e.draft = surfaces.with_mask(s, m_i, replace(m, feather=surfaces.clamp_feather(f)))
-        if imgui.is_item_deactivated_after_edit() and e.draft is not None:
-            _choose(run, tag, e.draft)
+            _hold(e, f"surface.{e.tag}.mask.{m_i}.feather", surfaces.with_mask(
+                s, m_i, replace(m, feather=surfaces.clamp_feather(f))), "mask feather")
+        if imgui.is_item_deactivated_after_edit():
+            _let_go(e, "mask feather")
 
 
 # ---------------------------------------------------------------- the warp
 
-def _warp_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
+def _warp_rows(panel, s: Surface, e: Editor, k: int) -> None:
     """The selected slice's warp: **warp** with a size, or its cols, rows, curve and
     **clear warp**."""
     sel = _sel(s, e)
@@ -654,17 +808,17 @@ def _warp_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
             else:
                 base = e.resizing if e.resizing is not None else s
                 b = base.slices[sel]
-                e.draft = surfaces.with_slice(base, sel, surfaces.warped(b, *size, b.grid.curve
-                                                                         if b.grid else g.curve))
+                _hold(e, f"surface.{e.tag}.{axis}", surfaces.with_slice(
+                    base, sel, surfaces.warped(b, *size, b.grid.curve if b.grid else g.curve)),
+                    f"warp {axis}")
                 e.points = ()
         if imgui.is_item_deactivated():
-            if e.draft is not None:
-                _choose(run, tag, e.draft)
+            _let_go(e, f"warp {axis}")
             e.resizing = None
     if g is None:
         ui.beside(ui.chip_w("warp"))
         if ui.chip(f"warp##surface.{k}.grid"):
-            _choose(run, tag, surfaces.with_slice(s, sel, surfaces.warped(sl, *e.cells)))
+            _choose(e, surfaces.with_slice(s, sel, surfaces.warped(sl, *e.cells)), "warp a slice")
             e.points = ()
         if imgui.is_item_hovered():
             ui.tooltip(TIP_WARP)
@@ -672,12 +826,13 @@ def _warp_rows(panel, run, tag: str, s: Surface, e: Editing, k: int) -> None:
     for curve, tip in (("spline", TIP_SPLINE), ("linear", TIP_LINEAR)):
         ui.beside(ui.chip_w(curve))
         if ui.chip(f"{curve}##surface.{k}.{curve}", lit=g.curve == curve) and g.curve != curve:
-            _choose(run, tag, surfaces.with_slice(s, sel, surfaces.warped(sl, g.cols, g.rows, curve)))
+            _choose(e, surfaces.with_slice(s, sel, surfaces.warped(sl, g.cols, g.rows, curve)),
+                    f"{curve} warp")
         if imgui.is_item_hovered():
             ui.tooltip(tip)
     ui.beside(ui.chip_w("clear warp"))
     if ui.chip(f"clear warp##surface.{k}.unwarp"):
-        _choose(run, tag, surfaces.with_slice(s, sel, replace(sl, grid=None)))
+        _choose(e, surfaces.with_slice(s, sel, replace(sl, grid=None)), "clear warp")
         e.points, e.gesture = (), ()
     if imgui.is_item_hovered():
         ui.tooltip(TIP_UNWARP)
@@ -741,9 +896,10 @@ def _held(p: surfaces.Point) -> surfaces.Point:
     return _clamped(p, "dst")
 
 
-def _warp_canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int, int]) -> None:
+def _warp_canvas(s: Surface, e: Editor, k: int) -> None:
     """The wall with the selected slice's grid on it: its lines, its control points, the
     selection and the box being dragged."""
+    size = e.size
     k_all = 1.0 + 2.0 * MARGIN
     w = imgui.get_content_region_avail().x / k_all
     h = min(w * size[1] / size[0], CANVAS_MAX_H / k_all)
@@ -751,7 +907,7 @@ def _warp_canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int,
     top = imgui.get_cursor_screen_pos()
     c0 = imgui.ImVec2(top.x + MARGIN * w, top.y + MARGIN * h)
     dl = imgui.get_window_draw_list()
-    flip_x, flip_y = _flips(run, tag)
+    flip_x, flip_y = e.flips
 
     def at(p) -> imgui.ImVec2:               # a window point as the canvas draws it
         x, y = (1.0 - p[0] if flip_x else p[0]), (1.0 - p[1] if flip_y else p[1])
@@ -855,15 +1011,14 @@ def _warp_canvas(run, tag: str, s: Surface, e: Editing, k: int, size: tuple[int,
                 far = ((start[0] - cx) * size[0]) ** 2 + ((start[1] - cy) * size[1]) ** 2
                 now = ((here[0] - cx) * size[0]) ** 2 + ((here[1] - cy) * size[1]) ** 2
                 to = _spread(mine, (now / far) ** 0.5 if far > 1.0 else 1.0)
-            e.draft = surfaces.with_slice(base, sel, surfaces.with_points(
-                b, {i: _held(p) for i, p in to.items()}))
+            _hold(e, f"surface.{e.tag}.warp", surfaces.with_slice(base, sel, surfaces.with_points(
+                b, {i: _held(p) for i, p in to.items()})), _WARPED[e.gesture[0]])
     if e.gesture and not imgui.is_mouse_down(imgui.MouseButton_.left):
+        _let_go(e, _WARPED.get(e.gesture[0], "warp points"))
         e.gesture = ()
-        if e.draft is not None:
-            _choose(run, tag, e.draft)
 
 
-def _warp_keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> None:
+def _warp_keys(s: Surface, e: Editor) -> None:
     """The arrows move the selected control points; Esc lets them go."""
     if not e.points:
         return
@@ -872,6 +1027,7 @@ def _warp_keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> 
         return
     io = imgui.get_io()
     step = NUDGE_BIG if io.key_shift else NUDGE
+    size = e.size
     for key, (dx, dy) in ((imgui.Key.left_arrow, (-1, 0)), (imgui.Key.right_arrow, (1, 0)),
                           (imgui.Key.up_arrow, (0, -1)), (imgui.Key.down_arrow, (0, 1))):
         if imgui.is_key_pressed(key):
@@ -880,5 +1036,5 @@ def _warp_keys(run, tag: str, s: Surface, e: Editing, size: tuple[int, int]) -> 
             pts = surfaces.control_points(sl)
             to = {i: _held((pts[i][0] + dx * step / size[0], pts[i][1] + dy * step / size[1]))
                   for i in e.points if i < len(pts)}
-            _choose(run, tag, surfaces.with_slice(s, sel, surfaces.with_points(sl, to)))
+            _choose(e, surfaces.with_slice(s, sel, surfaces.with_points(sl, to)), "nudge warp points")
             return

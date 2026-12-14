@@ -6,13 +6,17 @@ package.
 
 from __future__ import annotations
 
+import itertools
 import json
 import threading
+import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 
 OK, ABSENT, GONE, BAD, SAME = "ok", "absent", "gone", "bad", "same"
+RACY_S = 2.0        # an mtime this close to now may be shared by the next write (FAT's tick is 2 s)
+_racy = itertools.count()
 
 
 def put(path: Path, text: str, tmp_name: str | None = None,
@@ -35,11 +39,17 @@ def put(path: Path, text: str, tmp_name: str | None = None,
 
 
 def stat(path: Path, root: Path) -> tuple:
-    """(mtime, size), or (`ABSENT`,) in a folder that is there, or (`GONE`,) with none."""
+    """(mtime, size), or (`ABSENT`,) in a folder that is there, or (`GONE`,) with none.
+
+    Two writes of one size within one tick of the file system's clock leave one (mtime,
+    size), so a stat taken within `RACY_S` of the mtime can't say the file is unchanged: it
+    carries a number no other stat has, and the next look reads the file."""
     try:
         st = path.stat()
     except OSError:
         return (ABSENT if root.is_dir() else GONE,)
+    if abs(time.time_ns() - st.st_mtime_ns) < RACY_S * 1e9:
+        return st.st_mtime_ns, st.st_size, next(_racy)
     return st.st_mtime_ns, st.st_size
 
 

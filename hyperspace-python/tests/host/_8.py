@@ -9,6 +9,7 @@ from support.deck import _feed
 from support.undo import DT, boot
 
 from hyperspace.deck import Deck, Fade, Mix
+from hyperspace.ghost import OneTracker
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding
 
@@ -71,7 +72,7 @@ class _R:
 
     def __init__(self, log, name, boom=False):
         self.log, self.name, self.boom = log, name, boom
-        self.hands_source = None
+        self.hands_devices = OneTracker(None)
         self.fx = SimpleNamespace(dream_source=None,
                                   state=SimpleNamespace(values={"dream.1": {"on": True}}))
         self.calls = []

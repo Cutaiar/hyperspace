@@ -13,7 +13,7 @@ from support.hands import _frame, make_app
 from support.hands_room import lane, play, pose, write_tape
 from support.ui_shell import build_rig
 
-from hyperspace import devices, ghost, graphview
+from hyperspace import devices, graphview
 from hyperspace import hands as H
 from hyperspace.hands import core as hc
 from hyperspace.hands import room as R
@@ -75,7 +75,6 @@ def test_the_same_room_pose_reads_the_same_from_every_mount(tmp_path):
         got = [deg(lane(run, f"right.room.{k}")[-1]) for k in R.ROOM]
         assert got == pytest.approx([25.0, -15.0, 40.0], abs=0.05), mode
     # a copy, because the instrument imports nothing from the host
-    assert R.MODES == ghost.MODES
 
 
 def test_inside_the_pole_cone_yaw_holds_and_roll_carries_the_twist(tmp_path):

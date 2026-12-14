@@ -132,10 +132,13 @@ _JOYCON_R_LAYOUT = (*_JOYCON_ROWS, ("MENU", "totem.reset", "fire", 1.0),
 # patch on air onto the deck off air and fade the room into it (`preset.fade.*`),
 # the one row that moves the room from a controller. ↑ / ↓ stay the brightness the
 # table gives every pad. Named `hat.W` / `hat.E`: a layout row on a D-pad
-# direction (`routing._layout_source`)
+# direction (`routing._layout_source`). Its two back buttons and its two Fn
+# buttons each hold the base chase, as BACK does on every pad: a tap keeps
+# what the pad is pushing, a hold goes on keeping it
 _EDGE_LAYOUT = (("MENU", "preset.save_new", "hold", 1.0),
                 ("hat.W", "preset.fade.prev", "fire", 1.0),
-                ("hat.E", "preset.fade.next", "fire", 1.0))
+                ("hat.E", "preset.fade.next", "fire", 1.0),
+                *((c, "deck.chase", "momentary", 1.0) for c in ("LP", "RP", "LFN", "RFN")))
 _JOYCON_L_GLYPHS = {
     "S": "↓", "E": "→", "W": "←", "N": "↑", "LB": "L", "LT": "ZL", "LP": "SL", "RP": "SR",
     "VIEW": "−", "SHARE": "◉", "LSTICK": "L3",
@@ -196,6 +199,8 @@ HAT_PREFIX = "hat."
 HAT_NAMES = frozenset(f"{HAT_PREFIX}{d}" for d in "NESW")
 HAT_WORDS = {"N": "up", "E": "right", "S": "down", "W": "left"}     # what a person reads
 FACE_WORDS = {"N": "north", "E": "east", "S": "south", "W": "west"}  # what a person reads
+# between a pair's two controls in its address, ``pair:hat.N/hat.S``
+PAIR_SEP = "/"
 # a face button's letter where the model prints none of its own: the Xbox pad's
 XBOX_FACE = {"S": "A", "E": "B", "W": "X", "N": "Y"}
 
@@ -243,6 +248,16 @@ def pair_label(model: Model | None, pos: str, neg: str) -> str:
     return f"{one(pos)} / {one(neg)}"
 
 
+def pair_of(addr: str) -> tuple[str, str] | None:
+    """The two controls a pair's address names (``hat.N/hat.S`` →
+    ``("hat.N", "hat.S")``), or None unless two different controls a pad
+    can have."""
+    pos, sep, neg = addr.partition(PAIR_SEP)
+    if sep and pos != neg and all(n in HAT_NAMES or n in CANON for n in (pos, neg)):
+        return pos, neg
+    return None
+
+
 SPECS_WORDS = ("any",) + tuple(MODELS) + tuple(sorted({m.family for m in MODELS.values()}))
 
 
@@ -285,6 +300,25 @@ def parse_spec(spec) -> str | None:
             return None
         return s
     return None
+
+
+def shown_model(pad):
+    """The model the on-screen pad draws: the one read now, else the one
+    the entry's ``controller =`` names, else None (the Xbox face)."""
+    m = getattr(pad, "model", None) if getattr(pad, "on", False) else None
+    if is_model(m):
+        return m
+    spec = parse_spec(getattr(pad, "controller", "any") or "any")
+    return MODELS.get(spec) if spec else None
+
+
+def nintendo_kind(model_id: str) -> str:
+    """"l", "r" or "pro" for a Nintendo model id."""
+    if model_id == "joycon-r":
+        return "r"
+    if model_id == "procon":
+        return "pro"
+    return "l"
 
 
 def matches(spec: str | None, model: Model, vid: int | None = None,

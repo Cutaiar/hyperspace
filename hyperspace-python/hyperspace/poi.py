@@ -337,7 +337,7 @@ def register(reg, state: PoiState, cfg: dict | None = None) -> None:
     reg.toggle(f"{GROUP}.on", "Poi", lambda: state.on, set_on, group=GROUP,
                persist=False, modulatable=False,
                tip="A DualSense as the handle of a poi (an experiment): the shape "
-                   "is the weight on its string, swung by the pad. A resets. A Joy-Con "
+                   "is the weight on its string, swung by the pad. ✕ (or D-pad ↓) resets. A Joy-Con "
                    "doesn't drive it: its sensors move no position.")
 
     tips = {
@@ -390,7 +390,7 @@ def register(reg, state: PoiState, cfg: dict | None = None) -> None:
         reset(state)
     reg.trigger(f"{GROUP}.reset", "Poi reset", fire_reset, group=GROUP, modulatable=False,
                 tip="The handle's heading straight ahead from where the pad is, the weight "
-                    "hanging still. The pad's A.")
+                    "hanging still. The pad's ✕ (or D-pad ↓).")
 
 
 def reset(state: PoiState) -> None:

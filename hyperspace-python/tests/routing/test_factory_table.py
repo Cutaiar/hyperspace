@@ -50,6 +50,7 @@ def test_the_factory_table_binds_only_real_params(tmp_path):
 def test_bindings_default_json_is_the_factory_table():
     f = routing.FACTORY_FILE
     assert f.parent.name == "hyperspace" and "library" not in f.parts
+    assert all(b.source != "key:SLASH" for b in routing.keymap())
     doc = json.loads(f.read_text())
     assert doc == Bindings.factory().to_json() and doc["schema"] == SCHEMA
     assert re.search(r'^  \{"source": "key:RIGHT"', f.read_text(), re.MULTILINE)

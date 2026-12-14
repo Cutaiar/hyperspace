@@ -1452,7 +1452,7 @@ class FxChain:
 
     def _opaque(self) -> int:
         """u_opaque for a pass that says none: 1 over an opaque ground (a
-        node on a see-through one — the hands' layer, the faces' picture —
+        node on a see-through one — a scene laid over a picture, the faces' picture —
         passes its own, `run_one`'s `opaque`)."""
         return int(getattr(self, "opaque", False))
 
@@ -1504,7 +1504,8 @@ class FxChain:
         across, so `dst` always holds the picture (the node reads such an
         effect through and never asks). `opaque`: `u_opaque`
         for this pass when not the chain's — 0 for an effect placed on a
-        hands' layer, whose ground is see-through whatever the window's.
+        see-through picture (a scene laid over another), whose ground is
+        see-through whatever the window's.
         `aux`: the picture wired into the effect's `aux` port,
         bound on unit 1 (`u_aux_on` 1); None leaves it off, and `aux(uv)`
         reads transparent black. `res`: the size the pass is told its

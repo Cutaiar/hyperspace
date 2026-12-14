@@ -64,7 +64,7 @@ def main() -> None:
     panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
     panel.hands, panel.hand_settings, panel.output = io, r.settings, r.output
     panel.midi, panel.undo = r.midi, r.undo
-    panel.reg["ui.page"].set(PAGE_KEYS.index("hands"))
+    panel.go_page(PAGE_KEYS.index("hands"))
     face = box["x"][1]
     held = lambda t: (hand("left", "open", (-120.0, 170.0, 40.0)),
                       hand("right", "open", (face + 60.0, 330.0, -50.0)))

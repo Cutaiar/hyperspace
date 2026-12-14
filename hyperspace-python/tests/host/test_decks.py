@@ -29,7 +29,7 @@ from hyperspace.graph import EMPTY
 from hyperspace.library import LOADABLE, Library
 from hyperspace.media.channels import Channels, MediaSources
 from hyperspace.media.frame import MediaFrame
-from hyperspace.params import is_channel_id, part_of
+from hyperspace.params import is_channel_id, is_node_param, part_of
 from hyperspace.pointer import Pointer
 from hyperspace.routing import Binding, Bindings, Sources
 from hyperspace.routing_sources import DECK_SCHEMES
@@ -251,8 +251,8 @@ def test_the_experiments_are_on_both_decks_over_one_state(pointed):
     poi.register(one.reg, swing, {})
     app._share_experiments(one.reg, two.reg, poi_cfg={})
     assert totem.state_of(two.reg) is state and poi.state_of(two.reg) is swing
-    # (a media channel's params are its deck's patch's, as an effect's)
-    assert {p.id for p in one.reg if not is_channel_id(p.id)} - {p.id for p in two.reg} == set()
+    # (a media channel's and a graph node's params are its deck's patch's)
+    assert {p.id for p in one.reg if not is_channel_id(p.id) and not is_node_param(p.id)} - {p.id for p in two.reg} == set()
     two.reg["totem.on"].set(True)
     assert state.on is True
 

@@ -12,8 +12,14 @@ its dwell and a × to take it out. The entries are a list of their own that scro
 popup, so a long list never runs off its edge;
 the entry on air is scrolled into view as the popup opens and each time it changes. Under
 them, always in view, a list to add another from. An edit is
-written to the file when it is done (`playlist.save`), so a dwell typed over writes one file
-and not one per key, and `Playing` reads the file before each load anyway.
+written to the file when it is done, so a dwell typed over writes one file and not one per
+key, and `Playing` reads the file before each load anyway.
+
+The page reaches the playlist through the panel's client (`ui_client`) alone: what it
+shows is `PanelClient.playlist`, read once a frame, and every edit is a playlist verb
+(`surface.playlists`: choose, create, append, remove, dwell, play_at_launch), landed in the
+next scene-setter slot; play, stop, back and on are the list's own params, pressed as any
+button is.
 
 The library's folders are listed only with a list open, and on the poll's cadence
 (`ui_loadable.names`), so an open list globs no Drive folder a frame on the machine driving
@@ -28,11 +34,14 @@ Ids for `tests/ui_driver.py`: ``graph.playlist`` (the chip), ``playlist.pick``,
 
 from __future__ import annotations
 
+from typing import Any
+
 from imgui_bundle import imgui
 
-from . import playlist, ui, ui_loadable, ui_media
-from .library import LOADABLE, PLAYLISTS, LibraryError, slug
-from .playlist import Playlist
+from . import ui, ui_client, ui_loadable, ui_media
+from .library import LOADABLE, PLAYLISTS
+from .surface import Command, Reply
+from .surface.playlists import PLAYLIST
 
 STATE = "_playlist_ui"    # on the panel: the name typed for a new one
 POPUP = "graph.playlist.popup"
@@ -52,66 +61,81 @@ def _state(panel) -> dict:
     return panel.__dict__.setdefault(STATE, {"name": ""})
 
 
-def where(p) -> str:
-    """The section's line, and the folded header's: where the list has got to."""
-    pl = p.playlist
-    if pl is None:
+def _read(panel) -> dict[str, Any] | None:
+    """The list as the engine says it (`PanelClient.playlist`); None: none here."""
+    client = ui_client.of(panel)
+    return client.playlist() if client is not None else None
+
+
+def _send(panel, verb: str, args: dict[str, Any], label: str, then=None) -> None:
+    """Playlist verb `verb` through the panel's client; once it has landed, the
+    lists are read again and `then` is handed the reply."""
+    client = ui_client.of(panel)
+    if client is None:
+        return
+
+    def heard(reply: Reply) -> None:
+        ui_loadable.invalidate(panel, PLAYLISTS)
+        if then is not None:
+            then(reply)
+    client.send(Command(verb, PLAYLIST, args), label=f"playlist: {label}", heard=heard)
+
+
+def where(s: dict[str, Any] | None) -> str:
+    """The section's line, and the folded header's: where the list has got to.
+    `s` is the list as the engine says it (`surface.playlists.state`)."""
+    if s is None or s["name"] is None:
         return ""
-    n = len(pl.entries)
-    if p.on and p.lost:
-        left = p.left()
-        return (f"{pl.name}: nothing will play now, and what is on air stays"
+    name, n, left = s["name"], len(s["entries"]), s["left"]
+    if s["on"] and s["lost"]:
+        return (f"{name}: nothing will play now, and what is on air stays"
                 + (f" · trying again in {ui_media._mmss(left)}" if left is not None else ""))
-    if not p.on:
-        return f"{pl.name}: stopped · {n} {'entry' if n == 1 else 'entries'}"
-    left = p.left()
-    if p.at is None or p.at >= n:
-        return f"{pl.name}: " + (f"next in {ui_media._mmss(left)}" if left is not None else "starting")
-    return (f"{pl.name}: {p.at + 1} of {n}, {pl.entries[p.at].loadable}"
+    if not s["on"]:
+        return f"{name}: stopped · {n} {'entry' if n == 1 else 'entries'}"
+    at = s["at"]
+    if at is None or at >= n:
+        return f"{name}: " + (f"next in {ui_media._mmss(left)}" if left is not None else "starting")
+    return (f"{name}: {at + 1} of {n}, {s['entries'][at]['loadable']}"
             + (f" · next in {ui_media._mmss(left)}" if left is not None else " · next now"))
 
 
-def _pick(panel, p) -> None:
+def _pick(panel, s: dict[str, Any]) -> None:
     imgui.set_next_item_width(-1)
-    if imgui.begin_combo("##playlist.pick", p.playlist.name if p.playlist else "choose a list"):
+    if imgui.begin_combo("##playlist.pick", s["name"] if s["name"] is not None else "choose a list"):
         for name in ui_loadable.names(panel, PLAYLISTS):
-            if imgui.selectable(name, p.playlist is not None and name == p.playlist.name)[0]:
-                p.select(name)
+            if imgui.selectable(name, s["name"] is not None and name == s["name"])[0]:
+                _send(panel, "choose", {"name": name}, f"choose {name}")
         imgui.end_combo()
     st = _state(panel)
     imgui.set_next_item_width(max(60.0, imgui.get_content_region_avail().x - ui.chip_w("new") - 8))
     _, st["name"] = ui.input_text_with_hint("##playlist.name", "a new list's name", st["name"])
     ui.beside(ui.chip_w("new"))
     if ui.chip("new##playlist.new") and st["name"].strip():
-        _new(panel, p, st)
+        _new(panel, st)
 
 
-def _new(panel, p, st: dict) -> None:
-    """A new, empty list. A name that resolves to a list there is (`Cart!` is `cart`) is
-    refused: writing it would empty that list."""
-    name, lib = st["name"].strip(), panel.library
-    if slug(name) in lib._taken(PLAYLISTS):
-        lib.say(warning=f"there is already a list called {name}: choose it, or another name")
-        return
-    try:
-        playlist.save(lib, Playlist(name))
-    except LibraryError as e:
-        lib.say(warning=str(e))
-    else:
-        st["name"] = ""
-        ui_loadable.invalidate(panel, PLAYLISTS)
-        p.select(name)
+def _new(panel, st: dict) -> None:
+    """A new, empty list by the name typed, opened once written; the field is
+    cleared then. A name that resolves to a list there is (`Cart!` is `cart`)
+    is refused and said by the playlist: writing it would empty that list."""
+    name = st["name"].strip()
+
+    def written(reply: Reply) -> None:
+        if reply.ok:
+            st["name"] = ""
+    _send(panel, "create", {"name": name}, f"new list {name}", written)
 
 
-def _transport(panel, p) -> None:
-    panel._lit_button("playlist.play", "stop" if p.on else "play", p.on)
+def _transport(panel, s: dict[str, Any]) -> None:
+    on = s["on"]
+    panel._lit_button("playlist.play", "stop" if on else "play", on)
     for pid, label in (("playlist.prev", "back"), ("playlist.next", "on")):
         ui.beside(ui.chip_w(label))
         panel._button(pid, label, small=True)
-    install = panel.library.install
-    at_launch = bool(p.key) and getattr(install, "plays", None) == p.key
-    if ui.checkbox("start this list at launch##playlist.at_launch", at_launch)[0] and p.key:
-        install.play_at_launch(None if at_launch else p.key)
+    at_launch = s["at_launch"]
+    if ui.checkbox("start this list at launch##playlist.at_launch", at_launch)[0] and s["key"]:
+        _send(panel, "play_at_launch", {"on": not at_launch},
+              "start at launch" if not at_launch else "start nothing at launch")
     if imgui.is_item_hovered():
         ui.tooltip("A cart: when the app opens, this list plays by itself. Kept in the install file.")
 
@@ -125,37 +149,39 @@ def _room(rows: int) -> float:
     return max(min(rows, MIN_ROWS) * pitch, min(rows * pitch, left))
 
 
-def _row(panel, p, i: int, entry, name_w: float):
+def _row(s: dict[str, Any], i: int, entry: dict[str, Any], name_w: float):
     """One entry on one row, `ROW_H` tall: its place and name, its dwell, its ×. The edit
-    it asks for, or None."""
+    it asks for, as (verb, args, label), or None."""
     act = None
-    playing = p.on and i == p.at
-    words = f"{'▸' if playing else ' '} {i + 1}  {entry.loadable}"
+    loadable = entry["loadable"]
+    playing = s["on"] and i == s["at"]
+    words = f"{'▸' if playing else ' '} {i + 1}  {loadable}"
     imgui.align_text_to_frame_padding()
     imgui.push_style_color(imgui.Col_.text, ui.TEXT if playing else ui.DIM)
     imgui.text(ui.fit_text(words, name_w))
     imgui.pop_style_color()
     if imgui.is_item_hovered():
-        ui.tooltip(entry.loadable)
+        ui.tooltip(loadable)
     imgui.same_line(name_w + imgui.get_style().item_spacing.x)
     imgui.set_next_item_width(DWELL_W)
-    _, dwell = imgui.input_float(f"##playlist.dwell.{i}", entry.dwell_s, 0.0, 0.0, "%.0f s")
+    _, dwell = imgui.input_float(f"##playlist.dwell.{i}", entry["dwell_s"], 0.0, 0.0, "%.0f s")
     if imgui.is_item_deactivated_after_edit():
-        act = (p.set_dwell, i, entry.loadable, dwell)
+        act = ("dwell", {"at": i, "name": loadable, "value": float(dwell)},
+               f"{loadable} for {dwell:g} s")
     elif imgui.is_item_hovered():
         ui.tooltip("Seconds from this look's fade to the next one's.")
     imgui.same_line()
     if ui.chip(f"×##playlist.out.{i}", imgui.ImVec2(OUT_W, ROW_H)):
-        act = (p.remove, i, entry.loadable)
+        act = ("remove", {"at": i, "name": loadable}, f"take out {loadable}")
     return act
 
 
-def _entries(panel, p) -> None:
+def _entries(panel, s: dict[str, Any]) -> None:
     """The entries in a list of their own that scrolls: as tall as the screen
     leaves, so forty never run off its edge, with the add list under it. The entry on
     air is scrolled to the list's middle when the popup opens and each time it changes,
     and the hand's scroll is left alone between."""
-    entries, st = p.playlist.entries, _state(panel)
+    entries, st = s["entries"], _state(panel)
     act = None           # one edit a frame, once the rows are drawn: it changes the list
     pad_y = max(imgui.get_style().frame_padding.y, (ROW_H - imgui.get_font_size()) / 2)
     imgui.begin_child("##playlist.entries", imgui.ImVec2(0, _room(len(entries))))
@@ -163,10 +189,10 @@ def _entries(panel, p) -> None:
                          imgui.ImVec2(imgui.get_style().frame_padding.x, pad_y))
     name_w = max(0.0, imgui.get_content_region_avail().x - DWELL_W - OUT_W
                  - 2 * imgui.get_style().item_spacing.x)
-    on_air = p.at if p.on else None
+    on_air = s["at"] if s["on"] else None
     for i, entry in enumerate(entries):
         imgui.push_id(i)
-        act = _row(panel, p, i, entry, name_w) or act
+        act = _row(s, i, entry, name_w) or act
         if i == on_air and st.get("seen") != on_air:
             imgui.set_scroll_here_y(0.5)            # the look on air, into view
             st["seen"] = on_air
@@ -179,34 +205,37 @@ def _entries(panel, p) -> None:
     if imgui.begin_combo("##playlist.add", "add a look"):
         for name in ui_loadable.names(panel, LOADABLE):
             if imgui.selectable(name, False)[0]:
-                act = (p.add, name)
+                act = ("append", {"name": name}, f"add {name}")
         imgui.end_combo()
     if act is not None:
-        act[0](*act[1:])
-        ui_loadable.invalidate(panel, PLAYLISTS)
+        _send(panel, *act)
 
 
 def page(panel, dt: float = 0.0) -> None:
     """The section's body."""
-    p = getattr(panel, "playing", None)
-    if p is None:
+    s = _read(panel)
+    if s is None:
         imgui.text_disabled("no playlist here")
         return
-    _pick(panel, p)
-    if p.playlist is None:
+    _pick(panel, s)
+    if s["name"] is None:
         return
-    _transport(panel, p)
-    imgui.text_wrapped(where(p))
+    _transport(panel, s)
+    imgui.text_wrapped(where(s))
     imgui.spacing()
-    _entries(panel, p)
+    _entries(panel, s)
 
 
-def label(p) -> str:
-    """The deck row's chip: "playlist", or "playlist: <name>" once one is chosen."""
-    pl = getattr(p, "playlist", None) if p is not None else None
-    if pl is None:
+def label(panel) -> str | None:
+    """The deck row's chip: "playlist", or "playlist: <name>" once one is chosen;
+    None: there is no playlist here."""
+    s = _read(panel)
+    if s is None:
+        return None
+    name = s["name"]
+    if name is None:
         return "playlist"
-    name = pl.name if len(pl.name) <= NAME_MAX else pl.name[:NAME_MAX - 1] + "…"
+    name = name if len(name) <= NAME_MAX else name[:NAME_MAX - 1] + "…"
     return f"playlist: {name}"
 
 
@@ -214,14 +243,14 @@ def chip(panel, st: dict) -> None:
     """The **playlist** chip on GRAPH's deck row and its popup (`popup`). Lit while a list
     plays; the hover says where it has got to. `st`: GRAPH's state, where ⌘Z reads what
     is under the mouse (``pane_under``). Nothing with no playlist here (a test's panel)."""
-    p = getattr(panel, "playing", None)
-    if p is None:
+    s = _read(panel)
+    if s is None:
         return
-    if ui.lit_chip(f"{label(p)}##graph.playlist", bool(p.on)):
+    if ui.lit_chip(f"{label(panel)}##graph.playlist", s["on"]):
         imgui.open_popup(POPUP)
     under = imgui.ImVec2(imgui.get_item_rect_min().x, imgui.get_item_rect_max().y + 4)
     if imgui.is_item_hovered():
-        said = where(p)
+        said = where(s)
         ui.tooltip(f"{said}\n\n{TIP}" if said else TIP)
     popup(panel, st, under)
 

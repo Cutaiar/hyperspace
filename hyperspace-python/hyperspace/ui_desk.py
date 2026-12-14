@@ -2,18 +2,18 @@
 
 **APC40-only:** with several MIDI desks listed, this draws
 the first MIDI role's rows (`Bindings.active()` with no role) over
-`apc40.LAYOUT` — the APC40 in every install that lists it first. A second
+`apc40spec.LAYOUT` — the APC40 in every install that lists it first. A second
 desk (a `generic` profile) has no layout to draw.
 
 A picture of the desk in the control window: every control of
-`apc40.LAYOUT` at its place on the device, with its glyph — the same
+`apc40spec.LAYOUT` at its place on the device, with its glyph — the same
 glyph the ROUTING page prints first on a desk or meta row and Learn
 prints in its messages — so a row can be found on the device by looking.
 
 **It takes the room it has** (`room`): the space left of
 the panel, bottom-left, above the cheat sheet when that shows and under
 the pad diagram when that is up (ui_pad.py); with the
-panel hidden (`ui.panel`: H, DEVICE ON/OFF, the header's `big` chip) it is
+panel hidden (`Panel.open`: H, DEVICE ON/OFF, the header's `big` chip) it is
 the whole control window. There is no DESK page and no param for its
 size. Once a layout unit is `LABEL_UNIT` px wide every lit control also
 carries **what it does** (`text`): its param's label, or the value's name
@@ -35,18 +35,22 @@ loadable patch's name, and an empty slot's is drawn as a dark control — its gl
 only, no label (`empty`); its hover still says what the pad is. The hover
 names the control: glyph · param · its label · layer, and Akai's name.
 
-It reads the table, never the port: with no MIDI device (or `[midi]
-enabled = false`) it draws the same picture from the router's table. The
-lit map is rebuilt only when the table says the desk changed — its
-serials (`layer_serial`, `desk_serial`, `redraw_serial`) or a row added
-or dropped — and the values are read every frame.
+It reads the table through the panel's client, never the port: with no
+MIDI device (or `[midi] enabled = false`) it draws the same picture from
+the deck's table (`ui_client.PanelClient.desk`, `surface.desks`). The lit
+map is rebuilt only when the read's `mark` moves — the table's layer, its
+serials or its rows changed — and what each control says and shows is
+read every frame.
 
 **A click picks a control** (`click`): it is
 framed in red here and on its ROUTING line (which the rows scroll to,
 `ui_routing.goto`), and the next click on a
 param's widget — on a page drawn dimmed, taking no other input
 (`Panel._draw`, `Panel._ctx`) — puts the control on that param, through
-`Learn.map_picked`: the knob learn's road, its refusals, its undo step.
+the ``map`` verb (`Learn.map_picked`): the knob learn's road, its
+refusals, its undo step. A pick and its letting go are the ``pick`` verb,
+and a click that completes an armed learn the ``complete`` verb
+(`surface.learns`), so each lands a frame later.
 An invariant control, or any control while the global layer is up, is
 picked for the look only (`mappable` says why) and dims nothing. A click
 on the picked control, on the desk's empty ground or on the footer's
@@ -56,12 +60,12 @@ click completes it instead, as a knob bump would.
 
 **The offer:** while a mappable control is picked, the
 empty ground of the right-hand section (`OFFER`, under the transport row)
-lists the params this loadable patch uses, ranked (`offer`, `learn.ranked`: what
+lists the params this loadable patch uses, ranked (`offer`, `Surface.desk_offer`: what
 its routes and macros move, what it set off the group default, the
 effects and layers it has on, then what is already on the desk), and its
 chip "all params ▾" opens every param, this loadable patch's first and then a
 menu per group — not the whole registry in one list. A click on one puts
-the picked control there (`take`): `Learn.map_picked`, the same road the
+the picked control there (`take`): the ``map`` verb, the same road the
 page's click takes, which still works beside it.
 
 A function over the Panel, like ui_lfo: the cache lives on the panel, a
@@ -76,15 +80,13 @@ from __future__ import annotations
 import math
 import re
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
 from imgui_bundle import imgui
 
-from . import apc40, graphview, learn, ui, ui_pane, ui_routing
-from .apc40 import GREEN, GREEN_BLINK, RED, RED_BLINK, YELLOW, YELLOW_BLINK
-from .groupwords import group_part, group_word
-from .params import PATCH_GROUPS, Kind
-from .routing import FINE_PARAM, Binding, fine_gives_way, layer_word, led_shade
+from . import apc40spec, graphview, ui, ui_client, ui_nav, ui_pane, ui_routing
+from .apc40spec import GREEN, GREEN_BLINK, RED, RED_BLINK, YELLOW, YELLOW_BLINK
+from .surface import Command, desks
 from .ui_diagram import EDGE, GAP, GLYPH_PX, HEAD_H, PAD  # shared with the pad (ui_diagram.py)
 
 MIN_W = 300.0              # the window is never narrower, px
@@ -97,20 +99,19 @@ BIG, PANEL = "big", "panel"    # the header's chip: hide the panel / bring it ba
 CLOSE = "×"                # the header's last chip: close the desk (`ui.desk`)
 PICK_S = 20.0              # a picked control lets go by itself after this long with no click
 PICK_MOVE = 12.0           # px the mouse must leave a pick's click by before a click can map
-SAYS_S = 0.5               # how long the labels' texts are kept (a renamed loadable patch shows by then)
 LET_GO_TIP = "click to let go"     # the footer's picked line: on it where it fits, and on hover
 # The offer: where the picked control's list of this loadable patch's
 # params is drawn, in layout units (x, y, w, h) — the right-hand section's
 # empty ground between the transport row and the crossfader, so it covers
 # no control and the desk's own layout never moves while a pick stands
-OFFER = (apc40.RIGHT, 10.45, 4.0, 2.95)
+OFFER = (apc40spec.RIGHT, 10.45, 4.0, 2.95)
 OFFER_ALL = "all params ▾"          # its chip: every param, this loadable patch's first, then by group
 OFFER_SHORT = "all ▾"               # …where the long label does not fit beside the head
 OFFER_PAD = (4.0, 3.0)              # its inner padding, px
 OFFER_SPACING = (4.0, 1.0)          # …and its items' spacing: three items fit on the small desk
 OFFER_CHIP_PAD = (5.0, 0.0)         # the chip's padding: one text line tall
 
-# LED colours by the grid velocity (apc40's table); any other lit button red
+# LED colours by the grid velocity (apc40spec's table); any other lit button red
 _LED = {GREEN: (0.30, 0.85, 0.40), GREEN_BLINK: (0.30, 0.85, 0.40),
         RED: (1.0, 43 / 255, 43 / 255), RED_BLINK: (1.0, 43 / 255, 43 / 255),
         YELLOW: (0.95, 0.80, 0.25), YELLOW_BLINK: (0.95, 0.80, 0.25)}
@@ -122,28 +123,29 @@ _BLACK = imgui.ImVec4(0, 0, 0, 1)              # ink on a lit LED
 _ON_LED = imgui.ImVec4(0.16, 0.05, 0.05, 1)    # an invariant label on a lit LED
 
 
-def _table(panel):
-    router = ui_routing.router_of(panel)
-    return router.table if router is not None else None
-
-
 def _state(panel) -> dict:
     return panel.__dict__.setdefault("_desk_state", {})
 
 
-def _key(table) -> tuple:
-    """What changes the lit map: the table's serials and its rows — and the
-    surface page's (its flips, and its rows, rebuilt when the
-    lane or the length changes)."""
-    return (table.layer, table.layer_serial, table.desk_serial,
-            getattr(table, "redraw_serial", 0), id(table.bindings), len(table.bindings),
-            getattr(table, "rows_serial", 0),
-            getattr(table, "page_serial", 0),
-            id(table.page_rows) if getattr(table, "page", None) is not None else None,
-            table.node_rows_serial())
+def _read(panel) -> dict | None:
+    """The desk read as it stands (`PanelClient.desk`): with no table, the deck's words alone."""
+    c = ui_client.of(panel)
+    return c.desk() if c is not None else None
 
 
-PAGE_OWNS = "the sequencer page owns this"
+def _desk(panel) -> dict | None:
+    """The desk as the diagram draws it (`_read`), None with no table."""
+    d = _read(panel)
+    return d if d is not None and d.get("table") else None
+
+
+def _control(panel, source: str | None = None) -> dict | None:
+    """What a click on `source` would do (`PanelClient.desk_control`): the
+    picked control's with none. None with no Learn."""
+    c = ui_client.of(panel)
+    return c.desk_control(source) if c is not None else None
+
+
 NODE_FAINT = 0.3        # a filled control while the desk is on the other `Deck`
 
 
@@ -151,97 +153,124 @@ def _node_ink(away: bool) -> imgui.ImVec4:
     return imgui.ImVec4(*graphview.NODE_MODE_RGB, NODE_FAINT if away else 1.0)
 
 
-def filled_rows(table, role: str | None = None) -> dict[int, bool]:
-    """The rows node mode fills on a controller (`role`; None, the first desk), by `id`, each
-    with whether it is on the other `Deck`: asked once a draw, since `_edge` is asked once a
-    control."""
-    rows = table.node_rows(role)
-    if not rows:
-        return {}
-    away = bool(table.node_row_away(rows[0], role))
-    return {id(b): away for b in rows}
+# the rows node mode fills on a controller, by `id`, each with whether it is
+# on the other `Deck` (`surface.desks.filled_rows`): the pad diagram's outlines
+filled_rows = desks.filled_rows
 
 
-def _edge(filled: dict[int, bool], b: Binding | None, on: bool) -> int:
-    """A control's outline: a row node mode fills (`filled_rows`) is in its cable's
-    colour, faint when the desk is on the other `Deck`, as the cable is."""
-    away = filled.get(id(b)) if b is not None else None
+def _outline(away: bool | None, on: bool) -> int:
+    """A control's outline: a row node mode fills is in its cable's colour,
+    faint when the desk is on the other `Deck`, as the cable is (`away`;
+    None: no node mode on it)."""
     return ui.u32(ui.DIM if on else ui.LINE) if away is None else ui.u32(_node_ink(away))
 
 
-def on_page(table, c: apc40.Control) -> bool:
-    """Is this control one the surface page that is up holds?"""
-    probe = Binding(c.source, "")
-    return any(probe.overlaps(b) for b in getattr(table, "page_rows", ()))
+def _edge(filled: dict[int, bool], b, on: bool) -> int:
+    """`_outline` of row `b` among `filled` (`filled_rows`), as the pad diagram asks."""
+    return _outline(filled.get(id(b)) if b is not None else None, on)
 
 
-FINE_OWNS = "held, every knob moves a tenth as far"
-# the FINE button as a row for the desk to draw: `midi.MidiIO` reads
-# the button itself, so the table has no row on it
-FINE_ROW = Binding(f"note:{apc40.FINE[1]}:{apc40.FINE[0]}", FINE_PARAM, "momentary",
-                   feedback="led")
+@dataclass(frozen=True)
+class Row:
+    """A row the diagram draws, as the engine's read gives it
+    (`surface.desks`): its control, target, op and value, its layer and
+    light, whether it is a sequencer page's (`page`) and its own words
+    there; `whose`: ``desk`` a table row, ``panel`` one of the panel's own
+    (`ui_nav.desk_rows`), ``fine`` the FINE button's."""
+
+    source: str
+    target: str
+    op: str = "fire"
+    value: float = 1.0
+    layer: str | None = None
+    feedback: str | None = None
+    on: int = 1
+    kind: str | None = None
+    number: int = 0
+    words: str = ""
+    page: bool = False
+    whose: str = "desk"
 
 
-def fine_row(table) -> Binding | None:
-    """`FINE_ROW`, or None where a row of the first desk's takes the button
-    (`fine_gives_way`, over the rows `MidiIO.bindings` gives the adapter: a
-    second desk's row on the same note is that desk's own)."""
-    rows = (b for b in table.midi() if table.serves(None, b))
-    return None if fine_gives_way(rows, *apc40.FINE) else FINE_ROW
+_ROW_KEYS = frozenset(f.name for f in fields(Row)) - {"whose"}
 
 
-def is_fine(table, c: apc40.Control) -> bool:
-    """Is this control the FINE button, as the table stands? It is reserved:
-    neither learned nor picked."""
-    return c.source == FINE_ROW.source and fine_row(table) is not None
+def row_of(r: dict, whose: str = "desk") -> Row:
+    """A row of the engine's read (a table) as the diagram draws it."""
+    return Row(**{k: v for k, v in r.items() if k in _ROW_KEYS}, whose=whose)
 
 
-def lit(table) -> dict[str, Binding]:
-    """{glyph: row} for every control the desk shows now — the invariant
-    rows and the up layer's (`Bindings.active`), enabled; the first row a
-    control has wins, as on the device. An any-channel row lights every
-    control it names. The FINE button is drawn as one (`fine_row`)."""
-    out: dict[str, Binding] = {}
-    for b in table.active():
-        if not b.enabled:
-            continue
-        for c in apc40.controls(b.source):
-            out.setdefault(c.glyph, b)
-    row = fine_row(table)
-    if row is not None:
-        for c in apc40.controls(row.source):
-            out.setdefault(c.glyph, row)
+def _own_row(r) -> Row:
+    """One of the panel's own rows (`ui_nav.Row`, a note) as the diagram draws it."""
+    number = r.source.rpartition(":")[2]
+    return Row(r.source, r.target, r.op, r.value, r.layer, r.feedback, r.on, "note",
+               int(number) if number.isdigit() else 0, whose="panel")
+
+
+def lit_cached(panel) -> dict[str, Row]:
+    """{glyph: row} for every control the desk shows now: the table's lit
+    rows (`Surface.desk`: the invariant rows and the up layer's, enabled),
+    then the panel's own (`ui_nav.desk_rows`), then the FINE button's; the
+    first row a control has wins, as on the device. Rebuilt when the read's
+    `mark` moves or the panel's own rows change."""
+    d = _desk(panel)
+    if d is None:
+        return {}
+    st = _state(panel)
+    nav = ui_nav.table_of(panel)
+    key = (d["mark"], id(ui_client.of(panel)), id(nav), len(nav.rows))
+    if st.get("key") != key:
+        made: dict[int, Row] = {}
+        out = {g: made.setdefault(id(r), row_of(r)) for g, r in d["rows"].items()}
+        for r in ui_nav.desk_rows(panel, d["layer"]):
+            row = _own_row(r)
+            for c in apc40spec.controls(row.source):
+                out.setdefault(c.glyph, row)
+        fine = d["fine"]
+        if fine is not None:
+            row = row_of(fine["row"], "fine")
+            for g in fine["glyphs"]:
+                out.setdefault(g, row)
+        st.update(key=key, lit=out)
+    return st["lit"]
+
+
+# what a control with no row shows: nothing
+_UNLIT = {"says": "", "empty": True, "lit": None, "shade": None, "norm": None, "node": None}
+
+
+def _live(panel, d: dict, shown: dict[str, Row]) -> dict[str, dict]:
+    """{glyph: what its row shows now}: its words (`says`), whether it is an
+    empty bank slot, its light, its param's norm and node mode (the read's
+    ``live``); a panel row's words and light are the panel's (`ui_nav`)."""
+    out: dict[str, dict] = {}
+    for g, b in shown.items():
+        if b.whose == "desk":
+            out[g] = d["live"][g]
+        elif b.whose == "fine":
+            out[g] = d["fine"]["live"]
+        else:
+            said = ui_nav.says(b)
+            out[g] = {"says": b.target if said is None else said, "empty": False,
+                      "lit": ui_nav.led(panel, b), "shade": None, "norm": None, "node": None}
     return out
 
 
-def lit_cached(panel, table) -> dict[str, Binding]:
-    st = _state(panel)
-    key = _key(table)
-    if st.get("key") != key or st.get("table") is not table:
-        st.update(key=key, table=table, lit=lit(table))
-    return st["lit"]
+def text(reg, b) -> str:
+    """What a lit row does, in the panel's words: the panel's own row's
+    (`ui_nav.says`), else `surface.desks.says` over `reg` — the words the
+    pad diagram prints too."""
+    said = ui_nav.says(b)
+    return said if said is not None else desks.says(reg, b)
 
 
 # ---------------------------------------------------------------- the pick
 
-def mappable(table, c: apc40.Control) -> str | None:
-    """Why a click on a param could not put this control on it, or None
-    when it can: an invariant control is the meta controller's on both layers
-    (D6), and nothing is mapped while the global layer is up (D5) — what
-    `Learn.learn_control` refuses, asked before the click."""
-    name = apc40.named(c.source) or c.glyph
-    if is_fine(table, c):
-        return f"{name}: {FINE_OWNS}"
-    if on_page(table, c):                       # (learn.blocked says "invariant" too)
-        return f"{name}: {PAGE_OWNS}"
-    why = learn.blocked(table, c.source)        # the rule `learn_control` refuses by
-    return None if why is None else learn.blocked_words(name, why)
-
-
-def picked(panel) -> apc40.Control | None:
-    """The picked control (`Learn.control`), or None."""
-    source = getattr(getattr(panel, "learn", None), "control", None)
-    cs = apc40.controls(source) if source else []
+def picked(panel) -> apc40spec.Control | None:
+    """The picked control (`Learn.control`, `PanelClient.desk_control`), or None."""
+    got = _control(panel)
+    source = got.get("picked") if got is not None else None
+    cs = apc40spec.controls(source) if source else []
     return cs[0] if cs else None
 
 
@@ -257,12 +286,13 @@ def _stamp(panel, source: str, now: float | None = None, frame: int = -1,
     return pk
 
 
-def let_go(panel) -> None:
+def let_go(panel, client: ui_client.PanelClient | None = None) -> None:
     """Let the picked control go (a click on it, on the desk's ground, on
-    the footer's line)."""
-    lrn = getattr(panel, "learn", None)
-    if lrn is not None and getattr(lrn, "control", None) is not None:
-        lrn.pick(None)
+    the footer's line): the ``pick`` verb with no control, sent through
+    `client` (the panel's own when None)."""
+    c = client if client is not None else ui_client.of(panel)
+    if c is not None and picked(panel) is not None:
+        c.send(Command("pick"), label="let go")
     _state(panel).pop("pick", None)
 
 
@@ -309,8 +339,8 @@ def tick(panel, now: float | None = None) -> None:
     """Once a frame, desk shown or not: a pick lets go by itself after
     `PICK_S` seconds with no click anywhere in the window, and says so —
     a page is never left dimmed because someone walked away."""
-    lrn = getattr(panel, "learn", None)
-    source = getattr(lrn, "control", None)
+    got = _control(panel)
+    source = got.get("picked") if got is not None else None
     st = _state(panel)
     if source is None:
         st.pop("pick", None)
@@ -322,32 +352,34 @@ def tick(panel, now: float | None = None) -> None:
     elif imgui.is_mouse_clicked(0) or imgui.is_mouse_clicked(1):
         pk["at"] = now                         # someone is at it: the count starts again
     elif now - pk["at"] >= PICK_S:
-        c = picked(panel)
-        let_go(panel)
-        lrn.said(f"{c.glyph if c is not None else source} let go — no click for {PICK_S:.0f} s")
+        st.pop("pick", None)
+        c = ui_client.of(panel)
+        if c is not None:
+            c.send(Command("pick", args={"idle": PICK_S}), label="let go")
 
 
-def picking(panel) -> apc40.Control | None:
+def picking(panel) -> apc40spec.Control | None:
     """The picked control while a click on a param would map it — the
     state the open page dims for: a mappable pick, and not in the frame
     of the click that made it (that click is not a param's; nor is one
     more at the same spot: `armed`)."""
+    got = _control(panel)
     c = picked(panel)
-    table = _table(panel)
-    if c is None or table is None:
+    if c is None or got is None or not got["desk"]:
         return None
     pk = _state(panel).get("pick")
     if pk is not None and pk["frame"] == imgui.get_frame_count():
         return None
-    return c if mappable(table, c) is None else None
+    return c if got.get("why") is None else None
 
 
-def pick_line(panel, table, c: apc40.Control) -> tuple[str, bool]:
+def pick_line(panel, c: apc40spec.Control) -> tuple[str, bool]:
     """What the desk's header says of the picked control, and whether a
     click on a param would map it: "D3 picked: click a param to put it
     here · click D3 again to let go", or why not and what the control
     does ("S3 (track fader 3) is invariant (the meta controller's): SUB Post-drive")."""
-    why = mappable(table, c)
+    got = _control(panel)
+    why = got.get("why") if got is not None else None
     if why is None:
         if panel.open and ui_pane.shown(panel, ui_pane.ROUTING):
             # ROUTING is never dimmed: a click there is the widget's own
@@ -355,19 +387,30 @@ def pick_line(panel, table, c: apc40.Control) -> tuple[str, bool]:
                     f"param to put it there · click {c.glyph} again to let go"), True
         return (f"{c.glyph} picked: click a param to put it here · click {c.glyph} again "
                 "to let go"), True
-    b = lit_cached(panel, table).get(c.glyph)
-    does = ((text(panel.reg, b) or "an empty slot") if b is not None
-            else f"unmapped on the {layer_word(table.layer)} layer")
+    d = _desk(panel)
+    shown = lit_cached(panel)
+    b = shown.get(c.glyph)
+    if b is not None and d is not None:
+        does = _live(panel, d, {c.glyph: b})[c.glyph]["says"] or "an empty slot"
+    else:
+        does = f"unmapped on the {_layer_up(d)} layer"
     return f"{why}: {does}", False
+
+
+def _layer_up(d: dict | None) -> str:
+    """The layer that is up, in a person's words ("patch", "global")."""
+    if d is None:
+        return ""
+    return d["layer_words"].get(d["layer"], str(d["layer"]))
 
 
 def footer_line(panel, now: float | None = None) -> tuple[str, bool] | None:
     """The footer's picked line, with the seconds left: (words, whether a
     click on a param would map), None with nothing picked."""
-    c, table = picked(panel), _table(panel)
-    if c is None or table is None:
+    c, got = picked(panel), _control(panel)
+    if c is None or got is None or not got["desk"]:
         return None
-    line, can = pick_line(panel, table, c)
+    line, can = pick_line(panel, c)
     secs = math.ceil(left(panel, now))
     if not can:
         return f"{line} ({secs} s)", False
@@ -376,57 +419,27 @@ def footer_line(panel, now: float | None = None) -> tuple[str, bool] | None:
     return f"{c.glyph} picked ({secs} s): click a param to put it here", True
 
 
-
-def _selects(view) -> dict[str, int] | None:
-    """Each switch's pick on `view` (`ViewState.selects`), None with no view."""
-    return view.selects() if hasattr(view, "selects") else None
-
-def offer(panel, table) -> tuple[list[tuple[str, str]], list[tuple[str, list[str]]]]:
-    """What a picked control is offered: `learn.ranked` over
-    every param a desk control may take (`ui_routing.desk_target`) — this
-    loadable patch's own first, ranked, then the rest by group. Built from the
-    registry, the table and the library's group defaults, and kept while
-    the pick, the table and the loaded patch stand."""
-    st = _state(panel)
-    lib = getattr(panel, "library", None)
-    key = (getattr(getattr(panel, "learn", None), "control", None), _key(table),
-           getattr(table, "macros_serial", 0),
-           lib.current("loadable") if lib is not None else None)
-    hit = st.get("offer")
-    if hit is not None and hit[0] == key:
-        return hit[1]
-    reg = panel.reg
-    params = [(p.id, p.group) for p in reg if ui_routing.desk_target(p)]
-    values = reg.snapshot()
-    defaults: dict = {}
-    if lib is not None and lib.reg is not None:
-        for g in PATCH_GROUPS:
-            defaults.update(lib.defaults(g))
-    routed = {b.target for b in table.routes() if b.enabled}
-    routed |= {s.base for m in table.macros.values() for s in m.subs if s.base}
-    on_desk = {b.target for b in table.desk() if b.enabled}
-    # (whether the faces show a picture is the graph's wire)
-    spec = panel.graph_now()[1] if hasattr(panel, "graph_now") else None
-    media = learn.faces_media(spec, _selects(getattr(panel, "view", None)))
-    # (a look-back's and the dream's knobs show while drawn)
-    out = learn.ranked(params, values, defaults, routed, on_desk, media=media,
-                       drawn=learn.drawn_of(spec))
-    st["offer"] = (key, out)
-    return out
+def offer(panel) -> tuple[list, list, dict[str, str]]:
+    """What a picked control is offered (`Surface.desk_offer`): this loadable
+    patch's own params, ranked ([id, why]), then the rest by group ([group,
+    [id, …]]), and each one's label."""
+    c = ui_client.of(panel)
+    got = c.desk_offer() if c is not None else None
+    if got is None:
+        return [], [], {}
+    return got["used"], got["rest"], got["labels"]
 
 
 def take(panel, pid: str) -> bool:
     """The offer's item `pid` clicked: the picked control goes on it —
-    `Learn.map_picked`, the one road a click on a param's widget takes."""
-    lrn = getattr(panel, "learn", None)
-    if lrn is None or getattr(lrn, "control", None) is None:
+    the ``map`` verb, the one road a click on a param's widget takes."""
+    c = ui_client.of(panel)
+    if c is None or picked(panel) is None:
         return False
-    return lrn.map_picked(pid, apc40)
+    return c.send(Command("map", pid), label=f"map {pid}")
 
 
-def _offer_item(panel, pid: str, why: str, width: float) -> None:
-    p = panel.reg.get(pid)
-    name = (p.label if p is not None and p.label else pid)
+def _offer_item(panel, pid: str, why: str, width: float, name: str) -> None:
     if imgui.selectable(f"{ui.fit_text(name, max(0.0, width))}##offer.{pid}", False)[0]:
         take(panel, pid)
     lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
@@ -435,7 +448,7 @@ def _offer_item(panel, pid: str, why: str, width: float) -> None:
         ui.tooltip(f"put {getattr(picked(panel), 'glyph', '')} on {name}\n{pid} · {why}")
 
 
-def _offer_all(panel, used, rest) -> None:
+def _offer_all(panel, used, rest, labels: dict[str, str]) -> None:
     """The chip's popup: this loadable patch's params, then every other param a
     menu per group."""
     if not imgui.begin_popup("##offer_all"):
@@ -444,21 +457,19 @@ def _offer_all(panel, used, rest) -> None:
     if not used:
         imgui.text_disabled("nothing it moves, routes or switches on")
     for pid, why in used:
-        p = panel.reg.get(pid)
-        if imgui.menu_item_simple(f"{p.label if p is not None else pid}   ({why})##all.{pid}"):
+        if imgui.menu_item_simple(f"{labels.get(pid, pid)}   ({why})##all.{pid}"):
             take(panel, pid)
     imgui.separator()
-    for group, ids in rest:
-        if imgui.begin_menu(f"{group_word(group)}##all.{group}"):
+    for group, word, ids in rest:
+        if imgui.begin_menu(f"{word}##all.{group}"):
             for pid in ids:
-                p = panel.reg.get(pid)
-                if imgui.menu_item_simple(f"{p.label if p is not None else pid}##all.{pid}"):
+                if imgui.menu_item_simple(f"{labels.get(pid, pid)}##all.{pid}"):
                     take(panel, pid)
             imgui.end_menu()
     imgui.end_popup()
 
 
-def _offer(panel, table, origin, unit) -> None:
+def _offer(panel, origin, unit) -> None:
     """The picked control's offer, in the `OFFER` ground: a chip that
     opens every param, then this loadable patch's params, ranked (`offer`); a
     click on one maps the pick there. Drawn only while a click on a param
@@ -469,7 +480,7 @@ def _offer(panel, table, origin, unit) -> None:
     c = picking(panel)
     if c is None:
         return
-    used, rest = offer(panel, table)
+    used, rest, labels = offer(panel)
     (ox, oy), (sx, sy) = origin, unit
     x, y, w, h = OFFER
     imgui.set_cursor_screen_pos(_v(ox + x * sx, oy + y * sy))
@@ -490,12 +501,12 @@ def _offer(panel, table, origin, unit) -> None:
     try:
         ui._micro(f"{c.glyph} on", ui.RED)
         _offer_chip(panel)
-        _offer_all(panel, used, rest)
+        _offer_all(panel, used, rest, labels)
         room_ = imgui.get_content_region_avail().x
         if not used:
             imgui.text_disabled(ui.fit_text("nothing of this patch's", room_))
         for pid, why in used:
-            _offer_item(panel, pid, why, room_)
+            _offer_item(panel, pid, why, room_, labels.get(pid, pid))
     finally:
         imgui.pop_style_var()
         imgui.pop_font()
@@ -530,36 +541,38 @@ def _offer_chip(panel) -> None:
         ui.tooltip("Every param: this patch's first, then the rest by group")
 
 
-def click(panel, table, c: apc40.Control, b: Binding | None) -> None:
+def click(panel, c: apc40spec.Control) -> None:
     """A left click on a control of the desk.
 
+    0. A control the sequencer page holds, or the FINE button → neither
+       learned nor picked: the ``pick`` verb has the Learn say whose it is.
     1. "Learn desk" is armed → the click completes it, as a knob bump
-       would: `Learn.learn_control`, its refusals (an invariant control,
-       the global layer), its undo step. Nothing else happens.
+       would: the ``complete`` verb (`Learn.learn_control`), its refusals
+       (an invariant control, the global layer), its undo step. Nothing
+       else happens.
     2. A hand learn is armed → nothing: the footer keeps saying what the
        learn waits for.
     3. The control is the picked one → it is let go.
-    4. Otherwise → it is picked; ROUTING scrolls to its line if it is
-       open, or when it next is (`ui_routing.goto` — the page is not
-       changed), its filter cleared; and a hidden panel comes back
-       (the desk shrinks to its column and the pick is still framed)."""
-    lrn = getattr(panel, "learn", None)
-    if lrn is None:
+    4. Otherwise → it is picked (``pick``); ROUTING scrolls to its line if
+       it is open, or when it next is (`ui_routing.goto` — the page is not
+       changed), its filter cleared; and a hidden panel comes back (the
+       desk shrinks to its column and the pick is still framed)."""
+    cl = ui_client.of(panel)
+    got = cl.desk_control(c.source) if cl is not None else None
+    if got is None or not got["desk"]:
         return
-    if on_page(table, c):                   # neither learned nor picked
-        lrn.said(f"{c.glyph}: {PAGE_OWNS}")
+    if got["page"] or got["fine"]:
+        cl.send(Command("pick", args={"source": c.source}), label=f"pick {c.glyph}")
         return
-    if is_fine(table, c):                   # reserved: a row here would take the button
-        lrn.said(f"{c.glyph}: {FINE_OWNS}")
+    if got["learning"] is not None:
+        if got["accepts"]:
+            cl.send(Command("complete", args={"source": c.source}),
+                    label=f"learn {got['learning']}")
         return
-    if getattr(lrn, "learning", None) is not None:
-        if lrn.accepts(c.source):
-            lrn.learn_control(c.source, apc40)
+    if got["picked"] == c.source:
+        let_go(panel, cl)
         return
-    if getattr(lrn, "control", None) == c.source:
-        let_go(panel)
-        return
-    lrn.pick(c.source)
+    cl.send(Command("pick", args={"source": c.source}), label=f"pick {c.glyph}")
     m = imgui.get_mouse_pos()
     _stamp(panel, c.source, frame=imgui.get_frame_count(), pos=(m.x, m.y))
     ui_routing.goto(panel, c.source)        # ROUTING scrolls to its line, if or when it is open
@@ -567,7 +580,7 @@ def click(panel, table, c: apc40.Control, b: Binding | None) -> None:
         _show_panel(panel, True)
 
 
-def rect(panel, c: apc40.Control) -> tuple[float, float, float, float] | None:
+def rect(panel, c: apc40spec.Control) -> tuple[float, float, float, float] | None:
     """Where the desk last drew a control, in screen px (x0, y0, x1, y1);
     None before it has drawn."""
     st = _state(panel)
@@ -579,24 +592,20 @@ def rect(panel, c: apc40.Control) -> tuple[float, float, float, float] | None:
 
 
 def _show_panel(panel, on: bool) -> None:
-    p = panel.reg.get("ui.panel")
-    if p is not None:
-        p.set(on)
-    else:                                   # (a registry from before the panel's params)
-        panel.open = on
+    panel.open = on
 
 
-def _hover(panel, table, c: apc40.Control, b: Binding | None) -> str:
+def _hover(panel, d: dict, c: apc40spec.Control, b: Row | None, lv: dict | None) -> str:
     """The hover, and what a click would do now."""
-    tip = label(table, c, b, panel.reg)
-    lrn = getattr(panel, "learn", None)
-    if lrn is None or is_fine(table, c):
+    tip = label(d, c, b, lv)
+    got = _control(panel, c.source)
+    if got is None or not got["desk"] or got["fine"]:
         return tip
-    if getattr(lrn, "learning", None) is not None:
-        return f"{tip}\nclick: learn {lrn.learning} here" if lrn.accepts(c.source) else tip
-    if getattr(lrn, "control", None) == c.source:
+    if got["learning"] is not None:
+        return f"{tip}\nclick: learn {got['learning']} here" if got["accepts"] else tip
+    if got["picked"] == c.source:
         return f"{tip}\nclick: let go"
-    if mappable(table, c) is None:
+    if got["why"] is None:
         return f"{tip}\nclick: pick it — then click a param to put it there"
     return f"{tip}\nclick: pick it — routing shows its row"
 
@@ -628,8 +637,8 @@ def room(display: tuple[float, float], panel_x: float | None,
         else:
             bottom -= sheet[1] + GAP
     w = max(MIN_W, right - x)
-    unit = (w - 2 * PAD) / apc40.LAYOUT_W
-    h = max(MIN_H, min(bottom - top, unit * apc40.LAYOUT_H + 2 * PAD + HEAD_H))
+    unit = (w - 2 * PAD) / apc40spec.LAYOUT_W
+    h = max(MIN_H, min(bottom - top, unit * apc40spec.LAYOUT_H + 2 * PAD + HEAD_H))
     w, h = float(int(w)), float(int(h))          # whole pixels, as imgui places a window
     return x, bottom - h, w, h
 
@@ -650,75 +659,6 @@ def _room(panel) -> tuple[float, float, float, float]:
 
 
 # ---------------------------------------------------------------- what a control says
-
-# What a few targets do, where their label alone does not say it on the
-# desk: MASTER select and PAN only
-# matter in overlay mode, which config.toml's [output] overlay must allow;
-# STOP ALL reloads the current analyzer patch; QUANT walks the bank, not the
-# preset list
-DESK_WORDS = {
-    "output.overlay": "Overlay (if config allows)",
-    "output.passthrough": "Click-through (overlay)",
-    "band.reload": "Reload analyzer patch",
-    "preset.next": "Next bank patch",
-    FINE_PARAM: "Fine (hold)",
-}
-# an enum `set` row whose choice's name alone does not say what the
-# button does: the word goes before the name (the track-select row:
-# "analyzer SUB" — the strip the device knobs follow under SHIFT)
-SET_WORDS = {"band.select": group_word("band")}
-# a `step` row's word where the param's label is too long for a small button
-# at a size a person can read ("Band +1", the next band's strip)
-STEP_WORDS = {"band.select": group_part("band").capitalize()}
-
-
-def text(reg, b: Binding) -> str:
-    """What a lit control does, in the panel's words: a
-    `set` row on an enum → that value's name (the bank row reads the
-    loadable patches' names, an analyzer preset pad the preset's; `SET_WORDS` puts a word
-    before it — "analyzer SUB"); a `step` row → the label and the step
-    ("Brightness +3"); a toggle row on an enum, which steps it → the
-    label, the value now and "next" ("SUB Transfer: SQ · next"); a target
-    in `DESK_WORDS` → its words; anything else → the param's label; a
-    target the registry lacks (or a param with no label) → the id. A bank
-    pad whose slot is empty says nothing (`empty`): "" — it is drawn as a
-    dark control."""
-    if getattr(b, "words", ""):             # a surface page's row: "L1·3"
-        return b.words
-    p = reg.get(b.target)
-    if p is None:
-        return b.target
-    if b.op == "set" and p.kind is Kind.ENUM:
-        if empty(reg, b):
-            return ""
-        names = p.names
-        i = round(b.value)
-        if 0 <= i < len(names) and names[i]:
-            word = SET_WORDS.get(b.target)
-            return f"{word} {names[i]}" if word else str(names[i])
-    if b.op == "toggle" and p.kind is Kind.ENUM:
-        return f"{p.label or b.target}: {p.text()} · next"
-    if b.target in DESK_WORDS:
-        return DESK_WORDS[b.target]
-    if b.op == "step":
-        return f"{STEP_WORDS.get(b.target) or p.label or b.target} {b.value:+g}"
-    return p.label or b.target
-
-
-def empty(reg, b: Binding | None) -> bool:
-    """Is this a `set` row on an enum that says which of its choices hold
-    something (`Param.has`: the bank's `preset.select`), on a choice that
-    holds nothing — a bank pad whose slot is empty? Such a pad is dark on
-    the device and pressing it only says the slot is empty."""
-    p = reg.get(b.target) if b is not None else None
-    has = getattr(p, "has", None)
-    if p is None or has is None or b.op != "set" or p.kind is not Kind.ENUM:
-        return False
-    try:
-        return not has(round(b.value))
-    except (TypeError, ValueError):
-        return False
-
 
 _STEP = re.compile(r"^[+\-−]\d")      # a step's amount, the last word of `text` for a step row
 
@@ -774,53 +714,40 @@ def _wrapped(text: str, width: float, lines: int, px: float
     return hit
 
 
-def _says(panel, table, shown: dict[str, Binding]) -> dict[str, str]:
-    """{glyph: `text`} for the lit controls, kept while the lit map stands
-    and for at most `SAYS_S` (an enum's names are asked of the app — the
-    bank's are its loadable patches' — and can change under a row that did not)."""
-    st = _state(panel)
-    now = time.monotonic()
-    hit = st.get("says")
-    if hit is None or hit[0] is not shown or not 0 <= now - hit[1] < SAYS_S:
-        hit = st["says"] = (shown, now, {g: text(panel.reg, b) for g, b in shown.items()})
-    return hit[2]
-
-
 def label_px(unit: float) -> float:
     """The labels' type size for a layout unit `unit` px wide."""
     return max(LABEL_PX[0], min(LABEL_PX[1], 0.2 * unit))
 
 
-def _layer_word(table, b: Binding) -> str:
-    if getattr(b, "shade", None) is not None:
+def _layer_word(d: dict, b: Row) -> str:
+    if b.page:
         return "sequencer page"
     if b.layer is None:
         return "invariant"
-    return f"{layer_word(b.layer)} layer"
+    return f"{d['layer_words'].get(b.layer, b.layer)} layer"
 
 
-def label(table, c: apc40.Control, b: Binding | None, reg=None) -> str:
+def label(d: dict, c: apc40spec.Control, b: Row | None, lv: dict | None) -> str:
     """The hover: "D3 · kaleido.1.segments · Kaleidoscope segments ·
-    preset layer", then Akai's name. Without a registry (or when the text
-    is the id) the param's words are left out."""
-    if b is None:
-        return f"{c.glyph} · unmapped — dark on the {layer_word(table.layer)} layer\n{c.name}"
-    says = text(reg, b) if reg is not None else b.target
-    if reg is not None and empty(reg, b):
+    preset layer", then Akai's name; the param's words are left out where
+    they are its id. `lv`: what the row shows now (`_live`)."""
+    if b is None or lv is None:
+        return f"{c.glyph} · unmapped — dark on the {_layer_up(d)} layer\n{c.name}"
+    says = lv["says"]
+    if lv["empty"]:
         says = f"slot {round(b.value) + 1}: empty"
     mid = b.target if says == b.target else f"{b.target} · {says}"
-    return f"{c.glyph} · {mid} · {_layer_word(table, b)}\n{c.name}"
+    return f"{c.glyph} · {mid} · {_layer_word(d, b)}\n{c.name}"
 
 
-def _deck_words(panel, table) -> tuple[str, str, bool]:
+def _deck_words(d: dict | None) -> tuple[str, str, bool]:
     """The header's deck: the `Deck` whose rows this draws, the clause
     naming the one the hardware plays while it is another, and whether it is red: either
     of those. Empty with no meta controller."""
-    meta = getattr(panel, "meta", None)
-    if meta is None:
+    if d is None or not d["deck"]:
         return "", "", False
-    away = ui_routing.desk_elsewhere(panel, table) or ""
-    return meta.words(meta.panel), away, bool(away) or meta.panel is not meta.on_air
+    away = d["away"]
+    return d["deck"], away, bool(away) or not d["on_air"]
 
 
 NEIGHBOUR_MIN = 64.0        # px: what the deck's words leave of what sits beside them
@@ -839,55 +766,40 @@ def fit_deck(deck: str, away: str, beside: str, room: float, width=None) -> str:
     return ui.fit_text(deck, max(0.0, room - keep))
 
 
-def _loadable_name(panel) -> str:
-    pr = ui_routing._loaded_patch(panel)
-    cur = getattr(pr, "current", None) if pr is not None else None
-    return cur or "no patch"
+def _loadable_name(d: dict | None) -> str:
+    return (d or {}).get("patch") or "no patch"
 
 
-def _led(panel, b: Binding) -> tuple[float, float, float] | None:
+def led(b: Row, lv: dict) -> tuple[float, float, float] | None:
     """The colour the device's LED shows for a lit button row, or None
-    (off). A row at level 1 (`routing.led_level`: a bank pad whose slot
-    holds a loadable patch that is not the loaded one) shows the profile's
-    "filled" colour — amber on the clip grid — at `FILLED` strength."""
-    p = panel.reg.get(b.target)
-    if p is None or b.feedback != "led":
-        return None
-    try:
-        shade = led_shade(b, p)
-    except (TypeError, ValueError):
-        return None
-    if shade == "off":
+    (off), from its light now (`lv`, `_live`: `routing.led_shade`'s shade,
+    or a panel row's own). A row at level 1 (`routing.led_level`: a bank pad
+    whose slot holds a loadable patch that is not the loaded one) shows the
+    profile's "filled" colour — amber on the clip grid — at `FILLED` strength."""
+    if b.whose == "panel":                  # the panel's own (`ui_nav`): lit while it is up
+        return _ON if lv.get("lit") else None
+    shade = lv.get("shade")
+    if shade is None or b.feedback != "led" or shade == "off":
         return None
     if shade == "held":
-        filled = apc40.filled_of(b.number, int(b.on)) if b.kind == "note" else None
+        filled = apc40spec.filled_of(b.number, int(b.on)) if b.kind == "note" else None
         rgb = _LED.get(filled) if filled is not None else None
         return None if rgb is None else tuple(FILLED * x for x in rgb)
     # the clip grid shows the row's colour (green, red, yellow) — a page's
-    # shade its own (apc40.SHADE: the playhead yellow, a muted lane red);
+    # shade its own (apc40spec.SHADE: the playhead yellow, a muted lane red);
     # every other button's LED is a plain on, drawn in the panel's red,
     # and a page's blink (a muted lane's scene) at `FILLED` strength
-    grid = b.kind == "note" and b.number in apc40.N_CLIP
-    v = int(b.on) if shade == "on" else apc40.shade_of(b.number, shade)
+    grid = b.kind == "note" and b.number in apc40spec.N_CLIP
+    v = int(b.on) if shade == "on" else apc40spec.shade_of(b.number, shade)
     if grid:
         return _LED.get(v if v is not None else int(b.on), _ON)
     return _ON if shade in ("on", "hit") else tuple(FILLED * x for x in _ON)
 
 
-def _bright(led) -> bool:
+def _bright(glow) -> bool:
     """Is a face this colour bright enough to want black ink (a lit LED;
     a "filled" one at `FILLED` strength keeps the light inks)?"""
-    return led is not None and max(led) > 0.7
-
-
-def _norm(panel, b: Binding) -> float | None:
-    p = panel.reg.get(b.target)
-    if p is None:
-        return None
-    try:
-        return max(0.0, min(1.0, float(p.norm)))
-    except (TypeError, ValueError):
-        return None
+    return glow is not None and max(glow) > 0.7
 
 
 def _v(x: float, y: float) -> imgui.ImVec2:
@@ -905,12 +817,12 @@ def _text(dl, s: str, cx: float, cy: float, color: int, room: float) -> None:
         dl.add_text(_v(cx - size.x / 2, cy - size.y / 2), color, s)
 
 
-def _face(panel, table, c: apc40.Control, b: Binding | None):
+def _face(d: dict, c: apc40spec.Control, b: Row | None, lv: dict | None):
     """A button's LED colour (None: off) — ⇧ lit while the global layer is up."""
-    led = _led(panel, b) if b is not None else None
-    if c.glyph == "⇧" and table.layer == "global":
-        led = _ON
-    return led
+    face = led(b, lv) if b is not None and lv is not None else None
+    if c.glyph == "⇧" and d["layer"] == "global":
+        face = _ON
+    return face
 
 
 def _ring(dl, cx: float, cy: float, r: float, v: float | None) -> None:
@@ -921,30 +833,32 @@ def _ring(dl, cx: float, cy: float, r: float, v: float | None) -> None:
         dl.path_stroke(ui.u32(ui.RED), thickness=2.0)
 
 
-def _draw(panel, dl, table, c: apc40.Control, b: Binding | None,
-          x0: float, y0: float, x1: float, y1: float, filled: dict[int, bool]) -> None:
-    """One control at the small size: its glyph on its face."""
-    on = b is not None and not empty(panel.reg, b)     # an empty bank slot's pad is dark
-    edge = _edge(filled, b, on)
+def _draw(dl, d: dict, c: apc40spec.Control, b: Row | None, lv: dict | None,
+          x0: float, y0: float, x1: float, y1: float) -> None:
+    """One control at the small size: its glyph on its face. `lv`: what its
+    row shows now (`_live`)."""
+    now = lv if lv is not None else _UNLIT
+    on = b is not None and not now["empty"]     # an empty bank slot's pad is dark
+    edge = _outline(now["node"], on)
     ink = ui.u32(ui.TEXT if on else ui.FAINT)
     w, h = x1 - x0, y1 - y0
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     if c.kind in ("grid", "button"):
-        led = _face(panel, table, c, b)
-        face = _col(led, 0.9) if led else ui.u32(_OFF if on else _DARK)
+        glow = _face(d, c, b, lv)
+        face = _col(glow, 0.9) if glow else ui.u32(_OFF if on else _DARK)
         dl.add_rect_filled(_v(x0, y0), _v(x1, y1), face, 2.0)
         dl.add_rect(_v(x0, y0), _v(x1, y1), edge, 2.0)
-        _text(dl, c.glyph, cx, cy, ui.u32(_BLACK) if _bright(led) else ink, w - 2)
+        _text(dl, c.glyph, cx, cy, ui.u32(_BLACK) if _bright(glow) else ink, w - 2)
     elif c.kind == "knob":
         r = min(w, h) / 2 - 1
         ky = y0 + r + 1
         dl.add_circle_filled(_v(cx, ky), r, ui.u32(_OFF if on else _DARK))
         dl.add_circle(_v(cx, ky), r, edge)
-        _ring(dl, cx, ky, r, _norm(panel, b) if on and b.feedback == "ring" else None)
+        _ring(dl, cx, ky, r, now["norm"] if on and b is not None and b.feedback == "ring" else None)
         _text(dl, c.glyph, cx, ky, ink, 2 * r)
     else:                        # a fader: vertical, or the crossfader across
         across = w > h
-        v = _norm(panel, b) if on else None
+        v = now["norm"] if on else None
         if across:              # the glyph at the left end, the slot after it
             lx = x0 + 16
             dl.add_line(_v(lx, cy), _v(x1 - 4, cy), edge, 2.0)
@@ -981,16 +895,17 @@ class _Job:
     run: bool = False
 
 
-def _draw_big(panel, dl, table, c: apc40.Control, b: Binding | None,
-              x0: float, y0: float, x1: float, y1: float, lh: float, says: str,
-              filled: dict[int, bool]) -> _Job | None:
+def _draw_big(dl, d: dict, c: apc40spec.Control, b: Row | None, lv: dict | None,
+              x0: float, y0: float, x1: float, y1: float, lh: float) -> _Job | None:
     """One control at the labelled size: its face, its glyph small in the
     top-left corner, and — returned, for the label pass, which draws in
     the labels' type — the room its label has. `lh` is a label line's
     height. A dark control gets no label, and an empty bank slot's
-    pad is drawn as one (`empty`)."""
-    on = b is not None and not empty(panel.reg, b)
-    edge = _edge(filled, b, on)
+    pad is drawn as one (`lv`'s ``empty``)."""
+    now = lv if lv is not None else _UNLIT
+    on = b is not None and not now["empty"]
+    says = now["says"] if on else ""
+    edge = _outline(now["node"], on)
     small =ui.u32(ui.DIM if on else ui.FAINT)          # the glyph: small and dim
     # whose row it is: the up layer's in the bright ink, an invariant one grey
     ink = ui.u32(ui.TEXT if on and b.layer is not None else ui.DIM)
@@ -998,14 +913,14 @@ def _draw_big(panel, dl, table, c: apc40.Control, b: Binding | None,
     cx = (x0 + x1) / 2
     gsz = imgui.calc_text_size(c.glyph)
     if c.kind in ("grid", "button"):
-        led = _face(panel, table, c, b)
-        face = _col(led, 0.9) if led else ui.u32(_OFF if on else _DARK)
+        glow = _face(d, c, b, lv)
+        face = _col(glow, 0.9) if glow else ui.u32(_OFF if on else _DARK)
         dl.add_rect_filled(_v(x0, y0), _v(x1, y1), face, 3.0)
         dl.add_rect(_v(x0, y0), _v(x1, y1), edge, 3.0)
-        if _bright(led):
+        if _bright(glow):
             small = ui.u32(_BLACK)
             ink = ui.u32(_BLACK if b.layer is not None else _ON_LED)
-        elif led:                   # filled, not selected: the name in the bright ink
+        elif glow:                   # filled, not selected: the name in the bright ink
             ink = ui.u32(ui.TEXT)
         below = int((h - gsz.y - 1) / lh)               # lines that fit under the glyph
         if below >= 1:
@@ -1021,10 +936,10 @@ def _draw_big(panel, dl, table, c: apc40.Control, b: Binding | None,
         ky = y0 + r + 1
         dl.add_circle_filled(_v(cx, ky), r, ui.u32(_OFF if on else _DARK))
         dl.add_circle(_v(cx, ky), r, edge)
-        _ring(dl, cx, ky, r, _norm(panel, b) if on and b.feedback == "ring" else None)
+        _ring(dl, cx, ky, r, now["norm"] if on and b is not None and b.feedback == "ring" else None)
         dl.add_text(_v(x0 + 1, y0), small, c.glyph)
         return _Job(says, x0 + 1, ky + r + 2, x1 - 1, y1, lines, ink, "top") if on else None
-    v = _norm(panel, b) if on else None
+    v = now["norm"] if on else None
     if w > h:                    # the crossfader: glyph and label on a line, the slot under it
         dl.add_text(_v(x0 + 3, y0 + 1), small, c.glyph)
         sy = min(y1 - 6, y0 + max(gsz.y, lh) + 4 + (h - max(gsz.y, lh) - 4) / 2)
@@ -1069,12 +984,12 @@ def _labels(dl, jobs: list[_Job], px: float, lh: float, last: bool = False) -> l
     return small
 
 
-def _runs(jobs: list[tuple[apc40.Control, _Job]]) -> list[_Job]:
+def _runs(jobs: list[tuple[apc40spec.Control, _Job]]) -> list[_Job]:
     """Adjacent pads of one row whose text is the same share one label,
     drawn across the run (the clip-stop row reads "Save as a new preset"
     once). Each pad is still its own control to the mouse."""
     out: list[_Job] = []
-    prev: apc40.Control | None = None
+    prev: apc40spec.Control | None = None
     for c, job in jobs:
         last = out[-1] if out else None
         if (prev is not None and last is not None and c.kind in ("grid", "button")
@@ -1092,7 +1007,7 @@ def diagram(panel) -> None:
     """The desk window: a header (the layer up, the loaded patch, the
     `big` / `panel` chip), then every control at its place — in the room
     `room` gives it."""
-    table = _table(panel)
+    d = _read(panel)
     x, y, w, h = _room(panel)
     imgui.set_next_window_pos(_v(x, y), imgui.Cond_.always)
     imgui.set_next_window_size(_v(w, h), imgui.Cond_.always)
@@ -1104,7 +1019,7 @@ def diagram(panel) -> None:
     imgui.push_style_var(imgui.StyleVar_.window_padding, _v(PAD, PAD))
     imgui.begin("##desk", None, flags)
     try:
-        _body(panel, table)
+        _body(panel, d)
     finally:
         imgui.end()
         imgui.pop_style_var()
@@ -1113,7 +1028,7 @@ def diagram(panel) -> None:
 def _chip(panel) -> None:
     """The header's one widget, flush right: `big` hides the panel (the
     desk takes the window), `panel` brings it back. Nothing new behind
-    it: it sets `ui.panel`, as H and DEVICE ON/OFF do."""
+    it: it sets `Panel.open`, as H and DEVICE ON/OFF do (`ui_nav`)."""
     name = BIG if panel.open else PANEL
     if ui.chip(f"{name}##desk"):
         _show_panel(panel, not panel.open)
@@ -1132,14 +1047,10 @@ def _close(panel) -> None:
     """Close the desk (`ui.desk` off); a hidden panel comes back with it,
     so the window is never left empty."""
     _show_panel(panel, True)
-    d = panel.reg.get("ui.desk")
-    if d is not None:
-        d.set(False)
-    else:
-        panel.desk = False
+    panel.desk = False
 
 
-def _header(panel, table) -> None:
+def _header(panel, read: dict | None) -> None:
     """One line `HEAD_H` tall: apc40 · the layer up · the loaded patch,
     and the chip at the right. While a control is picked the line says so
     — what is picked, what the next click does, how to let go, the
@@ -1148,16 +1059,17 @@ def _header(panel, table) -> None:
     start = imgui.get_cursor_pos()
     full = imgui.get_content_region_avail().x
     end = start.x + full - ui.chip_w(BIG, CLOSE) - 8     # where the words stop: the chips
-    deck, away, deck_red = _deck_words(panel, table)
+    d = read if read is not None and read.get("table") else None
+    deck, away, deck_red = _deck_words(read)
     imgui.set_cursor_pos(_v(start.x, start.y + 3))
-    c = picked(panel) if table is not None else None
+    c = picked(panel) if d is not None else None
     line = can = None
     alone = False                   # the picked line has the header to itself
     if c is not None:
-        line, can = pick_line(panel, table, c)
+        line, can = pick_line(panel, c)
         line = f"{line} · {math.ceil(left(panel))} s"
-        words = (ui._micro_width("apc40") + ui._micro_width(f"{layer_word(table.layer)} layer  ·  shift")
-                 + imgui.calc_text_size(f"{_loadable_name(panel)}").x + 40)
+        words = (ui._micro_width("apc40") + ui._micro_width(f"{_layer_up(d)} layer  ·  shift")
+                 + imgui.calc_text_size(f"{_loadable_name(d)}").x + 40)
         alone = imgui.calc_text_size(line).x > end - start.x - words
     if alone:
         # which deck a bind lands on, before the line that offers it
@@ -1173,7 +1085,7 @@ def _header(panel, table) -> None:
         ui._micro("apc40")
     if alone:
         pass
-    elif table is None:
+    elif d is None:
         imgui.same_line()
         imgui.text_disabled("no desk table")
         if deck:
@@ -1181,26 +1093,25 @@ def _header(panel, table) -> None:
             imgui.text_colored(ui.RED if deck_red else ui.DIM,
                                ui.fit_text(deck, max(0.0, end - imgui.get_cursor_pos_x())))
     else:
-        glob = table.layer == "global"
+        glob = d["layer"] == "global"
         imgui.same_line()
-        ui._micro(f"{layer_word(table.layer)} layer" + ("  ·  shift" if glob else ""),
+        ui._micro(f"{_layer_up(d)} layer" + ("  ·  shift" if glob else ""),
                   ui.RED if glob else ui.DIM)
         if imgui.is_item_hovered():
             ui.tooltip("The layer that is up — SHIFT (⇧) latches it. Lit controls do "
                               "something on it; dark ones do nothing.")
-        page = getattr(table, "page", None)
-        if page is not None and hasattr(page, "header"):     # the sequencer page
+        if d["page"] is not None:     # the sequencer page
             imgui.same_line()
-            ui._micro(page.header(), ui.RED)
+            ui._micro(d["page"], ui.RED)
             if imgui.is_item_hovered():
                 ui.tooltip("The sequencer page is up — SEND A lets it go. The clip "
                                   "grid is the lanes' steps, scene 1–5 the lanes, clip stop "
                                   "k the length.")
-        filled = table.node_rows()
-        if filled and not glob:             # node mode: saved, and said here
+        node = d["node"]
+        if node is not None and not glob:       # node mode: saved, and said here
             imgui.same_line()
-            node_away = bool(table.node_row_away(filled[0]))
-            ui._micro(f"node · {len(filled)}" + (" · other deck" if node_away else ""),
+            node_away = node["away"]
+            ui._micro(f"node · {node['rows']}" + (" · other deck" if node_away else ""),
                       _node_ink(node_away))
             if imgui.is_item_hovered():
                 ui.tooltip("This patch points the desk at a node: the controls outlined in "
@@ -1210,13 +1121,13 @@ def _header(panel, table) -> None:
         imgui.same_line()
         if deck:        # with the panel hidden this is all that says which deck this is
             room_ = end - imgui.get_cursor_pos_x()
-            said = fit_deck(deck, away, _loadable_name(panel), room_)
+            said = fit_deck(deck, away, _loadable_name(d), room_)
             imgui.text_colored(ui.RED if deck_red else ui.DIM, said)
             if away and imgui.is_item_hovered():
                 ui.tooltip(f"{deck} · {away}")
             imgui.same_line()
         room_ = end - imgui.get_cursor_pos_x()
-        imgui.text_colored(ui.TEXT, ui.fit_text(_loadable_name(panel), max(0.0, room_)))
+        imgui.text_colored(ui.TEXT, ui.fit_text(_loadable_name(d), max(0.0, room_)))
         if line is not None:
             imgui.same_line(0, 20)
             imgui.text_colored(ui.RED if can else ui.DIM, line)
@@ -1227,16 +1138,17 @@ def _header(panel, table) -> None:
     imgui.dummy(_v(1, HEAD_H - imgui.get_style().item_spacing.y))
 
 
-def _body(panel, table) -> None:
-    _header(panel, table)
-    if table is None:
+def _body(panel, read: dict | None) -> None:
+    _header(panel, read)
+    if read is None or not read.get("table"):
         return
-    shown = lit_cached(panel, table)
-    filled = filled_rows(table)
+    d = read
+    shown = lit_cached(panel)
+    live = _live(panel, d, shown)
     origin = imgui.get_cursor_screen_pos()
     avail = imgui.get_content_region_avail()
-    sx = avail.x / apc40.LAYOUT_W
-    sy = avail.y / apc40.LAYOUT_H
+    sx = avail.x / apc40spec.LAYOUT_W
+    sy = avail.y / apc40spec.LAYOUT_H
     big = sx >= LABEL_UNIT and sy >= LABEL_UNIT_H
     px = label_px(sx)
     lh = round(px * 1.12)
@@ -1244,25 +1156,25 @@ def _body(panel, table) -> None:
     mouse = imgui.get_mouse_pos()
     hovered = imgui.is_window_hovered()
     tip = hit = frame = None
-    source = getattr(getattr(panel, "learn", None), "control", None)
-    jobs: list[tuple[apc40.Control, _Job]] = []
-    says = _says(panel, table, shown) if big else {}
+    pk = picked(panel)
+    source = pk.source if pk is not None else None
+    jobs: list[tuple[apc40spec.Control, _Job]] = []
     imgui.push_font(ui._FONTS["ui"], GLYPH_PX if not big else max(GLYPH_PX, 0.16 * sx))
     try:
         st = _state(panel)
         st["origin"], st["unit"] = (origin.x, origin.y), (sx, sy)
-        for c in apc40.LAYOUT:
+        for c in apc40spec.LAYOUT:
             x0, y0, x1, y1 = rect(panel, c)
             b = shown.get(c.glyph)
+            lv = live.get(c.glyph)
             if big:
-                job = _draw_big(panel, dl, table, c, b, x0, y0, x1, y1, lh,
-                                says.get(c.glyph, ""), filled)
+                job = _draw_big(dl, d, c, b, lv, x0, y0, x1, y1, lh)
                 if job is not None:
                     jobs.append((c, job))
             else:
-                _draw(panel, dl, table, c, b, x0, y0, x1, y1, filled)
+                _draw(dl, d, c, b, lv, x0, y0, x1, y1)
             if hovered and x0 <= mouse.x < x1 and y0 <= mouse.y < y1:
-                tip, hit = _hover(panel, table, c, b), (c, b)
+                tip, hit = _hover(panel, d, c, b, lv), c
             if c.source == source:
                 frame = (x0, y0, x1, y1)
     finally:
@@ -1284,13 +1196,13 @@ def _body(panel, table) -> None:
     # the picked control's offer, over the empty ground it owns (`OFFER`):
     # a child window of this one, so the desk's own hover and clicks are
     # not this window's while the mouse is on it
-    _offer(panel, table, (origin.x, origin.y), (sx, sy))
+    _offer(panel, (origin.x, origin.y), (sx, sy))
     if tip is not None:
         ui.tooltip(tip)
     # the window is hit-tested: a left click on a control is `click`; on
     # the ground between the controls it lets the picked control go
     if hovered and imgui.is_mouse_clicked(0) and mouse.y >= origin.y:
         if hit is not None:
-            click(panel, table, *hit)
+            click(panel, hit)
         else:
             let_go(panel)

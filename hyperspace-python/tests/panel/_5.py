@@ -88,12 +88,12 @@ def pad_frames(rig, monkeypatch, n=3) -> dict:
         return out["ctx"]
     monkeypatch.setattr(ui_pad_views, "draw", draw)
 
-    def body(p, table):
+    def body(p):
         out["texts"].clear()
         pos, size = imgui.get_window_pos(), imgui.get_window_size()
         with monkeypatch.context() as m:
             m.setattr(imgui, "get_window_draw_list", lambda: _Ink(real_dl(), out["texts"]))
-            real_body(p, table)
+            real_body(p)
         out["rect"] = (pos.x, pos.y, size.x, size.y)
         out["scroll"] = (imgui.get_scroll_max_x(), imgui.get_scroll_max_y())
     monkeypatch.setattr(ui_pad, "_body", body)
@@ -110,7 +110,7 @@ def node_window(shell, deck_rows, *, away=False, model=None):
 
     panel = shell.panel
     panel.desk = False
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     imgui.get_io().display_size = imgui.ImVec2(1400, 900)
     io = StandIn(model)
     panel.pad = io

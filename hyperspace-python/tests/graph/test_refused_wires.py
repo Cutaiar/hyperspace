@@ -96,15 +96,29 @@ def test_geometry_and_ground_go_only_where_they_belong():
                                G.GEOMETRY_INTO_SCENE.format(src="hands.1")),)
     spec = G.read_graph(wired(("shape.1", "scene.geometry")))
     assert spec.notes == () and spec.wires == (G.Wire("shape.1", "scene.geometry"),)
-    # the scene takes geometry only; a guide takes a layer or a guide
+    # the scene takes geometry only
     spec = G.read_graph(wired(("channel.a", "scene.geometry")))
     assert spec.notes == (note(("channel.a", "scene.geometry"),
                                "channel.a makes a picture, scene.geometry takes geometry"),)
-    assert G.read_graph(wired(("hands.1.guide", "output.1.guide"))).notes == ()
-    assert G.read_graph(wired(("hands.1.layer", "output.all.guide"))).notes == ()
-    assert G.read_graph(wired(("scene", "output.all.guide"))).notes != ()
+    # an output takes its picture and nothing else: a wire into any other
+    # port of one is refused naming the port it has
+    for src, dst in (("hands.1.guide", "output.1.guide"), ("channel.a", "output.all.hands"),
+                     ("scene", "output.all.guide"), ("scene.depth", "output.2.depth")):
+        node, _, port = dst.rpartition(".")
+        spec = G.read_graph(wired((src, dst)))
+        assert spec.notes == (note((src, dst), f"{node} has no port '{port}' (it takes image)"),)
+        assert spec.wires == ()
+    # the hands' own scene and their guide go where a picture goes
+    assert G.read_graph(wired(("hands.1", "scene.2.geometry"), ("scene.2", "composite.1.over"),
+                              ("hands.1.guide", "output.1.image"),
+                              nodes=[{"kind": "scene", "instance": 2}])).notes == ()
+    # a hands layer is no node: a wire naming one is refused, saying so
+    spec = G.read_graph(wired(("hands.1.layer", "composite.1.over")))
+    assert spec.notes == (note(("hands.1.layer", "composite.1.over"),
+                               G.LAYER_GONE.format(name="hands.1.layer")),)
+    assert spec.wires == ()
     # ground reads clean into an output and is dropped into an effect
-    spec = G.read_graph(wired(("ground", "output.2.image"), ("ground", "output.all.hands"),
+    spec = G.read_graph(wired(("ground", "output.2.image"),
                               ("shape.1", "scene.geometry"), ("scene", "output.all.image")))
     assert spec.notes == ()
     assert "ground" not in G.reaches(spec)
@@ -143,12 +157,12 @@ def test_a_refused_wire_takes_nothing_and_the_save_writes_what_runs(tmp_path):
     rig = boot(tmp_path)
     stub = Stub()
     rig.loaded_patch.graph.attach(stub)
-    # the hands drawn in the scene and their layer laid on output 2; the
-    # hands geometry wired into output 1's picture is refused
+    # the hands drawn in the scene and in a scene of their own, output 2's
+    # picture; the hands geometry wired into output 1's picture is refused
     stands = frame_runs.over(frame_runs.section(scene_hands=(1,)),
-                             ("hands.1.layer", "output.2.hands"),
-                             ("hands.1", "hands.1.layer.hands"), ("camera.1", "scene.camera"),
-                             nodes=[{"kind": "camera"}])
+                             ("scene.2", "output.2.image"),
+                             ("hands.1", "scene.2.geometry"), ("camera.1", "scene.camera"),
+                             nodes=[{"kind": "camera"}, {"kind": "scene", "instance": 2}])
     section_ = frame_runs.over(stands, ("hands.1", "output.1.image"))
     put(rig.home, "Odd", values={"shape.1.bright": 3.0}, graph=section_)
     rig.lib.load(LOADABLE, "Odd")

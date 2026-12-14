@@ -8,8 +8,9 @@ import pytest
 from imgui_bundle import imgui
 from support.ui_shell import NARROW_CONTROL, build_rig, frame, rig  # noqa: F401
 
-from hyperspace import apc40, gamepad, placement, ui, ui_desk, ui_pad
+from hyperspace import apc40, placement, ui, ui_desk, ui_pad
 from hyperspace.app import CONTROL_SIZE
+from hyperspace.pads import layout
 from hyperspace.ui import Panel
 
 from ._5 import pad_frames
@@ -105,7 +106,7 @@ def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     assert (x, y) == (P, P) and x + w <= panel_x - P
     assert h <= ui_pad.MAX_H * display[1]
     _, _, w2, h2 = ui_pad.room(display, None)
-    assert w2 > w and (w2 - 2 * ui_pad.PAD) / gamepad.LAYOUT_W >= ui_pad.LABEL_UNIT
+    assert w2 > w and (w2 - 2 * ui_pad.PAD) / layout.LAYOUT_W >= ui_pad.LABEL_UNIT
     assert ui_pad.room(display, 100.0)[2] == ui_pad.MIN_W
     dy = ui_desk.room(display, None, None, h2)[1]
     assert dy >= P + h2 + ui_desk.GAP
@@ -119,13 +120,13 @@ def test_closing_the_desk_or_pad_brings_a_hidden_panel_back(rig, monkeypatch):  
     from ui_driver import Driver
 
     panel = rig.panel
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     ui_desk._close(panel)
     assert not panel.desk
     assert panel.open
 
     panel.desk = False
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
     d = Driver(step=lambda: frame(panel))
     d.record(monkeypatch.setattr)
@@ -134,17 +135,17 @@ def test_closing_the_desk_or_pad_brings_a_hidden_panel_back(rig, monkeypatch):  
     win = imgui.internal.find_window_by_name("##pad")
     assert win.pos.x + win.size.x - 40 < x1 <= win.pos.x + win.size.x and y0 < win.pos.y + 40
     d.run(d.click("pad.close"), d.park())
-    assert not panel.pad_diagram and not panel.reg["ui.pad_diagram"].value
+    assert not panel.pad_diagram
     assert panel.open
     # the panel hidden, no desk: closing the pad brings the panel back
-    panel.reg["ui.pad_diagram"].set(True)
-    panel.reg["ui.panel"].set(False)
+    panel.pad_diagram = True
+    panel.open = False
     ui_pad.close(panel)
     assert not panel.pad_diagram and panel.open
     # with the desk up, the desk fills the window: the panel stays hidden
-    panel.reg["ui.pad_diagram"].set(True)
+    panel.pad_diagram = True
     panel.desk = True
-    panel.reg["ui.panel"].set(False)
+    panel.open = False
     ui_pad.close(panel)
     assert not panel.pad_diagram and not panel.open
 
@@ -152,10 +153,9 @@ def test_closing_the_desk_or_pad_brings_a_hidden_panel_back(rig, monkeypatch):  
 def test_the_desk_sits_under_the_pad(rig, monkeypatch):  # noqa: F811
     """Both up with the panel hidden: the desk is drawn under the pad,
     not over it."""
-    reg = rig.reg
     imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-    reg["ui.pad_diagram"].set(True)
-    reg["ui.panel"].set(False)
+    rig.panel.pad_diagram = True
+    rig.panel.open = False
     pad_rect = pad_frames(rig, monkeypatch)["rect"]
     desk = ui_desk._room(rig.panel)
     assert desk[1] >= pad_rect[1] + pad_rect[3] + ui_desk.GAP

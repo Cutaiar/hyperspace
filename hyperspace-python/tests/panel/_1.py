@@ -14,13 +14,14 @@ from support.ui_shell import (
     SHAPE_BODY,
     build_rig,
     frame,
+    give_client,
     page_frame,
     shape_frame,
     with_instances,
 )
 from ui_driver import Driver
 
-from hyperspace import fx, ui, ui_fx, ui_graph, ui_pattern, ui_routing
+from hyperspace import fx, ui, ui_client, ui_fx, ui_graph, ui_pattern, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
 from hyperspace.fx import FxState
@@ -37,7 +38,7 @@ def show_strip(monkeypatch, panel, sel: str) -> str:
     selected effect node's view draws it; that section brought up. Returns its key."""
     monkeypatch.setattr(type(panel), f"_page_{STRIP_PAGE}",
                         lambda self, dt: ui_fx.strip(self, sel))
-    panel.reg["ui.page"].set(PAGE_KEYS.index(STRIP_PAGE))
+    panel.go_page(PAGE_KEYS.index(STRIP_PAGE))
     return STRIP_PAGE
 
 
@@ -87,6 +88,7 @@ class FacesRig(PageRig):
         self.rects.clear()
         self.texts.clear()
         self.wrapped.clear()
+        ui_client.frame(self.panel)     # first, as `Panel._draw` runs it: what was sent lands
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(0, 0))
         imgui.set_next_window_size(imgui.ImVec2(ui.PANEL_W, self.size[1]))
@@ -100,6 +102,7 @@ class FacesRig(PageRig):
 def faces_page(tmp_path, monkeypatch):
     rig = FacesRig(tmp_path, monkeypatch)
     rig.panel.router = Router(rig.reg, Bindings([]))
+    give_client(rig.panel, rig.reg, control=rig.panel.control)
     rig.reg["shape.1.faces"].set(True)
     try:
         yield rig
@@ -204,6 +207,7 @@ def plain_and_fine(d, pid: str, read, reset) -> tuple[float, float]:
 def rows_frame(r, rows):
     """One frame of a route's rows, as GRAPH's side pane draws them, wide."""
     imgui.new_frame()
+    ui_client.frame(r.panel)
     r.panel._fine_frame()
     imgui.set_next_window_pos(imgui.ImVec2(10, 10))
     imgui.set_next_window_size(imgui.ImVec2(900, 300))

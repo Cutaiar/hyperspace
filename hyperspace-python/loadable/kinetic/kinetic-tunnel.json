@@ -1,10 +1,11 @@
 {
- "schema": "hyperspace.loadable/26",
+ "schema": "hyperspace.loadable/28",
  "name": "kinetic-tunnel",
  "note": "Reach in. The picture feeds back on itself into a tunnel. Pull two hands apart to draw it out longer, bring them together to snap it shut. Turn the hands against each other like a steering wheel to spiral it. Right hand height drives you forward or back. Right trigger floods it with colour.",
  "values": {
   "hands.1.on": true,
-  "hands.1.alpha": 0.35,
+  "composite.2.over_alpha": 0.35,
+  "composite.3.over_alpha": 0.35,
   "shape.1.form": 3,
   "shape.1.points": false,
   "shape.1.speed": 0.35,
@@ -127,8 +128,7 @@
   "frame": "wired",
   "nodes": [
    {
-    "kind": "hands",
-    "laid": "over"
+    "kind": "hands"
    },
    {
     "kind": "composite"
@@ -164,6 +164,18 @@
    },
    {
     "kind": "camera"
+   },
+   {
+    "kind": "composite",
+    "instance": 2
+   },
+   {
+    "kind": "composite",
+    "instance": 3
+   },
+   {
+    "kind": "scene",
+    "instance": 2
    }
   ],
   "wires": [
@@ -210,10 +222,6 @@
    },
    {
     "from": "composite.1",
-    "to": "output.all.image"
-   },
-   {
-    "from": "composite.1",
     "to": "delay.1.image"
    },
    {
@@ -234,16 +242,46 @@
    },
    {
     "from": "hands.1",
-    "to": "hands.1.layer.hands"
+    "to": "scene.2.geometry"
    },
    {
-    "from": "hands.1.layer",
-    "to": "output.all.hands"
+    "from": "composite.1",
+    "to": "composite.2.under"
    },
    {
-    "from": "hands.1.layer",
-    "to": "output.all.guide"
+    "from": "scene.2",
+    "to": "composite.2.over"
+   },
+   {
+    "from": "hands.1",
+    "to": "hands.1.guide.hands"
+   },
+   {
+    "from": "composite.2",
+    "to": "composite.3.under"
+   },
+   {
+    "from": "hands.1.guide",
+    "to": "composite.3.over"
+   },
+   {
+    "from": "composite.3",
+    "to": "output.all.image"
    }
   ]
- }
+ },
+ "groups": [
+  {
+   "id": "group.1",
+   "name": "hands overlay",
+   "nodes": [
+    "render:hands.1",
+    "render:scene.2",
+    "render:composite.2",
+    "render:hands.1.guide",
+    "render:composite.3"
+   ],
+   "open": false
+  }
+ ]
 }

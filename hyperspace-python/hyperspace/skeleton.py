@@ -50,13 +50,9 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-# ---------------------------------------------------------------- the figure
+from .bodyspec import HEIGHT_DEFAULT, HEIGHT_MAX, HEIGHT_MIN, JOINTS, NJ, J
 
-JOINTS = ("pelvis", "neck", "head",
-          "l_shoulder", "l_elbow", "l_wrist", "r_shoulder", "r_elbow", "r_wrist",
-          "l_hip", "l_knee", "l_ankle", "r_hip", "r_knee", "r_ankle")
-J = {name: i for i, name in enumerate(JOINTS)}
-NJ = len(JOINTS)
+# ---------------------------------------------------------------- the figure
 
 # The rest pose in the body's frame (x the person's left, y up, z forward),
 # in heights: feet on the ground at y = 0, the head's top near y = 1. Joint
@@ -137,8 +133,6 @@ COLLIDE = np.array(
 SPEED = np.array([3.0, 3.0, 3.5, 4.0, 7.0, 10.0, 4.0, 7.0, 10.0,
                   3.0, 5.0, 7.0, 3.0, 5.0, 7.0], np.float64)
 
-HEIGHT_MIN, HEIGHT_MAX = 0.9, 2.3      # metres: a blob outside is not taken as a person
-HEIGHT_DEFAULT = 1.75
 
 
 def rest_pose(height: float, at=(0.0, 0.0, 0.0), yaw: float = 0.0,
@@ -1039,7 +1033,6 @@ TERM_NAMES = tuple(t.name for t in TERMS)
 WEIGHTS = {"centroids": 1.0, "coverage": 0.6, "free space": 0.5, "bones": 400.0,
            "limits": 30.0, "collisions": 30.0, "prediction": 2.0, "rest": 0.05,
            "speed": 5.0}
-WEIGHT_MAX = 1000.0
 
 
 def settle(p0: np.ndarray, s: Suggestions, weights: dict[str, float], iterations: int,

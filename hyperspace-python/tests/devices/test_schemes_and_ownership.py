@@ -11,9 +11,10 @@ import pytest
 from support.device_inputs import APC, LAUNCH, build, entries, frame  # noqa: F401
 from support.midi import note
 
-from hyperspace import apc40, devices, routing, ui, ui_routing
+from hyperspace import apc40, devices, routing, ui
 from hyperspace.devicelist import DeviceList, midi_entry
 from hyperspace.routing import SHIFT_PARAM, Binding
+from hyperspace.surface.rows import source_schemes
 
 
 def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build):
@@ -22,7 +23,7 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     r = build(ents, plug=())
     assert r.router.schemes() == ("lfo", "env", "seq", "axis", "pair", "touch", "motion",
                                   "hand", "hands")
-    assert ui_routing.source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
+    assert source_schemes(r.router) == ["lfo", "env", "seq", "axis", "pair", "touch",
                                                    "motion", "hand", "hands"]
     assert r.learn.wants() == ("desk", "pad", "pair", "pair (spring)", "hand:left", "hand:right")
     r.learn.arm("shape.1.bright", "hand:left")             # off, but listed: armable
@@ -30,13 +31,13 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
         r.learn.arm("shape.1.bright", "wand1")
     assert r.devices.row_schemes() == ("cc", "note", "pitch", "pad", "hat")
     assert set(r.table.row_schemes) >= {"key", "pad", "hat", "cc", "note", "pitch"}
-    assert ui.learn_wants(r.learn) == []
+    assert ui.learn_wants(r.learn.wants()) == []
     # a new device that feeds (here a stand-in) is armed by its role
     class Wand(devices.Base):
         kind, schemes, feeds = "wand", ("wand1",), ("wand1",)
 
     r.devices.devices.append(Wand("wand1"))
-    assert r.learn.wants()[-1] == "wand1" and ui.learn_wants(r.learn) == ["wand1"]
+    assert r.learn.wants()[-1] == "wand1" and ui.learn_wants(r.learn.wants()) == ["wand1"]
     assert r.router.schemes()[-1] == "wand1"
     r.learn.arm("shape.1.bright", "wand1")
     assert r.learn.accepts("wand1:tilt") and not r.learn.accepts("hand:left.x")
@@ -44,7 +45,7 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     # performer, not dropped, and the page still offers it
     r.table.add(Binding("osc:3", "instances.1.amplitude", "push", 0.5))
     assert r.table.owner("instances.1.amplitude").source == "osc:3"
-    assert "osc" in ui_routing.source_schemes(r.router)
+    assert "osc" in source_schemes(r.router)
 
     # the built-ins, then each device's feeds in list order, off devices included
     io = SimpleNamespace(on=False, error="", last="", name="", profile=None, bindings=[])

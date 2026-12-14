@@ -79,7 +79,7 @@ def main() -> None:
     if page == "shape":                     # the shape's panel: its node selected
         panel.select_graph_node("render:shape.1")
     else:
-        panel.reg["ui.page"].set(PAGE_KEYS.index(page))
+        panel.go_page(PAGE_KEYS.index(page))
     # Speed in TUMBLE has a knob and a hand route; an LFO route, off, beside them
     r.router.table.add(Binding("lfo:0", pid, "push", 0.3, enabled=False))
 

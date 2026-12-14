@@ -11,10 +11,10 @@ import numpy as np
 import pytest
 from support.media_mixer import DT, Factory, FakeTrack, opened, rig, track
 
-from hyperspace import ui_media
 from hyperspace.media import mixer as M
 from hyperspace.media.transport import Transport
 from hyperspace.media.video import AUDIO_RATE, Soundtrack, _Window
+from hyperspace.surface import media as surface_media
 
 N = M.BLOCK
 SCALE = 1e-6            # a ramp's value per sample: 1e6 samples before it clips (21 s)
@@ -166,10 +166,11 @@ def test_a_read_error_is_counted_but_only_a_failed_stream_warns():
     m.channels["a"].play_audio = True
     m.poll(DT, 0.0)
     opened(m, f).pull()
-    text, warn = ui_media.mixer_line(NS(media=NS(state=m)))
-    assert "1 read errors" in text and not warn and not m.mixer.failed
+    api = NS(deck_of=lambda by: NS(reg=NS(media=m)))      # the media sound read, on m's deck
+    said = surface_media.sound(api, None)
+    assert "1 read errors" in said["line"] and not said["failed"] and not m.mixer.failed
     m.mixer.state = "error: OSError: gone"
-    assert ui_media.mixer_line(NS(media=NS(state=m)))[1] is True
+    assert surface_media.sound(api, None)["failed"] is True
 
 
 def test_a_wrong_shape_or_a_broken_voice_list_is_a_silent_block():

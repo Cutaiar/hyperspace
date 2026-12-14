@@ -389,7 +389,7 @@ libraries gets `@pytest.mark.live` as well.
 | L157 | An old party preset looks the same; a free graph on an older build | 1 | two Macs, the copy | 322, 328 |
 | L158 | A new preset; the owner's delete sequence on GRAPH (plan 35) | 1 | laptop, the copy | 342, 343 |
 | L159 | A channel alone on All outputs; the OUTPUT page; LOOKBACK's records | 1 | laptop, a clip, the copy | 344, 346, 349 |
-| L160 | The glass's mutes; hands through the effects on output 2 | 1 | the rig, hands | 347, 348 |
+| L160 | The glass's picture mute; a window without hands by its own wire | 1 | the rig, hands | 347, 348 |
 | L161 | The canvas at distance; SYSTEM before and after | 1 | laptop, the older build | 350, 351 |
 | L162 | A library preset looks the same; a `/6` file on an older build | 1 | two Macs, the copy | 345, 352 |
 | L163 | The infinite mirror, an empty delay, trails (plan 34) | 1 | laptop, the copy | 332, 333 |
@@ -4122,20 +4122,20 @@ undo that takes two steps.
 
 *(checks 344, 346, 349)*
 
-#### L160. The glass's mutes, and hands through the effects
+#### L160. The glass's picture mute, and a window without hands
 
-**Needs:** the rig (or the TV as a second window); hands in view.
+**Needs:** the rig (or the TV as a second window); hands in view; a patch
+with the hands laid over its picture (GRAPH: right-click the cable into
+All outputs, starters ▸ hands over).
 
-**Do:** turn the glass output's picture mute off, then on; on OUTPUT tick
-**hands through the effects** for output 2 and untick it; try the mute on
-a migrated preset with hands through and on a preset with the hands in
-the scene.
+**Do:** turn the glass output's picture mute off, then on. On GRAPH, drag
+a wire from the picture before the **hands overlay** group into Output 2's
+image; delete it again. Switch `Hands 1 on` off on the folded group's side
+pane, then on.
 
-**Right if:** the muted glass shows the hands only; output 2 shows the
-hands bent by the effects when ticked and looks like output 1 when not.
-The two owner notes are for you to judge: a picture mute hides the
-through picture, and on an in-scene preset it shows the ground and the
-guide, not the hands layer.
+**Right if:** the muted glass shows its ground and nothing over it; output
+2 shows the picture without hands while it has its own wire and looks like
+output 1 without it; the hands switch takes the hands off every window.
 
 **Wrong if:** a hitch when a mute flicks, a toggle that does nothing, or
 hands left on a muted window.
@@ -8031,20 +8031,16 @@ screens; one chip.
 camera; the copy.
 
 **Do:** copy `tests/fixtures/presets/hands-glass-only.json` into
-`<home>/presets/` as `hands-glass-1.json` and change its wire's
-`"output.2.hands"` to `"output.1.hands"`. Both outputs on scene + hands.
-Load HANDS-GLASS-1; on HANDS tick **Ghost hands 2**. Then untick the
-projector's hands; then put the glass on **through**.
+`<home>/loadable/` as `hands-glass-1.json` and change its wire's
+`"output.2.image"` to `"output.1.image"`. Both outputs on.
+Load HANDS-GLASS-1; on HANDS tick **Ghost hands 2**.
 
 **Right if:** the projector shows the hands as lines inside the shape and
 no solid hands; the glass shows the same plus a solid pair laid over;
-OUTPUT's line for output 1 ends "· hands 2 over output 1"; the
-projector's hands switch changes nothing on the glass; on through the
-glass still shows the solid pair once.
+OUTPUT's hover for output 1 says "hands: in the scene (1) as lines · over (2)".
 
 **Wrong if:** solid hands on the projector while it shows the shape; no
-solid hands on the glass (Ghost hands 2 off); the hands doubled or gone
-on through.
+solid hands on the glass (Ghost hands 2 off); the hands doubled.
 
 *(check 252)*
 

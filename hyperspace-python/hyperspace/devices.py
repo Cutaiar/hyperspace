@@ -98,7 +98,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -751,6 +751,7 @@ class PadDevice(Base):
         rows name it — qualified for every pad but the primary
         (``axis@p2:LX``), as `MidiDevice.sources` does for a desk."""
         from . import gamepad as g
+        from .pads import lanes, models
         q = self.qualifier
 
         def sc(s: str) -> str:
@@ -761,8 +762,7 @@ class PadDevice(Base):
             return model is None or model.has_control(n)
         axes = [Port(n, lb, rest=r, bipolar=n in g.STICKS,
                      group="sticks" if n in g.STICKS else "triggers", scheme=sc("axis"))
-                for n, lb, r in zip(g.AXES, g.AXIS_LABELS, g.AXIS_RESTS, strict=True) if has(n)]
-        from .pads import models
+                for n, lb, r in zip(g.AXES, lanes.AXIS_LABELS, g.AXIS_RESTS, strict=True) if has(n)]
         pairs = [Port(f"{a}/{b}", models.pair_label(model, a, b), rest=0.5, bipolar=True,
                       group="pairs", scheme=sc(g.PAIR_SCHEME))
                  for a, b in models.natural_pairs(model)]
@@ -1962,6 +1962,7 @@ def kinds() -> dict[str, type[Base]]:
     from .media.ndi import NdiKind
     from .media.syphon import SyphonKind
     from .osc import OscDevice  # (osc.py imports pythonosc only when a server opens)
+    from .surface.wire.server import ControlDevice  # (imports zmq only when it opens)
     return {
         "midi": MidiDevice,
         "gamepad": PadDevice,
@@ -1976,6 +1977,7 @@ def kinds() -> dict[str, type[Base]]:
         "camera": CameraKind,
         "audio-in": AudioInDevice,          # an interface's channels, for the analyzers
         "analyzer": AnalyzerDevice,         # lanes of its own, from one source's taps
+        "control": ControlDevice,           # the control API's server: clients over ZeroMQ
     }
 
 
@@ -2141,6 +2143,11 @@ class DeviceRegistry:
     way. The status is only read: the hardware is polled once, by its
     device, as before."""
 
+    # the control API's clients (`surface.device.ClientsDevice`), polled after every
+    # listed device in the scene-setter slot, so their writes land last; None: no
+    # client can reach the engine. Class-level, so a registry from before a hot reload has it
+    clients: Any = None
+
     def said(self, role: str, before: str | None, after: str) -> None:
         """The status-change hook: a no-op until the app sets
         an instance's own (`device_reg.said = …`, app.py)."""
@@ -2217,6 +2224,15 @@ class DeviceRegistry:
         None when none is open."""
         return next((d.io for d in self.devices
                      if d.kind == kind and getattr(d, "io", None) is not None), None)
+
+    def hands_tracker(self, role: str | None = None):
+        """The open hands tracker (`HandsIO`) a hands node follows: the
+        device listed under `role`, if it is a hands device, else none;
+        `role` None, the first hands device (one is all the room lists)."""
+        if role is None:
+            return self.adapter("hands")
+        d = next((d for d in self.devices if d.role == role), None)
+        return getattr(d, "io", None) if d is not None and d.kind == "hands" else None
 
     def live_adapter(self, kind: str):
         """The first open adapter of `kind` that has its hardware now (its
@@ -2464,7 +2480,7 @@ class DeviceRegistry:
         """The hot reloader's swap targets: each device's adapter object,
         the shims and the registry itself."""
         out: list[tuple] = [(self, "devices", "DeviceRegistry")]
-        for d in self.devices:
+        for d in [*self.devices, *([self.clients] if self.clients is not None else [])]:
             mod = type(d).__module__.removeprefix(f"{__package__}.")
             out.append((d, mod, type(d).__name__))
             out += d.targets()
@@ -2637,7 +2653,8 @@ class DeviceRegistry:
     def poll(self, dt: float, now: float, *, router=None, learn=None) -> None:
         """The scene-setter slot: each open device polled, offered to the
         armed Learn, then its rows delivered (`act`), on the router of the
-        deck that device is on (`router`: one with no pointer). A device that
+        deck that device is on (`router`: one with no pointer); then the
+        control API's clients (`clients`), whose batches land last. A device that
         would not open is tried again when its schedule says; the config list
         is re-read when the file changed (`watch`)."""
         self.error = ""
@@ -2660,6 +2677,10 @@ class DeviceRegistry:
                 p = getattr(d, "pointer", None)
                 on = p.deck.router if p is not None else router
                 self._guard(d, lambda d=d, on=on: d.act(on))
+        # the control API's clients last of all: the last writer wins
+        c = self.clients
+        if c is not None:
+            self._guard(c, lambda: c.poll(dt, now))
         # after every device's poll, what changed is said; a
         # hardware that came back inside its adapter (midi.Ports.retry →
         # MidiIO._connected, which relit the desk already) tells the

@@ -89,7 +89,7 @@ def _frame(ctx, r, view):
 
 
 @pytest.mark.slow
-def test_the_renderer_lays_the_guide_over_the_output_and_mutes_it_with_the_hands_switch(ctx):
+def test_the_renderer_lays_the_guide_over_the_output_and_poi_off_draws_none(ctx):
     _, state, view, _ = hanging()
     r = Renderer(ctx)
     before = _frame(ctx, r, view)                     # no poi handed over: as ever
@@ -107,28 +107,6 @@ def test_the_renderer_lays_the_guide_over_the_output_and_mutes_it_with_the_hands
     assert np.array_equal(out[far], before[far])       # the rest of the picture untouched
     state.on = False
     assert np.array_equal(_frame(ctx, r, view), before)
-
-    # an output with its hands switch off renders as with no poi
-    _, state, view, _ = hanging()
-    r = Renderer(ctx)
-    r.poi_source = state
-    lit = _frame(ctx, r, view)
-    r.poi_source = None
-    plain = _frame(ctx, r, view)
-    r.poi_source = state
-    from hyperspace.outputs import Switches
-    sw = Switches(hands=False)
-    seen = []
-    real = r._compose
-
-    def compose(v, *a, **k):
-        v.switches = sw
-        seen.append(v)
-        return real(v, *a, **k)
-    r._compose = compose
-    muted = _frame(ctx, r, view)
-    assert seen and not np.array_equal(lit, plain)
-    assert np.array_equal(muted[..., :3], plain[..., :3])
 
 
 def test_the_renderer_tells_the_poi_what_the_frame_shows():

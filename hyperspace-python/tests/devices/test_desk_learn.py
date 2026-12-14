@@ -7,9 +7,10 @@ import pytest
 from support.faces_view import copies_of
 from support.midi import FakeIn, FakeOut, cc, note, push, rig, shift  # noqa: F401
 
-from hyperspace import apc40, midi, ui_desk
+from hyperspace import apc40, midi
 from hyperspace.midi import MidiIO, heard_as
 from hyperspace.routing import ABS14
+from hyperspace.surface import desks
 from hyperspace.view import pattern_of, shape_of
 
 FADER = apc40.CC_FADER
@@ -42,7 +43,7 @@ def _learned(f, pid):
 
 def faders_lit(t) -> dict[str, str]:
     """{glyph: target} of the track faders the desk shows now."""
-    lit = ui_desk.lit(t)
+    lit = desks.lit(t)
     return {g: lit[g].target for g in (f"S{k + 1}" for k in range(8)) if g in lit}
 
 
@@ -161,7 +162,7 @@ def test_a_track_fader_is_learnable_on_the_patch_layer_with_pickup(rig):  # noqa
     a desk learn on CC 7 lands a patch-layer pickup row with no ring."""
     t, m = rig.midi.table, rig.midi
     s1 = next(c for c in apc40.LAYOUT if c.glyph == "S1")
-    assert t.layer == "preset" and ui_desk.mappable(t, s1) is None
+    assert t.layer == "preset" and desks.mappable(t, s1.source) is None
     m.learner.arm("shape.1.lines_alpha", "desk")
     push(rig, cc(FADER, 40))
     (b,) = [x for x in t.desk() if x.target == "shape.1.lines_alpha"]
@@ -169,7 +170,7 @@ def test_a_track_fader_is_learnable_on_the_patch_layer_with_pickup(rig):  # noqa
     assert (b.feedback, b.ring) == (None, 0)               # no light: the map's fader row
     assert faders_lit(t)["S1"] is not None
     shift(rig)
-    assert ui_desk.mappable(t, s1) is not None             # SHIFT up: the meta controller's layer
+    assert desks.mappable(t, s1.source) is not None             # SHIFT up: the meta controller's layer
 
 
 HEARD = [

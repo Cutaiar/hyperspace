@@ -17,7 +17,8 @@ q = f / (hi − lo), the usual band-pass Q, so lo and hi are derived
 exactly how the reference table's edges relate (SUB 20–60 has f = 34.6 Hz,
 q = 0.87). f/q is what the layout schema carries, what a fader maps evenly
 (f is log-scaled), and what an editor's drag handles want: move f and the
-band keeps its shape. The edges are a readout.
+band keeps its shape. The edges are a readout. These rules, the ranges and
+the curves are `bandshape`'s, a leaf the panel reads too.
 
 Weighting. Each band owns a weight vector over the FFT bins, recomputed
 only when f/q/curve change; band RMS is the weighted mean of the power
@@ -46,7 +47,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import MutableMapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -59,90 +60,25 @@ from .bands import (
     default_band_params,
     default_params,
 )
+from .bandshape import (
+    CURVES,
+    F_HI,
+    F_LO,
+    RECT,
+    centre_q,
+    curve_index,
+    edges,
+    weighting,
+)
 
 N_MAX = 16
-F_LO, F_HI = 20.0, 20000.0     # centre frequency range, Hz
-Q_LO, Q_HI = 0.1, 20.0         # from ten octaves wide to a sliver
 W_EPS = 1e-4                   # below this weight a bin is outside the band
-BUTTER_ORDER = 4
 
 # history ring: HIST_T columns over HIST_S seconds, HIST_F log-spaced bins
 HIST_S, HIST_T, HIST_F = 4.0, 240, 256
 HIST_DT = HIST_S / HIST_T
 HIST_LO = 20.0                 # Hz; the top is Nyquist
 HIST_FLOOR = -120.0            # dB, silence and the unwritten ring
-
-_SQRT_2LN2 = math.sqrt(2 * math.log(2))
-
-
-# --------------------------------------------------------------- f/q ↔ edges
-
-def edges(f: float, q: float) -> tuple[float, float]:
-    """(lo, hi) Hz of a band with centre f and Q; hi − lo = f / q, lo·hi = f²."""
-    h = 1 / (2 * q)
-    r = math.sqrt(1 + h * h)
-    return f * (r - h), f * (r + h)
-
-
-def centre_q(lo: float, hi: float) -> tuple[float, float]:
-    """The inverse of `edges`: geometric centre and f / bandwidth."""
-    f = math.sqrt(lo * hi)
-    return f, f / (hi - lo)
-
-
-# ------------------------------------------------------------------ curves
-
-# a curve maps x (octaves from the centre) and hw (half-width in octaves,
-# the edges) to a weight in [0, 1]; vectorised over x
-
-def _cv_rect(x, hw):
-    return np.where(np.abs(x) <= hw, 1.0, 0.0)
-
-
-def _cv_tri(x, hw):
-    return np.maximum(0.0, 1 - np.abs(x) / hw)
-
-
-def _cv_gauss(x, hw):
-    return np.exp(-0.5 * (x / (hw / _SQRT_2LN2)) ** 2)   # half power at the edges
-
-
-def _cv_butter(x, hw):
-    return 1 / (1 + (np.abs(x) / hw) ** (2 * BUTTER_ORDER))
-
-
-@dataclass(frozen=True)
-class Curve:
-    tag: str
-    name: str
-    f: object = field(repr=False)
-
-
-# A curve's tag is an enum option's words on screen, and it is also what a
-# saved layout holds. `curve_index` reads a tag in any case, so "RECT" in an
-# old layout still loads.
-CURVES = [
-    Curve("rect", "Rectangular — every bin between the edges, equally", _cv_rect),
-    Curve("tri", "Triangular — full at the centre, zero at the edges", _cv_tri),
-    Curve("gauss", "Gaussian — half power at the edges, soft skirts", _cv_gauss),
-    Curve("butter", "Butterworth — flat top, 4th-order skirts, half power at the edges",
-          _cv_butter),
-]
-RECT = 0
-
-
-def curve_index(c) -> int:
-    """A curve tag (any case), a Curve or an index → index into CURVES."""
-    if isinstance(c, Curve):
-        return CURVES.index(c)
-    if isinstance(c, str):
-        # case-folded on both sides, so the match is case-insensitive
-        tags = [cv.tag.lower() for cv in CURVES]
-        return tags.index(c.lower())
-    i = int(c)
-    if not 0 <= i < len(CURVES):
-        raise ValueError(f"no curve {c}")
-    return i
 
 
 # ------------------------------------------------------------------- bands
@@ -326,6 +262,8 @@ class Analyzer:
     `params` and `layout` default to the legacy six; a `params` list must
     match the layout's band count. `out` is the lanes array.
     """
+
+    columns = 0                     # history columns written since the ring was made
 
     def __init__(self, analyser: Analyser, params: list[Params] | None = None,
                  layout: dict | None = None):
@@ -550,12 +488,7 @@ class Analyzer:
         drawing over the spectrum history. `f` / `q` override the band's
         own (the editor draws the *base* while a lane modulates them)."""
         s = self.spec[i]
-        fc = s.f if f is None else float(f)
-        lo, hi = edges(fc, s.q if q is None else float(q))
-        fx = np.maximum(np.asarray(freqs, dtype=float), 1e-9)
-        if s.curve == RECT:       # compared in Hz so the edges themselves are inside
-            return ((fx >= lo) & (fx <= hi)).astype(float)
-        return np.asarray(CURVES[s.curve].f(np.log2(fx / fc), math.log2(hi / fc)), dtype=float)
+        return weighting(s.curve, freqs, s.f if f is None else f, s.q if q is None else q)
 
     # ---- spectrum history ----
 
@@ -574,6 +507,7 @@ class Analyzer:
         self._hist = np.full((HIST_T, HIST_F), HIST_FLOOR, dtype=np.float32)
         self._hw = 0
         self._hacc = 0.0
+        self.columns = 0
 
     def _hist_push(self, freq: np.ndarray, dt: float) -> None:
         self._hacc += dt
@@ -587,6 +521,7 @@ class Analyzer:
             self._hw = (self._hw + 1) % HIST_T
             self._hacc -= HIST_DT
             pushes += 1
+        self.columns += pushes
         self._hacc = min(self._hacc, HIST_DT)
 
     def history(self) -> tuple[np.ndarray, np.ndarray]:

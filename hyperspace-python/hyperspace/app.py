@@ -22,7 +22,7 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
   Cmd+R  restart the whole process (same terminal, cold reload)
   ↑ / ↓  4D perspective — holding accelerates toward the range limit
   drag  turn        ⇧drag / right-drag  pan   scroll  zoom about cursor
-  L  lines          F  faces          ?  cheat sheet
+  L  lines          F  faces
   T  overlay: float the render over the screen    G  clicks through it
      (only with [output] overlay = true in config.toml)
   F1–F8  load a loadable patch of the bank               ⇧F1–F8  save the live state as it
@@ -98,11 +98,14 @@ from . import (
     surfaces,
     tempo,
     totem,
+    ui_client,
     ui_kit,
     ui_media,
+    ui_nav,
 )
 from . import ghost as ghosts
 from . import graph as rgraph
+from . import surface as control_api
 from . import undo as undos
 from . import world as worlds
 from .audio import AudioEngine
@@ -115,19 +118,22 @@ from .displays import COPY as DISPLAYS_COPY
 from .displays import FILE as DISPLAYS_FILE
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
 from .geometry import camera_px_per_unit
+from .hands import room as hands_room
 from .hotplug import Hotplug
 from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
 from .learn import Learn
 from .library import NO_LIBRARY, Library
 from .library import home as library_home
+from .library import install_saver as library_saver
 from .media import pool as media_pool
 from .media import proxy as media_proxy
-from .media import publish
+from .media import publish, record
 from .media.channels import Channels, MediaState
 from .media.folder import MediaFolder
 from .media.panel import GRAPH as PANEL_GRAPH
 from .media.panel import PanelSource
+from .media.record import Recorder, record_folder
 from .midiports import port_names
 from .multitouch import install as install_multitouch
 from .outputs import (
@@ -143,6 +149,7 @@ from .outputs import (
     Preview,
     Root,
     Slot,
+    Snapshot,
     Switches,
     fit,
     register_canvas,
@@ -150,12 +157,13 @@ from .outputs import (
 from .overlay import RENDER_DEFAULT, GlfwBackend, Output, register_switches, render_index
 from .pacing import Pacer
 from .params import Registry, build_meta
+from .patchthumb import PatchThumbs
 from .pinch import install as install_pinch
 from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
-from .surfacelist import SurfaceList
+from .surfacelist import Kept, SurfaceList
 from .surfaces import Surface
 from .ui import Panel, apply_style, go_view, load_fonts, view_of
 from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
@@ -390,6 +398,14 @@ class _Closer:
         self.fn()
 
 
+def _close_tap(panel) -> None:
+    """The GRAPH canvas's tap (`outputs.CanvasTap`, `panel.canvas_tap`) let go,
+    once: a second call finds none."""
+    tap, panel.canvas_tap = getattr(panel, "canvas_tap", None), None
+    if tap is not None:
+        tap.close()
+
+
 def close_all(audio, *adapters) -> None:
     """Every optional adapter's `close()` — the device registry (every
     device, the pad included), the dream worker — then the
@@ -575,7 +591,7 @@ def _slots(cfg: dict | None, scr: list | None = None, notes: list | None = None)
 
     out = []
     for k, e in enumerate(config.screens(cfg or {})):
-        sw = Switches(picture=bool(e["picture"]), hands=bool(e["hands"]), dim=float(e["dim"]),
+        sw = Switches(picture=bool(e["picture"]), dim=float(e["dim"]),
                       flip_x=bool(e.get("flip_x", False)), flip_y=bool(e.get("flip_y", False)))
         window = bool(e.get("window", True)) or k == 0
         name, monitor, said = placement.named(e["monitor"]), e["monitor"], ""
@@ -1100,7 +1116,8 @@ def _surfaced(ho: Handoff | None, display: str, surfaces) -> Handoff | None:
 
 
 def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, flush=None,
-                 preview=None, monitor=None, fade=None, panel_deck=None, surfaces=None) -> None:
+                 preview=None, monitor=None, fade=None, panel_deck=None, surfaces=None,
+                 recorder=None, thumbs=None) -> None:
     """One render frame onto every output; the picture depends on no display:
 
     1. the root's context current; the stranded-target check; the handover,
@@ -1150,8 +1167,18 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     page asked for it.
 
     `surfaces` (a `surfacelist.SurfaceList`): each window is presented through the surface
-    of the display it is on (`Handoff.surface`, step 6), after the publishers took the
-    picture, so what is published is never one projector's calibration."""
+    of the display it is on (`Handoff.surface`, step 5), after the publishers took the
+    picture, so what is published is never one projector's calibration.
+
+    `recorder` (a `media.record.Recorder`): its start or stop asked since the last frame
+    is carried out at step 1; while it records it rides on output 1's view as one more
+    publisher, through output 1's tap, else its own, so the file is what output 1 shows.
+
+    `thumbs` (a `patchthumb.PatchThumbs`): the patches' thumbnails, taken at the frame's
+    start (`begin_frame`: last frame's snapshots collected, the library's asks handed to
+    their decks' renderers). A deck drawn this frame begins its snapshot at its frame's
+    end; the deck off air, when it waits for one and neither a fade nor the panel's
+    backdrop draws it, is drawn once for it (`Fade.snapshot`)."""
     first = slots[0]
     # overlay mode's cut-through is the floating window's, output 1's
     renderer.cut_through = bool(getattr(first.switches, "cut_through", True))
@@ -1160,6 +1187,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     for sl in slots:
         if sl.ndi_asked is not None:
             publish.take_ask(sl, ctx, Offscreen)
+    if recorder is not None:
+        recorder.take(ctx)
     # the frame target, bound explicitly every frame: the renderer draws into
     # whatever is bound, and a frame that once left another offscreen
     # framebuffer bound froze the picture with no error.
@@ -1181,6 +1210,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     fbw, fbh = root.size
     first.size = (fbw, fbh)
     offscreen = [sl for sl in slots[1:] if sl.publish_only and sl.offscreen is not None]
+    shot_off = (thumbs is not None
+                and thumbs.begin_frame(fade.off_air if fade is not None else None))
     wanted = preview is not None and preview.take()
     panel_off = fade is not None and panel_deck is not None and panel_deck is fade.off_air
     off_preview = wanted and panel_off
@@ -1199,6 +1230,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     if (shown_to_panel and not own) or watched:
         pv = monitor if watched else preview
         pubs, tap = [*pubs, pv], tap if tap is not None else pv.tap
+    if recorder is not None and recorder.on:
+        pubs, tap = [*pubs, recorder], tap if tap is not None else recorder.tap
     try:
         target = root.frame.fit((fbw, fbh))
         target.use()
@@ -1220,13 +1253,15 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
                                   publish=sl.publishers))
         if fade is not None:
             fade.begin_frame()
-            if fade.k > 0.0 or fade.warm_deck is not None or off_preview:
+            if fade.k > 0.0 or fade.warm_deck is not None or off_preview or shot_off:
                 lw, lh, dpr = max(w, 1), max(h, 1), fbw / max(w, 1)
                 fade.warm(lw, lh, dpr, first.switches, FRAME_SAMPLES)
                 if fade.k > 0.0:
                     fade.draw(views, lw, lh, dpr, FRAME_SAMPLES)
                 if off_preview:
                     off_preview = fade.preview(preview, lw, lh, dpr, (fbw, fbh), first.switches)
+                if shot_off:
+                    fade.snapshot(lw, lh, dpr, (fbw, fbh), first.switches)
                 target.use()                      # the frame target again, with its viewport
                 ctx.viewport = (0, 0, fbw, fbh)
         renderer.draw_outputs(s, max(w, 1), max(h, 1), fbw / max(w, 1), views)
@@ -1313,10 +1348,10 @@ def _hand_settings(reg: Registry, cfg: dict):
     imports the SDK only inside LeapSource, so this costs nothing."""
     try:
         from . import hands
-        settings = hands.HandSettings.from_config(cfg.get("hands"))
+        settings = hands.HandSettings.from_config(config.hands_entry(cfg))
         hands.register(reg, settings)
         return settings
-    except Exception as e:  # noqa: BLE001 — a bad [hands] must not stop the show
+    except Exception as e:  # noqa: BLE001 — a bad hands setup must not stop the show
         print(f"hands: {e}", file=sys.stderr)
         return None
 
@@ -1326,7 +1361,7 @@ def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
     """The device registry (devices.py) over the config's
     `[[devices]]` list — the default list when there is none — every device opened
     behind its own entry. One that would not open (no `leap` package, a
-    `[hands] tape` that is missing) is said on stderr and in
+    hands device's `tape` that is missing) is said on stderr and in
     `cfg["notes"]`, which the SYSTEM page lists and the HANDS page shows
     in place of "tracker off", and is tried again on
     the Ports schedule. With a `store` (`devicelist.DeviceList`, `main`'s) the
@@ -1445,6 +1480,31 @@ def _open_awake(cfg: dict):
     if awake.note:
         print(awake.note, file=sys.stderr)
     return awake
+
+
+def _key_chords(router: Any) -> list[tuple[str, frozenset[str]]]:
+    """The table's key rows as (key name, modifiers): what the panel's own
+    key rows settle a chord with (`ui_nav.keys`)."""
+    of = getattr(getattr(router, "table", None), "of", None)
+    return [(b.key_name.upper(), b.modifiers) for b in of("key")] if of is not None else []
+
+
+class FrameKeys:
+    """One frame's view of `Keys`: each key's edge read once and kept, so
+    the table's key rows and the panel's (`ui_nav.keys`) both see a press;
+    the modifiers and holds as `Keys` reads them."""
+
+    def __init__(self, keys: Any):
+        self.keys, self.edges = keys, {}
+
+    def pressed(self, key: int) -> bool:
+        got = self.edges.get(key)
+        if got is None:
+            got = self.edges[key] = self.keys.pressed(key)
+        return got
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.keys, name)
 
 
 class Keys:
@@ -1743,6 +1803,7 @@ class Host:
     learn: object | None = None       # learn.Learn: what MIDI and the hands complete
     media: MediaIO | None = None      # the media folder and channels
     render_watch: RenderWatch | None = None   # the render window's health (watchdog.py)
+    recorder: Recorder | None = None  # output 1 to a file (media/record.py): fed the sound
     undo: object | None = None        # undo.Undo of the panel's deck
     # every undo stack, each ticked once a frame: each deck's and
     # the meta controller's. Empty (a host from a test): `undo` alone
@@ -2037,7 +2098,13 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
             for key, by in ((glfw.KEY_LEFT_BRACKET, -1), (glfw.KEY_RIGHT_BRACKET, 1)):
                 if keys.pressed(key) and (view := hist.step(by)) is not None:
                     go_view(h.panel, view)
-    on_keys.router.keys(keys)   # key rows: B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest
+    # key rows: the table's (B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest) and the
+    # panel's own (H, the number row, - and =: `ui_nav`), over one frame's edges
+    # so a key both name is pressed for both, settled as one chord
+    edges = FrameKeys(keys)
+    on_keys.router.keys(edges, beside=ui_nav.key_chords(h.panel))
+    if h.panel is not None:
+        ui_nav.keys(h.panel, edges, beside=_key_chords(on_keys.router))
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
@@ -2117,6 +2184,8 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         audio = h.audio
         audio.step(dt)
         audio.publish(sources)      # every analyzer's lanes and their names, like every source
+        if h.recorder is not None:
+            h.recorder.hear(audio)  # this frame's samples of the recording's sound
         if devs is not None:
             # the devices' feeds: the hands feed `hand` (and complete a
             # hand Learn), the bridge feeds `ext` (its out half is a sink,
@@ -2227,7 +2296,7 @@ def palm_in_world(skel: dict, cal: np.ndarray):
 
 def palms_in_world(src, mirror: bool = False) -> dict:
     """side → `palm_in_world` for the hands tracker `src` (anything with
-    ``.skeleton``, `Renderer.hands_source`) has this frame, through the
+    ``.skeleton``, `Renderer.hands_tracker`) has this frame, through the
     calibration every hands node is placed by (`ghost.calibration`: the
     tracking mode, the room's `mirror` — `hands.mirror` —, the box and
     hands.json's units) — whether or not any hands node is shown. A side
@@ -2235,16 +2304,14 @@ def palms_in_world(src, mirror: bool = False) -> dict:
     skel = (getattr(src, "skeleton", None) or {}) if src is not None else {}
     if not skel:
         return {}
-    cfg = getattr(src, "cfg", None) or {}
-    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
-    cal = ghosts.leap_to_world(ghosts.calibration(ghosts.box_of(src), m,
-                                                  getattr(src, "units", None)), m)
+    m, fit = ghosts.fitted(src, bool(mirror))
+    cal = ghosts.leap_to_world(fit, m)
     return {side: palm_in_world(sk, cal) for side, sk in skel.items()}
 
 
 PLACED_KINDS = ("shape", "cloud", "camera")   # placed at their state's own `pose`
 HANDS_KIND = "hands"                         # placed at the tracker's calibration
-# a node id itself, `<kind>.<n>`: never a setting stored beneath one (`hands.1.layer.key`)
+# a node id itself, `<kind>.<n>`: never a setting stored beneath one (`hands.1.guide`)
 PLACED_ID = re.compile(rf"(?:{'|'.join((*PLACED_KINDS, HANDS_KIND))})\.[1-9][0-9]*")
 
 
@@ -2272,10 +2339,7 @@ def placements(view, src=None, mirror: bool = False) -> dict:
             if hands is None:
                 hands = worlds.Pose()
                 if src is not None:
-                    cfg = getattr(src, "cfg", None) or {}
-                    m = ghosts.basis(cfg.get("mode", "desktop"), bool(mirror))
-                    hands = ghosts.calibration(ghosts.box_of(src), m,
-                                               getattr(src, "units", None))
+                    hands = ghosts.fitted(src, bool(mirror))[1]
             out[nid] = hands
     return out
 
@@ -2290,9 +2354,11 @@ def _step_world(h: Host, dt: float) -> None:
     if world is None:
         return
     get = getattr(getattr(h, "reg", None), "get", None)
-    mirror = get(ghosts.MIRROR) if callable(get) else None
+    mirror = get(hands_room.MIRROR) if callable(get) else None
     mirrored = bool(getattr(mirror, "value", False))
-    src = getattr(h.renderer, "hands_source", None)
+    # (the room's one hands tracker: its palms are the world's puppets)
+    trackers = getattr(h.renderer, "hands_devices", None)
+    src = trackers.hands_tracker() if trackers is not None else None
     world.sync(placements(h.view, src, mirrored))
     # the on-air deck's grip (a patch's own, `reg.grip`) sets the shape's
     # body, joint and clutches; a deck switch hands the one world to the other's
@@ -2453,6 +2519,10 @@ def main(argv: list[str] | None = None) -> None:
     made = DeckHooksMade()          # what each hook below returned, filled by Deck.build
     mix = Mix()               # output.xfade and its seconds
     canvas = CanvasState()          # output.canvas.*: the picture behind GRAPH's nodes
+    # record.on and the OUTPUT page's Record: output 1 to a file (media/record.py)
+    recorder = Recorder(ctx, record_folder(cfg, home), None if args.laptop else home,
+                        make_tap=Offscreen, say=library.say)
+    recorder.notes = cfg.setdefault("notes", [])
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
     def hands_setup(reg: Registry):
@@ -2466,6 +2536,7 @@ def main(argv: list[str] | None = None) -> None:
         output = _make_output(render_win, reg, cfg)
         register_xfade(reg, mix)               # the deck fade: meta controls
         register_canvas(reg, canvas)
+        record.register(reg, recorder)
         slots[0].output = output
         for sl in slots[1:]:                   # no params: the config says
             if sl.opened:
@@ -2522,6 +2593,7 @@ def main(argv: list[str] | None = None) -> None:
                                      surfaces=surface_list)
         panel.preview = Preview(ctx)           # the picture behind the GRAPH page's nodes
         panel.canvas = canvas
+        panel.recorder = recorder
         panel.monitor = Preview(ctx)           # on the deck off air, what is on air's inset there
         panel.canvas_tap = CanvasTap(ui_gl)    # the GRAPH canvas as `panel:graph`
         return panel
@@ -2552,7 +2624,7 @@ def main(argv: list[str] | None = None) -> None:
             panel.pad = device_reg.live_adapter("gamepad")
             panel.hands = device_reg.adapter("hands")
             for r in rendering:                      # either deck can be on air
-                r.hands_source = panel.hands         # no tracker, nothing draws
+                r.hands_devices = device_reg         # each hands node's tracker, by role
             router.follow_devices()                  # the MIDI roles and row schemes, again
         # schemes from the registry: the router asks it which
         # sources are lanes and in what order the pages offer them, the learn
@@ -2611,7 +2683,7 @@ def main(argv: list[str] | None = None) -> None:
     renderer2.segment_cfg = renderer.segment_cfg
     # the meta controller's wires, on both: either deck can be on air
     renderer2.cloud_source, renderer2.poi_source = renderer.cloud_source, renderer.poi_source
-    renderer2.hands_source = renderer.hands_source
+    renderer2.hands_devices = renderer.hands_devices
     channels2 = Channels(sources=media.state.sources)
     renderer2.media = channels2
     rendering.append(renderer2)
@@ -2622,12 +2694,16 @@ def main(argv: list[str] | None = None) -> None:
     # the owner of the two decks: every holder's pointer, each on
     # deck 1 and moved by nothing yet. Each handle reads through its own from here
     meta = MetaController(deck, deck2, players, mix=mix)
+    if surface_list is not None:        # each display's surface: a step on the meta stack
+        meta.undo.holds(Kept(surface_list))
     meta.device_undo.audio = audio            # each analyzer device's own undo stack
     meta.device_undo.control = control        # …which puts back the band patch it was on
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
     media.seat(meta)
     meta.fade = fade                   # whose warm draw a load's own fade waits for
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
+    # the patches' thumbnails: a save's picture of its deck, to the file beside the patch
+    patch_thumbs = PatchThumbs(library, lambda: meta.decks, Snapshot(ctx))
     panel.fade = fade                  # the SYSTEM page's second GPU block
     panel.pointer = library.pointer = meta.panel_pointer
     panel.meta_undo = meta.undo        # the footer's message slot, beside the deck's
@@ -2640,6 +2716,24 @@ def main(argv: list[str] | None = None) -> None:
     # `ui.py` re-classes the panel and a bound method would keep the old function
     undos.where(lambda: panel.in_meta_section())
     device_reg.point(meta.pointer, meta.panel_pointer)
+    # the control API: a client's batches land after every listed device, in the
+    # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
+    # panel is one of its clients, on its own pointer
+    api = control_api.Surface(meta=meta, audio=audio)
+    api.devices, api.control = device_reg, control      # what a removal question asks over
+    api.display_rows = panel.displays       # which display shows what, None with --laptop
+    # what the media verbs and reads reach besides: the folder, the outputs, the
+    # recorder and where this Mac's NDI out is kept (the audio engine is the surface's own)
+    api.folder, api.outputs = media.folder, panel.outputs
+    api.recorder, api.home = panel.recorder, panel.publish_home
+    api.output = panel.output               # the render window's overlay, which OUTPUT reads
+    api.fade = fade                         # the SYSTEM page's GPU blocks (`status`)
+    device_reg.clients = control_api.ClientsDevice(api)
+    panel.client = ui_client.PanelClient(
+        api, device_reg.clients, meta.panel_pointer,
+        held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
+    # a save no panel asked for (the desk's, a key's, the bank's) writes this panel's layout
+    library_saver(panel.client.layout)
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
@@ -2668,6 +2762,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(ch, "media.channels", "Channel") for ch in media.state.channels.values()],
         (media.folder, "media.folder", "MediaFolder"),
         (panel, "ui", "Panel"),
+        *panel.client.targets(),           # the panel's client of the control API
         *([(panel._pad_nvg, "ui_pad_nvg", "Surface")] if "_pad_nvg" in panel.__dict__ else []),
         (control, "control", "Control"),
         (audio, "audio", "AudioEngine"),
@@ -2683,6 +2778,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(a.output.backend, "overlay", "GlfwBackend") for sl in slots for a in sl.also],
         *[(a.presenter, "outputs", "Presenter") for sl in slots for a in sl.also],
         *([(display_list, "displays", "DisplayList")] if display_list is not None else []),
+        *([(panel.displays, "displays", "Running")] if panel.displays is not None else []),
         *([(surface_list, "surfacelist", "SurfaceList")] if surface_list is not None else []),
         *([(plug, "hotplug", "Hotplug"), (plug.backend, "overlay", "GlfwBackend"),
            *[(h.output, "overlay", "Output") for h in plug.held],
@@ -2709,10 +2805,14 @@ def main(argv: list[str] | None = None) -> None:
                        say=library.say, warn=lambda text: library.say(warning=text))
         panel.displays.plug = plug
         panel.displays.screens = lambda: plug.screens
-    panel.reloader = reloader
+    panel.reloader = api.reloader = reloader
     panel.config_error = cfg.get("error", "")   # a config.toml that would not parse
     if router.table.said:                       # what the launch found in bindings.json
         cfg["notes"].append(router.table.said)
+    # the panel's own rows (navigation.json): its keys, and its desk buttons
+    panel.nav = ui_nav.Table.load(home / ui_nav.FILE, cfg.get("midi", {}).get("profile", "apc40"))
+    if panel.nav.said:
+        cfg["notes"].append(panel.nav.said)
     # …or that wants a section renamed, and what the device list did since
     # (the registry appends to this very list, so the page follows)
     panel.config_notes = cfg["notes"]
@@ -2737,7 +2837,8 @@ def main(argv: list[str] | None = None) -> None:
         on_air = meta.on_air
         _draw_render(on_air.renderer, ctx, on_air.view, slots, root, render_watch,
                      preview=panel.preview, monitor=panel.monitor, fade=fade,
-                     panel_deck=meta.panel, surfaces=surface_list)
+                     panel_deck=meta.panel, surfaces=surface_list, recorder=recorder,
+                     thumbs=patch_thumbs)
 
     titled = [None]                     # what the control window's title last said
 
@@ -2776,6 +2877,7 @@ def main(argv: list[str] | None = None) -> None:
         info=first_state,
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
     panel.watchdog, panel.render_watch = watchdog, render_watch
+    api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
 
     def dream_check(on: Deck, name: str | None) -> None:
         # a loadable patch that asks for the dream — the dream effect in its
@@ -2791,8 +2893,13 @@ def main(argv: list[str] | None = None) -> None:
         on.loaded_patch.listeners.append(lambda name, on=on: fade.ask_warm(on))
     dream_check(deck, loaded_patch.current)          # the startup loadable patch has already landed
 
+    # both exits let go of the GRAPH canvas's tap after the panel, while the control
+    # window's GL is up
+    canvas_tap = _Closer(lambda: _close_tap(panel))
+
     # both exits close the publishers, in the root's context
     publishers = _Closer(lambda: _close_each((lambda: _close_publishers(root_win, slots),
+                                              recorder.close,
                                               panel.preview.close, panel.monitor.close,
                                               fade.close)))
 
@@ -2813,7 +2920,8 @@ def main(argv: list[str] | None = None) -> None:
                 renderer=deck.renderer, panel=panel, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render, draw_panel=draw_panel,
-                restart=lambda: _restart(audio, (watchdog, awake, panel, *host.adapters,
+                restart=lambda: _restart(audio, (watchdog, awake, panel, canvas_tap,
+                                                 *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
                                                  *([surface_list] if surface_list else [])), impl,
@@ -2821,7 +2929,7 @@ def main(argv: list[str] | None = None) -> None:
                                          save=save_windows, windows=all_windows()),
                 quit=lambda: glfw.set_window_should_close(ctrl_win, True),
                 devices=device_reg, dream_io=dream_io, learn=deck.learn, render_watch=render_watch,
-                undo=deck.undo, media=media,
+                undo=deck.undo, media=media, recorder=recorder,
                 outputs=_outputs_now(slots), deck=deck,
                 off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,
                 panel_pointer=meta.panel_pointer, keys_pointer=meta.pointer(KEYS), meta=meta,
@@ -2920,7 +3028,7 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, awake, panel, *host.adapters, publishers, segmenters)
+    close_all(audio, watchdog, awake, panel, canvas_tap, *host.adapters, publishers, segmenters)
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()

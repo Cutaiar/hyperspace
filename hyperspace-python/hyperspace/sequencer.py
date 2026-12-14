@@ -359,7 +359,7 @@ def register(reg, seq: Sequencer, clock=None) -> None:
                    tip="The steps the span holds in the clock's meter, read only.")
     reg.continuous(f"{g}.swing", "Seq swing", *writes.cell(seq, "swing", lambda v: float(_clamp(v, 0.0, SWING_HI))),
                    lo=0.0, hi=SWING_HI, fmt=lambda v: f"swing {v:.2f}", group=g,
-                   tip="How late every odd step lands, as a fraction of a step.")
+                   tip="How late every second step (2, 4, 6…) lands, as a fraction of a step.")
     reg.continuous(f"{g}.gate", "Seq gate", *writes.cell(seq, "gate", lambda v: float(_clamp(v, GATE_LO, GATE_HI))),
                    lo=GATE_LO, hi=GATE_HI, fmt=lambda v: f"gate {v:.2f}", group=g,
                    tip="How long a step holds a gate-mode envelope open, as a fraction "

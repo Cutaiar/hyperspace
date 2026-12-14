@@ -115,6 +115,22 @@ def test_the_lab_draws_every_knob_and_a_drag_turns_one_without_writing_a_param(r
     assert "knoblab.taper" not in d.rects
 
 
+def test_the_windows_close_turns_the_switch_off_through_the_panels_client(rig, monkeypatch):  # noqa: F811
+    d, _lab = _lab_driver(rig, monkeypatch)
+    panel, sent = rig.panel, []
+    real_begin, real_send = imgui.begin, panel.client.send
+    monkeypatch.setattr(imgui, "begin", lambda name, *a, **k: (
+        (real_begin(name, *a, **k)[0], False) if name == "Knob lab" else real_begin(name, *a, **k)))
+    monkeypatch.setattr(panel.client, "send", lambda *c, **k: (sent.append(c), real_send(*c, **k)))
+    d.run(d.wait(1))
+    monkeypatch.setattr(imgui, "begin", real_begin)
+    d.run(d.wait(2))
+    assert [(c.verb, c.id, dict(c.args)) for cs in sent for c in cs] == [
+        ("set", ui_knob_lab.SWITCH, {"on": False})]
+    assert panel.reg[ui_knob_lab.SWITCH].value is False and not panel.knob_lab
+    assert "knoblab.taper" not in d.rects
+
+
 def _lab_driver(rig, monkeypatch):  # noqa: F811
     from ui_driver import Driver
 
