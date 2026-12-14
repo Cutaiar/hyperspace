@@ -97,7 +97,6 @@ API = ("surface",)
 # The panel's reaches into the engine the wall allows: (module, function) → (the DEBT
 # entry that names it, how many sites it has). Nothing else reaches the engine.
 EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
-    ("ui", "Panel._register_panel_params"): ("panel-params-in-engine-registry", 2),
     ("ui_client", "_local"): ("panel-local-client", 1),
     ("ui_graph", "_kinect_of"): ("kinect-pane-device-object", 1),
 }

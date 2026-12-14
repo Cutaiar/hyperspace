@@ -1068,9 +1068,8 @@ class Panel:
         audio engine, the registry it is built with, the bank and the library.
         It holds them for the host and its client (`ui_client`); everything of
         the deck's it draws it reads through its client. `reg` is the registry
-        it was built with, never another deck's: its own params are declared
-        there (`_register_panel_params`), and a panel no host gave a client
-        makes one over it (`ui_client._local`)."""
+        it was built with, never another deck's, and a panel no host gave a
+        client makes one over it (`ui_client._local`)."""
         self.control = control
         self.audio = audio
         # app.restart (the SYSTEM page's button, Cmd+R's param) sets it; app.frame
@@ -1141,7 +1140,6 @@ class Panel:
         self.hands = None          # set by app.py when the tracker is on (hands.HandsIO)
         self.hand_settings = None  # set by app.py (hands.HandSettings): the HANDS page
         self.clock = None          # set by app.py (tempo.Clock): the head's tempo controls
-        self._register_panel_params()
 
     def close(self) -> None:
         """Let go of what the panel holds outside Python: the GRAPH page's
@@ -1154,19 +1152,6 @@ class Panel:
         ui_graph.close(self)
         from . import ui_pad_nvg
         ui_pad_nvg.close(self)
-
-    def _register_panel_params(self) -> None:
-        """The panel's own settings that are still params: the knob lab's
-        switch and the palette's views. Its navigation is no param
-        (`ui_nav`). Everything else the factory table names (``audio.mic``,
-        ``audio.device``, ``app.restart``) is declared by `build_registry`,
-        so a key row resolves with or without a panel."""
-        r = self.reg  # DEBT: panel-params-in-engine-registry
-        if "ui.knob_lab" in r:
-            return
-        from . import ui_knob_lab, ui_palette
-        ui_knob_lab.declare(self, r)
-        ui_palette.declare(self, r)
 
     def in_meta_section(self) -> bool | str | None:
         """What ⌘Z goes by, through `undo.where`: its meta stack here, else the
@@ -2444,7 +2429,7 @@ class Panel:
         # of the pad window, whose room stays the pad's; GRAPH's side pane too
         ui_pad.poi_window(self)
         from . import ui_knob_lab
-        ui_knob_lab.window(self)    # the knob prototypes, their own window while `ui.knob_lab` is on
+        ui_knob_lab.window(self)    # the knob prototypes, their own window while `knob_lab` is on
         # the players' per-frame bookkeeping (ui_players.py): first, so Esc is theirs before GRAPH's
         ui_players.tick(self)
         if getattr(self, "desk", True):     # (a Panel from before a hot reload)
