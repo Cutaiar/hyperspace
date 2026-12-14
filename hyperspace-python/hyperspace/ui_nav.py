@@ -56,6 +56,7 @@ FILE = "navigation.json"
 TAB_KEYS = 10
 OPS = ("fire", "toggle", "step", "set")
 MODIFIERS = ("SHIFT", "SUPER", "CONTROL")
+SIDE_KEY = "SUPER+B"     # the factory's key on the side pane: ⌘B
 # the APC40's buttons the factory gives the panel: DEVICE ON/OFF, DETAIL VIEW
 DEVICE_ON, DETAIL = 0x3B, 0x3E
 REFUSED_WORDS = ("{file}: {why} — this build reads " + SCHEMA + " only; the panel's factory "
@@ -85,6 +86,9 @@ def _targets() -> dict[str, Target]:
                "The gamepad drawn over the desk, top-left: every control it sends, lit where a "
                "row maps it and named with what it does. A grey label is the app's own hand on "
                "a free axis (turn, zoom, the 4D spin)."),
+        Target("ui.side", "Side pane", "toggle",
+               "The graph's side pane, beside the canvas: shut, the canvas has the whole page "
+               "and the pane's button stays in its top right corner (⌘B)."),
         Target("ui.pad_view", "Pad view", "enum"),    # its tip is the pad views' (`tip`)
         Target("ui.page", "Side pane view", "enum",
                "What the graph's side pane shows, at its full height: a section, or graph for "
@@ -109,7 +113,8 @@ def tip(t: Target) -> str:
 
 # a toggle target → the panel attribute that holds it
 _FLAGS = {"ui.panel": "open", "ui.cheatsheet": "cheatsheet", "ui.desk": "desk",
-          "ui.pad_diagram": "pad_diagram"}
+          "ui.pad_diagram": "pad_diagram", "ui.side": "side_open"}
+_UP = ("ui.side",)       # …and the ones up on a panel that holds no such attribute
 
 
 def names(nid: str) -> tuple[str, ...]:
@@ -124,7 +129,7 @@ def names(nid: str) -> tuple[str, ...]:
 def value(panel: Any, nid: str) -> Any:
     """Where target `nid` stands on `panel`: a switch's bool, a choice's index."""
     if nid in _FLAGS:
-        return bool(getattr(panel, _FLAGS[nid], False))
+        return bool(getattr(panel, _FLAGS[nid], nid in _UP))
     if nid == "ui.pad_view":
         return int(panel.__dict__.get("pad_view", 0) or 0)
     if nid == "ui.page":
@@ -234,10 +239,11 @@ class Row:
 
 def factory(profile: str = "apc40") -> list[Row]:
     """The panel's rows on a machine with no ``navigation.json``: H the
-    panel, the number row the tab row's sections, - and = a step along it;
+    panel, ⌘B the side pane, the number row the tab row's sections, - and =
+    a step along it;
     on an APC40, DEVICE ON/OFF the panel and DETAIL VIEW the cheat sheet,
     each lit while it is up."""
-    rows = [Row("key:H", "ui.panel", "toggle"),
+    rows = [Row("key:H", "ui.panel", "toggle"), Row(f"key:{SIDE_KEY}", "ui.side", "toggle"),
             *(Row(f"key:{(n + 1) % 10}", f"ui.tab.{n}", "fire") for n in range(TAB_KEYS)),
             Row("key:MINUS", "ui.tab.prev", "fire"), Row("key:EQUAL", "ui.tab.next", "fire")]
     if profile == "apc40":
@@ -437,6 +443,7 @@ def frame(panel: Any) -> None:
 DOES = {"ui.panel": "shows and hides the panel", "ui.cheatsheet": "shows and hides the cheat sheet",
         "ui.desk": "shows and hides the desk diagram",
         "ui.pad_diagram": "shows and hides the pad diagram",
+        "ui.side": "shuts and opens the side pane",
         "ui.pad_view": "steps the pad diagram's view", "ui.page": "shows a section of the side pane"}
 
 

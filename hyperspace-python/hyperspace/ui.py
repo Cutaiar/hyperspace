@@ -921,6 +921,7 @@ CHEATSHEET = [
     ("Cmd+O", "load a patch off air: the file picker (or Ctrl+O)"),
     ("Cmd+R", "restart process"),
     ("Cmd+[ ]", "panel section back · forward"),
+    ("Cmd+B", "side pane: shut / open"),
     ("H", "panel"),
     ("T", "tidy the graph: lay every node out again, where you are"),
     ("C", "collapse every node of the graph · ⇧ expands"),
@@ -1095,6 +1096,8 @@ class Panel:
         self.reg = registry
         self.open = True
         self.cheatsheet = False     # off at every launch
+        # GRAPH's side pane: open until this Mac's ui.json says it was left shut
+        self.side_open = True
         # the APC40 left of the panel: off at launch, the panel filling the
         # window instead (GRAPH is where the time goes);
         # the SYSTEM page's switch brings it back
