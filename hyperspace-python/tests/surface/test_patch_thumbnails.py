@@ -113,9 +113,9 @@ def test_a_thumbnail_taken_again_is_read_again_and_the_disk_is_left_alone_betwee
     _asked(rig, ["LOOK"])
     assert rig.api.picture(rig.panel, "patch", "LOOK")["size"] == [32, 18]
     looks = []
-    real = rig.lib.thumb_of
-    monkeypatch.setattr(type(rig.deck.loaded_patch.lib), "thumb_of",
-                        lambda self, name: looks.append(name) or real(name))
+    real = rig.lib.thumbs
+    monkeypatch.setattr(type(rig.deck.loaded_patch.lib), "thumbs",
+                        lambda self: looks.append(1) or real())
     for _ in range(50):                                     # a page drawn every frame
         rig.api.ask_pictures(rig.panel, "patch", ["LOOK"])
         rig.api.picture(rig.panel, "patch", "LOOK")
@@ -124,8 +124,8 @@ def test_a_thumbnail_taken_again_is_read_again_and_the_disk_is_left_alone_betwee
     stamp = png.stat().st_mtime_ns + 2_000_000_000
     os.utime(png, ns=(stamp, stamp))
     rig.clock_s[0] += patchpics.STAT_S
-    _asked(rig, ["LOOK"])
-    assert looks.count("LOOK") == 1
+    _asked(rig, ["LOOK", "NOT THERE", "NOR THIS"])
+    assert looks == [1]                                     # the library read once, for them all
     assert rig.api.picture(rig.panel, "patch", "LOOK")["size"] == [64, 36]
 
 

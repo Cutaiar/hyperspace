@@ -514,7 +514,9 @@ def _module_strips(tmp_path, monkeypatch, width):
 def _show_row(tmp_path, monkeypatch):
     with build_rig(tmp_path) as rig:
         imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        rects = _page(rig.panel, 3)["rects"]
+        for _ in range(3):                      # the install's row: the system section's
+            page_frame(rig.panel, "system")
+        rects = ui_loadable._state(rig.panel)["rects"]
         name, line = rects["show.name"], rects["show.line"]
         assert line[3] <= name[1] and line[0] <= name[0]
         keys = ["show.name", "show.menu", "show.save", "show.save_as", "show.new"]
@@ -522,7 +524,7 @@ def _show_row(tmp_path, monkeypatch):
             for b in keys[i + 1:]:
                 assert not _overlap(rects[a], rects[b]), (a, b)
             assert rects[a][1] < name[3] and name[1] < rects[a][3], a   # one row
-        assert rects["show.new"][2] <= ui_loadable._state(rig.panel)["page"]["right"] + 1
+        assert rects["show.new"][2] <= ui_loadable._state(rig.panel)["show_right"] + 1
 
 
 LONG_GHOST_ERROR = ("ghost hands: ValueError: setting an array element with a sequence. The "

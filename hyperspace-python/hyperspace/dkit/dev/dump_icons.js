@@ -12,6 +12,8 @@ const path = require("path")
 const WANT = [
   // sidebar and header
   "gauge", "shapes", "layers", "activity", "waves", "music", "box", "boxes",
+  "archive", "folder", "switch-camera",
+  "copy-plus", "file-plus",
   // no "github": Lucide dropped brand icons, and the header button is text
   "sparkles", "settings", "life-buoy",
   // stats

@@ -3370,6 +3370,12 @@ class Library:
         path = self.path_of(LOADABLE, name)
         return None if path is None else thumb_path(path)
 
+    def thumbs(self) -> dict[str, Path]:
+        """Where every loadable patch's thumbnail sits (`thumb_path`), by the
+        name the patch is listed by, whether or not one is there: the whole
+        listing for one look at the folder, where `thumb_of` looks once a name."""
+        return {name: thumb_path(path) for name, path in self._index(LOADABLE).items()}
+
     def want_thumb(self, path: Path) -> None:
         """Ask for a thumbnail of this view's deck's picture, for the loadable
         patch file `path`: every save of a loadable patch asks (`save_as`), and

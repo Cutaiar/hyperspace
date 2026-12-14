@@ -357,6 +357,29 @@ def test_c_collapses_every_node_and_shift_c_expands_every_node(canvas):
         assert st["open"] == some, mods
 
 
+def test_x_runs_the_crossfade_the_fade_chip_sends(canvas, monkeypatch):
+    r, d, _seen = canvas
+    sent: list = []
+    send = r.panel.client.send
+    monkeypatch.setattr(r.panel.client, "send",
+                        lambda cmd, **kw: (sent.append(cmd.verb), send(cmd, **kw))[1])
+    d.run(d.key(imgui.Key.x), d.wait(2))
+    assert sent == ["crossfade"]
+
+    # any modifier is not the canvas's
+    sent.clear()
+    for mods in ((imgui.Key.mod_shift,), (imgui.Key.mod_ctrl,), (imgui.Key.mod_super,)):
+        d.run(d.key(imgui.Key.x, *mods), d.wait(2))
+    assert sent == []
+
+    # a row learned onto X takes the key back
+    assert not [b for b in r.router.table.of("key") if b.key_name == ui_graph.FADE_KEY]
+    r.router.table.add(Binding(source=f"key:{ui_graph.FADE_KEY}", target="shape.1.points",
+                               op="toggle"))
+    d.run(d.key(imgui.Key.x), d.wait(2))
+    assert sent == []
+
+
 def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
     r, d, _seen = canvas
     st = ui_graph._state(r.panel)

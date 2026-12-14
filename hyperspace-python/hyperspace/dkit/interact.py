@@ -494,8 +494,9 @@ def checkbox(ui: Ui, key, x, y, on: bool, *, label: str | None = None,
 
 
 def text_input(ui: Ui, key, x, y, w, text, *, h=None, placeholder="",
-               invalid=False, disabled=False, flags=0) -> tuple:
+               invalid=False, disabled=False, flags=0, callback=None) -> tuple:
     """shadcn Input over a real `imgui.input_text`. Returns (changed, text).
+    `callback` is the stock widget's own, for the `flags` that ask for one.
 
     The stock widget supplies the caret, the selection, the keyboard and the
     clipboard, none of which is worth rewriting; the sandwich replaces only
@@ -527,7 +528,7 @@ def text_input(ui: Ui, key, x, y, w, text, *, h=None, placeholder="",
     imgui.push_item_width(w - 2.0 * tbl["pad_x"])
     if disabled:
         imgui.begin_disabled()
-    changed, out = imgui.input_text(f"##{key}", text, flags=flags)
+    changed, out = imgui.input_text(f"##{key}", text, flags=flags, callback=callback)
     if disabled:
         imgui.end_disabled()
     imgui.pop_item_width()
