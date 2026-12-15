@@ -218,3 +218,78 @@ def test_the_command_line_imports_nothing_of_the_engines():
     assert "zmq" in subprocess.run([sys.executable, "-c", LIGHT + "print(sorted(sys.modules))"],
                                    cwd=str(ROOT), capture_output=True, text=True, check=True,
                                    timeout=60).stdout
+
+
+def test_a_look_at_the_lock_does_not_turn_an_engine_away(base):
+    import fcntl
+    import threading
+
+    path = base / daemon.LOCK
+    path.write_text("")
+    fd = os.open(path, os.O_RDONLY)
+    fcntl.flock(fd, fcntl.LOCK_SH)               # `holder` looking, as an engine starts
+    threading.Timer(0.05, lambda: os.close(fd)).start()
+    held = daemon.hold(base)
+    assert isinstance(held, daemon.Held), held
+    held.release()
+
+
+def test_a_restart_runs_the_command_line_it_was_given(monkeypatch):
+    from hyperspace import app
+
+    monkeypatch.setattr(sys, "argv", ["/venv/bin/hyperspace", "--engine"])
+    assert app._command_line() == [sys.executable, "/venv/bin/hyperspace", "--engine"]
+    monkeypatch.setattr(sys, "argv", ["-c", "--engine", "--no-window"])
+    monkeypatch.setattr(sys, "orig_argv", ["python", "-c", "from hyperspace.cli import run; run()",
+                                           "--engine", "--no-window"])
+    assert app._command_line() == [sys.executable, "-c", "from hyperspace.cli import run; run()",
+                                   "--engine", "--no-window"]
+
+
+class FakeEngine:
+    """What `do_record` reads of a session: the snapshot, the batches it sends,
+    and the events, each `poll` handing the next list (or raising it)."""
+
+    def __init__(self, recording: bool = False, events=()):
+        self.recording, self.events, self.sent = recording, list(events), []
+
+    def snapshot(self):
+        return {"values": {"columns": ["id", "base"], "rows": [[cli.RECORD_ON, self.recording]]}}
+
+    def batch(self, commands, label="", epoch=None):
+        self.sent.extend((c["id"], c.get("on")) for c in commands)
+        return cli.wire().Reply(True, results=[{}])
+
+    def poll(self, wait=0.0):
+        got = self.events.pop(0) if self.events else []
+        if isinstance(got, BaseException):
+            raise got
+        return got
+
+
+def test_a_recording_already_running_is_refused_and_left_alone(capsys):
+    eng = FakeEngine(recording=True)
+    assert cli.do_record(eng, None, None, 1.0) == cli.REFUSED
+    assert eng.sent == [] and "being recorded already" in capsys.readouterr().err
+
+
+def test_a_ctrl_c_before_the_recorder_starts_stops_what_it_asked(capsys):
+    eng = FakeEngine(events=[KeyboardInterrupt()])
+    assert cli.do_record(eng, None, None, 1.0) == cli.REFUSED
+    assert eng.sent == [(cli.RECORD_ON, True), (cli.RECORD_ON, False)]
+
+
+def test_a_start_that_fails_is_said_in_the_recorders_words_and_asked_off(capsys):
+    line = "error: could not start: no folder to record into"
+    eng = FakeEngine(events=[[{"kind": "recorder", "on": False, "made": 0, "line": line}]])
+    assert cli.do_record(eng, None, None, 1.0) == cli.REFUSED
+    assert capsys.readouterr().err.strip() == f"the recorder did not start: {line}"
+    assert eng.sent[-1] == (cli.RECORD_ON, False)
+
+
+def test_a_recording_waits_for_its_file_and_says_where_it_is(capsys):
+    eng = FakeEngine(events=[[{"kind": "recorder", "on": True, "made": 2, "line": "REC"}],
+                             [], [{"kind": "recorder", "on": False, "made": 3, "line": "saved /m/a.mp4 (00:01)"}]])
+    assert cli.do_record(eng, None, None, 0.0) == cli.OK
+    assert capsys.readouterr().out.splitlines()[-1] == "saved /m/a.mp4 (00:01)"
+    assert eng.sent == [(cli.RECORD_ON, True), (cli.RECORD_ON, False)]

@@ -196,16 +196,19 @@ def test_an_output_publishes_over_syphon_by_its_number(rig, monkeypatch):
     assert slots[0].syphon_asked == ""                                   # the off above, untouched
 
 
-def test_the_recorder_says_when_it_starts_and_when_its_file_is_finished(rig):
+def test_the_recorder_says_each_start_it_tries_and_when_its_file_is_finished(rig):
     rig.api.recorder = rec = FakeRecorder()
     _frame(rig, 2)
     seq = rig.api.watched.seq
-    rec.on, rec.status = True, "recording"
+    rec.on, rec.status, rec.starts = True, "recording", 1
     _frame(rig)
     rec.on, rec.status, rec.finished = False, "idle", 1
     _frame(rig, 2)
+    for n in (2, 3):                     # a start that fails, twice in the same words
+        rec.status, rec.starts = "error: could not start: no folder to record into", n
+        _frame(rig)
     said = [e for e in rig.api.watched.log if e["seq"] > seq and e["kind"] == "recorder"]
-    assert [(e["on"], e["made"]) for e in said] == [(True, 0), (False, 1)]
+    assert [(e["on"], e["made"]) for e in said] == [(True, 0), (False, 1), (False, 1), (False, 1)]
 
 
 class FakeRecorder:

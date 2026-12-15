@@ -168,6 +168,21 @@ def test_quit_is_the_owners_alone_and_asks_the_hosts_door(owned):
     assert owned.asked == ["quit"]
 
 
+def test_a_server_from_before_a_hot_reload_has_no_owner_and_still_serves(rig):
+    io = rig.control.io
+    with rig.held():
+        for name in ("owner_token", "owner_path", "quit"):
+            io.__dict__.pop(name)
+    with Engine.connect(rig.dir, name="telephone", read=False) as eng:
+        with pytest.raises(EngineError) as e:
+            eng.ask({"op": "quit"})
+        assert e.value.code == "role"
+        assert eng.set("shape.1.speed", value=0.25).ok
+    with rig.held():
+        rig.control.close()
+    assert not (rig.dir / wire_server.DISCOVERY).exists()
+
+
 def test_an_owner_with_no_door_out_is_refused_in_words(tmp_path):
     r = Rig(tmp_path / "home", entry={"owner": True}).start()
     try:

@@ -554,7 +554,16 @@ def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
     _quiet(impl.shutdown)
     _destroy_windows(windows)        # every window before terminate: the exit crash
     _quiet(glfw.terminate)
-    os.execv(sys.executable, [sys.executable, *sys.argv])
+    os.execv(sys.executable, _command_line())
+
+
+def _command_line() -> list[str]:
+    """This process's command line, to run again: the interpreter and `sys.argv`,
+    or, for a ``python -c`` launch (whose `sys.argv` keeps no code to run), the
+    command line the interpreter was given (`sys.orig_argv`)."""
+    if sys.argv[:1] == ["-c"] and getattr(sys, "orig_argv", None):
+        return [sys.executable, *sys.orig_argv[1:]]
+    return [sys.executable, *sys.argv]
 
 
 def _save_windows(home, render_win, ctrl_win, output, more=(), slots=(), away=None) -> None:

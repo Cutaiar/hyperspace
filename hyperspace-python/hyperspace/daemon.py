@@ -28,6 +28,7 @@ import fcntl
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 ENV = "HYPERSPACE_ENGINE"
@@ -38,6 +39,7 @@ CONTROL = "control"
 OWNER = "owner.json"
 DISCOVERY = "control.json"
 ROLE = "control"
+HOLD_S = 0.25           # how long `hold` tries for the lock: a `holder` looking holds it a moment
 
 TAKEN_WORDS = ("an engine already runs (pid {pid}); `hyperspace engine stop` stops it, "
                "`hyperspace engine status` says where it serves")
@@ -111,16 +113,22 @@ class Held:
 
 def hold(base: Path | None = None) -> Held | str:
     """The engine's lock taken for this process, or the words why not (another
-    engine holds it). A lock file unlinked by an engine quitting between this
-    open and the lock is opened again, so two engines never hold two files."""
+    engine holds it). A `holder` looking takes the lock shared for a moment, so
+    the lock is tried for `HOLD_S`. A lock file unlinked by an engine quitting
+    between this open and the lock is opened again, so two engines never hold
+    two files."""
     base = _made(folder() if base is None else Path(base))
     path = base / LOCK
+    end = time.monotonic() + HOLD_S
     while True:
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             os.close(fd)
+            if time.monotonic() < end:
+                time.sleep(0.01)
+                continue
             return TAKEN_WORDS.format(pid=_pid_in(path) or "unknown")
         try:
             same = os.fstat(fd).st_ino == os.stat(path).st_ino

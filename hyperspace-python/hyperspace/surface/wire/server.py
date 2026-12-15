@@ -377,7 +377,8 @@ class Server:
             self._refuse(ident, ask, Refusal(WRONG_PROTOCOL, PROTOCOL_WORDS.format(ours=PROTOCOL, theirs=proto)))
             return
         token = str(msg.get("token", "")).encode()
-        owner = self.owner_token is not None and secrets.compare_digest(token, self.owner_token.encode())
+        mine = getattr(self, "owner_token", None)          # (a server from before a hot reload has none)
+        owner = mine is not None and secrets.compare_digest(token, mine.encode())
         if not owner and not secrets.compare_digest(token, self.token.encode()):
             self._refuse(ident, ask, Refusal(BAD_TOKEN, TOKEN_WORDS.format(path=self.path)))
             return
@@ -420,11 +421,12 @@ class Server:
         if not getattr(s, "owner", False):
             self._refuse(s.ident, ask, Refusal(ROLE, QUIT_OWNER))
             return
-        if self.quit is None:
+        door = getattr(self, "quit", None)
+        if door is None:
             self._refuse(s.ident, ask, Refusal(REFUSED, QUIT_NONE))
             return
         self.send(s.ident, {"op": "quitting", "ask": ask, "pid": os.getpid()})
-        self.quit()
+        door()
 
     def _replier(self, ident: bytes, ask: Any) -> Callable[[Reply], None]:
         return lambda reply: self.send(ident, {"op": "reply", "ask": ask, "reply": reply.to_json()})
@@ -479,14 +481,15 @@ class Server:
         if mine:
             with contextlib.suppress(OSError):
                 self.path.unlink()
-        if self.owner_path is not None:
+        owner_path = getattr(self, "owner_path", None)
+        if owner_path is not None:
             try:
-                ours = json.loads(self.owner_path.read_text()).get("token") == self.owner_token
+                ours = json.loads(owner_path.read_text()).get("token") == self.owner_token
             except (OSError, ValueError, AttributeError):
                 ours = False
             if ours:
                 with contextlib.suppress(OSError):
-                    self.owner_path.unlink()
+                    owner_path.unlink()
         if mine and self.transport == "ipc":
             for addr in self.addr.values():
                 with contextlib.suppress(OSError):

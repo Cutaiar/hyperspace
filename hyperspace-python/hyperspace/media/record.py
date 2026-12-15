@@ -674,6 +674,7 @@ class Recorder:
         self.src_size: tuple[int, int] | None = None
         self.last = ""              # what the last recording came to
         self.finished = 0           # files finished, saved or failed (`_reap`)
+        self.starts = 0             # starts tried, begun or failed (`_start`)
         self.notes: list | None = None
         self._rate = _Rate(clock)
         self._pass: Nv12Pass | None = None
@@ -770,6 +771,7 @@ class Recorder:
         return True
 
     def _start(self, ctx) -> None:
+        self.starts += 1
         p = self._rec = self.preset
         into = self.folder or self.work
         try:

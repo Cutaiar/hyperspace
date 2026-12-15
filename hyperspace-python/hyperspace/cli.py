@@ -92,9 +92,8 @@ def _err(words: str) -> None:
 
 def launcher() -> list[str]:
     """How the engine is started: this interpreter running the ``hyperspace``
-    console script beside it, so the engine's own restart (`app._restart`,
-    which runs its command line again) finds it; else the entry point by
-    import."""
+    console script beside it; else the entry point by import, which the
+    engine's own restart runs again as it was given (`app._command_line`)."""
     script = Path(sys.executable).parent / "hyperspace"
     if script.is_file():
         return [sys.executable, str(script)]
@@ -329,22 +328,45 @@ def _recorder_event(eng: Any, want, within: float) -> dict[str, Any] | None:
     return None
 
 
+def _recording(snap: dict[str, Any]) -> bool:
+    """Whether the snapshot says ``record.on`` is on: someone is recording."""
+    values = snap.get("values") or {}
+    cols = values.get("columns") or []
+    for row in values.get("rows") or []:
+        got = dict(zip(cols, row, strict=False))
+        if got.get("id") == RECORD_ON:
+            return bool(got.get("base"))
+    return False
+
+
 def do_record(eng: Any, preset: str | None, sound: str | None, length: float | None) -> int:
+    """Output 1 recorded for `length` s (None: until Ctrl-C), then its file
+    waited for. A Ctrl-C at any wait stops the recording this started; a
+    recording already running is someone else's, and refused."""
     w = wire()
     if preset is not None or sound is not None:
         args = {k: v for k, v in (("preset", preset), ("audio", sound)) if v is not None}
         if not _batch(eng, [w.command("record_as", **args)], "record as").ok:
             return REFUSED
-    eng.snapshot()                               # the event feed goes on from here
+    if _recording(eng.snapshot()):               # and the event feed goes on from here
+        _err("output 1 is being recorded already: stop that recording first")
+        return REFUSED
     if not _batch(eng, [w.command("set", RECORD_ON, on=True)], "record").ok:
         return REFUSED
-    began = _recorder_event(eng, lambda e: e.get("on") or str(e.get("line", "")).startswith("error"),
-                            RECORD_START_S)
-    if began is None:
-        _err(f"the recorder did not start in {RECORD_START_S:.0f} s")
+
+    def stop() -> bool:
+        return _batch(eng, [w.command("set", RECORD_ON, on=False)], "record").ok
+
+    try:
+        began = _recorder_event(eng, lambda e: True, RECORD_START_S)
+    except KeyboardInterrupt:
+        stop()
+        _err("stopped before the recorder started")
         return REFUSED
-    if not began.get("on"):
-        _err(f"the recorder did not start: {began.get('line')}")
+    if began is None or not began.get("on"):
+        stop()
+        _err(f"the recorder did not start: {began.get('line')}" if began is not None
+             else f"the recorder did not start in {RECORD_START_S:.0f} s")
         return REFUSED
     made = began.get("made", 0)
     _say(f"recording output 1{f' for {length:g} s' if length is not None else ', until Ctrl-C'}")
@@ -360,12 +382,14 @@ def do_record(eng: Any, preset: str | None, sound: str | None, length: float | N
                 break
     except KeyboardInterrupt:
         pass
-    if stopped is None and not _batch(eng, [w.command("set", RECORD_ON, on=False)], "record").ok:
+    if stopped is None and not stop():
         return REFUSED
-    if stopped is not None and stopped.get("made", 0) > made:
-        saved = stopped
-    else:
-        saved = _recorder_event(eng, lambda e: e.get("made", 0) > made, RECORD_SAVE_S)
+    try:
+        saved = (stopped if stopped is not None and stopped.get("made", 0) > made
+                 else _recorder_event(eng, lambda e: e.get("made", 0) > made, RECORD_SAVE_S))
+    except KeyboardInterrupt:
+        _err("not waiting: the engine finishes the file in its record folder")
+        return REFUSED
     if saved is None:
         _err(f"the recording was not finished in {RECORD_SAVE_S:.0f} s")
         return REFUSED
