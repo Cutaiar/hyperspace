@@ -7,7 +7,7 @@ engine (`daemon`); with none, or with the app's own flags, it is the app
     hyperspace engine stop                    # asked to quit; a signal only if it won't
     hyperspace load kinetic/kinetic-tunnel    # a loadable patch, by its library name
     hyperspace set kaleido.1.zoom 40%         # any param the API takes (40%: a norm)
-    hyperspace record --preset hd --for 30s   # output 1 to a file, waiting until it is saved
+    hyperspace record --format hd --for 30s   # output 1 to a file, waiting until it is saved
     hyperspace publish syphon on              # output 1 as a Syphon server (ndi likewise)
 
 Each verb says ``hello`` with the owner's token (`daemon.owner`), sends one
@@ -428,7 +428,8 @@ def parser() -> argparse.ArgumentParser:
     st.add_argument("--as", dest="form", choices=("norm", "value", "choice", "on", "text"),
                     help="read the value as this, whatever it looks like")
     r = verbs.add_parser("record", help="record output 1 to a file")
-    r.add_argument("--preset", help="the recording's format: reel or hd")
+    r.add_argument("--format", dest="preset", metavar="FORMAT",
+                   help="the recording's format: reel or hd")
     r.add_argument("--sound", help="the recording's sound, as the panel names it")
     r.add_argument("--for", dest="length", type=seconds, metavar="DURATION",
                    help="how long: 30s, 2m, 1h (default: until Ctrl-C)")

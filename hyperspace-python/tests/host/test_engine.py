@@ -116,7 +116,7 @@ def test_an_engine_starts_takes_the_verbs_and_stops_leaving_nothing(rig):
     got = hs("set", "kaleido.1.segments", "spiral")
     assert got.returncode == cli.REFUSED and got.stderr.startswith("refused ("), got.stderr
 
-    got = hs("record", "--preset", "hd", "--for", "1s")
+    got = hs("record", "--format", "hd", "--for", "1s")
     assert got.returncode == cli.OK, got.stdout + got.stderr
     line = got.stdout.strip().splitlines()[-1]
     assert line.startswith("saved "), line

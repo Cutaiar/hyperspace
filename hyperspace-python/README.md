@@ -31,7 +31,7 @@ uv run hyperspace engine start --no-window   # no window shown; output 1 is draw
 uv run hyperspace engine status              # its pid, its endpoint, who is connected
 uv run hyperspace load kinetic/kinetic-tunnel
 uv run hyperspace set kaleido.1.zoom 40%     # 40% a norm, a number its own units, a word a choice
-uv run hyperspace record --preset hd --for 30s
+uv run hyperspace record --format hd --for 30s
 uv run hyperspace publish syphon on          # output 1 as a Syphon server, this run
 uv run hyperspace engine stop
 ```
@@ -39,8 +39,8 @@ uv run hyperspace engine stop
 Each verb prints the engine's answer and exits 0 when it landed, 1 when
 the engine refused it (in its own words), 3 when no engine runs. Without
 `--no-window` the engine is the app with its windows, serving the same.
-On a Mac the engine needs a logged-in session even with no window shown:
-started over SSH with no one logged in, it says so and does not start.
+On a Mac the engine needs someone logged in at the Mac even with no window
+shown: started over SSH with no one logged in, it says so and does not start.
 
 The manual — every config key, page, key binding, the APC40 map, the
 files the app keeps in `~/Hyperspace` — is

@@ -43,9 +43,9 @@ HOLD_S = 0.25           # how long `hold` tries for the lock: a `holder` looking
 
 TAKEN_WORDS = ("an engine already runs (pid {pid}); `hyperspace engine stop` stops it, "
                "`hyperspace engine status` says where it serves")
-NO_DISPLAY_WORDS = ("{what}. On a Mac an engine needs a logged-in session's window server, "
-                    "even with no window shown: log in at the Mac (not only over SSH), "
-                    "then start it again")
+NO_DISPLAY_WORDS = ("{what}. On a Mac an engine needs someone logged in at the Mac, for its "
+                    "window server, even with no window shown: log in there (not only over "
+                    "SSH), then start it again")
 
 
 def folder() -> Path:
