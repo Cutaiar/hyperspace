@@ -4,6 +4,8 @@ server would send it, and what cannot cross fails the call by name."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from support import encoded
 from support.undo import DT, SETTLE, boot, labels
@@ -79,8 +81,12 @@ def test_the_key_rows_cross_as_lists_and_the_client_reads_them_as_chords(rig):
     assert ("O", frozenset({"SUPER"})) in rig.pc.key_chords()
 
 
-def test_descriptions_follow_the_deck_by_its_number_not_a_live_deck(rig):
+def test_descriptions_follow_the_deck_by_its_id_and_go_when_the_panel_moves_deck(rig):
     assert rig.pc.describe("shape.1.bright") is not None
-    assert rig.pc._seen[0] == 1
+    assert rig.pc._seen[0] == rig.api.deck_id(rig.pc.me) == id(rig.deck)
     _frame(rig)
     assert "shape.1.bright" in rig.pc.described
+    rig.pc.me.pointer = SimpleNamespace(deck=SimpleNamespace())     # no meta controller: deck 1 either way
+    assert rig.api.deck_number(rig.pc.me) == 1
+    _frame(rig)
+    assert rig.pc.described == {}

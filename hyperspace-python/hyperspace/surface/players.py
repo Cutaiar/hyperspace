@@ -7,8 +7,8 @@ entry reads, and the moves of the player select screen.
 - `players`: each player's number, duty, the controllers it holds, whether it
   holds a listed one, and the deck its duty is on; each duty's deck; the deck
   each controller's pointer is on; what the players' file said
-  (`Players.error`); what ⌘Z over the board last said (`MetaPlayers.heard`,
-  the same object until the next press); each listed controller as the
+  (`Players.error`); what ⌘Z over the board last said (`MetaPlayers.heard`)
+  and how many presses have said something (``heard_n``: a new press, a new number); each listed controller as the
   board draws it (`device`), by the roles the players hold; and the shared list's state (`DeviceList`: its
   words, its roles and which are on here), None with no list.
 - `loose`: the controllers the Mac sees that no entry reads: a MIDI port, a
@@ -83,6 +83,7 @@ def players(meta: Any, regs: Any) -> dict[str, Any] | None:
         "pointers": {r: _deck_no(meta, p.deck) for r, p in dict(meta.pointers).items()},
         "error": ps.error or "",
         "heard": getattr(moves, "heard", None),
+        "heard_n": getattr(moves, "heard_n", 0),
         "devices": None if regs is None else {
             r: device(d, r) for r in roles if (d := regs.get(r)) is not None},
         "list": None if store is None else {

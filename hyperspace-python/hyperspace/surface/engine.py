@@ -1039,6 +1039,12 @@ class Surface:
         decks = list(getattr(self.meta, "decks", None) or ())
         return next((k for k, d in enumerate(decks, 1) if d is deck), 1)
 
+    def deck_id(self, by: Client) -> int:
+        """Which deck `by` is on, as a number no other deck has while this one
+        lives (its `id`): what a client keeps to see it moved decks, whether
+        or not a meta controller lists them."""
+        return id(self.deck_of(by))
+
     def words(self, deck: Any) -> str:
         """`deck` as the panel says it ("deck 1 · on air")."""
         return self.meta.words(deck) if self.meta is not None else "the deck"

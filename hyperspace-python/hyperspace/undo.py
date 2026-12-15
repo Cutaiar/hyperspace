@@ -1372,6 +1372,7 @@ def _heard(at: Undo) -> None:
     if at is _meta and moves is not None and _over_board():
         moves.heard = (at.status, not at.status.startswith(("undid ", "redid "))
                        or bool(moves.trouble()))
+        moves.heard_n = getattr(moves, "heard_n", 0) + 1
 
 
 def _focus(u: Undo | None) -> None:

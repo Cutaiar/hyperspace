@@ -567,6 +567,7 @@ class MetaPlayers:
     one part of what the meta stack holds, restored through the meta controller."""
 
     heard: tuple[str, bool] | None = None    # what ⌘Z last said over the board, and if it warns
+    heard_n = 0                              # …counted, so the same words twice are said twice
 
     def __init__(self, meta: MetaController):
         self.meta = meta
