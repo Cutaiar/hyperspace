@@ -240,12 +240,14 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # outlive a reload
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
+    # cli is the command line's process, never the running app's; daemon holds the
+    # engine's lock from before the windows to the exit
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
     cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
             "segment", "bodytrack", "media.record",
             "hot_slots",
-            "imgui_gl"}
+            "imgui_gl", "cli", "daemon"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
 

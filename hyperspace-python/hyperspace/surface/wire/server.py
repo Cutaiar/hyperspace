@@ -6,13 +6,14 @@
     transport = "ipc"          # Unix sockets in `dir`; "tcp": 127.0.0.1, ports picked at open
     dir = "~/.hyperspace/control"   # the endpoints and the token, readable by this user alone
     roles = ["performer", "plugin"] # the roles a client may say hello as over the wire
+    owner = false              # true: an owner's token too, in `owner.json` (the per-user engine's)
 
 An engine with no such entry, or with it switched off, opens no socket and
 imports no `zmq`. The entry opens three sockets (DECISIONS, "The transport
 is ZeroMQ"):
 
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
-  `describe`, `subscribe`, `batch`, `ping`, `bye`. A client's DEALER sends
+  `describe`, `subscribe`, `batch`, `ping`, `bye`, and the owner's `quit`. A client's DEALER sends
   one JSON object a message, with an ``op`` and an ``ask`` it picks; the
   answer carries the same ``ask``. ROUTER_MANDATORY with NOBLOCK makes an
   answer to a peer whose queue is full, or that has gone, fail at once: it
@@ -31,7 +32,15 @@ others is refused), and in it `control.json` (mode 0600) names the protocol,
 the endpoints and a token made at each open. A `hello` must carry the
 protocol's name and version as this engine speaks it, that token, and a
 role from `roles`; the panel's role is not admitted over the wire unless the
-entry lists it. A session is keyed by its ROUTER identity: the engine hands
+entry lists it.
+
+**The owner.** With ``owner = true`` the server makes a second token at each
+open and writes it, with the pid and the command endpoint, to `owner.json`
+(mode 0600), which only the engine's own command line reads (`daemon`). A
+hello carrying it is admitted in any role, ``panel`` included, and its
+session is the owner's: the one that may send ``quit``, answered
+``quitting`` before the host's door out (`devices.Context.quit`) is asked
+to close. A session is keyed by its ROUTER identity: the engine hands
 `Surface.land` the session its connection said hello as, never one the
 message names. A session ends on `bye`, or when its peer has gone: every
 `PROBE_S` each session is sent a ``here``, which ROUTER_MANDATORY refuses at
@@ -72,13 +81,15 @@ from pathlib import Path
 from typing import Any
 
 from ... import __version__
+from ...daemon import alive
 from ...devices import Base
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
-from ..refusal import BAD_COMMAND, BAD_TOKEN, NO_CLIENT, ROLE, WRONG_PROTOCOL, Refusal
+from ..refusal import BAD_COMMAND, BAD_TOKEN, NO_CLIENT, REFUSED, ROLE, WRONG_PROTOCOL, Refusal
 
 DIR = "~/.hyperspace/control"
 DISCOVERY = "control.json"
+OWNER = "owner.json"
 TRANSPORTS = ("ipc", "tcp")
 LOOPBACK = "127.0.0.1"
 MAX_MESSAGES = 64          # requests read a frame, every client's together
@@ -92,7 +103,7 @@ EVENT_TOPIC = b"E"
 PROBE_S = 1.0              # how often each session's peer is asked whether it is still there
 HEARTBEAT_MS = (1000, 5000)   # libzmq's heartbeat on the ROUTER: its interval, and silence that drops a peer
 IPC_MAX = 100              # an ipc:// path's longest, in bytes (macOS's sun_path is 104)
-OPS = ("hello", "snapshot", "describe", "subscribe", "batch", "ping", "bye")
+OPS = ("hello", "snapshot", "describe", "subscribe", "batch", "ping", "bye", "quit")
 
 PROTOCOL_WORDS = "this engine speaks {ours}, not {theirs!r}; update the client"
 TOKEN_WORDS = "the token is not this engine's; read it again from {path}"
@@ -100,18 +111,21 @@ ROLE_WORDS = "this engine admits {roles} over the wire, not {role!r}"
 COMMANDS_WORDS = "a batch holds at most {most} commands over the wire, not {n}; send them as more batches"
 REQUEST_WORDS = "a request holds at most {most} bytes over the wire, not {n}; send less in each"
 HELLO_FIRST = "say hello first"
+QUIT_OWNER = "only the engine's owner may stop it: `hyperspace engine stop`"
+QUIT_NONE = "this engine is not stopped over the wire: quit it where it runs"
 
 
 @dataclass
 class Session:
     """One connection that said hello: its ROUTER identity, its surface
-    `client`, its feed topic, and its feed's ids as last read (`feed`),
-    sent whole."""
+    `client`, its feed topic, its feed's ids as last read (`feed`),
+    sent whole, and whether it said hello with the owner's token."""
 
     ident: bytes
     client: Any
     topic: bytes
     feed: dict[str, Any] = field(default_factory=dict)
+    owner: bool = False
 
 
 _clock = time.perf_counter
@@ -135,18 +149,6 @@ def _private(folder: Path) -> None:
     if st.st_mode & 0o077:
         raise ValueError(f"{folder} can be read by other users; give the control files a "
                          "folder of their own")
-
-
-def _alive(pid: Any) -> bool:
-    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
 
 
 def _write_private(path: Path, text: str) -> None:
@@ -196,12 +198,16 @@ class Server:
     """The sockets, the sessions and the token (see the module). Made by
     `ControlDevice.open`; `serve` once a frame; `close` once."""
 
-    def __init__(self, folder: Path, transport: str = "ipc", roles: tuple[str, ...] = (PERFORMER, PLUGIN)):
+    def __init__(self, folder: Path, transport: str = "ipc", roles: tuple[str, ...] = (PERFORMER, PLUGIN),
+                 owner: bool = False, quit: Callable[[], None] | None = None):
         import zmq
 
         self.zmq = zmq
         self.folder, self.transport, self.roles = folder, transport, tuple(roles)
         self.path = folder / DISCOVERY
+        self.owner_path = folder / OWNER if owner else None
+        self.owner_token: str | None = None
+        self.quit = quit
         _private(folder)
         try:
             other = json.loads(self.path.read_text()).get("pid")
@@ -209,7 +215,7 @@ class Server:
             other = None
         if other == os.getpid():
             raise ValueError(f"this engine already serves control from {folder}")
-        if _alive(other):
+        if alive(other):
             raise ValueError(f"another engine (pid {other}) serves control from {folder}; if none "
                              f"runs, remove {self.path}")
         self.ctx = zmq.Context(io_threads=1)
@@ -230,6 +236,11 @@ class Server:
                     addr = f"tcp://{LOOPBACK}:{sock.bind_to_random_port(f'tcp://{LOOPBACK}')}"
                 self.addr[name] = addr
             self.token = secrets.token_hex(16)
+            if self.owner_path is not None:
+                self.owner_token = secrets.token_hex(16)
+                _write_private(self.owner_path, json.dumps({
+                    "proto": PROTOCOL, "pid": os.getpid(), "token": self.owner_token,
+                    "cmd": self.addr["cmd"]}, indent=1) + "\n")
             _write_private(self.path, json.dumps({
                 "proto": PROTOCOL, "pid": os.getpid(), "token": self.token,
                 "roles": list(self.roles), **self.addr}, indent=1) + "\n")
@@ -354,6 +365,8 @@ class Server:
         elif op == "bye":
             self._end(s, surface)
             self.send(ident, {"op": "bye", "ask": ask})
+        elif op == "quit":
+            self._quit(s, ask)
         else:
             self._refuse(ident, ask, Refusal(BAD_COMMAND, f"no op {op!r}: the ops are {', '.join(OPS)}"))
 
@@ -363,11 +376,13 @@ class Server:
         if proto != PROTOCOL:
             self._refuse(ident, ask, Refusal(WRONG_PROTOCOL, PROTOCOL_WORDS.format(ours=PROTOCOL, theirs=proto)))
             return
-        if not secrets.compare_digest(str(msg.get("token", "")).encode(), self.token.encode()):
+        token = str(msg.get("token", "")).encode()
+        owner = self.owner_token is not None and secrets.compare_digest(token, self.owner_token.encode())
+        if not owner and not secrets.compare_digest(token, self.token.encode()):
             self._refuse(ident, ask, Refusal(BAD_TOKEN, TOKEN_WORDS.format(path=self.path)))
             return
         role = msg.get("role", PERFORMER)
-        if role not in self.roles:
+        if role not in (ROLES if owner else self.roles):
             self._refuse(ident, ask, Refusal(ROLE, ROLE_WORDS.format(roles=", ".join(self.roles), role=role)))
             return
         old = self.sessions.get(ident)
@@ -380,12 +395,13 @@ class Server:
             self._refuse(ident, ask, got)
             return
         topic = secrets.token_hex(6).encode()
-        self.sessions[ident] = Session(ident, got, topic)
+        self.sessions[ident] = Session(ident, got, topic, owner=owner)
         verbs = VERBS_OF.get(got.role)
         self.send(ident, {"op": "welcome", "ask": ask, "proto": PROTOCOL, "build": __version__,
                           "client": got.id, "role": got.role, "topic": topic.decode(),
                           "events": self.addr["events"], "feed": self.addr["feed"],
-                          "ops": list(OPS), "verbs": sorted(VERBS if verbs is None else verbs),
+                          "ops": [o for o in OPS if owner or o != "quit"],
+                          "verbs": sorted(VERBS if verbs is None else verbs),
                           "max_bytes": MAX_BYTES if got.role == PANEL else MAX_REQUEST,
                           "max_commands": None if got.role == PANEL else MAX_COMMANDS})
 
@@ -399,6 +415,16 @@ class Server:
         why = clients.send(s.client, got, self._replier(s.ident, ask))
         if why is not None:
             self.send(s.ident, {"op": "reply", "ask": ask, "reply": Reply(False, why).to_json()})
+
+    def _quit(self, s: Session, ask: Any) -> None:
+        if not getattr(s, "owner", False):
+            self._refuse(s.ident, ask, Refusal(ROLE, QUIT_OWNER))
+            return
+        if self.quit is None:
+            self._refuse(s.ident, ask, Refusal(REFUSED, QUIT_NONE))
+            return
+        self.send(s.ident, {"op": "quitting", "ask": ask, "pid": os.getpid()})
+        self.quit()
 
     def _replier(self, ident: bytes, ask: Any) -> Callable[[Reply], None]:
         return lambda reply: self.send(ident, {"op": "reply", "ask": ask, "reply": reply.to_json()})
@@ -453,6 +479,14 @@ class Server:
         if mine:
             with contextlib.suppress(OSError):
                 self.path.unlink()
+        if self.owner_path is not None:
+            try:
+                ours = json.loads(self.owner_path.read_text()).get("token") == self.owner_token
+            except (OSError, ValueError, AttributeError):
+                ours = False
+            if ours:
+                with contextlib.suppress(OSError):
+                    self.owner_path.unlink()
         if mine and self.transport == "ipc":
             for addr in self.addr.values():
                 with contextlib.suppress(OSError):
@@ -477,7 +511,12 @@ class ControlDevice(Base):
         roles = self.entry.get("roles", [PERFORMER, PLUGIN])
         if not isinstance(roles, list) or not roles or any(r not in ROLES for r in roles):
             raise ValueError(f"roles = {roles!r}: a list of {', '.join(ROLES)}")
-        self.io = Server(_folder(self.entry.get("dir", DIR)), transport, tuple(roles))
+        owner = self.entry.get("owner", False)
+        if not isinstance(owner, bool):
+            raise TypeError(f"owner = {owner!r}: true or false")
+        # the owner's ``quit`` asks the host's door out (`devices.Context.quit`)
+        self.io = Server(_folder(self.entry.get("dir", DIR)), transport, tuple(roles), owner=owner,
+                         quit=getattr(self.ctx, "quit", None) if owner else None)
 
     def poll(self, dt: float, now: float) -> None:
         io, clients = self.io, self._clients()

@@ -28,7 +28,9 @@ feed, and the fast feeds it subscribed to.
   went or selected another node, a question opened or was answered, a desk
   note or a pad button was pressed (``pressed``: its source as a row names it
   and the layer up on its desk, whatever rows took it, so a client's own
-  bindings hear it). `Watch.observe` compares a few numbers once
+  bindings hear it), the recorder started, stopped, failed or finished a
+  file (``recorder``: whether it runs, the files it has finished and its
+  line, the surface's `recorder`). `Watch.observe` compares a few numbers once
   a frame, in the scene-setter slot: an idle engine costs that and nothing
   more. The feed is a log of the last `EVENTS` events by sequence number; a
   ``serial`` event takes the place of one at the log's end, so a steady
@@ -280,6 +282,14 @@ class Watch:
                 self.say({"kind": "patch", "deck": words, "name": name})
             if len(was) > 3 and now[3] != was[3]:
                 self.say({"kind": "params", "deck": words})
+        rec = getattr(surface, "recorder", None)
+        if rec is not None:
+            mark = (bool(getattr(rec, "on", False)), getattr(rec, "finished", 0),
+                    str(getattr(rec, "status", "")).startswith("error"))
+            was = self.__dict__.get("recorder")
+            self.__dict__["recorder"] = mark
+            if was is not None and mark != was:
+                self.say({"kind": "recorder", "on": mark[0], "made": mark[1], "line": rec.line()})
         tables = {id(t): t for deck in decks_of(surface)
                   if (t := getattr(getattr(deck, "table", None), "meta_table", None)) is not None}
         for t in tables.values():

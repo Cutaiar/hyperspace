@@ -256,6 +256,9 @@ class Context:
     # who holds which controller (players.Players), which names a pad's
     # rows; None: every pad is its kind's primary or its role
     players: object | None = None
+    # the host's door out, which a control client's ``quit`` asks
+    # (`surface.wire.server`); None: no client can stop the engine
+    quit: Any = None
 
 
 class Base:
@@ -2157,6 +2160,10 @@ class DeviceRegistry:
     # listed device in the scene-setter slot, so their writes land last; None: no
     # client can reach the engine. Class-level, so a registry from before a hot reload has it
     clients: Any = None
+    # what every list the registry takes passes through first (`daemon.pin`: the per-user
+    # engine's control entry, whatever the list says), a list it made coming back as it
+    # is; None: the list as it is
+    pin: Any = None
 
     def said(self, role: str, before: str | None, after: str) -> None:
         """The status-change hook: a no-op until the app sets
@@ -2829,7 +2836,7 @@ class DeviceRegistry:
         """A new device list: what left is closed, what arrived is opened,
         an entry that changed is closed and opened again, the rest stay;
         the order becomes the list's. True when anything changed."""
-        new = [dict(e) for e in entries]
+        new = [dict(e) for e in (entries if self.pin is None else self.pin(entries))]
         old = {e["role"]: e for e in self.entries}
         have = {d.role: d for d in self.devices}
         fresh = {d.role: d for d in make_all(new, self.ctx)}

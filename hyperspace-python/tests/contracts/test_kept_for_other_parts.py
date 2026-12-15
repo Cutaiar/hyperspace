@@ -173,8 +173,8 @@ def test_every_module_imports_alone():
 
 # ---- quit signals
 
-# what `[project.scripts]` runs: `hyperspace = "hyperspace.app:run"`
-LAUNCH = [sys.executable, "-c", "from hyperspace.app import run; run()"]
+# what `[project.scripts]` runs with no verb: `hyperspace = "hyperspace.cli:run"`
+LAUNCH = [sys.executable, "-c", "from hyperspace.cli import run; run()"]
 # no [[devices]] entry at all, and no dream: no hardware of the machine running
 # the tests is opened (the same config tools/app_driver.py launches with)
 CONFIG = """[[devices]]

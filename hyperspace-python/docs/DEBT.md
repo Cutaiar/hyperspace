@@ -69,10 +69,38 @@ fix deletes the entry and its pointers.
 - **The proper fix:** let a held step and a client's own step coexist: the batch's step pushed beside the held one without closing it (a stack holding more than one open step), or the batch's writes recorded as a step of their own once the hold lets go.
 - **Cost while it stays:** the per-command rule (DECISIONS, "Interpolation is the engine's alone, and undo is per command") has this exception: a command sent during someone else's held gesture is not its sender's own step.
 
+### engine-needs-window-server
+
+- **Where:** `hyperspace/app.py:main` (`--no-window`: `_root_window`, `_windows(shown=False)`), `hyperspace/daemon.py:no_display`
+- **What it does now:** the engine with no window shown still makes GLFW windows, hidden: the root window that holds the render context and the control window. On macOS any GLFW window needs a logged-in session's window server, so an engine started over SSH with no one logged in does not start; it says so in words.
+- **The proper fix:** a render context with no window at all (CGL on macOS, EGL on Linux) when no window is shown, and the control window not made.
+- **Cost while it stays:** the Mac must be logged in for the engine to run, even headless.
+
+### engine-draws-hidden-panel
+
+- **Where:** `hyperspace/app.py:main` (`--no-window`)
+- **What it does now:** the engine with no window shown builds the panel and draws it every frame into the hidden control window, as the app with windows does.
+- **The proper fix:** an engine with no panel of its own; a panel attaches to it as a client when one is wanted (`hyperspace panel`).
+- **Cost while it stays:** the panel's frame (imgui's build and draw, its reads of the surface) is spent every frame for a window no one sees.
+
+### syphon-ask-not-kept
+
+- **Where:** `hyperspace/media/publish.py:ask_syphon`
+- **What it does now:** `send_syphon` (`hyperspace publish syphon on`) turns an output's Syphon server on or off for this run alone; a restart publishes what config.toml's `syphon` says.
+- **The proper fix:** this Mac's choice kept beside its NDI choice in `publish.here.json`, standing over config.toml's at the next launch. That is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
+- **Cost while it stays:** a Syphon server turned on from the command line is gone after a restart.
+
+### cli-publish-unconfirmed
+
+- **Where:** `hyperspace/cli.py:do_publish`
+- **What it does now:** `hyperspace publish` reports that the ask landed and the name the output will publish under. The publisher is made at the next frame; if it fails there (Syphon's server, an NDI sender), the failure is said only on the engine's log, its SYSTEM page and the publisher's line, not to the command line.
+- **The proper fix:** an event when an output's publishers change or fail, which the command line waits for as `record` waits for `recorder`.
+- **Cost while it stays:** a publish that fails at the frame reads as done from the command line.
+
 ### control-token-names-no-role
 
 - **Where:** `hyperspace/surface/wire/server.py:Server._hello`
-- **What it does now:** the control server makes one token at each open and writes it to `control.json`; any client holding it may say hello in any role the `control` entry's `roles` admit (`performer` and `plugin` by default; `panel` only when listed). The token proves the client is this user's, not which role it was granted.
+- **What it does now:** the control server makes one token at each open and writes it to `control.json`; any client holding it may say hello in any role the `control` entry's `roles` admit (`performer` and `plugin` by default; `panel` only when listed). The token proves the client is this user's, not which role it was granted. The per-user engine's entry (`owner = true`) adds an owner's token, written only to `owner.json` (mode 0600), which admits any role and alone may send `quit`: the command line says hello with it as `panel`.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
 - **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
 

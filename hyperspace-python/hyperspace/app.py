@@ -83,6 +83,7 @@ from imgui_bundle import imgui
 
 from . import (
     config,
+    daemon,
     devices,
     fractal,
     gamepad,
@@ -718,7 +719,7 @@ def _open_also(slots: list[Slot], scr: list, seen: dict, root, notes: list[str])
 
 
 def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None = None,
-             root=None, want: Wanted | None = None):
+             root=None, want: Wanted | None = None, shown: bool = True):
     """The GLFW windows on one shared GL context, `root`'s (`_root_window`):
     the render outputs and the controls. Returns (slots, control window): one
     `outputs.Slot` per output the config lists (one with no list),
@@ -744,7 +745,9 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
     each opens and whether it does. Output 1 too: with no display it has no window. The
     config then says only each output's name, mutes, dim and what it publishes. With no
     screens at all, none has a window, until one comes. With no `want` (`--laptop`), the
-    config alone decides."""
+    config alone decides.
+
+    `shown` False: the control window is made hidden, as the root is (`--no-window`)."""
     scr = placement.screens(glfw)
     oc = (cfg or {}).get("output", {})
     oc = oc if isinstance(oc, dict) else {}
@@ -837,7 +840,9 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
     # the control window is an ordinary opaque window; the shared context
     # lets both sides see the same buffers, textures and programs
     glfw.window_hint(glfw.TRANSPARENT_FRAMEBUFFER, False)
+    glfw.window_hint(glfw.VISIBLE, shown)
     ctrl_win = glfw.create_window(*ctrl_size, f"{TITLE} — controls", None, root)
+    glfw.window_hint(glfw.VISIBLE, True)
     if not ctrl_win:
         glfw.terminate()
         raise SystemExit("could not create the control window")
@@ -1184,9 +1189,10 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     # overlay mode's cut-through is the floating window's, output 1's
     renderer.cut_through = bool(getattr(first.switches, "cut_through", True))
     glfw.make_context_current(root.win)
-    # the panel's NDI on/off asks (MEDIA ▸ Live), made so with the render context current
+    # the NDI and Syphon on/off asks (MEDIA ▸ Live, a client's), made so with the render
+    # context current
     for sl in slots:
-        if sl.ndi_asked is not None:
+        if publish.asked(sl):
             publish.take_ask(sl, ctx, Offscreen)
     if recorder is not None:
         recorder.take(ctx)
@@ -1358,7 +1364,8 @@ def _hand_settings(reg: Registry, cfg: dict):
 
 
 def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
-                  clock=time.monotonic, store: DeviceList | None = None) -> devices.DeviceRegistry:
+                  clock=time.monotonic, store: DeviceList | None = None,
+                  pin=None) -> devices.DeviceRegistry:
     """The device registry (devices.py) over the config's
     `[[devices]]` list — the default list when there is none — every device opened
     behind its own entry. One that would not open (no `leap` package, a
@@ -1368,10 +1375,13 @@ def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
     the Ports schedule. With a `store` (`devicelist.DeviceList`, `main`'s) the
     registry watches that for the other Mac's changes, and the tray can adopt;
     with none, `<home>/config.toml` for edits to the list. The first look for
-    MIDI ports is made here, before any frame, as it takes up to a second."""
+    MIDI ports is made here, before any frame, as it takes up to a second. `pin`
+    (`DeviceRegistry.pin`) passes over this list and every later one."""
     path = (home / config.FILE) if home is not None and store is None else None
-    reg = devices.DeviceRegistry(config.devices(cfg), ctx, path=path, clock=clock,
-                                 notes=cfg.setdefault("notes", []), store=store)
+    entries = config.devices(cfg)
+    reg = devices.DeviceRegistry(entries if pin is None else pin(entries), ctx, path=path,
+                                 clock=clock, notes=cfg.setdefault("notes", []), store=store)
+    reg.pin = pin
     reg.open_all()
     if not cfg.get("no_midi_look"):
         port_names()
@@ -2401,24 +2411,42 @@ def _hot_error_toast(msg: str) -> None:
 def _args(argv: list[str] | None = None) -> argparse.Namespace:
     """The command line. ``--laptop`` (or ``--single``): no projector on
     this machine — config.laptop reads the show machine's config for one screen."""
-    p = argparse.ArgumentParser(prog="hyperspace", description="Real-time 4D polytope visualizer.")
+    p = argparse.ArgumentParser(prog="hyperspace", description="Real-time 4D polytope visualizer.",
+                                epilog="hyperspace engine | load | set | record | publish: this "
+                                       "user's engine from the command line (`hyperspace engine -h`)")
     p.add_argument("--laptop", "--single", action="store_true",
                    help="one screen, no projector: the render output is a plain window "
                         "(no fullscreen, no overlay, no later outputs) and the controls "
                         "come to the front; this Mac's remembered window spots are "
                         "neither used nor overwritten")
-    return p.parse_args(argv)
+    p.add_argument("--engine", action="store_true",
+                   help="run as this user's engine (`hyperspace engine start` launches it): one "
+                        "at a time, its control server on in the engine's folder whatever the "
+                        "device list says, and stopped by `hyperspace engine stop`")
+    p.add_argument("--no-window", action="store_true",
+                   help="with --engine: no window is shown, neither the controls nor an output; "
+                        "output 1 is drawn all the same, for a recording or a publisher")
+    args = p.parse_args(argv)
+    if args.no_window and not args.engine:
+        p.error("--no-window runs the engine: give --engine too")
+    return args
 
 
 def main(argv: list[str] | None = None) -> None:
     args = _args(argv)                    # before GLFW: --help prints and exits here
+    # the engine's lock, before anything opens: a second engine says so and goes
+    held = daemon.hold() if args.engine else None
+    if isinstance(held, str):
+        raise SystemExit(held)
+    windowless = args.no_window       # DEBT: engine-draws-hidden-panel
     # before GLFW too: a Ctrl-C during the seconds of startup below is a quit,
     # not a traceback out of half-built windows. SIGTERM is the kernel's, and
     # stays the kernel's: see `_install_quit_signals`
     quitting = _install_quit_signals()
-    fronting = Front().install()
+    fronting = Front() if windowless else Front().install()
     if not glfw.init():
-        raise SystemExit("GLFW failed to initialise")
+        raise SystemExit(daemon.no_display("GLFW failed to initialise") if args.engine
+                         else "GLFW failed to initialise")
     cfg = config.load()                   # before the windows: [output] overlay is a creation hint
     if args.laptop:
         config.laptop(cfg)
@@ -2428,11 +2456,15 @@ def main(argv: list[str] | None = None) -> None:
     device_list = DeviceList.open(cfg, home)
     # which display shows what, likewise. --laptop leaves the rows alone: not read,
     # not written, not seeded (config.laptop's one plain window, as ever)
-    display_list = (None if args.laptop else
+    # --no-window shows nothing, so no row is read either: no output has a display
+    display_list = (None if args.laptop or windowless else
                     DisplayList.open(cfg, home, placement.screens(glfw), (RENDER_SIZE, CONTROL_SIZE)))
-    want = None if display_list is None else wanted(display_list.current, placement.screens(glfw))
+    want = (Wanted() if windowless else
+            None if display_list is None else wanted(display_list.current, placement.screens(glfw)))
     # each display's surface (its masks and pin), kept beside the rows; --laptop reads none
-    surface_list = None if args.laptop else SurfaceList.open(cfg, home)
+    surface_list = None if args.laptop or windowless else SurfaceList.open(cfg, home)
+    # the engine's own control entry over the list's (`daemon.pin`)
+    pin = daemon.pin if args.engine else None
     # the players, on this Mac: beside bindings.json, before the devices
     # read who holds what
     players = Players.load(home, cfg.setdefault("notes", []))
@@ -2440,11 +2472,18 @@ def main(argv: list[str] | None = None) -> None:
     for old_role, new_role in device_list.take_renames():
         players.rename(old_role, new_role)
     # the window that holds the render context, hidden, which no unplug can take
-    root_win = _root_window()
+    try:
+        root_win = _root_window()
+    except SystemExit as e:
+        raise SystemExit(daemon.no_display(str(e)) if args.engine else e.code) from None
     # the render outputs (one per [[output.screens]] entry, one
     # with no list) and the controls; output 1's window is the render window.
-    # On a laptop the show machine's windows.json is not read: its spots are the show machine's
-    slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg, None if args.laptop else home, root_win, want)
+    # On a laptop the show machine's windows.json is not read: its spots are the show machine's;
+    # with no window shown, no spot is read
+    # DEBT: engine-needs-window-server
+    slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg,
+                               None if args.laptop or windowless else home, root_win, want,
+                               shown=not windowless)
     render_win = slots[0].win                 # None when no display shows output 1
     if args.laptop:
         glfw.focus_window(ctrl_win)       # the controls in front of the render window
@@ -2616,11 +2655,13 @@ def main(argv: list[str] | None = None) -> None:
         # holds an adapter — the panel (Learn's hints, the desk page, the HANDS
         # page, the Learn pad menu) and the ghost renderer (the tracker's
         # skeletons) — is pointed at it now and again whenever the list changes
+        # a control client's `quit` closes the controls, the door every quit leaves by
         device_reg = _open_devices(cfg, devices.Context(reg=reg, table=router.table, learn=learn,
                                                  audio=audio, hand_settings=hand_settings,
                                                  notes=cfg.setdefault("notes", []), home=home,
-                                                 players=players),
-                            home, store=device_list)
+                                                 players=players,
+                                                 quit=lambda: glfw.set_window_should_close(ctrl_win, True)),
+                            home, store=device_list, pin=pin)
 
         def point_at_devices() -> None:
             panel.midi = device_reg.adapter("midi")         # the first desk listed: the APC40's page
@@ -2916,7 +2957,7 @@ def main(argv: list[str] | None = None) -> None:
                 ctrl_win, slots[0].win, root_win]
 
     def save_windows() -> None:           # both exits: quit below, ⌘R in _restart
-        if args.laptop:                   # the show machine's spots are kept for it
+        if args.laptop or windowless:     # the show machine's spots are kept for it
             return
         _save_windows(home, slots[0].win, ctrl_win, output, [sl.output for sl in slots[1:]], slots,
                       plug.away_spots() if plug is not None else None)
@@ -2960,6 +3001,14 @@ def main(argv: list[str] | None = None) -> None:
     # and the handler again: anything opened above (PortAudio, a driver) may
     # have installed its own SIGINT handler over ours
     _install_quit_signals(quitting)
+
+    # the engine serves control or does not run: a server that would not open is said, and it goes
+    unserved = args.engine and getattr(device_reg.first("control"), "io", None) is None
+    if unserved:
+        d = device_reg.first("control")
+        print(f"engine: the control server did not open: {d.status if d is not None else 'not listed'}",
+              file=sys.stderr, flush=True)
+        quitting.at = time.perf_counter()
 
     last = time.perf_counter()
     fps, frame_s = 0.0, 0.0     # the panel's rate: frames a second over the mean frame, unclamped
@@ -3044,6 +3093,10 @@ def main(argv: list[str] | None = None) -> None:
     # the quit is done: the hard exit is disarmed and SIGINT is whoever's it was
     _restore_quit_signals(quitting)
     fronting.restore()
+    if held is not None:
+        held.release()          # the last thing: a new engine may start from here
+    if unserved:
+        raise SystemExit(1)
 
 
 PROCESS_NAME = "Hyperspace"

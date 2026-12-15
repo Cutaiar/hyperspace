@@ -180,6 +180,34 @@ def test_an_output_sends_over_ndi_by_its_number(rig):
     _refused(rig, Command("send_ndi", "7", {"on": True}), NOTHING)
 
 
+def test_an_output_publishes_over_syphon_by_its_number(rig, monkeypatch):
+    rig.api.outputs = slots = [Slot(1), Slot(2, window=False, syphon="td")]
+    monkeypatch.setattr(publish, "syphon_missing", lambda: "")
+    got = _send(rig, Command("send_syphon", "1", {"on": True}))
+    assert got.ok and got.results[0]["name"] == publish.default_syphon_name(1)
+    assert slots[0].syphon_asked == publish.default_syphon_name(1) and slots[1].syphon_asked is None
+    assert _send(rig, Command("send_syphon", "1", {"on": False})).results[0]["name"] == ""
+    _refused(rig, Command("send_syphon", "2", {"on": True}), REFUSED)     # no window: the config's
+    _refused(rig, Command("send_syphon", "7", {"on": True}), NOTHING)
+    _refused(rig, Command("send_syphon", "1", {"on": "yes"}), BAD_VALUE)
+    _refused(rig, Command("send_syphon", "1", {"on": True}), ROLE, c=rig.performer)
+    monkeypatch.setattr(publish, "syphon_missing", lambda: publish.NO_SYPHON)
+    assert _refused(rig, Command("send_syphon", "1", {"on": True}), REFUSED) == publish.NO_SYPHON
+    assert slots[0].syphon_asked == ""                                   # the off above, untouched
+
+
+def test_the_recorder_says_when_it_starts_and_when_its_file_is_finished(rig):
+    rig.api.recorder = rec = FakeRecorder()
+    _frame(rig, 2)
+    seq = rig.api.watched.seq
+    rec.on, rec.status = True, "recording"
+    _frame(rig)
+    rec.on, rec.status, rec.finished = False, "idle", 1
+    _frame(rig, 2)
+    said = [e for e in rig.api.watched.log if e["seq"] > seq and e["kind"] == "recorder"]
+    assert [(e["on"], e["made"]) for e in said] == [(True, 0), (False, 1)]
+
+
 class FakeRecorder:
     def __init__(self):
         self.preset, self.audio = record.PRESETS[0], record.NO_SOUND

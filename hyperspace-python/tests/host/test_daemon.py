@@ -1,0 +1,220 @@
+"""The per-user engine's lock, its files and its control entry, and the command
+line's reading of what it is given, with no engine running."""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from hyperspace import cli, daemon, devices
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture
+def base():
+    # ipc paths are short: a folder straight under the temp dir
+    d = Path(tempfile.mkdtemp(prefix="hs-"))
+    yield d
+    for p in sorted(d.rglob("*"), reverse=True):
+        p.unlink() if not p.is_dir() else p.rmdir()
+    d.rmdir()
+
+
+# ---- the lock ----
+
+
+def test_one_engine_holds_the_lock_and_a_second_is_refused_in_words(base):
+    held = daemon.hold(base)
+    assert isinstance(held, daemon.Held)
+    assert daemon.holder(base) == os.getpid()
+    again = daemon.hold(base)
+    assert again == daemon.TAKEN_WORDS.format(pid=os.getpid())
+    held.release()
+    assert daemon.holder(base) is None and not (base / daemon.LOCK).exists()
+    held.release()                                   # once is all it does
+    second = daemon.hold(base)
+    assert isinstance(second, daemon.Held)
+    second.release()
+
+
+HOLD = """
+import sys, time
+from hyperspace import daemon
+held = daemon.hold(sys.argv[1])
+print("held" if isinstance(held, daemon.Held) else held, flush=True)
+time.sleep(60)
+"""
+
+
+def test_a_crashed_engines_lock_file_holds_nothing(base):
+    p = subprocess.Popen([sys.executable, "-c", HOLD, str(base)], cwd=str(ROOT),
+                         stdout=subprocess.PIPE, text=True)
+    try:
+        assert p.stdout.readline().strip() == "held"
+        assert daemon.holder(base) == p.pid
+        assert daemon.hold(base) == daemon.TAKEN_WORDS.format(pid=p.pid)
+    finally:
+        p.send_signal(signal.SIGKILL)
+        p.wait()
+    assert (base / daemon.LOCK).exists()             # left behind…
+    assert daemon.holder(base) is None               # …and held by no one
+    held = daemon.hold(base)
+    assert isinstance(held, daemon.Held) and daemon.holder(base) == os.getpid()
+    held.release()
+
+
+def test_what_a_dead_engine_left_is_removed_and_another_engines_is_not(base):
+    ctl = daemon.control_dir(base)
+    ctl.mkdir(mode=0o700)
+    sock = ctl / "cmd.sock"
+    sock.write_text("")
+    (ctl / daemon.DISCOVERY).write_text(json.dumps({"pid": 4242, "cmd": f"ipc://{sock}"}))
+    (ctl / daemon.OWNER).write_text(json.dumps({"pid": 4242, "cmd": f"ipc://{sock}"}))
+    (base / daemon.LOCK).write_text("4242\n")
+    assert daemon.leftovers(9999, base) == []                          # not its files
+    gone = daemon.leftovers(4242, base)
+    assert {p.name for p in gone} == {"cmd.sock", daemon.DISCOVERY, daemon.OWNER, daemon.LOCK}
+    assert list(ctl.iterdir()) == [] and not (base / daemon.LOCK).exists()
+
+
+def test_the_engines_folder_is_the_environments_else_the_users(monkeypatch, tmp_path):
+    monkeypatch.setenv(daemon.ENV, str(tmp_path))
+    assert daemon.folder() == tmp_path and daemon.control_dir() == tmp_path / "control"
+    monkeypatch.delenv(daemon.ENV)
+    assert daemon.folder() == Path("~/.hyperspace").expanduser()
+
+
+def test_owner_reads_none_when_there_is_none_or_it_will_not_read(base):
+    assert daemon.owner(base) is None
+    daemon.control_dir(base).mkdir()
+    (daemon.control_dir(base) / daemon.OWNER).write_text("{half")
+    assert daemon.owner(base) is None
+
+
+# ---- the control entry ----
+
+
+MIDI = {"role": "desk", "kind": "midi", "enabled": True}
+PAD = {"role": "pad", "kind": "gamepad", "enabled": True}
+
+
+def test_the_engines_control_entry_is_added_on_and_owned(base):
+    got = daemon.pin([MIDI, PAD], base)
+    assert got[:2] == [MIDI, PAD]
+    assert got[2] == {"role": "control", "kind": "control", "enabled": True,
+                      "dir": str(base / "control"), "owner": True}
+
+
+def test_the_users_control_entry_is_replaced_in_place_keeping_its_transport_and_roles(base):
+    mine = {"role": "api", "kind": "control", "enabled": False, "dir": "/elsewhere",
+            "transport": "tcp", "roles": ["performer"]}
+    other = {"role": "api2", "kind": "control", "enabled": True}
+    got = daemon.pin([MIDI, mine, PAD, other], base)
+    assert [e["role"] for e in got] == ["desk", "api", "pad"]
+    assert got[1] == {"role": "api", "kind": "control", "enabled": True, "dir": str(base / "control"),
+                      "owner": True, "transport": "tcp", "roles": ["performer"]}
+
+
+def test_a_device_using_the_control_role_gives_it_up(base):
+    taken = {"role": "control", "kind": "midi", "enabled": True}
+    got = daemon.pin([taken, PAD], base)
+    assert [(e["role"], e["kind"]) for e in got] == [("pad", "gamepad"), ("control", "control")]
+    assert daemon.pin(got, base) == got                       # a list it made comes back as it is
+
+
+def test_every_list_the_registry_takes_passes_through_its_pin():
+    off = {"role": "spare", "kind": "midi", "enabled": False}
+    reg = devices.DeviceRegistry([], devices.Context())
+    reg.pin = lambda es: [*(e for e in es if e != off), off]
+    reg.apply([])
+    assert reg.entries == [off]
+    reg.apply(reg.entries)                       # a relist of what it holds keeps it once
+    assert reg.entries == [off]
+    reg.close()
+
+
+# ---- the command line ----
+
+
+@pytest.mark.parametrize("raw, form, args", [
+    ("40%", None, {"norm": 0.4}),
+    ("0.4", "norm", {"norm": 0.4}),
+    ("on", None, {"on": True}),
+    ("off", None, {"on": False}),
+    ("0.25", None, {"value": 0.25}),
+    ("-3", None, {"value": -3.0}),
+    ("spiral", None, {"choice": "spiral"}),
+    ("12", "choice", {"choice": "12"}),
+    ("on", "choice", {"choice": "on"}),
+    ("hello there", "text", {"text": "hello there"}),
+])
+def test_a_set_reads_its_value_as_it_looks_or_as_told(raw, form, args):
+    assert cli.value_args(raw, form) == args
+
+
+@pytest.mark.parametrize("raw, form", [("loud", "value"), ("maybe", "on")])
+def test_a_value_that_is_not_its_form_is_refused_in_words(raw, form):
+    with pytest.raises(ValueError, match=repr(raw)):
+        cli.value_args(raw, form)
+
+
+@pytest.mark.parametrize("raw, s", [("30s", 30.0), ("2m", 120.0), ("1h", 3600.0), ("500ms", 0.5),
+                                    ("90", 90.0), ("1.5m", 90.0)])
+def test_a_duration_reads_in_its_unit(raw, s):
+    assert cli.seconds(raw) == pytest.approx(s)
+
+
+def test_a_duration_that_does_not_read_is_said():
+    with pytest.raises(Exception, match="30s, 2m or 1h"):
+        cli.seconds("soon")
+
+
+def test_no_verb_is_the_app_as_it_always_was(monkeypatch):
+    from hyperspace import app
+
+    ran = []
+    monkeypatch.setattr(app, "run", lambda: ran.append("app"))
+    for argv in ([], ["--laptop"], ["--engine", "--no-window"]):
+        monkeypatch.setattr(sys, "argv", ["hyperspace", *argv])
+        cli.run()
+    assert ran == ["app", "app", "app"]
+
+
+def test_a_verb_with_no_engine_says_so_and_exits_3(monkeypatch, base, capsys):
+    monkeypatch.setenv(daemon.ENV, str(base))
+    for argv in (["set", "shape.1.speed", "40%"], ["engine", "status"]):
+        assert cli.main(argv) == cli.NO_ENGINE
+    said = capsys.readouterr()
+    assert said.err.count("no engine runs") == 1 and said.out.count("no engine runs") == 1
+    assert cli.main(["engine", "stop"]) == cli.OK                     # nothing to stop
+
+
+def test_a_command_line_that_does_not_read_exits_2():
+    with pytest.raises(SystemExit) as e:
+        cli.main(["publish", "spout", "on"])
+    assert e.value.code == cli.USAGE
+
+
+LIGHT = """
+import sys
+from hyperspace import cli
+cli.wire()
+print(" ".join(sorted(m for m in sys.modules if m.split(".")[0] == "hyperspace")))
+"""
+
+
+def test_the_command_line_imports_nothing_of_the_engines():
+    out = subprocess.run([sys.executable, "-c", LIGHT], cwd=str(ROOT), capture_output=True,
+                         text=True, check=True, timeout=60)
+    assert out.stdout.split() == ["hyperspace", "hyperspace.cli", "hyperspace.daemon"]
+    assert "zmq" in subprocess.run([sys.executable, "-c", LIGHT + "print(sorted(sys.modules))"],
+                                   cwd=str(ROOT), capture_output=True, text=True, check=True,
+                                   timeout=60).stdout

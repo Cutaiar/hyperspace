@@ -673,6 +673,7 @@ class Recorder:
         self.dropped = 0
         self.src_size: tuple[int, int] | None = None
         self.last = ""              # what the last recording came to
+        self.finished = 0           # files finished, saved or failed (`_reap`)
         self.notes: list | None = None
         self._rate = _Rate(clock)
         self._pass: Nv12Pass | None = None
@@ -820,6 +821,7 @@ class Recorder:
         """Say what each finished file came to, once."""
         for w in [w for w in self._finishing if w.done]:
             self._finishing.remove(w)
+            self.finished += 1
             if w.error:
                 self._said(f"{w.path.name}: {w.error}")
             elif not w.frames:

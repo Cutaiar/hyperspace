@@ -597,6 +597,43 @@ def test_turning_ndi_off_keeps_syphon_and_the_tap():
     assert sl.publishers == [syphon] and sl.tap is not None and not sl.tap.released
 
 
+class FakeSyphon(FakeNdi):
+    kind = "syphon"
+
+
+def test_a_syphon_ask_opens_then_closes_a_server_beside_ndi_on_the_next_frame():
+    ndi = FakeNdi("x", None)
+    sl = Slot(1, ndi="x", publishers=[ndi], tap=FakeTap(None))
+    name = publish.ask_syphon(sl, True)
+    assert name == publish.default_syphon_name(1) and publish.syphon_of(sl) == name
+    assert publish.asked(sl) and sl.publishers == [ndi]                # nothing until the frame
+    assert publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    (kept, made) = sl.publishers
+    assert kept is ndi and made.kind == "syphon" and made.name == name and sl.syphon == name
+    assert not publish.asked(sl) and not publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    publish.ask_syphon(sl, False)
+    publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    assert made.closed and sl.publishers == [ndi] and sl.syphon == "" and not sl.tap.released
+
+
+def test_a_syphon_ask_on_an_output_with_no_publisher_makes_its_tap_and_frees_it():
+    sl = Slot(1)
+    publish.ask_syphon(sl, True)
+    publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    tap = sl.tap
+    assert isinstance(tap, FakeTap)
+    publish.ask_syphon(sl, False)
+    publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    assert sl.publishers == [] and sl.tap is None and tap.released
+
+
+def test_syphon_is_missing_where_its_library_is(monkeypatch):
+    monkeypatch.setattr(publish, "SYPHON_LIB", "no_such_library_anywhere")
+    assert publish.syphon_missing() == publish.NO_SYPHON
+    monkeypatch.setattr(publish, "SYPHON_LIB", "json")
+    assert publish.syphon_missing() == ""
+
+
 def test_the_ndi_choice_is_this_macs_and_wins_at_launch(tmp_path, monkeypatch):
     monkeypatch.setattr(publish.pool, "submit", lambda fn, *a: fn(*a))
     monkeypatch.setattr(publish.socket, "gethostname", lambda: "B")

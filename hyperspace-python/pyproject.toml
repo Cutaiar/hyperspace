@@ -146,7 +146,7 @@ target-version = "py312"
 extend-exclude = ["vendor/", "docs/plans/assets/"]
 
 [project.scripts]
-hyperspace = "hyperspace.app:run"
+hyperspace = "hyperspace.cli:run"
 
 [tool.pyright]
 # The ratchet's settings (tools/type_ratchet.py, ENGINEERING): the app only,

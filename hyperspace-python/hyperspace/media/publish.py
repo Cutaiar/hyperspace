@@ -31,6 +31,7 @@ was sent for `RATE_S`, so a stalled publisher never reads as live."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import socket
 import sys
@@ -353,11 +354,13 @@ def close_all(slots) -> None:
             live._quiet(p.close)
 
 
-# ---- NDI out from the panel
+# ---- NDI and Syphon out while the app runs
 #
 # An output's NDI sender can be turned on and off while the app runs (MEDIA
 # ▸ Live, "Send over NDI"): the panel asks (`ask_ndi`), the frame takes the
 # ask with the render context current (`take_ask`, from `app._draw_render`).
+# Its Syphon server likewise (`ask_syphon`, the control API's `send_syphon`),
+# for this run alone: no file keeps it.
 # What this Mac chose is kept in `<home>/publish.here.json` — this Mac's
 # alone, never the library's, so each Mac's choice is its own — and stands
 # over config.toml's `ndi` at the next launch (`apply_here`). A publish-only
@@ -369,6 +372,11 @@ HERE = "publish.here.json"
 def machine_name() -> str:
     """This Mac's short network name ("Dans-MacBook-Pro"), "hyperspace" with none."""
     return socket.gethostname().split(".")[0].strip() or "hyperspace"
+
+
+def default_syphon_name(n: int) -> str:
+    """The Syphon server name an output gets when it is turned on while the app runs."""
+    return f"Hyperspace out {n}"
 
 
 def default_ndi_name(n: int) -> str:
@@ -436,28 +444,71 @@ def ask_ndi(slot, on: bool, home=None, slots=None) -> str:
     return name
 
 
-def take_ask(slot, ctx, make_tap, notes: list | None = None, make_ndi=None) -> bool:
-    """The panel's ask for `slot`, carried out — on the frame, with `ctx`
-    (the render context) current: its NDI sender closed or made (by
-    `make_ndi(name, ctx)`, `NdiOut` by default). A window with publishers
-    gets a tap (`make_tap(ctx)`); one left with none frees its tap. True
-    when there was an ask."""
-    want = getattr(slot, "ndi_asked", None)
-    if want is None:
+SYPHON_LIB = "syphon"
+NO_SYPHON = "Syphon is not installed here: it runs on macOS, with the syphon-python package"
+
+
+def syphon_missing() -> str:
+    """Why no Syphon server can be made on this machine, "" when one can: its
+    library looked for, not imported."""
+    try:
+        found = importlib.util.find_spec(SYPHON_LIB) is not None
+    except (ImportError, ValueError):
+        found = False
+    return "" if found else NO_SYPHON
+
+
+def syphon_of(slot) -> str:
+    """The name `slot` publishes (or is about to) over Syphon, "" for none."""
+    asked = getattr(slot, "syphon_asked", None)
+    return asked if asked is not None else slot.syphon
+
+
+def ask_syphon(slot, on: bool) -> str:
+    """Ask for `slot`'s Syphon server on or off; the next frame makes it so.
+    The name it will publish under ("" = off)."""
+    if not can_ask(slot):  # DEBT: syphon-ask-not-kept
+        return slot.syphon
+    name = (syphon_of(slot) or default_syphon_name(slot.n)) if on else ""
+    slot.syphon_asked = name
+    return name
+
+
+def asked(slot) -> bool:
+    """An ask for `slot` waits for the frame."""
+    return getattr(slot, "ndi_asked", None) is not None or getattr(slot, "syphon_asked", None) is not None
+
+
+def take_ask(slot, ctx, make_tap, notes: list | None = None, make_ndi=None,
+             make_syphon=None) -> bool:
+    """The asks for `slot`, carried out — on the frame, with `ctx` (the render
+    context) current: its NDI sender and its Syphon server each closed or made
+    (by `make_ndi(name, ctx)`, `NdiOut` by default; `make_syphon`, `SyphonOut`).
+    A window with publishers gets a tap (`make_tap(ctx)`); one left with none
+    frees its tap. True when there was an ask."""
+    made = {"ndi": make_ndi or NdiOut, "syphon": make_syphon or SyphonOut}
+    wants = {kind: getattr(slot, f"{kind}_asked", None) for kind in made}
+    if all(w is None for w in wants.values()):
         return False
-    slot.ndi_asked = None
-    keep = []
-    for p in slot.publishers:
-        if p.kind == "ndi" and p.name != want:
-            live._quiet(p.close)
-        else:
-            keep.append(p)
-    if want and not any(p.kind == "ndi" for p in keep):
-        p = (make_ndi or NdiOut)(want, ctx)
-        if notes is not None and hasattr(p, "notes"):
-            p.notes = notes
-        keep.append(p)
-    slot.ndi, slot.publishers = want, keep
+    keep = list(slot.publishers)
+    for kind, want in wants.items():
+        if want is None:
+            continue
+        setattr(slot, f"{kind}_asked", None)
+        kept = []
+        for p in keep:
+            if p.kind == kind and p.name != want:
+                live._quiet(p.close)
+            else:
+                kept.append(p)
+        if want and not any(p.kind == kind for p in kept):
+            p = made[kind](want, ctx)
+            if notes is not None and hasattr(p, "notes"):
+                p.notes = notes
+            kept.append(p)
+        keep = kept
+        setattr(slot, kind, want)
+    slot.publishers = keep
     if not slot.publish_only:
         if keep and slot.tap is None:
             slot.tap = make_tap(ctx)
