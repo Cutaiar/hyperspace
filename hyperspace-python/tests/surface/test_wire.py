@@ -112,7 +112,7 @@ def test_the_welcome_names_the_ops_and_the_verbs_the_role_may_send(rig, eng):
     w = eng.welcome
     assert w["ops"] == list(wire_server.OPS)
     assert "set" in w["verbs"] and "load" not in w["verbs"] and w["verbs"] == sorted(w["verbs"])
-    assert w["max_commands"] == wire_server.MAX_COMMANDS and w["max_bytes"] == wire_server.MAX_BYTES
+    assert w["max_commands"] == wire_server.MAX_COMMANDS and w["max_bytes"] == wire_server.MAX_REQUEST
 
 
 # ---- a language controller's values, over the socket ----
@@ -372,16 +372,26 @@ def test_a_batch_over_the_wire_holds_at_most_max_commands_and_more_is_refused_wh
     assert eng.batch([command("set", "shape.1.speed", norm=0.5)] * (n - 1)).ok
 
 
-def test_a_message_over_max_bytes_is_never_read_and_the_others_go_on(rig, eng):
+def test_a_request_over_max_request_is_refused_in_words_unread_and_the_session_goes_on(rig, eng):
     ctx, sock = _raw(rig, "big")
     try:
         assert sock.poll(5000)
         sock.recv()                                      # its welcome
-        pad = "x" * wire_server.MAX_BYTES
-        sock.send(json.dumps({"op": "ping", "ask": 7, "pad": pad}).encode())
+        msg = json.dumps({"op": "ping", "ask": 7, "pad": "x" * wire_server.MAX_REQUEST}).encode()
+        sock.send(msg)
+        sock.send(json.dumps({"op": "ping", "ask": 8}).encode())
+        got = []
+        end = time.monotonic() + 5
+        while len(got) < 2 and time.monotonic() < end:
+            if sock.poll(100):
+                m = json.loads(sock.recv())
+                if m["op"] in ("refusal", "pong"):
+                    got.append(m)
+        assert got[0] == {"op": "refusal", "ask": None, "refusal": {
+            "code": "bad-command", "words": f"a request holds at most {wire_server.MAX_REQUEST} "
+                                           f"bytes over the wire, not {len(msg)}; send less in each"}}
+        assert got[1] == {"op": "pong", "ask": 8}
         assert eng.set("shape.1.bright", value=2.0).ok
-        while sock.poll(300):
-            assert json.loads(sock.recv()).get("ask") != 7
         assert not rig.errors
     finally:
         ctx.destroy(linger=0)
@@ -410,32 +420,39 @@ def test_the_reading_stops_once_it_has_spent_its_time_a_frame(rig, eng, monkeypa
         ctx.destroy(linger=0)
 
 
-def test_a_flood_of_the_largest_batches_holds_the_landing_near_its_budget_and_no_one_up(
+def test_a_flood_of_the_largest_batches_lands_within_the_budget_and_holds_no_one_up(
         rig, eng, monkeypatch):
     """A client that sends the largest batch the wire takes as fast as it can:
-    the landing spends about its budget a frame, not every batch it could
-    hold, and another client's batch still lands within a few frames."""
-    import time as _time
-    monkeypatch.setattr(client_device, "_clock", _time.perf_counter)
+    the landing stops each frame once its budget is spent, here two batches
+    a frame, and another client's batch still lands within a few frames."""
+    spent = {"t": 0.0}
+    land = rig.api.land
+
+    def landing(batch, by):                     # each batch spends 0.6 of the budget
+        spent["t"] += client_device.BUDGET_MS * 0.6 / 1000.0
+        return land(batch, by)
+
+    monkeypatch.setattr(rig.api, "land", landing)
+    monkeypatch.setattr(client_device, "_clock", lambda: spent["t"])
     big = [command("set", "shape.1.speed", norm=(i % 50) / 100) for i in range(wire_server.MAX_COMMANDS)]
-    assert eng.batch(big).ok                              # one such batch's landing, alone
-    one = rig.frames(1, lambda _r: max(rig.landing[-30:]))
     ctx, sock = _raw(rig, "flood", rcvhwm=1)
     try:
         doc = {"client": "flood", "commands": big}
         for i in range(400):
             sock.send(json.dumps({"op": "batch", "ask": i + 1, "batch": doc}).encode())
-        rig.frames(20)
-        k = rig.frames(1, lambda _r: len(rig.landing))
+        rig.frames(5)
+
+        def count(_r):
+            return len(rig.landing), rig.clients.__dict__.get("landings", 0)
+
+        f0, n0 = rig.frames(1, count)
         assert eng.set("shape.1.bright", value=2.0).ok
-        waited = rig.frames(1, lambda _r: len(rig.landing)) - k
-        during = rig.frames(30, lambda _r: sorted(rig.landing[-30:]))
-        with rig.held():
-            assert len(rig.clients.waiting) > 0           # still flooding
-        assert waited <= 6, waited
+        f1, _ = rig.frames(1, count)
+        f2, n2 = rig.frames(10, count)
+        assert f1 - f0 <= 6, f1 - f0
         assert _value(rig, "shape.1.bright") == pytest.approx(2.0)
-        # a frame lands at most what fits in the budget, and one batch past it
-        assert during[15] < client_device.BUDGET_MS + 2 * one, (during, one)
+        # the flood still waiting, and each frame lands what fits in the budget, two
+        assert f2 - f0 < n2 - n0 <= 2 * (f2 - f0), (n2 - n0, f2 - f0)
         assert not rig.errors
     finally:
         ctx.destroy(linger=0)
