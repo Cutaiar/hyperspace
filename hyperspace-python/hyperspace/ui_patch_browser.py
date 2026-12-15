@@ -135,7 +135,6 @@ CARD_R = 12.0           # px: a card's corners
 CARD_GAP = 12.0         # px between cards
 START_EDGE = 48.0       # px the screen keeps from the window's edges
 START_HEAD = "recent patches"
-START_HINT = "arrows and enter, or a click, open one  ·  esc closes"
 START_TIP = "click: it opens on this deck"
 ARROWS = ((imgui.Key.left_arrow, -1, 0), (imgui.Key.right_arrow, 1, 0),
           (imgui.Key.up_arrow, 0, -1), (imgui.Key.down_arrow, 0, 1))
@@ -686,10 +685,6 @@ def start(panel) -> None:
         panel.start_screen = False
         return
     imgui.text(START_HEAD)
-    hint_w = ui._micro_width(START_HINT)
-    if ui.fits_beside(hint_w):
-        ui.flush_right(hint_w)
-        ui._micro(START_HINT, ui.FAINT)
     wants: list[str] = []
     done = False
     sel = min(st.get("start_sel", 0), len(names) - 1)
