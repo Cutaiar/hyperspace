@@ -56,9 +56,12 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
 - A request over the server's `MAX_BYTES` drops your connection: 1 MiB on
   `main` today, 64 KB once the server hardening lands (it then says
   `max_bytes` and `max_commands` in the `welcome`; read them from there). A
-  patch blob is at most 48 KB of text (`blob.PATCH_MAX`), so a `patch_in`
-  request fits in 64 KB; the largest loadable patch in the library is about
-  11 KB.
+  patch blob is at most 60 KB as a request carries it (`blob.PATCH_MAX`:
+  the text as a JSON string escaped to ASCII, each character outside ASCII
+  six bytes), so a `patch_in` request fits in 64 KB; the largest loadable
+  patch in the library is about 11 KB. Send the blob exactly as `patch_out`
+  gave it; escaping it to ASCII or not is the plugin's choice, since the
+  engine measures the escaped form either way.
 
 ## 3. Saying hello
 
@@ -179,9 +182,9 @@ most once a second; keep the last one in memory for `getStateInformation`):
   Store it as it is (it is valid JSON, but the plugin never needs to parse
   it). Store `schema` beside it if the host's state has room.
 - It writes nothing and is no undo step.
-- A patch whose text is over 48 KB is refused `bad-value` ("patch_out: the
-  patch is N KB as text; a blob is 48 KB at most…"): it could not come back
-  in. Show the words and keep the last blob that fitted.
+- A patch over 60 KB as a request carries it is refused `bad-value`
+  ("patch_out: the patch is N KB as a request carries it; a blob is 60 KB at
+  most…"): it could not come back in. Show the words and keep the last blob that fitted.
 
 **In.** When the project reopens (`setStateInformation`), after hello:
 
@@ -201,8 +204,8 @@ most once a second; keep the last one in memory for `getStateInformation`):
 - **Refused whole, in words, with nothing written:** text that is not a JSON
   object or names no patch (`bad-value`); a blob from a newer build
   ("…was saved by a newer build…: update"); a blob from an older build (it
-  names `tools/migrate_library.py`, `refused`); text over 48 KB
-  (`bad-value`). Show the words; keep the blob as it is.
+  names `tools/migrate_library.py`, `refused`); text over 60 KB as
+  a request carries it (`bad-value`). Show the words; keep the blob as it is.
 - The patch lands under its own name, clean, and **unsaved**: the panel's
   Save is refused and Save As names a file, so a project's copy never writes
   over the library's file of the same name.

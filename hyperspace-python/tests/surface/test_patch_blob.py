@@ -357,7 +357,8 @@ def test_a_blob_over_the_largest_a_message_carries_is_refused_in_words(rig):
     why = _refused_whole(rig, daw, json.dumps(doc))
     assert why.code == BAD_VALUE
     assert why.words.startswith("patch_in: the patch is ") and why.words.endswith(
-        "KB as text; a blob is 48 KB at most, so it crosses the transport in one message")
+        "KB as a request carries it; a blob is 60 KB at most, so it crosses the transport "
+        "in one message")
 
 
 def test_a_patch_too_large_to_come_back_in_is_not_taken_out(rig, monkeypatch):
@@ -368,5 +369,31 @@ def test_a_patch_too_large_to_come_back_in_is_not_taken_out(rig, monkeypatch):
 
 
 def test_the_largest_patch_in_the_library_fits_a_blob():
-    largest = max(len(p.read_bytes()) for p in (ROOT / "loadable").rglob("*.json"))
+    largest = max(len(json.dumps(p.read_text())) for p in (ROOT / "loadable").rglob("*.json"))
     assert largest <= blob.PATCH_MAX
+
+
+def test_a_patch_of_words_outside_ascii_is_measured_as_its_request_carries_it(rig):
+    daw = _plugin(rig)
+    doc = json.loads(_out(rig, daw)["patch"])
+    doc["note"] = "é" * 12_000          # 24 KB as UTF-8, 72 KB escaped into a request
+    rig.loaded_patch.note = doc["note"]
+    got = _send(rig, Command("patch_out"), c=daw)
+    assert not got.ok and got.refusal.words.startswith("patch_out: the patch is ")
+    why = _refused_whole(rig, daw, json.dumps(doc, ensure_ascii=False))
+    assert why.code == BAD_VALUE and why.words.startswith("patch_in: the patch is ")
+
+
+def test_every_blob_patch_out_gives_fits_one_request_to_the_server(rig):
+    daw = _plugin(rig)
+    rig.loaded_patch.note = "é"
+    one = len(json.dumps(_out(rig, daw)["patch"]))
+    rig.loaded_patch.note = "é" * 2
+    each = len(json.dumps(_out(rig, daw)["patch"])) - one
+    rig.loaded_patch.note = "é" * (1 + (blob.PATCH_MAX - one) // each)       # at the limit
+    text = _out(rig, daw)["patch"]
+    assert len(json.dumps(text)) > blob.PATCH_MAX - each
+    request = json.dumps({"op": "batch", "ask": 2**31, "batch": {
+        "client": "d" * 64, "label": "", "epoch": 2**31,
+        "commands": [{"verb": "patch_in", "id": "", "patch": text, "air": True}]}})
+    assert len(request) <= 64 * 1024
