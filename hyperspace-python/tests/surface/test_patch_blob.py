@@ -303,3 +303,47 @@ def test_an_idle_engine_compares_the_patch_only_every_few_seconds(rig, monkeypat
     monkeypatch.setattr(rig.loaded_patch, "signature", lambda: calls.append(1) or sign())
     _frame(rig, round(EDITED_IDLE_S / DT) + 2)
     assert len(calls) == 1
+
+
+def test_a_patch_handed_in_is_not_replaced_when_the_librarys_file_of_its_name_changes(rig):
+    daw = _plugin(rig)
+    doc = json.loads(_out(rig, daw)["patch"])
+    doc["values"][PID] = 3.0
+    assert _in(rig, daw, json.dumps(doc), air=True).ok
+    path = rig.lib.path_of(LOADABLE, "kept")
+    path.write_text(path.read_text().replace('"schema"', ' "schema"', 1))
+    rig.lib.poll(now=1e9)
+    assert rig.reg[PID].base == pytest.approx(3.0) and rig.lib.current(LOADABLE) == "kept"
+
+
+def test_a_load_that_fails_at_landing_is_said_in_words_and_leaves_no_step(rig):
+    daw = _plugin(rig)
+    doc = json.loads(_out(rig, daw)["patch"])
+    doc["routes"] = [{"not": "a row"}]
+    got = _refused_whole(rig, daw, json.dumps(doc))
+    assert got.code == "failed" and got.words.startswith("patch_in raised RuntimeError: library: ")
+
+
+def test_a_plugin_asks_a_bounded_description_at_most_four_times_a_second(rig):
+    daw = _plugin(rig)
+    assert PID in rig.api.describe(daw, [PID])
+    busy = rig.api.describe(daw, [PID])
+    assert busy.code == "busy"
+    rig.api.now += 1.0
+    many = rig.api.describe(daw, [f"x.{i}" for i in range(257)])
+    assert many.code == BAD_VALUE and many.words.startswith("257 params asked to be described")
+    for _ in range(3):
+        assert PID in rig.api.describe(rig.panel, [PID])          # a panel's are unpaced
+
+
+def test_a_patch_that_will_not_read_is_looked_at_only_when_next_due(rig, monkeypatch):
+    calls = []
+
+    def broken():
+        calls.append(1)
+        raise ValueError("half landed")
+    monkeypatch.setattr(rig.loaded_patch, "signature", broken)
+    _plugin(rig)
+    rig.reg[PID].set_norm(0.9)
+    _frame(rig, round(EDITED_S / DT) - 2)
+    assert len(calls) == 1

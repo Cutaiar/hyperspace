@@ -166,6 +166,7 @@ Landing = Callable[[], dict[str, Any]]
 MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many beats or bars
 SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
 DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
+DESCRIBED_MAX = 256   # the most params a client other than a panel asks to have described at once
 LFO_SAMPLES = 1024    # the most points an LFO read samples its shape at
 STACKS = ("deck", "meta")
 # the graph's nodes the meta controller owns: only the panel's role wires them
@@ -301,10 +302,17 @@ class Surface:
         (`read.describe`); at most one a client every `DESCRIBE_S` of frame
         time, else refused `busy`. With `ids`, a list of param ids, only
         those, with what a control drawing each needs (`read.described`),
-        unpaced: a panel asks for the few it draws."""
+        unpaced for a panel, which asks for the few it draws; any other role
+        at most `DESCRIBED_MAX` ids, once every `SNAPSHOT_S`."""
         if ids is not None:
             if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
                 return Refusal(BAD_COMMAND, "a description is asked for by a list of param ids")
+            if by.role != PANEL:
+                if len(ids) > DESCRIBED_MAX:
+                    return Refusal(BAD_VALUE, f"{len(ids)} params asked to be described at once; "
+                                              f"{DESCRIBED_MAX} at most, or the whole description")
+                if (why := self._paced("described_at", SNAPSHOT_S, by, "descriptions")) is not None:
+                    return why
             return described(self, by, ids)
         return self._paced("describe_at", DESCRIBE_S, by, "the descriptions") or describe(self, by)
 
@@ -1150,7 +1158,8 @@ class Surface:
                 try:
                     results.append(landing())
                 except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
-                    words = (f"{batch.commands[i].id} raised {type(e).__name__}: {e}; what landed "
+                    words = (f"{batch.commands[i].id or batch.commands[i].verb} raised "
+                             f"{type(e).__name__}: {e}; what landed "
                              "before it stays, in one undo step")
                     if i:
                         self._written(c, deck, batch.commands[:i])

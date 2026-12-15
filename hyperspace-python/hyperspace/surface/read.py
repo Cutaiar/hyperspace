@@ -369,14 +369,16 @@ class Watch:
             if not landed and not (ed.moved and due >= EDITED_S) and due < EDITED_IDLE_S \
                     and due >= 0:
                 return
+        if ed is None:
+            ed = edits[id(deck)] = Edited(None, False, now)
+        ed.at, ed.moved = now, False
         try:
             sig = sign()
-        except Exception:  # noqa: BLE001 — a patch that will not read now is looked at later
+        except Exception:  # noqa: BLE001 — a patch that will not read now is looked at when next due
             return
-        if ed is None:
-            edits[id(deck)] = Edited(sig, bool(lp.is_dirty(sig)), now)
+        if ed.sig is None:
+            ed.sig, ed.dirty = sig, bool(lp.is_dirty(sig))
             return
-        ed.at, ed.moved = now, False
         same = undo.alike(sig, ed.sig)
         if same and not landed:
             return
@@ -391,9 +393,9 @@ class Watch:
 
 @dataclass
 class Edited:
-    """Where `Watch` last saw one deck's loaded patch: its signature, whether
-    it was dirty, the frame time it looked, and whether something has moved
-    since."""
+    """Where `Watch` last saw one deck's loaded patch: its signature (None
+    until one read), whether it was dirty, the frame time it looked, and
+    whether something has moved since."""
 
     sig: Any
     dirty: bool

@@ -3973,7 +3973,9 @@ class Library:
 
     def poll(self, now: float | None = None) -> bool:
         """Re-apply whatever is loaded from a file that changed on disk, and
-        follow a patch moved between folders by hand (`_hand_moves`)."""
+        follow a patch moved between folders by hand (`_hand_moves`). A
+        loadable patch no file opened (`unsaved`: a new one, a client's blob)
+        is left alone whatever file shares its name."""
         now = time.monotonic() if now is None else now
         if now < self._next:
             return False
@@ -3994,7 +3996,8 @@ class Library:
         try:
             for group in sorted(self.landed_groups()):
                 name, _loaded, reapply = self.landed(group)
-                if name is not None and self.path_of(group, name, loose=True) in changed:
+                if (name is not None and not self.unsaved(group)
+                        and self.path_of(group, name, loose=True) in changed):
                     if reapply is not None:            # by the road it came in
                         reapply()
                     else:
