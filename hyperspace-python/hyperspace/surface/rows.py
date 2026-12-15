@@ -660,9 +660,10 @@ def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
     `remove_modifier`): a modifier of kind `id` added reading ``inputs``
     (source addresses, "" for none) with ``params`` (its kind's, by key);
     modifier `id`'s input ``at`` reading ``source`` (absent: none); modifier
-    `id` taken out, what fed it wired on to what it fed. A param is clamped
-    to its kind's range (`modifiers.PARAMS`). Its params are declared and
-    dropped in the deck's registry."""
+    `id` taken out, what fed it wired on to what it fed. An added
+    modifier's param is clamped to its kind's range (`modifiers.PARAMS`),
+    each clamp a line of the result's ``notes``. Its params are declared
+    and dropped in the deck's registry."""
     reg = deck.reg
     if cmd.verb == "add_modifier":
         if cmd.id not in MOD_KINDS:
@@ -682,10 +683,12 @@ def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
 
         spans = {sp.key: (sp.lo, sp.hi) for sp in MOD_PARAMS[cmd.id]}
         vals = {k: min(max(float(v), spans[k][0]), spans[k][1]) for k, v in params.items()}
+        notes = [f"{k} {float(params[k]):g} is clamped to {v:g}, inside {spans[k][0]:g}…{spans[k][1]:g}"
+                 for k, v in vals.items() if v != float(params[k])]
 
         def add() -> dict[str, Any]:
             m = table.add_modifier(cmd.id, ins, reg, **vals)
-            return {"verb": cmd.verb, "id": m.id, "kind": m.kind}
+            return {"verb": cmd.verb, "id": m.id, "kind": m.kind, "notes": notes}
         return add
     m = table.modifier(cmd.id)
     if m is None:

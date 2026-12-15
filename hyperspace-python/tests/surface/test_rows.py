@@ -504,10 +504,13 @@ def test_a_modifier_of_no_kind_bad_params_or_none_by_that_id_is_refused(rig):
     assert rig.table.modifiers == ()
 
 
-def test_a_modifier_is_added_with_its_params_clamped_to_their_kinds_range(rig):
+def test_a_modifier_is_added_with_its_params_clamped_to_their_kinds_range_and_says_so(rig):
     got = _land(rig, Command("add_modifier", "scale",
                              {"inputs": [LANE], "params": {"mul": 9.0, "offset": -5, "clamp": 3}}))
     mid = got.results[0]["id"]
+    assert got.results[0]["notes"] == ["mul 9 is clamped to 4, inside -4…4",
+                                       "offset -5 is clamped to -1, inside -1…1",
+                                       "clamp 3 is clamped to 1, inside 0…1"]
     assert rig.table.modifier(mid).params == {"mul": 4.0, "offset": -1.0, "clamp": 1.0}
     assert rig.reg[f"{mid}.mul"].value == 4.0
     mid = _land(rig, Command("add_modifier", "combine", {"params": {"how": 9}})).results[0]["id"]
