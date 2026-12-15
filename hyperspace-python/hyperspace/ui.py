@@ -1140,7 +1140,7 @@ class Panel:
         self.reg = registry
         self.open = True
         self.cheatsheet = False     # off at every launch
-        # GRAPH's side pane: open until this Mac's ui.json says it was left shut
+        # GRAPH's side pane: open until this Mac's panel settings say it was left shut
         self.side_open = True
         # the APC40 left of the panel: off at launch, the panel filling the
         # window instead (GRAPH is where the time goes);
