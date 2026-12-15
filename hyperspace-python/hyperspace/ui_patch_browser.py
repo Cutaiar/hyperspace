@@ -75,7 +75,8 @@ patch's name, and under it its thumbnail, 16:9, inset and rounded. The
 arrow keys move a selection through the cards (`stepped`), ringed, on the
 newest at first. Enter, or a click on one, opens it on the panel's deck (``load``
 with ``air``: at a launch that deck is the one on air) and closes the
-screen; Esc or a click beside it closes it and leaves the launch's patch.
+screen; Esc, the x at its top right (``##start.close``, `ui.close_chip`) or a
+click beside it closes it and leaves the launch's patch.
 With no recent patch it never opens.
 
 Ids: a patch's tile is ``##browse.<its listed name>``, a folder's
@@ -684,7 +685,9 @@ def start(panel) -> None:
     if not opened:                      # closed, by itself or by another popup
         panel.start_screen = False
         return
+    imgui.align_text_to_frame_padding()
     imgui.text(START_HEAD)
+    closed = ui.close_chip("start")
     wants: list[str] = []
     done = False
     sel = min(st.get("start_sel", 0), len(names) - 1)
@@ -706,7 +709,7 @@ def start(panel) -> None:
     beside = imgui.is_mouse_clicked(0) and not imgui.is_window_hovered(
         imgui.HoveredFlags_.root_and_child_windows
         | imgui.HoveredFlags_.allow_when_blocked_by_active_item)
-    if done or beside or imgui.is_key_pressed(imgui.Key.escape, False):
+    if done or beside or closed or imgui.is_key_pressed(imgui.Key.escape, False):
         panel.start_screen = False
         imgui.close_current_popup()
     imgui.end_popup()

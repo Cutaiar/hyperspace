@@ -536,6 +536,22 @@ def icon_chip(label: str, icon: str, lit: bool = False) -> bool:
     return lit_chip(label, lit)
 
 
+CLOSE_TIP = "Close (Esc)"
+
+
+def close_chip(key: str, tip: str = CLOSE_TIP) -> bool:
+    """A popup's close button: Lucide's x on a square chip at the right end
+    of the line of the item before it (a popup's title), its id
+    ``##<key>.close`` and `tip` its hover. True when clicked; the popup it is
+    in closes itself."""
+    label = f"close##{key}.close"
+    flush_right(icon_chip_w(label))
+    hit = icon_chip(label, "x")
+    if imgui.is_item_hovered():
+        tooltip(tip)
+    return hit
+
+
 SLIM_PAD = imgui.ImVec2(8, 0)       # a slim chip's: a text line tall, to sit in a line of text
 
 

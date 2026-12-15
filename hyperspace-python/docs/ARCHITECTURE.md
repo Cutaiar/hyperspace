@@ -2602,7 +2602,8 @@ the picture's own aspect. The patch file and its schema say nothing of it.
   The arrow keys move a ringed selection through the cards
   (`stepped`), on the newest at first; Enter, or a click,
   sends `load` with `air` — the panel's deck at a launch is the one on
-  air, and the pick is what the launch opens — and closes it; Esc or a
+  air, and the pick is what the launch opens — and closes it; Esc, its x
+  (`ui.close_chip`, the close button any popup can draw beside its title) or a
   click beside it closes it; with no recent patch it never opens.
 - **Patches from before.** `tools/backfill_thumbnails.py` runs the app as
   `--laptop` runs it, loads each patch lacking a picture, draws it and asks

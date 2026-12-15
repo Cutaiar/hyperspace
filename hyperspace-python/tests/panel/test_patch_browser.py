@@ -364,7 +364,7 @@ def test_the_grid_stays_inside_the_pane(tmp_path, monkeypatch, layout):
 
 
 def _start_tiles(d) -> list[str]:
-    return [k[len("start."):] for k in d.rects if k.startswith("start.")]
+    return [k[len("start."):] for k in d.rects if k.startswith("start.") and k != "start.close"]
 
 
 def test_the_start_screen_shows_the_recent_patches_and_a_click_opens_one_on_the_deck(
@@ -405,6 +405,19 @@ def test_esc_closes_the_start_screen_and_leaves_the_launchs_patch(tmp_path, monk
         d.run(d.wait(2))
         assert len(_start_tiles(d)) == 4
         d.run(d.key(imgui.Key.escape), d.wait(2))
+        assert r.panel.start_screen is False and _start_tiles(d) == []
+        assert r.lib.current(LOADABLE) == "party/deep/DELTA"
+
+
+def test_the_start_screens_close_button_closes_it(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        _library(r)
+        _renderer(r)
+        r.panel.start_screen = True
+        d = _focus_rig(r, monkeypatch, "default")
+        d.run(d.wait(2))
+        assert len(_start_tiles(d)) == 4 and "start.close" in d.rects
+        d.run(d.click("start.close", frames=2), d.park(), d.wait(2))
         assert r.panel.start_screen is False and _start_tiles(d) == []
         assert r.lib.current(LOADABLE) == "party/deep/DELTA"
 
