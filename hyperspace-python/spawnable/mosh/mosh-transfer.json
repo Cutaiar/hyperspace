@@ -1,0 +1,81 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "mosh transfer",
+ "note": "One picture's motion moves another: the motion inlet feeds the Flow, the paint inlet is what is dragged and comes back by Refresh. Wire a moving source (the scene, a camera) into motion and a still or slow one (a channel, a pattern) into paint.",
+ "nodes": [
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "mosh"
+  },
+  {
+   "kind": "delay"
+  }
+ ],
+ "wires": [
+  {
+   "from": "flow.1.slot.1",
+   "to": "mosh.1.slot.1.field"
+  },
+  {
+   "from": "mosh.1.slot.1",
+   "to": "delay.1.image"
+  },
+  {
+   "from": "delay.1",
+   "to": "mosh.1.slot.1.stack"
+  }
+ ],
+ "values": {
+  "flow.1.on": true,
+  "mosh.1.on": true,
+  "mosh.1.refresh": 0.01,
+  "mosh.1.motion": 1.5
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "motion",
+   "type": "image",
+   "to": "flow.1.slot.1.image",
+   "was": "scene"
+  },
+  {
+   "id": "paint",
+   "type": "image",
+   "to": "mosh.1.slot.1.image",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "mosh.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:flow.1": [
+   0,
+   -120
+  ],
+  "render:mosh.1": [
+   240,
+   0
+  ],
+  "render:delay.1": [
+   240,
+   220
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

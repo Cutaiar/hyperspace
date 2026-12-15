@@ -14,7 +14,7 @@ from PIL import Image
 from support.ui_pane import _focus_rig, _only, _spills, _st
 from support.ui_shell import build_rig
 
-from hyperspace import ui, ui_browse, ui_loadable, ui_media, ui_patch_browser
+from hyperspace import ui, ui_browse, ui_loadable, ui_media, ui_patch_browser, ui_system
 from hyperspace.library import LOADABLE, thumb_path
 from hyperspace.surface import patchpics
 
@@ -361,3 +361,108 @@ def test_the_grid_stays_inside_the_pane(tmp_path, monkeypatch, layout):
         d.rect("browse.retake")                         # over the grid, drawn
         cols, w = ui_patch_browser.columns(240.0, 8.0)
         assert cols == 2 and w <= ui_patch_browser.TILE_MAX     # the narrowest pane holds two
+
+
+def _start_tiles(d) -> list[str]:
+    return [k[len("start."):] for k in d.rects if k.startswith("start.") and k != "start.close"]
+
+
+def test_the_start_screen_shows_the_recent_patches_and_a_click_opens_one_on_the_deck(
+        tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        _library(r)
+        _renderer(r)
+        r.lib.loaded_patch.load("ALPHA")
+        r.panel.start_screen = True
+        asked: list = []
+        ask = r.panel.client.ask_pictures
+        monkeypatch.setattr(r.panel.client, "ask_pictures",
+                            lambda kind, names, **kw: (asked.append((kind, list(names))),
+                                                       ask(kind, names, **kw))[1])
+        d = _focus_rig(r, monkeypatch, "default")
+        d.run(d.wait(2))
+        # the newest first: the load, then the saves from the last back
+        assert _start_tiles(d) == ["ALPHA", "party/deep/DELTA", "party/GAMMA", "BETA"]
+        # ALPHA and GAMMA have a thumbnail: asked for until made; the others each frame
+        assert ("patch", ["ALPHA", "party/deep/DELTA", "party/GAMMA", "BETA"]) in asked
+        sent: list = []
+        send = r.panel.client.send
+        monkeypatch.setattr(r.panel.client, "send",
+                            lambda cmd, **kw: (sent.append(cmd), send(cmd, **kw))[1])
+        d.run(d.click("start.party/GAMMA", frames=2), d.park(), d.wait(2))
+        assert [(c.verb, c.id, c.args) for c in sent] == [
+            ("load", LOADABLE, {"name": "party/GAMMA", "air": True})]
+        assert r.lib.current(LOADABLE) == "party/GAMMA"
+        assert r.panel.start_screen is False and _start_tiles(d) == []
+
+
+def test_esc_closes_the_start_screen_and_leaves_the_launchs_patch(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        _library(r)
+        _renderer(r)
+        r.panel.start_screen = True
+        d = _focus_rig(r, monkeypatch, "default")
+        d.run(d.wait(2))
+        assert len(_start_tiles(d)) == 4
+        d.run(d.key(imgui.Key.escape), d.wait(2))
+        assert r.panel.start_screen is False and _start_tiles(d) == []
+        assert r.lib.current(LOADABLE) == "party/deep/DELTA"
+
+
+def test_the_start_screens_close_button_closes_it(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        _library(r)
+        _renderer(r)
+        r.panel.start_screen = True
+        d = _focus_rig(r, monkeypatch, "default")
+        d.run(d.wait(2))
+        assert len(_start_tiles(d)) == 4 and "start.close" in d.rects
+        d.run(d.click("start.close", frames=2), d.park(), d.wait(2))
+        assert r.panel.start_screen is False and _start_tiles(d) == []
+        assert r.lib.current(LOADABLE) == "party/deep/DELTA"
+
+
+def test_the_arrows_move_the_start_screens_selection_and_enter_opens_it(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        _library(r)
+        _renderer(r)
+        r.panel.start_screen = True
+        d = _focus_rig(r, monkeypatch, "default")
+        d.run(d.wait(2))
+        st = ui_patch_browser._state(r.panel)
+        assert _start_tiles(d) == ["party/deep/DELTA", "party/GAMMA", "BETA", "ALPHA"]
+        assert st["start_sel"] == 0                             # the newest, to start
+        d.run(d.key(imgui.Key.right_arrow), d.wait(1))
+        assert st["start_sel"] == 1
+        d.run(d.key(imgui.Key.down_arrow), d.wait(1))           # the short last row: its last
+        assert st["start_sel"] == 3
+        d.run(d.key(imgui.Key.up_arrow), d.key(imgui.Key.right_arrow), d.wait(1))
+        assert st["start_sel"] == 1
+        d.run(d.key(imgui.Key.enter), d.wait(3))
+        assert r.lib.current(LOADABLE) == "party/GAMMA"
+        assert r.panel.start_screen is False and _start_tiles(d) == []
+
+
+def test_the_start_screen_never_opens_with_no_recent_patch(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        r.panel.start_screen = True
+        d = _focus_rig(r, monkeypatch, "default")
+        d.run(d.wait(2))
+        assert r.panel.start_screen is False and _start_tiles(d) == []
+
+
+def test_system_says_what_a_launch_opens_and_a_pick_keeps_it_for_this_mac(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        said: list = []
+        monkeypatch.setattr(ui_system, "said", lambda text, col: said.append(text))
+        monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
+        d = _focus_rig(r, monkeypatch, "default")
+        _only(r, "system")
+        d.run(d.wait(2))
+        assert ui_system.LAUNCH_LABEL in said and "the startup patch" in said
+        d.run(d.pick("library.launch", 2), d.park(), d.wait(3))
+        assert r.lib.launch == "screen"
+        assert (r.lib.machine / "launch_opens").read_text() == "screen\n"
+        said.clear()
+        d.run(d.wait(2))
+        assert "the start screen" in said

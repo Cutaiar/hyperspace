@@ -16,10 +16,10 @@ from hyperspace.fx import BLENDS, FX_DIR, FxChain, FxState
 from hyperspace.view import SHAPE, ShapeState
 
 from ._10 import (
-    AUX_ONLY,
     CONST,
     FH,
     FW,
+    SECOND_INPUT,
     W,
     card_run,
     card_speckle,
@@ -326,7 +326,7 @@ def test_curve_keeps_black_black_and_a_kept_glow(ctx):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("name", sorted(set(FxState().specs) - AUX_ONLY))
+@pytest.mark.parametrize("name", sorted(set(FxState().specs) - SECOND_INPUT))
 def test_each_effect_changes_the_frame(ctx, name):
     base = render(ctx, FxState())
     st = FxState()

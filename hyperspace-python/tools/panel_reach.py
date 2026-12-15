@@ -106,7 +106,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
         "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
         "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
-        "learnspec", "undospec", "routespec")
+        "learnspec", "undospec", "routespec", "frametimes")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 

@@ -4,6 +4,8 @@ and where every effect's paths end on the loaded graph.
 - **An effect** (`effect`) is one effect node of a client's deck as its
   file declares it and as it runs now: its node id, its file's name and
   its label, its tip, its annotated params (key, label, a choice's names),
+  the keys its Python half adds (``extras``: `fx.extras`)
+  and the key they are drawn above (``extras_above``: `fx.extras_above`),
   its pads (`@pair`, `@volume`: their keys and label), why its file does
   not load or compile (``error``, "" when it does) and whether the faces
   draw (``faces``: some shape node's faces are on, or there is no shape
@@ -28,6 +30,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..fx import extras, extras_above
 from ..graph import (
     _PICTURE_PORTS,
     FED_BY_NOTHING,
@@ -195,6 +198,8 @@ def effect(deck: Any, name: Any) -> dict[str, Any] | Refusal:
         "name": name, "file": spec.name, "label": spec.label, "tip": spec.tip,
         "params": [{"key": p.key, "label": p.label, "choices": list(p.choices)}
                    for p in spec.params],
+        "extras": list(extras(spec)),
+        "extras_above": extras_above(spec),
         "pads": [{"keys": list(p.keys), "label": p.label} for p in getattr(spec, "pads", ())],
         "error": _error(chain, fx, name),
         "faces": not shapes or any(st.faces for st in shapes),

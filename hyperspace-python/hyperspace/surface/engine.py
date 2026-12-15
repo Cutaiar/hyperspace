@@ -217,10 +217,12 @@ class Surface:
     # (`outputs`); the app hands it over, None: the one deck's own
     output: Any = None
     # the SYSTEM page's watchers (`status`): the hot reloader, the stall log
-    # (`watchdog.Watchdog`) and the two decks' fade; the app hands them over, None:
-    # the one deck's own
+    # (`watchdog.Watchdog`), the control loop's frame times
+    # (`frametimes.FrameTimes`) and the two decks' fade; the app hands them over,
+    # None: the one deck's own
     reloader: Any = None
     watchdog: Any = None
+    frames: Any = None
     fade: Any = None
     # the panel window's two GRAPH pictures (`outputs.Preview`): what lies behind
     # the canvas, and what is on air for the inset (`pictures`, ``canvas``); the
@@ -356,6 +358,11 @@ class Surface:
         """Every folder under the loadable patches', empty ones too
         (`library.folders`). It walks the folders: asked on a poll."""
         return libverbs.folders(self, by)
+
+    def recent(self, by: Client) -> list[str] | Refusal:
+        """This Mac's recent loadable patches, the newest first
+        (`library.recent`). It reads the disk: asked when a start screen opens."""
+        return libverbs.recent(self, by)
 
     def key_fires(self, by: Client, key: Any, held: Any, beside: Any = ()) -> bool | Refusal:
         """Does `by`'s deck's live table fire on key `key` (a GLFW name, "O")
@@ -818,7 +825,7 @@ class Surface:
 
     def status(self, by: Client) -> dict[str, Any] | Refusal:
         """The SYSTEM page's status lines on `by`'s deck: the hot reloader's,
-        the stall log's, the GPU blocks, the devices, the outputs published
+        the stall log's, the frame times, the GPU blocks, the devices, the outputs published
         out and the desk log (`status.read`). The ``panel`` role's alone."""
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the status lines")

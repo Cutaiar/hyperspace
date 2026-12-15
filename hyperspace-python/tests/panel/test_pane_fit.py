@@ -514,7 +514,9 @@ def _module_strips(tmp_path, monkeypatch, width):
 def _show_row(tmp_path, monkeypatch):
     with build_rig(tmp_path) as rig:
         imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        for _ in range(3):                      # the install's row: the system section's
+        # the install's row: the system section's, in its setup fold, open
+        monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
+        for _ in range(3):
             page_frame(rig.panel, "system")
         rects = ui_loadable._state(rig.panel)["rects"]
         name, line = rects["show.name"], rects["show.line"]
