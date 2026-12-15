@@ -89,8 +89,9 @@ MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, windows.js
 NO_REGISTRY = "no device registry"
 NO_DEVICES = "no devices — drag one from the player board's tray"
 
+# a device kind in words where its name does not say it; any other reads as its name
 KIND_WORDS = {"midi": "MIDI desk", "gamepad": "gamepad", "hands": "hands", "bridge": "bridge",
-              "osc": "OSC", "analyzer": "analyzer", "kinect": "Kinect", "ndi": "NDI in",
+              "analyzer": "analyzer", "kinect": "Kinect", "ndi": "NDI in",
               "interface": "audio in", "camera": "camera"}
 
 

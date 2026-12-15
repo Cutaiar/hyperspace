@@ -1090,6 +1090,12 @@ def extras(spec: EffectSpec) -> tuple[str, ...]:
     return tuple(getattr(HOOKS.get(spec.hook), "EXTRAS", ()))
 
 
+def extras_above(spec: EffectSpec) -> str:
+    """The key of the param whose row `extras` are drawn right above
+    (the Python half's `EXTRAS_ABOVE`); "" puts them above every param."""
+    return getattr(HOOKS.get(spec.hook), "EXTRAS_ABOVE", "")
+
+
 _key = writes.key
 
 
