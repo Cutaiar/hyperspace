@@ -24,6 +24,7 @@ const token = (() => {
 let page = null, client = null;
 let snap = null, seq = null, run = null;
 let stale = true, reading = false;
+let again = false;                     // a read was asked for while one was under way
 let held = [];                         // events that arrived while the snapshot was read
 let rows = [];                         // the snapshot's writable number params, as objects
 let shown = [];                        // the ids on the page
@@ -52,9 +53,11 @@ function refused(got) {
 }
 
 async function read() {
-  if (reading) return;
+  if (reading) { again = true; return; }
   reading = true;
+  again = false;
   stale = true;
+  let later = [];
   try {
     let got;
     try {
@@ -75,11 +78,12 @@ async function read() {
       .filter((p) => p.writable && typeof p.norm === "number");
     $("#who").textContent = `${client} on ${snap.deck}: ${snap.patch}`;
     draw();
-    const later = held; held = [];
-    later.forEach(event);
+    later = held; held = [];
   } finally {
     reading = false;
   }
+  if (again) { read(); return; }        // the snapshot just read is already out of date
+  later.forEach(event);                 // one of these may ask for a read of its own
 }
 
 function draw() {
