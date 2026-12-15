@@ -1200,6 +1200,12 @@ class ParamView:
         """Its readouts at the ends it was declared with."""
         return self.rec.get("ends") or [None, None]
 
+    @property
+    def widest(self) -> str | None:
+        """Its longest readout anywhere in its range (over every detent of a
+        tapered one), or None where the engine said none."""
+        return self.rec.get("widest")
+
     # ---- what it holds ----
 
     @property

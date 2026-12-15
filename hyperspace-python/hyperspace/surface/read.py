@@ -211,8 +211,14 @@ def described(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, 
         if p.kind is Kind.CONTINUOUS:
             rec["marks"] = fader_marks(p, effect_spec(p, files))
             rec["ends"] = [readout(p, p.lo), readout(p, p.hi)]
+            said = [t for t in rec["ends"] if t is not None]
             if p.taper is not None:
                 rec["detents"] = [num(p.taper.map(i)) for i in range(p.taper.steps + 1)]
+                # an amount's ends are its shortest readouts ("0", "0.5"): the
+                # widest is found over every detent
+                said += [t for i in range(p.taper.steps + 1)
+                         if (t := readout(p, p.taper.map(i))) is not None]
+            rec["widest"] = max(said, key=len, default=None)
         out[pid] = rec
     return out
 
