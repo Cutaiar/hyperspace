@@ -161,7 +161,7 @@ The verbs and their arguments (`VERBS`):
   library's verbs on the group `id` names, each a batch of its own; those
   that load take ``air``, and ``load`` takes ``off_air``, the deck off air by
   the meta controller's road (`library`, which says what each does).
-- ``rename_patch`` (``name``, ``to``), ``trash`` (``name``), ``move``
+- ``rename_patch`` (``name``, ``to``), ``trash`` (``name``), ``move_patch``
   (``name``, ``folder``) and ``save_new`` (``name``, ``folder``) on the group
   `id` names; ``restore``, the trashed file `id` names; ``empty_trash``,
   named by no id; ``retake`` on the loadable patches, a new thumbnail of the

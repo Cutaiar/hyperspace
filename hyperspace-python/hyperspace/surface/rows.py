@@ -660,8 +660,9 @@ def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
     `remove_modifier`): a modifier of kind `id` added reading ``inputs``
     (source addresses, "" for none) with ``params`` (its kind's, by key);
     modifier `id`'s input ``at`` reading ``source`` (absent: none); modifier
-    `id` taken out, what fed it wired on to what it fed. Its params are
-    declared and dropped in the deck's registry."""
+    `id` taken out, what fed it wired on to what it fed. A param is clamped
+    to its kind's range (`modifiers.PARAMS`). Its params are declared and
+    dropped in the deck's registry."""
     reg = deck.reg
     if cmd.verb == "add_modifier":
         if cmd.id not in MOD_KINDS:
@@ -679,8 +680,11 @@ def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
             return Refusal(BAD_VALUE, f"a {cmd.id}'s params are numbers by "
                                       f"{', '.join(sorted(keys))}, not {params!r}")
 
+        spans = {sp.key: (sp.lo, sp.hi) for sp in MOD_PARAMS[cmd.id]}
+        vals = {k: min(max(float(v), spans[k][0]), spans[k][1]) for k, v in params.items()}
+
         def add() -> dict[str, Any]:
-            m = table.add_modifier(cmd.id, ins, reg, **{k: float(v) for k, v in params.items()})
+            m = table.add_modifier(cmd.id, ins, reg, **vals)
             return {"verb": cmd.verb, "id": m.id, "kind": m.kind}
         return add
     m = table.modifier(cmd.id)
@@ -887,6 +891,7 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     for got, m in zip(out["modifiers"], mods):
         got["output"] = _reading(router, m.address)
         got["input"] = _reading(router, m.inputs[0] if m.inputs else None)
+        got["feel"] = smooth_motion(m.params).to_json() if m.kind == "smooth" else None
     dropped = getattr(table, "dropped", ()) or ()
     out["dropped"] = [b.describe() for b, _ in dropped]
     out["notes"] = {"dropped": [f"{b.source} → {b.target}: {why}" for b, why in dropped],
@@ -952,8 +957,7 @@ def _structure(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> di
             "params": [{"pid": f"{m.id}.{sp.key}", "label": sp.label, "kind": sp.kind}
                        for sp in MOD_PARAMS[m.kind] if f"{m.id}.{sp.key}" in reg],
             "output": _reading(router, m.address),
-            "input": _reading(router, m.inputs[0] if m.inputs else None),
-            "feel": smooth_motion(m.params).to_json() if m.kind == "smooth" else None})
+            "input": _reading(router, m.inputs[0] if m.inputs else None)})
     out["mod_sources"] = [[a, lb] for a, lb in sources if not a.startswith("mod:")] + [
         [a, lb] for a, lb in lanes.items()]
     out["sinks"] = [{"source": b.source, "target": b.target, "enabled": bool(b.enabled),
