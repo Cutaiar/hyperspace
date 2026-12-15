@@ -41,10 +41,15 @@ however long it says nothing.
 
 **The frame.** `ControlDevice.poll` runs at its place in the scene-setter
 slot, before the registry's `ClientsDevice`: it publishes the events and
-feeds the slot read the frame before, then reads at most `MAX_MESSAGES`
-requests, each answered at once but a batch, which it queues
-(`ClientsDevice.send`) to land in this same frame, whose answer is sent as
-it lands. A message over `MAX_BYTES` drops its peer (ZeroMQ's MAXMSGSIZE).
+feeds the slot read the frame before, then reads requests, each answered at
+once but a batch, which it queues (`ClientsDevice.send`) to land in this
+same frame, whose answer is sent as it lands. It reads at most
+`MAX_MESSAGES` a frame, every client's together, and stops once it has
+spent `READ_MS` reading (at least one is read a frame); ZeroMQ's ROUTER
+takes them from each peer in turn. A message over `MAX_BYTES` drops its
+peer (ZeroMQ's MAXMSGSIZE). A batch from a client of any role but
+``panel`` holds at most `MAX_COMMANDS` commands; one with more is refused
+whole in words, so no one batch costs the landing more than a few ms.
 Nothing here blocks or starts a thread: libzmq's I/O thread moves the bytes.
 
 **Hot reload.** The sockets, the sessions and the token live on the
@@ -67,8 +72,8 @@ from typing import Any
 
 from ... import __version__
 from ...devices import Base
-from ..clients import PERFORMER, PLUGIN, ROLES
-from ..commands import PROTOCOL, Batch, Reply
+from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
+from ..commands import PROTOCOL, VERBS, Batch, Reply
 from ..refusal import BAD_COMMAND, BAD_TOKEN, NO_CLIENT, ROLE, WRONG_PROTOCOL, Refusal
 
 DIR = "~/.hyperspace/control"
@@ -76,7 +81,9 @@ DISCOVERY = "control.json"
 TRANSPORTS = ("ipc", "tcp")
 LOOPBACK = "127.0.0.1"
 MAX_MESSAGES = 64          # requests read a frame, every client's together
-MAX_BYTES = 1 << 20        # a request's largest; a peer that sends more is dropped
+READ_MS = 2.0              # the reading's time a frame; one request is always read
+MAX_BYTES = 1 << 16        # a request's largest; a peer that sends more is dropped
+MAX_COMMANDS = 64          # a batch's commands over the wire, but a panel's
 EVENT_HWM = 10_000         # events queued a subscriber before it loses the oldest
 FEED_HWM = 4
 EVENT_TOPIC = b"E"
@@ -88,6 +95,7 @@ OPS = ("hello", "snapshot", "describe", "subscribe", "batch", "ping", "bye")
 PROTOCOL_WORDS = "this engine speaks {ours}, not {theirs!r}; update the client"
 TOKEN_WORDS = "the token is not this engine's; read it again from {path}"
 ROLE_WORDS = "this engine admits {roles} over the wire, not {role!r}"
+COMMANDS_WORDS = "a batch holds at most {most} commands over the wire, not {n}; send them as more batches"
 HELLO_FIRST = "say hello first"
 
 
@@ -101,6 +109,9 @@ class Session:
     client: Any
     topic: bytes
     feed: dict[str, Any] = field(default_factory=dict)
+
+
+_clock = time.perf_counter
 
 
 def _folder(raw: Any) -> Path:
@@ -250,7 +261,10 @@ class Server:
         self._publish(surface)
         zmq = self.zmq
         self.reads = 0
-        for _ in range(MAX_MESSAGES):
+        start = _clock()
+        for n in range(MAX_MESSAGES):
+            if n and (_clock() - start) * 1000.0 >= READ_MS:
+                break
             try:
                 frames = self.router.recv_multipart(zmq.NOBLOCK)
             except zmq.Again:
@@ -358,12 +372,18 @@ class Server:
             return
         topic = secrets.token_hex(6).encode()
         self.sessions[ident] = Session(ident, got, topic)
+        verbs = VERBS_OF.get(got.role)
         self.send(ident, {"op": "welcome", "ask": ask, "proto": PROTOCOL, "build": __version__,
                           "client": got.id, "role": got.role, "topic": topic.decode(),
-                          "events": self.addr["events"], "feed": self.addr["feed"]})
+                          "events": self.addr["events"], "feed": self.addr["feed"],
+                          "ops": list(OPS), "verbs": sorted(VERBS if verbs is None else verbs),
+                          "max_bytes": MAX_BYTES,
+                          "max_commands": None if got.role == PANEL else MAX_COMMANDS})
 
     def _batch(self, s: Session, ask: Any, doc: Any, clients: Any) -> None:
         got = Batch.from_json(doc)
+        if not isinstance(got, Refusal) and s.client.role != PANEL and len(got.commands) > MAX_COMMANDS:
+            got = Refusal(BAD_COMMAND, COMMANDS_WORDS.format(most=MAX_COMMANDS, n=len(got.commands)))
         if isinstance(got, Refusal):
             self.send(s.ident, {"op": "reply", "ask": ask, "reply": Reply(False, got).to_json()})
             return
