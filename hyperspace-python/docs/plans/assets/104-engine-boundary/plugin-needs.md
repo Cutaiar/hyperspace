@@ -53,8 +53,12 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
 - A request is answered in the engine's next frame or two (a `batch` lands in
   the scene-setter slot). Time out at about 5 s and treat the engine as gone.
 - `LINGER` 0 on every socket, so closing never waits.
-- A request over 1 MiB drops your connection (`MAX_BYTES`). A patch blob is
-  usually 10–100 KB.
+- A request over the server's `MAX_BYTES` drops your connection: 1 MiB on
+  `main` today, 64 KB once the server hardening lands (it then says
+  `max_bytes` and `max_commands` in the `welcome`; read them from there). A
+  patch blob is at most 48 KB of text (`blob.PATCH_MAX`), so a `patch_in`
+  request fits in 64 KB; the largest loadable patch in the library is about
+  11 KB.
 
 ## 3. Saying hello
 
@@ -175,6 +179,9 @@ most once a second; keep the last one in memory for `getStateInformation`):
   Store it as it is (it is valid JSON, but the plugin never needs to parse
   it). Store `schema` beside it if the host's state has room.
 - It writes nothing and is no undo step.
+- A patch whose text is over 48 KB is refused `bad-value` ("patch_out: the
+  patch is N KB as text; a blob is 48 KB at most…"): it could not come back
+  in. Show the words and keep the last blob that fitted.
 
 **In.** When the project reopens (`setStateInformation`), after hello:
 
@@ -194,8 +201,8 @@ most once a second; keep the last one in memory for `getStateInformation`):
 - **Refused whole, in words, with nothing written:** text that is not a JSON
   object or names no patch (`bad-value`); a blob from a newer build
   ("…was saved by a newer build…: update"); a blob from an older build (it
-  names `tools/migrate_library.py`, `refused`). Show the words; keep the blob
-  as it is.
+  names `tools/migrate_library.py`, `refused`); text over 48 KB
+  (`bad-value`). Show the words; keep the blob as it is.
 - The patch lands under its own name, clean, and **unsaved**: the panel's
   Save is refused and Save As names a file, so a project's copy never writes
   over the library's file of the same name.
@@ -247,10 +254,13 @@ the release `end`, so the drag is one undo step.
 ## 7. What is not on the engine side yet
 
 - **R3, the host's fast lane feed** (the DAW's automation into the slots, at
-  60–120 Hz, latest-wins, with host timestamps, R5): another item, a new
-  `ingest` channel built on branch `claude/p2-ingest`. It makes the host's
-  lane scheme, whose labels and routes then appear in the snapshot's
-  `lanes`. Until it lands, the slots have no lanes to drive.
+  60–120 Hz, latest-wins, with host timestamps, R5): another item, built on
+  branch `claude/p2-ingest`: the host's lanes pushed to a ZeroMQ `PULL`
+  socket and fed into the router (`Router.feed`) as the host's lane scheme,
+  whose labels and routes then appear in the snapshot's `lanes`. Read that
+  branch (or its merged ARCHITECTURE row) for the socket, its endpoint in
+  the discovery file and the message. Until it lands, the slots have no
+  lanes to drive.
 - **R4, audio from the host** into the engine's analyzers: not built and not
   in this phase.
 - **The "Open the panel" button** (plan 104 §3.12, D): needs the panel as its

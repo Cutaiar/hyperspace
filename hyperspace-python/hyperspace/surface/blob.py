@@ -6,13 +6,15 @@ of it: what a DAW plugin keeps inside its host's project.
   write (`loadable.dumps` of `LoadedPatch.document`), ``schema``, the
   version that text is in (`schema.SAVE_SCHEMA`), the patch's ``name``,
   whether it is ``dirty`` and ``unsaved``, and the ``deck``. It writes
-  nothing and is no undo step.
+  nothing and is no undo step. A patch whose text is over `PATCH_MAX`
+  (48 KB) is refused in words, since it could not come back in.
 - ``patch_in`` (``patch``, the text ``patch_out`` gave; ``air``): that
   patch loaded on the client's deck, **one undo step** labelled with the
   client, so its own ``undo`` takes it back. The text is read as a
   loadable patch's file is (`schema.refusal`): an older schema is refused
   naming the tool that lifts it, a newer one is refused saying to update
-  this build, text that is no JSON object or names no patch is refused;
+  this build, text that is no JSON object or names no patch is refused, as
+  is text over `PATCH_MAX`;
   each in words, before anything lands. Its step is named ``patch_in
   <name>`` after the client, unless its batch has a label. What the load itself refuses
   (`LoadedPatch.load_doc`: a graph it cannot read) puts back what was
@@ -48,6 +50,11 @@ from .library import library_of, on_air
 from .refusal import BAD_VALUE, NOTHING, REFUSED, Refusal
 
 VERBS = ("patch_out", "patch_in")
+# a blob's largest text, in UTF-8 bytes: escaped into a request (about 1.2×) it
+# still fits the transport's smallest message limit, 64 KB
+PATCH_MAX = 48 * 1024
+TOO_BIG = ("{verb}: the patch is {size} KB as text; a blob is {most} KB at most, so it "
+           "crosses the transport in one message")
 WHERE = "the patch handed in"
 NOT_TEXT = "patch_in takes patch as the text patch_out gave, not {got}"
 NOT_JSON = "patch_in: the patch is not a loadable patch's text: {why}"
@@ -84,10 +91,16 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
     if lib is None or lp is None:
         return Refusal(NOTHING, f"{words} has no loaded patch")
     if cmd.verb == "patch_out":
-        return lambda: _out(surface, deck, lib, lp)
+        name = lib.current(LOADABLE) or UNTITLED_PATCH
+        text = dumps(lp.document(name))
+        if (why := _too_big("patch_out", text)) is not None:
+            return why
+        return lambda: _out(surface, deck, lib, lp, name, text)
     text = cmd.args["patch"]
     if not isinstance(text, str):
         return Refusal(BAD_VALUE, NOT_TEXT.format(got=type(text).__name__))
+    if (why := _too_big("patch_in", text)) is not None:
+        return why
     air = cmd.args.get("air", False)
     if not isinstance(air, bool):
         return Refusal(BAD_VALUE, f"patch_in takes air as true or false, not {air!r}")
@@ -118,9 +131,15 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
     return land
 
 
-def _out(surface: Any, deck: Any, lib: Any, lp: Any) -> dict[str, Any]:
-    name = lib.current(LOADABLE) or UNTITLED_PATCH
-    doc = lp.document(name)
-    return {"verb": "patch_out", "id": "", "schema": doc.get("schema", schema.SAVE_SCHEMA),
-            "name": name, "patch": dumps(doc), "dirty": bool(lp.is_dirty()),
+def _too_big(verb: str, text: str) -> Refusal | None:
+    size = len(text.encode())
+    if size <= PATCH_MAX:
+        return None
+    return Refusal(BAD_VALUE, TOO_BIG.format(verb=verb, size=-(-size // 1024),
+                                             most=PATCH_MAX // 1024))
+
+
+def _out(surface: Any, deck: Any, lib: Any, lp: Any, name: str, text: str) -> dict[str, Any]:
+    return {"verb": "patch_out", "id": "", "schema": schema.SAVE_SCHEMA,
+            "name": name, "patch": text, "dirty": bool(lp.is_dirty()),
             "unsaved": bool(lib.unsaved(LOADABLE)), "deck": surface.words(deck)}

@@ -13,11 +13,12 @@ import json
 
 import pytest
 from support.undo import DT, SETTLE, boot
+from support.wire import ROOT
 
 from hyperspace import schema, surface, undo
 from hyperspace.library import LOADABLE
 from hyperspace.routing import Binding
-from hyperspace.surface import Batch, ClientsDevice, Command
+from hyperspace.surface import Batch, ClientsDevice, Command, blob
 from hyperspace.surface.read import EDITED_IDLE_S, EDITED_S
 from hyperspace.surface.refusal import BAD_COMMAND, BAD_VALUE, REFUSED, ROLE
 
@@ -347,3 +348,25 @@ def test_a_patch_that_will_not_read_is_looked_at_only_when_next_due(rig, monkeyp
     rig.reg[PID].set_norm(0.9)
     _frame(rig, round(EDITED_S / DT) - 2)
     assert len(calls) == 1
+
+
+def test_a_blob_over_the_largest_a_message_carries_is_refused_in_words(rig):
+    daw = _plugin(rig)
+    doc = json.loads(_out(rig, daw)["patch"])
+    doc["note"] = "x" * blob.PATCH_MAX
+    why = _refused_whole(rig, daw, json.dumps(doc))
+    assert why.code == BAD_VALUE
+    assert why.words.startswith("patch_in: the patch is ") and why.words.endswith(
+        "KB as text; a blob is 48 KB at most, so it crosses the transport in one message")
+
+
+def test_a_patch_too_large_to_come_back_in_is_not_taken_out(rig, monkeypatch):
+    monkeypatch.setattr(blob, "PATCH_MAX", 100)
+    got = _send(rig, Command("patch_out"), c=_plugin(rig))
+    assert not got.ok and got.refusal.code == BAD_VALUE
+    assert got.refusal.words.startswith("patch_out: the patch is ")
+
+
+def test_the_largest_patch_in_the_library_fits_a_blob():
+    largest = max(len(p.read_bytes()) for p in (ROOT / "loadable").rglob("*.json"))
+    assert largest <= blob.PATCH_MAX
