@@ -3773,6 +3773,12 @@ def ungroup(panel, gid: str) -> str | None:
     return _group_landed(panel, Command("ungroup", gid))
 
 
+def delete_group(panel, gid: str) -> str | None:
+    """Delete group: every member node deleted, the group with them, one undo
+    step (`Edit.delete_group`)."""
+    return _group_landed(panel, Command("delete_group", gid))
+
+
 def rename_group(panel, gid: str, name: str) -> str | None:
     return _group_landed(panel, Command("rename_group", gid, {"name": name}))
 
@@ -4674,7 +4680,7 @@ def _patch_drop(panel, st: dict, view: graphmodel.View) -> None:
 
 def _group_menu(panel, st: dict, view: graphmodel.View, g, m: ui_menu.Menu) -> None:
     """A group's right-click menu: Open / Fold, Rename… (the side pane's
-    name, the group selected), Ungroup."""
+    name, the group selected), Ungroup, Delete group."""
     def form(update: bool = False) -> None:
         st["select_group"] = g.id
         open_patch_form(panel, g, update=update)
@@ -4686,6 +4692,7 @@ def _group_menu(panel, st: dict, view: graphmodel.View, g, m: ui_menu.Menu) -> N
     if g.patch:
         m.item("update patch", lambda: form(True))
     m.item("ungroup", lambda: ungroup(panel, g.id))
+    m.item("delete group", lambda: delete_group(panel, g.id))
 
 
 def _group_item(panel, st: dict, m: ui_menu.Menu) -> None:
@@ -8278,7 +8285,7 @@ def _delete(panel, st: dict, view: graphmodel.View) -> None:
                     ed.reject_deleted_item()
                     g = group_at(view, names.get(nk.id(), "")[2:])     # a group's members
                     if g is not None:
-                        _note(st, graphmodel.GROUP_NO_DELETE.format(name=g.name))
+                        delete_group(panel, g.id)       # its nodes go, the canvas redraws
                     continue
                 DELETE_NODE.get(n.kind, _fixture_node_cut)(panel, st, view, n)
                 # the editor forgets where a node it deleted sat: one drawn

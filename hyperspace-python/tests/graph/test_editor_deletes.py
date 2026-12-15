@@ -127,3 +127,28 @@ def test_deleting_a_keyed_effect_takes_its_slot_one_its_key_and_bypasses_it(tmp_
     assert not [w for w in spec.wires if G.effect_of(w.src) == "acid.1"
                 or G.effect_of(w.node) == "acid.1"]
     assert spec.keys == () and not [x for x in spec.effects if x.name == "acid.1"]
+
+
+def test_deleting_a_composite_closes_the_chain_over_its_first_inlet(tmp_path):
+    rig, e, pushed = free_rig(tmp_path / "comp", ("scene", "acid.1.slot.1.image"),
+                              ("acid.1.slot.1", "composite.1.under"),
+                              ("composite.1", "output.all.image"),
+                              nodes=({"kind": "composite"},))
+    assert e.drop_node("render:composite.1") is None
+    assert wires_of(rig) == {("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "output.all.image")}
+    assert len(pushed) == 1
+
+
+def test_deleting_a_group_takes_every_member_and_closes_the_chain_around_them(tmp_path):
+    rig, e, pushed = free_rig(tmp_path / "grp", ("scene", "acid.1.slot.1.image"),
+                              ("acid.1.slot.1", "wobble.1.slot.1.image"),
+                              ("wobble.1.slot.1", "output.all.image"))
+    pre = rig.loaded_patch
+    pre.groups = [{"id": "group.1", "name": "pair", "open": False,
+                   "nodes": ["render:acid.1", "render:wobble.1"]}]
+    e.loaded_patch = pre
+    assert e.delete_group("group.1") is None
+    assert pre.groups == []
+    assert wires_of(rig) == {("scene", "output.all.image")}
+    assert pushed == ["delete pair"] and e.said == "pair deleted, with its 2 nodes"
+    assert e.delete_group("group.1") == graphview.NO_GROUP.format(gid="group.1")
