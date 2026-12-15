@@ -44,7 +44,7 @@ def test_a_performer_is_refused_a_knob_that_can_cost_a_frame(rig):
 
 
 @pytest.mark.parametrize("pid", ["bloom.1.taps", "prism.2.taps", "zoomblur.1.taps", "mandel.1.iters",
-                                 "mandel.1.tier", "mandel.1.skip", "instances.3.count",
+                                 "mandel.1.tier", "mandel.1.skip", "mandel.1.dive_at", "mandel.1.dive_snap", "instances.3.count",
                                  "doublevision.1.copies", "octaves.2.octaves", "shape.1.frac_far",
                                  "delay.1.depth", "resize.1.size", "segment.1.quality",
                                  "dream.1.layer", "dream.1.steps", "dream.1.octaves"])
