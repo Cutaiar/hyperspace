@@ -10,10 +10,10 @@ from imgui_bundle import imgui
 
 from hyperspace import ui, ui_graph, ui_nav, ui_tempo
 
-from ._3 import _st, pane  # noqa: F401
+from ._3 import SLID, _st, pane  # noqa: F401
 
 
-def test_the_rail_and_the_pane_are_the_pages_whole_height_with_the_canvas_between(
+def test_the_rail_and_the_pane_are_the_pages_whole_height_over_the_canvas_edges(
         pane):  # noqa: F811
     r, d = pane
     st = _st(r)
@@ -24,25 +24,30 @@ def test_the_rail_and_the_pane_are_the_pages_whole_height_with_the_canvas_betwee
     assert toggle[1] - ui_graph.RAIL_PAD == pytest.approx(cy)    # the rail from the same top
     assert px + _pw == pytest.approx(cx + cw)                    # the pane over the canvas's edge
     assert st["head_bars"] == set()
+    rail = st["rail_takes"]
+    assert 0 < rail < px - cx                                    # canvas shows between the two
     for key in ("graph.canvas", ui_tempo.TAP, ui_tempo.TRIGGER, ui_graph.RAIL_ID):
-        assert d.rects[key][2] <= cx - ui_graph.TEMPO_GAP, key   # every card left of the canvas
+        assert cx <= d.rects[key][0] and d.rects[key][2] <= cx + rail, key   # every card on the rail
     assert d.rects[ui_tempo.TAP][3] < d.rects["graph.canvas"][1]     # stacked: the clock first
 
 
 def test_the_rail_shut_is_a_bar_wide_and_a_bar_opens_its_card_beside_it(pane):  # noqa: F811
     r, d = pane
     st = _st(r)
-    (cx, _cy), (cw, _ch) = r.panel.canvas_px[:2]
+    canvas, open_w = r.panel.canvas_px[:2], st["rail_takes"]
     d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
     assert not ui_nav.value(r.panel, "ui.rail")
+    assert "graph.canvas" in d.rects                             # sliding shut: still its cards
+    d.run(d.wait(SLID))
     assert st["head_bars"] == {"patch", "canvas", "tempo"}       # every card this rig has
     assert "graph.canvas" not in d.rects and ui_tempo.TAP not in d.rects
-    (sx, _sy), (sw, _sh) = r.panel.canvas_px[:2]
-    assert sx < cx and sw == pytest.approx(cw + (cx - sx))       # the canvas has the room
+    assert r.panel.canvas_px[:2] == canvas                       # the canvas is where it was
+    sx = canvas[0][0] + st["rail_takes"]
+    assert st["rail_takes"] < open_w
     bars = [d.rects[ui_graph.bar_id(key)] for key in ("tempo", "patch", "canvas")]
     for a, b in itertools.pairwise(bars):
         assert a[3] < b[1] and a[2] - a[0] == ui_graph.BAR_W     # down the rail, none over another
-    assert bars[0][2] < sx
+    assert bars[0][2] < sx                                       # on the strip
     taps = len(r.clock.taps)
     d.run(d.click(ui_graph.bar_id("tempo")), d.wait(2))
     assert d.rects[ui_tempo.TAP][0] > bars[0][2]                 # the whole card, at its right
@@ -50,18 +55,18 @@ def test_the_rail_shut_is_a_bar_wide_and_a_bar_opens_its_card_beside_it(pane):  
     assert len(r.clock.taps) == taps + 1
     d.run(d.key(imgui.Key.escape), d.wait(2))
     assert ui_tempo.TAP not in d.rects
-    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
+    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(SLID))
     assert ui_nav.value(r.panel, "ui.rail") and st["head_bars"] == set()
-    assert r.panel.canvas_px[0][0] == pytest.approx(cx)
+    assert r.panel.canvas_px[:2] == canvas and st["rail_takes"] == open_w
 
 
 def test_this_mac_keeps_whether_the_rail_was_left_shut(pane):  # noqa: F811
     r, d = pane
     machine = r.lib.machine
-    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
+    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(SLID))
     assert ui_graph.read_open(machine, "rail_open") is False
     assert ui_graph.read_open(machine) is not False              # the side pane's: its own key
-    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
+    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(SLID))
     assert ui_graph.read_open(machine, "rail_open") is True
 
 

@@ -1093,7 +1093,6 @@ def page(panel, dt: float) -> None:
     # at its right are the page's whole height, and the canvas lies between
     # the rail and the page's right edge; a narrow page has the cards as a
     # head along its top and the pane under the canvas
-    top = imgui.get_cursor_screen_pos()
     page_size = imgui.get_content_region_avail()
     wide = st["beside"] or page_size.x >= WIDE
     if st["machine"] is None:                   # asked until a library is attached
@@ -1108,6 +1107,8 @@ def page(panel, dt: float) -> None:
             if kept is not None:
                 ui_nav.put(panel, target, kept)
             st[f"{key}_kept"] = kept
+        st.pop("side_t", None)      # as this Mac left them, with no slide to there
+        st.pop("rail_t", None)
     up = bool(ui_nav.value(panel, "ui.side"))
     rail_up = bool(ui_nav.value(panel, "ui.rail"))
     for key, now in (("side_open", up), ("rail_open", rail_up)):
@@ -1116,41 +1117,49 @@ def page(panel, dt: float) -> None:
             write_open(st["machine"], now, key)   # shut or opened since: this Mac's, as the width is
             st[f"{key}_kept"] = now
     cards = head_cards(panel, st, view, True, page_size.x)
-    with _dimmed(panel):
-        if wide:
-            # down the rail, what is played by hand first: the meta controller's cards
-            cards = [c for c in cards if c.right] + [c for c in cards if not c.right]
-            rail_w = rail_width(cards, rail_up)
-            _rail(panel, st, cards, (top.x, top.y), (rail_w, page_size.y), rail_up)
-            imgui.set_cursor_screen_pos(imgui.ImVec2(top.x + rail_w + TEMPO_GAP, top.y))
-        else:
+    if wide:
+        # down the rail, what is played by hand first: the meta controller's cards
+        cards = [c for c in cards if c.right] + [c for c in cards if not c.right]
+        rail_t, side_t = _slide(st, "rail_t", rail_up, dt), _slide(st, "side_t", up, dt)
+        rail_open_w = rail_width(cards, True)
+        rail_w = rail_width(cards, False)
+        rail_w += (rail_open_w - rail_w) * rail_t
+        st["rail_takes"] = rail_width(cards, rail_up)
+    else:
+        st.pop("rail_t", None)
+        st.pop("side_t", None)
+        rail_t, side_t, rail_w, rail_open_w = 0.0, 1.0 if up else 0.0, 0.0, 0.0
+        st["rail_takes"] = 0.0
+        with _dimmed(panel):
             _head(panel, st, cards)
     avail = imgui.get_content_region_avail()
     # (the frame's width is clamped to the canvas; the remembered one is not,
     # so a narrow window never shrinks what a wide one was set to)
     side = side_width(st["side_w"], avail.x)
-    # the canvas keeps its size whatever the side pane does: the node editor
-    # re-centres its view whenever its canvas changes size (no
-    # `CanvasSizeMode` keeps the top-left), so a selection that narrowed it
-    # panned every node. The details are laid over its edge instead, and
-    # what else changes the size (a window, the rail shut or opened) is
-    # `keep_corner`'s.
+    # the canvas is the page's whole size whatever the rail and the side pane
+    # do: both lie over it, so its picture never moves while they slide, and
+    # the node editor never sees its canvas change size for them (it
+    # re-centres its view when it does: no `CanvasSizeMode` keeps the
+    # top-left). What does change the size (a window) is `keep_corner`'s.
     origin = imgui.get_cursor_screen_pos()
-    apart = up and wide         # the pane a surface of its own, as the rail is
-    if up:
+    drawn = side_t > 0.0 if wide else up    # the pane itself, not its button alone
+    if drawn:
         pos, size = details_rect((origin.x, origin.y), (avail.x, avail.y), wide, side,
                                  band_height(avail.y, ui_pane.showing(panel) != ui_pane.SELECTION))
-        st["pane_takes"] = ("beside", size[0] + TEMPO_GAP) if wide else ("below", size[1])
+        st["pane_takes"] = ("beside", size[0] if up else 0.0) if wide else ("below", size[1])
+        pos = (pos[0] + (1.0 - side_t) * size[0], pos[1])       # sliding in from the page's edge
     else:                                       # shut: its button alone, and all the canvas
         pos, size = shut_rect((origin.x, origin.y), avail.x)
         st["pane_takes"] = ("beside", 0.0)
+    rail = ((origin.x, origin.y), (rail_w, avail.y)) if wide else None
     # the node editor still sees a right-click over the details (they lie on
     # its canvas): noted here, before it draws, so `_menus` opens no graph
     # menu there and the control's own Learn menu opens
     mouse = imgui.get_mouse_pos()
     st["details_rect"] = (pos, size)          # (shut, the button's: a click on it is no canvas click)
-    st["over_details"] = (pos[0] - (TEMPO_GAP if apart else 0.0) <= mouse.x < pos[0] + size[0]
-                          and pos[1] <= mouse.y < pos[1] + size[1])
+    st["over_details"] = any(
+        x <= mouse.x < x + w and y <= mouse.y < y + h
+        for (x, y), (w, h) in ((pos, size), *((rail,) if rail else ())))
     canvas = imgui.ImVec2(max(avail.x, 80.0), max(avail.y, 80.0))
     # where the canvas is and whose draw list it lands on, for
     # `replay.grab` (`panel:graph`): the page window's own list carries the
@@ -1159,10 +1168,14 @@ def page(panel, dt: float) -> None:
     fbs = imgui.get_io().display_framebuffer_scale
     panel.canvas_px = ((float(origin.x), float(origin.y)), (float(canvas.x), float(canvas.y)),
                        (float(fbs.x), float(fbs.y)), imgui.internal.get_current_window().name)
-    # (the part of the canvas the pane does not lie over, as the inset's)
-    side_of, cut = st["pane_takes"]
-    clear = (canvas.x - cut, canvas.y) if side_of == "beside" else (canvas.x, canvas.y - cut)
-    shown = _backdrop(panel, st, (origin.x, origin.y), clear)
+    # (the part of the canvas neither lies over, as the inset's)
+    if wide:
+        free = (origin.x + rail_w, origin.y)
+        clear = (canvas.x - rail_w - (side_t * size[0] if drawn else 0.0), canvas.y)
+    else:
+        free = (origin.x, origin.y)
+        clear = (canvas.x, canvas.y - (size[1] if up else 0.0))
+    shown = _backdrop(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
     _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y), panel)
     with _dimmed(panel):
         _canvas(panel, st, view, canvas, canvas_look(panel)[1] if shown else 0.0)
@@ -1171,33 +1184,29 @@ def page(panel, dt: float) -> None:
     # of the pane beside it, above the band under it (a narrow page)
     page_list = imgui.get_window_draw_list()
     i0 = page_list.idx_buffer.size()         # (`replay` cuts these out, with the pane's ground)
-    _monitor(panel, (origin.x, origin.y), clear)
-    # the pane: its bottom is the canvas's, so the page ends where it did
-    imgui.set_cursor_screen_pos(imgui.ImVec2(*pos))
-    # the pane's ground and border, drawn here rather than by the child.
-    # Beside the canvas the pane is a surface of its own, as the rail is:
-    # four round corners, `TEMPO_GAP` clear of the canvas. The canvas keeps
-    # its size underneath, so the page's ground is laid over its edge from
-    # the gap on and the canvas's frame is closed with a line where the gap
-    # starts. Under the canvas (a narrow page) it is a square band on the
-    # canvas's own frame, and shut, its button's corners inside the canvas
-    # are round. On the page's list these would be in the canvas's picture,
-    # as the child's scrollbar would (imgui draws that on the parent's list
-    # inside `begin_child`), so the indices they take are noted for
-    # `replay` to cut out
+    _monitor(panel, free, clear)
+    # the canvas is a surface as the rail and the pane are: framed with the
+    # same round corners (all four, or the top two over the band under it).
+    # The frame, the rail's ground and the pane's are drawn here rather
+    # than by the children. On the page's list they would be in the
+    # canvas's picture, as a child's scrollbar would (imgui draws that on
+    # the parent's list inside `begin_child`), so the indices they take are
+    # noted for `replay` to cut out
     style = imgui.get_style()
+    _round_frame(page_list, (origin.x, origin.y),
+                 (origin.x + canvas.x, origin.y + (canvas.y if wide else clear[1])),
+                 style.child_rounding, bottom=wide)
+    if rail is not None:
+        with _dimmed(panel):
+            _rail(panel, st, cards, *rail, rail_t > 0.0, rail_open_w - 2 * RAIL_PAD)
+    # the pane: its bottom is the canvas's, so the page ends where it did.
+    # Beside the canvas it has four round corners, as its button has while
+    # it is shut; under the canvas (a narrow page) it is a square band
+    imgui.set_cursor_screen_pos(imgui.ImVec2(*pos))
     a, b = imgui.ImVec2(*pos), imgui.ImVec2(pos[0] + size[0], pos[1] + size[1])
-    if apart:
-        page_list.add_rect_filled(imgui.ImVec2(pos[0] - TEMPO_GAP, pos[1] - 1.0),
-                                  imgui.ImVec2(b.x + 1.0, b.y + 1.0),
-                                  imgui.get_color_u32(imgui.Col_.window_bg))
-    # the canvas is a surface like them: what shows of it framed with the
-    # same round corners (all four, or the top two over the band under it)
-    _round_frame(page_list, (origin.x, origin.y), (origin.x + clear[0], origin.y + clear[1]),
-                 style.child_rounding, bottom=side_of == "beside")
     if up and not wide:
         r, corners = 0.0, imgui.ImDrawFlags_.round_corners_none
-    else:       # beside the canvas, or its button in the canvas's corner: the same corners
+    else:
         r, corners = style.child_rounding, imgui.ImDrawFlags_.round_corners_all
     page_list.add_rect_filled(a, b, imgui.get_color_u32(imgui.Col_.window_bg), r, corners)
     page_list.add_rect(a, b, imgui.get_color_u32(imgui.Col_.border), r,
@@ -1205,11 +1214,11 @@ def page(panel, dt: float) -> None:
     imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
     opened = imgui.begin_child("##graph.side", imgui.ImVec2(*size), imgui.ChildFlags_.borders,
-                               0 if up else imgui.WindowFlags_.no_scrollbar)
+                               0 if drawn else imgui.WindowFlags_.no_scrollbar)
     imgui.pop_style_color()
     omit = (i0, page_list.idx_buffer.size())
     st["pane_window"] = imgui.internal.get_current_window().name   # (the tests find it by it)
-    if opened and up:
+    if opened and drawn:
         _side_toggle(panel, True)
         if wide:                        # the grip on the column's left edge, then the details
             _grip(st, pos, size, avail.x, side)
@@ -1221,7 +1230,7 @@ def page(panel, dt: float) -> None:
                      sel_words(sel), home[0] if home else None, TOGGLE + TOGGLE_GAP)
     elif opened:
         _side_toggle(panel, False)
-    if not (opened and up):
+    if not (opened and drawn):
         ui_pane.undrawn(st)
     imgui.end_child()
     _settle_take_over(st)
@@ -1261,7 +1270,9 @@ def _round_frame(dl, lo: tuple[float, float], hi: tuple[float, float], r: float,
                 imgui.get_style().child_border_size, flags)
 
 
-ROUND_STEPS = 8          # the segments of a corner's quarter circle (`_round_frame`)
+ROUND_STEPS = 8
+SLIDE_S = 0.16           # the rail's and the side pane's slide, shut to open, seconds
+SLIDE_DT_MOST = 0.05     # …a frame longer than this moves it as one this long          # the segments of a corner's quarter circle (`_round_frame`)
 
 
 def _menu_up() -> bool:
@@ -2026,6 +2037,21 @@ def _bar(card: Card, panel, size: tuple[float, float] | None = None,
     imgui.pop_style_var(2)
 
 
+def _slide(st: dict, key: str, on: bool, dt: float) -> float:
+    """How far open a surface is this frame, 0 shut … 1 open, eased: the
+    state `st[key]` moved toward `on` at `SLIDE_S` a whole travel. A surface
+    first seen is where it is to be."""
+    goal = 1.0 if on else 0.0
+    t = st.get(key)
+    if t is None:
+        t = goal
+    else:
+        step = min(max(dt, 0.0), SLIDE_DT_MOST) / SLIDE_S
+        t = min(t + step, goal) if t < goal else max(t - step, goal)
+    st[key] = t
+    return t * t * (3.0 - 2.0 * t)
+
+
 def rail_width(cards: list[Card], up: bool) -> float:
     """The rail's width: its widest card and `RAIL_PAD` each side while it
     is `up`; shut, a bar's."""
@@ -2034,14 +2060,16 @@ def rail_width(cards: list[Card], up: bool) -> float:
 
 
 def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
-          size: tuple[float, float], up: bool) -> None:
+          size: tuple[float, float], up: bool, open_w: float) -> None:
     """The rail: the page's left column, its whole height, the cards
     (`head_cards`) stacked down it under its title and its shut / open
     button (`ui.rail`, `_rail_toggle`). Open, each card is whole and as wide
     as the widest; the cards a page that short has no room for are bars
     lying across the rail (`head_bars`, by height). Shut, the rail is a
     bar wide and every card is a bar. A bar opens its card at the rail's
-    right. `st["head_bars"]` is the keys drawn as bars."""
+    right. While it slides between the two it is laid out open, `open_w`
+    inside its padding, and `size` clips it. `st["head_bars"]` is the keys
+    drawn as bars."""
     style = imgui.get_style()
     a, b = imgui.ImVec2(*pos), imgui.ImVec2(pos[0] + size[0], pos[1] + size[1])
     dl = imgui.get_window_draw_list()
@@ -2055,7 +2083,7 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     flags = imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
     if imgui.begin_child("##graph.rail", imgui.ImVec2(*size), imgui.ChildFlags_.borders, flags):
         imgui.pop_style_color()
-        inner = size[0] - 2 * RAIL_PAD
+        inner = open_w if up else size[0] - 2 * RAIL_PAD
         _rail_toggle(panel, up, inner)
         room = imgui.get_content_region_avail().y
         if up:
@@ -2730,7 +2758,7 @@ def _backdrop(panel, st: dict, origin, avail) -> bool:
     """The Canvas node's picture behind the canvas this frame (and asked
     for again next frame): drawn on the page's own draw list before the editor opens, so
     the editor's ground — faded by `_canvas` — and every node lie over it.
-    It lies in `avail`, the canvas left of (or above) the side pane, as the
+    It lies in `avail`, the whole canvas under the rail and the side pane, as the
     Canvas node's fit says (`backdrop_placed`). The picture is the client's
     ``canvas`` picture ``backdrop``. True when it was drawn."""
     client = ui_client.of(panel)
@@ -3180,18 +3208,22 @@ def ask_fit(st: dict, instant: bool = False) -> None:
 
 
 def fit_box(content: tuple[float, float, float, float], canvas: tuple[float, float],
-            pane: tuple[str, float], most_zoom: float) -> tuple[float, float, float, float]:
+            pane: tuple[str, float], most_zoom: float, left: float = 0.0,
+            ) -> tuple[float, float, float, float]:
     """The canvas box (x0, y0, x1, y1, canvas units) the editor is to frame
     so `content` sits centred in the part of the canvas the pane leaves —
     `pane` is ("beside", its width) or ("below", its height), in screen px —
+    and `left` is the rail's width over its left edge —
     never larger on screen than `most_zoom` px a unit. The box has the
     canvas's own aspect, so the editor's fit maps it onto the canvas
     whole: the content's box grown to the visible part's aspect (and to
-    that part's size at `most_zoom`), then out under the pane. Pure."""
+    that part's size at `most_zoom`), then out under the pane and the rail. Pure."""
     x0, y0, x1, y1 = content
     cw, ch = max(canvas[0], 1.0), max(canvas[1], 1.0)
     side, cut = pane
-    vw, vh = (max(cw - cut, 1.0), ch) if side == "beside" else (cw, max(ch - cut, 1.0))
+    cw_free = max(cw - left, 1.0)
+    vw, vh = ((max(cw_free - cut, 1.0), ch) if side == "beside"
+              else (cw_free, max(ch - cut, 1.0)))
     w, h = max(x1 - x0, 1.0), max(y1 - y0, 1.0)
     z = max(most_zoom, 1e-3)
     w, h = max(w, vw / z), max(h, vh / z)
@@ -3201,9 +3233,9 @@ def fit_box(content: tuple[float, float, float, float], canvas: tuple[float, flo
         w = h * vw / vh
     mx, my = (x0 + x1) / 2, (y0 + y1) / 2
     bx0, by0 = mx - w / 2, my - h / 2
-    if side == "beside":
-        return (bx0, by0, bx0 + w * cw / vw, by0 + h)
-    return (bx0, by0, bx0 + w, by0 + h * ch / vh)
+    unit = w / vw                       # canvas units a screen px
+    bx1 = bx0 + (w * cw_free / vw if side == "beside" else w)
+    return (bx0 - left * unit, by0, bx1, by0 + (h if side == "beside" else h * ch / vh))
 
 
 def _content_ids(st: dict, view: graphmodel.View, lay) -> list[str]:
@@ -3240,7 +3272,8 @@ def _fit_when_asked(panel, st: dict, view: graphmodel.View, lay, size: imgui.ImV
     content = (min(p.x for p, _ in boxes), min(p.y for p, _ in boxes),
                max(p.x + z.x for p, z in boxes), max(p.y + z.y for p, z in boxes))
     box = fit_box(content, (size.x, size.y), st.get("pane_takes") or ("beside", 0.0),
-                  float(getattr(panel, "graph_start_zoom", 1.0) or 1.0))
+                  float(getattr(panel, "graph_start_zoom", 1.0) or 1.0),
+                  float(st.get("rail_takes") or 0.0))
     held = list(ed.get_selected_nodes())           # (clear_selection takes the cables too)
     held_links = list(ed.get_selected_links())
     clear = imgui.ImVec4(0, 0, 0, 0)

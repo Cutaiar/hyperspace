@@ -24,6 +24,9 @@ SECTION_IDS = {
 }
 ANALYZER_NODE = f"device:{DEFAULT}"   # the fresh home's analyzer, on GRAPH
 
+# frames at the rig's 60 a second for the rail or the side pane to slide and rest
+SLID = int(ui_graph.SLIDE_S * 60) + 3
+
 
 def list_analyzer(panel, ident: str = DEFAULT):
     """`panel.devices` holding the engine's analyzer `ident` as its device, so GRAPH

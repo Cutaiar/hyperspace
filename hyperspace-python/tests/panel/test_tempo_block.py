@@ -9,7 +9,7 @@ from hyperspace import idle_lights, linkfollow, ui_graph, ui_tempo
 from hyperspace.surface.tempo import reading
 from hyperspace.tempo import GAP, METERS, Clock
 
-from ._3 import pane  # noqa: F401
+from ._3 import _st, pane  # noqa: F401
 
 
 def test_the_pad_taps_on_the_press_not_the_release(pane):  # noqa: F811
@@ -57,9 +57,9 @@ def test_the_block_is_a_card_of_the_rail_over_the_canvas_card(pane):  # noqa: F8
     pad, chip = d.rects[ui_tempo.TAP], d.rects["graph.canvas"]
     assert pad[3] < chip[1]
     assert pad[2] == pytest.approx(d.rects[ui_tempo.TRIGGER][0] - ui_tempo.RAIL_GAP)
-    # the rail ends where the canvas starts
+    # the rail lies over the canvas's left edge
     (cx, _cy), _size = r.panel.canvas_px[:2]
-    assert d.rects[ui_tempo.TRIGGER][2] < cx
+    assert cx < d.rects[ui_tempo.TRIGGER][2] < cx + _st(r)["rail_takes"]
 
 
 def test_the_details_chip_measures_the_page_not_the_canvas_card(pane, monkeypatch):  # noqa: F811

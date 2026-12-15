@@ -126,6 +126,26 @@ def test_fit_box_centres_the_content_beside_the_pane_or_under_the_band(
         assert k == pytest.approx(zoom)                    # three nodes: not blown up
 
 
+def test_fit_box_centres_the_content_between_the_rail_and_the_pane():
+    content, canvas = (0, 0, 2000, 400), (1500.0, 800.0)
+    box = ui_graph.fit_box(content, canvas, ("beside", 300.0), 10.0, left=200.0)
+    _k, at = _visible(box, canvas)
+    (a, b), (c, d) = at(content[0], content[1]), at(content[2], content[3])
+    assert a == pytest.approx(200.0) and c == pytest.approx(1200.0)   # rail's edge to pane's
+    assert (b + d) / 2 == pytest.approx(400.0)
+
+
+def test_a_surface_slides_to_where_it_is_asked_and_starts_where_it_is():
+    st: dict = {}
+    assert ui_graph._slide(st, "t", True, 1 / 60) == 1.0             # first seen: there
+    part = ui_graph._slide(st, "t", False, 1 / 60)
+    assert 0.0 < part < 1.0
+    for _ in range(int(ui_graph.SLIDE_S * 60) + 1):
+        last = ui_graph._slide(st, "t", False, 1 / 60)
+    assert last == 0.0
+    assert 0.0 < ui_graph._slide(st, "t", True, 10.0) < 1.0           # a long frame: one step
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("width", [1600, 1100, 820, 540, 480])
 def test_the_head_and_the_footers_notes_stay_inside_the_page_and_move_no_node(
