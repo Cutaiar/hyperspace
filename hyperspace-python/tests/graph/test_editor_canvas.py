@@ -127,12 +127,12 @@ def test_fit_box_centres_the_content_beside_the_pane_or_under_the_band(
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("width", [1600, 820, 540, 480])
-def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
+@pytest.mark.parametrize("width", [1600, 1100, 820, 540, 480])
+def test_the_head_and_the_footers_notes_stay_inside_the_page_and_move_no_node(
         tmp_path, monkeypatch, width):
-    long_note = ("a refusal long enough that no row of a narrow page could ever hold it beside "
-                 "the chips that are there already, whole, to its last word, on a page of 1600 px "
-                 "or one of 540 px, however many devices are missing from the patch: it wraps")
+    long_note = ("a refusal long enough that no footer of a narrow page could ever hold it "
+                 "whole, to its last word, on a page of 1600 px or one of 540 px, however many "
+                 "devices are missing from the patch: it is cut, and whole on its hover")
     with build_rig(tmp_path) as r:
         imgui.get_io().display_size = imgui.ImVec2(width, 900)
         frame(r.panel, "graph")
@@ -145,24 +145,24 @@ def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
             frame(r.panel, "graph")
             assert r.panel.canvas_px[0][1] == y, key
             st[key] = ""
-        # a warning, short or long, is drawn whole inside the page
+        # a warning, short or long, is on the footer inside the page: cut where it must be
         imgui.get_io().display_size = imgui.ImVec2(width, 820)
         for note in ("no", long_note):
-            seen: list[tuple[float, float]] = []
+            seen: list[tuple[str, float, float]] = []
             real = imgui.text_colored
 
-            def spy(col, text, _seen=seen, _note=note, _real=real):
+            def spy(col, text, _seen=seen, _real=real):
                 _real(col, text)
-                if text == _note:
-                    _seen.append((imgui.get_item_rect_min().x, imgui.get_item_rect_max().x))
+                if text.startswith(("·  no", "·  a refusal")):
+                    _seen.append((text, imgui.get_item_rect_min().x, imgui.get_item_rect_max().x))
             with monkeypatch.context() as m:
-                m.setattr(ui_graph.imgui, "text_colored", spy)
+                m.setattr(ui.imgui, "text_colored", spy)
                 st["note"] = note
                 frame(r.panel, "graph")
-            assert seen and all(0 <= a and b <= width for a, b in seen), seen
+            assert seen and all(0 <= a and b <= width for _t, a, b in seen), seen
+            assert seen[-1][0] == f"·  {note}" or seen[-1][0].endswith("…")
         st["note"] = ""
-        # with every mark lit and a device missing, every head chip is inside the page
-        imgui.get_io().display_size = imgui.ImVec2(width, 820)
+        # with every mark lit, every head chip is inside the head, or its card is a bar
         monkeypatch.setattr(devices, "missing_chip", lambda ws: "2 devices missing")
         rects: dict[str, tuple[float, float, float]] = {}
         with monkeypatch.context() as m:
@@ -181,15 +181,18 @@ def test_the_head_and_its_notes_stay_inside_the_page_and_move_no_node(
             frame(r.panel, "graph")
             rects.clear()
             frame(r.panel, "graph")
-        head = {k: v for k, v in rects.items()
-                if k.endswith(("##graph", "##graph.canvas", "##wants"))}
-        assert {"2 devices missing##wants", ui_graph.TIDY_CHIP} <= set(head)
-        said = [k.split("##")[0] for k in head if k.endswith("##graph.canvas")]
-        full = ui_graph.canvas_words(st)
-        assert said in ([full], [f"canvas: {len(ui_graph.CANVAS_TOGGLES)} on"])
-        assert said == [full] or width < 820          # shortened only where it must be
-        for k, (x0, x1, right) in head.items():
-            assert 0 <= x0 and x1 <= right, (k, x0, x1, right)
+        head = {k: v for k, v in rects.items() if k.endswith(("##graph", "##graph.canvas"))}
+        if "canvas" in st["head_bars"]:
+            assert not head
+        else:
+            assert ui_graph.TIDY_CHIP in head
+            said = [k.split("##")[0] for k in head if k.endswith("##graph.canvas")]
+            full = ui_graph.canvas_words(st)
+            assert said in ([full], [f"canvas: {len(ui_graph.CANVAS_TOGGLES)} on"])
+            for k, (x0, x1, right) in head.items():
+                assert 0 <= x0 and x1 <= right, (k, x0, x1, right)
+        # the device missing is the footer's to say
+        assert any("2 devices missing" in text for text, _tip, _click in r.panel._standing())
 
 
 def test_the_canvas_menu_toggles_in_two_clicks(tmp_path, monkeypatch):

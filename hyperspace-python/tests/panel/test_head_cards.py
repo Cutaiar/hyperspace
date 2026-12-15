@@ -1,0 +1,146 @@
+"""GRAPH's cards down the rail at the page's left (along its top on a narrow page), the bars
+they give way to, and what the page says, on the footer."""
+
+from __future__ import annotations
+
+import itertools
+
+import pytest
+from imgui_bundle import imgui
+
+from hyperspace import ui, ui_graph, ui_nav, ui_tempo
+
+from ._3 import _st, pane  # noqa: F401
+
+
+def test_the_rail_and_the_pane_are_the_pages_whole_height_with_the_canvas_between(
+        pane):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    (px, py), (_pw, ph) = st["details_rect"]
+    (cx, cy), (cw, ch) = r.panel.canvas_px[:2]
+    toggle = d.rect(ui_graph.RAIL_ID)
+    assert py == pytest.approx(cy) and ph == pytest.approx(ch)   # the pane: the canvas's height
+    assert toggle[1] - ui_graph.RAIL_PAD == pytest.approx(cy)    # the rail from the same top
+    assert px + _pw == pytest.approx(cx + cw)                    # the pane over the canvas's edge
+    assert st["head_bars"] == set()
+    for key in ("graph.canvas", ui_tempo.TAP, ui_tempo.TRIGGER, ui_graph.RAIL_ID):
+        assert d.rects[key][2] <= cx - ui_graph.TEMPO_GAP, key   # every card left of the canvas
+    assert d.rects[ui_tempo.TAP][3] < d.rects["graph.canvas"][1]     # stacked: the clock first
+
+
+def test_the_rail_shut_is_a_bar_wide_and_a_bar_opens_its_card_beside_it(pane):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    (cx, _cy), (cw, _ch) = r.panel.canvas_px[:2]
+    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
+    assert not ui_nav.value(r.panel, "ui.rail")
+    assert st["head_bars"] == {"patch", "canvas", "tempo"}       # every card this rig has
+    assert "graph.canvas" not in d.rects and ui_tempo.TAP not in d.rects
+    (sx, _sy), (sw, _sh) = r.panel.canvas_px[:2]
+    assert sx < cx and sw == pytest.approx(cw + (cx - sx))       # the canvas has the room
+    bars = [d.rects[ui_graph.bar_id(key)] for key in ("tempo", "patch", "canvas")]
+    for a, b in itertools.pairwise(bars):
+        assert a[3] < b[1] and a[2] - a[0] == ui_graph.BAR_W     # down the rail, none over another
+    assert bars[0][2] < sx
+    taps = len(r.clock.taps)
+    d.run(d.click(ui_graph.bar_id("tempo")), d.wait(2))
+    assert d.rects[ui_tempo.TAP][0] > bars[0][2]                 # the whole card, at its right
+    d.run(d.move(ui_tempo.TAP), d.press(True), d.press(False), d.park())
+    assert len(r.clock.taps) == taps + 1
+    d.run(d.key(imgui.Key.escape), d.wait(2))
+    assert ui_tempo.TAP not in d.rects
+    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
+    assert ui_nav.value(r.panel, "ui.rail") and st["head_bars"] == set()
+    assert r.panel.canvas_px[0][0] == pytest.approx(cx)
+
+
+def test_this_mac_keeps_whether_the_rail_was_left_shut(pane):  # noqa: F811
+    r, d = pane
+    machine = r.lib.machine
+    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
+    assert ui_graph.read_open(machine, "rail_open") is False
+    assert ui_graph.read_open(machine) is not False              # the side pane's: its own key
+    d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
+    assert ui_graph.read_open(machine, "rail_open") is True
+
+
+def test_a_page_too_short_for_every_card_lays_the_first_to_go_across_the_rail(pane):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    imgui.get_io().display_size = imgui.ImVec2(1600, 520)
+    d.run(d.wait(2))
+    assert st["head_bars"] == {"canvas"}
+    bar, tap = d.rects[ui_graph.bar_id("canvas")], d.rects[ui_tempo.TAP]
+    assert bar[3] - bar[1] == ui_graph.BAR_W and bar[2] - bar[0] > tap[2] - tap[0]
+    (_cx, cy), (_cw, ch) = r.panel.canvas_px[:2]
+    assert bar[3] <= cy + ch
+
+
+def test_a_narrow_page_has_the_cards_as_a_head_along_its_top(pane):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    imgui.get_io().display_size = imgui.ImVec2(600, 900)
+    d.run(d.wait(2))
+    assert ui_graph.RAIL_ID not in d.rects
+    assert st["head_bars"] == {"canvas"}                         # 600 px: one gives way
+    bar, tap = d.rects[ui_graph.bar_id("canvas")], d.rects[ui_tempo.TAP]
+    assert bar[2] - bar[0] == ui_graph.BAR_W and bar[2] < tap[0]     # one row, left to right
+    (_cx, cy), _size = r.panel.canvas_px[:2]
+    assert bar[3] <= cy                                          # the canvas under it
+
+
+def _footer_texts(d, monkeypatch) -> list[tuple[str, tuple[float, float, float, float]]]:
+    seen: list[tuple[str, tuple[float, float, float, float]]] = []
+    real = imgui.text_colored
+    monkeypatch.setattr(imgui, "text_colored",
+                        lambda col, text: seen.append((text, (col.x, col.y, col.z, col.w)))
+                        or real(col, text))
+    d.run(d.wait(1))
+    return seen
+
+
+def _rgba(c) -> tuple[float, float, float, float]:
+    return (c.x, c.y, c.z, c.w)
+
+
+def test_what_graph_says_is_on_the_footer_and_a_refusal_stands_in_the_warning_colour(
+        pane, monkeypatch):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    y = r.panel.canvas_px[0][1]
+    st["said"] = "cables: 2 cut"
+    seen = _footer_texts(d, monkeypatch)
+    assert ("·  cables: 2 cut", _rgba(ui.FAINT)) in seen
+    st["note"] = "a cable cannot end where it starts"
+    seen = _footer_texts(d, monkeypatch)
+    assert ("·  a cable cannot end where it starts", _rgba(ui.WARN)) in seen
+    assert not any("cables: 2 cut" in text for text, _c in seen[-6:])
+    assert r.panel.canvas_px[0][1] == y                         # a message moves no node
+    # it stands past the slot's seconds, until the next edit clears it
+    r.panel._msg["at"] = -ui.MESSAGE_S
+    seen = _footer_texts(d, monkeypatch)
+    assert ("·  a cable cannot end where it starts", _rgba(ui.WARN)) in seen
+
+
+def test_too_many_standing_warnings_fold_into_a_count(pane, monkeypatch):  # noqa: F811
+    r, d = pane
+    lines = [(f"·  output {n} is not open on this Mac, whatever is wired to it", "", None)
+             for n in range(1, 9)]
+    monkeypatch.setattr(ui.Panel, "_standing", lambda self: lines[:1])
+    assert ("·  output 1 is not open on this Mac, whatever is wired to it"
+            in [t for t, _c in _footer_texts(d, monkeypatch)])
+    monkeypatch.setattr(ui.Panel, "_standing", lambda self: lines)
+    assert "·  8 warnings" in [t for t, _c in _footer_texts(d, monkeypatch)]
+    assert r.panel._standing_shown(1.0e6) == lines              # all the room: every one in words
+
+
+def test_a_hot_reloads_error_is_a_line_of_the_banner_while_it_stands(pane):  # noqa: F811
+    r, _d = pane
+    assert r.panel.alerts() == []
+    r.panel.hot_error = "ui_graph.py:12: invalid syntax"
+    assert r.panel.alerts() == [ui.HOT_ERROR.format(error="ui_graph.py:12: invalid syntax")]
+    r.panel.dismiss_alerts()                                    # live: no dismiss takes it down
+    assert r.panel.alerts() == [ui.HOT_ERROR.format(error="ui_graph.py:12: invalid syntax")]
+    r.panel.hot_error = ""
+    assert r.panel.alerts() == []

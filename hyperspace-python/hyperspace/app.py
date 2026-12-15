@@ -7,7 +7,7 @@ window holds the context the frame is rendered on, which no unplugged display ca
 take; every output's window shows the frame through an
 `outputs.Presenter` in its own context (`_draw_render`), and the first live one's
 swap paces the loop (`pacing.py`). The *control* window holds every widget — the
-CONTROLS panel, the cheat sheet, the hot-reload error toast — in its own
+CONTROLS panel, the cheat sheet, the red alert banner — in its own
 imgui context and GlfwRenderer. Keys are polled, not callback-driven, so
 they work from whichever window is focused (the control window defers to
 imgui while it is typing); the mouse orbits, pans and zooms in the render
@@ -2197,7 +2197,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         if devs is not None:
             # the devices' feeds: the hands feed `hand` (and complete a
             # hand Learn), the bridge feeds `ext` (its out half is a sink,
-            # below) — each guarded by the registry, the first error the toast's
+            # below) — each guarded by the registry, the first error the banner's
             devs.feed(sources)
             if devs.error and ok:
                 ok, reloader.runtime_error = False, devs.error
@@ -2379,23 +2379,6 @@ def _step_world(h: Host, dt: float) -> None:
     world.frame(dt, palms_in_world(src, mirrored))
     if state is not None:
         grip.publish(getattr(h, "router", None), world, state)   # `grip:*`, the next frame's
-
-
-def _hot_error_toast(msg: str) -> None:
-    """The hot-reload failure notice, top-left of the control window."""
-    imgui.set_next_window_pos(imgui.ImVec2(12, 12), imgui.Cond_.always)
-    imgui.set_next_window_bg_alpha(0.7)
-    imgui.begin(
-        "##hoterr", None,
-        imgui.WindowFlags_.no_decoration
-        | imgui.WindowFlags_.always_auto_resize
-        | imgui.WindowFlags_.no_move
-        | imgui.WindowFlags_.no_focus_on_appearing
-        | imgui.WindowFlags_.no_nav,
-    )
-    imgui.text_colored(imgui.ImVec4(1, 0.4, 0.3, 1), f"HOT RELOAD  {msg}")
-    imgui.text_disabled("last good code keeps running — fix the file and save")
-    imgui.end()
 
 
 def _args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -3008,10 +2991,10 @@ def main(argv: list[str] | None = None) -> None:
             fps = 1.0 / max(frame_s, 1e-6)
             frame_times.add(took)
 
+            # the panel's red banner says it (`Panel.alerts`): a reload that
+            # failed, or what the last frame's guarded step raised
+            panel.hot_error = reloader.error or reloader.runtime_error or ""
             frame(host, now, dt, fps)
-
-            if reloader.error or reloader.runtime_error:
-                _hot_error_toast(reloader.error or reloader.runtime_error)
 
             imgui.render()
             impl.render(imgui.get_draw_data())

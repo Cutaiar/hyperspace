@@ -59,7 +59,7 @@ feed slot (after the analyzer's lanes, before the LFOs and the pass):
 each device publishes its vectors. `send` runs after `reg.apply`: the
 sinks. One device's exception never stops the frame: it is recorded
 on the device (`status = "error: …"`) and on the registry (`error`, the
-hot-reload toast), and the next device runs.
+red banner), and the next device runs.
 
 **Coming and going — whose job reconnect is.** The registry retries a
 device whose `open()` *raised*: `error: …`, said once (stderr and the
@@ -2187,7 +2187,7 @@ class DeviceRegistry:
         self.listeners: list = []
         self._say_players()
         self._seed_sinks(self.entries)   # an old `send` list → the meta controller's sink rows, once
-        self.error = ""              # this frame's first device error (the toast)
+        self.error = ""              # this frame's first device error (the banner's)
         # a device handed in with its adapter (tests, the frame-order stubs) is open
         self._opened: set[str] = {d.role for d in self.devices if getattr(d, "io", None) is not None}
         self._retry: dict[str, tuple[int, float]] = {}   # role → (misses, next try)

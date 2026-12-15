@@ -2,7 +2,7 @@
 
 GRAPH is the panel: always drawn. The pane is beside the canvas (or
 under it, on a narrow page) unless it is shut (`ui_graph._side_toggle`,
-⌘B) and shows **one view** at the pane's full height:
+the ] key) and shows **one view** at the pane's full height:
 
 - **selection**: the selected thing's details (`ui_graph._side`), or,
   with nothing selected, an empty view;
@@ -386,7 +386,7 @@ def timing_line(panel) -> str:
 def _live(panel, key: str, said: str) -> str:
     """What a chip's tooltip says first, live (the chips
     say their names alone): what is selected, who is on and off air; "" for
-    the rest. (The playlist is the meta controller's: GRAPH's deck row.)"""
+    the rest. (The playlist is the meta controller's: GRAPH's patch card.)"""
     if key == SELECTION:
         return f"selected: {said}" if said else "nothing selected"
     if key == "players":

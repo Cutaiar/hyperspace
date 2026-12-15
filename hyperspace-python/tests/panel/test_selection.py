@@ -92,7 +92,8 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
     d.run(d.click("pane.loadable"), d.park(), d.wait(1))
     (px, py), _size = st["details_rect"]
-    d.run(d.click((px - 6, py + 6)), d.wait(3))       # the bare canvas by the pane's corner
+    under = py + ui_graph.card_h() + 24               # (the pane's top is the head's)
+    d.run(d.click((px - 6, under)), d.wait(3))        # the bare canvas by the pane's edge
     assert r.panel.graph_selected is None
     assert ui_pane.showing(r.panel) == "loadable"
 
@@ -167,7 +168,7 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     r, d = pane
     p, st = r.panel, _st(r)
     in_view(r)
-    in_view(r, "render:output.all", at=(1000, 300))       # a page node the canvas shows
+    in_view(r, "render:output.all", at=(700, 300))       # a page node the canvas shows
     seen = node_point(monkeypatch, st)
     hist = p.history = ui.PageHistory(ui.view_of(p))
 
