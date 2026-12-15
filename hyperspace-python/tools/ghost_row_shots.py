@@ -18,6 +18,7 @@ round the block; the third has its "! more ▸" notes open.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import sys
 import tempfile
@@ -25,7 +26,15 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-os.environ.setdefault("HYPERSPACE_HOME", tempfile.mkdtemp(prefix="hyperspace-ghost-"))
+os.environ["HYPERSPACE_HOME"] = tempfile.mkdtemp(prefix="hyperspace-ghost-")
+# pyGLFW and imgui_bundle each ship a libglfw; loading both trips ObjC class
+# collisions on macOS. Point pyGLFW at imgui_bundle's copy before it loads.
+if "PYGLFW_LIBRARY" not in os.environ:
+    _spec = importlib.util.find_spec("imgui_bundle")
+    if _spec and _spec.origin:
+        _dylib = Path(_spec.origin).parent / "libglfw.3.dylib"
+        if _dylib.exists():
+            os.environ["PYGLFW_LIBRARY"] = str(_dylib)
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT))
 
