@@ -65,10 +65,19 @@ Everything here reaches the library through the panel's client: the patches'
 names and the folders on the poll cadence (`ui_loadable.names`,
 `PanelClient.folders`), the deck's patch off the strip's read.
 
+**The start screen** (`start`) is the same tiles over the whole panel, once,
+at a launch whose config.toml says ``[launch] opens = "screen"``
+(`Panel.start_screen`): this Mac's recent patches, the newest first
+(`PanelClient.recent`, asked once), `START_SHOWN` at most, each with its
+thumbnail and name. A click on one opens it on the panel's deck (``load``
+with ``air``: at a launch that deck is the one on air) and closes the
+screen; Esc or a click beside it closes it and leaves the launch's patch.
+With no recent patch it never opens.
+
 Ids: a patch's tile is ``##browse.<its listed name>``, a folder's
 ``##browse.in.<folder>``, a step of the way back ``##browse.up.<folder>``
 (``browse.up.``: the top), the retake chip ``##browse.retake``, show in
-Finder ``##browse.reveal``.
+Finder ``##browse.reveal``; a start screen's tile ``##start.<its listed name>``.
 """
 
 from __future__ import annotations
@@ -110,6 +119,14 @@ SEARCH_TIP = ("Search the patches and folders here by name; a few letters in ord
               "(drf finds dragonfly). The arrow keys move through the grid, Enter loads the "
               "patch or opens the folder, Esc clears; with an empty search, Backspace or Up "
               "from the first row goes up a folder. / starts a search from anywhere on the panel.")
+OFF_AIR_TIP = "click: it loads on the deck off air"
+START = "##start"       # the start screen's popup
+START_SHOWN = 8         # the recent patches it shows, at most
+START_COLS = 4          # …this many a row, where the window has the room
+START_EDGE = 48.0       # px the screen keeps from the window's edges
+START_HEAD = "recent patches"
+START_HINT = "click one to open it  ·  esc closes"
+START_TIP = "click: it opens on this deck"
 ARROWS = ((imgui.Key.left_arrow, -1, 0), (imgui.Key.right_arrow, 1, 0),
           (imgui.Key.up_arrow, 0, -1), (imgui.Key.down_arrow, 0, 1))
 
@@ -443,8 +460,8 @@ def _grid(panel, all_: list[Tile]) -> None:
                         imgui.same_line()
                     if folder:
                         _folder_tile(panel, folder, held_, w, h, wants)
-                    else:
-                        _tile(panel, held_[0], w, h, held_[0] == current, wants)
+                    elif _tile(panel, held_[0], w, h, held_[0] == current, wants):
+                        ui_browse.load_named(panel, held_[0])
                     if row * cols + k == sel:       # the keys' tile: a ring round its picture
                         a = imgui.get_item_rect_min()
                         imgui.get_window_draw_list().add_rect(      # inside it: the grid clips
@@ -550,12 +567,14 @@ def _folder_tile(panel, folder: str, held_: list[str], w: float, h: float,
         st["folder"] = folder
 
 
-def _tile(panel, name: str, w: float, h: float, current: bool, wants: list[str]) -> None:
+def _tile(panel, name: str, w: float, h: float, current: bool, wants: list[str],
+          key: str = "browse", tip: str = OFF_AIR_TIP) -> bool:
     """One patch: its thumbnail filling a 16:9 box the tile's width (the
     picture by name, kind ``patch``; a dark box until it is there, its name
     then asked for), its name under it. The box is outlined under the
-    pointer, and in red on the deck's patch. A click loads it off air."""
-    hit = imgui.invisible_button(f"##browse.{name}", imgui.ImVec2(w, h))
+    pointer, and in red on the deck's patch. Its id is ``##<key>.<name>``
+    and `tip` what a click does, in its hover. True when clicked."""
+    hit = imgui.invisible_button(f"##{key}.{name}", imgui.ImVec2(w, h))
     a = imgui.get_item_rect_min()
     dl = imgui.get_window_draw_list()
     hovered = imgui.is_item_hovered()
@@ -577,10 +596,65 @@ def _tile(panel, name: str, w: float, h: float, current: bool, wants: list[str])
                 ui.u32(ui.TEXT if current or hovered else ui.DIM), ui.fit_text(leaf, w))
     imgui.pop_font()
     if hovered:
-        ui.tooltip(f"{name}\nclick: it loads on the deck off air"
-                   + ("\non this deck now" if current else ""))
-    if hit:
-        ui_browse.load_named(panel, name)
+        ui.tooltip(f"{name}\n{tip}" + ("\non this deck now" if current else ""))
+    return hit
+
+
+def start(panel) -> None:
+    """The start screen (the module docstring), while `Panel.start_screen`
+    is up: a popup over the whole panel, drawn each frame until a tile, Esc
+    or a click beside it closes it."""
+    if not getattr(panel, "start_screen", False):
+        return
+    client = ui_client.of(panel)
+    if client is None:
+        return
+    st = _state(panel)
+    names = st.get("start")
+    if names is None:                   # the launch's first frame: asked once
+        names = st["start"] = (client.recent() or [])[:START_SHOWN]
+        if names:
+            imgui.open_popup(START)
+    if not names:
+        panel.start_screen = False
+        return
+    vp = imgui.get_main_viewport()
+    gap = imgui.get_style().item_spacing
+    pad = imgui.get_style().window_padding.x
+    room = vp.size.x - 2 * (START_EDGE + pad)
+    cols = max(1, min(START_COLS, len(names), int((room + gap.x) // (TILE_MAX + gap.x))))
+    w = max(1.0, min(TILE_MAX, room))
+    imgui.set_next_window_pos(vp.get_center(), imgui.Cond_.always, imgui.ImVec2(0.5, 0.5))
+    imgui.set_next_window_size(imgui.ImVec2(cols * w + (cols - 1) * gap.x + 2 * pad, 0))
+    F = imgui.WindowFlags_
+    opened, _ = imgui.begin_popup_modal(
+        START, None, F.no_saved_settings | F.no_resize | F.no_move | F.no_title_bar)
+    if not opened:                      # closed, by itself or by another popup
+        panel.start_screen = False
+        return
+    imgui.text(START_HEAD)
+    hint_w = ui._micro_width(START_HINT)
+    if ui.fits_beside(hint_w):
+        ui.flush_right(hint_w)
+        ui._micro(START_HINT, ui.FAINT)
+    wants: list[str] = []
+    done = False
+    for k, name in enumerate(names):
+        if k % cols:
+            imgui.same_line()
+        if _tile(panel, name, w, tile_h(w), False, wants, "start", START_TIP):
+            ui_loadable._send(panel, Command("load", LOADABLE, {"name": name, "air": True}),
+                              f"open {name}")
+            done = True
+    beside = imgui.is_mouse_clicked(0) and not imgui.is_window_hovered(
+        imgui.HoveredFlags_.root_and_child_windows
+        | imgui.HoveredFlags_.allow_when_blocked_by_active_item)
+    if done or beside or imgui.is_key_pressed(imgui.Key.escape, False):
+        panel.start_screen = False
+        imgui.close_current_popup()
+    imgui.end_popup()
+    if wants:
+        client.ask_pictures("patch", wants)
 
 
 def _arrived(st: dict, name: str, made: bool) -> float:

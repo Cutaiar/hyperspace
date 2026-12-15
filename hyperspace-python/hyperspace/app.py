@@ -2518,6 +2518,7 @@ def main(argv: list[str] | None = None) -> None:
     renderer.media = media.state
     panels: list = []                  # app.restart raises the panel's flag; frame() polls it
     control.library = library
+    library.launch = cfg.get("launch", {}).get("opens", "startup")   # config.toml's [launch] opens
 
     # the deck (deck.py): the registry, the view state, the
     # table, the router, the banks, the loadable patches, learn and undo,
@@ -2819,6 +2820,7 @@ def main(argv: list[str] | None = None) -> None:
     # …or that wants a section renamed, and what the device list did since
     # (the registry appends to this very list, so the page follows)
     panel.config_notes = cfg["notes"]
+    panel.start_screen = library.launch == "screen"
     # keys from every window (`hotplug.py` points them at what's open, as is the mouse)
     keys = Keys(render_win, ctrl_win, [w for w in _slot_windows(slots) if w is not render_win])
     def on_drop(_win: Any, paths: Any) -> None:    # (pyGLFW passes the list of paths)

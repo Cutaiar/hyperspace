@@ -27,9 +27,10 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
-- **The library** (`library`, `files`, `listing`, `folders`, `trash`, `lines`): a
-  group as its strip shows it, its files as a dialog opens on them, its
-  patches by name, the trash, and the library's lines and install.
+- **The library** (`library`, `files`, `listing`, `folders`, `recent`, `trash`,
+  `lines`): a group as its strip shows it, its files as a dialog opens on
+  them, its patches by name, this Mac's recent ones, the trash, and the
+  library's lines and install.
 - **The device list** (`interface`, `editable`, `band_patch`): an
   interface's analyzers on the shared device list, whether this Mac may edit
   it, and the band patch each is on, read at once.
@@ -370,6 +371,13 @@ class PanelClient:
         """Every folder under the loadable patches', empty ones too
         (`Surface.folders`). It walks the folders: asked on a poll. None: refused."""
         got = self.api.folders(self.me)
+        return got if isinstance(got, list) else None
+
+    def recent(self) -> list[str] | None:
+        """This Mac's recent loadable patches, the newest first
+        (`Surface.recent`). It reads the disk: asked when a start screen
+        opens. None: refused."""
+        got = self.api.recent(self.me)
         return got if isinstance(got, list) else None
 
     def trash(self) -> list[dict[str, str]] | None:

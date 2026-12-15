@@ -2498,7 +2498,19 @@ home for this machine's files; app.main builds `Library(path,
 machine=home)` and reads `bindings.json`, `windows.json` and the stall log
 from the home. The launch opens the show opened last on this machine
 (`<machine>/last_install`); a fresh library opens an unsaved `untitled` show
-with every pad empty and nothing loaded. A loadable patch file is copied to
+with every pad empty and nothing loaded. Which loadable patch it opens is
+this Mac's to say, `[launch] opens` in config.toml (`config.LAUNCH_OPENS`,
+handed to `Library.launch` by app.main; `Install.load_launch`, the one call
+`Deck.build` makes): `startup`, the install's startup patch; `latest`, the
+newest of this Mac's recent patches that loads, the startup patch where
+none does; `screen`, the startup patch under the panel's start screen
+(below). The recent patches are `<machine>/recent_patches`, a listed name a
+line, the newest first, `RECENT_KEPT` at most (`Library.recent`,
+`note_recent`): every load of a loadable patch by name (`Library.load`: a
+pad, the panel, a playlist, Home) and every save writes it, a rename, a move
+and a folder's rename carry a name along (`_follow_many`), a name the
+library no longer lists is not read back, and a launch's own load is left
+out (`load_launch` puts the file back as it found it). A loadable patch file is copied to
 this Mac's trash, `<machine>/trash/<group>/[<folder>/]`, before a save
 overwrites it or a delete removes it (plan 48: never into a shared
 library); the trash is listed, restored and emptied from the PRESETS
@@ -2552,7 +2564,8 @@ the picture's own aspect. The patch file and its schema say nothing of it.
   `panel` role's): the patch's name gives its thumbnail as a texture on the
   client's deck's renderer, decoded on the media pool, keyed by the file's
   mtime (looked at once in `STAT_S` a name), nothing while there is none.
-  The `folders` read lists the library's folders.
+  The `folders` read lists the library's folders, and the `recent` read
+  this Mac's recent patches (`surface.library.recent`, the `panel` role's).
 - **The browser.** `ui_patch_browser.py` draws the library in the pane's
   patches section, last (over it only the patch's strip, the library's
   warning and error; the install's line is the
@@ -2577,6 +2590,14 @@ the picture's own aspect. The patch file and its schema say nothing of it.
   under two rows, is laid out whole and the section scrolls. A
   click sends `load` with `off_air` (`ui_browse.load_named`), the verb a
   pick in the native dialog sends.
+- **The start screen.** `ui_patch_browser.start`, from `Panel.draw`, while
+  `Panel.start_screen` is up (app.main sets it at a launch whose `[launch]
+  opens` is `screen`; the panel's own state, never saved): a modal popup
+  over the panel of the first `START_SHOWN` recent patches, the browser's
+  tiles (`##start.<name>`), asked once (`PanelClient.recent`). A click
+  sends `load` with `air` — the panel's deck at a launch is the one on
+  air, and the pick is what the launch opens — and closes it; Esc or a
+  click beside it closes it; with no recent patch it never opens.
 - **Patches from before.** `tools/backfill_thumbnails.py` runs the app as
   `--laptop` runs it, loads each patch lacking a picture, draws it and asks
   as a save asks. It saves nothing and compares every patch file before

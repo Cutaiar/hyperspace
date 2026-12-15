@@ -91,6 +91,7 @@ def test_the_thumbnails_are_the_panels_alone(rig):
     assert rig.api.ask_pictures(rig.performer, "patch", ["LOOK"]).code == ROLE
     assert rig.api.picture(rig.performer, "patch", "LOOK").code == ROLE
     assert rig.api.folders(rig.performer).code == ROLE
+    assert rig.api.recent(rig.performer).code == ROLE
     assert not _send(rig, Command("retake", LOADABLE), c=rig.performer).ok
     assert rig.uploads == {} and rig.lib.take_thumb_wants() == []
 
@@ -146,6 +147,14 @@ def test_the_folders_are_listed_empty_ones_too(rig):
     _saved(rig, "party/deep/LOOK")
     rig.lib.make_folder("", "empty")
     assert rig.api.folders(rig.panel) == ["empty", "party", "party/deep"]
+
+
+def test_the_recent_patches_are_read_newest_first(rig):
+    assert rig.api.recent(rig.panel) == []
+    _saved(rig, "ALPHA")
+    _saved(rig, "party/BETA")
+    assert _send(rig, Command("load", LOADABLE, {"name": "ALPHA", "air": True})).ok
+    assert rig.api.recent(rig.panel) == ["ALPHA", "party/BETA"]
 
 
 def test_retake_asks_for_a_new_thumbnail_and_writes_no_patch(rig):

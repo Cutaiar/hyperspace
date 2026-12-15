@@ -410,10 +410,23 @@ spawned into any preset), the module preset folders (`band/`, `dream/`,
 and `trash/`. What stays on each Mac, in its home:
 `config.toml`, `bindings.json`, `hands.json`, `windows.json`, `ui.json`
 (this Mac's panel settings: the GRAPH side pane's width), `last_show`,
+`recent_patches` (the patches loaded or saved last on this Mac),
 `stall.log`, `weights/`, `media/` (this Mac's own files; shared media go in
 the library's `media/`) and `media-cache/`. Both Macs run the
 same build: a preset with a GRAPH group is a newer file version (`/8`)
 that an older build refuses.
+
+What a launch opens is each Mac's choice, in its `config.toml`:
+
+```toml
+[launch]
+opens = "screen"    # "startup" (the default), "latest" or "screen"
+```
+
+`startup` opens the show's startup patch. `latest` opens the patch loaded or
+saved last on this Mac. `screen` opens the startup patch and shows a start
+screen over the panel: the recent patches with their thumbnails, a click
+opens one on air, Esc or a click beside it closes it.
 
 1. Make a folder in your cloud drive, shared with each other (for
    example `Dropbox/Hyperspace`). On iCloud, mark it "Keep Downloaded";

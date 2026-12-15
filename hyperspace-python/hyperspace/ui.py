@@ -1137,6 +1137,9 @@ class Panel:
         self.pad_view = 0       # ui_pad_views.VIEWS: map, faithful, lanes, cockpit
         self.poi_dials = True   # the Poi window (ui_pad.poi_window): shown each time the poi comes on
         self.knob_lab = False   # the knob lab's window (ui_knob_lab.window): off at every launch
+        # the start screen of the recent patches (ui_patch_browser.start): up from
+        # the launch, where app.py says config.toml asks for it, until it is closed
+        self.start_screen = False
         # the side pane's view, an index into PAGE_KEYS (`go_page`, `ui_nav`),
         # its one owner (`ui_pane.showing`); GRAPH's slot is the selection, the launch's view
         self.page = PAGE_KEYS.index("graph")
@@ -2454,6 +2457,8 @@ class Panel:
         # held hand learn is never parked behind a hidden or collapsed panel
         ui_routing.modal(self)
         ui_browse.draw(self)    # the patches' file explorer, while it is up: its own window
+        from . import ui_patch_browser
+        ui_patch_browser.start(self)    # the start screen, once, at a launch that asks for it
         ui_loadable.keys(self)  # ⌘S, ⌘⇧S, ⌘N
         self.canvas_px = None   # the GRAPH page sets it when it draws (replay.grab reads it)
         ui_desk.tick(self)      # a picked control lets go by itself (ui_desk.PICK_S)

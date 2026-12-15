@@ -78,7 +78,9 @@ patch's file is in, its patches by name, the name a new save would take, and
 the name a file is listed by; it reads the disk, so it is asked when a dialog
 opens or answers, never once a frame. `folders(surface, by)` is every folder
 under the loadable patches', empty ones too (`Library.folders`); it walks
-them, so it is asked on a poll.
+them, so it is asked on a poll. `recent(surface, by)` is this Mac's recent
+loadable patches, the newest first (`Library.recent`); it reads a file and
+lists a folder, so it is asked when a start screen opens, never once a frame.
 
 Imports `library`, `groupwords` and the package's `clients`, `commands` and `refusal`."""
 
@@ -262,6 +264,22 @@ def folders(surface: Any, by: Any) -> list[str] | Refusal:
         return Refusal(REFUSED, f"{surface.words(deck)} has no library")
     try:
         return lib.folders()
+    except (LibraryError, OSError) as e:
+        lib.error = f"library: {e}"
+        return Refusal(REFUSED, lib.error)
+
+
+def recent(surface: Any, by: Any) -> list[str] | Refusal:
+    """This Mac's recent loadable patches by listed name, the newest first
+    (`Library.recent`)."""
+    if (why := _panel_only(by, "the recent patches")) is not None:
+        return why
+    deck = surface.deck_of(by)
+    lib = library_of(deck)
+    if lib is None:
+        return Refusal(REFUSED, f"{surface.words(deck)} has no library")
+    try:
+        return lib.recent()
     except (LibraryError, OSError) as e:
         lib.error = f"library: {e}"
         return Refusal(REFUSED, lib.error)

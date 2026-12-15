@@ -91,6 +91,14 @@ as). None, or one that is gone or will not read (the reason in `error`),
 and the app starts on an unsaved show called ``untitled`` with an empty
 bank (``_open_default``).
 
+Which loadable patch a launch opens: the install's startup patch, or, where
+this Mac's config.toml says ``[launch] opens = "latest"`` (`Library.launch`),
+the patch loaded or saved last here (`Install.load_launch`). Those are
+``<machine>/recent_patches``, a listed name a line, the newest first, the
+last `RECENT_KEPT` (`Library.recent`, `note_recent`): every load of a
+loadable patch by name and every save of one writes it, a rename or a move
+carries its name along, and what a launch itself opens does not count.
+
 Loading a module preset fills ids it doesn't name (in its values, or
 through its layout: `on_layout`) from the group's *default* module preset (one called "default", `DEFAULT_NAME`, else the
 values the objects were constructed with); a whole loadable patch (loadable.py)
@@ -201,6 +209,11 @@ INSTALL_SUFFIX = ".json"
 TUNING = "tuning"                   # an install file's key for the meta controller's values
 PLAYS = "plays"                     # the playlist a launch starts by itself
 LAST_INSTALL = "last_install"       # <home>/last_install: the install opened last
+RECENT = "recent_patches"           # <machine>/recent_patches: the patches loaded or saved last
+RECENT_KEPT = 24                    # how many of them it holds
+# what a launch opens (config.toml's [launch] opens, `Library.launch`): the
+# install's startup patch, or the patch loaded or saved last on this Mac
+LAUNCH_STARTUP, LAUNCH_LATEST = "startup", "latest"
 PROJECT_KIND = "hyperspace.project"       # a show, the file before the install file: refused
 UNTITLED = "untitled"
 # the tail of save-as's note on a full bank (`Install.save_new`)
@@ -1415,6 +1428,28 @@ class Install:
             return None
         return True
 
+    def load_launch(self) -> bool | None:
+        """What a launch opens: with `Library.launch` at `LAUNCH_LATEST`, the
+        newest of this Mac's recent loadable patches that loads; else, and
+        where none does, the startup loadable patch (`load_startup`). The
+        recent patches are left as they were: a launch's own load is not one
+        a person made. True when one loaded."""
+        lib, loaded_patch = self.lib, self._loader()
+        held = lib.recent_held()
+        try:
+            if loaded_patch is not None and getattr(lib, "launch", None) == LAUNCH_LATEST:
+                for name in lib.recent():
+                    try:
+                        loaded_patch.load(name)
+                    except LibraryError as e:
+                        lib.error = f"library: {e}"
+                        continue
+                    lib.error = ""
+                    return True
+            return self.load_startup()
+        finally:
+            lib.keep_recent(held)
+
     def home(self) -> bool | None:
         """Home: load the show's startup loadable patch
         — the `preset.home` trigger, on the Home key and the desk's
@@ -1857,6 +1892,7 @@ class Library:
         self._mtimes: dict[Path, float] = {}
         self._next = 0.0
         self.loaded_patch = None        # loadable.LoadedPatch, set by its constructor (`presets`, below)
+        self.launch = LAUNCH_STARTUP    # what a launch opens (`Install.load_launch`); app.py sets it
         self.install = Install(self)
         if self.missing is not None:
             text = missing_text(self.missing)
@@ -2035,6 +2071,41 @@ class Library:
 
     def _machine(self) -> Path:
         return self.__dict__.get("machine") or self.home   # (one from before a hot reload)
+
+    def recent_held(self) -> list[str]:
+        """The names `<machine>/recent_patches` holds, the newest first,
+        whether or not each is still a loadable patch; [] for no file."""
+        try:
+            lines = (self._machine() / RECENT).read_text(encoding="utf-8").splitlines()
+        except (OSError, ValueError):
+            return []
+        return [n for n in dict.fromkeys(line.strip() for line in lines) if n][:RECENT_KEPT]
+
+    def keep_recent(self, names: list[str]) -> None:
+        """Write `names` as the recent loadable patches, the newest first; a
+        write that fails costs only the memory."""
+        names = list(dict.fromkeys(names))[:RECENT_KEPT]
+        if names == self.recent_held():
+            return
+        try:
+            (self._machine() / RECENT).write_text("".join(f"{n}\n" for n in names),
+                                                  encoding="utf-8")
+        except OSError as e:
+            print(f"library: {RECENT} not written ({e})", file=sys.stderr)
+
+    def note_recent(self, name: str | None) -> None:
+        """Loadable patch `name` was loaded or saved now: the newest of the recent ones."""
+        if name and "\n" not in name:
+            self.keep_recent([name, *self.recent_held()])
+
+    def recent(self) -> list[str]:
+        """This Mac's recent loadable patches by listed name, the newest
+        first: those of `recent_held` the library lists now."""
+        held = self.recent_held()
+        if not held:
+            return []
+        listed = set(self.list(LOADABLE))
+        return [n for n in held if n in listed]
 
     def _open_default(self) -> None:
         """The install a launch opens: the one opened last
@@ -2693,7 +2764,10 @@ class Library:
         if group not in self._kinds:
             self._need_reg()
         doc = self.read(group, name)
-        return self._apply_doc(group, name, doc, path=self.path_of(group, name, loose=True))
+        missing = self._apply_doc(group, name, doc, path=self.path_of(group, name, loose=True))
+        if group == LOADABLE:
+            self.note_recent(self.current(group))
+        return missing
 
     def _apply_doc(self, group: str, name: str, doc: dict, *, path: Path | None = None,
                    quiet: bool = False) -> list[str]:
@@ -2843,6 +2917,7 @@ class Library:
             hook(name)                               # (the bank's light, loadable.py)
         if group == LOADABLE:
             self.want_thumb(path)
+            self.note_recent(self.current(group))
         return path
 
     def save_band(self, name: str, values: dict[str, Any], layout: dict) -> Path:
@@ -3175,6 +3250,8 @@ class Library:
             self.say(f"{verb} {what}")
             return 0, []
         done, left = self._repoint_by(to)
+        held = self.recent_held()
+        self.keep_recent([to(n) or n for n in held])
         self.install.follow()
         self.say(f"{verb} {what} ({done} install{'' if done == 1 else 's'} updated)")
         if left:
