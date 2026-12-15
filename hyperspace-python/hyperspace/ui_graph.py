@@ -218,7 +218,7 @@ selection view up (`_note_pick`). It lies under the canvas on the panel's narrow
 page; the **details beside / below** chip moves it (a page 720 px wide
 puts it in a side column by itself, no chip). **The side column is resizable**: a grip on its left edge drags it between `SIDE_MIN` and what
 leaves `CANVAS_MIN` of canvas (`side_width`), and the width is this Mac's,
-kept in ``<machine>/ui.json`` (`read_side` / `write_side`, written when
+kept in the panel's settings (`ui_pane.read_doc`: `read_side` / `write_side`, written when
 the drag lets go), so it holds across loadable patches, shows and relaunches.
 **The pane shuts**: the button in its top right corner (`_side_toggle`) and
 ⌘B (`ui_nav`'s ``ui.side``, `Panel.side_open`) shut it and open it. Shut,
@@ -544,7 +544,7 @@ def _state(panel) -> dict:
     # asked), whether its grip is held, and the machine folder the width is kept in
     st.setdefault("side_w", None)
     st.setdefault("side_drag", False)
-    st.setdefault("side_kept", None)        # the pane's open state as ui.json has it
+    st.setdefault("side_kept", None)        # the pane's open state as this Mac's settings have it
     st.setdefault("machine", None)
     # the patch a browser line is dragging (its slug), the cable
     # it would splice into this frame and why not, the side pane's save-as-
@@ -1381,8 +1381,8 @@ def machine_of(panel) -> str | None:
 
 
 def read_side(machine) -> float | None:
-    """This Mac's remembered side width (``<machine>/ui.json``, key
-    ``graph.side_w``), or None: no file, an unreadable one, or a value that
+    """This Mac's remembered side width (the panel's settings,
+    ``graph.side_w``), or None: none kept, or a value that
     is not a number. Never raises; a bad file costs only the memory."""
     try:
         w = ui_pane.read_doc(machine)["graph"]["side_w"]
@@ -1392,8 +1392,8 @@ def read_side(machine) -> float | None:
 
 
 def read_open(machine) -> bool | None:
-    """Whether this Mac left the side pane open (``<machine>/ui.json``, key
-    ``graph.side_open``), or None: no file, an unreadable one, no such key
+    """Whether this Mac left the side pane open (the panel's settings,
+    ``graph.side_open``), or None: no such key
     or a value that is no true or false. Never raises."""
     try:
         on = ui_pane.read_doc(machine)["graph"]["side_open"]
@@ -1403,15 +1403,11 @@ def read_open(machine) -> bool | None:
 
 
 def _keep(machine, key: str, value) -> None:
-    """Remember `value` as ``graph.<key>`` in ``<machine>/ui.json``,
-    keeping whatever else the file holds; a write that fails says so on
+    """Remember `value` as ``graph.<key>`` in the panel's settings on this
+    Mac, keeping whatever else they hold; a write that fails says so on
     stderr and costs only the memory."""
-    doc = ui_pane.read_doc(machine)
-    graph = doc.get("graph")
-    if not isinstance(graph, dict):
-        graph = doc["graph"] = {}
-    graph[key] = value
-    ui_pane.write_doc(machine, doc, "graph")
+    graph = ui_pane.read_doc(machine).get("graph")
+    ui_pane.write_key(machine, "graph", {**(graph if isinstance(graph, dict) else {}), key: value})
 
 
 def write_side(machine, side_w: float) -> None:
