@@ -89,10 +89,6 @@ MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, windows.js
 NO_REGISTRY = "no device registry"
 NO_DEVICES = "no devices — drag one from the player board's tray"
 
-KIND_WORDS = {"midi": "MIDI desk", "gamepad": "gamepad", "hands": "hands", "bridge": "bridge",
-              "osc": "OSC", "analyzer": "analyzer", "kinect": "Kinect", "ndi": "NDI in",
-              "interface": "audio in", "camera": "camera"}
-
 
 def said(text: str, colour: imgui.ImVec4) -> None:
     """Every word the section draws on its cards, with its colour, as it is
@@ -679,8 +675,7 @@ def state_of(status: str) -> tuple[str, str, str]:
     return "other", status, ""
 
 
-def _kind_words(kind: str, sources: int) -> str:
-    words = KIND_WORDS.get(kind, kind)
+def _kind_words(words: str, sources: int) -> str:
     return f"{words} · {sources} source{'' if sources == 1 else 's'}" if sources else words
 
 
@@ -695,7 +690,7 @@ def tiles(st: dict) -> list[Tile]:
     by_role: dict[str, Tile] = {}
     for r in rows:
         state, word, why = state_of(r["status"])
-        t = Tile(r["role"], _kind_words(r["kind"], r["sources"]), state, word,
+        t = Tile(r["role"], _kind_words(r["words"], r["sources"]), state, word,
                  r["last"].replace("  ·  ", " · "), why)
         w = wanted.get(r["role"])
         if w is not None:
