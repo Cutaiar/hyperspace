@@ -160,10 +160,10 @@ fix deletes the entry and its pointers.
 - **Cost while it stays:** the words a pad row prints are worked out in the panel's process, over a stand-in registry, so a change to how `surface.desks.says` reads a param has two callers to keep right.
 ### panel-copies-of-pure-helpers
 
-- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`), `hyperspace/ui.py:Panel.player_learns` (a player's controller's want, `learn.ONLY` and its role, a copy of `learn.only_want`)
-- **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's; nothing holds the write to the library's.
-- **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py`'s `PURE`, which the import wall allows, move `player_leds` and a whole-file write into such leaves, and have both sides call them.
-- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights, to how a file is written whole, to which grab a clutch defaults to or to how a want names one controller has to be made twice.
+- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`), `hyperspace/ui.py:Panel.player_learns` (a player's controller's want, `learn.ONLY` and its role, a copy of `learn.only_want`)
+- **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's.
+- **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py`'s `PURE`, which the import wall allows, move `player_leds` into such a leaf, and have both sides call them.
+- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights, to which grab a clutch defaults to or to how a want names one controller has to be made twice.
 
 ### panel-nav-learn
 
@@ -459,3 +459,17 @@ fix deletes the entry and its pointers.
 - **What it does now:** `bindings.json` is the whole table. A factory row reaches a machine that already has the file only if it is in one of three hand-kept lists, added in memory where its control or chord is free; a factory pad row, any other factory desk row and a changed default on a control in use never arrive, and a seeded row the owner deletes is added again at the next load.
 - **The proper fix:** the file as an overlay on the factory table, as `navigation.json` is (`ui_nav.merged`): the factory rows always load, the file holds differences. The app writes the table on every edit, so this takes differences-only saving, a deleted factory row recorded as one switched off, and a schema bump with a migration of the files in use.
 - **Cost while it stays:** every new factory row needs an entry in one of the lists or it reaches no machine that has a file; a default cannot be changed for such a machine; a deleted factory key or desk row of those lists cannot stay deleted.
+
+### mosh-per-frame-units
+
+- **Where:** `hyperspace/shaders/fx/flow.glsl` (Out), `hyperspace/shaders/fx/mosh.glsl` (`u_refresh`, `u_threshold`)
+- **What it does now:** Flow's motion is how far a pixel moved since the last frame, and Mosh's Refresh and Threshold are per frame: a pull of one frame's motion, that share of the source each frame, that speed a frame.
+- **The proper fix:** hand the effect pass the frame's interval (the chain knows its frame time) and measure motion and Threshold per second and Refresh as a share per second, so a patch looks the same at 30, 60 and 120 frames a second.
+- **Cost while it stays:** the same patch heals twice as fast a second and gates at half the speed at 120 frames a second as at 60; a patch tuned on one output's rate looks different on another's.
+
+### mosh-heal-frame-clock
+
+- **Where:** `hyperspace/shaders/fx/mosh.glsl:effect` (Heal cells)
+- **What it does now:** the cells Heal replaces are drawn afresh every sixtieth of a second of `u_time`, not every frame the pass runs: there is no frame count among an effect's uniforms.
+- **The proper fix:** a frame count uniform beside `u_time` (`FxChain._frame`), the draw keyed on it.
+- **Cost while it stays:** above 60 frames a second two frames in a row can replace the same cells; below it a frame skips a draw. Neither shows, but the count is not what the knob says per frame.

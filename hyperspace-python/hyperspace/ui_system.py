@@ -23,7 +23,8 @@ Top to bottom (`page`):
   whole log under a fold;
 - **gamepad**: the sticks' feel and its plot;
 - **setup & files**: a closed fold titled with the hot reload's state — the
-  switches, Restart, where the library is, the install, config's notes.
+  switches, Restart, what a launch opens (`launch`), where the library is,
+  the install, config's notes.
 
 Everything is read through the panel's client (`PanelClient.status`,
 `surface.status.read`) and drawn on the window's draw list as cards, in the
@@ -77,6 +78,13 @@ JITTER_WARN_MS = 2.0    # a jitter over this turns the frame-time card amber
 SPIKE_MS = 1.5 * BUDGET_MS   # a frame this long is a spike: marked on the trace…
 SPIKE_OVER_MEAN = 1.5        # …when it is this many times the mean frame too
 GPU_WARN = 0.9          # the GPU's share of a frame over this is amber
+# what a launch opens (`launch`): the panel's words for each of `libraryspec.LAUNCH_OPENS`
+LAUNCH_WORDS = ("the startup patch", "the latest patch", "the start screen")
+LAUNCH_LABEL = "a launch opens"
+LAUNCH_W = 200.0        # px: its drop-down, at most
+LAUNCH_TIP = ("What this Mac opens when the app starts: the install's startup patch; the patch "
+              "loaded or saved last on this Mac; or the startup patch with a start screen of the "
+              "recent patches over the panel. It takes hold at the next launch.")
 RECENT_PRESSES = 3      # the desk's presses shown as rows; the rest under the fold
 
 LEARN_TIP = "right-click any control to learn or unbind"
@@ -84,15 +92,10 @@ STALL_TIP = ("a frame took over 2 s, or kill -USR1 asked for a dump: every threa
              "newest at the end")
 LIBRARY_TIP = ("patches and installs as JSON, in the [library] path folder alone; edit a file "
                "and the app follows")
-MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, windows.json, hands.json, "
-               "last_install, logs")
+MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, hands.json, "
+               "machine.json (what this Mac remembers), logs")
 NO_REGISTRY = "no device registry"
 NO_DEVICES = "no devices — drag one from the player board's tray"
-
-# a device kind in words where its name does not say it; any other reads as its name
-KIND_WORDS = {"midi": "MIDI desk", "gamepad": "gamepad", "hands": "hands", "bridge": "bridge",
-              "analyzer": "analyzer", "kinect": "Kinect", "ndi": "NDI in",
-              "interface": "audio in", "camera": "camera"}
 
 
 def said(text: str, colour: imgui.ImVec4) -> None:
@@ -680,8 +683,7 @@ def state_of(status: str) -> tuple[str, str, str]:
     return "other", status, ""
 
 
-def _kind_words(kind: str, sources: int) -> str:
-    words = KIND_WORDS.get(kind, kind)
+def _kind_words(words: str, sources: int) -> str:
     return f"{words} · {sources} source{'' if sources == 1 else 's'}" if sources else words
 
 
@@ -696,7 +698,7 @@ def tiles(st: dict) -> list[Tile]:
     by_role: dict[str, Tile] = {}
     for r in rows:
         state, word, why = state_of(r["status"])
-        t = Tile(r["role"], _kind_words(r["kind"], r["sources"]), state, word,
+        t = Tile(r["role"], _kind_words(r["words"], r["sources"]), state, word,
                  r["last"].replace("  ·  ", " · "), why)
         w = wanted.get(r["role"])
         if w is not None:
@@ -1016,10 +1018,48 @@ def gamepad(panel) -> None:
 
 # ---- setup and files ----
 
+def launch(panel, lines: dict | None) -> None:
+    """What a launch opens on this Mac, as a drop-down under its words
+    (``##library.launch``): the library's `launch` as the `lines` read has
+    it, a pick the ``launch_opens`` verb, which takes hold at the next
+    launch."""
+    from . import ui, ui_fields, ui_kit, ui_loadable
+    from .libraryspec import LAUNCH_OPENS as LAUNCH_VALUES
+    from .libraryspec import LOADABLE
+    from .surface import Command
+    if lines is None or lines.get("launch") not in LAUNCH_VALUES:
+        return
+    cur = LAUNCH_VALUES.index(lines["launch"])
+    said(LAUNCH_LABEL, ui.SOFT)
+    imgui.text_colored(ui.SOFT, LAUNCH_LABEL)
+    if imgui.is_item_hovered():
+        ui.tooltip(LAUNCH_TIP)
+    got = None
+    if ui_kit.ready():
+        k = ui_kit.begin(panel)
+        w = min(LAUNCH_W, imgui.get_content_region_avail().x)
+        fh = imgui.get_frame_height()
+        x, y, _, _ = ui_kit.block(fh)
+        with ui_kit.mod("uictx").chrome(k):
+            got = ui_fields.choice(panel, k, "library.launch", (x, y, w, fh),
+                                   list(LAUNCH_WORDS), cur, LAUNCH_TIP)
+        ui_kit.end_block((x, y, w, fh))
+    else:
+        imgui.set_next_item_width(min(LAUNCH_W, imgui.get_content_region_avail().x))
+        changed, i = imgui.combo("##library.launch", cur, list(LAUNCH_WORDS))
+        if imgui.is_item_hovered():
+            ui.tooltip(LAUNCH_TIP)
+        got = i if changed else None
+    said(LAUNCH_WORDS[cur], ui.TEXT)
+    if got is not None and got != cur:
+        ui_loadable._send(panel, Command("launch_opens", LOADABLE, {"opens": LAUNCH_VALUES[got]}),
+                          f"a launch opens {LAUNCH_WORDS[got]}")
+
+
 def setup(panel, st: dict) -> None:
     """A fold closed until opened, titled with the hot reload's state: the
     switches, Restart, where the library is (a missing one is a loud line
-    instead), the install and config's notes."""
+    instead), what a launch opens, the install and config's notes."""
     from . import ui, ui_client, ui_knob_lab, ui_loadable, ui_nav
     rel = st.get("reload")
     title = "Setup & files" + (f" · hot reload {rel['status'] or 'watching'}"
@@ -1036,6 +1076,9 @@ def setup(panel, st: dict) -> None:
     ui_knob_lab.switch(panel)
     ui.beside(ui.chip_w("Restart process"))
     panel._button("app.restart", "Restart process", small=True)
+    c = ui_client.of(panel)
+    lines = c.lines() if c is not None else None
+    launch(panel, lines)
     imgui.push_text_wrap_pos(0.0)
     for text, bad in panel.library_lines():
         if bad:
@@ -1045,8 +1088,6 @@ def setup(panel, st: dict) -> None:
         if imgui.is_item_hovered():
             ui.tooltip(MACHINE_TIP if text.startswith("machine:") else LIBRARY_TIP)
     imgui.pop_text_wrap_pos()
-    c = ui_client.of(panel)
-    lines = c.lines() if c is not None else None
     if lines is not None:
         ui_loadable.show_line(panel, lines)      # the install: the rig's, so it is here
     imgui.push_text_wrap_pos(0.0)

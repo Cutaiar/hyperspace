@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from hyperspace import ui_system
+from hyperspace import devices, ui_system
 from hyperspace.frametimes import BUDGET_MS
 
 
 def _row(role, kind, status, n=0, last="", under=""):
-    return {"role": role, "kind": kind, "status": status, "sources": n, "last": last,
+    return {"role": role, "kind": kind, "words": devices.kind_words(kind), "status": status,
+            "sources": n, "last": last,
             "under": under, "analyzer": kind == "analyzer"}
 
 
@@ -23,7 +24,7 @@ def test_tiles_put_analyzers_in_their_source_broken_first_off_last_and_a_missing
     st = {"device_rows": [
         _row("leap", "hands", "off"),
         _row("apc40", "midi", "connected", 0, "Akai APC40  ·  12 bindings"),
-        _row("scarlett", "interface", "connected", 2, "Scarlett 2i2"),
+        _row("scarlett", "audio-in", "connected", 2, "Scarlett 2i2"),
         _row("scar-1", "analyzer", "lost", 8, "", under="scarlett"),
         _row("bridge", "bridge", "error: port 9000 in use", 16),
         _row("mic-1", "analyzer", "connected", 8, "8 bands")],
@@ -64,3 +65,12 @@ def test_the_gpu_share_is_the_deck_on_airs_nodes_summed():
                         {"deck": "deck 1", "on_air": True, "ms": {"scene": 9.5, "out": 4.5}}]}
     assert ui_system.gpu_ms(st) == 14.0
     assert ui_system.gpu_ms({}) == 0.0
+
+
+def test_a_tile_names_its_kind_in_the_registrys_words():
+    named = {k: devices.kind_words(k) for k in ("midi", "osc", "kinect", "ndi", "audio-in",
+                                                "gamepad", "analyzer", "no-such-kind")}
+    assert named == {"midi": "MIDI desk", "osc": "OSC", "kinect": "Kinect", "ndi": "NDI in",
+                     "audio-in": "audio in", "gamepad": "gamepad", "analyzer": "analyzer",
+                     "no-such-kind": "no-such-kind"}
+    assert all(devices.kind_words(k) for k in devices.kinds())

@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from support.loadable import boot
 
-from hyperspace import framewords, loadable
+from hyperspace import framewords, loadable, machinestore
 from hyperspace import graph as G
 from hyperspace.library import LibraryError
 from tools.migration import graphmigrate, loadables, patternids
@@ -345,7 +345,7 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
                                                                            monkeypatch):
     """`--apply` writes an install in today's ids, deletes the retired module
     groups' folders, moves this Mac's trash out of its old folder names (Finder's
-    metadata there failing nothing) and its `last_show` into `last_install`; the run
+    metadata there failing nothing) and its `last_show` into this Mac's store; the run
     after finds nothing to do and makes no second backup."""
     tool = _tool()
     lib, machine = tmp_path / "lib", tmp_path / "machine"
@@ -384,7 +384,7 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     rig = json.loads((machine / "trash" / "installs" / "rig.20261101-010101.json").read_text())
     assert rig["schema"] == "hyperspace.install/2" and rig["tuning"] == {"tempo.bpm": 99.0}
     assert not (machine / "last_show").exists()
-    assert (machine / "last_install").read_text() == "rig\n"
+    assert machinestore.read(machine, machinestore.LIBRARY) == {"last_install": "rig"}
     backups = sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX))
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0

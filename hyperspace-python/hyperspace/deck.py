@@ -390,13 +390,14 @@ class Deck:
         if devices is not None:
             made.devices = devices(reg, router, learn, panel=made.panel,
                                    hand_settings=made.hands)
-        # the project's startup loadable patch, once, now that everything it lands
+        # what the launch opens (`Install.load_launch`: the project's startup
+        # loadable patch, or this Mac's latest), once, now that everything it lands
         # on exists; a missing one is said on the panel and the app runs on.
         # A show that names none — a launch with no library, or one whose
         # startup patch is gone — lands the default patch instead
         # (`LoadedPatch.default`: a tesseract turning in the scene), so the
         # app never comes up on an empty frame
-        if startup and not library.install.load_startup():
+        if startup and not library.install.load_launch():
             loaded_patch.default()
         if warm:
             # every shape's faces, triangles and UVs built now, off the frame, the

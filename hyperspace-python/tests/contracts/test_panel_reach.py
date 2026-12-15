@@ -101,7 +101,7 @@ def test_a_pure_leaf_is_static_to_the_panel_and_what_it_returns_is_the_panels(re
 
 def test_every_pure_leaf_imports_only_the_standard_library_numpy_and_other_pure_leaves(reach):
     import sys
-    for mod in reach.PURE:
+    for mod in (*reach.PURE, *reach.SHARED):
         here = mod.split(".")[:-1]
         tree = ast.parse((reach.PKG / (mod.replace(".", "/") + ".py")).read_text())
         for n in ast.walk(tree):
