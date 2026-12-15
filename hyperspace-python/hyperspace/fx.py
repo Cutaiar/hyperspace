@@ -112,7 +112,7 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import dreamhook, mandel, tapers, writes
+from . import dreamhook, flowhook, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
 from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
 
@@ -151,10 +151,11 @@ FIELD_UNIT = 3                  # its texture unit (0 the input, 1 the aux, 2 a 
 # `// @hook <name>` — an effect with a Python half. The module runs
 # the pass (`run(chain, name, prog, vao, src, dst)`, every uniform of the
 # file set) and the effect's drives (`advance(spec, values, dt)`, while it
-# is live). One so far: the Mandelbrot, whose reference orbit, render size
-# and tile pre-passes a fragment shader alone cannot hold.
-# The dream (`dreamhook`), whose worker runs on its own thread.
-HOOKS = {"mandel": mandel, "dream": dreamhook}
+# is live). The Mandelbrot, whose reference orbit, render size and tile
+# pre-passes a fragment shader alone cannot hold; the dream (`dreamhook`),
+# whose worker runs on its own thread; the Flow (`flowhook`), which keeps
+# the last frame and runs its estimate's passes.
+HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook}
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _DIRECTIVE = re.compile(
@@ -1372,6 +1373,7 @@ class FxChain:
         # hooked instance last said (its node shows it)
         self.dream = None
         self.dream_source = None
+        self.flow = None        # `flowhook.Gl`: the Flow's pyramids and programs
         self.said: dict[str, str] = {}
         self._build_copy()
 
@@ -1389,6 +1391,7 @@ class FxChain:
             gl.release()
             self.mandel = None
         dreamhook.release(self)
+        flowhook.release(self)
         self._copy_vao.release()
         self._copy.release()
         self._build_copy()
@@ -1402,6 +1405,7 @@ class FxChain:
             self.state.poll()
         mandel.tick(self)       # the hook's objects for gone instances, or a reload
         dreamhook.tick(self)    # a holder that stopped lets the worker go
+        flowhook.tick(self)     # the Flow's objects for gone instances, or a reload
 
     def pool(self, size: tuple[int, int], n: int = 2
              ) -> list[tuple[moderngl.Texture, moderngl.Framebuffer]]:
@@ -1446,6 +1450,7 @@ class FxChain:
             gl.release()
             self.mandel = None
         dreamhook.release(self)                 # the dream's
+        flowhook.release(self)                  # the Flow's
         shown = getattr(self, "_show_field", None)
         if shown is not None:
             shown[2].release()
@@ -1603,7 +1608,10 @@ class FxChain:
         FxChain._set(prog, "u_stack_size", (float(size[0]), float(size[1])))
         for name, arr in (("u_stack_layer", layers), ("u_stack_age", ages)):
             if name in prog:
-                cast(moderngl.Uniform, prog[name]).write(arr.tobytes())
+                # the driver keeps only as much of an array as the shader can
+                # index: a file that reads entry 0 alone has an array of one
+                u = cast(moderngl.Uniform, prog[name])
+                u.write(arr[: max(1, int(u.array_length))].tobytes())
 
     def show_field(self, tex: moderngl.Texture, dst: moderngl.Framebuffer,
                    gain: float = 1.0, raw: bool = False) -> None:
