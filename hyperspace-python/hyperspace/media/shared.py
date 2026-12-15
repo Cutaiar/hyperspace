@@ -170,7 +170,9 @@ class Shared:
         self.atlas_decks: dict[str, Any] = {}                   # node atlas → its deck
         self.pics: dict[str, Picture] = {}                      # the pictures published
         self.cost_ms = 0.0                                      # `frame`'s last, ms
-        self._prog = self._vao = self._sampler = None
+        self._prog: Any = None                                  # the copy's program, made once
+        self._vao: Any = None
+        self._sampler: Any = None
 
     def server(self, key: str) -> str:
         """The name picture `key` is published under."""
@@ -213,7 +215,7 @@ class Shared:
         cells = {}
         for name, (thumb, _) in wants.items():
             i = pic.cells.get(thumb) if pic is not None else None
-            if i is None:
+            if pic is None or i is None:
                 continue
             shade = th.shade(thumb) if th is not None and hasattr(th, "shade") else 0.0
             cells[name] = cell_answer(i, pic.sizes.get(thumb), shade)
@@ -338,7 +340,7 @@ class Shared:
         try:
             for i, name, tex in todo:
                 pic.fbo.clear(0.0, 0.0, 0.0, 1.0, viewport=_gl_rect(i, None))
-                if tex is None:
+                if tex is None or name is None:
                     if name is not None:
                         pic.sizes.pop(name, None)
                     continue
