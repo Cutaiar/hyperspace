@@ -119,7 +119,12 @@ PIN_HOLD = 0.5
 # the panel: GRAPH and its side pane of sections (ui_pane.py), a footer
 FPS_HOLD_S = 0.5  # the footer's frame rate is read this often: slow enough to be a number
 MESSAGE_S = 4.0  # how long the footer's message slot shows a line after it changes
+# one of the footer's standing warnings: its words, its hover, and for one that
+# is a control its imgui id and what a click does
+Standing = tuple[str, str, tuple[str, Callable[[], None]] | None]
+STANDING_SHARE = 0.4  # of the footer's room, what its standing warnings leave the message
 UNDO_VERBS = ("undid", "redid")  # the undo stack's words the footer holds (`undo_words`)
+HOT_ERROR = "HOT RELOAD  {error} — the last good code keeps running: fix the file and save"
 CANCEL_TIP = "click to cancel"  # the footer's armed-learn line: on it where it fits, and on hover
 PANEL_W = 540   # beside the left column the panel is never narrower (panel_w)
 COLUMN_MAX = 0.5    # the desk and pad column never takes more of the window than this (panel_w)
@@ -741,7 +746,7 @@ CORNER_DOT_R = 4.0
 def corner_dot(colour=RED) -> tuple[float, float, float, float]:
     """A filled disc of radius `CORNER_DOT_R` on the top-right corner of the item
     just drawn, over it and taking no room of its own, so no row moves when it comes
-    and goes — a badge on a chip (GRAPH's deck row: the save menu's ▾ while the deck
+    and goes — a badge on a chip (GRAPH's patch card: the save menu's ▾ while the deck
     has moved off its patch). Call it right after that item; it makes no item of its
     own, so the item queries beside it still read the one under it. Returns the
     disc's bounding box on screen (x0, y0, x1, y1)."""
@@ -1152,6 +1157,7 @@ class Panel:
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom
         self.graph_fit = True
         self.dream_error = ""  # set by app.py: why the dream worker is off (SYSTEM, the dream's node)
+        self.hot_error = ""    # set by app.py every frame: why a hot reload or a guarded step failed
         self.watchdog = None   # set by app.py (watchdog.Watchdog): the stall log line
         self.render_watch = None   # set by app.py (watchdog.RenderWatch): the red banner
         self.midi = None      # set by app.py when an adapter is up (midi.MidiIO)
@@ -1192,7 +1198,7 @@ class Panel:
         device's param or its pane its own stack (`undo.DEVICE` + its id); else the
         section under it (`ui_pane.where`); else the deck. Over the player screen, its
         own window too, `undo.BOARD`: the meta stack, for a player's moves alone.
-        None over the playlist (its popup on GRAPH's deck row, `ui_playlist.popup`):
+        None over the playlist (its popup on GRAPH's patch card, `ui_playlist.popup`):
         no stack, since an edit there is on none of them (`undo.here`)."""
         p = getattr(self, "_param_under", None)
         if p is not None and p.group == DEVICE_GROUP:     # an analyzer device's own
@@ -2549,7 +2555,10 @@ class Panel:
         twice. The fifth is a page's own warning, said through the panel's
         client (`PanelClient.warn`), in the warning colour, keyed by its
         count; the sixth a page's own news (`PanelClient.note`), keyed the
-        same way. `_msg["key"]` names whose line is up."""
+        same way. The seventh and eighth are GRAPH's (`ui_graph.says`): the
+        last edit's words, and in the warning colour why an edit was
+        refused, each shown when its words change. `_msg["key"]` names
+        whose line is up."""
         now = time.monotonic() if now is None else now
         st = self.__dict__.setdefault(     # (a Panel from before a hot reload has none)
             "_msg", {"seen": None, "text": "", "warn": False, "at": -MESSAGE_S})
@@ -2559,23 +2568,26 @@ class Panel:
         undid = undo_words(u["status"])
         lrn = self._learn_said() or {}
         said = lines.get("said") or {}
+        refused, edit = ui_graph.says(self)
         cur = {"status": (lines.get("status") or "", said.get("status", 0)),
                "warning": (lines.get("warning") or "", said.get("warning", 0)),
                "undo": (undid, u["at"]),
                "learn": (lrn.get("last", ""), lrn.get("said", 0)),
                "page": (getattr(client, "warning", "") or "", getattr(client, "warned", 0)),
-               "note": (getattr(client, "noted", "") or "", getattr(client, "noted_n", 0))}
+               "note": (getattr(client, "noted", "") or "", getattr(client, "noted_n", 0)),
+               "edit": (edit, 0), "refused": (refused, 0)}
         seen, st["seen"] = st["seen"], cur
         if seen is not None:
-            for key in ("status", "warning", "undo", "learn", "page", "note"):  # the later wins a tie
+            for key in ("status", "warning", "undo", "learn", "page", "note",
+                        "edit", "refused"):                # the later wins a tie
                 text, was = cur[key][0], seen.get(key, cur[key])  # (no such key before a reload)
                 if not isinstance(was, tuple):             # remembered before a hot reload
                     was = (was, cur[key][1])
                 if key == "undo" and cur[key][1] < was[1]:
                     continue                               # a stack that spoke earlier: old news
                 if cur[key] != was and text:
-                    warn = key in ("warning", "page") or (key == "learn"
-                                                          and lrn.get("refused", False))
+                    warn = key in ("warning", "page", "refused") or (
+                        key == "learn" and lrn.get("refused", False))
                     st.update(text=text, warn=warn, at=now, key=key)
         held = (st.get("key") == "undo" and u.get("standing", False) and st["text"] == undid
                 and u["status"].partition(" ")[0] in UNDO_VERBS)
@@ -2605,23 +2617,69 @@ class Panel:
                     "the open install — the system section"))
         return out
 
-    def _footer_room(self) -> float:
-        """The width left on the footer's line for the message: from the
-        cursor to the patch's and the install's names, which sit flush right,
-        less the dim readout that follows the message while the picture is
-        dimmed."""
+    def _names_room(self) -> float:
+        """The width left on the footer's line, from the cursor to the
+        patch's and the install's names, which sit flush right."""
         room = imgui.get_content_region_avail().x
         gap = imgui.get_style().item_spacing.x
         names = self._footer_names(widest=True)
         if names:
             room -= sum(imgui.calc_text_size(text).x + gap for text, _, _ in names) + gap
+        return room
+
+    def _footer_room(self) -> float:
+        """The width left on the footer's line for the message: what the
+        names leave (`_names_room`), less the standing warnings that follow
+        the message (`_standing_shown`)."""
+        room = self._names_room()
+        gap = imgui.get_style().item_spacing.x
+        return room - sum(imgui.calc_text_size(text).x + gap
+                          for text, _tip, _click in self._standing_shown(room))
+
+    def _standing(self) -> list[Standing]:
+        """The footer's standing warnings, each (words, hover, click) — a
+        click its imgui id and what it does, None for words alone: what
+        is wrong for as long as it is, on every page — the master dim while
+        it is under full ("dim 40%", "dim black": a dark picture is never a
+        mystery), the outputs black for another reason (their switches,
+        their own dim), the devices the loaded patch waits for
+        (`ui_graph.panel_wants`), the channels whose media this Mac lacks
+        (`ui_media.missing_words`; a click selects the first), and the
+        windows the patch wires that are not open."""
+        frame_n = imgui.get_frame_count()
+        held = self.__dict__.get("_standing_held")
+        if held is not None and held[0] == frame_n:     # the footer asks three times a frame
+            return held[1]
+        out: list[Standing] = []
         dim = self._dim()
         if dim:
-            room -= imgui.calc_text_size(f"·  {dim}").x + gap
+            out.append((f"·  {dim}", "", None))
         black = self._black_text(self.black_outputs())
         if black:
-            room -= imgui.calc_text_size(black).x + gap
-        return room
+            out.append((black, "", None))
+        wants = ui_graph.panel_wants(self, fresh=True)
+        if wants["chip"] is not None:
+            out.append((f"·  {wants['chip']}", "\n".join(
+                ["the patch's rows that wait for a device:", *wants["lines"]]), None))
+        media = ui_media.missing_words(self, time.monotonic())
+        if media is not None:
+            out.append((f"·  {media[0]}", media[1], (ui_media.MISSING_ID, media[2])))
+        out.extend((f"·  {want}", "", None) for want in wants["windows"])
+        self._standing_held = (frame_n, out)
+        return out
+
+    def _standing_shown(self, room: float) -> list[Standing]:
+        """`_standing` as the footer draws it on a line with `room` px left
+        of the names: each warning in words while together they leave the
+        message `STANDING_SHARE` of that room, else one count ("·  3
+        warnings") whose hover lists them all."""
+        got = self._standing()
+        gap = imgui.get_style().item_spacing.x
+        if len(got) > 1 and sum(imgui.calc_text_size(t).x + gap for t, _, _ in got) \
+                > room * (1.0 - STANDING_SHARE):
+            lines = [t.removeprefix("·  ") for t, _, _ in got]
+            return [(f"·  {len(got)} warnings", "\n".join(lines), None)]
+        return got
 
     def _rates(self, fps: float, now: float | None = None) -> tuple[str, str]:
         """The footer's rates: the loop's, in whole frames, and the dream
@@ -2686,10 +2744,25 @@ class Panel:
         elif pick is not None and not note:
             note, color, tip = pick[0], RED if pick[1] else DIM, ui_desk.LET_GO_TIP
             picked_line = True
+        if not note:
+            # nothing just said: what stands — why GRAPH's last edit was
+            # refused, until the next one; the hot reload's status; else
+            # the last edit's words
+            refused, edit = ui_graph.says(self)
+            status = (c.status() if c is not None else None) or {}
+            reloaded = (status.get("reload") or {}).get("status", "")
+            if refused:
+                note, color = refused, WARN
+            elif reloaded:
+                note, color = reloaded, FAINT
+            elif edit:
+                note, color = edit, FAINT
+        imgui.same_line()
+        standing = self._standing_shown(self._names_room())
         if note:
             # the message slot: one faint line (a warning in its colour),
-            # cut to the room left of the show's name; the whole on hover
-            imgui.same_line()
+            # cut to the room left of the standing warnings and the show's
+            # name; the whole on hover
             room = self._footer_room()
             line = f"·  {note}"
             if tip and imgui.calc_text_size(f"{line} ({tip})").x <= room:
@@ -2701,22 +2774,17 @@ class Panel:
                 self._learn("disarm")
             elif picked_line and imgui.is_item_clicked():
                 ui_desk.let_go(self, c)
-        elif reload := ((c.status() if c is not None else None) or {}).get("reload"):
-            if reload["status"]:
-                imgui.same_line()
-                imgui.text_disabled(f"·  {reload['status']}")
-        # the master dim, on every page while it is under
-        # full ("dim 40%", "dim black"): a dark picture is never a mystery
-        dim = self._dim()
-        if dim:
+        # what is wrong for as long as it is, after the message
+        for text, hover, click in standing:
             imgui.same_line()
-            imgui.text_colored(WARN, f"·  {dim}")
-        # …and an output black for another reason — its switches, its own
-        # dim — named on every page too
-        black = self._black_text(self.black_outputs())
-        if black:
-            imgui.same_line()
-            imgui.text_colored(WARN, black)
+            imgui.text_colored(WARN, text)
+            if click is not None:       # a control by its id, laid over its words
+                lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+                imgui.set_cursor_screen_pos(lo)
+                if imgui.invisible_button(f"##{click[0]}", imgui.ImVec2(hi.x - lo.x, hi.y - lo.y)):
+                    click[1]()
+            if hover and imgui.is_item_hovered():
+                tooltip(hover)
         names = self._footer_names()
         if names:
             gap = imgui.get_style().item_spacing.x
@@ -3272,6 +3340,9 @@ class Panel:
         (the render watch's lines, `PanelClient.alerts`; `watch`, that read
         when the caller has it), and why the dream worker is off."""
         out = list((self._watch() if watch is None else watch)["lines"])
+        hot = getattr(self, "hot_error", "")
+        if hot:                                 # live: gone once the file is fixed and saved
+            out.append(HOT_ERROR.format(error=hot))
         if self.dream_error and not getattr(self, "_dream_waved", False):
             out.append(self.dream_error)        # dismissible: SYSTEM and the dream's node keep it
         return out
@@ -3295,7 +3366,11 @@ class Panel:
         if not lines:
             return
         io = imgui.get_io()
-        imgui.set_next_window_pos(imgui.ImVec2(0, io.display_size.y), imgui.Cond_.always,
+        # on top of the footer's line while the panel is up, so the two read
+        # as one place and the footer's message is never under it
+        foot = (imgui.get_text_line_height_with_spacing() + imgui.get_style().window_padding.y
+                if self.open else 0.0)
+        imgui.set_next_window_pos(imgui.ImVec2(0, io.display_size.y - foot), imgui.Cond_.always,
                                   imgui.ImVec2(0, 1))
         imgui.set_next_window_size(imgui.ImVec2(io.display_size.x, 0), imgui.Cond_.always)
         imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(0.62, 0.05, 0.05, 0.96))

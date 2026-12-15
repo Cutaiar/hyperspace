@@ -69,7 +69,7 @@ one is selected, is that section (`ui_pane.show`).
 and the table's own calls — the same table ROUTING edits, so either page
 shows the other's change next frame — as one undo step of its own. A taken
 param asks Replace / Keep, the engine's question drawn by ROUTING's modal;
-a refusal says why on the page's head (`st["note"]`) and on the drag, asked
+a refusal says why on the footer (`st["note"]`) and on the drag, asked
 ``dry`` while it is held.
 
 **Every right-click menu on the canvas is described, not drawn**
@@ -195,13 +195,13 @@ out again, each at the size it has (an expanded node stays expanded), left to ri
 each node one column past what feeds it, a passing
 cable given a lane in each column it crosses, the order down a column
 picked for the fewest crossings) — one undo step for the positions (`forget`) —
-and says so on the head ("laid out 36 nodes ·
+and says so on the footer ("laid out 36 nodes ·
 12 idle off the canvas", or "already
 tidy"). **T** does it too (`KEY`, `tidy_pressed`: no row in
 `routing.keymap`, the key left the overlay for it, and a
 row the owner learns onto T takes it back). **C** collapses every node and
 **⇧C** expands every node (`ALL_KEY`, `_all_key`: what the canvas menu's
-chip does, said on the head). The tidy does not move the
+chip does, said on the footer). The tidy does not move the
 canvas: the zoom and the place you are looking at stay as they are. **`**
 is what frames every node in what the pane leaves of the canvas (`FIT_KEY`,
 `ask_fit`, as the canvas's open and every load do). **A** opens the add
@@ -270,6 +270,7 @@ from . import (
     pinch,
     ui,
     ui_analyzers,
+    ui_block,
     ui_browse,
     ui_camera,
     ui_client,
@@ -364,8 +365,19 @@ TOGGLE_ICON = "panel_right"         # Lucide's (hyperspace/dkit/icons.py)
 TOGGLE_TIP = ("Shut the side pane: the canvas has the whole page (⌘B)",
               "Open the side pane (⌘B)")            # while open, while shut
 WIDE = 720.0             # …which is this wide; narrower, the selection goes below
-TEMPO_GAP = 12.0         # px between the head's rows and its blocks, and between two blocks (`_head`)
-HEAD_ROWS_MIN = 460.0    # px the head's rows keep beside its blocks
+TEMPO_GAP = 12.0         # px between two of the head's cards, and between the head and the side pane
+PATCH_W = 232.0          # the patch's block on the head (`_patch_block`)
+CANVAS_W = 232.0         # …and the canvas's (`_canvas_block`)
+PATCH_NAME_Y = 20.0      # px from a block's top to the row under its title
+NO_PATCH = "no patch loaded"
+BAR_W = 28.0             # a card drawn as a bar (`_bar`), where the head has no room for it whole
+BAR_ICON = 14.0          # …its icon
+BAR_MARK = 4.0           # …and the mark down its length
+BAR_EDGE = 8.0           # px a bar's popup keeps from the window's right edge
+BAR_TIP = "click: the whole card"
+# the cards give way to bars in this order as the head narrows: what is
+# played by hand stays whole longest
+COLLAPSE = ("canvas", "patch", "record", "tempo", "decks")
 CARD_PAD = 8.0           # px between a head block's card and the block on it
 CARD_ROUND = 10.0        # a card's corners: squarer than the pads on it
 CARD_FILL = imgui.ImVec4(0.058, 0.058, 0.066, 1.0)   # a card's ground: between the page's and a pad's
@@ -466,7 +478,6 @@ CANVAS_POPUP = "##graph.canvas_menu"
 CANVAS_TIP = ("What the canvas draws: expand all, patch only, "
               "tint cables, gpu cost. Its words are what is on")
 CANVAS_TOGGLES = (("patch_only", "patch only"), ("tint", "tint"), ("cost", "gpu cost"))
-SAID_MIN_W = 240.0          # px: the words after the chips need this much of their row
 TINT_SPAN = 20.0 / 360.0
 TINT_FULL = 0.25
 # the canvas menu's **gpu cost** chip, off by default, page state only (never
@@ -562,7 +573,7 @@ def _state(panel) -> dict:
     return st
 
 
-# the last refusal's words (shown on the head until the next
+# the last refusal's words (shown on the footer until the next
 # edit), each drawn pin's canvas position (a drop onto a cable is found by
 # it), the right-click menu's subject, the canvas point the picker opened at
 EDIT_STATE = (("note", str), ("pin_xy", dict), ("menu", lambda: None), ("menu_at", tuple))
@@ -1071,17 +1082,12 @@ def page(panel, dt: float) -> None:
                   and not _asked(st)):
         ui_pane.show(panel, ui_pane.SELECTION)  # what the click picked (a page node: its page)
     _costs(panel, st, view, dt)                 # the gpu cost marks, only while lit
-    # the pane's chip is always there (on a narrow page)
-    with _dimmed(panel):
-        _head(panel, st, view, True)
-    avail = imgui.get_content_region_avail()
-    wide = st["beside"] or avail.x >= WIDE
-    # the canvas is always the page's whole size: the node editor re-centres
-    # its view whenever its canvas changes size (no `CanvasSizeMode` keeps the
-    # top-left), so a selection that narrowed it panned every node. The
-    # details are laid over its edge instead, and what
-    # else changes the size (a window, a head's line) is `keep_corner`'s.
-    origin = imgui.get_cursor_screen_pos()
+    # the side pane is the page's whole height where it sits beside the
+    # canvas, and the head ends at its left edge: laid out from the page's
+    # top, before the head is drawn
+    top = imgui.get_cursor_screen_pos()
+    page_size = imgui.get_content_region_avail()
+    wide = st["beside"] or page_size.x >= WIDE
     if st["machine"] is None:                   # asked until a library is attached
         st["machine"] = machine_of(panel)
     if st["side_w"] is None or (st["machine"] is not None and not st.get("side_read")
@@ -1099,13 +1105,28 @@ def page(panel, dt: float) -> None:
         st["side_kept"] = up
     # (the frame's width is clamped to this page; the remembered one is not,
     # so a narrow window never shrinks what a wide one was set to)
-    side = side_width(st["side_w"], avail.x)
-    if up:
-        pos, size = details_rect((origin.x, origin.y), (avail.x, avail.y), wide, side,
+    side = side_width(st["side_w"], page_size.x)
+    head_w = page_size.x - head_cut(wide, up, side)
+    with _dimmed(panel):
+        _head(panel, st, view, True, head_w)
+    avail = imgui.get_content_region_avail()
+    # the canvas is always the page's whole width and all the height under
+    # the head: the node editor re-centres
+    # its view whenever its canvas changes size (no `CanvasSizeMode` keeps the
+    # top-left), so a selection that narrowed it panned every node. The
+    # details are laid over its edge instead, and what
+    # else changes the size (a window) is `keep_corner`'s.
+    origin = imgui.get_cursor_screen_pos()
+    if up and wide:
+        pos, size = details_rect((top.x, top.y), (page_size.x, page_size.y), True, side)
+        st["pane_takes"] = ("beside", size[0])
+    elif up:
+        pos, size = details_rect((origin.x, origin.y), (avail.x, avail.y), False, side,
                                  band_height(avail.y, ui_pane.showing(panel) != ui_pane.SELECTION))
-        st["pane_takes"] = ("beside", size[0]) if wide else ("below", size[1])
+        st["pane_takes"] = ("below", size[1])
     else:                                       # shut: its button alone, and all the canvas
-        pos, size = shut_rect((origin.x, origin.y), avail.x)
+        at = top if wide else origin
+        pos, size = shut_rect((at.x, at.y), page_size.x)
         st["pane_takes"] = ("beside", 0.0)
     # the node editor still sees a right-click over the details (they lie on
     # its canvas): noted here, before it draws, so `_menus` opens no graph
@@ -1314,12 +1335,26 @@ def _scroll(st: dict, origin, size, panel=None) -> None:
         io.mouse_wheel_h = 0.0                  # ⌘: the editor zooms, never sideways
 
 
+def head_cut(wide: bool, up: bool, side_w: float) -> float:
+    """What the side pane takes off the head's width: beside the canvas
+    (`wide`) the pane is the page's whole height, so the head ends
+    `TEMPO_GAP` short of it — of its column while it is `up`, of its button
+    while it is shut. Below the canvas it takes nothing."""
+    if not wide:
+        return 0.0
+    if up:
+        return side_w + TEMPO_GAP
+    return TOGGLE + 2 * imgui.get_style().window_padding.x + TEMPO_GAP
+
+
 def details_rect(origin: tuple[float, float], avail: tuple[float, float],
                  wide: bool, side_w: float = SIDE_W, band_h: float = BELOW_H,
                  ) -> tuple[tuple[float, float], tuple[float, float]]:
-    """Where the pane is laid over the canvas (screen position, size): a
-    `side_w` column on its right edge when `wide`, else a `band_h` band
-    along its bottom. The canvas keeps its size underneath."""
+    """Where the pane is laid (screen position, size) on a rect at `origin`
+    of size `avail`: when `wide` a `side_w` column down its right edge —
+    the page's, from its top, beside the head and over the canvas's edge —
+    else a `band_h` band along its bottom, the canvas's. The canvas keeps
+    its size underneath."""
     (x, y), (w, h) = origin, avail
     if wide:
         return (x + w - side_w, y), (side_w, h)
@@ -1328,10 +1363,12 @@ def details_rect(origin: tuple[float, float], avail: tuple[float, float],
 
 def shut_rect(origin: tuple[float, float], avail_w: float,
               ) -> tuple[tuple[float, float], tuple[float, float]]:
-    """Where the shut pane's button is laid over the canvas (screen
-    position, size): `TOGGLE` and the window's padding round it, in the
-    canvas's top right corner — where the open column's own button is, so
-    it stays under the pointer through a click."""
+    """Where the shut pane's button is laid (screen position, size):
+    `TOGGLE` and the window's padding round it, in the top right corner of
+    the rect at `origin`, `avail_w` wide — the page's where the pane opens
+    beside the canvas, the canvas's where it opens below. Beside, that is
+    where the open column's own button is, so it stays under the pointer
+    through a click."""
     pad = imgui.get_style().window_padding
     w, h = TOGGLE + 2 * pad.x, TOGGLE + 2 * pad.y
     return (origin[0] + avail_w - w, origin[1]), (w, h)
@@ -1456,13 +1493,6 @@ def _grip(st: dict, pos: tuple[float, float], size: tuple[float, float], avail_w
             imgui.ImVec2(x, pos[1]), imgui.ImVec2(x, pos[1] + size[1]),
             imgui.get_color_u32(imgui.Col_.separator_active if held
                                 else imgui.Col_.separator_hovered), 2.0)
-
-
-def wants_chip_w(panel) -> float:
-    """The width `_wants_chip` takes on its line, the spacing before it
-    included; 0 when it draws nothing (the PRESET strip budgets it)."""
-    text = panel_wants(panel)["chip"]
-    return 0.0 if text is None else ui.chip_w(text) + imgui.get_style().item_spacing.x
 
 
 def select_node(panel, name: str) -> None:
@@ -1761,18 +1791,61 @@ def head_line(st: dict, view: graphmodel.View) -> str:
             f"  ·  {live} live")
 
 
-def head_blocks(panel, st: dict) -> list[tuple[float, Callable]]:
-    """The meta controller's blocks on the head, left to right, each its
-    card's width and its draw: the decks' (`ui_decks.block`), the recorder's
-    (`ui_record.block`), then the clock's (`ui_tempo.block`); only those
-    there is something behind."""
-    out: list[tuple[float, Callable]] = []
-    if ui_decks.shown(panel):
-        out.append((card_w(ui_decks.block_w(panel)), lambda p: _decks_block(p, st)))
-    if ui_record.shown(panel):
-        out.append((card_w(ui_record.BLOCK_W), ui_record.block))
-    if ui_tempo.shown(panel):
-        out.append((card_w(ui_tempo.BLOCK_W), ui_tempo.block))
+@dataclasses.dataclass(frozen=True)
+class Card:
+    """One of the head's cards: its `key` (`COLLAPSE` names it), the words
+    its bar's hover leads with, Lucide's `icon` for its bar, the width of the
+    block drawn on it, that block's draw, which end of the head it sits at,
+    and what its bar says of it: lit while `hot`, `words` on the hover."""
+    key: str
+    title: str
+    icon: str
+    block_w: float
+    draw: Callable
+    right: bool = False
+    hot: bool = False
+    words: str = ""
+
+    @property
+    def w(self) -> float:
+        return card_w(self.block_w)
+
+
+def head_short(st: dict, view: graphmodel.View) -> str:
+    """`head_line`'s counts in the few words the canvas's card has room
+    for: the nodes drawn, the wires, how many cables are live."""
+    live = sum(1 for c in view.cables if not c.dormant)
+    drawn = sum(1 for n in view.nodes if drawn_node(st, n))
+    return f"{drawn} nodes · {st['wires']} wires · {live} live"
+
+
+def head_cards(panel, st: dict, view: graphmodel.View, selected: bool = False,
+               page: float | None = None) -> list[Card]:
+    """The head's cards, left to right: the patch's (`_patch_block`) and the
+    canvas's (`_canvas_block`) at the left, then at the right the meta
+    controller's blocks — the decks' (`ui_decks.block`), the recorder's
+    (`ui_record.block`) and the clock's (`ui_tempo.block`); only those
+    there is something behind. `page` is the whole page's width, which
+    places the details (`beside_chip`)."""
+    out = [_patch_card(panel, st),
+           Card("canvas", "canvas", "route", CANVAS_W,
+                lambda p: _canvas_block(p, st, view, selected, page),
+                hot=bool(st["tint"] or st["cost"] or st["note"]), words=head_line(st, view))]
+    decks = ui_decks.now(panel)
+    if decks is not None:
+        yours = next((d for d in decks["decks"] if d["yours"]), None)
+        out.append(Card("decks", "decks", "layers", ui_decks.block_w(panel),
+                        lambda p: _decks_block(p, st), right=True,
+                        hot=bool(yours and yours["on_air"]),
+                        words=ui_decks.deck_words(yours["name"], yours["on_air"]) if yours else ""))
+    rec = ui_record.now(panel)
+    if rec is not None:
+        out.append(Card("record", "record", "video", ui_record.BLOCK_W, ui_record.block,
+                        right=True, hot=bool(rec["on"]), words=rec["line"]))
+    t = ui_tempo.now(panel) if ui_tempo.shown(panel) else None
+    if t is not None:
+        out.append(Card("tempo", "tempo", "activity", ui_tempo.BLOCK_W, ui_tempo.block,
+                        right=True, hot=bool(t["on_beat"]), words=f"{t['bpm']:.1f} BPM"))
     return out
 
 
@@ -1785,8 +1858,12 @@ def card_h() -> float:
     """Every card's height: a block (`ui_tempo.BLOCK_H`), the row under it —
     a link's or a line's, or a fader's frame where that is taller — and
     `CARD_PAD` around them."""
-    foot = max(ui_tempo.LINK_H, imgui.get_frame_height())
-    return ui_tempo.BLOCK_H + ui_tempo.LINK_GAP + foot + 2 * CARD_PAD
+    return ui_tempo.BLOCK_H + ui_tempo.LINK_GAP + foot_h() + 2 * CARD_PAD
+
+
+def foot_h() -> float:
+    """The row under a card's block."""
+    return max(ui_tempo.LINK_H, imgui.get_frame_height())
 
 
 def blocks_w(widths) -> float:
@@ -1795,12 +1872,21 @@ def blocks_w(widths) -> float:
     return sum(widths) + TEMPO_GAP * max(len(widths) - 1, 0)
 
 
-def blocks_beside(width: float, blocks: float | None = None) -> bool:
-    """Do the head's blocks, `blocks` px of them (None: the clock's alone),
-    sit beside the head's rows: where they and their gap leave the rows
-    `HEAD_ROWS_MIN`."""
-    blocks = ui_tempo.BLOCK_W if blocks is None else blocks
-    return width - blocks - TEMPO_GAP >= HEAD_ROWS_MIN
+def head_bars(width: float, cards: list[tuple[str, float]]) -> set[str]:
+    """Which of the head's cards are drawn as bars on a head `width` px
+    wide: `cards` is each card's key and its width, whole. None while they
+    all fit side by side; else they give way one at a time in `COLLAPSE`'s
+    order, each to a `BAR_W` bar, until what is left fits — so a card is
+    whole or a bar, never squeezed and never under the side pane. Every
+    card a bar is the least the head asks for."""
+    out: set[str] = set()
+    keys = {k for k, _w in cards}
+    for key in (None, *COLLAPSE):
+        if key in keys:
+            out.add(key)
+        if blocks_w(BAR_W if k in out else w for k, w in cards) <= width + 0.5:
+            break
+    return out
 
 
 def _card(w: float, draw: Callable, panel) -> None:
@@ -1823,107 +1909,219 @@ def _card(w: float, draw: Callable, panel) -> None:
     imgui.end_group()
 
 
-def _head(panel, st: dict, view: graphmodel.View, selected: bool = False) -> None:
-    """The head's rows (`_head_rows`), and the meta controller's blocks
-    (`head_blocks`), each on a card of its own (`_card`), at their right; on
-    a head too narrow for that, the cards are on a line of their own under
-    the rows, at the right, and narrower than the cards side by side, each
-    on its own."""
-    width = imgui.get_content_region_avail().x
-    blocks = head_blocks(panel, st)
-    if not blocks:
-        _head_rows(panel, st, view, selected, width)
-        return
-    across = blocks_w(w for w, _draw in blocks)
-    beside = blocks_beside(width, across)
-    if beside:
-        flags = (imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
-                 | imgui.WindowFlags_.no_background)
-        # a child, so the rows wrap at their own width: every chip asks the room left
-        if imgui.begin_child("##graph.head", imgui.ImVec2(width - across - TEMPO_GAP, 0),
-                             imgui.ChildFlags_.auto_resize_y, flags):
-            _head_rows(panel, st, view, selected, width, under=True)
-        imgui.end_child()
-        imgui.same_line(0.0, TEMPO_GAP)
+def bar_id(key: str) -> str:
+    """The imgui id of card `key`'s bar."""
+    return f"graph.card.{key}"
+
+
+def _bar(card: Card, panel) -> None:
+    """`card` as a bar from the cursor, `BAR_W` × `card_h`: its icon, and
+    under it a mark down the bar's length, red while the card is `hot` (the
+    deck edited, the recorder running, the beat). Its hover says which card
+    it is and the card's `words`; a click opens the whole card in a popup
+    under it, kept inside the window."""
+    pos, h = imgui.get_cursor_screen_pos(), card_h()
+    hit = imgui.invisible_button(f"{card.title}##{bar_id(card.key)}", imgui.ImVec2(BAR_W, h))
+    over = imgui.is_item_hovered()
+    popup = f"##{bar_id(card.key)}.popup"
+    up = imgui.is_popup_open(popup)
+    dl = imgui.get_window_draw_list()
+    hi = imgui.ImVec2(pos.x + BAR_W, pos.y + h)
+    dl.add_rect_filled(pos, hi, ui.u32(CARD_FILL), CARD_ROUND)
+    dl.add_rect(pos, hi, ui.u32(ui_block.HOT_EDGE if over or up else ui.LINE), CARD_ROUND, 1.0)
+    cx = pos.x + BAR_W / 2
+    ink = ui.TEXT if over or up else ui.DIM
+    if ui_kit.ready():
+        ui_kit.mod("draw").icon_centred(dl, card.icon, cx, pos.y + CARD_PAD + BAR_ICON / 2,
+                                        BAR_ICON, (ink.x, ink.y, ink.z, ink.w))
     else:
-        _head_rows(panel, st, view, selected, width)
-    row = across <= width + 0.5
-    for i, (w, draw) in enumerate(blocks):
-        if i and row:
-            imgui.same_line(0.0, TEMPO_GAP)
-        elif not beside:
-            room = across if row else w
-            imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + max(
-                imgui.get_content_region_avail().x - room, 0.0))
-        _card(w, draw, panel)
+        imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
+        letter = card.title[:1].upper()
+        dl.add_text(imgui.ImVec2(cx - imgui.calc_text_size(letter).x / 2, pos.y + CARD_PAD),
+                    ui.u32(ink), letter)
+        imgui.pop_font()
+    top = pos.y + CARD_PAD + BAR_ICON + CARD_PAD
+    dl.add_rect_filled(imgui.ImVec2(cx - BAR_MARK / 2, top),
+                       imgui.ImVec2(cx + BAR_MARK / 2, hi.y - CARD_PAD),
+                       ui.u32(ui.RED if card.hot else ui_block.ACCENT), BAR_MARK / 2)
+    if over and not up:
+        ui.tooltip(" — ".join(x for x in (card.title, card.words) if x) + f"\n\n{BAR_TIP}")
+    if hit:
+        imgui.open_popup(popup)
+    if not (hit or up):
+        return
+    room = imgui.get_io().display_size.x - card.w - BAR_EDGE
+    imgui.set_next_window_pos(imgui.ImVec2(max(min(pos.x, room), 0.0), hi.y + 4))
+    imgui.set_next_window_size(imgui.ImVec2(card.w, 0.0))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(CARD_PAD, CARD_PAD))
+    imgui.push_style_var(imgui.StyleVar_.popup_rounding, CARD_ROUND)
+    imgui.push_style_color(imgui.Col_.popup_bg, CARD_FILL)
+    if imgui.begin_popup(popup):
+        card.draw(panel)
+        imgui.end_popup()
+    imgui.pop_style_color()
+    imgui.pop_style_var(2)
 
 
-def _head_rows(panel, st: dict, view: graphmodel.View, selected: bool = False,
-               page: float | None = None, under: bool = False) -> None:
-    """Two rows: the patch's chips (`_deck_row`), then the canvas's own
-    — patches, Turbo Tidy, the **canvas** menu, the warnings, and
-    what the page says in what is left. A page too narrow for a chip wraps it.
-    `page` is the whole page's width, which places the details (`beside_chip`);
-    the rows wrap at their own. `under`: the words go on a row of their own
-    under the chips (`_head_words`), where the head's cards beside the rows
-    leave one free."""
-    width = imgui.get_content_region_avail().x
-    _deck_row(panel, st, width)
-    if _patches_chip(panel):                # the browser
-        _wrap_for(ui.chip_w(TIDY_CHIP))
+def _head(panel, st: dict, view: graphmodel.View, selected: bool = False,
+          width: float | None = None) -> None:
+    """The head: one row of cards (`head_cards`) `card_h` tall and `width`
+    px wide (None: what is left of the line), the patch's and the canvas's
+    from its left, the meta controller's flush right. The cards a head that
+    narrow has no room for are bars (`head_bars`, `_bar`). `st["head_bars"]`
+    is the keys drawn as bars."""
+    page = imgui.get_content_region_avail().x
+    width = page if width is None else width
+    flags = (imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
+             | imgui.WindowFlags_.no_background)
+    if imgui.begin_child("##graph.head", imgui.ImVec2(width, card_h()), 0, flags):
+        cards = head_cards(panel, st, view, selected, page)
+        bars = st["head_bars"] = head_bars(width, [(c.key, c.w) for c in cards])
+        x0 = imgui.get_cursor_pos_x()
+        at = x0
+        flush = width - blocks_w(BAR_W if c.key in bars else c.w for c in cards if c.right)
+        for i, card in enumerate(cards):
+            if card.right and not (i and cards[i - 1].right):
+                at = max(at, x0 + flush)
+            if i:
+                imgui.same_line()
+            imgui.set_cursor_pos_x(at)
+            if card.key in bars:
+                _bar(card, panel)
+                at += BAR_W + TEMPO_GAP
+            else:
+                _card(card.w, card.draw, panel)
+                at += card.w + TEMPO_GAP
+    imgui.end_child()
+
+
+def _row(o: imgui.ImVec2, y: float) -> None:
+    """The cursor to `y` px under a block's top-left `o`."""
+    imgui.set_cursor_screen_pos(imgui.ImVec2(o.x, o.y + y))
+
+
+def _block_title(o: imgui.ImVec2, title: str) -> None:
+    """A block's title in its top-left corner, in the label face."""
+    _row(o, 0.0)
+    ui._micro(title)
+
+
+def _chip_h() -> float:
+    return imgui.get_text_line_height() + 2 * ui.CHIP_PAD.y
+
+
+def _patch_card(panel, st: dict) -> Card:
+    """The patch's card: lit while the deck has moved off its patch, its
+    words the patch's name."""
+    said = ui_loadable._loaded(panel)
+    name = said["current"] if said is not None else None
+    edited = ui_loadable.deck_edited(panel)
+    words = (name or NO_PATCH) + (" · edited" if edited else "")
+    return Card("patch", "patch", "save", PATCH_W, lambda p: _patch_block(p, st),
+                hot=edited, words=words)
+
+
+def _patch_block(panel, st: dict) -> None:
+    """The patch's block, `PATCH_W` × a card's inside: the loaded patch's
+    name, red with its dot while the deck has moved off it; **open** (a
+    patch from the library onto the deck off air, ui_browse), **new** (a
+    blank patch on this deck) and **playlist** (its controls in a popup,
+    ui_playlist); and on the row under them **duplicate** (this deck as a
+    new patch, one press) with every other way of saving under its ▾ —
+    save over the patch it came from, save as, save to (ui_loadable). With
+    no meta controller (a panel from a
+    test), the playlist's chip alone."""
+    o = imgui.get_cursor_screen_pos()
+    imgui.begin_group()
+    _block_title(o, "PATCH")
+    client = ui_client.of(panel)
+    if client is None or client.decks() is None:
+        _row(o, ui_tempo.BLOCK_H - _chip_h())
+        ui_playlist.chip(panel, st)
+    else:
+        said = ui_loadable._loaded(panel)
+        name = said["current"] if said is not None else None
+        edited = ui_loadable.deck_edited(panel)
+        _row(o, PATCH_NAME_Y)
+        dot = 2 * ui.DOT_R + imgui.get_style().item_spacing.x if edited else 0.0
+        imgui.text_colored(ui.RED if edited else ui.TEXT if name else ui.DIM,
+                           ui.fit_text(name or NO_PATCH, PATCH_W - dot))
+        if imgui.is_item_hovered():
+            ui.tooltip(f"the loaded patch — {name}" + (f"\n\n{ui_loadable.EDITED_TIP}"
+                                                      if edited else "") if name else NO_PATCH)
+        if edited:
+            lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+            imgui.get_window_draw_list().add_circle_filled(
+                imgui.ImVec2(hi.x + imgui.get_style().item_spacing.x + ui.DOT_R,
+                             (lo.y + hi.y) / 2), ui.DOT_R, ui.u32(ui.RED))
+        _row(o, ui_tempo.BLOCK_H - _chip_h())
+        ui_browse.chip(panel)               # onto the deck off air: the meta controller's
+        if ui_loadable.new_w(panel) > 0:
+            imgui.same_line()
+            ui_loadable.new_chip(panel)
+        if (words := ui_playlist.label(panel)) is not None:
+            imgui.same_line()
+            fits = ui.chip_w(words) <= imgui.get_content_region_avail().x
+            ui_playlist.chip(panel, st, None if fits else ui_playlist.SHORT)
+        _row(o, ui_tempo.BLOCK_H + ui_tempo.LINK_GAP)
+        ui_loadable.duplicate_chip(panel, o.x + PATCH_W - imgui.get_cursor_screen_pos().x)
+    _row(o, 0.0)
+    imgui.dummy(imgui.ImVec2(PATCH_W, ui_tempo.BLOCK_H + ui_tempo.LINK_GAP + foot_h()))
+    imgui.end_group()
+
+
+def _canvas_block(panel, st: dict, view: graphmodel.View, selected: bool = False,
+                  page: float | None = None) -> None:
+    """The canvas's block, `CANVAS_W` × a card's inside: **Turbo Tidy** and
+    **patches** (the browser), the **canvas** menu under them, and on the
+    row under those what the canvas holds (`head_short`, or the frame's cost
+    while that mark is lit), cut to fit and whole on its hover — or, on a
+    page too narrow for the pane beside the canvas, the chip that puts it
+    there (`beside_chip`)."""
+    o = imgui.get_cursor_screen_pos()
+    imgui.begin_group()
+    _block_title(o, "CANVAS")
+    _row(o, PATCH_NAME_Y)
     _tidy_chip(st)
-    label = beside_chip(selected, width if page is None else page, st["beside"])
+    imgui.same_line()
+    _patches_chip(panel)
+    # its words change with its toggles: on a row of its own, so nothing
+    # beside it moves under the hand
+    _row(o, ui_tempo.BLOCK_H - _chip_h())
+    words = canvas_words(st)
+    if ui.chip_w(words) > CANVAS_W:         # how many, its hover says which
+        words = f"canvas: {len(canvas_on(st))} on"
+    _canvas_menu(panel, st, view, words)
+    _row(o, ui_tempo.BLOCK_H + ui_tempo.LINK_GAP)
+    label = beside_chip(selected, imgui.get_content_region_avail().x if page is None else page,
+                        st["beside"])
     if label is not None:
-        ui.beside(ui.chip_w(label))
         if ui.chip(f"{label}##graph"):
             st["beside"] = not st["beside"]
         if imgui.is_item_hovered():
             ui.tooltip(BESIDE_TIP)
-    # last of the chips that are always there: its words change with its
-    # toggles, and nothing beside it moves under the hand
-    words = canvas_words(st)
-    if ui.chip_w(words) > width:            # not even on a row of its own: how many, its hover says which
-        words = f"canvas: {len(canvas_on(st))} on"
-    ui.beside(ui.chip_w(words))
-    _canvas_menu(panel, st, view, words)
-    if (w := wants_chip_w(panel)) > 0:      # N devices missing
-        _wants_chip(panel, ui.fits_beside(w - imgui.get_style().item_spacing.x))
-    # N channels missing media: their bins name sources this Mac lacks
-    ui_media.missing_chip(panel, time.monotonic(),
-                          ui.fits_beside(ui.chip_w(ui_media.MISSING_CHIP.format(n=26, s="s"))))
-    _head_words(st, view, under)
-    if st["cost"]:                          # the frame's total and its costliest
-        imgui.text(ui.fit_text(st.get("cost_line", ""), imgui.get_content_region_avail().x))
-    for want in window_wants(panel):       # a window the meta controller lacks
-        imgui.text_colored(ui.WARN, want)
+    else:
+        whole = st.get("cost_line", "") if st["cost"] else head_line(st, view)
+        line = whole if st["cost"] else head_short(st, view)
+        imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + (foot_h() - ui.FONT_MICRO) / 2)
+        imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
+        cut = ui.fit_text(line, CANVAS_W)
+        imgui.pop_font()
+        ui._micro(cut)
+        if imgui.is_item_hovered():
+            ui.tooltip(f"{whole}\n\n{EDIT_HINT}")
+    _row(o, 0.0)
+    imgui.dummy(imgui.ImVec2(CANVAS_W, ui_tempo.BLOCK_H + ui_tempo.LINK_GAP + foot_h()))
+    imgui.end_group()
 
 
-def _head_words(st: dict, view: graphmodel.View, under: bool = False) -> None:
-    """What the page says: a warning (`st["note"]`), else the last render edit's
-    words and the counts (`head_line`), cut to fit, whole on the hover with
-    `EDIT_HINT`. In what is left of the chips' row where that is `SAID_MIN_W`,
-    else always on a row of its own — by the width, not by what is said, so a
-    message moves no node under the hand. `under`: on a row of its own
-    whatever is left (the head's cards are taller than the chips' rows, so
-    the row is free). A warning is never cut: too long for what is left, it
-    takes rows of its own, wrapped."""
-    note = st["note"]
-    beside = not under and ui.fits_beside(SAID_MIN_W)
-    if note:
-        if beside and ui.fits_beside(imgui.calc_text_size(note).x):
-            imgui.same_line()
-            imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + ui.CHIP_PAD.y)
-        imgui.push_text_wrap_pos(0.0)
-        imgui.text_colored(ui.WARN, note)
-        imgui.pop_text_wrap_pos()
-        return
-    if beside:
-        imgui.same_line()
-        imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + ui.CHIP_PAD.y)     # on the chips' words
-    line = "  ·  ".join(x for x in (st["said"], head_line(st, view)) if x)
-    imgui.text_disabled(ui.fit_text(line, imgui.get_content_region_avail().x))
-    if imgui.is_item_hovered():
-        ui.tooltip(f"{line}\n\n{EDIT_HINT}")
+def says(panel) -> tuple[str, str]:
+    """What the page has to say, for the footer's message slot
+    (`ui.Panel._message`): its warning (`st["note"]`: why the last edit was
+    refused, standing until the next edit) and the last edit's words
+    (`st["said"]`)."""
+    st = _state(panel)
+    return st["note"] or "", st["said"] or ""
 
 
 def _tidy_chip(st: dict) -> None:
@@ -2006,7 +2204,7 @@ def panel_wants(panel, fresh: bool = False) -> dict:
     """What the loaded patch wants that this environment lacks, as the panel's
     client reads it once a frame (`ui_client.PanelClient.wants`; `fresh`: now):
     the devices missing (``chip``, ``lines``) and the output windows nothing
-    shows (``windows``). The GRAPH head, the PRESET strip and OUTPUT share it;
+    shows (``windows``). The footer, the PRESET strip and OUTPUT share it;
     nothing wanted with no client (a panel from a test)."""
     client = ui_client.of(panel)
     return client.wants(fresh) if client is not None else NOTHING_WANTED
@@ -2015,25 +2213,8 @@ def panel_wants(panel, fresh: bool = False) -> dict:
 def window_wants(panel) -> list[str]:
     """The windows the loaded patch wires or cuts that this environment has
     not open, one line each (`panel_wants`, read now) — what OUTPUT and the
-    GRAPH head say; [] with no loadable patches (a test's panel)."""
+    footer say; [] with no loadable patches (a test's panel)."""
     return list(panel_wants(panel, fresh=True)["windows"])
-
-
-def _wants_chip(panel, beside: bool = True) -> None:
-    """**N devices missing** on the line after the chips before
-    it, its hover one line per device the loaded patch wants and the meta controller
-    lacks ("apc40 (lost): K1, K2", `panel_wants`); nothing when
-    every wanted device is there, or with no registry (a panel from a
-    test)."""
-    ws = panel_wants(panel)
-    text = ws["chip"]
-    if text is None:
-        return
-    if beside:                              # (else on a row of its own: a narrow strip)
-        imgui.same_line()
-    ui.chip(f"{text}##wants")
-    if imgui.is_item_hovered():
-        ui.tooltip("\n".join(["the patch's rows that wait for a device:", *ws["lines"]]))
 
 
 def panel_off_air(panel) -> bool:
@@ -2042,40 +2223,6 @@ def panel_off_air(panel) -> bool:
     client = ui_client.of(panel)
     decks = client.decks() if client is not None else None
     return decks is not None and any(d["yours"] and not d["on_air"] for d in decks["decks"])
-
-
-def _wrap_for(width: float) -> None:
-    """Beside the last item when `width` fits on the line, else on the next."""
-    imgui.same_line()
-    if imgui.get_content_region_avail().x < width:
-        imgui.new_line()
-
-
-def _deck_row(panel, st: dict, width: float) -> None:
-    """The head's first line: the patch's own chips. **open** (a patch from the
-    library onto the deck off air, ui_browse), **new** (a blank patch on this
-    deck), **duplicate** (this deck as a new patch, one press, and under its ▾
-    **save**, this deck over the patch it came from — ui_loadable) and
-    **playlist** (its controls in a popup, ui_playlist). The decks themselves
-    and the crossfade are a block of the head's (`_decks_block`). With no meta
-    controller (a panel from a test), the playlist's chip alone."""
-    client = ui_client.of(panel)
-    if client is None or client.decks() is None:
-        ui_playlist.chip(panel, st)
-        return
-    # choosing a patch to load is the meta controller's: onto the deck off air
-    ui_browse.chip(panel)
-    # a blank patch on this deck
-    if (w := ui_loadable.new_w(panel)) > 0:
-        _wrap_for(w)
-        ui_loadable.new_chip(panel)
-    # and beside it, saving this deck as a new patch in one press
-    _wrap_for(ui_loadable.duplicate_w(panel))
-    ui_loadable.duplicate_chip(panel)
-    # and so is the playlist: its controls in a popup under its chip
-    if (words := ui_playlist.label(panel)) is not None:
-        _wrap_for(ui.chip_w(words))
-        ui_playlist.chip(panel, st)
 
 
 def _decks_block(panel, st: dict) -> None:
@@ -2152,7 +2299,7 @@ def fold_owners(ms: dict[str, float], owner: dict[str, str]) -> dict[str, float]
     """Each pass timed under a name no canvas node carries added to the node
     it belongs to (`owner`, the frame's `gpu_owner`): a delay's
     write to its delay, a look-back's capture to its look-back — so the
-    head's line never names a pass no badge shows."""
+    canvas card's line never names a pass no badge shows."""
     out: dict[str, float] = {}
     for name, v in ms.items():
         key = owner.get(name, name)
@@ -2180,7 +2327,7 @@ def heat_rgb(k: float) -> tuple[float, float, float]:
 
 def cost_line(ms: dict[str, float], labels: dict[str, str], note: str = "",
               top: int = COST_TOP) -> str:
-    """The head's line while the chip is lit: the frame's total GPU
+    """The canvas card's line while the chip is lit: the frame's total GPU
     time over its timed nodes and its `top` costliest by label, as
     "gpu 4.20 ms in nodes · Blocks 2.10 · Bloom 0.90 · scene 0.60"; the
     timer's `note` when it has no times (a context with no timer queries)."""
@@ -2241,7 +2388,7 @@ def _costs(panel, st: dict, view: graphmodel.View, dt: float) -> None:
     (`ui_client.PanelClient.costs`), for a thumbnail's hover (`st["gpu_ms"]`);
     while the chip is lit, the client asks the renderer to say what each node
     made (``watch``) and the medians are eased and ranked (`ease_costs`,
-    `rank_costs`), with the head's line; off, forgotten — nothing asked,
+    `rank_costs`), with the canvas card's line; off, forgotten — nothing asked,
     nothing eased, nothing drawn."""
     client = ui_client.of(panel)
     got = client.costs(watch=bool(st["cost"])) if client is not None else None
@@ -3747,7 +3894,7 @@ def _group_ask(panel, cmd: Command) -> tuple[str | None, dict]:
 
 def _group_landed(panel, cmd: Command) -> str | None:
     """`cmd` landed (`_group_ask`): a refusal, or what it left out, on the
-    head's note; what landed on its line. Returns the refusal."""
+    footer's warning; what landed on its line. Returns the refusal."""
     why, got = _group_ask(panel, cmd)
     st = _state(panel)
     _note(st, why or got.get("refused") or None)
@@ -3758,7 +3905,7 @@ def _group_landed(panel, cmd: Command) -> str | None:
 
 def group_nodes(panel, ids) -> str | None:
     """Group: canvas ids `ids` made one group, folded — what
-    group's rule leaves out said on the head ("output.all is the meta controller's
+    group's rule leaves out said on the footer ("output.all is the meta controller's
     window; left out"). Returns the new group's id, or None."""
     why, got = _group_ask(panel, Command("group", "", {"nodes": list(ids)}))
     st = _state(panel)
@@ -4397,7 +4544,7 @@ def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | N
     differently here, asks the spawn's question first (drawn by
     `ui_routing.modal`, every row the patch's). `splice`: a picture cable it
     was dropped on. `hand`: once landed, its nodes are in hand (`pick_up`:
-    the add menu's). Returns the refusal (said on the head), or None."""
+    the add menu's). Returns the refusal (said on the footer), or None."""
     st = _state(panel)
     client = ui_client.of(panel)
     if client is None:
@@ -4435,7 +4582,7 @@ def cable_ends(cable) -> tuple[str, str]:
 
 def _spawned(panel, got: dict, hand: bool) -> None:
     """A spawn landed, cancelled or refused (`got`: the reply's words, its
-    nodes, or the refusal): its words on the head, its nodes in hand."""
+    nodes, or the refusal): its words on the footer, its nodes in hand."""
     st = _state(panel)
     if "refused" in got:
         _note(st, got["refused"])
@@ -4448,7 +4595,7 @@ def _spawned(panel, got: dict, hand: bool) -> None:
 
 def wire_as_saved(panel, gid: str) -> str | None:
     """**wire as saved** on group `gid` (the ``wire_saved`` verb): what landed
-    on the head's line, what was refused as its note. Returns the refusal,
+    on the footer's line, what was refused as its note. Returns the refusal,
     or the pins refused while the rest landed."""
     why, got = _group_ask(panel, Command("wire_saved", gid))
     why = why or got.get("refused") or None
@@ -4460,7 +4607,7 @@ def wire_as_saved(panel, gid: str) -> str | None:
 
 def take_over(panel, asked: dict) -> str | None:
     """The take-over chip pressed (the ``take_over`` verb): what landed and
-    what was cut on the head's line, what stays refused as its note. `asked`
+    what was cut on the footer's line, what stays refused as its note. `asked`
     is the plan the chip showed; one that moved since is refused in the
     engine's words, nothing cut."""
     why, got = _group_ask(panel, Command("take_over", asked["gid"],
@@ -4476,8 +4623,8 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
     """**Save** on the side pane's form: the control API's ``save_patch``,
     landed in the next frame's slot, carrying this panel's positions of the
     group's nodes (`_saved_layout`): the patch's file written and nothing else.
-    Once landed, its words on the head's line and the form closed; a refusal
-    on the head, nothing written, the form open. False when it was not sent."""
+    Once landed, its words on the footer's line and the form closed; a refusal
+    on the footer, nothing written, the form open. False when it was not sent."""
     from . import ui_loadable
     client = ui_client.of(panel)
     if client is None:
@@ -5572,7 +5719,7 @@ def _hover(st: dict, view: graphmodel.View, panel=None) -> None:
 # `DELETE_NODE["render" / "output"]`; each handler accepts or rejects the
 # widget's item itself. Each is a command the engine lands as one undo
 # step only when it lands (`_node_said`, `cable_send`). A refusal is the
-# head's note; a landing's words are `st["said"]`.
+# footer's warning; a landing's words are `st["said"]`.
 
 
 
@@ -5806,7 +5953,7 @@ def _node_said(panel, st: dict, cmd: Command, label: str = "") -> tuple[dict, st
     `label` (else what `_step_label` says): its result and None, or ``{}``
     and the refusal in the engine's words. A verb that names the view's ids
     (a node, a pin, a cable's ends) is sent under the epoch the page's view
-    was read in. Said as a render edit is: the refusal on the head
+    was read in. Said as a render edit is: the refusal on the footer
     (`_note`), else the landing's words as its line."""
     client = ui_client.of(panel)
     if client is None:
@@ -6829,8 +6976,8 @@ def cloud_device_names(roles: list[str], listed: list[str]) -> list[str]:
 def side_ask(panel, view: graphmodel.View | None, cmd: Command, label: str,
              got: dict | None = None) -> str | None:
     """`cmd`, a graph verb, landed now under `view`'s graph epoch, one undo
-    step: a refusal said on the head in the engine's words, a landing's
-    words the head's line, its result copied into `got`. Returns the
+    step: a refusal said on the footer in the engine's words, a landing's
+    words the footer's line, its result copied into `got`. Returns the
     refusal, or None."""
     st = _state(panel)
     client = ui_client.of(panel)
@@ -6926,7 +7073,7 @@ def timing_line(panel) -> str:
 # The page's edits, as plain functions over the panel (the tests drive
 # these, as tests/panel/test_replace_keep_modal.py drives ROUTING's). A
 # cable's is a cable verb sent to the engine (`cable_send`: one command, its
-# own undo step, refused in the edit layer's words on the head); a question
+# own undo step, refused in the edit layer's words on the footer); a question
 # it asks (Replace / Keep, a pair's overlap) is the engine's, drawn by
 # ROUTING's modal (`ui_routing.modal`). A node's is a node verb
 # (`_node_said`). The canvas's gestures below call them; `CREATE` /
@@ -6969,8 +7116,8 @@ def cable_send(panel, command: Command, label: str = ""):
     `put_onto`, `depth`), landed at once — one naming a cable by id under the
     epoch the page's view was read at (a ``connect`` names pins, which hold
     across epochs, and is sent from any page's param menu): its result (`said`, or the `question` it asked, which ROUTING's
-    modal draws), or `Refused` with the engine's words, said on the head.
-    What a landed picture cable says is the head's line; a pair's step row,
+    modal draws), or `Refused` with the engine's words, said on the footer.
+    What a landed picture cable says is the footer's line; a pair's step row,
     which is the meta controller's, says where its undo is on the footer.
     None with no client."""
     st = _state(panel)
@@ -7343,9 +7490,9 @@ def route_from_items(panel, p) -> dict[str, list[tuple]] | None:
 
 
 def _footer_refusal(panel, res):
-    """A refusal said where any page shows it: GRAPH's head (the verb
-    put it there) and the footer's warning (`PanelClient.warn`) — the menu
-    is open on every page, and only GRAPH draws its head."""
+    """A refusal said on the footer twice over: GRAPH's standing warning
+    (the verb put it there, `says`) and the panel's own (`PanelClient.warn`),
+    which counts each saying, so the same refusal again shows again."""
     if isinstance(res, Refused):
         client = ui_client.of(panel)
         if client is not None:
@@ -7680,7 +7827,7 @@ def put_onto(panel, view: graphmodel.View, nid: str, c: graphmodel.VCable,
     no `inlet` picked yet opens the chooser for them (`st["onto"]` with
     `inlets`: "under", "over"; a switch's in1 … in8) and changes nothing
     until one is picked — a modifier `insert_modifier`. Returns the
-    cable, or None (asked, or refused: said on the head)."""
+    cable, or None (asked, or refused: said on the footer)."""
     st = _state(panel)
     st["onto"] = None
     n = view.node(nid)
@@ -8173,7 +8320,7 @@ def remove_devices(panel, *nids: str) -> str | None:
 
 
 def _removal_said(panel, said: str) -> None:
-    """The removal question answered: its words on the head, and a removed
+    """The removal question answered: its words on the footer, and a removed
     device's node (none in the graph now) no longer open or revealed."""
     st = _state(panel)
     view = view_of(panel)
@@ -8265,7 +8412,7 @@ def _delete_key() -> None:
 def _delete(panel, st: dict, view: graphmodel.View) -> None:
     """The widget's delete query: the selection's nodes first, by kind
     (`DELETE_NODE`), then its cables, by kind (`DELETE`). The first
-    refusal's words stay on the head for the frame (`st["held"]`, `_note`)."""
+    refusal's words stay on the footer for the frame (`st["held"]`, `_note`)."""
     if ed.begin_delete():
         names = st["names"]
         st["dropped"] = set()           # render nodes this delete took out

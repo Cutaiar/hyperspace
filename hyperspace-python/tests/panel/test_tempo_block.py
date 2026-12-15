@@ -52,28 +52,25 @@ def test_one_on_the_rail_puts_the_downbeat_now(pane):  # noqa: F811
     assert r.clock.epoch == epoch + 1
 
 
-def test_the_block_is_beside_the_heads_rows_and_under_them_when_narrow(pane):  # noqa: F811
-    _r, d = pane
+def test_the_block_is_at_the_heads_right_its_card_from_the_heads_top(pane):  # noqa: F811
+    r, d = pane
     pad, chip = d.rects[ui_tempo.TAP], d.rects["graph.canvas"]
-    # at the right, its card from the head's top
     assert pad[0] > chip[2] and pad[1] - ui_graph.CARD_PAD <= chip[1]
     assert pad[2] == pytest.approx(d.rects[ui_tempo.TRIGGER][0] - ui_tempo.RAIL_GAP)
-    assert not ui_graph.blocks_beside(3 * (ui_tempo.BLOCK_W + ui_graph.TEMPO_GAP) - 1)
-    assert ui_graph.blocks_beside(3 * (ui_tempo.BLOCK_W + ui_graph.TEMPO_GAP))
+    # the last card ends where the head does: `TEMPO_GAP` short of the side pane
+    (px, _py), _size = ui_graph._state(r.panel)["details_rect"]
+    assert d.rects[ui_tempo.TRIGGER][2] + ui_graph.CARD_PAD == pytest.approx(
+        px - ui_graph.TEMPO_GAP)
 
 
-def test_the_details_chip_measures_the_page_not_the_rows_beside_the_block(pane,  # noqa: F811
-                                                                         monkeypatch):
+def test_the_details_chip_measures_the_page_not_the_canvas_card(pane, monkeypatch):  # noqa: F811
     _r, d = pane
-    page: list[float] = []
     chip: list[float] = []
-    beside, real = ui_graph.blocks_beside, ui_graph.beside_chip
-    monkeypatch.setattr(ui_graph, "blocks_beside",
-                        lambda w, *a: page.append(w) or beside(w, *a))
+    real = ui_graph.beside_chip
     monkeypatch.setattr(ui_graph, "beside_chip",
                         lambda selected, width, on: chip.append(width) or real(selected, width, on))
     d.run(d.wait(1))
-    assert beside(page[-1]) and chip[-1] == page[-1]
+    assert chip[-1] > ui_graph.WIDE > ui_graph.CANVAS_W
 
 
 @pytest.mark.parametrize("n, accents, width", [(4, (0,), 156.0), (7, (0, 2, 4), 156.0),
@@ -189,16 +186,16 @@ def test_a_nudge_step_asks_for_one_detent_held_to_the_ends(position, sign, norm)
     assert ui_tempo.nudge_norm(position, 100, sign) == pytest.approx(norm)
 
 
-def test_beside_the_cards_the_heads_words_are_on_a_row_under_the_chips(pane, monkeypatch):  # noqa: F811
+def test_the_canvas_card_says_its_counts_on_the_row_under_its_menu(pane, monkeypatch):  # noqa: F811
     _r, d = pane
     seen: list[float] = []
-    real = imgui.text_disabled
+    real = imgui.text_colored
 
-    def spy(s):
+    def spy(col, s):
         if " nodes" in s and " wires" in s:
             seen.append(imgui.get_cursor_screen_pos().y)
-        return real(s)
+        return real(col, s)
 
-    monkeypatch.setattr(imgui, "text_disabled", spy)
+    monkeypatch.setattr(imgui, "text_colored", spy)
     d.run(d.wait(1))
     assert seen and seen[-1] >= d.rects["graph.canvas"][3]

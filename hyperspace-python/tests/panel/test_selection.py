@@ -92,7 +92,8 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
     d.run(d.click("pane.loadable"), d.park(), d.wait(1))
     (px, py), _size = st["details_rect"]
-    d.run(d.click((px - 6, py + 6)), d.wait(3))       # the bare canvas by the pane's corner
+    under = py + ui_graph.card_h() + 24               # (the pane's top is the head's)
+    d.run(d.click((px - 6, under)), d.wait(3))        # the bare canvas by the pane's edge
     assert r.panel.graph_selected is None
     assert ui_pane.showing(r.panel) == "loadable"
 

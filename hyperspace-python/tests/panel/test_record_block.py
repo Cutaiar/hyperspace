@@ -61,9 +61,6 @@ def test_the_block_sits_left_of_the_clocks_from_the_heads_top(rec):
     gap = ui_graph.TEMPO_GAP + 2 * ui_graph.CARD_PAD         # a card's edge each side of it
     assert d.rects[ui_record.PRESET][2] == pytest.approx(tap[0] - gap)
     assert pad[0] > d.rects["graph.canvas"][2]
-    both = ui_graph.blocks_w((ui_record.BLOCK_W, ui_tempo.BLOCK_W))
-    least = both + ui_graph.TEMPO_GAP + ui_graph.HEAD_ROWS_MIN
-    assert ui_graph.blocks_beside(least, both) and not ui_graph.blocks_beside(least - 1, both)
 
 
 def test_a_click_on_the_pad_starts_and_another_stops(rec):

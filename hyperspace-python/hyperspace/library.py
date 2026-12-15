@@ -1220,7 +1220,7 @@ class Install:
 
     def save_named(self, name: str) -> bool:
         """`save_new` under a name the person gave (**save as** and
-        **save to** on GRAPH's deck row): `name` is folder-qualified
+        **save to** on GRAPH's patch card): `name` is folder-qualified
         (``4-install-nov/distort/moo final``), its folder made when it is new. The
         same save as `save_new` in every other way — the new patch becomes the loaded
         one, takes the next empty pad, the show is written — and it never writes over
