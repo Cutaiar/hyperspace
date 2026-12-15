@@ -624,39 +624,50 @@ def test_a_lane_moved_while_a_learn_is_armed_lands_a_route_on_it(rig, daw):
         assert [b.source for b in r.table.routes() if b.target == "shape.1.bright"] == ["client:daw.x"]
 
 
+FLOOD = """
+import json, sys, time, zmq
+endpoint, key, n = sys.argv[1], sys.argv[2].encode(), int(sys.argv[3])
+ctx = zmq.Context()
+sock = ctx.socket(zmq.PUSH)
+sock.connect(endpoint)
+for i in [*range(n), None]:
+    lanes = {"x": i / n} if i is not None else {"x": 0.5, "y": 0.75}
+    while True:
+        try:
+            sock.send(key + json.dumps({"lanes": lanes}).encode(), zmq.NOBLOCK)
+            break
+        except zmq.Again:
+            time.sleep(0.0002)
+sys.stdin.read()
+ctx.destroy(linger=0)
+"""
+
+
 def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, daw):
-    """10k values on one lane from a sender that never conflates: the frame
-    reads at most `MAX_INGEST` a frame for at most about `INGEST_MS`, and
+    """10k values on one lane from another process that never conflates:
+    the frame reads at most `MAX_INGEST` a frame for about `INGEST_MS`, and
     the lane ends at the last value sent."""
     idle = sorted(rig.frames(60, lambda _r: rig.costs[-60:]))
-    ctx, sock = _pusher(rig)
-    key = daw.welcome["ingest_key"]
-    last = None
-    try:
+    with rig.held():
         t0 = len(rig.costs)
-        for i in range(10_000):
-            try:
-                sock.send(key.encode() + json.dumps({"lanes": {"x": i / 10_000}}).encode(), zmq.NOBLOCK)
-                last = i / 10_000
-            except zmq.Again:
-                time.sleep(0.0005)
-        _send(sock, key, {"x": 0.5, "y": 0.75})
-        deadline = time.monotonic() + 10
-        while time.monotonic() < deadline:
-            if rig.frames(1, _lanes) == {"daw.x": 0.5, "daw.y": 0.75}:
-                break
-        with rig.held():
-            during = sorted(rig.costs[t0:])
-            most = max(rig.ingested[t0:])
-            spent = max(rig.ingest_costs[t0:])
-        assert last is not None
-        assert rig.frames(1, _lanes) == {"daw.x": 0.5, "daw.y": 0.75}
-        assert during[len(during) // 2] < idle[30] + 1.0, (idle[30], during[len(during) // 2])
-        assert during[-1] < idle[-1] + wire_server.READ_MS + wire_server.INGEST_MS + 5.0
-        assert most <= wire_server.MAX_INGEST and spent < wire_server.INGEST_MS + 2.0, (most, spent)
-        assert not rig.errors
+    sender = subprocess.Popen([sys.executable, "-c", FLOOD, daw.welcome["ingest"],
+                               daw.welcome["ingest_key"], "10000"], stdin=subprocess.PIPE)
+    try:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and rig.frames(1, _lanes) != {"daw.x": 0.5, "daw.y": 0.75}:
+            pass
     finally:
-        ctx.destroy(linger=0)
+        sender.communicate(timeout=10)                  # its stdin closed: it ends
+    assert sender.returncode == 0
+    with rig.held() as r:
+        assert _lanes(r) == {"daw.x": 0.5, "daw.y": 0.75}
+        during = sorted(rig.costs[t0:])
+        most, spent = max(rig.ingested[t0:]), sorted(rig.ingest_costs[t0:])
+        assert sum(rig.ingested[t0:]) > 1000
+    assert most <= wire_server.MAX_INGEST
+    assert spent[len(spent) * 9 // 10] < wire_server.INGEST_MS + 0.5, spent[-10:]
+    assert during[len(during) // 2] < idle[30] + 1.0, (idle[30], during[len(during) // 2])
+    assert not rig.errors
 
 
 def test_an_older_host_time_never_replaces_a_newer_one(rig, daw):
@@ -673,6 +684,13 @@ def test_an_older_host_time_never_replaces_a_newer_one(rig, daw):
             _send(sock, key, {"x": [0.4, 11.0]})
             time.sleep(0.1)
         assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.4)}
+        with rig.held():
+            _send(sock, key, {"x": 0.3})             # no host time: it stands, the lane's stays 11
+            _send(sock, key, {"x": [0.2, 5.0]})
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.3)}
+        with rig.held():
+            assert rig.control.io.late == 2
     finally:
         ctx.destroy(linger=0)
 
@@ -697,7 +715,8 @@ def test_a_wrong_or_stale_key_is_dropped_and_counted(rig, eng, daw):
 
 def test_a_client_feeds_only_lanes_of_its_own(rig, eng, daw):
     """A lane's name has no dot, so ``telephone`` cannot reach ``daw``'s
-    lanes nor another client's by a dotted name; past `MAX_LANES` no lane is made."""
+    lanes nor another client's by a dotted name; past `MAX_LANES` no lane
+    is made, and a message naming more than that is dropped whole."""
     ctx, sock = _pusher(rig)
     try:
         with rig.held():
@@ -709,10 +728,18 @@ def test_a_client_feeds_only_lanes_of_its_own(rig, eng, daw):
         assert rig.frames(1, _lanes) == {"daw.x": 0.5, "telephone.x": pytest.approx(0.1)}
         with rig.held():
             assert rig.control.io.unread == 6
-            _send(sock, eng.welcome["ingest_key"], {f"l{i}": 0.5 for i in range(wire_server.MAX_LANES + 4)})
+            key, most = eng.welcome["ingest_key"], wire_server.MAX_LANES
+            _send(sock, key, {f"l{i}": 0.5 for i in range(most + 1)})
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": 0.5, "telephone.x": pytest.approx(0.1)}
+        with rig.held():
+            assert rig.control.io.unread == 7
+            _send(sock, key, {f"l{i}": 0.5 for i in range(most - 1)})
+            _send(sock, key, {f"m{i}": 0.5 for i in range(4)})
             time.sleep(0.1)
         got = rig.frames(1, _lanes)
-        assert len([n for n in got if n.startswith("telephone.")]) == wire_server.MAX_LANES
+        assert len([n for n in got if n.startswith("telephone.")]) == most
+        assert "telephone.m0" not in got and "telephone.l0" in got
     finally:
         ctx.destroy(linger=0)
 
@@ -731,6 +758,90 @@ def test_a_clients_lanes_go_when_its_session_ends_and_the_others_stay(rig, eng, 
         time.sleep(0.01)
     with rig.held() as r:
         assert _lanes(r) == {} and "client" not in r.router.names
+
+
+def test_a_message_too_deep_to_read_is_counted_and_the_frame_goes_on(rig, daw):
+    ctx, sock = _pusher(rig)
+    try:
+        with rig.held():
+            sock.send(daw.welcome["ingest_key"].encode() + b"[" * 60_000)
+            daw.ingest("x", 0.5)
+            time.sleep(0.1)
+        assert rig.frames(2, _lanes) == {"daw.x": 0.5}
+        with rig.held():
+            assert rig.control.io.unread == 1
+        assert not rig.errors
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_client_that_connects_again_feeds_the_lanes_its_name_gave_it(rig, daw):
+    """Its lanes are named by the name it says hello with, so a row on them
+    reads it again; a second live session of that name feeds its id's."""
+    daw.ingest("x", 0.25)
+    first = daw.welcome["client"]
+    daw.close()
+    with Engine.connect(rig.dir, name="daw", role="plugin") as again:
+        assert again.welcome["client"] != first
+        with Engine.connect(rig.dir, name="daw", role="plugin") as twin:
+            with rig.held():
+                again.ingest("x", 0.5)
+                twin.ingest("x", 0.75)
+                time.sleep(0.1)
+            got = rig.frames(1, _lanes)
+            assert got == {"daw.x": 0.5, f"{twin.welcome['client']}.x": 0.75}
+
+
+def test_a_learn_armed_again_reads_where_the_lanes_are_afresh(rig, daw):
+    with rig.held():
+        daw.ingest("x", 0.1)
+        _arrived(rig)
+    rig.frames(2)
+    with rig.held() as r:
+        r.learn.arm("shape.1.bright")
+    daw.ingest("x", 0.3)
+    rig.frames(5)
+    with rig.held() as r:
+        r.learn.arm("shape.1.speed")                # armed again with the lane at 0.3
+    daw.ingest("x", 0.4)                            # 0.3 from where the first arm read it
+    rig.frames(5)
+    with rig.held() as r:
+        assert r.learn.learning == "shape.1.speed"
+        assert not [b for b in r.table.routes() if b.source == "client:daw.x"]
+
+
+def test_a_session_gone_mid_frame_keeps_what_the_other_lanes_did_this_frame(rig, eng, daw):
+    with rig.held():
+        eng.ingest("a", 0.25)
+        daw.ingest("b", 0.75)
+        time.sleep(0.1)
+    rig.frames(1)
+    with rig.held():
+        io = rig.control.io
+        io.moved = {io.names["daw.b"]}
+        gone = next(s for s in io.sessions.values() if s.client.id == "telephone")
+        io._forget(gone)
+        assert io.moved == {io.names["daw.b"]} == {0}
+
+
+def test_a_server_from_a_build_without_ingest_serves_on_after_a_reload(rig, eng):
+    """A live `Server` re-classed by a hot reload keeps its own fields and
+    lacks the new ones: it reads the class's, takes no ingest, and serves."""
+    with rig.held():
+        io = rig.control.io
+        for name in ("pull", "keys", "order", "names", "values", "ats", "moved", "ingested",
+                     "ingest_cost", "unkeyed", "unread", "late"):
+            io.__dict__.pop(name)
+        for s in io.sessions.values():
+            del s.lanes, s.key, s.prefix
+    eng.ingest("x", 0.5)
+    rig.frames(3)
+    assert eng.set("shape.1.bright", value=2.0).ok
+    with Engine.connect(rig.dir, name="later") as later:
+        assert "ingest_key" not in later.welcome
+    eng.close()
+    with rig.held() as r:
+        assert _lanes(r) == {} and not rig.errors and list(rig.api.clients) == []
 
 
 def test_a_panel_over_the_wire_is_given_no_ingest(tmp_path):

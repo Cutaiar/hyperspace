@@ -31,14 +31,18 @@ is ZeroMQ"), and a fourth for what clients feed:
   (`INGEST_SCHEME`), and a routing row on that lane makes it a performer of
   a param as an OSC or a MIDI lane is, so a param keeps one performer. A
   message is the session's ingest key (`KEY_LEN` bytes) followed by one
-  JSON object, ``{"lanes": {<lane>: value | [value, at]}}``: each value on
-  0–1 (clamped; one that is not a finite number is dropped), `at` the
-  sender's monotonic clock in seconds when it read the value. A lane is
-  made by its first value (a name of `LANE` form, at most `MAX_LANES` a
-  client); it holds its last value, as an OSC axis does, and goes when its
-  session ends. Latest wins per lane: of the values read for a lane, the
-  last read stands, except that one whose `at` is older than the lane's
-  never replaces it. The key is minted at each hello and handed only in
+  JSON object, ``{"lanes": {<lane>: value | [value, at]}}`` (at most
+  `MAX_LANES` entries; one with more is dropped whole): each value on 0–1
+  (clamped; one that is not a finite number is dropped), `at` the sender's
+  monotonic clock in seconds when it read the value. A lane is made by its
+  first value (a name of `LANE` form, at most `MAX_LANES` a client); it
+  holds its last value, as an OSC axis does, and goes when its session
+  ends. ``<client>`` is the name the session said hello with, so a client
+  that connects again feeds the lanes its rows name, unless another live
+  session holds that name: then it is the session's id. Latest wins per
+  lane: of the values read for a lane, the last read stands, except that
+  one whose `at` is older than the newest `at` the lane has had never
+  replaces it (a value with no `at` stands and leaves that `at` as it was). The key is minted at each hello and handed only in
   its `welcome` (a feed topic is no secret: any SUB of the feed PUB may
   read every topic), so a client feeds its own lanes and nobody else's;
   a message under no live session's key is dropped and counted
@@ -144,14 +148,16 @@ HELLO_FIRST = "say hello first"
 class Session:
     """One connection that said hello: its ROUTER identity, its surface
     `client`, its feed topic, its feed's ids as last read (`feed`), sent
-    whole, its ingest `key` (empty: its role may not ingest) and the lanes
-    it feeds (`lanes`: its name → the lane's under `INGEST_SCHEME`)."""
+    whole, its ingest `key` (empty: its role may not ingest), the `prefix`
+    its lanes are named under and the lanes it feeds (`lanes`: its name →
+    the lane's under `INGEST_SCHEME`)."""
 
     ident: bytes
     client: Any
     topic: bytes
     feed: dict[str, Any] = field(default_factory=dict)
     key: bytes = b""
+    prefix: str = ""
     lanes: dict[str, str] = field(default_factory=dict)
 
 
@@ -243,7 +249,21 @@ def _encode(doc: dict[str, Any]) -> bytes:
 
 class Server:
     """The sockets, the sessions and the token (see the module). Made by
-    `ControlDevice.open`; `serve` once a frame; `close` once."""
+    `ControlDevice.open`; `serve` once a frame; `close` once. A server made
+    by a build without ingest and re-classed by a hot reload reads these
+    class defaults: no PULL, no lanes, no keys, so it serves on as it did."""
+
+    # never written on the class: a server with a PULL holds its own
+    pull: Any = None
+    keys: dict[bytes, Session] = {}     # noqa: RUF012
+    order: list[str] = []               # noqa: RUF012
+    names: dict[str, int] = {}          # noqa: RUF012
+    values: list[float] = []            # noqa: RUF012
+    ats: list[float | None] = []        # noqa: RUF012
+    moved: set[int] = set()             # noqa: RUF012
+    ingested = 0
+    ingest_cost = 0.0
+    unkeyed = unread = late = 0
 
     def __init__(self, folder: Path, transport: str = "ipc", roles: tuple[str, ...] = (PERFORMER, PLUGIN)):
         import zmq
@@ -294,12 +314,12 @@ class Server:
         self.gone: list[str] = []           # clients whose peer went while answered, ended next frame
         self.cost = 0.0                     # the last frame's serve, in ms
         self.reads = 0                      # the last frame's requests read
-        self.keys: dict[bytes, Session] = {}    # ingest key → its session
-        self.order: list[str] = []          # the lanes clients feed, in their index order
-        self.names: dict[str, int] = {}     # lane → index; a new dict whenever a lane comes or goes
-        self.values: list[float] = []
-        self.ats: list[float | None] = []   # each lane's value's host time, None: unsaid
-        self.moved: set[int] = set()        # the lanes a value reached this frame
+        self.keys = {}                      # ingest key → its session
+        self.order = []                     # the lanes clients feed, in their index order
+        self.names = {}                     # lane → index; a new dict whenever a lane comes or goes
+        self.values = []
+        self.ats = []                       # each lane's newest host time, None: none said
+        self.moved = set()                  # the lanes a value reached this frame
         self.ingested = 0                   # the last frame's ingest messages read
         self.ingest_cost = 0.0              # the last frame's ingest, in ms
         self.unkeyed = 0                    # ingest messages under no live session's key
@@ -339,7 +359,8 @@ class Server:
                 continue                     # not a DEALER's one-part message
             ident, data = frames
             self._handle(ident, data, clients, surface)
-        self.ingest()
+        if self.pull is not None:
+            self.ingest()
         if now - self.probed >= PROBE_S or now < self.probed:
             self.probed = now
             for s in list(self.sessions.values()):
@@ -397,9 +418,9 @@ class Server:
     def _fed(self, s: Session, body: bytes) -> None:
         try:
             lanes = json.loads(body).get("lanes")
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, RecursionError):
             lanes = None
-        if not isinstance(lanes, dict):
+        if not isinstance(lanes, dict) or len(lanes) > MAX_LANES:
             self.unread += 1
             return
         names, values, ats = self.names, self.values, self.ats
@@ -428,7 +449,8 @@ class Server:
                 self.late += 1
                 continue
             values[i] = 0.0 if v < 0.0 else min(v, 1.0)
-            ats[i] = at
+            if at is not None:
+                ats[i] = at
             self.moved.add(i)
 
     def _lane(self, s: Session, name: Any) -> str | None:
@@ -436,7 +458,7 @@ class Server:
         form or the session feeds `MAX_LANES` already."""
         if not isinstance(name, str) or not LANE.fullmatch(name) or len(s.lanes) >= MAX_LANES:
             return None
-        full = s.lanes[name] = f"{s.client.id}.{name}"     # DEBT: ingest-lanes-by-session-id
+        full = s.lanes[name] = f"{s.prefix}.{name}"     # DEBT: ingest-lanes-by-session-id
         self.names = {**self.names, full: len(self.order)}
         self.order.append(full)
         self.values.append(0.0)
@@ -444,17 +466,20 @@ class Server:
         return full
 
     def _drop_lanes(self, s: Session) -> None:
-        """Session `s`'s lanes gone, the others kept in their order."""
-        if not s.lanes:
+        """Session `s`'s lanes gone, the others kept in their order (and
+        what moved this frame among them)."""
+        lanes = getattr(s, "lanes", None)
+        if not lanes:
             return
-        gone = set(s.lanes.values())
+        gone = set(lanes.values())
         s.lanes = {}
         keep = [i for i, full in enumerate(self.order) if full not in gone]
+        now = {old: new for new, old in enumerate(keep)}
         self.order = [self.order[i] for i in keep]
         self.values = [self.values[i] for i in keep]
         self.ats = [self.ats[i] for i in keep]
         self.names = {full: i for i, full in enumerate(self.order)}
-        self.moved = set()
+        self.moved = {now[i] for i in self.moved if i in now}
 
     def publish_lanes(self, sources: Any) -> None:
         """The lanes clients feed, under `INGEST_SCHEME` in `sources` (the
@@ -545,9 +570,12 @@ class Server:
                    "ops": list(OPS), "verbs": sorted(VERBS if verbs is None else verbs),
                    "max_bytes": MAX_BYTES,
                    "max_commands": None if got.role == PANEL else MAX_COMMANDS}
-        if got.role in INGEST_ROLES:
+        if got.role in INGEST_ROLES and self.pull is not None:
             s.key = secrets.token_hex(KEY_LEN // 2).encode()
             self.keys[s.key] = s
+            name = msg.get("name", "")
+            held = {o.prefix for o in self.sessions.values() if o is not s}
+            s.prefix = name if name not in held else got.id
             welcome.update(ingest=self.addr["ingest"], ingest_key=s.key.decode(), scheme=INGEST_SCHEME,
                            max_lanes=MAX_LANES, clock=time.monotonic())
         self.send(ident, welcome)
@@ -614,7 +642,8 @@ class Server:
             for s in list(self.sessions.values()):
                 self._end(s, surface)
         self.sessions.clear()
-        self.keys.clear()
+        if self.pull is not None:
+            self.keys.clear()
         self.ctx.destroy(linger=0)
         try:
             mine = json.loads(self.path.read_text()).get("token") == self.token
@@ -645,7 +674,10 @@ class ControlDevice(Base):
     controller = False
     schemes = (INGEST_SCHEME,)
     feeds = (INGEST_SCHEME,)
-    wants = (INGEST_SCHEME,)
+
+    @property
+    def wants(self) -> tuple[str, ...]:
+        return (INGEST_SCHEME,)
 
     def _clients(self) -> Any:
         return getattr(getattr(self.ctx, "devices", None), "clients", None)
@@ -672,14 +704,17 @@ class ControlDevice(Base):
         """An armed Learn a lane may complete: one a value moved
         `LEARN_TRAVEL` from where it was when the Learn was armed (a lane
         made since: from its first value) lands a route on it
-        (`learn_source`). The lanes where they were are kept while it is armed."""
+        (`learn_source`). The lanes where they were are kept while that arm
+        lasts; arming again, another param or the same, reads them afresh."""
         io = self.io
         if io is None or learn is None or getattr(learn, "learning", None) is None:
             self.__dict__.pop("_armed", None)
             return False
-        armed = self.__dict__.get("_armed")
-        if armed is None:
-            armed = self.__dict__["_armed"] = dict(zip(io.order, io.values, strict=True))
+        arm = (learn.learning, getattr(learn, "armed_n", 0))
+        got = self.__dict__.get("_armed")
+        if got is None or got[0] != arm:
+            got = self.__dict__["_armed"] = (arm, dict(zip(io.order, io.values, strict=True)))
+        armed = got[1]
         if not io.moved or not learn.routable(learn.target_for(learn.learning)):
             return False
         for i in sorted(io.moved):
