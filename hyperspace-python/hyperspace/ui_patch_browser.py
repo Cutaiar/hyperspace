@@ -136,6 +136,7 @@ CARD_R = 12.0           # px: a card's corners
 CARD_GAP = 12.0         # px between cards
 START_EDGE = 48.0       # px the screen keeps from the window's edges
 START_HEAD = "recent patches"
+START_HEAD_PX = 22.0    # px: its title's face, over the cards' names at the panel's own size
 START_TIP = "click: it opens on this deck"
 ARROWS = ((imgui.Key.left_arrow, -1, 0), (imgui.Key.right_arrow, 1, 0),
           (imgui.Key.up_arrow, 0, -1), (imgui.Key.down_arrow, 0, 1))
@@ -685,9 +686,15 @@ def start(panel) -> None:
     if not opened:                      # closed, by itself or by another popup
         panel.start_screen = False
         return
-    imgui.align_text_to_frame_padding()
+    y = imgui.get_cursor_pos_y()
+    imgui.push_font(ui._FONTS["ui"], START_HEAD_PX)
+    line = imgui.get_text_line_height()
     imgui.text(START_HEAD)
+    imgui.pop_font()
+    imgui.same_line()
+    imgui.set_cursor_pos_y(y + (line - imgui.get_frame_height()) / 2)   # the x on its centre line
     closed = ui.close_chip("start")
+    imgui.set_cursor_pos_y(y + line + CARD_GAP)
     wants: list[str] = []
     done = False
     sel = min(st.get("start_sel", 0), len(names) - 1)
