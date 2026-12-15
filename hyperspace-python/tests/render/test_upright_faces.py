@@ -54,3 +54,69 @@ def test_faces_turn_on_their_own_and_stay_in_their_circle():
 def test_a_face_behind_the_eye_keeps_its_uvs():
     px = np.full((2, 3, 2), np.nan)
     np.testing.assert_array_equal(upright_uv(SQUARE, np.array([0, 0]), px), SQUARE)
+
+
+def _held(*steps, settle=0.15):
+    """A `FaceTurns` stepped through `steps`: (t, theta, mirror, vis) each,
+    every face seen; the last step's (theta, mirror)."""
+    from hyperspace.render import FaceTurns
+
+    ft, out = FaceTurns(), None
+    for t, theta, mirror, vis in steps:
+        theta = np.asarray(theta, float)
+        out = ft.step("shape", t, theta, np.asarray(mirror, bool), np.ones(len(theta), bool),
+                      np.asarray(vis, float), settle)
+    return out
+
+
+def test_the_hand_off_starts_upright():
+    theta, mirror = _held((0.0, [0.3, -1.2], [False, True], [1.0, 0.2]))
+    np.testing.assert_allclose(theta, [0.3, -1.2])
+    np.testing.assert_array_equal(mirror, [False, True])
+
+
+def test_the_front_face_keeps_its_turn():
+    """The face seen most keeps the turn it had however its upright moves:
+    its picture stays fixed to it."""
+    theta, _ = _held((0.0, [0.3, 0.0], [False, False], [1.0, 0.1]),
+                     *((k / 30, [0.3 + 0.02 * k, 0.0], [False, False], [1.0, 0.1])
+                       for k in range(1, 30)))
+    assert theta[0] == pytest.approx(0.3)
+
+
+def test_a_hidden_face_turns_to_match_the_front():
+    """A face far behind the front comes to the front face's offset from
+    upright, so it arrives showing the picture the front shows."""
+    front, hidden = 0.3, -1.0
+    steps = [(0.0, [front, hidden], [False, False], [1.0, 0.1])]
+    for k in range(1, 91):         # the front's upright moves on, its offset to 0.6, then stops
+        steps.append((k / 30, [front - 0.01 * min(k, 60), hidden], [False, False], [1.0, 0.1]))
+    theta, _ = _held(*steps)
+    offset_front = theta[0] - (front - 0.6)
+    assert theta[1] - hidden == pytest.approx(offset_front, abs=0.02)
+
+
+def test_a_second_pose_at_the_same_time_gets_the_same_turns():
+    first = (0.0, [0.0, 0.0], [False, False], [1.0, 0.1])
+    a = _held(first, (0.5, [0.0, 1.0], [False, False], [1.0, 0.1]))
+    b = _held(first, (0.5, [0.0, 1.0], [False, False], [1.0, 0.1]),
+              (0.5, [0.4, -1.0], [False, False], [1.0, 0.1]))
+    np.testing.assert_allclose(a[0], b[0])
+
+
+def test_a_hidden_face_takes_up_the_way_round_it_is_seen():
+    _, mirror = _held((0.0, [0.0, 0.0], [False, False], [1.0, 0.1]),
+                      (1 / 30, [0.0, 0.5], [False, True], [1.0, 0.1]))
+    assert mirror[1]
+    assert not mirror[0]
+
+
+def test_new_faces_start_again():
+    from hyperspace.render import FaceTurns
+
+    ft = FaceTurns()
+    seen = np.ones(2, bool)
+    ft.step("a", 0.0, np.array([0.0, 0.0]), np.zeros(2, bool), seen, np.array([1.0, 0.1]), 0.15)
+    theta, _ = ft.step("b", 1.0, np.array([0.7, -0.7]), np.zeros(2, bool), seen,
+                       np.array([1.0, 0.1]), 0.15)
+    np.testing.assert_allclose(theta, [0.7, -0.7])

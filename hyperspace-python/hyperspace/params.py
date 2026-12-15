@@ -88,7 +88,16 @@ from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
 from .nodespec import INSTANCES_KEYS
-from .paramspec import GUIDE_KIND, KEY_GROUP, PAN_FLIP, PLANE_NAMES, RAW_STEPS, Kind, Widget
+from .paramspec import (
+    FACE_TURNS,
+    GUIDE_KIND,
+    KEY_GROUP,
+    PAN_FLIP,
+    PLANE_NAMES,
+    RAW_STEPS,
+    Kind,
+    Widget,
+)
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
@@ -1933,7 +1942,7 @@ _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLAN
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
                "reset_w", "scale", "position.x", "position.y", "position.z", "orientation.x",
                "orientation.y", "orientation.z", "reset",
-               "face_map", "face_upright")
+               "face_map", "face_upright", "face_settle")
 
 
 def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
@@ -2116,11 +2125,18 @@ def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
                "face carries the whole picture and it turns with the shape; screen, "
                "the faces are windows onto one picture that stays still while the "
                "shape moves across it.")
-    r.toggle(f"{sid}.face_upright", "Upright faces", *_attr(st, "face_upright"), group="view",
-             tip="Off: each face's picture is fixed to the face and turns with it. On: "
-                 "every face's picture is turned to read upright on screen, so faces "
-                 "that trade places show it the same way up; it turns on a face as "
-                 "the shape spins.")
+    r.enum(f"{sid}.face_upright", "Face turn", *_attr(st, "face_upright"), FACE_TURNS,
+           group="view",
+           tip="Fixed: each face's picture is fixed to the face and turns with it. "
+               "Upright: every face's picture reads upright on screen, so faces that "
+               "trade places show it the same way up, but it turns on a face as the "
+               "shape spins. Hand-off: a face that is seen keeps its picture fixed; "
+               "a dim or inner face turns, unseen, to match the faces that are seen, "
+               "so it arrives lined up when it comes to the front.")
+    r.continuous(f"{sid}.face_settle", "Hand-off settle", *_attr(st, "face_settle"),
+                 lo=0.05, hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group="view",
+                 tip="How long a hidden face takes to turn most of the way to match "
+                     "the seen faces (hand-off only).")
 
 
 def _shape_params(r: Registry, name: str, st: ShapeState) -> None:

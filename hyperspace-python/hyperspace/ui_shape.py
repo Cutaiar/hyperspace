@@ -41,7 +41,7 @@ from typing import Any
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_fields, ui_kit
-from .paramspec import PAN_FLIP, PLANE_NAMES, Kind
+from .paramspec import HANDOFF_TURN, PAN_FLIP, PLANE_NAMES, Kind
 
 # each section's params by their keys, under the node's id
 FORM = "form"
@@ -52,7 +52,7 @@ TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
              "orientation.y", "orientation.z", "reset")
 SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
 LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
-        "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_upright")
+        "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_upright", "face_settle")
 FRACTAL = tuple(f"frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
@@ -170,7 +170,9 @@ def look_spec(panel, name: str) -> list:
     out.append([(f"{s}.faces_opacity", fh), (f"{s}.screen_strokes", rh)]
                if value(panel, f"{s}.faces") else [(f"{s}.screen_strokes", rh)])
     out.append([(f"{s}.face_map", ui_fields.labelled_h(panel, f"{s}.face_map"))])
-    out.append([(f"{s}.face_upright", rh)])
+    out.append([(f"{s}.face_upright", ui_fields.labelled_h(panel, f"{s}.face_upright"))])
+    if value(panel, f"{s}.face_upright") == HANDOFF_TURN:
+        out.append([(f"{s}.face_settle", fh)])
     return out
 
 

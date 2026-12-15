@@ -193,6 +193,7 @@ from .outputs import (
     fit,
     thumb_size,
 )
+from .paramspec import FIXED_TURN, HANDOFF_TURN
 from .patterns import MODES, SPEED
 from .previews import CARD_EFFECT, EffectPreviews
 from .tapers import clamp
@@ -633,17 +634,16 @@ void main() {
 """
 
 
-def upright_uv(uv: np.ndarray, fid: np.ndarray, px: np.ndarray) -> np.ndarray:
-    """Face uvs turned so each face reads upright on screen: `uv` (T, 3, 2)
-    the triangles' corner uvs, `fid` (T,) each triangle's face, `px`
-    (T, 3, 2) its corners on screen (y up, any uniform unit; NaN for a
-    corner behind the eye). Each face's uv → screen map is the uv-area
-    weighted sum of its triangles' affine maps; its rotation part is turned
-    out of the uvs about the face centre (0.5, 0.5), so the face's u-axis
-    lies along screen +x and its v-axis along +y. A face seen mirrored is
-    flipped in v first, so every face reads the same way round. A rotation
-    about the centre keeps a face inside the unit circle `face_uvs` fits it
-    to. A face with no triangle in front of the eye keeps its uvs."""
+def face_turns(uv: np.ndarray, fid: np.ndarray,
+               px: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """How each face lies on screen: `uv` (T, 3, 2) the triangles' corner
+    uvs, `fid` (T,) each triangle's face, `px` (T, 3, 2) its corners on
+    screen (y up, any uniform unit; NaN for a corner behind the eye).
+    Returns, per face, (theta, mirror, seen): the turn that takes its uvs
+    upright on screen (radians, for `turn_uv`), whether it is seen mirrored,
+    and whether any triangle of it is in front of the eye. Each face's
+    uv → screen map is the uv-area weighted sum of its triangles' affine
+    maps; theta is the turn of that map (after a flip in v, if mirrored)."""
     uv = np.asarray(uv, dtype=np.float64)
     fid = np.asarray(fid, dtype=np.int64)
     U = (uv[:, 1:] - uv[:, :1]).transpose(0, 2, 1)       # (T, 2, 2), edges as columns
@@ -660,13 +660,92 @@ def upright_uv(uv: np.ndarray, fid: np.ndarray, px: np.ndarray) -> np.ndarray:
     Jm = Jf.copy()
     Jm[mirror, :, 1] *= -1.0                              # J · diag(1, −1)
     theta = np.arctan2(Jm[:, 1, 0] - Jm[:, 0, 1], Jm[:, 0, 0] + Jm[:, 1, 1])
+    return theta, mirror, np.abs(Jf).sum(axis=(1, 2)) > 0
+
+
+def turn_uv(uv: np.ndarray, fid: np.ndarray, theta: np.ndarray, mirror: np.ndarray,
+            seen: np.ndarray) -> np.ndarray:
+    """`uv` (T, 3, 2) with each seen face's uvs turned by its `theta` about
+    the face centre (0.5, 0.5), flipped in v first where `mirror`:
+    uv' = 0.5 + R(θ) · F · (uv − 0.5). A turn about the centre keeps a face
+    inside the unit circle `face_uvs` fits it to. An unseen face keeps its
+    uvs exactly."""
+    uv = np.asarray(uv, dtype=np.float64)
+    fid = np.asarray(fid, dtype=np.int64)
     c, s = np.cos(theta), np.sin(theta)
-    # A = R(θ), or R(θ) · diag(1, −1) for a mirrored face; uv' = 0.5 + A (uv − 0.5)
     A = np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2)
     A[mirror, :, 1] *= -1.0
-    seen = np.abs(Jf).sum(axis=(1, 2)) > 0
     turned = 0.5 + np.einsum("tij,tkj->tki", A[fid], uv - 0.5)
     return np.where(seen[fid][:, None, None], turned, uv)
+
+
+def upright_uv(uv: np.ndarray, fid: np.ndarray, px: np.ndarray) -> np.ndarray:
+    """Face uvs turned so each face reads upright on screen (`face_turns`,
+    then `turn_uv`): its u-axis along screen +x and its v-axis along +y,
+    a face seen mirrored flipped so every face reads the same way round."""
+    return turn_uv(uv, fid, *face_turns(uv, fid, px))
+
+
+def _wrap(a: np.ndarray) -> np.ndarray:
+    """Angles into [−π, π)."""
+    return (a + np.pi) % (2.0 * np.pi) - np.pi
+
+
+# a face seen less than this share of the front face's may change which
+# way round it reads
+HANDOFF_FLIP_SEEN = 0.8
+# how sharply the hand-off's target follows the front faces: each seen
+# face's offset from upright weighs (its share of the front's) ** this
+HANDOFF_FOCUS = 8.0
+
+
+class FaceTurns:
+    """One shape's faces' held turns, for the hand-off
+    (`shape.<n>.face_upright` HANDOFF_TURN). How much a face is seen is
+    taken against the front face's (`share`, 1 at the front). The front
+    face keeps its turn, so its picture stays fixed to it; every other face
+    turns toward what the front faces show — the upright turn plus their
+    offset from upright, weighted toward the very front (`HANDOFF_FOCUS`) —
+    faster the further it is from the front, `settle` seconds to go most of
+    the way. A face well behind the front (`HANDOFF_FLIP_SEEN`) also takes
+    up the way round the screen shows it. A face that comes to the front
+    has turned, mostly unseen, to match the face it takes over from. The
+    turns start upright, and start again when the shape's faces change
+    (`key`). Steps once per clock tick: a second pose at the same time
+    (another camera) gets the same turns."""
+
+    def __init__(self) -> None:
+        self.key: object = None
+        self.t = 0.0
+        self.theta = np.zeros(0)
+        self.mirror = np.zeros(0, dtype=bool)
+
+    def step(self, key: object, t: float, theta: np.ndarray, mirror: np.ndarray,
+             seen: np.ndarray, vis: np.ndarray, settle: float) -> tuple[np.ndarray, np.ndarray]:
+        """The held (theta, mirror) per face at time `t`, from this pose's
+        upright (`theta`, `mirror`, `seen`: `face_turns`) and how much each
+        face is seen, `vis` ≥ 0 (more is nearer the front)."""
+        if key != self.key or len(self.theta) != len(theta):
+            self.key, self.t = key, t
+            self.theta, self.mirror = theta.copy(), mirror.copy()
+            return self.theta, self.mirror
+        dt = min(max(t - self.t, 0.0), 0.25)
+        self.t = t
+        if dt <= 0.0 or not seen.any():
+            return self.theta, self.mirror
+        share = np.where(seen, vis, 0.0) / max(float(np.max(np.where(seen, vis, 0.0))), 1e-9)
+        same = (self.mirror == mirror) & seen
+        off = _wrap(self.theta - theta)                   # each face's offset from upright
+        w = np.where(same, share ** HANDOFF_FOCUS, 0.0)
+        drift = (math.atan2(float(np.sum(w * np.sin(off))), float(np.sum(w * np.cos(off))))
+                 if w.sum() > 1e-9 else 0.0)
+        target = theta + drift
+        flip = (self.mirror != mirror) & seen & (share < HANDOFF_FLIP_SEEN)
+        self.mirror = np.where(flip, mirror, self.mirror)
+        k = 1.0 - np.exp(-dt / max(settle, 1e-3) * (1.0 - share ** HANDOFF_FOCUS))
+        turned = self.theta + k * _wrap(target - self.theta)
+        self.theta = np.where(flip, target, np.where(same, turned, self.theta))
+        return self.theta, self.mirror
 
 
 def _screen_px(P: np.ndarray, vp: np.ndarray, model: np.ndarray, w: int, h: int) -> np.ndarray:
@@ -4331,10 +4410,25 @@ class Renderer:
                     fa = fa * tri_alpha[torder]
                     weight = weight * tri_alpha[torder]
                 uv = tri_uv[torder]
-                if sh.face_upright:
+                turn = int(sh.face_upright)
+                if turn != FIXED_TURN:
                     cam = self.camera_now(s) if camera is None else camera
                     spx = _screen_px(P, eye_matrix(w, h, cam.pose, cam.fov), model, w, h)
-                    uv = upright_uv(uv, to[:, 3], np.stack([spx[to[:, k]] for k in range(3)], 1))
+                    fid = to[:, 3]
+                    theta, mirror, seen = face_turns(
+                        uv, fid, np.stack([spx[to[:, k]] for k in range(3)], 1))
+                    if turn == HANDOFF_TURN:
+                        # how much each face is seen: its triangles' mean depth
+                        # cue, squared as the face's alpha is
+                        nf = len(theta)
+                        vis = (np.bincount(fid, weights=tt, minlength=nf)
+                               / np.maximum(np.bincount(fid, minlength=nf), 1))
+                        vis = np.clip(vis, 0.0, 1.0) ** 2
+                        held = self.__dict__.setdefault("_face_turns", {}).setdefault(
+                            name, FaceTurns())
+                        theta, mirror = held.step((sh.form, nf), ps.t_m, theta, mirror, seen,
+                                                  vis, float(sh.face_settle))
+                    uv = turn_uv(uv, fid, theta, mirror, seen)
                 fverts = np.empty((len(tris) * 3, 9), dtype=np.float32)
                 for corner in range(3):
                     fverts[corner::3, 0:3] = P[to[:, corner]]

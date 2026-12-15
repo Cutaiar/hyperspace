@@ -22,10 +22,17 @@ fix deletes the entry and its pointers.
 
 ### upright-faces-mesh-only
 
-- **Where:** `hyperspace/render.py:Renderer.pose_shape` (`upright_uv`, `_screen_px`)
+- **Where:** `hyperspace/render.py:Renderer.pose_shape` (`face_turns`, `turn_uv`, `FaceTurns`, `_screen_px`)
 - **What it does now:** `shape.1.face_upright` turns each face's uvs on the CPU, every pose, from the face's map to the screen through the shape's own centre. A fractal's faces are placed on the GPU (`_draw_cells`) and are not turned; every copy of a field takes the turn measured at the shape's centre, not its own place.
 - **The proper fix:** measure the turn per copy and per fractal cell, in the face vertex shader (`render.FACE_VS`, `fractal_gl.FACE_VS`) from the projected corners of each triangle's face, or hand it a per-face angle texture.
 - **Cost while it stays:** on a fractal the switch does nothing; on a wide field under a near camera, far copies read slightly off upright.
+
+### face-handoff-one-camera
+
+- **Where:** `hyperspace/render.py:FaceTurns`, held per shape node on the `Renderer` (`_face_turns`)
+- **What it does now:** the hand-off's held turns are one set per shape, stepped by the first pose at each clock time; a second camera's pose at the same time reuses them though it sees the faces at other turns. How much a face is seen is its depth cue alone (its triangles' mean, squared), not what covers it. A held front face that turns over in 4D keeps the way round it had, so it reads mirrored until it falls back from the front.
+- **The proper fix:** hold the turns per (shape, camera); take how much a face is seen from its covered screen area (an id pass, or the opaque faces' depth); for a front face that turns over, cross-fade the two ways round instead of holding one.
+- **Cost while it stays:** a scene through a second camera hands off at the first camera's front; with opaque faces a covered face can count as the front; about one front change in ten still jumps (a mirrored front face).
 
 ### system-status-lines-unread
 
