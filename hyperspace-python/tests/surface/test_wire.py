@@ -680,7 +680,7 @@ def test_an_older_host_time_never_replaces_a_newer_one(rig, daw):
             time.sleep(0.1)
         assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.8)}
         with rig.held():
-            assert rig.control.io.late == 1
+            assert rig.control.io.lanes.late == 1
             _send(sock, key, {"x": [0.4, 11.0]})
             time.sleep(0.1)
         assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.4)}
@@ -690,7 +690,7 @@ def test_an_older_host_time_never_replaces_a_newer_one(rig, daw):
             time.sleep(0.1)
         assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.3)}
         with rig.held():
-            assert rig.control.io.late == 2
+            assert rig.control.io.lanes.late == 2
     finally:
         ctx.destroy(linger=0)
 
@@ -818,10 +818,11 @@ def test_a_session_gone_mid_frame_keeps_what_the_other_lanes_did_this_frame(rig,
     rig.frames(1)
     with rig.held():
         io = rig.control.io
-        io.moved = {io.names["daw.b"]}
+        lanes = io.lanes
+        lanes.moved = {lanes.names["daw.b"]}
         gone = next(s for s in io.sessions.values() if s.client.id == "telephone")
         io._forget(gone)
-        assert io.moved == {io.names["daw.b"]} == {0}
+        assert lanes.moved == {lanes.names["daw.b"]} == {0}
 
 
 def test_a_server_from_a_build_without_ingest_serves_on_after_a_reload(rig, eng):
@@ -829,11 +830,10 @@ def test_a_server_from_a_build_without_ingest_serves_on_after_a_reload(rig, eng)
     lacks the new ones: it reads the class's, takes no ingest, and serves."""
     with rig.held():
         io = rig.control.io
-        for name in ("pull", "keys", "order", "names", "values", "ats", "moved", "ingested",
-                     "ingest_cost", "unkeyed", "unread", "late"):
+        for name in ("pull", "keys", "lanes", "ingested", "ingest_cost", "unkeyed", "unread"):
             io.__dict__.pop(name)
         for s in io.sessions.values():
-            del s.lanes, s.key, s.prefix
+            del s.key, s.prefix
     eng.ingest("x", 0.5)
     rig.frames(3)
     assert eng.set("shape.1.bright", value=2.0).ok
