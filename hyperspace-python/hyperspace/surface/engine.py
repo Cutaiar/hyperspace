@@ -377,8 +377,8 @@ class Surface:
                 return Refusal(BAD_COMMAND, f"the modifiers {what} are a list of names")
         return key_fires(self, by, key, held, beside)
 
-    def key_chords(self, by: Client) -> list[tuple[str, frozenset[str]]]:
-        """`by`'s deck's key rows as (key name, modifiers) (`read.key_chords`):
+    def key_chords(self, by: Client) -> list[list[Any]]:
+        """`by`'s deck's key rows as [key name, [modifiers]] (`read.key_chords`):
         what a client's own key rows settle a chord with."""
         return key_chords(self, by)
 

@@ -451,10 +451,10 @@ def key_fires(surface: Any, by: Any, key: str, held: Iterable[str],
     return keys_fire(_key_rows(surface, by), key, held, beside)
 
 
-def key_chords(surface: Any, by: Any) -> list[tuple[str, frozenset[str]]]:
-    """Client `by`'s deck's key rows as (key name, modifiers): what a client's
-    own key rows settle a chord with."""
-    return [(b.key_name.upper(), b.modifiers) for b in _key_rows(surface, by)]
+def key_chords(surface: Any, by: Any) -> list[list[Any]]:
+    """Client `by`'s deck's key rows as [key name, [modifiers, sorted]]: what
+    a client's own key rows settle a chord with."""
+    return [[b.key_name.upper(), sorted(b.modifiers)] for b in _key_rows(surface, by)]
 
 
 def values(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, Any]]:

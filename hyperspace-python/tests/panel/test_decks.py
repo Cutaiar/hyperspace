@@ -122,7 +122,7 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
             client.frame()                  # (the decks are read once a frame)
             ui_graph._monitor(rig.panel, (0.0, 0.0), (800.0, 600.0))
             assert asked == [True] and dl.vtx_buffer.size() > before
-            assert client.picture("canvas", "on_air")["size"] == (160, 90)
+            assert client.picture("canvas", "on_air")["size"] == [160, 90]
         finally:
             imgui.end()
             imgui.end_frame()

@@ -19,6 +19,7 @@ from hyperspace.params import build_registry
 from hyperspace.routing import Bindings, Router
 from hyperspace.ui import PAGE_KEYS, PageHistory, Panel, apply_style, load_fonts, panel_w
 from hyperspace.view import ViewState
+from support import encoded
 from support.analyzer import engine
 from support.routing import legacy6_routes
 
@@ -158,7 +159,7 @@ def deck_of(panel):
     """The deck `panel`'s client lands on: the rig's `PanelDeck`, or the deck
     a host handed the engine."""
     client = ui_client.of(panel)
-    return client.api.deck_of(client.me)
+    return encoded.inner(client.api).deck_of(client.me)
 
 
 class FakeLeap:

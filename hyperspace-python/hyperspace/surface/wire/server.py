@@ -55,7 +55,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import math
 import os
 import secrets
 import stat
@@ -70,6 +69,7 @@ from ...devices import Base
 from ..clients import PERFORMER, PLUGIN, ROLES
 from ..commands import PROTOCOL, Batch, Reply
 from ..refusal import BAD_COMMAND, BAD_TOKEN, NO_CLIENT, ROLE, WRONG_PROTOCOL, Refusal
+from .codec import decode, encode
 
 DIR = "~/.hyperspace/control"
 DISCOVERY = "control.json"
@@ -144,38 +144,6 @@ def _write_private(path: Path, text: str) -> None:
     with os.fdopen(fd, "w") as f:
         f.write(text)
     os.replace(tmp, path)
-
-
-def _finite(x: Any) -> Any:
-    """`x` with every float JSON cannot hold (NaN, ±inf) as None, an array
-    (a stream's spectrum) as its list, and anything else it cannot hold as
-    its words."""
-    if hasattr(x, "tolist"):
-        return _finite(x.tolist())
-    if isinstance(x, float):
-        return x if math.isfinite(x) else None
-    if isinstance(x, dict):
-        return {str(k): _finite(v) for k, v in x.items()}
-    if isinstance(x, (list, tuple)):
-        return [_finite(v) for v in x]
-    if x is None or isinstance(x, (str, int)):
-        return x
-    return str(x)
-
-
-def _listed(x: Any) -> Any:
-    """An array (a stream's spectrum) as its list, at C speed; anything else JSON cannot hold refused."""
-    if hasattr(x, "tolist"):
-        return x.tolist()
-    raise TypeError(type(x).__name__)
-
-
-def _encode(doc: dict[str, Any]) -> bytes:
-    """`doc` as strict JSON; never raises: what JSON cannot hold is made so (`_finite`)."""
-    try:  # DEBT: wire-spectrum-whole
-        return json.dumps(doc, separators=(",", ":"), allow_nan=False, default=_listed).encode()
-    except (ValueError, TypeError):
-        return json.dumps(_finite(doc), separators=(",", ":"), allow_nan=False).encode()
 
 
 class Server:
@@ -279,7 +247,7 @@ class Server:
                 new.append(e)
             run = w.run
             for e in reversed(new):
-                self._pub(self.events, EVENT_TOPIC + _encode({"run": run, **e}))
+                self._pub(self.events, EVENT_TOPIC + encode({"run": run, **e}))
             self.sent = w.seq
         for s in self.sessions.values():
             if getattr(s.client, "feed", None) is None:
@@ -287,7 +255,7 @@ class Server:
             got = surface.take_feed(s.client)
             if got:
                 s.feed.update(got)
-                self._pub(self.feeds, s.topic + _encode({"ids": s.feed}))
+                self._pub(self.feeds, s.topic + encode({"ids": s.feed}))
 
     def _pub(self, sock: Any, data: bytes) -> None:
         try:
@@ -299,7 +267,7 @@ class Server:
 
     def _handle(self, ident: bytes, data: bytes, clients: Any, surface: Any) -> None:
         try:
-            msg = json.loads(data)
+            msg = decode(data)
         except ValueError as e:
             self._refuse(ident, None, Refusal(BAD_COMMAND, f"a message is one JSON object: {e}"))
             return
@@ -386,7 +354,7 @@ class Server:
     def send(self, ident: bytes, doc: dict[str, Any]) -> None:
         """`doc` to the peer `ident`, now or never: a full peer's answer is
         counted, a gone peer's session ended."""
-        data = _encode(doc)
+        data = encode(doc)
         zmq = self.zmq
         try:
             self.router.send_multipart([ident, data], zmq.NOBLOCK)
