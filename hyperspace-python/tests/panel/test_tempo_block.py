@@ -52,15 +52,14 @@ def test_one_on_the_rail_puts_the_downbeat_now(pane):  # noqa: F811
     assert r.clock.epoch == epoch + 1
 
 
-def test_the_block_is_at_the_heads_right_its_card_from_the_heads_top(pane):  # noqa: F811
+def test_the_block_is_a_card_of_the_rail_over_the_canvas_card(pane):  # noqa: F811
     r, d = pane
     pad, chip = d.rects[ui_tempo.TAP], d.rects["graph.canvas"]
-    assert pad[0] > chip[2] and pad[1] - ui_graph.CARD_PAD <= chip[1]
+    assert pad[3] < chip[1]
     assert pad[2] == pytest.approx(d.rects[ui_tempo.TRIGGER][0] - ui_tempo.RAIL_GAP)
-    # the last card ends where the head does: `TEMPO_GAP` short of the side pane
-    (px, _py), _size = ui_graph._state(r.panel)["details_rect"]
-    assert d.rects[ui_tempo.TRIGGER][2] + ui_graph.CARD_PAD == pytest.approx(
-        px - ui_graph.TEMPO_GAP)
+    # the rail ends where the canvas starts
+    (cx, _cy), _size = r.panel.canvas_px[:2]
+    assert d.rects[ui_tempo.TRIGGER][2] < cx
 
 
 def test_the_details_chip_measures_the_page_not_the_canvas_card(pane, monkeypatch):  # noqa: F811

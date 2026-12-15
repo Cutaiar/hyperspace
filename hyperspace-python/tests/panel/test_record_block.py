@@ -54,13 +54,12 @@ def test_nothing_is_drawn_without_a_recorder(pane):  # noqa: F811
     assert not ui_record.shown(r.panel) and ui_record.ON not in d.rects
 
 
-def test_the_block_sits_left_of_the_clocks_from_the_heads_top(rec):
+def test_the_block_sits_over_the_clocks_down_the_rail(rec):
     _r, d, _got = rec
     pad, tap = d.rects[ui_record.ON], d.rects[ui_tempo.TAP]
-    assert pad[1] == pytest.approx(tap[1]) and pad[3] == pytest.approx(tap[3])
-    gap = ui_graph.TEMPO_GAP + 2 * ui_graph.CARD_PAD         # a card's edge each side of it
-    assert d.rects[ui_record.PRESET][2] == pytest.approx(tap[0] - gap)
-    assert pad[0] > d.rects["graph.canvas"][2]
+    assert pad[3] - pad[1] == pytest.approx(tap[3] - tap[1])         # as tall as it
+    assert tap[1] - pad[1] == pytest.approx(ui_graph.card_h() + ui_graph.TEMPO_GAP)
+    assert pad[1] < d.rects["graph.canvas"][1]                       # the meta controller's first
 
 
 def test_a_click_on_the_pad_starts_and_another_stops(rec):

@@ -168,7 +168,7 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     r, d = pane
     p, st = r.panel, _st(r)
     in_view(r)
-    in_view(r, "render:output.all", at=(1000, 300))       # a page node the canvas shows
+    in_view(r, "render:output.all", at=(700, 300))       # a page node the canvas shows
     seen = node_point(monkeypatch, st)
     hist = p.history = ui.PageHistory(ui.view_of(p))
 
