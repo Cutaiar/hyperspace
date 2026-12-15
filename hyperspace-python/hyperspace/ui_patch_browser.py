@@ -71,7 +71,9 @@ at a launch on a Mac whose launch opens the start screen
 (`PanelClient.recent`, asked once), `START_SHOWN` at most, `START_COLS` a
 row. A card (`_card`) is a rounded ground a step above the screen's, lighter
 under the pointer: a head with Lucide's shapes in the one red and the
-patch's name, and under it its thumbnail, 16:9, inset and rounded. A click on one opens it on the panel's deck (``load``
+patch's name, and under it its thumbnail, 16:9, inset and rounded. The
+arrow keys move a selection through the cards (`stepped`), ringed, on the
+newest at first. Enter, or a click on one, opens it on the panel's deck (``load``
 with ``air``: at a launch that deck is the one on air) and closes the
 screen; Esc or a click beside it closes it and leaves the launch's patch.
 With no recent patch it never opens.
@@ -133,7 +135,7 @@ CARD_R = 12.0           # px: a card's corners
 CARD_GAP = 12.0         # px between cards
 START_EDGE = 48.0       # px the screen keeps from the window's edges
 START_HEAD = "recent patches"
-START_HINT = "click one to open it  ·  esc closes"
+START_HINT = "arrows and enter, or a click, open one  ·  esc closes"
 START_TIP = "click: it opens on this deck"
 ARROWS = ((imgui.Key.left_arrow, -1, 0), (imgui.Key.right_arrow, 1, 0),
           (imgui.Key.up_arrow, 0, -1), (imgui.Key.down_arrow, 0, 1))
@@ -612,15 +614,19 @@ def card_h(w: float) -> float:
     return CARD_HEAD + (w - 2 * CARD_PAD) * 9 / 16 + CARD_PAD
 
 
-def _card(panel, name: str, w: float, wants: list[str]) -> bool:
+def _card(panel, name: str, w: float, wants: list[str], selected: bool) -> bool:
     """One patch as a start screen's card (the module docstring), its id
     ``##start.<name>``; a dark box where its picture is not made, its name
-    then asked for. True when clicked."""
+    then asked for; ringed while it is the keys' `selected` one. True when
+    clicked."""
     hit = imgui.invisible_button(f"##start.{name}", imgui.ImVec2(w, card_h(w)))
     a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     dl = imgui.get_window_draw_list()
     hovered = imgui.is_item_hovered()
     dl.add_rect_filled(a, b, ui.u32(ui.CARD_TRACK if hovered else ui.CARD_EDGE), CARD_R)
+    if selected:
+        dl.add_rect(imgui.ImVec2(a.x + 1, a.y + 1), imgui.ImVec2(b.x - 1, b.y - 1),
+                    ui.u32(ui.TEXT), CARD_R, 2.0)
     x = a.x + CARD_PAD + 2.0
     if ui_kit.ready():
         ui_kit.mod("draw").icon(dl, "shapes", x, a.y + (CARD_HEAD - CARD_ICON) / 2, CARD_ICON,
@@ -686,11 +692,18 @@ def start(panel) -> None:
         ui._micro(START_HINT, ui.FAINT)
     wants: list[str] = []
     done = False
+    sel = min(st.get("start_sel", 0), len(names) - 1)
+    for key, dx, dy in ARROWS:
+        if imgui.is_key_pressed(key, True):
+            sel = stepped(sel, len(names), cols, dx, dy)
+    st["start_sel"] = sel
+    entered = (imgui.is_key_pressed(imgui.Key.enter, False)
+               or imgui.is_key_pressed(imgui.Key.keypad_enter, False))
     imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(CARD_GAP, CARD_GAP))
     for k, name in enumerate(names):
         if k % cols:
             imgui.same_line()
-        if _card(panel, name, w, wants):
+        if _card(panel, name, w, wants, k == sel) or (entered and k == sel):
             ui_loadable._send(panel, Command("load", LOADABLE, {"name": name, "air": True}),
                               f"open {name}")
             done = True
