@@ -186,8 +186,9 @@ def described(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, 
     """`ids` of client `by`'s deck, each as `describe` says it, with what a
     control drawing it needs besides: a continuous param's fader marks
     (``marks``: `schema.fader_marks`), its readouts at the ends it was
-    declared with (``ends``, what a readout's room is measured by), a
-    taper's value at each of its detents (``detents``), an alias's
+    declared with (``ends``) and its longest readout anywhere in its range
+    (``widest``, over every detent of a taper): what a readout's room is
+    measured by; a taper's value at each of its detents (``detents``), an alias's
     target as it stands (``target``), and whether the undo history keeps
     its base (``watched``: `undo.watched`).
     An id the deck lacks is left out."""
