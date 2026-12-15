@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### machine-preferences-scattered
+
+- **Where:** `hyperspace/library.py` (`LAST_INSTALL`, `RECENT`, `LAUNCH`: `Library.last_install` / `remember`, `recent_held` / `keep_recent`, `_read_launch` / `set_launch`), `hyperspace/ui_pane.py` (`UI_FILE`, `read_doc` / `write_key`), `hyperspace/placement.py` (`windows.json`), `hyperspace/devicelist.py` (`HERE`)
+- **What it does now:** each thing this Mac remembers or prefers is its own file in the machine home, read and written by the module that uses it, each with its own format and its own write: `last_install`, `recent_patches` and `launch_opens` as lines of text, `ui.json`, `windows.json` and `devices.here.json` as JSON.
+- **The proper fix:** one per-machine preference store with one reader and one atomic writer, a key for each owner (the library's launch choice and recent patches, the panel's settings, the windows' places), the files it replaces lifted into it by `tools/migrate_library.py`; a new preference is then a key, not a file and a pair of functions.
+- **Cost while it stays:** every new preference adds a file and a hand-written read and write; the plain-text ones are not written atomically; and nobody can see or reset this Mac's preferences in one place.
+
 ### system-status-lines-unread
 
 - **Where:** `hyperspace/surface/status.py:read` (``gpu``, ``devices``, ``wanted``, ``publish``)
