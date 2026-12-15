@@ -120,3 +120,87 @@ def test_new_faces_start_again():
     theta, _ = ft.step("b", 1.0, np.array([0.7, -0.7]), np.zeros(2, bool), seen,
                        np.array([1.0, 0.1]), 0.15)
     np.testing.assert_allclose(theta, [0.7, -0.7])
+
+
+def test_see_through_faces_are_seen_by_their_cue():
+    from hyperspace.render import handoff_seen
+
+    np.testing.assert_allclose(handoff_seen(np.array([0.2, 0.8]), np.array([50, 0]), 0.0),
+                               [0.25, 1.0])
+    np.testing.assert_allclose(handoff_seen(np.array([0.2, 0.8]), None, 1.0), [0.25, 1.0])
+
+
+def test_opaque_faces_are_seen_by_what_they_cover():
+    """Fully opaque: a face is held as fully seen from HANDOFF_COVER_SEEN of
+    the most-covering face's pixels, and a face with none is not seen at
+    all, whatever its cue."""
+    from hyperspace.render import HANDOFF_COVER_SEEN, handoff_seen
+
+    cover = np.array([1000, int(1000 * HANDOFF_COVER_SEEN), 0, int(500 * HANDOFF_COVER_SEEN)])
+    np.testing.assert_allclose(handoff_seen(np.array([0.1, 0.1, 1.0, 0.1]), cover, 1.0),
+                               [1.0, 1.0, 0.0, 0.5])
+
+
+def test_half_opaque_faces_mix_the_two():
+    from hyperspace.render import handoff_seen
+
+    np.testing.assert_allclose(handoff_seen(np.array([1.0, 0.0]), np.array([0, 100]), 0.5),
+                               [0.5, 0.5])
+
+
+def _quad(fid: float, half: float, z: float) -> list[list[float]]:
+    """A square of face `fid`, `half` wide each way, at clip depth `z`, as
+    two triangles of face-buffer rows (render.FACE_FORMAT)."""
+    c = [(-half, -half), (half, -half), (half, half), (-half, half)]
+    return [[x, y, z, 1.0, 0.5, 0.5, 1.0, fid, 1.0] for k in (0, 1, 2, 0, 2, 3)
+            for x, y in [c[k]]]
+
+
+def test_the_id_pass_counts_what_each_face_covers():
+    """Face 1 in front of the middle of face 0: face 1 is all its own
+    square, face 0 the rest of the target; the count is read once, and only
+    by the shape it was drawn for."""
+    moderngl = pytest.importorskip("moderngl")
+    from hyperspace.render import FACE_ID_PX, FaceIds
+
+    ctx = moderngl.create_context(standalone=True)
+    rows = np.array(_quad(0.0, 1.0, 0.5) + _quad(1.0, 0.5, -0.5), dtype="f4")
+    fbuf = ctx.buffer(rows.tobytes())
+    ibuf = ctx.buffer(np.array([0, 0, 1, 1], dtype="f4").tobytes())
+    eye = np.eye(4, dtype="f4").tobytes()
+    ids = FaceIds(ctx, fbuf, ibuf)
+    ids.draw("shape.1", 2, (eye, eye), len(rows), 1)
+    assert ids.counts("shape.2", 2) is None
+    got = ids.counts("shape.1", 2)
+    n = FACE_ID_PX * FACE_ID_PX
+    assert got.sum() == n
+    assert got[1] == pytest.approx(n / 4, rel=0.05)
+    assert ids.counts("shape.1", 2) is None
+    ids.release()
+    ctx.release()
+
+
+def test_an_opaque_hand_off_draws_its_id_pass_and_leaves_the_frame_as_it_was():
+    """Opaque faces in hand-off: each frame's pose reads the last frame's
+    coverage and draws its own; the window and viewport are bound again
+    after (`_fdraw` checks). See-through faces draw no id pass."""
+    pytest.importorskip("moderngl")
+    import moderngl as mgl
+
+    from hyperspace.paramspec import HANDOFF_TURN
+    from hyperspace.render import Renderer
+    from hyperspace.view import SHAPE, shape_of
+    from render._8 import _face_view, _fdraw
+
+    ctx = mgl.create_context(standalone=True)
+    for opacity, wants in ((1.0, True), (0.0, False)):
+        s = _face_view()
+        shape_of(s).face_upright = HANDOFF_TURN
+        shape_of(s).faces_opacity = opacity
+        r = Renderer(ctx)
+        _fdraw(ctx, r, s, frames=3, spin=0.05)
+        ids = r.__dict__.get("_face_ids")
+        assert (ids is not None) == wants
+        if wants:
+            assert ids.pending is not None and ids.pending[0] == SHAPE
+    ctx.release()

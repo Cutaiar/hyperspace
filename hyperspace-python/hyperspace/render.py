@@ -691,6 +691,88 @@ def _wrap(a: np.ndarray) -> np.ndarray:
     return (a + np.pi) % (2.0 * np.pi) - np.pi
 
 
+class FaceIds:
+    """How much of the screen each face covers, for the hand-off: the faces
+    of one pose drawn solid into a small target (FACE_ID_PX²), each
+    fragment its face's id, the nearest one kept by the depth test. `draw`
+    starts the read into a buffer without waiting; `counts` takes it up on
+    the next frame, so the GPU has finished. The buffers it reads are the
+    renderer's face and copy buffers (`Renderer._fbuf`, `_ibuf`)."""
+
+    def __init__(self, ctx: moderngl.Context, fbuf: moderngl.Buffer, ibuf: moderngl.Buffer):
+        self.ctx = ctx
+        self.prog = ctx.program(vertex_shader=FACE_ID_VS, fragment_shader=FACE_ID_FS)
+        self.vao = ctx.vertex_array(self.prog, [(fbuf, "3f 1f 12x 1f 4x", "in_pos", "in_w4",
+                                                 "in_fid"), (ibuf, INST_FORMAT, "in_inst")])
+        size = (FACE_ID_PX, FACE_ID_PX)
+        self.tex = ctx.texture(size, 1, dtype="f4")
+        self.depth = ctx.depth_renderbuffer(size)
+        self.fbo = ctx.framebuffer([self.tex], self.depth)
+        self.pbo = ctx.buffer(reserve=FACE_ID_PX * FACE_ID_PX * 4)
+        self.pending: tuple[object, int] | None = None     # (whose, faces) read into pbo
+
+    def draw(self, whose: object, faces: int, mats: tuple, verts: int, copies: int) -> None:
+        """The faces in the face buffer (`verts` vertices, `copies` copies
+        from the copy buffer) through `mats` (the camera's u_vp, u_model),
+        read into the buffer for `whose` (`counts`). The framebuffer, the
+        viewport, the depth test and the blend are as they were after."""
+        ctx = self.ctx
+        was, vp = ctx.fbo, tuple(ctx.viewport)
+        try:
+            self.fbo.use()
+            ctx.viewport = (0, 0, FACE_ID_PX, FACE_ID_PX)
+            self.fbo.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+            ctx.disable(moderngl.BLEND)
+            ctx.enable(moderngl.DEPTH_TEST)
+            self.prog["u_vp"].write(mats[0])
+            self.prog["u_model"].write(mats[1])
+            self.vao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
+            self.fbo.read_into(self.pbo, components=1, dtype="f4")
+            self.pending = (whose, faces)
+        finally:
+            ctx.disable(moderngl.DEPTH_TEST)
+            ctx.enable(moderngl.BLEND)
+            if was is not None:          # a bare context has none bound
+                was.use()
+                ctx.viewport = vp
+
+    def counts(self, whose: object, faces: int) -> np.ndarray | None:
+        """The pixels each of `faces` faces covered in the last `draw` for
+        `whose`, (faces,) ints; None if the last draw was another's or none."""
+        if self.pending != (whose, faces):
+            return None
+        self.pending = None
+        ids = np.rint(np.frombuffer(self.pbo.read(), dtype="f4")).astype(np.int64)
+        ids = ids[(ids > 0) & (ids <= faces)] - 1
+        return np.bincount(ids, minlength=faces)
+
+    def release(self) -> None:
+        for res in (self.vao, self.prog, self.fbo, self.tex, self.depth, self.pbo):
+            res.release()
+
+
+# an opaque face covering this share of the most-covering face's pixels is
+# held as fully seen: every face on screen keeps its picture, and only the
+# faces with nothing on screen turn
+HANDOFF_COVER_SEEN = 0.05
+
+
+def handoff_seen(cue: np.ndarray, cover: np.ndarray | None, opacity: float) -> np.ndarray:
+    """How much each face is seen, for the hand-off, as a share of the
+    front's: by its depth cue `cue` (a see-through face), and by the pixels
+    it covered `cover` (`FaceIds`; an opaque face: full from
+    HANDOFF_COVER_SEEN of the most-covering face's), mixed by the faces'
+    `opacity`. With no coverage yet, the cue alone."""
+    cue = np.asarray(cue, dtype=np.float64)
+    cue = cue / max(float(cue.max()), 1e-9) if len(cue) else cue
+    if cover is None or opacity <= 0.0 or not np.any(cover):
+        return cue
+    cover = np.asarray(cover, dtype=np.float64)
+    shown = np.clip(cover / (HANDOFF_COVER_SEEN * float(cover.max())), 0.0, 1.0)
+    k = min(float(opacity), 1.0)
+    return (1.0 - k) * cue + k * shown
+
+
 # a face seen less than this share of the front face's may change which
 # way round it reads
 HANDOFF_FLIP_SEEN = 0.8
@@ -801,6 +883,35 @@ COVER_FS = """
 out vec4 f_color;
 void main() { f_color = vec4(1.0); }
 """
+
+# the faces' id pass (`FaceIds`): the face pass's geometry, written solid
+# and depth-tested, each fragment its face's id + 1 (0 is the ground)
+FACE_ID_VS = """
+#version 330
+in vec3 in_pos;
+in float in_w4;
+in float in_fid;
+in vec4 in_inst;
+uniform mat4 u_vp;
+uniform mat4 u_model;
+flat out float v_fid;
+void main() {
+    vec4 q = vec4(in_pos * in_inst.z + vec3(in_inst.xy, 0.0), 1.0);
+    gl_Position = (u_vp * (u_model * q)) * in_w4;
+    v_fid = in_fid;
+}
+"""
+
+FACE_ID_FS = """
+#version 330
+flat in float v_fid;
+out float f_id;
+void main() { f_id = v_fid + 1.0; }
+"""
+
+# the id pass's square target, px a side: enough to rank the faces by how
+# much of the screen each covers, small enough to read back every frame
+FACE_ID_PX = 96
 
 POINT_VS = """
 #version 330
@@ -1041,6 +1152,9 @@ class PosedShape:
         self.wsc = 0.0
         self.heavy = False
         self.fverts: np.ndarray | None = None
+        # the hand-off this pose stepped, when its faces' coverage is wanted
+        # (`FaceIds`): (its key on the renderer, how many faces)
+        self.face_ids: tuple[object, int] | None = None
         self.lverts: np.ndarray | None = None
         self.pverts: np.ndarray | None = None
         self.f_top = self.l_top = self.p_top = 0.0
@@ -4426,6 +4540,12 @@ class Renderer:
                         vis = np.clip(vis, 0.0, 1.0) ** 2
                         held = self.__dict__.setdefault("_face_turns", {}).setdefault(
                             name, FaceTurns())
+                        opacity = _faces_opacity(sh)
+                        ids = self.__dict__.get("_face_ids")
+                        cover = ids.counts(name, nf) if ids is not None else None
+                        vis = handoff_seen(vis, cover, opacity)
+                        if opacity > 0.0:
+                            ps.face_ids = (name, nf)
                         theta, mirror = held.step((sh.form, nf), ps.t_m, theta, mirror, seen,
                                                   vis, float(sh.face_settle))
                     uv = turn_uv(uv, fid, theta, mirror, seen)
@@ -4664,6 +4784,14 @@ class Renderer:
                 self.ctx.disable(moderngl.DEPTH_TEST)
                 fbo.depth_mask = True
                 fbo.use()
+        if ps.face_ids is not None and ps.fverts is not None and sh.faces:
+            # the hand-off's coverage, for the next pose (`FaceIds`): once,
+            # through the first camera that draws this pose
+            ids = self.__dict__.get("_face_ids")
+            if ids is None:
+                ids = self._face_ids = FaceIds(self.ctx, self._fbuf, self._ibuf)
+            ids.draw(*ps.face_ids, mats, len(ps.fverts), drawn)
+            ps.face_ids = None
 
     def _draw_cells(self, sf, s: ViewState, sh: ShapeState, pat: str | None, w: int, h: int,
                     dpr: float, inst: np.ndarray, mats: tuple, blend: tuple, near: float,

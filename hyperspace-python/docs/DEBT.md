@@ -29,10 +29,10 @@ fix deletes the entry and its pointers.
 
 ### face-handoff-one-camera
 
-- **Where:** `hyperspace/render.py:FaceTurns`, held per shape node on the `Renderer` (`_face_turns`)
-- **What it does now:** the hand-off's held turns are one set per shape, stepped by the first pose at each clock time; a second camera's pose at the same time reuses them though it sees the faces at other turns. How much a face is seen is its depth cue alone (its triangles' mean, squared), not what covers it. A held front face that turns over in 4D keeps the way round it had, so it reads mirrored until it falls back from the front.
-- **The proper fix:** hold the turns per (shape, camera); take how much a face is seen from its covered screen area (an id pass, or the opaque faces' depth); for a front face that turns over, cross-fade the two ways round instead of holding one.
-- **Cost while it stays:** a scene through a second camera hands off at the first camera's front; with opaque faces a covered face can count as the front; about one front change in ten still jumps (a mirrored front face).
+- **Where:** `hyperspace/render.py:FaceTurns`, `FaceIds`, `handoff_seen`, held per shape node on the `Renderer` (`_face_turns`, `_face_ids`)
+- **What it does now:** the hand-off's held turns are one set per shape, stepped by the first pose at each clock time; a second camera's pose at the same time reuses them though it sees the faces at other turns. With the faces at any opacity, how much each face is seen mixes in its screen coverage from an id pass drawn through the first camera that draws the pose, read on the next frame — one frame late, and one id target for every shape, so with two hand-off shapes each reads the other's pass and falls back to its depth cue. A held front face that turns over in 4D keeps the way round it had, so it reads mirrored until it falls back from the front.
+- **The proper fix:** hold the turns and draw the id pass per (shape, camera), one id target each; for a front face that turns over, cross-fade the two ways round instead of holding one.
+- **Cost while it stays:** a scene through a second camera hands off at the first camera's front; two opaque hand-off shapes at once see no coverage; a see-through hand-off still jumps at about one front change in ten (a mirrored front face). The id pass is one more draw of the faces at FACE_ID_PX² and a 36 KB read a frame while opaque faces hand off, unmeasured on the Mac.
 
 ### system-status-lines-unread
 
