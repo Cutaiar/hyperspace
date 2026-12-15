@@ -143,7 +143,6 @@ def _bad_tape(tmp_path, capsys, bad):
 OSC_BAD = [
     ({"role": "cc"}, "role 'cc' is a scheme the app already reads"),
     ({"role": "lfo"}, "role 'lfo' is a scheme the app already reads"),
-    ({"role": "client"}, "role 'client' is a scheme the app already reads"),
     ({"axes": ["x"]}, "axes: 'x' is not an OSC address"),
     ({"axes": ["/x", "/x"]}, "axes: /x is listed twice"),
     ({"axes": ["/x"], "hits": ["/x"]}, "/x is both an axis and a hit"),

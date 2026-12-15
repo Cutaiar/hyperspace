@@ -44,7 +44,8 @@ change are refused ``stale-epoch`` rather than land on another node.
 they change; `feed` is the newest of them, latest-wins.
 
 **Ingest.** `ingest(lane, value, at=None)` feeds this client's lane
-``client:<id>.<lane>`` (a name of letters, digits, ``_`` and ``-``) a value
+``<scheme>:<name>.<lane>`` (the `welcome`'s ``scheme``, the name it said hello
+with; a lane name of letters, digits, ``_`` and ``-``) a value
 on 0–1, as a performer's input, never a command: a routing row on the lane
 makes it a performer of a param. It never waits: the socket keeps only the
 newest message unsent, and each message carries every lane this client

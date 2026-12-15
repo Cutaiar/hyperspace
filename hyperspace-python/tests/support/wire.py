@@ -23,12 +23,13 @@ KINETIC_TUNNEL = ROOT / "loadable" / "kinetic" / "kinetic-tunnel.json"
 
 class Engine:
     """`boot`'s deck with `patch` loaded, a `surface.Surface` on it, and a
-    device registry whose one entry is the control server (`entry` merged
-    over the defaults) with the `ClientsDevice` last. `start` runs frames on
+    device registry whose first entry is the control server (`entry` merged
+    over the defaults), then `more`, with the `ClientsDevice` last. `start` runs frames on
     a thread at about `hz` (frame time advances `DT` a frame whatever the
     wall clock does); `held` stops them while a test reads the engine."""
 
-    def __init__(self, home: Path, *, patch: Path | None = KINETIC_TUNNEL, entry: dict | None = None):
+    def __init__(self, home: Path, *, patch: Path | None = KINETIC_TUNNEL, entry: dict | None = None,
+                 more: list[dict] | None = None):
         self.r = r = boot(home)
         if patch is not None:
             folder = Path(home) / library.LOADABLE / patch.parent.name
@@ -41,7 +42,7 @@ class Engine:
         self.api = surface.Surface(deck=r.deck)
         self.clients = surface.ClientsDevice(self.api)
         e = {"role": "control", "kind": "control", "enabled": True, "dir": str(self.dir), **(entry or {})}
-        self.devices = devices.DeviceRegistry([e], devices.Context(reg=r.reg, table=r.table))
+        self.devices = devices.DeviceRegistry([e, *(more or [])], devices.Context(reg=r.reg, table=r.table))
         self.devices.clients = self.clients
         self.devices.open_all()
         self.control = self.devices.get("control")

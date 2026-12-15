@@ -949,8 +949,8 @@ def test_a_save_of_the_control_api_keeps_every_client_connected(tmp_path, monkey
         server = rig.control.io
 
         def lane(r):
-            vec = r.router.feeds.get("client")
-            return None if vec is None else float(vec[r.router.names["client"]["telephone.x"]])
+            vec = r.router.feeds.get("control")
+            return None if vec is None else float(vec[r.router.names["control"]["telephone.x"]])
 
         eng.ingest("x", 0.25)
         deadline = time.monotonic() + 5

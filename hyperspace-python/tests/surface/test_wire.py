@@ -516,6 +516,12 @@ def test_a_folder_this_engine_serves_from_is_refused_and_left_as_it_is(rig, eng)
     assert (rig.dir / "cmd.sock").exists() and eng.set("shape.1.bright", value=2.0).ok
 
 
+def test_a_control_entry_whose_role_is_a_scheme_the_app_reads_is_refused(tmp_path):
+    for role in ("lfo", "cloud", "cc"):
+        with pytest.raises(ValueError, match="is a scheme the app already reads"):
+            wire_server.ControlDevice(role, {"dir": str(tmp_path / "c")}).open()
+
+
 def test_a_folder_others_can_read_is_refused(tmp_path):
     folder = tmp_path / "c"
     folder.mkdir(mode=0o755)
@@ -529,7 +535,7 @@ def test_a_folder_others_can_read_is_refused(tmp_path):
 
 def _lanes(r):
     """The lanes clients feed as the deck's router reads them: name → value."""
-    vec, names = r.router.feeds.get("client"), r.router.names.get("client") or {}
+    vec, names = r.router.feeds.get("control"), r.router.names.get("control") or {}
     return {} if vec is None else {n: float(vec[i]) for n, i in names.items()}
 
 
@@ -569,7 +575,7 @@ def test_the_welcome_hands_a_performer_and_a_plugin_their_ingest_and_the_discove
     found = wire_client.discovery(rig.dir)
     for e in (eng, daw):
         w = e.welcome
-        assert w["ingest"] == found["ingest"] and w["scheme"] == "client"
+        assert w["ingest"] == found["ingest"] and w["scheme"] == "control"
         assert len(w["ingest_key"]) == wire_server.KEY_LEN and w["max_lanes"] == wire_server.MAX_LANES
     assert eng.welcome["ingest_key"] != daw.welcome["ingest_key"]
     assert eng.welcome["ingest_key"] not in json.dumps(found)
@@ -582,14 +588,14 @@ def test_a_value_fed_lands_in_its_lane_by_the_next_frame(rig, daw):
         _arrived(rig)
     assert rig.frames(1, _lanes) == {"daw.cutoff": pytest.approx(0.25)}
     with rig.held():
-        assert [p.address for p in rig.control.sources] == ["client:daw.cutoff"]
+        assert [p.address for p in rig.control.sources] == ["control:daw.cutoff"]
 
 
 def test_a_row_on_a_lane_moves_the_params_effective_value_and_never_its_base(rig, daw):
     from hyperspace.routing import Binding
 
     with rig.held() as r:
-        r.table.add(Binding("client:daw.x", "shape.1.bright", "push"))
+        r.table.add(Binding("control:daw.x", "shape.1.bright", "push"))
     base = rig.frames(1, lambda r: r.reg["shape.1.bright"].base)
     seen = []
     for v in (0.1, 0.9):
@@ -621,7 +627,7 @@ def test_a_lane_moved_while_a_learn_is_armed_lands_a_route_on_it(rig, daw):
                 break
         time.sleep(0.01)
     with rig.held() as r:
-        assert [b.source for b in r.table.routes() if b.target == "shape.1.bright"] == ["client:daw.x"]
+        assert [b.source for b in r.table.routes() if b.target == "shape.1.bright"] == ["control:daw.x"]
 
 
 FLOOD = """
@@ -757,7 +763,7 @@ def test_a_clients_lanes_go_when_its_session_ends_and_the_others_stay(rig, eng, 
     while time.monotonic() < deadline and rig.frames(1, _lanes):
         time.sleep(0.01)
     with rig.held() as r:
-        assert _lanes(r) == {} and "client" not in r.router.names
+        assert _lanes(r) == {} and "control" not in r.router.names
 
 
 def test_a_message_too_deep_to_read_is_counted_and_the_frame_goes_on(rig, daw):
@@ -807,7 +813,7 @@ def test_a_learn_armed_again_reads_where_the_lanes_are_afresh(rig, daw):
     rig.frames(5)
     with rig.held() as r:
         assert r.learn.learning == "shape.1.speed"
-        assert not [b for b in r.table.routes() if b.source == "client:daw.x"]
+        assert not [b for b in r.table.routes() if b.source == "control:daw.x"]
 
 
 def test_a_session_gone_mid_frame_keeps_what_the_other_lanes_did_this_frame(rig, eng, daw):
@@ -844,6 +850,40 @@ def test_a_server_from_a_build_without_ingest_serves_on_after_a_reload(rig, eng)
         assert _lanes(r) == {} and not rig.errors and list(rig.api.clients) == []
 
 
+def test_an_osc_device_whose_role_is_client_keeps_its_scheme_and_its_rows(tmp_path):
+    """The lanes clients feed are under the control entry's own role, so a
+    device another entry names (an OSC role ``client``, ``host``) opens as
+    it always did and a row saved on its scheme reads it, not an ingest lane."""
+    from pythonosc.udp_client import SimpleUDPClient
+
+    from hyperspace.routing import Binding
+
+    osc = {"role": "client", "kind": "osc", "enabled": True, "host": "127.0.0.1", "port": 0, "axes": ["/x"]}
+    rig = Rig(tmp_path / "home", more=[osc]).start()
+    try:
+        phone = rig.devices.get("client")
+        assert phone.error == "" and phone.io is not None and phone.feeds == ("client",)
+        assert rig.control.feeds == ("control",)
+        with rig.held() as r:
+            r.table.add(Binding("client:x", "shape.1.bright", "position"))
+        with Engine.connect(rig.dir, name="x", role="plugin") as daw:
+            assert daw.welcome["scheme"] == "control"
+            daw.ingest("x", 0.9)
+            SimpleUDPClient("127.0.0.1", phone.io.port).send_message("/x", 0.25)
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                got = rig.frames(1, lambda r: (_lanes(r), r.router.feeds.get("client"),
+                                               r.reg["shape.1.bright"].eff_norm))
+                if got[0] and got[1] is not None:
+                    break
+        lanes, fed, eff = got
+        assert lanes == {"x.x": pytest.approx(0.9)}
+        assert list(fed) == [pytest.approx(0.25)] and eff == pytest.approx(0.25, abs=1e-6)
+        assert not rig.errors
+    finally:
+        rig.close()
+
+
 def test_a_panel_over_the_wire_is_given_no_ingest(tmp_path):
     rig = Rig(tmp_path / "home", entry={"roles": ["performer", "panel"]}).start()
     try:
@@ -866,7 +906,7 @@ def test_closing_the_device_takes_its_lanes_away(tmp_path):
         e.ctx.destroy(linger=0)
     finally:
         rig.close()
-    assert "client" not in rig.r.router.feeds and "client" not in rig.r.router.names
+    assert "control" not in rig.r.router.feeds and "control" not in rig.r.router.names
 
 
 @pytest.mark.slow

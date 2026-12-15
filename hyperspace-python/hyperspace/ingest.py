@@ -1,8 +1,10 @@
 """The lanes the control API's clients feed: a performer's input as fast as
 its source moves it (a DAW's host lanes, an XY pad held), into the sources
-under ``client:<prefix>.<lane>`` (`SCHEME`), where a routing row makes a
-lane a performer of a param as an OSC or a MIDI lane is. Nothing here
-writes a base.
+under ``<scheme>:<prefix>.<lane>``, where a routing row makes a lane a
+performer of a param as an OSC or a MIDI lane is. The scheme is the
+`control` entry's role (``control`` unless the entry names another): the
+role is the scheme, as for any new device, so no other device's saved
+rows can mean these lanes. Nothing here writes a base.
 
 `Lanes` is the store the wire's ingest (`surface.wire.server`) writes each
 value into (`put`) and the control device publishes in the feed slot
@@ -16,7 +18,7 @@ replaces it; a value with no `at` stands and leaves that `at` as it was.
 A Learn armed while lanes move (`learn`) takes a lane a value moved
 `LEARN_TRAVEL` from where it was when that arm began.
 
-Imports `devices` (the scheme's name, `Port`) and nothing else of the app."""
+Imports `devices` (`Port`) and nothing else of the app."""
 
 from __future__ import annotations
 
@@ -24,28 +26,28 @@ import re
 from collections.abc import Hashable
 from typing import Any
 
-from .devices import CLIENT_SCHEME, Port
+from .devices import Port
 
-SCHEME = CLIENT_SCHEME
 MAX_LANES = 32             # the lanes one owner feeds
 LANE = re.compile(r"[A-Za-z0-9_-]{1,32}")   # a lane's name: no dot
 LEARN_TRAVEL = 0.25        # a lane this far from where it was when a Learn was armed completes it
 
 
-def unpublish(sources: Any) -> None:
-    """Nothing under `SCHEME` in `sources`: no lanes, no names."""
+def unpublish(sources: Any, scheme: str) -> None:
+    """Nothing under `scheme` in `sources`: no lanes, no names."""
     for d in (sources.feeds, sources.labels, sources.rests, sources.names):
-        d.pop(SCHEME, None)
+        d.pop(scheme, None)
 
 
 class Lanes:
-    """The lanes clients feed (see the module): `order` their names in
+    """The lanes clients feed under `scheme` (see the module): `order` their names in
     index order, `names` name → index (a new dict whenever a lane comes or
     goes), `values` on 0–1, `ats` each lane's newest host time (None: none
     said), `moved` the lanes a value reached since `begin`, `late` the
     values refused for an older host time."""
 
-    def __init__(self) -> None:
+    def __init__(self, scheme: str) -> None:
+        self.scheme = scheme
         self.order: list[str] = []
         self.names: dict[str, int] = {}
         self.values: list[float] = []
@@ -100,21 +102,22 @@ class Lanes:
         self.moved = {now[i] for i in self.moved if i in now}
 
     def publish(self, sources: Any) -> None:
-        """The lanes under `SCHEME` in `sources` (the feed slot): their
+        """The lanes under `scheme` in `sources` (the feed slot): their
         names, labels and rests when they changed, then the vector; nothing
         under the scheme while there is no lane."""
+        scheme = self.scheme
         if not self.order:
-            unpublish(sources)
+            unpublish(sources, scheme)
             return
-        if sources.names.get(SCHEME) is not self.names:
-            sources.labels[SCHEME] = list(self.order)
-            sources.rests[SCHEME] = [0.0] * len(self.order)
-            sources.names[SCHEME] = self.names
-        sources.feed(SCHEME, self.values)
+        if sources.names.get(scheme) is not self.names:
+            sources.labels[scheme] = list(self.order)
+            sources.rests[scheme] = [0.0] * len(self.order)
+            sources.names[scheme] = self.names
+        sources.feed(scheme, self.values)
 
     @property
     def ports(self) -> tuple[Port, ...]:
-        return tuple(Port(full, full, group="clients", scheme=SCHEME) for full in self.order)
+        return tuple(Port(full, full, group="clients", scheme=self.scheme) for full in self.order)
 
     def learn(self, learn: Any) -> None:
         """An armed Learn a lane may complete: one a value moved
@@ -132,7 +135,7 @@ class Lanes:
         was = self.armed[1]
         for i in sorted(self.moved):
             full, v = self.order[i], self.values[i]
-            source = f"{SCHEME}:{full}"
+            source = f"{self.scheme}:{full}"
             if abs(v - was.setdefault(full, v)) >= LEARN_TRAVEL and learn.accepts(source):
                 learn.learn_source(source)
                 return
