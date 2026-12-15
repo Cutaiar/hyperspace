@@ -55,9 +55,17 @@ def syphon(monkeypatch):
     return _Client
 
 
-def _source(every: bool) -> SyphonSource:
-    src = SyphonSource("syphon:app/onair", lambda: SimpleNamespace(uuid="u1"), clock=lambda: 1.0,
-                       every_frame=every)
+class _Clock:
+    def __init__(self):
+        self.t = 1.0
+
+    def __call__(self):
+        return self.t
+
+
+def _source(every: bool, clock=None) -> SyphonSource:
+    src = SyphonSource("syphon:app/onair", lambda: SimpleNamespace(uuid="u1"),
+                       clock=clock or (lambda: 1.0), every_frame=every)
     src._opened()
     return src
 
@@ -84,3 +92,19 @@ def test_read_at_every_poll_takes_what_the_surface_holds_then(syphon):
     n = f.frame
     assert src.gl_poll().frame == n + 1          # a new frame every poll: copied again
     assert src.signalled == 0 and cl.reads == 3
+
+
+def test_read_at_every_poll_a_server_that_stopped_sending_is_held_only_hold_s(syphon):
+    from hyperspace.media.live import HOLD_S
+
+    clock = _Clock()
+    src = _source(every=True, clock=clock)
+    assert src.gl_poll() is not None
+    cl = syphon.made[0]
+    clock.t += HOLD_S / 2
+    cl.frame()
+    assert src.gl_poll().t == clock.t            # as old as the last signal
+    clock.t += HOLD_S * 0.9
+    assert src.gl_poll() is not None
+    clock.t += HOLD_S * 0.2                      # no signal for longer than the hold: lost
+    assert src.gl_poll() is None

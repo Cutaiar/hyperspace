@@ -455,14 +455,37 @@ def test_a_client_is_told_which_server_to_read_output_1_from_and_a_second_adds_n
         other.close()
 
 
+class _Thumbs:
+    """The deck's thumbnails: shape.1's and kaleido.1's (kept under its slot 1) copied."""
+
+    def __init__(self):
+        self.wants: list[dict] = []
+
+    def want(self, how):
+        self.wants.append(dict(how))
+
+    def get(self, name):
+        return SimpleNamespace(size=(192, 108), glo=1) if name in ("shape.1", "kaleido.1.slot.1") else None
+
+    def shade(self, name):
+        return 1.0
+
+
 def test_the_node_atlas_holds_the_nodes_that_have_pictures_and_says_their_cells(rig, eng):
     _sharing(rig)
-    got = eng.picture("node", ids=["shape.1", "kaleido.1", "lfo.1", "nope"])
+    th = _Thumbs()
+    with rig.held():
+        rig.r.deck.renderer = SimpleNamespace(thumbs=th)
+    ids = ["shape.1", "kaleido.1", "lfo.1", "effect.42"]
+    got = eng.picture("node", ids=ids)
     assert got["server"] == "hyperspace nodes 1" and got["rate"] == shared.NODES_HZ
     with rig.held():
-        assert rig.api.shared.named["nodes 1"]["telephone"] == {"shape.1": "scene", "kaleido.1": "picture"}
+        assert rig.api.shared.named["nodes 1"]["telephone"] == {
+            "shape.1": ("shape.1", "scene"), "kaleido.1": ("kaleido.1.slot.1", "picture"),
+            "effect.42": ("effect.42.slot.1", "picture")}
     _render_frame(rig)
-    got = eng.picture("node", ids=["shape.1", "kaleido.1", "lfo.1", "nope"])
+    assert th.wants[-1] == {"shape.1": "scene", "kaleido.1.slot.1": "picture", "effect.42.slot.1": "picture"}
+    got = eng.picture("node", ids=ids)
     assert set(got["cells"]) == {"shape.1", "kaleido.1"}
     assert got["cells"]["shape.1"]["rect"] == [0, 0, 192, 108]
     assert got["cells"]["kaleido.1"]["rect"] == [192, 0, 192, 108]
@@ -492,6 +515,9 @@ def test_a_picture_that_cannot_be_shared_is_refused_in_words(rig, eng):
     with pytest.raises(EngineError) as e:
         eng.ask({"op": "picture", "kind": "node", "ids": "shape.1"})
     assert e.value.words == "a node picture's ids are a list of node names"
+    with pytest.raises(EngineError) as e:
+        eng.picture("node", ids=[f"effect.{k}" for k in range(shared.CELLS + 1)])
+    assert e.value.words == "a node picture names at most 40 nodes, the atlas's cells"
 
 
 def test_closing_the_device_ends_every_session_and_removes_its_files(tmp_path):

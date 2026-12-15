@@ -54,6 +54,7 @@ class SyphonSource(live.LiveSource):
         self.lookup = lookup
         self.every_frame = every_frame
         self.signalled = 0          # new frames the server signalled, counted on Syphon's thread
+        self._signal_at = 0.0       # when this thread last saw a signal
         self._client = None
         self._uuid = ""
         self._img = None
@@ -98,13 +99,18 @@ class SyphonSource(live.LiveSource):
                     self._retry_at = now + live.RETRY_S
         cl = self._client
         if cl is not None and (self._new or self.every_frame):
+            if self._new:
+                self._signal_at = self.clock()
             self._new = False
             img = cl.new_frame_image
             if img is not None:
                 sz = img.textureSize()
                 self._img = img
                 self._n += 1
-                self._latest.put(MediaFrame(None, self.clock(), self._n,
+                # read every poll, a frame is as old as the server's last signal,
+                # so a server that stopped sending is still held only `HOLD_S`
+                t = self._signal_at if self.every_frame else self.clock()
+                self._latest.put(MediaFrame(None, t, self._n,
                                             texture=int(img.textureName()),
                                             tex_size=(int(sz.width), int(sz.height)),
                                             tex_target=TEX_RECT))   # an IOSurface's

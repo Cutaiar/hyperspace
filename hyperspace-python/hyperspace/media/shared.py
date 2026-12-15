@@ -10,10 +10,12 @@ the client with no copy through the CPU.
 - **``nodes <deck>``**: the thumbnails of the nodes clients named on that
   deck (`outputs.PreviewTextures`, which copies each at its own rate), drawn
   into one atlas of `GRID` cells of `CELL` texels and published at most
-  `NODES_HZ` times a second. A node keeps its cell while any client names
-  it; a new name takes the first free cell; past `CELLS` names the rest get
-  none. Only the cells whose thumbnail was copied since the atlas's last
-  publish are drawn again, a draw each.
+  `NODES_HZ` times a second. At most `CELLS` names are asked of the
+  thumbnails, those holding a cell first. A name takes the first free cell
+  once its thumbnail has been copied, so a name the deck makes no picture
+  for never holds one, and keeps it while any client names it. Only the
+  cells whose thumbnail was copied since the atlas's last publish are drawn
+  again, a draw each.
 
 One publisher per picture serves every client: a second client asking for
 the same picture adds no second server. A picture is published only while a
@@ -163,7 +165,8 @@ class Shared:
                  clock: Any = time.monotonic):
         self.make, self.kind, self.prefix, self.clock = make, kind, prefix, clock
         self.asked: dict[str, dict[str, float]] = {}            # picture → client → when it last asked
-        self.named: dict[str, dict[str, dict[str, str]]] = {}  # node atlas → client → {node: how}
+        # node atlas → client → {node as the client names it: (its thumbnail's name, how)}
+        self.named: dict[str, dict[str, dict[str, tuple[str, str]]]] = {}
         self.atlas_decks: dict[str, Any] = {}                   # node atlas → its deck
         self.pics: dict[str, Picture] = {}                      # the pictures published
         self.cost_ms = 0.0                                      # `frame`'s last, ms
@@ -193,25 +196,27 @@ class Shared:
         self._hold(ONAIR, client)
         return self._answer(ONAIR)
 
-    def ask_nodes(self, client: str, key: str, deck: Any, how: dict[str, str]) -> dict[str, Any]:
-        """`client` reads the thumbnails of the nodes `how` names (each with
-        how its picture is found, `graphview.THUMBS`) on `deck`, atlas `key`
-        (`nodes_key`): where to read the atlas, and ``cells``, each node's
-        cell that has one (`cell_answer`)."""
+    def ask_nodes(self, client: str, key: str, deck: Any,
+                  wants: dict[str, tuple[str, str]]) -> dict[str, Any]:
+        """`client` reads the thumbnails of the nodes `wants` names on `deck`,
+        atlas `key` (`nodes_key`): each node as the client names it, mapped to
+        the name its thumbnail is kept under and how its picture is found
+        (`graphview.THUMBS`). Where to read the atlas, and ``cells``, by the
+        client's names, each node's cell that has one (`cell_answer`)."""
         self._hold(key, client)
-        self.named.setdefault(key, {})[client] = dict(how)
+        self.named.setdefault(key, {})[client] = dict(wants)
         self.atlas_decks[key] = deck
         out = self._answer(key)
         out["rate"] = NODES_HZ
         pic = self.pics.get(key)
         th = thumbs_of(deck)
         cells = {}
-        for name in how:
-            i = pic.cells.get(name) if pic is not None else None
+        for name, (thumb, _) in wants.items():
+            i = pic.cells.get(thumb) if pic is not None else None
             if i is None:
                 continue
-            shade = th.shade(name) if th is not None and hasattr(th, "shade") else 0.0
-            cells[name] = cell_answer(i, pic.sizes.get(name), shade)
+            shade = th.shade(thumb) if th is not None and hasattr(th, "shade") else 0.0
+            cells[name] = cell_answer(i, pic.sizes.get(thumb), shade)
         out["cells"] = cells
         return out
 
@@ -274,20 +279,22 @@ class Shared:
         self.cost_ms = (time.perf_counter() - t0) * 1000.0
 
     def _nodes(self, ctx: Any, key: str, now: float) -> None:
-        how: dict[str, str] = {}
-        for names in self.named.get(key, {}).values():
-            for name, h in names.items():
-                how.setdefault(name, h)
+        asked: dict[str, str] = {}
+        for wants in self.named.get(key, {}).values():
+            for thumb, h in wants.values():
+                asked.setdefault(thumb, h)
+        pic = self._pic(key, ctx)
+        for name in [n for n in pic.cells if n not in asked]:
+            del pic.cells[name]                 # its cell is cleared at the next draw
+            pic.sizes.pop(name, None)
+        order = [n for n in asked if n in pic.cells] + [n for n in asked if n not in pic.cells]
+        how = {n: asked[n] for n in order[:CELLS]}
         th = thumbs_of(self.atlas_decks.get(key))
         if th is not None and how:
             th.want(how)
-        pic = self._pic(key, ctx)
-        for name in [n for n in pic.cells if n not in how]:
-            del pic.cells[name]                 # its cell is cleared at the next draw
-            pic.sizes.pop(name, None)
         free = sorted(set(range(CELLS)) - set(pic.cells.values()))
         for name in how:
-            if name not in pic.cells and free:
+            if name not in pic.cells and free and th is not None and th.get(name) is not None:
                 pic.cells[name] = free.pop(0)
         if pic.at is not None and math.floor(now * NODES_HZ) <= math.floor(pic.at * NODES_HZ):
             return

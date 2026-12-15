@@ -79,10 +79,12 @@ pictures published so far. The answer also gives ``transport``, ``hold``
 before that) and ``error`` while the server failed. Any role may ask:
 
 - ``output`` ``1``: output 1's picture, what the room sees.
-- ``node``, with ``ids`` the client's deck's render nodes: their thumbnails
-  as one atlas, each node's place in it under ``cells`` (``rect``, ``uv0``,
-  ``uv1``, ``shade``), at most `media.shared.NODES_HZ` a second. A name that
-  has no picture (a text node, an id the graph lacks) gets no cell.
+- ``node``, with ``ids`` the client's deck's render nodes (at most
+  `media.shared.CELLS`): their thumbnails as one atlas, each node's place in
+  it under ``cells`` (``rect``, ``uv0``, ``uv1``, ``shade``), at most
+  `media.shared.NODES_HZ` a second. A node gets its cell once its thumbnail
+  is first copied; a name with no picture (a text node, an id the graph
+  lacks) gets none.
 
 An engine with no publisher for these (the app makes one on macOS) refuses.
 
@@ -91,7 +93,7 @@ file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews`, `graphview`, `media.shared` and the package's `media`, `onair` and `patchpics`; the surface is duck-typed
+Imports `previews`, `graph`, `graphview`, `media.shared` and the package's `media`, `onair` and `patchpics`; the surface is duck-typed
 (the glyph cache too: `glyphs` is the renderer's to import)."""
 
 from __future__ import annotations
@@ -100,6 +102,7 @@ from collections.abc import Iterable, Mapping
 from types import SimpleNamespace
 from typing import Any
 
+from .. import graph as rgraph
 from .. import graphview, previews
 from ..media import shared as shared_pictures
 from ..render import SWATCH
@@ -210,13 +213,16 @@ def share(surface: Any, by: Any, kind: Any, pid: Any = "",
         return pics.ask_onair(by.id)
     if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
         return Refusal(BAD_COMMAND, "a node picture's ids are a list of node names")
-    how = {}
+    if len(ids) > shared_pictures.CELLS:
+        return Refusal(BAD_COMMAND, f"a node picture names at most {shared_pictures.CELLS} nodes, "
+                                    f"the atlas's cells")
+    wants = {}
     for name in ids:
-        got = graphview.thumb_of(name)
-        if got is not None:
-            how[name] = got
+        how = graphview.thumb_of(name)
+        if how is not None:
+            wants[name] = (rgraph.picture_of(name), how)
     return pics.ask_nodes(by.id, shared_pictures.nodes_key(surface.deck_number(by)),
-                          surface.deck_of(by), how)
+                          surface.deck_of(by), wants)
 
 
 def ask(surface: Any, by: Any, kind: str, ids: Iterable[str] | Mapping[str, str],

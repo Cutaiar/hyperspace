@@ -108,6 +108,11 @@ class Thumbs:
         self.wants.append(dict(how))
 
 
+def _w(how):
+    """Node names as a client names them, each kept under its own name."""
+    return {name: (name, h) for name, h in how.items()}
+
+
 def _deck(thumbs):
     return SimpleNamespace(renderer=SimpleNamespace(thumbs=thumbs))
 
@@ -239,24 +244,49 @@ def test_close_lets_every_picture_go(sh, made):
 # ---- the node atlas ----
 
 
-def test_node_names_are_asked_of_the_decks_thumbnails_and_hold_their_cells(sh, made, clock, ctx):
+def test_node_names_are_asked_of_the_decks_thumbnails_and_hold_their_cells_once_made(sh, made, ctx):
     th = Thumbs(ctx)
     deck = _deck(th)
     key = nodes_key(1)
-    got = sh.ask_nodes("telephone", key, deck, {"shape.1": "scene", "kaleido.1": "picture"})
+    got = sh.ask_nodes("telephone", key, deck, _w({"shape.1": "scene", "kaleido.1": "picture"}))
     assert got["server"] == "hyperspace nodes 1" and got["rate"] == NODES_HZ and got["cells"] == {}
     sh.frame(ctx)
     assert th.wants[-1] == {"shape.1": "scene", "kaleido.1": "picture"}
-    got = sh.ask_nodes("telephone", key, deck, {"shape.1": "scene", "kaleido.1": "picture"})
+    assert sh.pics[key].cells == {}             # no thumbnail copied yet: no cell
+    th.paint("kaleido.1", (0, 255, 0))
+    th.paint("shape.1", (255, 0, 0))
+    sh.frame(ctx)
+    got = sh.ask_nodes("telephone", key, deck, _w({"shape.1": "scene", "kaleido.1": "picture"}))
     assert got["cells"]["shape.1"]["rect"] == (0, 0, 192, 108)
     assert got["cells"]["kaleido.1"]["rect"] == (192, 0, 192, 108)
-    assert got["cells"]["shape.1"]["shade"] == 0.0        # no thumbnail copied yet
+    assert got["cells"]["shape.1"]["shade"] == 1.0
     # another client's names join the atlas; the first keep their cells
-    sh.ask_nodes("plugin", key, deck, {"pattern.1": "picture", "shape.1": "scene"})
+    th.paint("pattern.1", (0, 0, 255))
+    sh.ask_nodes("plugin", key, deck, _w({"pattern.1": "picture", "shape.1": "scene"}))
     sh.frame(ctx)
     assert sh.pics[key].cells == {"shape.1": 0, "kaleido.1": 1, "pattern.1": 2}
     assert th.wants[-1] == {"shape.1": "scene", "kaleido.1": "picture", "pattern.1": "picture"}
     assert len(made.made) == 1
+
+
+def test_a_name_the_deck_makes_no_picture_for_never_holds_a_cell(sh, made, ctx):
+    th = Thumbs(ctx)
+    th.paint("shape.1", (255, 0, 0))
+    for _ in range(3):
+        got = sh.ask_nodes("t", nodes_key(1), _deck(th), _w({"effect.42": "picture", "shape.1": "scene"}))
+        sh.frame(ctx)
+    assert sh.pics[nodes_key(1)].cells == {"shape.1": 0} and set(got["cells"]) == {"shape.1"}
+
+
+def test_a_node_is_answered_by_the_clients_name_for_it(sh, made, ctx):
+    th = Thumbs(ctx)
+    th.paint("kaleido.1.slot.1", (0, 255, 0))
+    wants = {"kaleido.1": ("kaleido.1.slot.1", "picture")}
+    sh.ask_nodes("t", nodes_key(1), _deck(th), wants)
+    sh.frame(ctx)
+    assert th.wants[-1] == {"kaleido.1.slot.1": "picture"}
+    got = sh.ask_nodes("t", nodes_key(1), _deck(th), wants)
+    assert got["cells"]["kaleido.1"]["rect"] == (0, 0, 192, 108)
 
 
 def test_the_atlas_holds_each_thumbnail_in_its_cell_and_leaves_the_frame_as_it_was(sh, made, ctx):
@@ -270,7 +300,7 @@ def test_the_atlas_holds_each_thumbnail_in_its_cell_and_leaves_the_frame_as_it_w
     fbo.use()
     ctx.viewport = (0, 0, 8, 8)
     ctx.enable(moderngl.BLEND)
-    sh.ask_nodes("telephone", nodes_key(1), _deck(th), {"shape.1": "scene", "kaleido.1": "picture"})
+    sh.ask_nodes("telephone", nodes_key(1), _deck(th), _w({"shape.1": "scene", "kaleido.1": "picture"}))
     sh.frame(ctx)
     assert ctx.fbo == fbo and ctx.viewport == (0, 0, 8, 8)
     pub = made.made[0]
@@ -281,7 +311,7 @@ def test_the_atlas_holds_each_thumbnail_in_its_cell_and_leaves_the_frame_as_it_w
     assert tuple(px[y + h // 2, x + w // 2]) == (0, 255, 0, 255)
     assert tuple(px[54, 192 + 5]) == (0, 0, 0, 255)       # beside a portrait thumbnail: black
     assert tuple(px[300, 700]) == (0, 0, 0, 255)          # a cell nobody holds
-    got = sh.ask_nodes("telephone", nodes_key(1), _deck(th), {"shape.1": "scene", "kaleido.1": "picture"})
+    got = sh.ask_nodes("telephone", nodes_key(1), _deck(th), _w({"shape.1": "scene", "kaleido.1": "picture"}))
     assert got["cells"]["kaleido.1"]["rect"] == (x, y, w, h)
     assert got["cells"]["kaleido.1"]["shade"] == 1.0
     assert got["size"] == ATLAS and got["frame"] == 1
@@ -290,10 +320,10 @@ def test_the_atlas_holds_each_thumbnail_in_its_cell_and_leaves_the_frame_as_it_w
 def test_the_atlas_is_published_at_most_fifteen_times_a_second(sh, made, clock, ctx):
     th = Thumbs(ctx)
     th.paint("shape.1", (255, 0, 0))
-    sh.ask_nodes("telephone", nodes_key(1), _deck(th), {"shape.1": "scene"})
+    sh.ask_nodes("telephone", nodes_key(1), _deck(th), _w({"shape.1": "scene"}))
     for _ in range(120):                        # two seconds at 60 Hz
         clock.t += 1 / 60
-        sh.ask_nodes("telephone", nodes_key(1), _deck(th), {"shape.1": "scene"})
+        sh.ask_nodes("telephone", nodes_key(1), _deck(th), _w({"shape.1": "scene"}))
         sh.frame(ctx)
     assert len(made.made[0].got) == pytest.approx(2 * NODES_HZ, abs=1)
 
@@ -306,7 +336,7 @@ def test_only_the_cells_copied_since_the_last_publish_are_drawn_again(sh, made, 
     real = Shared._copy
     monkeypatch.setattr(Shared, "_copy", lambda self, *a: (drawn.append(a[3]), real(self, *a)))
     how = {"a.1": "picture", "b.1": "picture", "c.1": "picture"}
-    sh.ask_nodes("t", nodes_key(1), _deck(th), how)
+    sh.ask_nodes("t", nodes_key(1), _deck(th), _w(how))
     sh.frame(ctx)
     assert len(drawn) == 3
     drawn.clear()
@@ -325,36 +355,44 @@ def test_a_name_no_client_holds_gives_up_its_cell_and_the_cell_is_cleared(sh, ma
     th = Thumbs(ctx)
     th.paint("a.1", (255, 0, 0))
     th.paint("b.1", (0, 255, 0))
-    sh.ask_nodes("t", nodes_key(1), _deck(th), {"a.1": "picture", "b.1": "picture"})
+    sh.ask_nodes("t", nodes_key(1), _deck(th), _w({"a.1": "picture", "b.1": "picture"}))
     sh.frame(ctx)
-    sh.ask_nodes("t", nodes_key(1), _deck(th), {"b.1": "picture"})
+    sh.ask_nodes("t", nodes_key(1), _deck(th), _w({"b.1": "picture"}))
     clock.t += 1 / NODES_HZ
     sh.frame(ctx)
     assert sh.pics[nodes_key(1)].cells == {"b.1": 1}
     px = made.made[0].pixels[::-1]
     assert tuple(px[54, 96]) == (0, 0, 0, 255) and tuple(px[54, 192 + 96]) == (0, 255, 0, 255)
-    sh.ask_nodes("t", nodes_key(1), _deck(th), {"b.1": "picture", "c.1": "picture"})
+    th.paint("c.1", (0, 0, 255))
+    sh.ask_nodes("t", nodes_key(1), _deck(th), _w({"b.1": "picture", "c.1": "picture"}))
     sh.frame(ctx)
     assert sh.pics[nodes_key(1)].cells == {"b.1": 1, "c.1": 0}      # the first free cell
 
 
-def test_past_forty_names_the_rest_get_no_cell(sh, made, ctx):
+def test_past_forty_names_the_rest_get_no_cell_and_are_not_asked_of_the_thumbnails(sh, made, ctx):
     th = Thumbs(ctx)
     how = {f"n.{k}": "picture" for k in range(CELLS + 3)}
-    sh.ask_nodes("t", nodes_key(1), _deck(th), how)
+    for name in how:
+        th.paint(name, (9, 9, 9))
+    sh.ask_nodes("t", nodes_key(1), _deck(th), _w(how))
     sh.frame(ctx)
-    got = sh.ask_nodes("t", nodes_key(1), _deck(th), how)
+    got = sh.ask_nodes("t", nodes_key(1), _deck(th), _w(how))
     assert len(got["cells"]) == CELLS and "n.40" not in got["cells"]
+    assert len(th.wants[-1]) == CELLS
+    # a name that held a cell is asked first, whatever order the names come in
+    sh.ask_nodes("t", nodes_key(1), _deck(th), _w(dict(reversed(how.items()))))
+    sh.frame(ctx)
+    assert set(th.wants[-1]) == {f"n.{k}" for k in range(CELLS)}
 
 
 def test_each_deck_has_its_own_atlas(sh, made, ctx):
-    sh.ask_nodes("t", nodes_key(1), _deck(Thumbs(ctx)), {"a.1": "picture"})
-    sh.ask_nodes("u", nodes_key(2), _deck(Thumbs(ctx)), {"a.1": "picture"})
+    sh.ask_nodes("t", nodes_key(1), _deck(Thumbs(ctx)), _w({"a.1": "picture"}))
+    sh.ask_nodes("u", nodes_key(2), _deck(Thumbs(ctx)), _w({"a.1": "picture"}))
     sh.frame(ctx)
     assert sorted(p.name for p in made.made) == ["hyperspace nodes 1", "hyperspace nodes 2"]
 
 
 def test_a_failing_atlas_is_said_on_its_publisher_and_costs_the_frame_nothing(sh, made):
-    sh.ask_nodes("t", nodes_key(1), _deck(None), {"a.1": "picture"})
+    sh.ask_nodes("t", nodes_key(1), _deck(None), _w({"a.1": "picture"}))
     sh.frame(None)                              # no context: the atlas cannot be made
     assert made.made[0].failed and made.made[0].failed[0].startswith("AttributeError")

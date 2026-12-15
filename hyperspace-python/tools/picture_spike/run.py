@@ -102,7 +102,7 @@ def launch(cell: dict, a, work: Path) -> dict:
             for k in range(cell["readers"]):
                 readers.append(subprocess.Popen([*py, "tools.picture_spike.reader", *common,
                                                  "--index", str(k), "--canvas", a.canvas,
-                                                 "--read", a.read],
+                                                 "--read", getattr(a, "read", "every")],
                                                 cwd=C.ROOT))
         budget = (a.warm + a.frames) / C.RATE + 120.0
         try:
@@ -351,7 +351,7 @@ def run(a, launch=launch) -> dict:
     args = {k: getattr(a, k) for k in ("options", "readers", "repeat", "frames", "warm", "out",
                                        "canvas", "scene")}
     args["timing"] = a.timing
-    args["read"] = a.read
+    args["read"] = getattr(a, "read", "every")
     return {"tool": "tools/picture_spike", "machine": C.machine(), "gl": gl, "args": args,
             "cells": cells}
 
