@@ -12,7 +12,9 @@ imports no `zmq`. The entry opens three sockets (DECISIONS, "The transport
 is ZeroMQ"):
 
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
-  `describe`, `subscribe`, `batch`, `ping`, `bye`. A client's DEALER sends
+  `describe` (with ``ids``, a list of param ids: only those, with what a
+  control drawing each needs, `Surface.describe`), `subscribe`, `batch`,
+  `ping`, `bye`. A client's DEALER sends
   one JSON object a message, with an ``op`` and an ``ask`` it picks; the
   answer carries the same ``ask``. ROUTER_MANDATORY with NOBLOCK makes an
   answer to a peer whose queue is full, or that has gone, fail at once: it
@@ -318,7 +320,7 @@ class Server:
         if op == "snapshot":
             self._answer(ident, ask, "snapshot", surface.snapshot(c))
         elif op == "describe":
-            self._answer(ident, ask, "describe", surface.describe(c))
+            self._answer(ident, ask, "describe", surface.describe(c, msg.get("ids")))
         elif op == "subscribe":
             got = surface.subscribe(c, msg.get("ids"))
             if not isinstance(got, Refusal):

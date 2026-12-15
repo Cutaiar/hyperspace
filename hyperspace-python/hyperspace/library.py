@@ -2871,6 +2871,12 @@ class Library:
             hook(self.current(group))
         return missing
 
+    def land_doc(self, group: str, name: str, doc: dict) -> list[str]:
+        """Apply `doc`, a document no file holds (a client's blob), as the
+        group's current loadable patch `name`: the one road in (`_apply_doc`,
+        no path), clean against what it landed. Returns the unknown ids."""
+        return self._apply_doc(group, name, doc)
+
     def land_unsaved(self, group: str, name: str, doc: dict) -> list[str]:
         """Apply `doc` as the group's current loadable patch `name` that no file
         holds (`LoadedPatch.new`): the one road in (`_apply_doc`,

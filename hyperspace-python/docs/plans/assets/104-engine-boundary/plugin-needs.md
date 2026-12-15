@@ -1,0 +1,260 @@
+# What the DAW plugin needs from the engine
+
+For the plugin's own repository (JUCE, C++, `cppzmq`). This is the engine's
+side as built; where it and the code disagree, the code wins
+(`hyperspace/surface/`, `hyperspace/surface/wire/`). The protocol facts are
+also in ARCHITECTURE's "Control API" row and its `surface/blob.py` and
+`surface/wire/` rows.
+
+The protocol is `hyperspace.control/1`. Every message is one JSON object in
+one ZeroMQ message part (UTF-8). Everything below is additive to
+`hyperspace.control/1`: a client that ignores fields it does not know keeps
+working as fields are added.
+
+## 1. Finding the engine
+
+The engine writes a discovery file, `~/.hyperspace/control/control.json`
+(the `control` device's `dir`; the folder is mode 0700, the file 0600):
+
+```json
+{
+ "proto": "hyperspace.control/1",
+ "pid": 4989,
+ "token": "5f5d2a1b7ff68cd7bfa64d21bbc92475",
+ "roles": ["performer", "plugin"],
+ "cmd": "ipc:///Users/me/.hyperspace/control/cmd.sock",
+ "events": "ipc:///Users/me/.hyperspace/control/events.sock",
+ "feed": "ipc:///Users/me/.hyperspace/control/feed.sock"
+}
+```
+
+- No file, or a `pid` that is not running: no engine. Show "engine not
+  running", retry every few seconds, never block.
+- The token changes at every engine start. Read the file again after a
+  `token` refusal or a lost connection.
+- With `transport = "tcp"` the three endpoints are `tcp://127.0.0.1:<port>`.
+  Use them as given.
+
+## 2. Sockets and threading
+
+| Socket | Kind | Connect to | What |
+|---|---|---|---|
+| requests | `DEALER` | `cmd` | `hello`, `snapshot`, `describe`, `subscribe`, `batch`, `ping`, `bye`; each answered once, carrying the `ask` you sent |
+| events | `SUB`, subscribe `"E"` | `events` | the event feed: `E` then one JSON object |
+| feed | `SUB`, `ZMQ_CONFLATE` 1, subscribe your `topic` | `feed` | your fast feed: your topic then `{"ids": {...}}`, the newest only |
+
+- **Never touch ZeroMQ, JSON or the engine from the audio thread.** Run all
+  three sockets on one non-audio thread (the message thread with a
+  `juce::Timer` at 20–50 Hz polling with `ZMQ_DONTWAIT`, or a worker thread
+  with `zmq::poll`). Hand values to the audio thread through atomics or a
+  lock-free FIFO.
+- **Never block the host's main thread on the engine.** `getStateInformation`
+  is synchronous: answer it from a blob you already hold (§5).
+- A request is answered in the engine's next frame or two (a `batch` lands in
+  the scene-setter slot). Time out at about 5 s and treat the engine as gone.
+- `LINGER` 0 on every socket, so closing never waits.
+- A request over 1 MiB drops your connection (`MAX_BYTES`). A patch blob is
+  usually 10–100 KB.
+
+## 3. Saying hello
+
+```json
+{"op": "hello", "ask": 1, "proto": "hyperspace.control/1", "token": "5f5d…",
+ "name": "daw", "role": "plugin", "refuse_questions": true}
+```
+
+```json
+{"op": "welcome", "ask": 1, "proto": "hyperspace.control/1", "build": "…",
+ "client": "daw", "role": "plugin", "topic": "9a3f0c1b2d4e",
+ "events": "ipc://…/events.sock", "feed": "ipc://…/feed.sock"}
+```
+
+- `client` is your id for this session (`daw`, or `daw.2` when another
+  instance holds `daw`). Every batch names it, and every undo step you make is
+  labelled `daw: …`.
+- `refuse_questions: true`: where a command would ask the person a question
+  (a Replace/Keep), it is refused instead. The plugin has no sheet to ask
+  with.
+- A refusal is `{"op": "refusal", "ask": 1, "refusal": {"code": …, "words": …}}`.
+  Codes here: `protocol` (update the plugin), `token` (read the file again),
+  `role`.
+- The engine sends `{"op": "here"}` about once a second. Ignore it; it is how
+  the engine notices you have gone.
+- Send `{"op": "bye", "ask": n}` when the plugin is destroyed.
+
+The role `plugin` may `set`, `nudge`, `press`, `ramp`, `cancel`, `undo`,
+`redo`, `select`, `patch_out` and `patch_in`, and writes only a loadable
+patch's params, less the knobs that can cost a frame. Anything else is refused
+in words (`role`, `meta`, `cost`, `outside`, `alias`). R7, never driven
+without a token, is the token above.
+
+## 4. What the plugin shows (R1), from events
+
+Read a **snapshot** once after hello, and again when an event says the
+patch changed (`patch`, `edited`, `table`, `graph`, `params`) or a `gap`.
+Never poll it: the engine refuses a second snapshot within 0.25 s (`busy`).
+
+```json
+{"op": "snapshot", "ask": 2}
+```
+
+The answer's `snapshot` holds (among the values, routes and graph a
+language client uses) what the plugin's window draws:
+
+```json
+{
+ "seq": 41, "run": "c692c905cf99", "epoch": 7, "deck": "the deck",
+ "loaded": {"name": "kinetic/kinetic-tunnel", "dirty": false, "unsaved": false,
+            "on_air": true, "status": "patch: kinetic/kinetic-tunnel",
+            "warning": "", "said": {"status": 3}},
+ "lanes": {
+   "lfo": [{"label": "LFO 1", "to": []}, {"label": "LFO 2", "to": []}],
+   "host": [{"label": "Hyperspace 1", "to": []},
+            {"label": "Hyperspace 2",
+             "to": [{"id": "shape.1.bright", "op": "push", "enabled": true}]}]
+ },
+ "values": {"columns": ["id", "base", "norm", "text", "value", "owner",
+                        "owner_words", "writable", "learning"], "rows": [...]}
+}
+```
+
+- **Patch name, dirty, status line:** `loaded`. `status` is the library's
+  last line, `warning` its warning; `said` counts how many times each was
+  said, so the same words said again are news again.
+- **Lane labels:** `lanes` has every lane scheme the engine's router names,
+  each lane's label and the params it is routed to. The host's own scheme is
+  made by the fast ingest channel (R3, below). Until it lands there is no
+  `host` scheme; show the slots unlabelled.
+- **`seq` and `run`:** the event feed's place when the snapshot was built.
+  Drop events with `seq` ≤ it.
+
+**The events.** Each is `E` then
+`{"run": …, "seq": n, "kind": …, …}`. If `seq` is not your last plus one, or
+`run` changed (the engine restarted), you missed some: read a snapshot.
+The ones the plugin cares about:
+
+| `kind` | Fields | What to do |
+|---|---|---|
+| `edited` | `deck`, `name`, `dirty` | the patch was edited (R8): mark the host project dirty if `dirty`, and refresh the held blob (§5) |
+| `patch` | `deck`, `name` | a patch loaded or was saved: read a snapshot, refresh the blob |
+| `table` | `deck` | routes changed: lane labels may have changed; read a snapshot |
+| `graph`, `params` | `deck` | params came or went: read a snapshot and describe again |
+| `written` | `by`, `deck`, `ids` | someone wrote these params |
+| `client` | `id`, `role`, `here` | a client came or went |
+| `gap` | | read a snapshot |
+
+`edited` is said at most once a second while the patch is being edited,
+again when a save or an undo makes it clean, and only while a client other
+than the panel is connected (so it costs nothing without the plugin). A node
+dragged on GRAPH is noticed within about five seconds. The event names the
+deck in words; with two decks, compare it to the snapshot's `deck`.
+
+## 5. The patch blob (R6)
+
+The host saves the plugin's state inside the DAW project. The plugin keeps
+**the current patch as one opaque blob** and hands it back when the project
+reopens.
+
+**Out.** A batch of one command (refresh it on `edited` and `patch`, at
+most once a second; keep the last one in memory for `getStateInformation`):
+
+```json
+{"op": "batch", "ask": 3,
+ "batch": {"client": "daw", "label": "", "commands": [{"verb": "patch_out", "id": ""}]}}
+```
+
+```json
+{"op": "reply", "ask": 3, "reply": {"ok": true, "deck": "the deck", "epoch": 7, "serial": 567,
+ "results": [{"verb": "patch_out", "id": "", "schema": "hyperspace.loadable/28",
+              "name": "kinetic/kinetic-tunnel",
+              "patch": "{\n \"schema\": \"hyperspace.loadable/28\",\n \"name\": …}",
+              "dirty": false, "unsaved": false, "deck": "the deck"}]}}
+```
+
+- `patch` is text: exactly what a save of the patch writes to its file.
+  Store it as it is (it is valid JSON, but the plugin never needs to parse
+  it). Store `schema` beside it if the host's state has room.
+- It writes nothing and is no undo step.
+
+**In.** When the project reopens (`setStateInformation`), after hello:
+
+```json
+{"op": "batch", "ask": 4,
+ "batch": {"client": "daw", "label": "", "commands":
+   [{"verb": "patch_in", "id": "", "patch": "<the stored text>", "air": true}]}}
+```
+
+- It loads as **one undo step**, labelled `daw: patch_in <name>`, so the
+  plugin's own `undo` takes it back:
+  `{"verb": "undo", "id": ""}` in a batch of its own.
+- **Off air unless `air`.** On a deck that is on air (with one deck, the
+  one deck always is) it is refused `refused` unless the command says
+  `air: true`. Whether to say `air` is a product decision for the plugin:
+  reopening a project on a live rig replaces what the room sees.
+- **Refused whole, in words, with nothing written:** text that is not a JSON
+  object or names no patch (`bad-value`); a blob from a newer build
+  ("…was saved by a newer build…: update"); a blob from an older build (it
+  names `tools/migrate_library.py`, `refused`). Show the words; keep the blob
+  as it is.
+- The patch lands under its own name, clean, and **unsaved**: the panel's
+  Save is refused and Save As names a file, so a project's copy never writes
+  over the library's file of the same name.
+- It may not join a batch with other commands, nor a gesture.
+
+## 6. The plugin's window: which description drives which widget
+
+The window is generic (DECISIONS: "The DAW plugin's window is a generic
+control surface in JUCE components"). It draws what the engine describes and
+knows no particular param. Ask for the params it shows (the lanes' targets,
+or a list the person picks) by id:
+
+```json
+{"op": "describe", "ask": 5, "ids": ["shape.1.bright", "shape.1.form", "shape.1.points"]}
+```
+
+The answer's `describe` maps each id to its record (an id the deck lacks is
+left out). Ask again after a `graph` or `params` event.
+
+| Record | JUCE widget | Fields that drive it |
+|---|---|---|
+| `kind: "continuous"` | `juce::Slider` (rotary when `widget` is `"knob"`, else linear) | `lo`, `hi`, `curve` (`linear`, `log`, `taper`), `taper.at` (norm×100 → value) and `detents` (the value at each step), `steps`, `integer`, `wrap`, `marks` (`polarity`, `origin`, `detent`, `notches`: where the fill starts and the detents), `readout.lo`/`hi`, `widest` (the readout's widest text, for its width) |
+| `kind: "toggle"` | `juce::ToggleButton` | `label` |
+| `kind: "enum"` | `juce::ComboBox` | `choices` (by name); `choices_live` true: the list can change, so describe again on `params` |
+| `kind: "trigger"` | `juce::TextButton` | `label`; send `{"verb": "press", "id": …}` |
+| `kind: "text"` | not drawn | text is the panel's alone |
+| the status line | `juce::Label` | the snapshot's `loaded` |
+
+Every record also has `label`, `tip` (tooltip), `group`, `node` and
+`node_kind` (for grouping on screen), `writable` (false: draw it read-only)
+and `modulatable`.
+
+**Values.** Send `set` with `norm` (0–1 along the taper) for a knob, `on`
+for a toggle, `choice` (by name) for a choice. Follow a value with the fast
+feed:
+
+```json
+{"op": "subscribe", "ask": 6, "ids": ["shape.1.bright", "shape.1.form"]}
+```
+
+Then the feed socket carries `<topic>{"ids": {"shape.1.bright": {"norm": 0.6,
+"value": 1.0, "eff": 0.62, "modulated": true, "owned": false,
+"learning": false, "text": "1.00×", "eff_text": "1.05×"}}}`, every watched
+id as last read, newest only. Draw `norm` as the knob, `eff` as the moving
+ring while `modulated`, `text` as its readout. A drag is a gesture: the
+first batch says `"gesture": "<id>", "phase": "begin"`, the moves `perform`,
+the release `end`, so the drag is one undo step.
+
+## 7. What is not on the engine side yet
+
+- **R3, the host's fast lane feed** (the DAW's automation into the slots, at
+  60–120 Hz, latest-wins, with host timestamps, R5): another item, a new
+  `ingest` channel built on branch `claude/p2-ingest`. It makes the host's
+  lane scheme, whose labels and routes then appear in the snapshot's
+  `lanes`. Until it lands, the slots have no lanes to drive.
+- **R4, audio from the host** into the engine's analyzers: not built and not
+  in this phase.
+- **The "Open the panel" button** (plan 104 §3.12, D): needs the panel as its
+  own process (Phase 3).
+- **Several instances:** each plugin instance is its own client (`daw`,
+  `daw.2`, …) on the deck the panel was on when it said hello; the plugin
+  cannot move its deck. Which instance drives is the plugin's to decide.

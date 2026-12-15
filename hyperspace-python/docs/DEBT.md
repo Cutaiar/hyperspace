@@ -74,7 +74,14 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/surface/wire/server.py:Server._hello`
 - **What it does now:** the control server makes one token at each open and writes it to `control.json`; any client holding it may say hello in any role the `control` entry's `roles` admit (`performer` and `plugin` by default; `panel` only when listed). The token proves the client is this user's, not which role it was granted.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
-- **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
+- **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar, the `plugin` role adding a whole patch out and in: `patch_out`, and `patch_in` off air unless it says `air`), but an entry that admits `panel` admits it to every reader of the file.
+
+### edited-compares-the-whole-patch
+
+- **Where:** `hyperspace/surface/read.py:Watch._edited`
+- **What it does now:** the `edited` event is found by comparing the deck's whole loaded patch (`LoadedPatch.signature`, about 1 ms on Linux for `kinetic-tunnel`) against the one last said: at most every `EDITED_S` (1 s) of frame time once the write serial, the graph epoch or the table moved, every `EDITED_IDLE_S` (5 s) otherwise, and only while a client other than a panel is connected. A move the frame's marks do not see (a node dragged on GRAPH, which is the panel's layout) is said up to 5 s late, and any write (a meta param, a crossfade) triggers a compare even when the patch did not change.
+- **The proper fix:** a dirty mark the patch's own writers move (a serial per part of the loaded patch: its values, rows, graph section, layout, groups, bins), so `edited` and the strip's dirty dot read a number, and the signature is compared only when that number moved.
+- **Cost while it stays:** while a plugin or a performer is connected, one frame a second spends about one signature (1–2 ms on Linux, more on a large patch) while anything is being written, and one every five seconds when idle.
 
 ### device-list-edit-lost-without-library
 

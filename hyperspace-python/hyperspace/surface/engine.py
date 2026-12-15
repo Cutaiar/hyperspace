@@ -51,6 +51,7 @@ from ..pointer import Pointer
 from ..routing import Binding, is_macro
 from . import (
     analyzers,
+    blob,
     cables,
     costs,
     desks,
@@ -84,6 +85,7 @@ from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
     BANK_VERBS,
+    BLOB_VERBS,
     CABLE_VERBS,
     DECK_VERBS,
     DEVICE_VERBS,
@@ -184,7 +186,7 @@ NOT_KIND = {
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
 NO_STEP = ("select", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
-           "crossfade", "point", *FILE_VERBS, *SOURCE_VERBS)
+           "crossfade", "point", "patch_out", *FILE_VERBS, *SOURCE_VERBS)
 
 
 class Surface:
@@ -286,10 +288,13 @@ class Surface:
         return got
 
     def snapshot(self, by: Client) -> dict[str, Any] | Refusal:
-        """`by`'s deck as it stands, built now (`read.snapshot`); at most one
-        a client every `SNAPSHOT_S` of frame time, else refused `busy`: a
-        snapshot is built on the frame thread."""
-        return self._paced("snapshot_at", SNAPSHOT_S, by, "a snapshot") or snapshot(self, by)
+        """`by`'s deck as it stands, built now (`read.snapshot`), with its
+        loaded patch as a client shows it (``loaded``: `blob.loaded`); at
+        most one a client every `SNAPSHOT_S` of frame time, else refused
+        `busy`: a snapshot is built on the frame thread."""
+        if (why := self._paced("snapshot_at", SNAPSHOT_S, by, "a snapshot")) is not None:
+            return why
+        return {**snapshot(self, by), "loaded": blob.loaded(self, self.deck_of(by))}
 
     def describe(self, by: Client, ids: Any = None) -> dict[str, Any] | Refusal:
         """Every param of `by`'s deck as the parameter surface describes it
@@ -1105,7 +1110,7 @@ class Surface:
                 stacks.add(getattr(got, "stack", "graph"))
             elif cmd.verb in media.BIN_VERBS:
                 stacks.add("bins")
-            elif cmd.verb in NODE_MODE_VERBS:   # an edit of the loaded patch: a load step
+            elif cmd.verb in NODE_MODE_VERBS or cmd.verb == "patch_in":   # an edit or a load: a load step
                 stacks.add("graph")
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add(getattr(got, "stack", "deck"))     # a sink's: the meta controller's
@@ -1364,6 +1369,8 @@ class Surface:
             return onair.check(self, c, cmd)
         if cmd.verb in NODE_MODE_VERBS:
             return nodemodes.check(deck, cmd, self.words(deck))
+        if cmd.verb in BLOB_VERBS:
+            return blob.check(self, deck, cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in NODE_VERBS or nodes.is_value_drop(cmd):

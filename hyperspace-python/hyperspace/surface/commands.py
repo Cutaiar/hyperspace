@@ -229,6 +229,12 @@ The verbs and their arguments (`VERBS`):
   deck's patch; ``leave_node_mode``: controller `id` off its node. Node
   mode's verbs (`nodemodes`), each a batch of its own and one step on the
   deck's stack, in the ``panel`` role alone.
+- ``patch_out``, named by no id: the client's deck's loaded patch as one
+  blob, its file's text and schema, in the reply's result; ``patch_in``
+  (``patch``, that text; ``air``): it loaded on the client's deck, off air
+  unless it says ``air``, one undo step. The blob verbs (`blob`, which says
+  what each does), each a batch of its own, in the ``panel`` and ``plugin``
+  roles.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -367,6 +373,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "point": ((), ()),
     "enter_node_mode": ((), ("role",)),
     "leave_node_mode": ((), ()),
+    "patch_out": ((), ()),
+    "patch_in": ((), ("patch", "air")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
@@ -391,13 +399,15 @@ SOURCE_VERBS = ("play_file",)
 DECK_VERBS = ("crossfade", "copy_on_air", "point")
 # node mode's verbs (`nodemodes`)
 NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
+# the loaded patch as one blob, out and in (`blob`)
+BLOB_VERBS = ("patch_out", "patch_in")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "display_take", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
-         *SOURCE_VERBS)
+         *SOURCE_VERBS, *BLOB_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
          "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
-         *DECK_VERBS, *NODE_MODE_VERBS)
+         *DECK_VERBS, *NODE_MODE_VERBS, *BLOB_VERBS)
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
@@ -441,7 +451,7 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "leave": ("moves",), "take_over": ("cuts", "wires"),
                                      "insert_modifier": ("kind",),
                                      "put_onto": ("node",), "depth": ("depth",),
-                                     "enter_node_mode": ("role",)}
+                                     "enter_node_mode": ("role",), "patch_in": ("patch",)}
 UNITS = ("s", "beats", "bars")
 
 

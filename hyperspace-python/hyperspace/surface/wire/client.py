@@ -275,9 +275,14 @@ class Engine:
             self._event(e)
         return got
 
-    def describe(self) -> dict[str, Any]:
-        """Every param of the client's deck as the parameter surface describes it."""
-        return self.ask({"op": "describe"})["describe"]
+    def describe(self, ids: list[str] | None = None) -> dict[str, Any]:
+        """Every param of the client's deck as the parameter surface describes
+        it; with `ids`, only those, by id, each with what a control drawing it
+        needs (its fader marks, its readouts at its ends, a taper's detents)."""
+        msg: dict[str, Any] = {"op": "describe"}
+        if ids is not None:
+            msg["ids"] = list(ids)
+        return self.ask(msg)["describe"]
 
     def subscribe(self, ids: list[str]) -> dict[str, Any]:
         """The fast feed watches `ids` (none: nothing); `feed` holds their newest values."""
@@ -325,6 +330,17 @@ class Engine:
         """The step this client's last undo on `stack` took back, landed again
         (a ramp's target at once)."""
         return self.batch([command("redo", stack=stack)], epoch=None)
+
+    def patch_out(self) -> Reply:
+        """The client's deck's loaded patch as one blob: the result's
+        ``patch`` (its file's text), ``schema``, ``name``, ``dirty`` and
+        ``unsaved``."""
+        return self.batch([command("patch_out")], epoch=None)
+
+    def patch_in(self, patch: str, *, air: bool = False) -> Reply:
+        """`patch`, the text `patch_out` gave, loaded on the client's deck as
+        one undo step; refused on a deck on air unless `air`."""
+        return self.batch([command("patch_in", patch=patch, air=air)], epoch=None)
 
     # ---- the stream ----
 

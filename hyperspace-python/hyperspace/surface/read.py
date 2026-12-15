@@ -8,7 +8,8 @@ feed, and the fast feeds it subscribed to.
   as a save writes it, the routes, the running ramps, the open questions
   (`questions.Question`), the client's selection,
   the clients (each with its deck and its selection), the loaded patch's
-  name and the clock (`tempo.reading`). It is stamped with the deck's graph epoch, the write
+  name, the lanes (`lanes`: each lane scheme's labels and the params each
+  lane is routed to) and the clock (`tempo.reading`). It is stamped with the deck's graph epoch, the write
   serial and the event feed's sequence number, so a client knows which
   events it has already folded in. It is built only when asked for, on the
   frame thread.
@@ -28,11 +29,21 @@ feed, and the fast feeds it subscribed to.
   went or selected another node, a question opened or was answered, a desk
   note or a pad button was pressed (``pressed``: its source as a row names it
   and the layer up on its desk, whatever rows took it, so a client's own
-  bindings hear it). `Watch.observe` compares a few numbers once
-  a frame, in the scene-setter slot: an idle engine costs that and nothing
-  more. The feed is a log of the last `EVENTS` events by sequence number; a
-  ``serial`` event takes the place of one at the log's end, so a steady
-  writer (a ramp, a knob turned) holds one entry, not one a frame. A client
+  bindings hear it), a deck's loaded patch was edited (``edited``: its
+  ``name`` and whether it is now ``dirty``). `Watch.observe` compares a few
+  numbers once a frame, in the scene-setter slot: an idle engine costs that
+  and nothing more. ``edited`` alone compares a whole patch
+  (`LoadedPatch.signature`), and only while a client other than a panel is
+  connected (a panel reads the library's ``dirty`` itself): at most once
+  every `EDITED_S` of frame time while a write, the graph or the table
+  moved, else every `EDITED_IDLE_S`; and at once when a patch loads or is
+  saved. It is said when the patch differs from when it was last said, so
+  an editing session is told at most once every `EDITED_S`, and the change
+  that makes a clean patch dirty or a dirty one clean (a save, an undo
+  back) is always told. The feed is a log of the last `EVENTS` events by sequence number; a
+  ``serial`` or ``edited`` event takes the place of one of its kind (and
+  deck) among such events at the log's end, so a steady writer (a ramp, a
+  knob turned) holds one entry of each, not one a frame. A client
   whose place is not in the log (it fell behind, or its number is from
   another run) is told ``gap`` and reads a snapshot.
 - **A shape** (`shape`) is what the catalog says of a shape node's form,
@@ -79,6 +90,9 @@ from .tempo import reading
 
 PROTOCOL_SNAPSHOT = "hyperspace.control/1+snapshot"
 EVENTS = 512          # events kept for a client that reads late
+LATEST = ("serial", "edited")   # news whose latest stands for the ones before it
+EDITED_S = 1.0        # a loaded patch is compared at most this often, in frame time, while it moves
+EDITED_IDLE_S = 5.0   # …and this often while nothing a frame marks moved (a node dragged)
 COLUMNS = ("id", "base", "norm", "text", "value", "owner", "owner_words", "writable", "learning")
 
 
@@ -157,12 +171,38 @@ def snapshot(surface: Any, by: Any) -> dict[str, Any]:
                   for g in surface.glides if g.deck is deck and not g.ended],
         "selected": getattr(by, "selected", None),
         "tempo": reading(getattr(deck, "clock", None)),
+        "lanes": lanes(deck),
         "questions": [q.to_json(surface.words(q.deck)) for q in surface.asked.open.values()
                       if q.deck is deck],
         "clients": [{"id": c.id, "role": c.role, "deck": surface.words(surface.deck_of(c)),
                      "selected": getattr(c, "selected", None)}
                     for c in surface.clients.values()],
     }
+
+
+def lanes(deck: Any) -> dict[str, list[dict[str, Any]]]:
+    """Each lane scheme `deck`'s router names (`Router.labels`): its lanes in
+    order, each its ``label`` and what it is routed to (``to``: each route's
+    target param ``id``, ``op`` and whether it is ``enabled``), the routes
+    read from the table as its router resolves their sources
+    (`Router.lane`)."""
+    router = getattr(deck, "router", None)
+    out: dict[str, list[dict[str, Any]]] = {
+        str(sc): [{"label": str(n), "to": []} for n in names or ()]
+        for sc, names in (getattr(router, "labels", None) or {}).items()}
+    table = getattr(deck, "table", None)
+    if not out or table is None:
+        return out
+    for b in table.routes():
+        try:
+            sc, i = router.lane(b.source)
+        except Exception:  # noqa: BLE001, S112 — a source its router cannot read names no lane
+            continue
+        got = out.get(sc)
+        if got is not None and 0 <= i < len(got):
+            got[i]["to"].append({"id": b.target, "op": getattr(b, "op", None),
+                                 "enabled": bool(getattr(b, "enabled", True))})
+    return out
 
 
 def describe(surface: Any, by: Any) -> dict[str, Any]:
@@ -237,8 +277,16 @@ class Watch:
 
     def say(self, event: dict[str, Any]) -> None:
         self.seq += 1
-        if event.get("kind") == "serial" and self.log and self.log[-1].get("kind") == "serial":
-            self.log.pop()
+        kind = event.get("kind")
+        if kind in LATEST:
+            # the same news at the log's end is taken out: only the latest stands
+            for k in range(len(self.log) - 1, -1, -1):
+                e = self.log[k]
+                if e.get("kind") not in LATEST:
+                    break
+                if e["kind"] == kind and e.get("deck") == event.get("deck"):
+                    del self.log[k]
+                    break
         self.log.append({"seq": self.seq, **event})
 
     @property
@@ -262,9 +310,14 @@ class Watch:
     def observe(self, surface: Any) -> None:
         """Once a frame: say what moved since the last frame."""
         s = writes.serial()
-        if self.serial is not None and s != self.serial:
+        wrote = self.serial is not None and s != self.serial
+        if wrote:
             self.say({"kind": "serial", "serial": s})
         self.serial = s
+        edits = self.__dict__.setdefault("edits", {})     # id(deck) → `Edited`
+        tracking = any(c.role != PANEL for c in getattr(surface, "clients", {}).values())
+        if not tracking:
+            edits.clear()
         for deck in decks_of(surface):
             landing = landing_of(deck)
             files = getattr(getattr(deck.reg, "fx_state", None), "files", None)
@@ -275,6 +328,8 @@ class Watch:
             # the objects whose ids are marked, kept alive so no other takes their id
             self.__dict__.setdefault("held", {})[id(deck)] = (
                 getattr(deck.table, "bindings", None), landing, files)
+            if tracking:
+                self._edited(surface, deck, edits, wrote or now != was, now[2] != (was or now)[2])
             if was is None:
                 continue
             words = surface.words(deck)
@@ -293,6 +348,57 @@ class Watch:
             take = getattr(t, "take_presses", None)
             for source, layer in take() if take is not None else ():
                 self.say({"kind": "pressed", "source": source, "layer": layer})
+
+
+    def _edited(self, surface: Any, deck: Any, edits: dict[int, Edited], moved: bool,
+                landed: bool) -> None:
+        """Say ``edited`` of `deck` when its loaded patch differs from when it
+        was last said: compared at once when `landed` (a load or a save),
+        else at most every `EDITED_S` once something `moved`, else every
+        `EDITED_IDLE_S`. The first look only notes where it stands."""
+        # DEBT: edited-compares-the-whole-patch
+        lp = getattr(deck, "loaded_patch", None)
+        sign = getattr(lp, "signature", None)
+        if sign is None:
+            return
+        now = float(getattr(surface, "now", 0.0))
+        ed = edits.get(id(deck))
+        if ed is not None:
+            ed.moved = ed.moved or moved
+            due = now - ed.at
+            if not landed and not (ed.moved and due >= EDITED_S) and due < EDITED_IDLE_S \
+                    and due >= 0:
+                return
+        try:
+            sig = sign()
+        except Exception:  # noqa: BLE001 — a patch that will not read now is looked at later
+            return
+        if ed is None:
+            edits[id(deck)] = Edited(sig, bool(lp.is_dirty(sig)), now)
+            return
+        ed.at, ed.moved = now, False
+        same = undo.alike(sig, ed.sig)
+        if same and not landed:
+            return
+        dirty = bool(lp.is_dirty(sig))
+        flipped = dirty != ed.dirty
+        ed.sig, ed.dirty = sig, dirty
+        if not flipped and (same or landed):
+            return          # a load is said by its own ``patch`` event
+        self.say({"kind": "edited", "deck": surface.words(deck), "dirty": dirty,
+                  "name": getattr(lp, "current", None)})
+
+
+@dataclass
+class Edited:
+    """Where `Watch` last saw one deck's loaded patch: its signature, whether
+    it was dirty, the frame time it looked, and whether something has moved
+    since."""
+
+    sig: Any
+    dirty: bool
+    at: float
+    moved: bool = False
 
 
 def entry(p: Any, owned: bool, learning: bool) -> tuple[tuple, dict[str, Any]]:
