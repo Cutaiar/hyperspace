@@ -238,7 +238,7 @@ def test_each_shim_runs_its_halves_in_their_slots(build):
     assert calls == [(0.02, "L", "R")]
     assert d.status == "connected" and d.last == "tracking"
     io.status, io.source.on = "connecting", False
-    assert d.status == "lost"
+    assert d.status == "lost" and d.last == "connecting"
     io.status = "OSError: no tracker"
     assert d.status == "error: OSError: no tracker"
     io.status = "tape"

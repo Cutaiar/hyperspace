@@ -17,6 +17,7 @@ import pytest
 from fake_hands import hand as full_hand
 from support.hands_leap import Clock, FakeLeap, source
 
+from hyperspace import devices
 from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands import core as hc
 
@@ -52,7 +53,7 @@ def test_the_source_connects_on_a_thread_and_a_refusal_stays_off(leap):
     src, conn = source(leap, "screentop")
     assert isinstance(src.connecting, threading.Thread) and not src.connecting.is_alive()
     assert conn.connected and conn.mode == "ScreenTop"
-    assert src.status == "connected" and src.on
+    assert src.status == hc.SERVICE_ONLY and not src.on     # the service is no camera
 
     leap.refuse = RuntimeError("no service")
     src, conn = source(leap)
@@ -174,3 +175,77 @@ def test_a_bad_skeleton_or_sdk_error_never_costs_the_hands(leap, event, arg):
     router = Router()
     io.poll(1 / 60, None, router)
     assert router.fed["hand"] is not None
+
+
+def _leap_device(leap, clock=None):
+    """A hands device over the fake SDK, on a registry whose footer words
+    are collected: (device, the SDK connection, the registry, the words)."""
+    io = HandsIO(HandSettings.from_config(), {"out": ""}, clock=clock or Clock())
+    io.source.connecting.join(5.0)
+    dev = devices.HandsDevice("leap", io=io)
+    rig = devices.DeviceRegistry(devices=[dev], notes=[])
+    words: list[str] = []
+    rig.said = lambda role, was, now: words.append(devices.said_words(role, was, now))
+    rig.poll(1 / 60, 0.0)
+    return dev, leap.connections[-1], rig, words
+
+
+def test_the_service_alone_is_not_a_connected_leap(leap):
+    dev, conn, rig, words = _leap_device(leap)
+    assert conn.connected                            # the tracking service answered
+    assert dev.status == "lost" and dev.last == hc.SERVICE_ONLY
+    for _ in range(3):
+        rig.poll(1 / 60, 0.0)
+    assert words == [] and rig.presence("leap") != "connected"
+    assert rig.lines() == [("leap", "hands", "lost", len(dev.sources), hc.SERVICE_ONLY)]
+
+    class Router:
+        def __init__(self):
+            self.labels, self.names, self.gates, self.rests, self.fed = {}, {}, {}, {}, {}
+
+        def feed(self, scheme, lanes):
+            self.fed[scheme] = lanes
+
+    router = Router()
+    dev.io.poll(1 / 60, None, router)
+    assert router.fed["hand"] is None and router.fed["hands"] is None
+    dev.close()
+
+
+@pytest.mark.parametrize("arrive", [("on_device_event", NS()),
+                                    ("on_tracking_event", NS(hands=[]))])
+def test_a_camera_or_a_tracking_frame_connects_the_leap(leap, arrive):
+    dev, conn, rig, words = _leap_device(leap)
+    conn.fire(*arrive)
+    rig.poll(1 / 60, 0.0)
+    assert dev.status == "connected" and words == ["leap connected"]
+    dev.close()
+
+
+@pytest.mark.parametrize("gone, why", [("on_device_lost_event", hc.NO_CAMERA),
+                                       ("on_connection_lost_event", hc.SERVICE_LOST)])
+def test_a_lost_camera_or_service_is_lost_with_its_reason_and_a_frame_recovers(leap, gone, why):
+    dev, conn, rig, words = _leap_device(leap)
+    conn.fire("on_tracking_event", NS(hands=[hand("right")]))
+    rig.poll(1 / 60, 0.0)
+    conn.fire(gone, NS())
+    rig.poll(1 / 60, 0.0)
+    assert dev.status == "lost" and dev.last == why
+    conn.fire("on_tracking_event", NS(hands=[]))     # frames come with no hand in view
+    rig.poll(1 / 60, 0.0)
+    assert dev.status == "connected" and dev.last != why
+    assert words == ["leap connected", "leap lost", "leap connected"]
+    dev.close()
+
+
+def test_a_service_that_returns_waits_for_its_camera_and_an_sdk_error_is_an_error(leap):
+    dev, conn, *_ = _leap_device(leap)
+    conn.fire("on_device_event", NS())
+    conn.fire("on_connection_lost_event", NS())
+    conn.fire("on_connection_event", NS())
+    assert dev.status == "lost" and dev.last == hc.SERVICE_ONLY
+    conn.fire("on_error", ValueError("bad frame"))
+    assert dev.status == "error: ValueError: bad frame" == dev.last
+    conn.fire("on_tracking_event", NS(hands=[]))
+    assert dev.status == "connected"
+    dev.close()
