@@ -157,6 +157,21 @@ def test_the_recent_patches_are_read_newest_first(rig):
     assert rig.api.recent(rig.panel) == ["ALPHA", "party/BETA"]
 
 
+def test_what_a_launch_opens_is_set_by_the_panel_alone_and_read_on_the_lines(rig):
+    assert rig.api.lines(rig.panel)["launch"] == "startup"
+    steps = (len(rig.undo.stack), len(rig.meta_undo.stack))
+    got = _send(rig, Command("launch_opens", LOADABLE, {"opens": "screen"}))
+    assert got.ok and rig.api.lines(rig.panel)["launch"] == "screen"
+    assert (rig.lib.machine / "launch_opens").read_text() == "screen\n"
+    assert (len(rig.undo.stack), len(rig.meta_undo.stack)) == steps      # no undo step
+    bad = _send(rig, Command("launch_opens", LOADABLE, {"opens": "newest"}))
+    assert not bad.ok and "one of startup, latest, screen" in bad.refusal.words
+    assert not _send(rig, Command("launch_opens", "view", {"opens": "latest"})).ok
+    assert not _send(rig, Command("launch_opens", LOADABLE, {"opens": "latest"}),
+                     c=rig.performer).ok
+    assert rig.lib.launch == "screen"
+
+
 def test_retake_asks_for_a_new_thumbnail_and_writes_no_patch(rig):
     refused = _send(rig, Command("retake", LOADABLE))
     assert not refused.ok and refused.refusal.code == NOTHING       # nothing has a file yet

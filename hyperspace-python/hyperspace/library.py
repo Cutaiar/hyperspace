@@ -91,9 +91,11 @@ as). None, or one that is gone or will not read (the reason in `error`),
 and the app starts on an unsaved show called ``untitled`` with an empty
 bank (``_open_default``).
 
-Which loadable patch a launch opens: the install's startup patch, or, where
-this Mac's config.toml says ``[launch] opens = "latest"`` (`Library.launch`),
-the patch loaded or saved last here (`Install.load_launch`). Those are
+Which loadable patch a launch opens is this Mac's choice, `Library.launch`,
+one of `LAUNCH_OPENS`, kept in ``<machine>/launch_opens`` (one line, written
+by `set_launch`; no file, or words it does not know, is the startup patch):
+the install's startup patch, or the patch loaded or saved last here
+(`Install.load_launch`). Those are
 ``<machine>/recent_patches``, a listed name a line, the newest first, the
 last `RECENT_KEPT` (`Library.recent`, `note_recent`): every load of a
 loadable patch by name and every save of one writes it, a rename or a move
@@ -211,9 +213,10 @@ PLAYS = "plays"                     # the playlist a launch starts by itself
 LAST_INSTALL = "last_install"       # <home>/last_install: the install opened last
 RECENT = "recent_patches"           # <machine>/recent_patches: the patches loaded or saved last
 RECENT_KEPT = 24                    # how many of them it holds
-# what a launch opens (config.toml's [launch] opens, `Library.launch`): the
-# install's startup patch, or the patch loaded or saved last on this Mac
-LAUNCH_STARTUP, LAUNCH_LATEST = "startup", "latest"
+# what a launch opens on this Mac (`Library.launch`, `libraryspec`)
+LAUNCH_STARTUP, LAUNCH_LATEST = libraryspec.LAUNCH_STARTUP, libraryspec.LAUNCH_LATEST
+LAUNCH_SCREEN, LAUNCH_OPENS = libraryspec.LAUNCH_SCREEN, libraryspec.LAUNCH_OPENS
+LAUNCH = "launch_opens"             # <machine>/launch_opens: one of them, on one line
 PROJECT_KIND = "hyperspace.project"       # a show, the file before the install file: refused
 UNTITLED = "untitled"
 # the tail of save-as's note on a full bank (`Install.save_new`)
@@ -1892,7 +1895,7 @@ class Library:
         self._mtimes: dict[Path, float] = {}
         self._next = 0.0
         self.loaded_patch = None        # loadable.LoadedPatch, set by its constructor (`presets`, below)
-        self.launch = LAUNCH_STARTUP    # what a launch opens (`Install.load_launch`); app.py sets it
+        self.launch = self._read_launch()   # what a launch opens here (`Install.load_launch`)
         self.install = Install(self)
         if self.missing is not None:
             text = missing_text(self.missing)
@@ -2071,6 +2074,28 @@ class Library:
 
     def _machine(self) -> Path:
         return self.__dict__.get("machine") or self.home   # (one from before a hot reload)
+
+    def _read_launch(self) -> str:
+        """What `<machine>/launch_opens` says a launch opens; the startup
+        patch for no file or words that are none of `LAUNCH_OPENS`."""
+        try:
+            said = (self._machine() / LAUNCH).read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            return LAUNCH_STARTUP
+        return said if said in LAUNCH_OPENS else LAUNCH_STARTUP
+
+    def set_launch(self, opens: str) -> str:
+        """Keep `opens`, one of `LAUNCH_OPENS`, as what a launch opens on
+        this Mac, from the next launch on. LibraryError, nothing changed, for
+        other words or a file that cannot be written."""
+        if opens not in LAUNCH_OPENS:
+            raise LibraryError(f"a launch opens one of {', '.join(LAUNCH_OPENS)}, not {opens!r}")
+        try:
+            (self._machine() / LAUNCH).write_text(f"{opens}\n", encoding="utf-8")
+        except OSError as e:
+            raise LibraryError(f"{LAUNCH} not written ({e})") from e
+        self.launch = opens
+        return opens
 
     def recent_held(self) -> list[str]:
         """The names `<machine>/recent_patches` holds, the newest first,

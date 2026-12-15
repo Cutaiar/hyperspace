@@ -35,7 +35,10 @@ their net, ARCHITECTURE §3.10):
   (`harmless`), saved in that folder;
 - ``retake``, on the loadable patches: a new thumbnail of the client's deck's
   picture for the patch that deck holds (`Library.retake`); the patch's file
-  is not written. Refused while that patch has no file.
+  is not written. Refused while that patch has no file;
+- ``launch_opens``, on the loadable patches: what a launch opens on this
+  Mac from the next launch on, ``opens`` one of `library.LAUNCH_OPENS`
+  (`Library.set_launch`).
 
 The install's verbs, on the id ``installs``, are the install's own steps
 (`Install.load` and `new` push theirs): ``install_open`` (``name``),
@@ -94,6 +97,8 @@ from typing import Any
 from ..groupwords import group_word
 from ..library import (
     INSTALLS,
+    LAUNCH_OPENS,
+    LAUNCH_STARTUP,
     LOADABLE,
     NO_LIBRARY,
     RENAMABLE,
@@ -216,8 +221,9 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
     the panel shows it (``install``: its ``name``, ``path``, ``stem``, and
     ``dirty`` while the live state
     differs from its file; None with `dirty` false, since it compares every
-    meta param), ``where`` (`where`) and ``machine``, the folder this Mac's
-    own files are kept in (`Library.machine`). Cheap enough to read a frame."""
+    meta param), ``where`` (`where`), ``machine``, the folder this Mac's
+    own files are kept in (`Library.machine`), and ``launch``, what a launch
+    opens here (`Library.launch`). Cheap enough to read a frame."""
     if (why := _panel_only(by, "the library's lines")) is not None:
         return why
     deck = surface.deck_of(by)
@@ -230,7 +236,8 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
             "said": {k: int(v) for k, v in (getattr(lib, "said", None) or {}).items()},
             "install": {"name": inst.name, "path": str(path) if path else None,
                         "stem": inst.stem, "dirty": bool(inst.is_dirty()) if dirty else None},
-            "where": where(lib), "machine": str(getattr(lib, "machine", lib.home))}
+            "where": where(lib), "machine": str(getattr(lib, "machine", lib.home)),
+            "launch": getattr(lib, "launch", LAUNCH_STARTUP)}
 
 
 def where(lib: Any) -> list[list[Any]]:
@@ -456,6 +463,15 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
                 raise RuntimeError(lib.install.bank_error or f"{name}: not saved")
             return {"name": lib.current(LOADABLE)}
         return _landing(lib, verb, group, save, warn=True)
+    if verb == "launch_opens":
+        opens = args["opens"]
+        if group != LOADABLE:
+            return Refusal(REFUSED, f"launch_opens says which loadable patch a launch opens; "
+                                    f"{group} is a module's")
+        if opens not in LAUNCH_OPENS:
+            return Refusal(BAD_VALUE, f"launch_opens takes opens as one of "
+                                      f"{', '.join(LAUNCH_OPENS)}, not {opens!r}")
+        return _landing(lib, verb, group, lambda: {"opens": lib.set_launch(opens)}, warn=True)
     if verb == "retake":
         if group != LOADABLE:
             return Refusal(REFUSED, f"retake takes a loadable patch's thumbnail; {group} "

@@ -66,8 +66,8 @@ names and the folders on the poll cadence (`ui_loadable.names`,
 `PanelClient.folders`), the deck's patch off the strip's read.
 
 **The start screen** (`start`) is the same tiles over the whole panel, once,
-at a launch whose config.toml says ``[launch] opens = "screen"``
-(`Panel.start_screen`): this Mac's recent patches, the newest first
+at a launch on a Mac whose launch opens the start screen
+(`Panel.start_screen`, the SYSTEM section's "a launch opens"): this Mac's recent patches, the newest first
 (`PanelClient.recent`, asked once), `START_SHOWN` at most, each with its
 thumbnail and name. A click on one opens it on the panel's deck (``load``
 with ``air``: at a launch that deck is the one on air) and closes the

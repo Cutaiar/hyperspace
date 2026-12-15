@@ -88,11 +88,6 @@ def test_every_key_has_a_default_and_a_file_overrides_it(tmp_path, capsys):
       "config: [output] alpha = True is not a number — 1.0"]),
     ("[output]\nbg = 0.5\nalpha = 1\n",
      lambda c: (c["output"]["bg"], c["output"]["alpha"]), (0.5, 1), None),
-    (None, lambda c: c["launch"]["opens"], "startup", None),
-    ('[launch]\nopens = "screen"\n', lambda c: c["launch"]["opens"], "screen", None),
-    ('[launch]\nopens = "newest"\n', lambda c: c["launch"]["opens"], "startup",
-     [("config: [launch] opens = 'newest' is not one of startup, latest, screen — "
-       "a launch opens the startup patch")]),
 ])
 def test_a_bad_scalar_value_becomes_its_default_with_a_note(tmp_path, text, read, want, notes):
     p = tmp_path / "config.toml"

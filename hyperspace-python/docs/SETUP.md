@@ -411,20 +411,17 @@ and `trash/`. What stays on each Mac, in its home:
 `config.toml`, `bindings.json`, `hands.json`, `windows.json`, `ui.json`
 (this Mac's panel settings: the GRAPH side pane's width), `last_show`,
 `recent_patches` (the patches loaded or saved last on this Mac),
+`launch_opens` (what a launch opens here),
 `stall.log`, `weights/`, `media/` (this Mac's own files; shared media go in
 the library's `media/`) and `media-cache/`. Both Macs run the
 same build: a preset with a GRAPH group is a newer file version (`/8`)
 that an older build refuses.
 
-What a launch opens is each Mac's choice, in its `config.toml`:
-
-```toml
-[launch]
-opens = "screen"    # "startup" (the default), "latest" or "screen"
-```
-
-`startup` opens the show's startup patch. `latest` opens the patch loaded or
-saved last on this Mac. `screen` opens the startup patch and shows a start
+What a launch opens is each Mac's choice: SYSTEM → Setup & files → **a
+launch opens** (kept in the home as `launch_opens`; it takes hold at the next
+launch). **The startup patch** opens the show's startup patch. **The latest
+patch** opens the patch loaded or saved last on this Mac. **The start
+screen** opens the startup patch and shows a start
 screen over the panel: the recent patches with their thumbnails, a click
 opens one on air, Esc or a click beside it closes it.
 

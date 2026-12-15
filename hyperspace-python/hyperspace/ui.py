@@ -1138,7 +1138,7 @@ class Panel:
         self.poi_dials = True   # the Poi window (ui_pad.poi_window): shown each time the poi comes on
         self.knob_lab = False   # the knob lab's window (ui_knob_lab.window): off at every launch
         # the start screen of the recent patches (ui_patch_browser.start): up from
-        # the launch, where app.py says config.toml asks for it, until it is closed
+        # the launch, where app.py says this Mac asks for it, until it is closed
         self.start_screen = False
         # the side pane's view, an index into PAGE_KEYS (`go_page`, `ui_nav`),
         # its one owner (`ui_pane.showing`); GRAPH's slot is the selection, the launch's view

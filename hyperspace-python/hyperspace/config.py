@@ -111,15 +111,6 @@ dream.py, too, is imported only when its gate is open.
                             # others' do not); a later output of
                             # another shape shows the whole frame, letterboxed
 
-    [launch]                # what a launch opens on this Mac
-    opens = "startup"       # "startup": the install's startup patch;
-                            # "latest": the patch loaded or saved last on this
-                            # Mac (the startup patch where there is none);
-                            # "screen": the startup patch, and over the panel a
-                            # start screen of the recent patches, each with its
-                            # thumbnail — a click opens one on air, Esc or a
-                            # click beside it closes it
-
 A file that will not parse is not fatal: the defaults stand and
 ``cfg["error"]`` carries the message; ``cfg["notes"]`` carries what a
 value that was not used fell back to. The SYSTEM page shows both.
@@ -387,14 +378,7 @@ DEFAULTS: dict = {
     # library.py: [library] path, the library root; "" = no library (never the home).
     # load() resolves it to an absolute path
     "library": {"path": ""},
-    # what a launch opens on this Mac (`LAUNCH_OPENS`)
-    "launch": {"opens": "startup"},
 }
-
-# [launch] opens: the install's startup patch; the patch loaded or saved last
-# on this Mac (library.py); or the startup patch under the panel's start
-# screen of the recent patches (ui_patch_browser.py)
-LAUNCH_OPENS = ("startup", "latest", "screen")
 
 
 # one [[output.screens]] entry's keys and their defaults; the
@@ -1030,11 +1014,6 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
         cfg["output"]["keep_awake"] = True
         _note(cfg, f"config: [output] keep_awake = {awake!r} is not true or false — "
                    "the Mac is kept awake")
-    opens = cfg["launch"].get("opens", LAUNCH_OPENS[0])
-    if opens not in LAUNCH_OPENS:
-        cfg["launch"]["opens"] = LAUNCH_OPENS[0]
-        _note(cfg, f"config: [launch] opens = {opens!r} is not one of "
-                   f"{', '.join(LAUNCH_OPENS)} — a launch opens the startup patch")
     # [library] path: "" is no library; anything else is resolved
     # here — `~` expanded, relative to this file's folder — so app.main gets
     # an absolute path

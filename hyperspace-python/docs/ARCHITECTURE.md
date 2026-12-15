@@ -2499,9 +2499,12 @@ machine=home)` and reads `bindings.json`, `windows.json` and the stall log
 from the home. The launch opens the show opened last on this machine
 (`<machine>/last_install`); a fresh library opens an unsaved `untitled` show
 with every pad empty and nothing loaded. Which loadable patch it opens is
-this Mac's to say, `[launch] opens` in config.toml (`config.LAUNCH_OPENS`,
-handed to `Library.launch` by app.main; `Install.load_launch`, the one call
-`Deck.build` makes): `startup`, the install's startup patch; `latest`, the
+this Mac's to say, `Library.launch`, one of `libraryspec.LAUNCH_OPENS`, kept
+in `<machine>/launch_opens` (one line; read when the library is made, written
+by `Library.set_launch`, the `launch_opens` verb, which the SYSTEM section's
+setup fold sends from its drop-down, `ui_system.launch`, reading it back on
+the `lines` read; it takes hold at the next launch) and acted on by
+`Install.load_launch`, the one call `Deck.build` makes: `startup`, the install's startup patch; `latest`, the
 newest of this Mac's recent patches that loads, the startup patch where
 none does; `screen`, the startup patch under the panel's start screen
 (below). The recent patches are `<machine>/recent_patches`, a listed name a
@@ -2591,8 +2594,8 @@ the picture's own aspect. The patch file and its schema say nothing of it.
   click sends `load` with `off_air` (`ui_browse.load_named`), the verb a
   pick in the native dialog sends.
 - **The start screen.** `ui_patch_browser.start`, from `Panel.draw`, while
-  `Panel.start_screen` is up (app.main sets it at a launch whose `[launch]
-  opens` is `screen`; the panel's own state, never saved): a modal popup
+  `Panel.start_screen` is up (app.main sets it at a launch whose
+  `Library.launch` is `screen`; the panel's own state, never saved): a modal popup
   over the panel of the first `START_SHOWN` recent patches, the browser's
   tiles (`##start.<name>`), asked once (`PanelClient.recent`). A click
   sends `load` with `air` — the panel's deck at a launch is the one on

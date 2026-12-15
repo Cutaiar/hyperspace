@@ -14,7 +14,7 @@ from PIL import Image
 from support.ui_pane import _focus_rig, _only, _spills, _st
 from support.ui_shell import build_rig
 
-from hyperspace import ui, ui_browse, ui_loadable, ui_media, ui_patch_browser
+from hyperspace import ui, ui_browse, ui_loadable, ui_media, ui_patch_browser, ui_system
 from hyperspace.library import LOADABLE, thumb_path
 from hyperspace.surface import patchpics
 
@@ -415,3 +415,20 @@ def test_the_start_screen_never_opens_with_no_recent_patch(tmp_path, monkeypatch
         d = _focus_rig(r, monkeypatch, "default")
         d.run(d.wait(2))
         assert r.panel.start_screen is False and _start_tiles(d) == []
+
+
+def test_system_says_what_a_launch_opens_and_a_pick_keeps_it_for_this_mac(tmp_path, monkeypatch):
+    with build_rig(tmp_path) as r:
+        said: list = []
+        monkeypatch.setattr(ui_system, "said", lambda text, col: said.append(text))
+        monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
+        d = _focus_rig(r, monkeypatch, "default")
+        _only(r, "system")
+        d.run(d.wait(2))
+        assert ui_system.LAUNCH_LABEL in said and "the startup patch" in said
+        d.run(d.pick("library.launch", 2), d.park(), d.wait(3))
+        assert r.lib.launch == "screen"
+        assert (r.lib.machine / "launch_opens").read_text() == "screen\n"
+        said.clear()
+        d.run(d.wait(2))
+        assert "the start screen" in said

@@ -165,7 +165,8 @@ The verbs and their arguments (`VERBS`):
   (``name``, ``folder``) and ``save_new`` (``name``, ``folder``) on the group
   `id` names; ``restore``, the trashed file `id` names; ``empty_trash``,
   named by no id; ``retake`` on the loadable patches, a new thumbnail of the
-  client's deck's patch: the files' own verbs, each a batch of its own and no
+  client's deck's patch; ``launch_opens`` (``opens``) on the loadable
+  patches, what a launch opens on this Mac: the files' own verbs, each a batch of its own and no
   undo step. ``install_open`` (``name``), ``install_save`` (``name``) and
   ``install_new`` on the id ``installs``: the install's, each its own step.
   Library verbs, the ``panel`` role's alone (`library`).
@@ -280,6 +281,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "move_patch": ((), ("name", "folder")),
     "save_new": ((), ("name", "folder")),
     "retake": ((), ()),
+    "launch_opens": ((), ("opens",)),
     "install_open": ((), ("name",)),
     "install_save": ((), ("name",)),
     "install_new": ((), ()),
@@ -406,7 +408,7 @@ GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
 # the files' own verbs, no undo step, and the install's (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new",
-              "retake")
+              "retake", "launch_opens")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
@@ -423,7 +425,7 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
                                      "move_patch": ("name", "folder"), "save_new": ("name",),
-                                     "install_open": ("name",),
+                                     "install_open": ("name",), "launch_opens": ("opens",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),

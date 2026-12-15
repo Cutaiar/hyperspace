@@ -4,7 +4,16 @@ rename and a move carry a name along, and a launch opens the latest where the Ma
 import pytest
 
 from hyperspace import library
-from hyperspace.library import LAUNCH_LATEST, LOADABLE, RECENT
+from hyperspace.library import (
+    LAUNCH,
+    LAUNCH_LATEST,
+    LAUNCH_SCREEN,
+    LAUNCH_STARTUP,
+    LOADABLE,
+    RECENT,
+    Library,
+    LibraryError,
+)
 
 from ._2 import make, make_shared
 
@@ -57,6 +66,21 @@ def test_the_recent_patches_are_this_macs_not_the_shared_librarys(tmp_path):
     r = make_shared(shared, home)
     r.loaded_patch.save_as("ALPHA")
     assert (home / RECENT).read_text() == "ALPHA\n" and not (shared / RECENT).exists()
+
+
+def test_what_a_launch_opens_is_kept_on_this_mac_and_read_at_the_next_launch(tmp_path):
+    shared, home = tmp_path / "drive", tmp_path / "home"
+    shared.mkdir(), home.mkdir()
+    lib = Library(shared, machine=home, period=0.0)
+    assert lib.launch == LAUNCH_STARTUP and not (home / LAUNCH).exists()
+    assert lib.set_launch(LAUNCH_SCREEN) == LAUNCH_SCREEN and lib.launch == LAUNCH_SCREEN
+    assert (home / LAUNCH).read_text() == "screen\n" and not (shared / LAUNCH).exists()
+    assert Library(shared, machine=home, period=0.0).launch == LAUNCH_SCREEN
+    with pytest.raises(LibraryError, match="one of startup, latest, screen"):
+        lib.set_launch("newest")
+    assert lib.launch == LAUNCH_SCREEN and (home / LAUNCH).read_text() == "screen\n"
+    (home / LAUNCH).write_text("newest\n")                          # words it does not know
+    assert Library(shared, machine=home, period=0.0).launch == LAUNCH_STARTUP
 
 
 def test_a_launch_opens_the_latest_where_the_mac_asks_else_the_startup_patch(rig):
