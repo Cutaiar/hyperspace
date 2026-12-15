@@ -4074,7 +4074,7 @@ class Edit:
                     why.append(str(refused))
         finally:
             self.push = push
-        groups = self._groups()
+        groups = self._groups() or []
         # (a landing takes a deleted member off its group, and an emptied group
         # off the list: `LoadedPatch.settle_groups`; a dry run's copy is left as it is)
         held = any(x is g for x in groups)
