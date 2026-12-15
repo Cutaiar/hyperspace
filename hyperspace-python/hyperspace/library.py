@@ -99,7 +99,10 @@ the install's startup patch, or the patch loaded or saved last here
 ``<machine>/recent_patches``, a listed name a line, the newest first, the
 last `RECENT_KEPT` (`Library.recent`, `note_recent`): every load of a
 loadable patch by name and every save of one writes it, a rename or a move
-carries its name along, and what a launch itself opens does not count.
+carries its name along, and what a launch itself opens does not count. A
+start screen reads them filled out with the rest of the library, the file
+written last first (`recent(fill=True)`), so it has patches to show on a Mac
+that has loaded none; a launch that opens the latest never takes a filled one.
 
 Loading a module preset fills ids it doesn't name (in its values, or
 through its layout: `on_layout`) from the group's *default* module preset (one called "default", `DEFAULT_NAME`, else the
@@ -2123,14 +2126,27 @@ class Library:
         if name and "\n" not in name:
             self.keep_recent([name, *self.recent_held()])
 
-    def recent(self) -> list[str]:
+    def recent(self, *, fill: bool = False) -> list[str]:
         """This Mac's recent loadable patches by listed name, the newest
-        first: those of `recent_held` the library lists now."""
+        first: those of `recent_held` the library lists now. With `fill`,
+        where they are fewer than `RECENT_KEPT` (a Mac that has loaded
+        nothing yet, a library another Mac filled), the rest of the library
+        follows them, the file written last first, up to that many."""
         held = self.recent_held()
-        if not held:
+        if not held and not fill:
             return []
-        listed = set(self.list(LOADABLE))
-        return [n for n in held if n in listed]
+        index = self._index(LOADABLE)
+        out = [n for n in held if n in index]
+        if not fill or len(out) >= RECENT_KEPT:
+            return out
+
+        def written(name: str) -> float:
+            try:
+                return index[name].stat().st_mtime
+            except OSError:
+                return 0.0
+        rest = sorted((n for n in listed(index) if n not in out), key=written, reverse=True)
+        return [*out, *rest][:RECENT_KEPT]
 
     def _open_default(self) -> None:
         """The install a launch opens: the one opened last

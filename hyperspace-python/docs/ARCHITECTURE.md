@@ -2512,7 +2512,10 @@ line, the newest first, `RECENT_KEPT` at most (`Library.recent`,
 `note_recent`): every load of a loadable patch by name (`Library.load`: a
 pad, the panel, a playlist, Home) and every save writes it, a rename, a move
 and a folder's rename carry a name along (`_follow_many`), a name the
-library no longer lists is not read back, and a launch's own load is left
+library no longer lists is not read back, a start screen's read is filled
+out with the rest of the library by the file written last
+(`recent(fill=True)`: a Mac that has loaded nothing still has patches to
+show; `load_launch` never takes a filled one), and a launch's own load is left
 out (`load_launch` puts the file back as it found it). A loadable patch file is copied to
 this Mac's trash, `<machine>/trash/<group>/[<folder>/]`, before a save
 overwrites it or a delete removes it (plan 48: never into a shared
@@ -2604,7 +2607,7 @@ the picture's own aspect. The patch file and its schema say nothing of it.
   sends `load` with `air` — the panel's deck at a launch is the one on
   air, and the pick is what the launch opens — and closes it; Esc, its x
   (`ui.close_chip`, the close button any popup can draw beside its title) or a
-  click beside it closes it; with no recent patch it never opens.
+  click beside it closes it; with no patch in the library it never opens.
 - **Patches from before.** `tools/backfill_thumbnails.py` runs the app as
   `--laptop` runs it, loads each patch lacking a picture, draws it and asks
   as a save asks. It saves nothing and compares every patch file before

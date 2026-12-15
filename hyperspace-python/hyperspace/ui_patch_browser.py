@@ -77,7 +77,7 @@ newest at first. Enter, or a click on one, opens it on the panel's deck (``load`
 with ``air``: at a launch that deck is the one on air) and closes the
 screen; Esc, the x at its top right (``##start.close``, `ui.close_chip`) or a
 click beside it closes it and leaves the launch's patch.
-With no recent patch it never opens.
+With no patch in the library it never opens.
 
 Ids: a patch's tile is ``##browse.<its listed name>``, a folder's
 ``##browse.in.<folder>``, a step of the way back ``##browse.up.<folder>``

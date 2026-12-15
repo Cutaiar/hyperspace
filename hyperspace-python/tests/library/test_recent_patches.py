@@ -38,6 +38,22 @@ def test_a_load_and_a_save_are_each_the_newest_and_a_module_preset_is_none(rig, 
     assert (tmp_path / RECENT).read_text() == "ALPHA\nGAMMA\nparty/BETA\n"
 
 
+def test_filled_the_rest_of_the_library_follows_by_the_file_written_last(rig, tmp_path):
+    import os
+    lib = rig.lib
+    paths = {n: rig.loaded_patch.save_as(n) for n in ("OLD", "party/NEW", "MID")}
+    for k, n in enumerate(("OLD", "MID", "party/NEW")):
+        os.utime(paths[n], (1_000_000 + k, 1_000_000 + k))
+    (tmp_path / RECENT).unlink()                                    # a Mac that loaded none
+    assert lib.recent() == [] and lib.recent(fill=True) == ["party/NEW", "MID", "OLD"]
+    rig.loaded_patch.load("OLD")
+    assert lib.recent() == ["OLD"] and lib.recent(fill=True) == ["OLD", "party/NEW", "MID"]
+    lib.launch = LAUNCH_LATEST                                      # the latest is never a filled one
+    lib.keep_recent([])
+    lib.install.startup = "MID"
+    assert lib.install.load_launch() is True and lib.current(LOADABLE) == "MID"
+
+
 def test_only_the_last_few_are_kept(rig):
     for k in range(library.RECENT_KEPT + 3):
         rig.loaded_patch.save_as(f"N{k:02d}")

@@ -277,8 +277,9 @@ def folders(surface: Any, by: Any) -> list[str] | Refusal:
 
 
 def recent(surface: Any, by: Any) -> list[str] | Refusal:
-    """This Mac's recent loadable patches by listed name, the newest first
-    (`Library.recent`)."""
+    """This Mac's recent loadable patches by listed name, the newest first,
+    then the rest of the library by the file written last (`Library.recent`
+    with ``fill``), `library.RECENT_KEPT` at most."""
     if (why := _panel_only(by, "the recent patches")) is not None:
         return why
     deck = surface.deck_of(by)
@@ -286,7 +287,7 @@ def recent(surface: Any, by: Any) -> list[str] | Refusal:
     if lib is None:
         return Refusal(REFUSED, f"{surface.words(deck)} has no library")
     try:
-        return lib.recent()
+        return lib.recent(fill=True)
     except (LibraryError, OSError) as e:
         lib.error = f"library: {e}"
         return Refusal(REFUSED, lib.error)
