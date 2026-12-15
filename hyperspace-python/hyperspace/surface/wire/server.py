@@ -9,7 +9,7 @@
 
 An engine with no such entry, or with it switched off, opens no socket and
 imports no `zmq`. The entry opens three sockets (DECISIONS, "The transport
-is ZeroMQ"):
+is ZeroMQ"), and a fourth for what clients feed:
 
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
   `describe`, `subscribe`, `batch`, `ping`, `bye`. A client's DEALER sends
@@ -25,6 +25,34 @@ is ZeroMQ"):
 - **PUB** for the fast feeds: topic the session's own, so a client receives
   only its own; each message is every id it watches as last read, so its
   conflating SUB, which keeps only the newest message, loses nothing.
+- **PULL** for **ingest**: a performer's input as fast as its source moves
+  it (a DAW's host lanes at 60–120 Hz, an XY pad under a finger), never a
+  command. It writes no base: each value feeds a lane, ``client:<client>.<lane>``
+  (`INGEST_SCHEME`), and a routing row on that lane makes it a performer of
+  a param as an OSC or a MIDI lane is, so a param keeps one performer. A
+  message is the session's ingest key (`KEY_LEN` bytes) followed by one
+  JSON object, ``{"lanes": {<lane>: value | [value, at]}}``: each value on
+  0–1 (clamped; one that is not a finite number is dropped), `at` the
+  sender's monotonic clock in seconds when it read the value. A lane is
+  made by its first value (a name of `LANE` form, at most `MAX_LANES` a
+  client); it holds its last value, as an OSC axis does, and goes when its
+  session ends. Latest wins per lane: of the values read for a lane, the
+  last read stands, except that one whose `at` is older than the lane's
+  never replaces it. The key is minted at each hello and handed only in
+  its `welcome` (a feed topic is no secret: any SUB of the feed PUB may
+  read every topic), so a client feeds its own lanes and nobody else's;
+  a message under no live session's key is dropped and counted
+  (`Server.unkeyed`). Only `INGEST_ROLES` are given a key.
+
+  Why PULL with no CONFLATE: CONFLATE keeps one message per socket, every
+  peer's together, so the server's socket would drop one client's values
+  for another's. Latest-wins is kept at both ends instead: the Python
+  client's PUSH conflates (one message waits, the newest) and each message
+  carries every lane it feeds, so nothing it dropped is lost; the server's
+  PULL holds at most `INGEST_HWM` messages a client, and the frame reads at
+  most `MAX_INGEST` of them, every client's together, for at most
+  `INGEST_MS`, keeping the newest per lane. A sender faster than that costs
+  the frame no more: what it sent waits in the socket for the next frame.
 
 **Who may connect.** `dir` is the user's alone (mode 0700; one readable by
 others is refused), and in it `control.json` (mode 0600) names the protocol,
@@ -45,7 +73,10 @@ feeds the slot read the frame before, then reads requests, each answered at
 once but a batch, which it queues (`ClientsDevice.send`) to land in this
 same frame, whose answer is sent as it lands. It reads at most
 `MAX_MESSAGES` a frame, every client's together, and stops once it has
-spent `READ_MS` reading (at least one is read a frame); ZeroMQ's ROUTER
+spent `READ_MS` reading (at least one is read a frame); then what clients
+fed, within its own bounds (above), which the device's `feed` publishes
+under `INGEST_SCHEME` in the feed slot and an armed Learn may take (a lane
+moved `LEARN_TRAVEL` from where it was when the Learn was armed); ZeroMQ's ROUTER
 takes them from each peer in turn. A message over `MAX_BYTES` drops its
 peer (ZeroMQ's MAXMSGSIZE). A batch from a client of any role but
 ``panel`` holds at most `MAX_COMMANDS` commands; one with more is refused
@@ -62,6 +93,7 @@ import contextlib
 import json
 import math
 import os
+import re
 import secrets
 import stat
 import time
@@ -71,7 +103,7 @@ from pathlib import Path
 from typing import Any
 
 from ... import __version__
-from ...devices import Base
+from ...devices import CLIENT_SCHEME, Base, Port
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
 from ..refusal import BAD_COMMAND, BAD_TOKEN, NO_CLIENT, ROLE, WRONG_PROTOCOL, Refusal
@@ -90,6 +122,15 @@ EVENT_TOPIC = b"E"
 PROBE_S = 1.0              # how often each session's peer is asked whether it is still there
 HEARTBEAT_MS = (1000, 5000)   # libzmq's heartbeat on the ROUTER: its interval, and silence that drops a peer
 IPC_MAX = 100              # an ipc:// path's longest, in bytes (macOS's sun_path is 104)
+INGEST_SCHEME = CLIENT_SCHEME   # the lanes clients feed: client:<client>.<lane>
+INGEST_ROLES = (PERFORMER, PLUGIN)  # the roles given an ingest key
+MAX_INGEST = 256           # ingest messages read a frame, every client's together
+INGEST_MS = 1.0            # the ingest's time a frame; one message is always read
+INGEST_HWM = 16            # ingest messages queued from one client before it waits
+MAX_LANES = 32             # the lanes one client feeds
+LANE = re.compile(r"[A-Za-z0-9_-]{1,32}")   # a lane's name: no dot, so <client>.<lane> is one client's
+KEY_LEN = 32               # an ingest key's length, in bytes (hex)
+LEARN_TRAVEL = 0.25        # a lane this far from where it was when a Learn was armed completes it
 OPS = ("hello", "snapshot", "describe", "subscribe", "batch", "ping", "bye")
 
 PROTOCOL_WORDS = "this engine speaks {ours}, not {theirs!r}; update the client"
@@ -102,13 +143,24 @@ HELLO_FIRST = "say hello first"
 @dataclass
 class Session:
     """One connection that said hello: its ROUTER identity, its surface
-    `client`, its feed topic, and its feed's ids as last read (`feed`),
-    sent whole."""
+    `client`, its feed topic, its feed's ids as last read (`feed`), sent
+    whole, its ingest `key` (empty: its role may not ingest) and the lanes
+    it feeds (`lanes`: its name → the lane's under `INGEST_SCHEME`)."""
 
     ident: bytes
     client: Any
     topic: bytes
     feed: dict[str, Any] = field(default_factory=dict)
+    key: bytes = b""
+    lanes: dict[str, str] = field(default_factory=dict)
+
+
+def _number(x: Any) -> float | None:
+    """`x` as a finite float, or None (a bool is no number)."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return None
+    x = float(x)
+    return x if math.isfinite(x) else None
 
 
 _clock = time.perf_counter
@@ -214,9 +266,11 @@ class Server:
                                    HEARTBEAT_IVL=HEARTBEAT_MS[0], HEARTBEAT_TIMEOUT=HEARTBEAT_MS[1])
         self.events = self._socket(zmq.PUB, SNDHWM=EVENT_HWM)
         self.feeds = self._socket(zmq.PUB, SNDHWM=FEED_HWM)
+        self.pull = self._socket(zmq.PULL, RCVHWM=INGEST_HWM, MAXMSGSIZE=MAX_BYTES)
         self.addr: dict[str, str] = {}
         try:
-            for name, sock in (("cmd", self.router), ("events", self.events), ("feed", self.feeds)):
+            for name, sock in (("cmd", self.router), ("events", self.events), ("feed", self.feeds),
+                               ("ingest", self.pull)):
                 if transport == "ipc":
                     addr = f"ipc://{folder / name}.sock"
                     if len(addr.encode()) - len("ipc://") > IPC_MAX:
@@ -240,6 +294,17 @@ class Server:
         self.gone: list[str] = []           # clients whose peer went while answered, ended next frame
         self.cost = 0.0                     # the last frame's serve, in ms
         self.reads = 0                      # the last frame's requests read
+        self.keys: dict[bytes, Session] = {}    # ingest key → its session
+        self.order: list[str] = []          # the lanes clients feed, in their index order
+        self.names: dict[str, int] = {}     # lane → index; a new dict whenever a lane comes or goes
+        self.values: list[float] = []
+        self.ats: list[float | None] = []   # each lane's value's host time, None: unsaid
+        self.moved: set[int] = set()        # the lanes a value reached this frame
+        self.ingested = 0                   # the last frame's ingest messages read
+        self.ingest_cost = 0.0              # the last frame's ingest, in ms
+        self.unkeyed = 0                    # ingest messages under no live session's key
+        self.unread = 0                     # ingest messages or values that could not be read
+        self.late = 0                       # values older, by host time, than their lane's
 
     def _socket(self, kind: int, **opts: int) -> Any:
         s = self.ctx.socket(kind)
@@ -274,6 +339,7 @@ class Server:
                 continue                     # not a DEALER's one-part message
             ident, data = frames
             self._handle(ident, data, clients, surface)
+        self.ingest()
         if now - self.probed >= PROBE_S or now < self.probed:
             self.probed = now
             for s in list(self.sessions.values()):
@@ -302,6 +368,106 @@ class Server:
             if got:
                 s.feed.update(got)
                 self._pub(self.feeds, s.topic + _encode({"ids": s.feed}))
+
+    # ---- ingest ----
+
+    def ingest(self) -> None:
+        """What clients fed since the last frame, within `MAX_INGEST`
+        messages and `INGEST_MS`, into the lanes (see the module)."""
+        t0 = _clock()
+        zmq, recv, keys = self.zmq, self.pull.recv, self.keys
+        self.moved = set()
+        n = 0
+        while n < MAX_INGEST:
+            if n and (_clock() - t0) * 1000.0 >= INGEST_MS:
+                break
+            try:
+                data = recv(zmq.NOBLOCK)
+            except zmq.Again:
+                break
+            n += 1
+            s = keys.get(data[:KEY_LEN])
+            if s is None:
+                self.unkeyed += 1
+                continue
+            self._fed(s, data[KEY_LEN:])
+        self.ingested = n
+        self.ingest_cost = (_clock() - t0) * 1000.0
+
+    def _fed(self, s: Session, body: bytes) -> None:
+        try:
+            lanes = json.loads(body).get("lanes")
+        except (ValueError, AttributeError):
+            lanes = None
+        if not isinstance(lanes, dict):
+            self.unread += 1
+            return
+        names, values, ats = self.names, self.values, self.ats
+        for name, got in lanes.items():
+            if isinstance(got, list) and len(got) == 2:
+                v, at = _number(got[0]), got[1]
+                if at is not None:
+                    at = _number(at)
+                    if at is None:
+                        v = None
+            else:
+                v, at = _number(got), None
+            if v is None:
+                self.unread += 1
+                continue
+            full = s.lanes.get(name)
+            if full is None:
+                full = self._lane(s, name)
+                if full is None:
+                    self.unread += 1
+                    continue
+                names = self.names
+            i = names[full]
+            was = ats[i]
+            if at is not None and was is not None and at < was:
+                self.late += 1
+                continue
+            values[i] = 0.0 if v < 0.0 else min(v, 1.0)
+            ats[i] = at
+            self.moved.add(i)
+
+    def _lane(self, s: Session, name: Any) -> str | None:
+        """A new lane `name` of session `s`; None when the name has not `LANE`'s
+        form or the session feeds `MAX_LANES` already."""
+        if not isinstance(name, str) or not LANE.fullmatch(name) or len(s.lanes) >= MAX_LANES:
+            return None
+        full = s.lanes[name] = f"{s.client.id}.{name}"     # DEBT: ingest-lanes-by-session-id
+        self.names = {**self.names, full: len(self.order)}
+        self.order.append(full)
+        self.values.append(0.0)
+        self.ats.append(None)
+        return full
+
+    def _drop_lanes(self, s: Session) -> None:
+        """Session `s`'s lanes gone, the others kept in their order."""
+        if not s.lanes:
+            return
+        gone = set(s.lanes.values())
+        s.lanes = {}
+        keep = [i for i, full in enumerate(self.order) if full not in gone]
+        self.order = [self.order[i] for i in keep]
+        self.values = [self.values[i] for i in keep]
+        self.ats = [self.ats[i] for i in keep]
+        self.names = {full: i for i, full in enumerate(self.order)}
+        self.moved = set()
+
+    def publish_lanes(self, sources: Any) -> None:
+        """The lanes clients feed, under `INGEST_SCHEME` in `sources` (the
+        feed slot): their names, labels and rests when they changed, then
+        the vector; nothing under the scheme while no client feeds one."""
+        if not self.order:
+            unpublish(sources)
+            return
+        if sources.names.get(INGEST_SCHEME) is not self.names:
+            sources.labels[INGEST_SCHEME] = list(self.order)
+            sources.rests[INGEST_SCHEME] = [0.0] * len(self.order)
+            sources.names[INGEST_SCHEME] = self.names
+        sources.feed(INGEST_SCHEME, self.values)
 
     def _pub(self, sock: Any, data: bytes) -> None:
         try:
@@ -371,14 +537,20 @@ class Server:
             self._refuse(ident, ask, got)
             return
         topic = secrets.token_hex(6).encode()
-        self.sessions[ident] = Session(ident, got, topic)
+        s = self.sessions[ident] = Session(ident, got, topic)
         verbs = VERBS_OF.get(got.role)
-        self.send(ident, {"op": "welcome", "ask": ask, "proto": PROTOCOL, "build": __version__,
-                          "client": got.id, "role": got.role, "topic": topic.decode(),
-                          "events": self.addr["events"], "feed": self.addr["feed"],
-                          "ops": list(OPS), "verbs": sorted(VERBS if verbs is None else verbs),
-                          "max_bytes": MAX_BYTES,
-                          "max_commands": None if got.role == PANEL else MAX_COMMANDS})
+        welcome = {"op": "welcome", "ask": ask, "proto": PROTOCOL, "build": __version__,
+                   "client": got.id, "role": got.role, "topic": topic.decode(),
+                   "events": self.addr["events"], "feed": self.addr["feed"],
+                   "ops": list(OPS), "verbs": sorted(VERBS if verbs is None else verbs),
+                   "max_bytes": MAX_BYTES,
+                   "max_commands": None if got.role == PANEL else MAX_COMMANDS}
+        if got.role in INGEST_ROLES:
+            s.key = secrets.token_hex(KEY_LEN // 2).encode()
+            self.keys[s.key] = s
+            welcome.update(ingest=self.addr["ingest"], ingest_key=s.key.decode(), scheme=INGEST_SCHEME,
+                           max_lanes=MAX_LANES, clock=time.monotonic())
+        self.send(ident, welcome)
 
     def _batch(self, s: Session, ask: Any, doc: Any, clients: Any) -> None:
         got = Batch.from_json(doc)
@@ -416,11 +588,17 @@ class Server:
             self.drops += 1
             s = self.sessions.get(ident)
             if s is not None:
-                self.sessions.pop(ident, None)
+                self._forget(s)
                 self.gone.append(s.client.id)
 
-    def _end(self, s: Session, surface: Any) -> None:
+    def _forget(self, s: Session) -> None:
+        """Session `s` gone from the server: its key and its lanes with it."""
         self.sessions.pop(s.ident, None)
+        self.keys.pop(s.key, None)
+        self._drop_lanes(s)
+
+    def _end(self, s: Session, surface: Any) -> None:
+        self._forget(s)
         surface.bye(s.client.id)
 
     def settle(self, surface: Any) -> None:
@@ -436,6 +614,7 @@ class Server:
             for s in list(self.sessions.values()):
                 self._end(s, surface)
         self.sessions.clear()
+        self.keys.clear()
         self.ctx.destroy(linger=0)
         try:
             mine = json.loads(self.path.read_text()).get("token") == self.token
@@ -450,13 +629,23 @@ class Server:
                     Path(addr.removeprefix("ipc://")).unlink()
 
 
+def unpublish(sources: Any) -> None:
+    """Nothing under `INGEST_SCHEME` in `sources`: no lanes, no names."""
+    for d in (sources.feeds, sources.labels, sources.rests, sources.names):
+        d.pop(INGEST_SCHEME, None)
+
+
 class ControlDevice(Base):
-    """The server as a `[[devices]]` entry (see the module). It feeds no
-    lane and delivers no row: what its clients send lands through the
-    registry's `ClientsDevice`, after every listed device."""
+    """The server as a `[[devices]]` entry (see the module). It delivers no
+    row: what its clients send lands through the registry's `ClientsDevice`,
+    after every listed device. It feeds the lanes its clients ingest, under
+    `INGEST_SCHEME`, every deck's alike (it is no controller a player holds)."""
 
     kind = "control"
     controller = False
+    schemes = (INGEST_SCHEME,)
+    feeds = (INGEST_SCHEME,)
+    wants = (INGEST_SCHEME,)
 
     def _clients(self) -> Any:
         return getattr(getattr(self.ctx, "devices", None), "clients", None)
@@ -479,11 +668,50 @@ class ControlDevice(Base):
         io.settle(clients.surface)
         io.serve(clients, now)
 
+    def learn(self, learn) -> bool:
+        """An armed Learn a lane may complete: one a value moved
+        `LEARN_TRAVEL` from where it was when the Learn was armed (a lane
+        made since: from its first value) lands a route on it
+        (`learn_source`). The lanes where they were are kept while it is armed."""
+        io = self.io
+        if io is None or learn is None or getattr(learn, "learning", None) is None:
+            self.__dict__.pop("_armed", None)
+            return False
+        armed = self.__dict__.get("_armed")
+        if armed is None:
+            armed = self.__dict__["_armed"] = dict(zip(io.order, io.values, strict=True))
+        if not io.moved or not learn.routable(learn.target_for(learn.learning)):
+            return False
+        for i in sorted(io.moved):
+            full, v = io.order[i], io.values[i]
+            was = armed.setdefault(full, v)
+            source = f"{INGEST_SCHEME}:{full}"
+            if abs(v - was) >= LEARN_TRAVEL and learn.accepts(source):
+                learn.learn_source(source)
+                return False
+        return False
+
+    def feed(self, sources) -> None:
+        io = self.io
+        self.__dict__["_sources"] = sources     # told on close that the lanes are gone
+        if io is not None:
+            io.publish_lanes(sources)
+
+    @property
+    def sources(self) -> tuple[Port, ...]:
+        io = self.io
+        if io is None:
+            return ()
+        return tuple(Port(full, full, group="clients", scheme=INGEST_SCHEME) for full in io.order)
+
     def close(self) -> None:
         io, self.io = self.io, None
         if io is not None:
             clients = self._clients()
             io.close(clients.surface if clients is not None else None)
+        sources = self.__dict__.pop("_sources", None)
+        if sources is not None:
+            unpublish(sources)
 
     @property
     def last(self) -> str:
@@ -492,6 +720,8 @@ class ControlDevice(Base):
             return ""
         n = len(io.sessions)
         out = f"{n} client{'' if n == 1 else 's'}  ·  {io.endpoint}  ·  {io.cost:.2f} ms"
+        if io.order:
+            out += f"  ·  {len(io.order)} lane{'' if len(io.order) == 1 else 's'} fed"
         return out + (f"  ·  {io.drops} not sent" if io.drops else "")
 
     def targets(self) -> list[tuple]:

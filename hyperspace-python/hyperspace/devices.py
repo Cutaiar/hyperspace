@@ -1389,6 +1389,7 @@ def _said(m) -> str:
 # ---- point clouds: the source type, its file, a recorded-cloud device ----
 
 CLOUD_SCHEME = "cloud"          # a cloud is published as ``cloud:<role>`` (`DeviceRegistry.clouds`)
+CLIENT_SCHEME = "client"        # the lanes the control API's clients feed: ``client:<client>.<lane>``
 CLOUD_FILE_VERSION = 1
 
 

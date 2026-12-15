@@ -524,6 +524,240 @@ def test_a_folder_others_can_read_is_refused(tmp_path):
         wire_server.ControlDevice("control", {"dir": str(folder)}).open()
 
 
+# ---- ingest: a performer's input into a lane ----
+
+
+def _lanes(r):
+    """The lanes clients feed as the deck's router reads them: name → value."""
+    vec, names = r.router.feeds.get("client"), r.router.names.get("client") or {}
+    return {} if vec is None else {n: float(vec[i]) for n, i in names.items()}
+
+
+def _arrived(rig, wait: float = 5.0) -> None:
+    """Until the server's ingest socket holds a message, the frames held
+    meanwhile, so the next frame reads it."""
+    sock = rig.control.io.pull
+    end = time.monotonic() + wait
+    while time.monotonic() < end and not sock.poll(10):
+        pass
+
+
+def _pusher(rig):
+    """A raw PUSH on the ingest socket, and its context: what any process
+    on this machine may send there."""
+    found = wire_client.discovery(rig.dir)
+    ctx = zmq.Context()
+    sock = ctx.socket(zmq.PUSH)
+    sock.setsockopt(zmq.LINGER, 0)
+    sock.connect(found["ingest"])
+    return ctx, sock
+
+
+def _send(sock, key: str, lanes: dict) -> None:
+    sock.send(key.encode() + json.dumps({"lanes": lanes}).encode())
+
+
+@pytest.fixture()
+def daw(rig):
+    e = Engine.connect(rig.dir, name="daw", role="plugin")
+    yield e
+    e.close()
+
+
+def test_the_welcome_hands_a_performer_and_a_plugin_their_ingest_and_the_discovery_file_names_it(
+        rig, eng, daw):
+    found = wire_client.discovery(rig.dir)
+    for e in (eng, daw):
+        w = e.welcome
+        assert w["ingest"] == found["ingest"] and w["scheme"] == "client"
+        assert len(w["ingest_key"]) == wire_server.KEY_LEN and w["max_lanes"] == wire_server.MAX_LANES
+    assert eng.welcome["ingest_key"] != daw.welcome["ingest_key"]
+    assert eng.welcome["ingest_key"] not in json.dumps(found)
+
+
+def test_a_value_fed_lands_in_its_lane_by_the_next_frame(rig, daw):
+    with rig.held() as r:
+        assert _lanes(r) == {}
+        daw.ingest("cutoff", 0.25)
+        _arrived(rig)
+    assert rig.frames(1, _lanes) == {"daw.cutoff": pytest.approx(0.25)}
+    with rig.held():
+        assert [p.address for p in rig.control.sources] == ["client:daw.cutoff"]
+
+
+def test_a_row_on_a_lane_moves_the_params_effective_value_and_never_its_base(rig, daw):
+    from hyperspace.routing import Binding
+
+    with rig.held() as r:
+        r.table.add(Binding("client:daw.x", "shape.1.bright", "push"))
+    base = rig.frames(1, lambda r: r.reg["shape.1.bright"].base)
+    seen = []
+    for v in (0.1, 0.9):
+        with rig.held():
+            daw.ingest("x", v)
+            _arrived(rig)
+        seen.append(rig.frames(2, lambda r: (r.reg["shape.1.bright"].base, r.reg["shape.1.bright"].value)))
+    assert [b for b, _ in seen] == [pytest.approx(base, rel=1e-9)] * 2     # a base under a lane is kept as its norm
+    lo, hi = (v for _, v in seen)
+    assert hi > lo
+
+
+def test_a_lane_moved_while_a_learn_is_armed_lands_a_route_on_it(rig, daw):
+    with rig.held():
+        daw.ingest("x", 0.1)
+        _arrived(rig)
+    rig.frames(2)
+    with rig.held() as r:
+        r.learn.arm("shape.1.bright")
+    daw.ingest("x", 0.2)                        # not far enough
+    rig.frames(5)
+    with rig.held() as r:
+        assert r.learn.learning == "shape.1.bright"
+    daw.ingest("x", 0.8)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        with rig.held() as r:
+            if r.learn.learning is None:
+                break
+        time.sleep(0.01)
+    with rig.held() as r:
+        assert [b.source for b in r.table.routes() if b.target == "shape.1.bright"] == ["client:daw.x"]
+
+
+def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, daw):
+    """10k values on one lane from a sender that never conflates: the frame
+    reads at most `MAX_INGEST` a frame for at most about `INGEST_MS`, and
+    the lane ends at the last value sent."""
+    idle = sorted(rig.frames(60, lambda _r: rig.costs[-60:]))
+    ctx, sock = _pusher(rig)
+    key = daw.welcome["ingest_key"]
+    last = None
+    try:
+        t0 = len(rig.costs)
+        for i in range(10_000):
+            try:
+                sock.send(key.encode() + json.dumps({"lanes": {"x": i / 10_000}}).encode(), zmq.NOBLOCK)
+                last = i / 10_000
+            except zmq.Again:
+                time.sleep(0.0005)
+        _send(sock, key, {"x": 0.5, "y": 0.75})
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if rig.frames(1, _lanes) == {"daw.x": 0.5, "daw.y": 0.75}:
+                break
+        with rig.held():
+            during = sorted(rig.costs[t0:])
+            most = max(rig.ingested[t0:])
+            spent = max(rig.ingest_costs[t0:])
+        assert last is not None
+        assert rig.frames(1, _lanes) == {"daw.x": 0.5, "daw.y": 0.75}
+        assert during[len(during) // 2] < idle[30] + 1.0, (idle[30], during[len(during) // 2])
+        assert during[-1] < idle[-1] + wire_server.READ_MS + wire_server.INGEST_MS + 5.0
+        assert most <= wire_server.MAX_INGEST and spent < wire_server.INGEST_MS + 2.0, (most, spent)
+        assert not rig.errors
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_an_older_host_time_never_replaces_a_newer_one(rig, daw):
+    ctx, sock = _pusher(rig)
+    key = daw.welcome["ingest_key"]
+    try:
+        with rig.held():
+            _send(sock, key, {"x": [0.8, 10.0]})
+            _send(sock, key, {"x": [0.2, 5.0]})      # read later, said earlier
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.8)}
+        with rig.held():
+            assert rig.control.io.late == 1
+            _send(sock, key, {"x": [0.4, 11.0]})
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.4)}
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_wrong_or_stale_key_is_dropped_and_counted(rig, eng, daw):
+    stale = Engine.connect(rig.dir, name="stale")
+    key = stale.welcome["ingest_key"]
+    stale.close()
+    ctx, sock = _pusher(rig)
+    try:
+        with rig.held():
+            _send(sock, key, {"x": 0.5})
+            _send(sock, "0" * wire_server.KEY_LEN, {"x": 0.5})
+            _send(sock, daw.welcome["ingest_key"][:-1], {"x": 0.5})     # a key one byte short
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {}
+        with rig.held():
+            assert rig.control.io.unkeyed == 3
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_client_feeds_only_lanes_of_its_own(rig, eng, daw):
+    """A lane's name has no dot, so ``telephone`` cannot reach ``daw``'s
+    lanes nor another client's by a dotted name; past `MAX_LANES` no lane is made."""
+    ctx, sock = _pusher(rig)
+    try:
+        with rig.held():
+            daw.ingest("x", 0.5)
+            _send(sock, eng.welcome["ingest_key"],
+                  {"x": 0.1, "../daw.x": 0.9, "daw.x": 0.9, "a:b": 0.9, "": 0.9, "y": "loud",
+                   "z": None})
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": 0.5, "telephone.x": pytest.approx(0.1)}
+        with rig.held():
+            assert rig.control.io.unread == 6
+            _send(sock, eng.welcome["ingest_key"], {f"l{i}": 0.5 for i in range(wire_server.MAX_LANES + 4)})
+            time.sleep(0.1)
+        got = rig.frames(1, _lanes)
+        assert len([n for n in got if n.startswith("telephone.")]) == wire_server.MAX_LANES
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_clients_lanes_go_when_its_session_ends_and_the_others_stay(rig, eng, daw):
+    with rig.held():
+        eng.ingest("a", 0.25)
+        daw.ingest("b", 0.75)
+        time.sleep(0.1)
+    assert rig.frames(1, _lanes) == {"telephone.a": 0.25, "daw.b": 0.75}
+    eng.close()
+    assert rig.frames(1, _lanes) == {"daw.b": 0.75}
+    daw.ctx.destroy(linger=0)                       # gone without bye: the probe ends it
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and rig.frames(1, _lanes):
+        time.sleep(0.01)
+    with rig.held() as r:
+        assert _lanes(r) == {} and "client" not in r.router.names
+
+
+def test_a_panel_over_the_wire_is_given_no_ingest(tmp_path):
+    rig = Rig(tmp_path / "home", entry={"roles": ["performer", "panel"]}).start()
+    try:
+        with Engine.connect(rig.dir, name="desk", role="panel") as e:
+            assert "ingest" not in e.welcome and "ingest_key" not in e.welcome
+            with pytest.raises(EngineError):
+                e.ingest("x", 0.5)
+    finally:
+        rig.close()
+
+
+def test_closing_the_device_takes_its_lanes_away(tmp_path):
+    rig = Rig(tmp_path / "home").start()
+    try:
+        e = Engine.connect(rig.dir, name="daw", role="plugin")
+        e.ingest("x", 0.5)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not rig.frames(1, _lanes):
+            time.sleep(0.01)
+        e.ctx.destroy(linger=0)
+    finally:
+        rig.close()
+    assert "client" not in rig.r.router.feeds and "client" not in rig.r.router.names
+
+
 @pytest.mark.slow
 def test_an_engine_without_the_entry_opens_no_socket_and_imports_no_zmq():
     script = """

@@ -13,6 +13,7 @@ import importlib.util
 import os
 import sys
 import textwrap
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -913,7 +914,8 @@ def test_a_save_of_the_control_api_keeps_every_client_connected(tmp_path, monkey
     `surface/engine.py` re-executes it and the modules after it (the
     clients device, the server) and re-classes the live surface, device and
     server; a client connected before it keeps its session and its socket,
-    and its next batch lands. Each module is re-executed from a copy, as
+    and its next batch lands; the lane it fed keeps its value and takes its
+    next one. Each module is re-executed from a copy, as
     for deck.py above, and the classes are put back afterwards."""
     from support.wire import Engine as Rig
 
@@ -945,6 +947,15 @@ def test_a_save_of_the_control_api_keeps_every_client_connected(tmp_path, monkey
         rig.start()
         eng = Engine.connect(rig.dir, name="telephone")
         server = rig.control.io
+
+        def lane(r):
+            vec = r.router.feeds.get("client")
+            return None if vec is None else float(vec[r.router.names["client"]["telephone.x"]])
+
+        eng.ingest("x", 0.25)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and rig.frames(1, lane) is None:
+            time.sleep(0.01)
         with rig.held():
             st = copies["hyperspace.surface.engine"].stat()
             os.utime(copies["hyperspace.surface.engine"], (st.st_atime, st.st_mtime + 5))
@@ -957,6 +968,12 @@ def test_a_save_of_the_control_api_keeps_every_client_connected(tmp_path, monkey
             assert r.reg["shape.1.bright"].base == pytest.approx(2.0)
             assert rig.control.io is server and list(rig.api.clients) == ["telephone"]
         assert eng.snapshot()["client"] == "telephone"
+        assert rig.frames(1, lane) == pytest.approx(0.25)
+        eng.ingest("x", 0.75)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and rig.frames(1, lane) != pytest.approx(0.75):
+            time.sleep(0.01)
+        assert rig.frames(1, lane) == pytest.approx(0.75)
         eng.close()
     finally:
         rig.close()

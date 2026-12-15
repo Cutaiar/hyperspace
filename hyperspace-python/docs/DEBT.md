@@ -152,6 +152,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
+### ingest-lanes-by-session-id
+
+- **Where:** `hyperspace/surface/wire/server.py:Server._lane`
+- **What it does now:** a client's ingest lane is named by its session's id, `client:<id>.<lane>`, and the id is the hello's `name`, else `name.2`, `name.3` in the order sessions said hello this run. A routing row saved on a lane (`bindings.json`, a loadable patch) names that id, so it reads the lane of whichever session holds the id next run.
+- **The proper fix:** a stable identity a client keeps across runs (the plugin instance's id, saved in the DAW project) said in its `hello` and used for its lanes' names, refused or renamed when another live session holds it.
+- **Cost while it stays:** with two plugin instances named alike, which one a saved row follows depends on which said hello first; one instance alone, or instances named apart, read their own rows.
+
 ### kinect-pane-device-object
 
 - **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)

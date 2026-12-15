@@ -48,6 +48,8 @@ class Engine:
         self.lock = threading.RLock()
         self.costs: list[float] = []            # the control device's poll, ms a frame
         self.reads: list[int] = []              # the requests it read a frame
+        self.ingested: list[int] = []           # the ingest messages it read a frame
+        self.ingest_costs: list[float] = []     # its ingest, ms a frame
         self.landing: list[float] = []          # the clients device's poll, ms a frame
         self.errors: list[str] = []
         self._stop = threading.Event()
@@ -59,13 +61,16 @@ class Engine:
             r.t += DT
             r.clock.tick(r.t)
             t0 = time.perf_counter()
-            self.devices.poll(DT, r.t, router=r.router)
+            self.devices.poll(DT, r.t, router=r.router, learn=r.learn)
             self.landing.append((time.perf_counter() - t0) * 1000.0)
             io = self.control.io
             self.costs.append(io.cost if io is not None else 0.0)
             self.reads.append(io.reads if io is not None else 0)
+            self.ingested.append(io.ingested if io is not None else 0)
+            self.ingest_costs.append(io.ingest_cost if io is not None else 0.0)
             if self.devices.error:
                 self.errors.append(self.devices.error)
+            self.devices.feed(r.router.sources)
             r.undo.tick(r.t)
             r.meta_undo.tick(r.t)
             r.router.modulate()

@@ -41,7 +41,17 @@ told otherwise (``epoch=None`` sends none), so ids read before a graph
 change are refused ``stale-epoch`` rather than land on another node.
 
 **The fast feed.** `subscribe(ids)` asks for the ids' values each frame
-they change; `feed` is the newest of them, latest-wins."""
+they change; `feed` is the newest of them, latest-wins.
+
+**Ingest.** `ingest(lane, value, at=None)` feeds this client's lane
+``client:<id>.<lane>`` (a name of letters, digits, ``_`` and ``-``) a value
+on 0–1, as a performer's input, never a command: a routing row on the lane
+makes it a performer of a param. It never waits: the socket keeps only the
+newest message unsent, and each message carries every lane this client
+has fed, so a lane's value is never lost to another's. `at` is when the
+value was read, on this machine's monotonic clock in seconds
+(``time.monotonic()``); the engine never lets an older `at` replace a
+newer one. A ``performer`` or a ``plugin`` may ingest."""
 
 from __future__ import annotations
 
@@ -129,7 +139,8 @@ class Engine:
         self.ctx = zmq.Context()
         self.dealer = self._socket(zmq.DEALER)
         self.dealer.connect(found["cmd"])
-        self.events_sock = self.feed_sock = None
+        self.events_sock = self.feed_sock = self.ingest_sock = None
+        self.lanes: dict[str, list[float | None]] = {}   # every lane fed, as last fed
         self.asked = 0
         self.kept: deque[dict[str, Any]] = deque()       # events arrived, for `poll`
         self.held: deque[dict[str, Any]] = deque(maxlen=EVENT_HWM)   # events before a snapshot
@@ -154,6 +165,10 @@ class Engine:
             self.feed_sock.connect(hello["feed"])
             self.feed_sock.setsockopt(zmq.SUBSCRIBE, hello["topic"].encode())
             self.topic = hello["topic"].encode()
+            if hello.get("ingest"):
+                self.ingest_key = hello["ingest_key"].encode()
+                self.ingest_sock = self._socket(zmq.PUSH, CONFLATE=1)
+                self.ingest_sock.connect(hello["ingest"])
             if read:
                 self.snapshot()
         except BaseException:
@@ -325,6 +340,17 @@ class Engine:
         """The step this client's last undo on `stack` took back, landed again
         (a ramp's target at once)."""
         return self.batch([command("redo", stack=stack)], epoch=None)
+
+    def ingest(self, lane: str, value: float, at: float | None = None) -> None:
+        """`lane` fed `value` (0–1), read at `at` on this machine's
+        monotonic clock (None: unsaid); never waits (see the module)."""
+        if self.ingest_sock is None:
+            raise EngineError("role", f"a {self.role} client may not ingest")
+        self.lanes[lane] = [float(value), None if at is None else float(at)]
+        try:
+            self.ingest_sock.send(self.ingest_key + json.dumps({"lanes": self.lanes}).encode(), zmq.NOBLOCK)
+        except zmq.Again:
+            pass                             # the next message carries this lane too
 
     # ---- the stream ----
 
