@@ -1470,14 +1470,18 @@ SLIDER_TRACK_MIN = 60.0   # px: under this a track beside its readout is a value
 
 def _widest(panel, a, p, now: str) -> float:
     """The room an inline slider keeps for its readout: the widest it shows
-    at either end of its range — the layout must not change shape while a
-    drag moves the value under the pointer ("200 ms" to "1584 ms" turned a
-    track into a value box mid-drag) — or now, while a lane makes it wider."""
+    anywhere in its range (its ends, and the engine's `widest`: an amount's
+    ends "0" and "0.5" are narrower than any value between) — the layout
+    must not change shape while a drag moves the value under the pointer
+    ("200 ms" to "1584 ms" turned a track into a value box mid-drag) — or
+    now, while a lane makes it wider."""
     cache = panel.__dict__.setdefault("_kit_widest", {})
     w = cache.get(a.id)
     if w is None:
         said = [t for t in p.ends if t is not None]
         ends = [readout(a.label, t) for t in said] if len(said) == 2 else [now]
+        if (widest := getattr(p, "widest", None)) is not None:
+            ends.append(readout(a.label, widest))
         w = cache[a.id] = max(ui._readout_width(t) for t in ends)
     return max(w, ui._readout_width(now)) if p.modulated else w
 
