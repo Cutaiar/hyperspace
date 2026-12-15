@@ -814,6 +814,9 @@ class ShapeState(Placed, writes.Observed):
     # how the faces show a picture wired into them: 0 per face (`fx.PER_FACE`),
     # 1 in screen space (`fx.SCREEN`)
     face_map: int = 0
+    # each face's uv turned, every pose, so its u-axis reads left to right
+    # on screen (`render.upright_uv`)
+    face_upright: bool = False
     three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
     playing: bool = True         # the spin's own play switch (`shape.1.rotate`)
     planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])

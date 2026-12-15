@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### upright-faces-mesh-only
+
+- **Where:** `hyperspace/render.py:Renderer.pose_shape` (`upright_uv`, `_screen_px`)
+- **What it does now:** `shape.1.face_upright` turns each face's uvs on the CPU, every pose, from the face's map to the screen through the shape's own centre. A fractal's faces are placed on the GPU (`_draw_cells`) and are not turned; every copy of a field takes the turn measured at the shape's centre, not its own place.
+- **The proper fix:** measure the turn per copy and per fractal cell, in the face vertex shader (`render.FACE_VS`, `fractal_gl.FACE_VS`) from the projected corners of each triangle's face, or hand it a per-face angle texture.
+- **Cost while it stays:** on a fractal the switch does nothing; on a wide field under a near camera, far copies read slightly off upright.
+
 ### system-status-lines-unread
 
 - **Where:** `hyperspace/surface/status.py:read` (``gpu``, ``devices``, ``wanted``, ``publish``)

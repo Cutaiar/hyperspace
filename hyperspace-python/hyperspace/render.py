@@ -633,6 +633,54 @@ void main() {
 """
 
 
+def upright_uv(uv: np.ndarray, fid: np.ndarray, px: np.ndarray) -> np.ndarray:
+    """Face uvs turned so each face reads upright on screen: `uv` (T, 3, 2)
+    the triangles' corner uvs, `fid` (T,) each triangle's face, `px`
+    (T, 3, 2) its corners on screen (y up, any uniform unit; NaN for a
+    corner behind the eye). Each face's uv → screen map is the uv-area
+    weighted sum of its triangles' affine maps; its rotation part is turned
+    out of the uvs about the face centre (0.5, 0.5), so the face's u-axis
+    lies along screen +x and its v-axis along +y. A face seen mirrored is
+    flipped in v first, so every face reads the same way round. A rotation
+    about the centre keeps a face inside the unit circle `face_uvs` fits it
+    to. A face with no triangle in front of the eye keeps its uvs."""
+    uv = np.asarray(uv, dtype=np.float64)
+    fid = np.asarray(fid, dtype=np.int64)
+    U = (uv[:, 1:] - uv[:, :1]).transpose(0, 2, 1)       # (T, 2, 2), edges as columns
+    S = (px[:, 1:] - px[:, :1]).transpose(0, 2, 1)
+    area = U[:, 0, 0] * U[:, 1, 1] - U[:, 0, 1] * U[:, 1, 0]
+    ok = (np.abs(area) > 1e-12) & np.isfinite(S).all(axis=(1, 2))
+    J = np.zeros_like(U)
+    if ok.any():
+        J[ok] = S[ok] @ np.linalg.inv(U[ok]) * np.abs(area[ok])[:, None, None]
+    nf = int(fid.max()) + 1 if len(fid) else 0
+    Jf = np.zeros((nf, 2, 2))
+    np.add.at(Jf, fid, J)
+    mirror = (Jf[:, 0, 0] * Jf[:, 1, 1] - Jf[:, 0, 1] * Jf[:, 1, 0]) < 0
+    Jm = Jf.copy()
+    Jm[mirror, :, 1] *= -1.0                              # J · diag(1, −1)
+    theta = np.arctan2(Jm[:, 1, 0] - Jm[:, 0, 1], Jm[:, 0, 0] + Jm[:, 1, 1])
+    c, s = np.cos(theta), np.sin(theta)
+    # A = R(θ), or R(θ) · diag(1, −1) for a mirrored face; uv' = 0.5 + A (uv − 0.5)
+    A = np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2)
+    A[mirror, :, 1] *= -1.0
+    seen = np.abs(Jf).sum(axis=(1, 2)) > 0
+    turned = 0.5 + np.einsum("tij,tkj->tki", A[fid], uv - 0.5)
+    return np.where(seen[fid][:, None, None], turned, uv)
+
+
+def _screen_px(P: np.ndarray, vp: np.ndarray, model: np.ndarray, w: int, h: int) -> np.ndarray:
+    """Points `P` (N, 3) through `model` and the eye `vp` (4×4, column
+    vectors) to the screen, (N, 2) px from its centre, y up; NaN behind the
+    eye."""
+    q = np.c_[P, np.ones(len(P))] @ (np.asarray(vp) @ np.asarray(model)).T
+    wc = q[:, 3:4]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = q[:, :2] / wc * (0.5 * np.array([w, h], dtype=np.float64))
+    out[(wc[:, 0] <= 1e-9)] = np.nan
+    return out
+
+
 def _eye_point(vp: np.ndarray) -> tuple[float, float, float]:
     """The eye's point in the world: where view-projection `vp` (4×4,
     column vectors) sends the clip x, y and w all to 0."""
@@ -4283,6 +4331,10 @@ class Renderer:
                     fa = fa * tri_alpha[torder]
                     weight = weight * tri_alpha[torder]
                 uv = tri_uv[torder]
+                if sh.face_upright:
+                    cam = self.camera_now(s) if camera is None else camera
+                    spx = _screen_px(P, eye_matrix(w, h, cam.pose, cam.fov), model, w, h)
+                    uv = upright_uv(uv, to[:, 3], np.stack([spx[to[:, k]] for k in range(3)], 1))
                 fverts = np.empty((len(tris) * 3, 9), dtype=np.float32)
                 for corner in range(3):
                     fverts[corner::3, 0:3] = P[to[:, corner]]

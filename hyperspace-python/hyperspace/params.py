@@ -1933,7 +1933,7 @@ _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLAN
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
                "reset_w", "scale", "position.x", "position.y", "position.z", "orientation.x",
                "orientation.y", "orientation.z", "reset",
-               "face_map")
+               "face_map", "face_upright")
 
 
 def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
@@ -2116,6 +2116,11 @@ def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
                "face carries the whole picture and it turns with the shape; screen, "
                "the faces are windows onto one picture that stays still while the "
                "shape moves across it.")
+    r.toggle(f"{sid}.face_upright", "Upright faces", *_attr(st, "face_upright"), group="view",
+             tip="Off: each face's picture is fixed to the face and turns with it. On: "
+                 "every face's picture is turned to read upright on screen, so faces "
+                 "that trade places show it the same way up; it turns on a face as "
+                 "the shape spins.")
 
 
 def _shape_params(r: Registry, name: str, st: ShapeState) -> None:
