@@ -314,6 +314,21 @@ def lines(slots) -> list[str]:
     return [line(p) for sl in slots or () for p in getattr(sl, "publishers", None) or ()]
 
 
+def rows(slots) -> list[dict]:
+    """`lines` as data, every output's publishers in order: ``kind``,
+    ``name``, ``fps``, ``readback_ms`` and ``error`` (its status while it
+    is one, else "")."""
+    out = []
+    for sl in slots or ():
+        for p in getattr(sl, "publishers", None) or ():
+            bad = str(p.status).startswith("error")
+            out.append({"kind": str(p.kind), "name": str(p.name),
+                        "fps": 0.0 if bad else float(p.fps),
+                        "readback_ms": 0.0 if bad else float(p.readback_ms),
+                        "error": str(p.status) if bad else ""})
+    return out
+
+
 def open_for(slot, ctx, makers=None, notes: list | None = None) -> list:
     """`slot`'s publishers, one per name its config gives (`syphon` then
     `ndi`), made with `ctx` current, saying their failures in `notes`.

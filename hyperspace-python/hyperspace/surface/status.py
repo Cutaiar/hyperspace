@@ -4,15 +4,22 @@
 
 - ``reload``: the hot reloader's ``status``, ``error`` and ``restart``
   (`hotreload.HotReloader`), or None with no reloader.
-- ``stall``: the stall log's ``error`` and its ``line`` (`Watchdog.status`),
-  or None with no watchdog.
+- ``stall``: the stall log's ``error``, its ``line`` (`Watchdog.status`)
+  and ``stalls``, how many it has logged; None with no watchdog.
+- ``frames``: the control loop's recent frame times and their mean,
+  jitter and worst (`frametimes.FrameTimes.read`); None with no ring.
 - ``gpu``: the GPU blocks' lines (`gpu_lines`), the deck on air's, then the
-  deck off air's while there are two.
+  deck off air's while there are two; ``gpu_decks`` the same as data
+  (`gpu_rows`).
 - ``devices``: one line per listed device (`device_lines`), and ``listed``
-  how many there are; None with no device list. ``wanted``: what the
-  loaded patch's rows want that the list lacks (`devices.wanted_lines`).
-- ``publish``: one line per output published out (`publish.lines`).
-- ``desk_log``: the desk's last presses, newest first (`midi.DeskLog.lines`).
+  how many there are; None with no device list. ``device_rows``: the same
+  devices as data (`device_rows`), None with no list. ``wanted``: what the
+  loaded patch's rows want that the list lacks (`devices.wanted_lines`);
+  ``wanted_rows`` the same as data (`want_rows`).
+- ``publish``: one line per output published out (`publish.lines`);
+  ``publish_rows`` the same as data (`publish.rows`).
+- ``desk_log``: the desk's last presses, newest first (`midi.DeskLog.lines`);
+  ``desk_rows`` the same as data (`desk_log_rows`).
 
 `wants(surface, deck)` is what the loaded patch wants that this environment
 lacks, as GRAPH's head, the PRESET strip and OUTPUT say it: ``chip``, "2
@@ -28,7 +35,7 @@ to dismiss. `dismiss(surface, deck)` is the ``dismiss`` verb's landing: the
 render watch lets its kept lines go, a live error or stall staying.
 `dream_rate(deck)` is the dream worker's steps a second, 0.0 with none.
 
-The reloader, the watchdog, the render watch and the fade are the app's, handed to the surface
+The reloader, the watchdog, the frame-time ring, the render watch and the fade are the app's, handed to the surface
 (`Surface.reloader` …); a surface of one deck and no meta controller reads
 the deck's own. Imports `devices`, `graphview`, `media.publish`, `pointer`, the
 package's `media` (`handle`) and `refusal`; the watchers, renderers and the device list are
@@ -85,13 +92,38 @@ def gpu_lines(fade: Any, renderer: Any) -> list[str]:
     return [*out, *gpu_block(_stats(fade.off_air.renderer), f"{deck} gpu"), *said]
 
 
-def device_lines(registry: Any) -> list[str]:
-    """One line per listed device, in the list's order: ``role  ·  kind  ·
-    status  ·  n sources  ·  last`` (the last part only when the device has
-    one) — but an analyzer's line stands under the device it listens to
-    (`AnalyzerDevice.source`), indented, in list order; one on the engine's
-    own source (mic, file, mix) or on a source not listed stays where it
-    is, indented the same."""
+def gpu_rows(fade: Any, renderer: Any) -> list[dict[str, Any]]:
+    """`gpu_lines` as data, a dict per deck, the deck on air's first:
+    ``deck`` its name ("deck 2"; "" with one deck), ``on_air``, ``ms`` its
+    nodes' rolling medians in ms (`stats["gpu_ms"]`, in the renderer's
+    order), ``note`` why it has none, ``draws`` (the deck off air: whether
+    it drew this frame, a fade or the panel's backdrop) and ``errors``, what
+    the deck off air's draws raised."""
+    def row(r: Any, deck: str, on_air: bool, draws: bool = True,
+            errors: tuple[str, ...] = ()) -> dict[str, Any]:
+        st = _stats(r)
+        return {"deck": deck, "on_air": on_air, "ms": dict(st.get("gpu_ms") or {}) if draws else {},
+                "note": str(st.get("gpu_note") or ""), "draws": draws, "errors": list(errors)}
+
+    if fade is None:
+        return [row(renderer, "", True)]
+    on_air = fade.on_air.renderer
+    said = tuple(str(e) for e in (fade.error, fade.warm_error, getattr(on_air, "mix_error", ""))
+                 if e)
+    return [row(on_air, f"deck {deck_number(fade.decks, fade.on_air)}", True),
+            row(fade.off_air.renderer, f"deck {deck_number(fade.decks, fade.off_air)}", False,
+                bool(fade.drew or fade.previewed), said)]
+
+
+def device_rows(registry: Any) -> list[dict[str, Any]]:
+    """One dict per listed device (`DeviceRegistry.lines`): ``role``,
+    ``kind``, ``status`` (``connected``, ``lost``, ``off`` or ``error: …``),
+    ``sources`` (how many), ``last``, and ``under``: for an analyzer, the
+    role of the listed device it listens to (`AnalyzerDevice.source`), ""
+    otherwise. In the list's order, but an analyzer under a listed source
+    stands right after that source, in list order; ``analyzer`` is True for
+    every analyzer, one on the engine's own source (mic, file, mix) or on a
+    source not listed included."""
     sources = {d.role: str(getattr(d, "source", "")) for d in getattr(registry, "devices", ())
                if getattr(d, "kind", "") == "analyzer"}
     rows = registry.lines()
@@ -102,18 +134,40 @@ def device_lines(registry: Any) -> list[str]:
         if src is not None and src in listed and src not in sources:
             under.setdefault(src, []).append(r)
 
-    def said(role, kind, status, n, last, indent="") -> str:
-        line = f"{indent}{role}  ·  {kind}  ·  {status}  ·  {n} source{'' if n == 1 else 's'}"
-        return f"{line}  ·  {last}" if last else line
+    def said(role, kind, status, n, last, src="") -> dict[str, Any]:
+        return {"role": str(role), "kind": str(kind), "status": str(status), "sources": int(n),
+                "last": str(last or ""), "under": src, "analyzer": role in sources}
 
     out = []
     placed = {r[0] for rs in under.values() for r in rs}
     for r in rows:
         if r[0] in placed:
             continue
-        out.append(said(*r, indent=ANALYZER_INDENT if r[0] in sources else ""))
-        out += [said(*a, indent=ANALYZER_INDENT) for a in under.get(r[0], ())]
+        out.append(said(*r))
+        out += [said(*a, src=r[0]) for a in under.get(r[0], ())]
     return out
+
+
+def device_lines(registry: Any, rows: list[dict[str, Any]] | None = None) -> list[str]:
+    """One line per listed device, in `device_rows`' order (`rows`, when the
+    caller has read them): ``role  ·  kind  ·  status  ·  n sources  ·
+    last`` (the last part only when the device has one); an analyzer's line
+    indented."""
+    out = []
+    for r in device_rows(registry) if rows is None else rows:
+        n = r["sources"]
+        line = (f"{ANALYZER_INDENT if r['analyzer'] else ''}{r['role']}  ·  {r['kind']}  ·  "
+                f"{r['status']}  ·  {n} source{'' if n == 1 else 's'}")
+        out.append(f"{line}  ·  {r['last']}" if r["last"] else line)
+    return out
+
+
+def want_rows(ws: Any) -> list[dict[str, Any]]:
+    """One dict per wanted device that is not there (`devices.Want.lacking`):
+    ``role``, ``state`` (``lost``, ``off`` or ``missing``), ``words`` (the
+    state in words, `devices.STATE_WORDS`) and ``count`` ("6 controls")."""
+    return [{"role": w.role, "state": w.state, "words": devices.STATE_WORDS[w.state],
+             "count": w.count} for w in ws if w.lacking]
 
 
 def desk_log_lines(midi: Any) -> list[str]:
@@ -122,6 +176,22 @@ def desk_log_lines(midi: Any) -> list[str]:
     reload that has no log yet."""
     log = getattr(midi, "desk_log", None) if midi is not None else None
     return log.lines() if log is not None else []
+
+
+def desk_log_rows(midi: Any) -> list[dict[str, str]]:
+    """`desk_log_lines` as data, newest first: ``when``, ``control``,
+    ``what`` and ``layer`` (`midi.DeskEvent`)."""
+    log = getattr(midi, "desk_log", None) if midi is not None else None
+    events = getattr(log, "events", None)
+    if events is None:
+        return []
+    return [{"when": str(e.when), "control": str(e.control), "what": str(e.what),
+             "layer": str(e.layer)} for e in reversed(events)]
+
+
+def frames(ring: Any) -> dict[str, Any] | None:
+    """The frame-time ring's read (`FrameTimes.read`); None with no ring."""
+    return None if ring is None else ring.read()
 
 
 def _midi(deck: Any, registry: Any) -> Any:
@@ -133,7 +203,7 @@ def _midi(deck: Any, registry: Any) -> Any:
     return find("midi") if find is not None else None
 
 
-def read(surface: Any, deck: Any) -> dict[str, Any]:
+def read(surface: Any, deck: Any) -> dict[str, Any]:  # DEBT: system-status-lines-unread
     """The SYSTEM page's status lines on `deck` (see the module)."""
     reloader = handle(surface, deck, "reloader")
     wd = handle(surface, deck, "watchdog")
@@ -141,19 +211,30 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:
     if not hasattr(registry, "lines"):     # a deck over a panel that holds no list
         registry = None
     table = getattr(getattr(deck, "router", None), "table", None)
+    fade, renderer = handle(surface, deck, "fade"), getattr(deck, "renderer", None)
+    ws = [] if registry is None or table is None else devices.wants(table, registry)
+    slots = handle(surface, deck, "outputs")
+    midi = _midi(deck, registry)
+    rows = None if registry is None else device_rows(registry)
     return {
         "reload": None if reloader is None else {
             "status": str(reloader.status or ""), "error": str(reloader.error or ""),
             "restart": str(reloader.restart or "")},
         "stall": None if wd is None else {"error": str(wd.error or ""),
-                                          "line": str(wd.status() or "")},
-        "gpu": gpu_lines(handle(surface, deck, "fade"), getattr(deck, "renderer", None)),
-        "devices": None if registry is None else device_lines(registry),
+                                          "line": str(wd.status() or ""),
+                                          "stalls": int(getattr(wd, "stalls", 0) or 0)},
+        "frames": frames(handle(surface, deck, "frames")),
+        "gpu": gpu_lines(fade, renderer),
+        "gpu_decks": gpu_rows(fade, renderer),
+        "devices": None if registry is None else device_lines(registry, rows),
+        "device_rows": rows,
         "listed": 0 if registry is None else len(registry),
-        "wanted": ([] if registry is None or table is None
-                   else devices.wanted_lines(devices.wants(table, registry))),
-        "publish": publish.lines(handle(surface, deck, "outputs")),
-        "desk_log": desk_log_lines(_midi(deck, registry)),
+        "wanted": devices.wanted_lines(ws),
+        "wanted_rows": want_rows(ws),
+        "publish": publish.lines(slots),
+        "publish_rows": publish.rows(slots),
+        "desk_log": desk_log_lines(midi),
+        "desk_rows": desk_log_rows(midi),
     }
 
 

@@ -67,7 +67,6 @@ DEVICE_GROUP = "analyzer"
 from .bandshape import CEIL, KNEE, N_MAX
 from .duty import NUMBERS as PLAYER_NUMBERS
 from .hands import panel as ui_hands
-from .motion import Motion
 from .nodespec import POSE_KINDS
 from .nodespec import RED as RED_RGB
 from .pads import lanes as pad_lanes
@@ -88,6 +87,30 @@ NOM = 1.0  # the meters' nominal line — a band working normally (the chain has
 FILL = imgui.ImVec4(1.0, 43 / 255, 43 / 255, 0.42)  # a fader's value fill
 GHOST = imgui.ImVec4(1, 1, 1, 0.92)             # the effective value under modulation
 LINE = imgui.ImVec4(0.24, 0.24, 0.26, 1.0)      # rules, frames, idle marks — the one grey line
+
+
+def _hex4(h: str, a: float = 1.0) -> imgui.ImVec4:
+    return imgui.ImVec4(int(h[1:3], 16) / 255, int(h[3:5], 16) / 255, int(h[5:7], 16) / 255, a)
+
+
+# status cards (ui_system): a card a step above the pane, its idle edge and
+# tracks; SOFT the secondary words on a card (≥ 7:1 on CARD); a state's border,
+# its words and its chip's ground — GOOD live, CAUTION lost or waiting, BAD broken
+CARD = _hex4("#18181B")
+CARD_EDGE = _hex4("#26262B")
+CARD_TRACK = _hex4("#2A2A2F")
+SOFT = _hex4("#C9C9CF")
+GOOD = _hex4("#3DDC97")
+GOOD_BG = _hex4("#0B2219")
+CAUTION_TEXT = _hex4("#FFC857")
+CAUTION_BG = _hex4("#2A1A05")
+BAD = _hex4("#FF4D4D")
+BAD_TEXT = _hex4("#FF8A8A")
+BAD_BG = _hex4("#2A0E0E")
+TRACE = _hex4("#5EC8FF")         # a measured trace (the frame times)
+# a stacked bar's parts, in order (the GPU cost per node)
+SERIES = tuple(_hex4(h) for h in ("#5EC8FF", "#A78BFA", "#F472B6", "#FBBF24", "#34D399",
+                                  "#94A3B8"))
 
 # meter landmarks (ENGINEERING §4): nominal 38.5%, knee 48.1% of full scale
 PIN_AT = CEIL * 0.92
@@ -3095,131 +3118,16 @@ class Panel:
         said = c.lines() if c is not None else None
         return [(text, bool(bad)) for text, bad in (said or {}).get("where", ())]
 
-    def _library_lines(self) -> None:
-        for text, bad in self.library_lines():
-            if bad:
-                imgui.text_colored(WARN, text)
-            else:
-                imgui.text_disabled(text)
-            if imgui.is_item_hovered():
-                tooltip(
-                    "this machine's own files: config.toml, bindings.json, windows.json, "
-                    "hands.json, last_install, logs" if text.startswith("machine:") else
-                    "patches and installs as JSON, in the [library] path folder alone; "
-                    "edit a file and the app follows")
-
     def _status(self) -> dict:
         """The SYSTEM page's status lines this frame (`PanelClient.status`);
         empty with no client, or refused."""
         c = ui_client.of(self)
         return (c.status() if c is not None else None) or {}
 
-    def _gpu_timing(self) -> None:
-        """The GPU timing per node (`surface.status.gpu_lines`): the deck on
-        air's block, then, with two decks, what the deck off air costs."""
-        for text in self._status().get("gpu", ()):
-            imgui.text_disabled(text)
-
     def _page_system(self, dt: float) -> None:
-        self._section("system")
-        ui_nav.check(self, "ui.cheatsheet")
-        beside(check_w(ui_nav.TARGETS["ui.desk"].label))
-        ui_nav.check(self, "ui.desk")
-        beside(check_w(ui_nav.TARGETS["ui.pad_diagram"].label))
-        ui_nav.check(self, "ui.pad_diagram")
-        beside(110)
-        ui_nav.combo(self, "ui.pad_view", width=110)
-        from . import ui_knob_lab
-        ui_knob_lab.switch(self)
-        beside(chip_w("Restart process"))
-        self._button("app.restart", "Restart process", small=True)
-        said = self._status().get("reload")
-        if said is not None:
-            imgui.text_disabled(f"hot reload: {said['status'] or 'watching'}")
-            if said["error"]:
-                imgui.text_colored(WARN, said["error"])
-            if said["restart"]:
-                imgui.text_colored(WARN, said["restart"])
-        self._library_lines()
-        c = ui_client.of(self)
-        lines = c.lines() if c is not None else None
-        if lines is not None:
-            ui_loadable.show_line(self, lines)      # the install: the rig's, so it is here
-        if self.config_error:
-            imgui.text_colored(WARN, self.config_error)
-        for note in self.config_notes:
-            imgui.text_disabled(note)
-        if self.dream_error:
-            imgui.text_colored(WARN, self.dream_error)
-        self._stall_status()
-        self._gpu_timing()
-        graph_ms = ui_graph.timing_line(self)     # the GRAPH page's own draw
-        if graph_ms:
-            imgui.text_disabled(graph_ms)
-            # what of it the side pane's open sections took
-            pane_ms = ui_pane.timing_line(self)
-            if pane_ms:
-                imgui.text_disabled(fit_text(pane_ms, imgui.get_content_region_avail().x))
-        thumbs = ui_graph.thumbnail_line(self)    # the GRAPH page's thumbnails
-        if thumbs:
-            imgui.text_disabled(thumbs)
-        sound, warn = ui_media.mixer_line(self)   # the media mixer's stream
-        if sound and warn:
-            imgui.text_colored(WARN, sound)
-        elif sound:
-            imgui.text_disabled(sound)
-        imgui.spacing()
-        self._section("devices")
-        self._device_lines()
-        self._publish_lines()
-        imgui.spacing()
-        self._section("midi")
-        c = ui_client.of(self)
-        if c is None:
-            return
-        if c.describe("desk.slew") is not None:   # knob smoothing (a registry with no table lacks it)
-            self._row("desk.slew")
-        self._desk_log()
-        self._learn_status()
-        if c.describe("desk.pad.feel") is not None:   # the sticks' feel (routing._register_pad_feel)
-            imgui.spacing()
-            self._section("gamepad")
-            # the feel (a spring's loadable patch beside it) and its two knobs, the
-            # feel's shape over the feel working live beside them, as tall as
-            # they are (ui_feel) — beside, since the page has no height to spare
-            said = c.feel("axis")
-            feel = Motion(**said) if said is not None else None
-            plotted = feel is not None and feel.on
-            sp = imgui.get_style().item_spacing.x
-            avail = imgui.get_content_region_avail().x
-            plot_w = min(self.PAD_FEEL_W, avail * 0.4)
-            ctl = (avail - plot_w - sp - LABEL_W
-                   if plotted else -1)          # a control's width, after its label
-            mode = self._view("desk.pad.feel").text()
-            spring = c.view("desk.pad.spring")
-            imgui.begin_group()
-            if mode == "spring" and feel is not None and spring is not None:
-                feel_w = max(ctl * 0.45, 60.0)
-                self._row("desk.pad.feel", feel_w)
-                imgui.same_line()
-                # its loadable patches drawn as their curves
-                picked = ui_feel.spring_picker("##desk.pad.spring", feel, ctl - feel_w - sp)
-                self._tip(spring)
-                self._ctx(spring)
-                if picked is not None:
-                    self._choose(spring, spring.names.index(picked))
-            else:
-                self._row("desk.pad.feel", ctl)
-            for k in {"follow": ("attack", "release"),
-                      "spring": ("duration", "bounce")}.get(mode, ()):
-                self._row(f"desk.pad.{k}", ctl)
-            imgui.end_group()
-            if plotted:
-                imgui.same_line()
-                self._pad_feel_plot(feel, plot_w, imgui.get_item_rect_size().y)
-            # (the sticks' dials, the loadable patch's, are on the GRAPH page's pad node)
-
-    PAD_FEEL_W = 220.0   # the sticks' feel plots (ui_feel), px at most, beside its knobs
+        """The SYSTEM section as status cards (ui_system.py)."""
+        from . import ui_system
+        ui_system.page(self, dt)
 
     def _pad_feel_plot(self, feel, width: float, height: float) -> None:
         """The sticks' feel, its shape over the feel working live: every
@@ -3408,86 +3316,3 @@ class Panel:
             self.dismiss_alerts()
         imgui.end()
         imgui.pop_style_color(2)
-
-    def _stall_status(self) -> None:
-        """The stall log's line (watchdog.py), once it has entries."""
-        wd = self._status().get("stall")
-        if wd is None:
-            return
-        if wd["error"]:
-            imgui.text_colored(WARN, wd["error"])
-        line = wd["line"]
-        if line:
-            imgui.text_colored(WARN, line)
-            if imgui.is_item_hovered():
-                tooltip("a frame took over 2 s, or kill -USR1 asked for a dump: "
-                                  "every thread's stack, newest at the end")
-
-    def _device_lines(self) -> None:
-        """One line per listed device: `role · kind · status ·
-        n sources · last` — `connected`, `lost` (the hardware is not there;
-        it reconnects itself), `off` (its entry says so) or `error: …`
-        (in the warning colour; the registry tries again). Replaces the
-        MIDI and bridge lines; the HANDS page keeps its own status."""
-        said = self._status()
-        lines = said.get("devices")
-        if lines is None:
-            imgui.text_disabled("no device registry")
-            return
-        for line in lines:
-            parts = line.split("  ·  ")
-            if len(parts) > 2 and parts[2].startswith("error"):
-                imgui.text_colored(WARN, line)
-            else:
-                imgui.text_disabled(line)
-        if not said.get("listed"):
-            imgui.text_disabled("no devices — drag one from the player board's tray")
-        for line in said.get("wanted", ()):
-            imgui.text_colored(WARN, line)          # what the loadable patch waits for
-
-    def _publish_lines(self) -> None:
-        """One line per output published out (a sink of the
-        meta controller's): `<kind> out <name> — <fps> fps, readback <ms> ms`, or its
-        error in the warning colour (media/publish.py)."""
-        for line in self._status().get("publish", ()):
-            if " — error" in line:
-                imgui.text_colored(WARN, line)
-            else:
-                imgui.text_disabled(line)
-
-    def _desk_log(self) -> None:
-        """The desk event log: the last twenty presses on the
-        APC40 — the control, what it did, the layer it was read on —
-        newest first, under a fold so the page stays short."""
-        lines = self._status().get("desk_log", ())
-        if not lines:
-            return
-        opened = imgui.tree_node(f"desk log — the last {len(lines)} presses##desklog")
-        if imgui.is_item_hovered():
-            tooltip("each press on the desk: the control, what it did, and the "
-                              "layer it was read on (both: the same on either layer)")
-        if opened:
-            for line in lines:
-                imgui.text_disabled(line)
-            imgui.tree_pop()
-
-    def _learn_status(self) -> None:
-        """The armed param and what the last learn did — a knob's or a
-        hand's, so the line is there with no MIDI adapter at all; a refusal
-        (the global layer, an invariant control) in the
-        warning colour. The ROUTING page's head shows the same line."""
-        said = self._learn_said()
-        if said is None:
-            return
-        refused, learning, last = said["refused"], said["learning"], said["last"]
-        if learning and not (refused and last):
-            imgui.text_colored(RED, f"learning {learning} — {self._learn_hint()}")
-        elif last:
-            if refused:         # (a refusal leaves the learn armed: say both)
-                still = f" — still learning {learning}" if learning else ""
-                imgui.push_style_color(imgui.Col_.text, WARN)
-                imgui.text_wrapped(f"learn: {last}{still}")
-                imgui.pop_style_color()
-            else:
-                imgui.text_disabled(f"learn: {last}")
-        imgui.text_disabled("right-click any control to learn or unbind")

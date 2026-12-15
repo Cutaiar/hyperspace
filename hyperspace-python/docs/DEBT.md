@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### system-status-lines-unread
+
+- **Where:** `hyperspace/surface/status.py:read` (``gpu``, ``devices``, ``wanted``, ``publish``)
+- **What it does now:** the status read builds each of these twice a frame while SYSTEM is drawn: once as the joined lines the old page printed, once as the rows `ui_system` draws its cards from (``gpu_decks``, ``device_rows``, ``wanted_rows``, ``publish_rows``). Nothing in the app reads the line forms any more; the control API still returns them, and `tests/surface/test_status_lines.py` holds their words.
+- **The proper fix:** drop the line forms from `read` (and `gpu_lines`, `device_lines`, `devices.wanted_lines`, `publish.lines` where nothing else calls them), or make them a separate read for a text-only client, and move their tests onto the rows.
+- **Cost while it stays:** a few string joins per device and output each frame SYSTEM is open, and two forms of one fact for a reader of the API to choose between.
+
 ### bumble-libusb-pin
 
 - **Where:** `pyproject.toml` `[tool.uv] override-dependencies`
