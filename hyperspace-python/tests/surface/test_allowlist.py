@@ -47,12 +47,15 @@ def test_a_performer_is_refused_a_knob_that_can_cost_a_frame(rig):
                                  "mandel.1.tier", "mandel.1.skip", "mandel.1.dive_at", "mandel.1.dive_snap", "instances.3.count",
                                  "doublevision.1.copies", "octaves.2.octaves", "shape.1.frac_far",
                                  "delay.1.depth", "resize.1.size", "segment.1.quality",
-                                 "dream.1.layer", "dream.1.steps", "dream.1.octaves"])
+                                 "dream.1.layer", "dream.1.steps", "dream.1.octaves",
+                                 "flow.1.size", "flow.1.levels", "flow.1.window", "flow.1.steps",
+                                 "flow.1.spread"])
 def test_every_frame_cost_knob_is_named(pid):
     assert COST_KNOBS.match(pid)
 
 
-@pytest.mark.parametrize("pid", ["bloom.1.mix", "instances.1.spread", "shape.1.bright", "delay.1.mix"])
+@pytest.mark.parametrize("pid", ["bloom.1.mix", "instances.1.spread", "shape.1.bright", "delay.1.mix",
+                                 "flow.1.hold", "mosh.1.block"])
 def test_a_knob_that_costs_no_frame_is_not_named(pid):
     assert not COST_KNOBS.match(pid)
 

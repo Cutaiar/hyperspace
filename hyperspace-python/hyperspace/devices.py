@@ -265,6 +265,8 @@ class Base:
     its own passes `io` and needs neither."""
 
     kind = ""
+    # the kind as the SYSTEM page's tiles name it; "" names it by `kind` itself
+    kind_words = ""
     schemes: tuple[str, ...] = ()
     feeds: tuple[str, ...] = ()
     layers: tuple[str, ...] = ()
@@ -492,6 +494,7 @@ class MidiDevice(Base):
     itself (`midi.Ports.retry`), redrawing every light when it comes."""
 
     kind = "midi"
+    kind_words = "MIDI desk"
     schemes = ("cc", "note", "pitch")
     feeds = ()                  # MIDI is never a feed source: every message is a row
     wants = ("desk",)           # a knob or a button completes a desk learn
@@ -1755,6 +1758,7 @@ class AudioInDevice(Base):
     file, mix) is an error."""
 
     kind = "audio-in"
+    kind_words = "audio in"
     schemes: tuple[str, ...] = ()
     feeds: tuple[str, ...] = ()
     wants: tuple[str, ...] = ()
@@ -1983,6 +1987,13 @@ def kinds() -> dict[str, type[Base]]:
 def kind_class(kind: str) -> type[Base] | None:
     """The device class of `kind`, or None for a kind the registry lacks."""
     return kinds().get(kind)
+
+
+def kind_words(kind: str) -> str:
+    """`kind` as the SYSTEM page names it: its class's `kind_words`, else
+    `kind` itself (a kind the registry lacks included)."""
+    cls = kind_class(kind)
+    return (cls.kind_words if cls is not None else "") or kind
 
 
 def __getattr__(name: str):

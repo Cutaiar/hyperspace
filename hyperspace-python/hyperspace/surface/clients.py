@@ -56,6 +56,7 @@ COST_KNOBS = re.compile(r"""^(?:
     | resize\.\d+\.size
     | segment\.\d+\.quality
     | dream\.\d+\.(?:layer|steps|octaves)
+    | flow\.\d+\.(?:size|levels|window|steps|spread)
 )$""", re.VERBOSE)
 
 META_WORDS = "{pid} is the meta controller's, set by a person at the desk or before the show; a {role}'s command may not write it"
