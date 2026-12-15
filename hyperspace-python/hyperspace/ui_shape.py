@@ -54,6 +54,8 @@ SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
 LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
         "lines_alpha", "faces_opacity", "screen_strokes", "face_map")
 FRACTAL = tuple(f"frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
+NEST = ("nest", *(f"nest_{k}" for k in ("with", "dive", "twist", "axis", "fit", "slack",
+                                         "spins", "spin")))
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("shape", "view", (FORM,)),
@@ -61,6 +63,7 @@ SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("spin", "rot", SPIN),
     ("look", None, LOOK),
     ("fractal", None, FRACTAL),
+    ("nest", None, NEST),
 )
 NAMED = frozenset(k for _, _, keys in SECTIONS for k in keys)   # every key a section names
 OTHER = "other"          # the header over a param of the node no section names
@@ -106,10 +109,20 @@ def is_fractal(panel, name: str, sh: Any = _ASK) -> bool:
     return sh is not None and bool(sh["fractal"])
 
 
+def can_nest(panel, name: str, sh: Any = _ASK) -> bool:
+    """Can shape node `name` be nested now (`nest.nests`: a 3D shape that is
+    no fractal and no compound shape): the nest section shows only then."""
+    sh = shape(panel, name) if sh is _ASK else sh
+    return (sh is not None and sh["dims"] == 3 and not sh["fractal"]
+            and sh["family"] != "Compound shapes")
+
+
 def shown(panel, name: str, sh: Any = _ASK) -> tuple[str, ...]:
-    """The sections drawn now, in order: the fractal's only for a fractal."""
-    frac = is_fractal(panel, name, sh)
-    return tuple(t for t, _, _ in SECTIONS if t != "fractal" or frac)
+    """The sections drawn now, in order: the fractal's only for a fractal,
+    the nest's only for a shape that can be nested."""
+    sh = shape(panel, name) if sh is _ASK else sh
+    gone = {"fractal": not is_fractal(panel, name, sh), "nest": not can_nest(panel, name, sh)}
+    return tuple(t for t, _, _ in SECTIONS if not gone.get(t, False))
 
 
 def fractal_lines(panel, name: str, dive, sh: Any = _ASK) -> list[str]:
@@ -181,6 +194,20 @@ def fractal_spec(name: str) -> list:
             [(f"{s}.frac_additive", rh), (f"{s}.frac_top", rh)]]
 
 
+def nest_spec(panel, name: str) -> list:
+    """The nest's form: its switch alone while it is off."""
+    fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
+    s = name
+    if not value(panel, f"{s}.nest"):
+        return [[(f"{s}.nest", rh)]]
+
+    def choice(key: str) -> tuple[str, float]:
+        return f"{s}.{key}", ui_fields.labelled_h(panel, f"{s}.{key}")
+    return [[(f"{s}.nest", rh)], [choice("nest_with")], [(f"{s}.nest_dive", fh)],
+            [(f"{s}.nest_twist", fh)], [choice("nest_axis"), choice("nest_fit")],
+            [(f"{s}.nest_slack", fh)], [choice("nest_spins")], [(f"{s}.nest_spin", fh)]]
+
+
 # ---------------------------------------------------------------- drawing
 
 def hero(panel, name: str, sh: Any = _ASK) -> None:
@@ -246,7 +273,8 @@ def draw(panel, name: str, pids, dive=None) -> None:
 def spec(panel, name: str, title: str) -> list:
     """Shape node `name`'s section `title`'s form, as `ui_fields.rows` takes it."""
     return {"transform": transform_spec, "spin": spin_spec, "fractal": fractal_spec,
-            "look": lambda n: look_spec(panel, n)}[title](name)
+            "look": lambda n: look_spec(panel, n),
+            "nest": lambda n: nest_spec(panel, n)}[title](name)
 
 
 def cells(name: str, form_spec) -> list[str]:

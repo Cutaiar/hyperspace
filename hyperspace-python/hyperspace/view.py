@@ -34,6 +34,7 @@ from .geometry import (
     pose_angles,
     spin_keys,
 )
+from .ladder import Ladder
 from .nodespec import (  # noqa: F401 — the node kinds' words, read as view.SHAPE_KIND
     CAMERA_KIND,
     INSTANCES_KIND,
@@ -807,6 +808,22 @@ class ShapeState(Placed, writes.Observed):
     # dives without end and a negative one climbs back out to the whole shape.
     # The look's own: saved and routable (`shape.1.frac_dive`)
     frac_dive: float = 0.0
+    # the nest (nest.py): the shape drawn as levels, itself inside itself (or
+    # `nest_with`: 0 itself, else a shape's catalog index + 1), each level
+    # turned `nest_twist` degrees about `nest_axis` from its parent and as
+    # large as `nest_fit` lets it be × `nest_slack`. `nest_dive` is levels a
+    # second and `nest_spin` turns a second, the way `nest_spins` says; their
+    # phases are `nest_clock`, not saved
+    nest: bool = False
+    nest_with: int = 0
+    nest_twist: float = 0.0
+    nest_axis: int = 0
+    nest_fit: int = 1
+    nest_slack: float = 1.0
+    nest_dive: float = 0.25
+    nest_spins: int = 0
+    nest_spin: float = 0.0
+    nest_clock: Ladder = field(default_factory=Ladder, repr=False, compare=False)
     faces: bool = False          # translucent face fills under the wireframe
     # the faces' opacity: 0 the faint see-through fill, 1 opaque — the
     # faces then write depth before the lines and points, which they hide
@@ -919,7 +936,10 @@ class ShapeState(Placed, writes.Observed):
         """The frame's spin, while `playing`: every integrated pair turned by
         the exponential of dt × the plane rates at its fraction (a 3D part's,
         and every part's under the 3D switch, by the 3D planes alone), each
-        plane's phase moved by its own."""
+        plane's phase moved by its own. The nest's phases move whether or
+        not the spin plays: its dive and its spin have rates of their own."""
+        if self.nest:
+            self.nest_clock.advance(dt, self.nest_dive, self.nest_twist, self.nest_spin)
         if not self.playing:
             return
         rates = [dt * self.speed * RATE[p] * self.rate[p] if self.planes[p] else 0.0

@@ -78,7 +78,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple
 
-from . import fractal, groupwords, patterns, tapers, undo, writes
+from . import fractal, groupwords, nest, patterns, tapers, undo, writes
 from . import ghost as ghosts
 from .bands import CEIL, NORMS, SHAPERS
 from .bandshape import CURVES, F_HI, F_LO, Q_HI, Q_LO
@@ -1929,7 +1929,9 @@ NODE_PADS: dict[str, tuple[NodePad, ...]] = {
 _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLANE_NAMES),
                "points", "lines", "points_alpha", "lines_alpha", "screen_strokes",
                "frac_detail", "frac_far", "frac_near", "frac_dive", "frac_top",
-               "frac_additive", "faces", "faces_opacity", "three_d", "rotate",
+               "frac_additive", "nest", "nest_with", "nest_twist", "nest_axis", "nest_fit",
+               "nest_slack", "nest_dive", "nest_spins", "nest_spin",
+               "faces", "faces_opacity", "three_d", "rotate",
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
                "reset_w", "scale", "position.x", "position.y", "position.z", "orientation.x",
                "orientation.y", "orientation.z", "reset",
@@ -2016,6 +2018,45 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
              tip="A fractal only. Off: its lines and faces are sorted far to near on "
                  "the CPU, as every shape's are. On: its cells are drawn on the GPU, "
                  "unsorted, and add up where they overlap.")
+    # The nest section (nest.py): a 3D shape drawn as levels of itself. Off,
+    # the shape is drawn as it always was, whatever the section's other params
+    r.toggle(f"{sid}.nest", "Nest", *_attr(st, "nest"), group=g,
+             tip="A 3D shape only. Draws the shape with itself inside it, and inside "
+                 "that again, without end: each level turned by Twist and as large as "
+                 "fits its parent. Dive moves through the levels.")
+    r.enum(f"{sid}.nest_with", "Alternates with", *_attr(st, "nest_with"),
+           nest.with_choices(), group=g,
+           tip="The shape of every other level of the nest: itself for one shape all the "
+               "way down, or another 3D shape — a cube and an octahedron, a dodecahedron "
+               "and an icosahedron. A shape that cannot be nested reads as itself.")
+    r.continuous(f"{sid}.nest_twist", "Twist", *_attr(st, "nest_twist"), lo=-180.0, hi=180.0,
+                 fmt=lambda v: f"{v:+.1f}°", group=g,
+                 tip="Degrees each level of the nest is turned from its parent, about "
+                     "the nest's axis. 90 seats a tetrahedron in a tetrahedron; a few "
+                     "degrees makes a whirl.")
+    r.enum(f"{sid}.nest_axis", "Axis", *_attr(st, "nest_axis"), list(nest.AXES), group=g,
+           tip="The axis the nest's twist and spin turn about, in the shape's own frame: "
+               "upright, through a cube's corner, or one that is no symmetry's.")
+    r.enum(f"{sid}.nest_fit", "Fit", *_attr(st, "nest_fit"), list(nest.FITS), group=g,
+           tip="Touching: each level is as large as fits inside its parent's faces at "
+               "the turn it has, so its size follows the twist and the spin. Insphere: "
+               "each level fits the sphere inside its parent, one size whatever the turn.")
+    r.continuous(f"{sid}.nest_slack", "Slack", *_attr(st, "nest_slack"), lo=0.5, hi=1.0,
+                 fmt=lambda v: f"{v:.2f}×", group=g,
+                 tip="Each level's size against the largest that fits: below 1 leaves a "
+                     "gap all round.")
+    r.continuous(f"{sid}.nest_dive", "Dive", *_attr(st, "nest_dive"), lo=-4.0, hi=4.0,
+                 fmt=lambda v: f"{v:+.2f} levels/s", group=g,
+                 tip="Levels of the nest a second: up dives in, down backs out, 0 holds. "
+                     "It never ends either way.")
+    r.enum(f"{sid}.nest_spins", "Spins", *_attr(st, "nest_spins"), list(nest.SPINS), group=g,
+           tip="How Spin turns the nest's levels against each other. Counter: every "
+               "other level the other way. Incremented: each level a step more than the "
+               "one outside it. The shape's own spin turns them all as one.")
+    r.continuous(f"{sid}.nest_spin", "Spin", *_attr(st, "nest_spin"), lo=-1.0, hi=1.0,
+                 fmt=lambda v: f"{v:+.2f} turns/s", group=g,
+                 tip="Turns a second of the nest's levels against each other, about the "
+                     "nest's axis; 0 holds each where Twist puts it.")
     r.toggle(f"{sid}.faces", "Faces", *_attr(st, "faces"), group=g,
              tip="Translucent fills on the true 2-faces, under the wireframe. "
                  "First build per shape takes a moment (extraction is cached).")
