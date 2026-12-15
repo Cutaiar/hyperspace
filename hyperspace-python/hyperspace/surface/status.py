@@ -117,7 +117,7 @@ def gpu_rows(fade: Any, renderer: Any) -> list[dict[str, Any]]:
 
 def device_rows(registry: Any) -> list[dict[str, Any]]:
     """One dict per listed device (`DeviceRegistry.lines`): ``role``,
-    ``kind``, ``status`` (``connected``, ``lost``, ``off`` or ``error: …``),
+    ``kind``, ``label`` (the kind in words, `devices.kind_label`), ``status`` (``connected``, ``lost``, ``off`` or ``error: …``),
     ``sources`` (how many), ``last``, and ``under``: for an analyzer, the
     role of the listed device it listens to (`AnalyzerDevice.source`), ""
     otherwise. In the list's order, but an analyzer under a listed source
@@ -135,8 +135,9 @@ def device_rows(registry: Any) -> list[dict[str, Any]]:
             under.setdefault(src, []).append(r)
 
     def said(role, kind, status, n, last, src="") -> dict[str, Any]:
-        return {"role": str(role), "kind": str(kind), "status": str(status), "sources": int(n),
-                "last": str(last or ""), "under": src, "analyzer": role in sources}
+        return {"role": str(role), "kind": str(kind), "label": devices.kind_label(str(kind)),
+                "status": str(status), "sources": int(n), "last": str(last or ""),
+                "under": src, "analyzer": role in sources}
 
     out = []
     placed = {r[0] for rs in under.values() for r in rs}

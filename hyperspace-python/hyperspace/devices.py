@@ -193,10 +193,13 @@ class Device(Protocol):
     `reg.apply`. `targets` are the live objects the hot reloader re-classes.
     `wants` are what a Learn can be armed for and this device completes
     (``desk`` for MIDI, ``pad``, ``hand:left`` /
-    ``hand:right``; a new device's role by default)."""
+    ``hand:right``; a new device's role by default). `label` is its kind
+    in words on the SYSTEM page, "" where the kind's name says it
+    (`kind_label`)."""
 
     role: str
     kind: str
+    label: str
     schemes: tuple[str, ...]
     feeds: tuple[str, ...]
     layers: tuple[str, ...]
@@ -265,6 +268,7 @@ class Base:
     its own passes `io` and needs neither."""
 
     kind = ""
+    label = ""
     schemes: tuple[str, ...] = ()
     feeds: tuple[str, ...] = ()
     layers: tuple[str, ...] = ()
@@ -492,6 +496,7 @@ class MidiDevice(Base):
     itself (`midi.Ports.retry`), redrawing every light when it comes."""
 
     kind = "midi"
+    label = "MIDI desk"
     schemes = ("cc", "note", "pitch")
     feeds = ()                  # MIDI is never a feed source: every message is a row
     wants = ("desk",)           # a knob or a button completes a desk learn
@@ -1755,6 +1760,7 @@ class AudioInDevice(Base):
     file, mix) is an error."""
 
     kind = "audio-in"
+    label = "audio in"
     schemes: tuple[str, ...] = ()
     feeds: tuple[str, ...] = ()
     wants: tuple[str, ...] = ()
@@ -1983,6 +1989,13 @@ def kinds() -> dict[str, type[Base]]:
 def kind_class(kind: str) -> type[Base] | None:
     """The device class of `kind`, or None for a kind the registry lacks."""
     return kinds().get(kind)
+
+
+def kind_label(kind: str) -> str:
+    """`kind` in words, as its device class labels it; the kind's own name
+    where the class gives no label or the registry lacks the kind."""
+    cls = kind_class(kind)
+    return (getattr(cls, "label", "") if cls is not None else "") or kind
 
 
 def __getattr__(name: str):

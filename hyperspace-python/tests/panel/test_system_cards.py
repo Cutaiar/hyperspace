@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from hyperspace import ui_system
+from hyperspace import devices, ui_system
 from hyperspace.frametimes import BUDGET_MS
 
 
 def _row(role, kind, status, n=0, last="", under=""):
-    return {"role": role, "kind": kind, "status": status, "sources": n, "last": last,
-            "under": under, "analyzer": kind == "analyzer"}
+    return {"role": role, "kind": kind, "label": devices.kind_label(kind), "status": status,
+            "sources": n, "last": last, "under": under, "analyzer": kind == "analyzer"}
 
 
 def test_a_status_is_a_state_a_chip_word_and_a_reason():
@@ -23,7 +23,7 @@ def test_tiles_put_analyzers_in_their_source_broken_first_off_last_and_a_missing
     st = {"device_rows": [
         _row("leap", "hands", "off"),
         _row("apc40", "midi", "connected", 0, "Akai APC40  ·  12 bindings"),
-        _row("scarlett", "interface", "connected", 2, "Scarlett 2i2"),
+        _row("scarlett", "audio-in", "connected", 2, "Scarlett 2i2"),
         _row("scar-1", "analyzer", "lost", 8, "", under="scarlett"),
         _row("bridge", "bridge", "error: port 9000 in use", 16),
         _row("mic-1", "analyzer", "connected", 8, "8 bands")],
@@ -42,6 +42,14 @@ def test_tiles_put_analyzers_in_their_source_broken_first_off_last_and_a_missing
     assert by["apc40"].waits == "the patch waits: 6 controls"
     assert by["bridge"].why == "port 9000 in use"
     assert by["key"].last == "not set up on this Mac · 3 controls wait"
+
+
+def test_a_kind_reads_as_its_device_class_labels_it_or_as_its_own_name():
+    assert [devices.kind_label(k) for k in ("midi", "osc", "kinect", "ndi", "audio-in")] == [
+        "MIDI desk", "OSC", "Kinect", "NDI in", "audio in"]
+    assert [devices.kind_label(k) for k in ("gamepad", "hands", "analyzer", "camera")] == [
+        "gamepad", "hands", "analyzer", "camera"]
+    assert devices.kind_label("no-such-kind") == "no-such-kind"
 
 
 def test_the_trace_keeps_each_buckets_longest_frame_and_marks_the_spikes():

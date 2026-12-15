@@ -181,6 +181,7 @@ class OscDevice(Base):
     too (`rows`)."""
 
     kind = "osc"
+    label = "OSC"
 
     def __init__(self, role: str, entry: dict | None = None, ctx: Context | None = None, *,
                  io=None):

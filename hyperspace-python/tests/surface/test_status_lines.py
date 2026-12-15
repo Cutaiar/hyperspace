@@ -159,7 +159,8 @@ def test_device_rows_put_an_analyzer_under_its_listed_source_and_match_the_lines
     assert [(r["role"], r["under"], r["analyzer"]) for r in rows] == [
         ("scarlett", "", False), ("mic-1", "scarlett", True), ("apc40", "", False),
         ("room", "", True)]
-    assert rows[2] == {"role": "apc40", "kind": "midi", "status": "error: no such port",
+    assert rows[2] == {"role": "apc40", "kind": "midi", "label": "MIDI desk",
+                       "status": "error: no such port",
                        "sources": 0, "last": "", "under": "", "analyzer": False}
     assert status.device_lines(reg) == [
         "scarlett  ·  interface  ·  connected  ·  2 sources  ·  Scarlett 2i2",
