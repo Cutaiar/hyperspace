@@ -2596,8 +2596,9 @@ the picture's own aspect. The patch file and its schema say nothing of it.
 - **The start screen.** `ui_patch_browser.start`, from `Panel.draw`, while
   `Panel.start_screen` is up (app.main sets it at a launch whose
   `Library.launch` is `screen`; the panel's own state, never saved): a modal popup
-  over the panel of the first `START_SHOWN` recent patches, the browser's
-  tiles (`##start.<name>`), asked once (`PanelClient.recent`). A click
+  over the panel of the first `START_SHOWN` recent patches as cards
+  (`_card`, `##start.<name>`: a head with an icon and the patch's name over
+  its thumbnail, `START_COLS` a row), asked once (`PanelClient.recent`). A click
   sends `load` with `air` — the panel's deck at a launch is the one on
   air, and the pick is what the launch opens — and closes it; Esc or a
   click beside it closes it; with no recent patch it never opens.

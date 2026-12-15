@@ -65,11 +65,13 @@ Everything here reaches the library through the panel's client: the patches'
 names and the folders on the poll cadence (`ui_loadable.names`,
 `PanelClient.folders`), the deck's patch off the strip's read.
 
-**The start screen** (`start`) is the same tiles over the whole panel, once,
+**The start screen** (`start`) is the patches as cards over the whole panel, once,
 at a launch on a Mac whose launch opens the start screen
 (`Panel.start_screen`, the SYSTEM section's "a launch opens"): this Mac's recent patches, the newest first
-(`PanelClient.recent`, asked once), `START_SHOWN` at most, each with its
-thumbnail and name. A click on one opens it on the panel's deck (``load``
+(`PanelClient.recent`, asked once), `START_SHOWN` at most, `START_COLS` a
+row. A card (`_card`) is a rounded ground a step above the screen's, lighter
+under the pointer: a head with Lucide's shapes in the one red and the
+patch's name, and under it its thumbnail, 16:9, inset and rounded. A click on one opens it on the panel's deck (``load``
 with ``air``: at a launch that deck is the one on air) and closes the
 screen; Esc or a click beside it closes it and leaves the launch's patch.
 With no recent patch it never opens.
@@ -121,8 +123,14 @@ SEARCH_TIP = ("Search the patches and folders here by name; a few letters in ord
               "from the first row goes up a folder. / starts a search from anywhere on the panel.")
 OFF_AIR_TIP = "click: it loads on the deck off air"
 START = "##start"       # the start screen's popup
-START_SHOWN = 8         # the recent patches it shows, at most
-START_COLS = 4          # …this many a row, where the window has the room
+START_SHOWN = 6         # the recent patches it shows, at most
+START_COLS = 3          # …this many a row, where the window has the room
+CARD_W = 248.0          # px: a card's width, at most
+CARD_PAD = 8.0          # px: from a card's edge to its head and its picture
+CARD_HEAD = 30.0        # px: a card's head, its icon and name
+CARD_ICON = 16.0        # px: the head's icon
+CARD_R = 12.0           # px: a card's corners
+CARD_GAP = 12.0         # px between cards
 START_EDGE = 48.0       # px the screen keeps from the window's edges
 START_HEAD = "recent patches"
 START_HINT = "click one to open it  ·  esc closes"
@@ -567,14 +575,13 @@ def _folder_tile(panel, folder: str, held_: list[str], w: float, h: float,
         st["folder"] = folder
 
 
-def _tile(panel, name: str, w: float, h: float, current: bool, wants: list[str],
-          key: str = "browse", tip: str = OFF_AIR_TIP) -> bool:
+def _tile(panel, name: str, w: float, h: float, current: bool, wants: list[str]) -> bool:
     """One patch: its thumbnail filling a 16:9 box the tile's width (the
     picture by name, kind ``patch``; a dark box until it is there, its name
     then asked for), its name under it. The box is outlined under the
-    pointer, and in red on the deck's patch. Its id is ``##<key>.<name>``
-    and `tip` what a click does, in its hover. True when clicked."""
-    hit = imgui.invisible_button(f"##{key}.{name}", imgui.ImVec2(w, h))
+    pointer, and in red on the deck's patch. True when clicked: the grid
+    then loads it off air."""
+    hit = imgui.invisible_button(f"##browse.{name}", imgui.ImVec2(w, h))
     a = imgui.get_item_rect_min()
     dl = imgui.get_window_draw_list()
     hovered = imgui.is_item_hovered()
@@ -596,7 +603,48 @@ def _tile(panel, name: str, w: float, h: float, current: bool, wants: list[str],
                 ui.u32(ui.TEXT if current or hovered else ui.DIM), ui.fit_text(leaf, w))
     imgui.pop_font()
     if hovered:
-        ui.tooltip(f"{name}\n{tip}" + ("\non this deck now" if current else ""))
+        ui.tooltip(f"{name}\n{OFF_AIR_TIP}" + ("\non this deck now" if current else ""))
+    return hit
+
+
+def card_h(w: float) -> float:
+    """A card `w` wide: its head, then its 16:9 picture inset by `CARD_PAD`."""
+    return CARD_HEAD + (w - 2 * CARD_PAD) * 9 / 16 + CARD_PAD
+
+
+def _card(panel, name: str, w: float, wants: list[str]) -> bool:
+    """One patch as a start screen's card (the module docstring), its id
+    ``##start.<name>``; a dark box where its picture is not made, its name
+    then asked for. True when clicked."""
+    hit = imgui.invisible_button(f"##start.{name}", imgui.ImVec2(w, card_h(w)))
+    a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    dl = imgui.get_window_draw_list()
+    hovered = imgui.is_item_hovered()
+    dl.add_rect_filled(a, b, ui.u32(ui.CARD_TRACK if hovered else ui.CARD_EDGE), CARD_R)
+    x = a.x + CARD_PAD + 2.0
+    if ui_kit.ready():
+        ui_kit.mod("draw").icon(dl, "shapes", x, a.y + (CARD_HEAD - CARD_ICON) / 2, CARD_ICON,
+                                (ui.RED.x, ui.RED.y, ui.RED.z, ui.RED.w))
+        x += CARD_ICON + CARD_PAD
+    imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
+    leaf = ui.fit_text(name.rpartition("/")[2], max(1.0, b.x - CARD_PAD - x))
+    dl.add_text(imgui.ImVec2(x, a.y + (CARD_HEAD - imgui.get_text_line_height()) / 2),
+                ui.u32(ui.TEXT), leaf)
+    imgui.pop_font()
+    p0 = imgui.ImVec2(a.x + CARD_PAD, a.y + CARD_HEAD)
+    p1 = imgui.ImVec2(b.x - CARD_PAD, b.y - CARD_PAD)
+    client = ui_client.of(panel)
+    tex = client.picture("patch", name) if client is not None else None
+    alpha = _arrived(_state(panel), name, tex is not None)
+    if alpha < 1.0:
+        dl.add_rect_filled(p0, p1, ui.u32(ui_media.DEAD), ui.ROUND)
+    if tex is None:
+        wants.append(name)
+    else:
+        ui_media._image_cover(dl, tex, p0, p1, ui.ROUND, alpha)
+    if hovered:
+        imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
+        ui.tooltip(f"{name}\n{START_TIP}")
     return hit
 
 
@@ -619,13 +667,12 @@ def start(panel) -> None:
         panel.start_screen = False
         return
     vp = imgui.get_main_viewport()
-    gap = imgui.get_style().item_spacing
     pad = imgui.get_style().window_padding.x
     room = vp.size.x - 2 * (START_EDGE + pad)
-    cols = max(1, min(START_COLS, len(names), int((room + gap.x) // (TILE_MAX + gap.x))))
-    w = max(1.0, min(TILE_MAX, room))
+    cols = max(1, min(START_COLS, len(names), int((room + CARD_GAP) // (CARD_W + CARD_GAP))))
+    w = max(1.0, min(CARD_W, room))
     imgui.set_next_window_pos(vp.get_center(), imgui.Cond_.always, imgui.ImVec2(0.5, 0.5))
-    imgui.set_next_window_size(imgui.ImVec2(cols * w + (cols - 1) * gap.x + 2 * pad, 0))
+    imgui.set_next_window_size(imgui.ImVec2(cols * w + (cols - 1) * CARD_GAP + 2 * pad, 0))
     F = imgui.WindowFlags_
     opened, _ = imgui.begin_popup_modal(
         START, None, F.no_saved_settings | F.no_resize | F.no_move | F.no_title_bar)
@@ -639,13 +686,15 @@ def start(panel) -> None:
         ui._micro(START_HINT, ui.FAINT)
     wants: list[str] = []
     done = False
+    imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(CARD_GAP, CARD_GAP))
     for k, name in enumerate(names):
         if k % cols:
             imgui.same_line()
-        if _tile(panel, name, w, tile_h(w), False, wants, "start", START_TIP):
+        if _card(panel, name, w, wants):
             ui_loadable._send(panel, Command("load", LOADABLE, {"name": name, "air": True}),
                               f"open {name}")
             done = True
+    imgui.pop_style_var()
     beside = imgui.is_mouse_clicked(0) and not imgui.is_window_hovered(
         imgui.HoveredFlags_.root_and_child_windows
         | imgui.HoveredFlags_.allow_when_blocked_by_active_item)
