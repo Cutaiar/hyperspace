@@ -42,7 +42,7 @@ KEY_GROUP = "key"  # black is clear's knobs, `key.<node>.*`
 # a hands guide node's kind (`hands.<n>.guide`, its params `hands.<n>.guide.*`)
 GUIDE_KIND = "guide"
 
-# shape.<n>.face_upright's choices
+# shape.<n>.face_turn's choices
 FACE_TURNS = ["fixed", "upright", "hand-off"]
 FIXED_TURN, UPRIGHT_TURN, HANDOFF_TURN = range(3)
 

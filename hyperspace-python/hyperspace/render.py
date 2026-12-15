@@ -643,24 +643,34 @@ def face_turns(uv: np.ndarray, fid: np.ndarray,
     upright on screen (radians, for `turn_uv`), whether it is seen mirrored,
     and whether any triangle of it is in front of the eye. Each face's
     uv → screen map is the uv-area weighted sum of its triangles' affine
-    maps; theta is the turn of that map (after a flip in v, if mirrored)."""
+    maps; theta is the turn of that map (after a flip in v, if mirrored).
+    An edge-on face's map is near singular, so its mirror is a toss-up; it
+    is all but unseen."""
     uv = np.asarray(uv, dtype=np.float64)
     fid = np.asarray(fid, dtype=np.int64)
-    U = (uv[:, 1:] - uv[:, :1]).transpose(0, 2, 1)       # (T, 2, 2), edges as columns
-    S = (px[:, 1:] - px[:, :1]).transpose(0, 2, 1)
-    area = U[:, 0, 0] * U[:, 1, 1] - U[:, 0, 1] * U[:, 1, 0]
-    ok = (np.abs(area) > 1e-12) & np.isfinite(S).all(axis=(1, 2))
-    J = np.zeros_like(U)
-    if ok.any():
-        J[ok] = S[ok] @ np.linalg.inv(U[ok]) * np.abs(area[ok])[:, None, None]
+    e1, e2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    s1, s2 = px[:, 1] - px[:, 0], px[:, 2] - px[:, 0]
+    area = e1[:, 0] * e2[:, 1] - e2[:, 0] * e1[:, 1]
+    ok = (np.abs(area) > 1e-12) & np.isfinite(s1).all(axis=1) & np.isfinite(s2).all(axis=1)
+    # J · |area| = S · adj(U) · sign(area), U the uv edges and S the screen
+    # edges as columns, written out per entry
+    sign = np.where(ok, np.sign(area), 0.0)
+    s1 = np.where(ok[:, None], s1, 0.0)
+    s2 = np.where(ok[:, None], s2, 0.0)
     nf = int(fid.max()) + 1 if len(fid) else 0
-    Jf = np.zeros((nf, 2, 2))
-    np.add.at(Jf, fid, J)
-    mirror = (Jf[:, 0, 0] * Jf[:, 1, 1] - Jf[:, 0, 1] * Jf[:, 1, 0]) < 0
-    Jm = Jf.copy()
-    Jm[mirror, :, 1] *= -1.0                              # J · diag(1, −1)
-    theta = np.arctan2(Jm[:, 1, 0] - Jm[:, 0, 1], Jm[:, 0, 0] + Jm[:, 1, 1])
-    return theta, mirror, np.abs(Jf).sum(axis=(1, 2)) > 0
+
+    def per_face(x: np.ndarray) -> np.ndarray:
+        return np.bincount(fid, weights=x * sign, minlength=nf)
+
+    j00 = per_face(s1[:, 0] * e2[:, 1] - s2[:, 0] * e1[:, 1])
+    j01 = per_face(s2[:, 0] * e1[:, 0] - s1[:, 0] * e2[:, 0])
+    j10 = per_face(s1[:, 1] * e2[:, 1] - s2[:, 1] * e1[:, 1])
+    j11 = per_face(s2[:, 1] * e1[:, 0] - s1[:, 1] * e2[:, 0])
+    mirror = j00 * j11 - j01 * j10 < 0
+    m = np.where(mirror, -1.0, 1.0)                        # J · diag(1, m)
+    theta = np.arctan2(j10 - j01 * m, j00 + j11 * m)
+    seen = (np.abs(j00) + np.abs(j01) + np.abs(j10) + np.abs(j11)) > 0
+    return theta, mirror, seen
 
 
 def turn_uv(uv: np.ndarray, fid: np.ndarray, theta: np.ndarray, mirror: np.ndarray,
@@ -672,10 +682,10 @@ def turn_uv(uv: np.ndarray, fid: np.ndarray, theta: np.ndarray, mirror: np.ndarr
     uvs exactly."""
     uv = np.asarray(uv, dtype=np.float64)
     fid = np.asarray(fid, dtype=np.int64)
-    c, s = np.cos(theta), np.sin(theta)
-    A = np.stack([np.stack([c, -s], -1), np.stack([s, c], -1)], -2)
-    A[mirror, :, 1] *= -1.0
-    turned = 0.5 + np.einsum("tij,tkj->tki", A[fid], uv - 0.5)
+    c, s = np.cos(theta)[fid][:, None], np.sin(theta)[fid][:, None]
+    x = uv[..., 0] - 0.5
+    y = (uv[..., 1] - 0.5) * np.where(mirror, -1.0, 1.0)[fid][:, None]
+    turned = np.stack([0.5 + c * x - s * y, 0.5 + s * x + c * y], axis=-1)
     return np.where(seen[fid][:, None, None], turned, uv)
 
 
@@ -695,8 +705,9 @@ class FaceIds:
     """How much of the screen each face covers, for the hand-off: the faces
     of one pose drawn solid into a small target (FACE_ID_PX²), each
     fragment its face's id, the nearest one kept by the depth test. `draw`
-    starts the read into a buffer without waiting; `counts` takes it up on
-    the next frame, so the GPU has finished. The buffers it reads are the
+    starts the read into the next of a ring of buffers (FACE_ID_RING)
+    without waiting; `counts` takes up the one filled FACE_ID_LAG draws
+    before, so the GPU has finished it. The buffers it reads are the
     renderer's face and copy buffers (`Renderer._fbuf`, `_ibuf`)."""
 
     def __init__(self, ctx: moderngl.Context, fbuf: moderngl.Buffer, ibuf: moderngl.Buffer):
@@ -708,16 +719,22 @@ class FaceIds:
         self.tex = ctx.texture(size, 1, dtype="f4")
         self.depth = ctx.depth_renderbuffer(size)
         self.fbo = ctx.framebuffer([self.tex], self.depth)
-        self.pbo = ctx.buffer(reserve=FACE_ID_PX * FACE_ID_PX * 4)
-        self.pending: tuple[object, int] | None = None     # (whose, faces) read into pbo
+        self.ring = [ctx.buffer(reserve=FACE_ID_PX * FACE_ID_PX * 4)
+                     for _ in range(FACE_ID_RING)]
+        self.next = 0
+        # the filled buffers not yet read, oldest first: (whose, faces, slot)
+        self.pending: list[tuple[object, int, int]] = []
 
     def draw(self, whose: object, faces: int, mats: tuple, verts: int, copies: int) -> None:
         """The faces in the face buffer (`verts` vertices, `copies` copies
         from the copy buffer) through `mats` (the camera's u_vp, u_model),
-        read into the buffer for `whose` (`counts`). The framebuffer, the
-        viewport, the depth test and the blend are as they were after."""
+        read into the ring for `whose` (`counts`). With the ring full the
+        oldest unread fill is dropped. The framebuffer, the viewport, the
+        depth test and the blend are as they were after."""
         ctx = self.ctx
         was, vp = ctx.fbo, tuple(ctx.viewport)
+        slot = self.next
+        self.pending = [q for q in self.pending if q[2] != slot]
         try:
             self.fbo.use()
             ctx.viewport = (0, 0, FACE_ID_PX, FACE_ID_PX)
@@ -727,8 +744,9 @@ class FaceIds:
             self.prog["u_vp"].write(mats[0])
             self.prog["u_model"].write(mats[1])
             self.vao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
-            self.fbo.read_into(self.pbo, components=1, dtype="f4")
-            self.pending = (whose, faces)
+            self.fbo.read_into(self.ring[slot], components=1, dtype="f4")
+            self.pending.append((whose, faces, slot))
+            self.next = (slot + 1) % FACE_ID_RING
         finally:
             ctx.disable(moderngl.DEPTH_TEST)
             ctx.enable(moderngl.BLEND)
@@ -737,17 +755,21 @@ class FaceIds:
                 ctx.viewport = vp
 
     def counts(self, whose: object, faces: int) -> np.ndarray | None:
-        """The pixels each of `faces` faces covered in the last `draw` for
-        `whose`, (faces,) ints; None if the last draw was another's or none."""
-        if self.pending != (whose, faces):
+        """The pixels each of `faces` faces covered in the oldest unread
+        fill, once FACE_ID_LAG fills are waiting: (faces,) ints, the fill
+        then read. None while fewer are waiting, or if the oldest was
+        another's (`whose`) or of another count of faces (it is dropped)."""
+        if len(self.pending) < FACE_ID_LAG:
             return None
-        self.pending = None
-        ids = np.rint(np.frombuffer(self.pbo.read(), dtype="f4")).astype(np.int64)
+        got, n, slot = self.pending.pop(0)
+        if (got, n) != (whose, faces):
+            return None
+        ids = np.rint(np.frombuffer(self.ring[slot].read(), dtype="f4")).astype(np.int64)
         ids = ids[(ids > 0) & (ids <= faces)] - 1
         return np.bincount(ids, minlength=faces)
 
     def release(self) -> None:
-        for res in (self.vao, self.prog, self.fbo, self.tex, self.depth, self.pbo):
+        for res in (self.vao, self.prog, self.fbo, self.tex, self.depth, *self.ring):
             res.release()
 
 
@@ -783,7 +805,7 @@ HANDOFF_FOCUS = 8.0
 
 class FaceTurns:
     """One shape's faces' held turns, for the hand-off
-    (`shape.<n>.face_upright` HANDOFF_TURN). How much a face is seen is
+    (`shape.<n>.face_turn` HANDOFF_TURN). How much a face is seen is
     taken against the front face's (`share`, 1 at the front). The front
     face keeps its turn, so its picture stays fixed to it; every other face
     turns toward what the front faces show — the upright turn plus their
@@ -912,6 +934,11 @@ void main() { f_id = v_fid + 1.0; }
 # the id pass's square target, px a side: enough to rank the faces by how
 # much of the screen each covers, small enough to read back every frame
 FACE_ID_PX = 96
+# the id pass's reads: a ring of this many buffers, each read this many
+# draws after it was filled, so the GPU has finished it and the read does
+# not wait (a GPU running up to FACE_ID_LAG frames behind never stalls it)
+FACE_ID_RING = 3
+FACE_ID_LAG = 2
 
 POINT_VS = """
 #version 330
@@ -4524,7 +4551,7 @@ class Renderer:
                     fa = fa * tri_alpha[torder]
                     weight = weight * tri_alpha[torder]
                 uv = tri_uv[torder]
-                turn = int(sh.face_upright)
+                turn = int(sh.face_turn)
                 if turn != FIXED_TURN:
                     cam = self.camera_now(s) if camera is None else camera
                     spx = _screen_px(P, eye_matrix(w, h, cam.pose, cam.fov), model, w, h)

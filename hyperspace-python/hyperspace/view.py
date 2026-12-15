@@ -819,7 +819,7 @@ class ShapeState(Placed, writes.Observed):
     # upright on screen every pose (`render.upright_uv`); or held while the
     # face is seen and turned toward the seen faces' while it is hidden
     # (`render.FaceTurns`), over `face_settle` seconds
-    face_upright: int = 0
+    face_turn: int = 0
     face_settle: float = 0.15
     three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
     playing: bool = True         # the spin's own play switch (`shape.1.rotate`)

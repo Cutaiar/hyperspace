@@ -1,4 +1,4 @@
-"""Upright faces (`shape.1.face_upright`): each face's uvs turned so its
+"""Upright faces (`shape.1.face_turn`): each face's uvs turned so its
 picture reads upright on screen, whichever way the face lies."""
 
 from __future__ import annotations
@@ -158,10 +158,9 @@ def _quad(fid: float, half: float, z: float) -> list[list[float]]:
 
 def test_the_id_pass_counts_what_each_face_covers():
     """Face 1 in front of the middle of face 0: face 1 is all its own
-    square, face 0 the rest of the target; the count is read once, and only
-    by the shape it was drawn for."""
+    square, face 0 the rest of the target."""
     moderngl = pytest.importorskip("moderngl")
-    from hyperspace.render import FACE_ID_PX, FaceIds
+    from hyperspace.render import FACE_ID_LAG, FACE_ID_PX, FaceIds
 
     ctx = moderngl.create_context(standalone=True)
     rows = np.array(_quad(0.0, 1.0, 0.5) + _quad(1.0, 0.5, -0.5), dtype="f4")
@@ -169,13 +168,46 @@ def test_the_id_pass_counts_what_each_face_covers():
     ibuf = ctx.buffer(np.array([0, 0, 1, 1], dtype="f4").tobytes())
     eye = np.eye(4, dtype="f4").tobytes()
     ids = FaceIds(ctx, fbuf, ibuf)
-    ids.draw("shape.1", 2, (eye, eye), len(rows), 1)
-    assert ids.counts("shape.2", 2) is None
+    for _ in range(FACE_ID_LAG):
+        ids.draw("shape.1", 2, (eye, eye), len(rows), 1)
     got = ids.counts("shape.1", 2)
     n = FACE_ID_PX * FACE_ID_PX
     assert got.sum() == n
     assert got[1] == pytest.approx(n / 4, rel=0.05)
-    assert ids.counts("shape.1", 2) is None
+    ids.release()
+    ctx.release()
+
+
+def test_the_id_pass_is_read_lag_draws_late_and_once():
+    """A fill is read once FACE_ID_LAG fills wait, oldest first, each once;
+    a fill drawn for another shape is dropped unread; a ring kept full
+    without reading never grows past its buffers."""
+    moderngl = pytest.importorskip("moderngl")
+    from hyperspace.render import FACE_ID_LAG, FACE_ID_RING, FaceIds
+
+    ctx = moderngl.create_context(standalone=True)
+    rows = np.array(_quad(0.0, 1.0, 0.5), dtype="f4")
+    fbuf = ctx.buffer(rows.tobytes())
+    ibuf = ctx.buffer(np.array([0, 0, 1, 1], dtype="f4").tobytes())
+    eye = np.eye(4, dtype="f4").tobytes()
+    ids = FaceIds(ctx, fbuf, ibuf)
+
+    def draw(whose="a"):
+        ids.draw(whose, 1, (eye, eye), len(rows), 1)
+
+    for _ in range(FACE_ID_LAG - 1):
+        draw()
+    assert ids.counts("a", 1) is None              # not yet LAG fills
+    draw()
+    assert ids.counts("a", 1) is not None
+    assert ids.counts("a", 1) is None              # one left waiting
+    draw("b")
+    assert ids.counts("a", 1) is not None          # the older "a" fill
+    draw()
+    assert ids.counts("a", 1) is None              # the "b" fill, dropped
+    for _ in range(3 * FACE_ID_RING):
+        draw()
+    assert len(ids.pending) == FACE_ID_RING
     ids.release()
     ctx.release()
 
@@ -195,12 +227,12 @@ def test_an_opaque_hand_off_draws_its_id_pass_and_leaves_the_frame_as_it_was():
     ctx = mgl.create_context(standalone=True)
     for opacity, wants in ((1.0, True), (0.0, False)):
         s = _face_view()
-        shape_of(s).face_upright = HANDOFF_TURN
+        shape_of(s).face_turn = HANDOFF_TURN
         shape_of(s).faces_opacity = opacity
         r = Renderer(ctx)
         _fdraw(ctx, r, s, frames=3, spin=0.05)
         ids = r.__dict__.get("_face_ids")
         assert (ids is not None) == wants
         if wants:
-            assert ids.pending is not None and ids.pending[0] == SHAPE
+            assert ids.pending and ids.pending[-1][0] == SHAPE
     ctx.release()

@@ -52,7 +52,7 @@ TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
              "orientation.y", "orientation.z", "reset")
 SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
 LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
-        "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_upright", "face_settle")
+        "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_turn", "face_settle")
 FRACTAL = tuple(f"frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
@@ -170,8 +170,8 @@ def look_spec(panel, name: str) -> list:
     out.append([(f"{s}.faces_opacity", fh), (f"{s}.screen_strokes", rh)]
                if value(panel, f"{s}.faces") else [(f"{s}.screen_strokes", rh)])
     out.append([(f"{s}.face_map", ui_fields.labelled_h(panel, f"{s}.face_map"))])
-    out.append([(f"{s}.face_upright", ui_fields.labelled_h(panel, f"{s}.face_upright"))])
-    if value(panel, f"{s}.face_upright") == HANDOFF_TURN:
+    out.append([(f"{s}.face_turn", ui_fields.labelled_h(panel, f"{s}.face_turn"))])
+    if value(panel, f"{s}.face_turn") == HANDOFF_TURN:
         out.append([(f"{s}.face_settle", fh)])
     return out
 
