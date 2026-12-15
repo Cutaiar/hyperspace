@@ -385,6 +385,8 @@ def test_each_last_section_draws_in_the_pane_and_nothing_passes_its_edge(
         d.run(d.wait(2))
         st = _st(r)
         st["side_w"] = ui_graph.SIDE_MIN if width == "min" else ui_graph.SIDE_W
+        if key == "system":         # its setup fold open, so its switches are measured too
+            monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
         _only(r, key)
         d.run(d.wait(3))
         assert st["pane_drawn"] == [key]

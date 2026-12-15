@@ -117,6 +117,7 @@ from .devicelist import DeviceList
 from .displays import COPY as DISPLAYS_COPY
 from .displays import FILE as DISPLAYS_FILE
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
+from .frametimes import FrameTimes
 from .geometry import camera_px_per_unit
 from .hands import room as hands_room
 from .hotplug import Hotplug
@@ -2880,6 +2881,8 @@ def main(argv: list[str] | None = None) -> None:
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
     panel.watchdog, panel.render_watch = watchdog, render_watch
     api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
+    frame_times = FrameTimes()              # its frame-time card: the loop's last frames
+    api.frames = frame_times
     api.render_watch = render_watch         # the red banner (`alerts`) and its dismiss
 
     def dream_check(on: Deck, name: str | None) -> None:
@@ -3002,6 +3005,7 @@ def main(argv: list[str] | None = None) -> None:
             # one is two frames in 17 ms, and a frame over `dt`'s clamp counts whole
             frame_s = took if frame_s <= 0.0 else frame_s * 0.95 + took * 0.05
             fps = 1.0 / max(frame_s, 1e-6)
+            frame_times.add(took)
 
             frame(host, now, dt, fps)
 
