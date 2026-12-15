@@ -135,15 +135,17 @@ def test_fit_box_centres_the_content_between_the_rail_and_the_pane():
     assert (b + d) / 2 == pytest.approx(400.0)
 
 
-def test_a_surface_slides_to_where_it_is_asked_and_starts_where_it_is():
+def test_a_surface_slides_fast_first_never_past_its_end_and_bends_round_a_change_of_mind():
     st: dict = {}
     assert ui_graph._slide(st, "t", True, 1 / 60) == 1.0             # first seen: there
-    part = ui_graph._slide(st, "t", False, 1 / 60)
-    assert 0.0 < part < 1.0
-    for _ in range(int(ui_graph.SLIDE_S * 60) + 1):
-        last = ui_graph._slide(st, "t", False, 1 / 60)
-    assert last == 0.0
-    assert 0.0 < ui_graph._slide(st, "t", True, 10.0) < 1.0           # a long frame: one step
+    shut = [ui_graph._slide(st, "t", False, 1 / 60) for _ in range(4)]
+    assert 1.0 > shut[0] > shut[1] > shut[2] > shut[3] > 0.0
+    assert shut[3] < 0.5                                             # most of the way in four frames
+    back = [ui_graph._slide(st, "t", True, 1 / 60) for _ in range(3)]
+    assert shut[3] < back[0] < back[1] < back[2]
+    assert back[0] - shut[3] < back[1] - back[0]    # turned back: it spends its speed first
+    rest = [ui_graph._slide(st, "t", True, 1 / 60) for _ in range(30)]
+    assert max(rest) == 1.0 == rest[-1] and st["t_v"] == 0.0         # at rest, never past it
 
 
 @pytest.mark.slow

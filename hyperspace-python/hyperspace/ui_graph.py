@@ -374,6 +374,7 @@ RAIL_PAD = 8.0           # px between the rail's edge and its cards
 RAIL_ID = "graph.rail.toggle"       # the rail's shut / open button
 RAIL_ICON = "panel_left"            # Lucide's (hyperspace/dkit/icons.py)
 RAIL_TITLE = "controls"
+RAIL_TITLE_SIZE = 16.0   # px: the title's face, the side pane's (`ui_switcher.HEAD_SIZE`)
 RAIL_TIP = ("Shut the controls: each card is a bar that opens it ([)",
             "Open the controls: every card whole ([)")
 BAR_W = 28.0             # a card drawn as a bar (`_bar`), where there is no room for it whole
@@ -1107,8 +1108,8 @@ def page(panel, dt: float) -> None:
             if kept is not None:
                 ui_nav.put(panel, target, kept)
             st[f"{key}_kept"] = kept
-        st.pop("side_t", None)      # as this Mac left them, with no slide to there
-        st.pop("rail_t", None)
+        for key in ("side_t", "rail_t"):    # as this Mac left them, with no slide to there
+            st.pop(key, None)
     up = bool(ui_nav.value(panel, "ui.side"))
     rail_up = bool(ui_nav.value(panel, "ui.rail"))
     for key, now in (("side_open", up), ("rail_open", rail_up)):
@@ -1123,8 +1124,8 @@ def page(panel, dt: float) -> None:
         rail_t, side_t = _slide(st, "rail_t", rail_up, dt), _slide(st, "side_t", up, dt)
         rail_open_w = rail_width(cards, True)
         rail_w = rail_width(cards, False)
-        rail_w += (rail_open_w - rail_w) * rail_t
-        st["rail_takes"] = rail_width(cards, rail_up)
+        rail_w = float(round(rail_w + (rail_open_w - rail_w) * rail_t))   # (whole px: sharp text)
+        st["rail_takes"] = rail_width(cards, rail_up) + TEMPO_GAP
     else:
         st.pop("rail_t", None)
         st.pop("side_t", None)
@@ -1137,7 +1138,9 @@ def page(panel, dt: float) -> None:
     # so a narrow window never shrinks what a wide one was set to)
     side = side_width(st["side_w"], avail.x)
     # the canvas is the page's whole size whatever the rail and the side pane
-    # do: both lie over it, so its picture never moves while they slide, and
+    # do: both lie over it, and the page's ground with them from a gap
+    # (`TEMPO_GAP`) clear of each, so what shows of it is a surface of its
+    # own between the two. Its picture never moves while they slide, and
     # the node editor never sees its canvas change size for them (it
     # re-centres its view when it does: no `CanvasSizeMode` keeps the
     # top-left). What does change the size (a window) is `keep_corner`'s.
@@ -1146,20 +1149,26 @@ def page(panel, dt: float) -> None:
     if drawn:
         pos, size = details_rect((origin.x, origin.y), (avail.x, avail.y), wide, side,
                                  band_height(avail.y, ui_pane.showing(panel) != ui_pane.SELECTION))
-        st["pane_takes"] = ("beside", size[0] if up else 0.0) if wide else ("below", size[1])
-        pos = (pos[0] + (1.0 - side_t) * size[0], pos[1])       # sliding in from the page's edge
+        st["pane_takes"] = (("beside", size[0] + TEMPO_GAP if up else 0.0) if wide
+                            else ("below", size[1]))
+        # sliding in from the page's edge, on whole pixels
+        pos = (pos[0] + float(round((1.0 - side_t) * size[0])), pos[1])
     else:                                       # shut: its button alone, and all the canvas
         pos, size = shut_rect((origin.x, origin.y), avail.x)
         st["pane_takes"] = ("beside", 0.0)
     rail = ((origin.x, origin.y), (rail_w, avail.y)) if wide else None
+    # what shows of the canvas between them, left edge and right, screen x
+    show_x0 = origin.x + (rail_w + TEMPO_GAP if wide else 0.0)
+    show_x1 = origin.x + max(avail.x, 80.0)
+    if wide and drawn:
+        show_x1 = min(show_x1, pos[0] - TEMPO_GAP)
     # the node editor still sees a right-click over the details (they lie on
     # its canvas): noted here, before it draws, so `_menus` opens no graph
     # menu there and the control's own Learn menu opens
     mouse = imgui.get_mouse_pos()
     st["details_rect"] = (pos, size)          # (shut, the button's: a click on it is no canvas click)
-    st["over_details"] = any(
-        x <= mouse.x < x + w and y <= mouse.y < y + h
-        for (x, y), (w, h) in ((pos, size), *((rail,) if rail else ())))
+    st["over_details"] = (not show_x0 <= mouse.x < show_x1) or (
+        pos[0] <= mouse.x < pos[0] + size[0] and pos[1] <= mouse.y < pos[1] + size[1])
     canvas = imgui.ImVec2(max(avail.x, 80.0), max(avail.y, 80.0))
     # where the canvas is and whose draw list it lands on, for
     # `replay.grab` (`panel:graph`): the page window's own list carries the
@@ -1169,12 +1178,8 @@ def page(panel, dt: float) -> None:
     panel.canvas_px = ((float(origin.x), float(origin.y)), (float(canvas.x), float(canvas.y)),
                        (float(fbs.x), float(fbs.y)), imgui.internal.get_current_window().name)
     # (the part of the canvas neither lies over, as the inset's)
-    if wide:
-        free = (origin.x + rail_w, origin.y)
-        clear = (canvas.x - rail_w - (side_t * size[0] if drawn else 0.0), canvas.y)
-    else:
-        free = (origin.x, origin.y)
-        clear = (canvas.x, canvas.y - (size[1] if up else 0.0))
+    free = (show_x0, origin.y)
+    clear = (show_x1 - show_x0, canvas.y - (size[1] if up and not wide else 0.0))
     shown = _backdrop(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
     _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y), panel)
     with _dimmed(panel):
@@ -1193,8 +1198,12 @@ def page(panel, dt: float) -> None:
     # the parent's list inside `begin_child`), so the indices they take are
     # noted for `replay` to cut out
     style = imgui.get_style()
-    _round_frame(page_list, (origin.x, origin.y),
-                 (origin.x + canvas.x, origin.y + (canvas.y if wide else clear[1])),
+    ground = imgui.get_color_u32(imgui.Col_.window_bg)
+    for x0, x1 in ((origin.x - 1.0, show_x0), (show_x1, origin.x + canvas.x + 1.0)):
+        if x1 > x0 + 1.0:           # the page's ground, under the rail or the pane and its gap
+            page_list.add_rect_filled(imgui.ImVec2(x0, origin.y - 1.0),
+                                      imgui.ImVec2(x1, origin.y + canvas.y + 1.0), ground)
+    _round_frame(page_list, free, (show_x1, origin.y + clear[1]),
                  style.child_rounding, bottom=wide)
     if rail is not None:
         with _dimmed(panel):
@@ -1270,9 +1279,10 @@ def _round_frame(dl, lo: tuple[float, float], hi: tuple[float, float], r: float,
                 imgui.get_style().child_border_size, flags)
 
 
-ROUND_STEPS = 8
-SLIDE_S = 0.16           # the rail's and the side pane's slide, shut to open, seconds
-SLIDE_DT_MOST = 0.05     # …a frame longer than this moves it as one this long          # the segments of a corner's quarter circle (`_round_frame`)
+SLIDE_RATE = 45.0        # the rail's and the side pane's slide: a critically damped spring's
+                         # angular rate, 1/s (99% of the way in about 6.6 / rate seconds)
+SLIDE_NEAR = 1e-3        # …at rest this near where it is going, of its whole travel
+ROUND_STEPS = 8          # the segments of a corner's quarter circle (`_round_frame`)
 
 
 def _menu_up() -> bool:
@@ -2038,18 +2048,24 @@ def _bar(card: Card, panel, size: tuple[float, float] | None = None,
 
 
 def _slide(st: dict, key: str, on: bool, dt: float) -> float:
-    """How far open a surface is this frame, 0 shut … 1 open, eased: the
-    state `st[key]` moved toward `on` at `SLIDE_S` a whole travel. A surface
-    first seen is where it is to be."""
+    """How far open a surface is this frame, 0 shut … 1 open: `st[key]`
+    drawn toward `on` by a critically damped spring (`SLIDE_RATE`), which
+    starts fast, never overshoots, and keeps its speed (`st[key + "_v"]`)
+    through a change of mind, so a slide turned back mid-way bends round
+    rather than jumping. A surface first seen is where it is to be."""
     goal = 1.0 if on else 0.0
-    t = st.get(key)
-    if t is None:
-        t = goal
+    x = st.get(key)
+    if x is None:
+        x, v = goal, 0.0
     else:
-        step = min(max(dt, 0.0), SLIDE_DT_MOST) / SLIDE_S
-        t = min(t + step, goal) if t < goal else max(t - step, goal)
-    st[key] = t
-    return t * t * (3.0 - 2.0 * t)
+        v, w, dt = st.get(key + "_v", 0.0), SLIDE_RATE, max(dt, 0.0)
+        d, decay = x - goal, math.exp(-w * dt)
+        pull = v + w * d
+        x, v = goal + (d + pull * dt) * decay, (v - w * pull * dt) * decay
+        if abs(x - goal) < SLIDE_NEAR and abs(v) < SLIDE_NEAR * w:
+            x, v = goal, 0.0
+    st[key], st[key + "_v"] = x, v
+    return min(max(x, 0.0), 1.0)
 
 
 def rail_width(cards: list[Card], up: bool) -> float:
@@ -2077,6 +2093,7 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     dl.add_rect(a, b, imgui.get_color_u32(imgui.Col_.border), style.child_rounding,
                 style.child_border_size)
     imgui.set_cursor_screen_pos(a)
+    pad = (style.window_padding.x, style.window_padding.y)     # the side pane's, for the head
     imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(RAIL_PAD, RAIL_PAD))
     imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
@@ -2084,7 +2101,7 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     if imgui.begin_child("##graph.rail", imgui.ImVec2(*size), imgui.ChildFlags_.borders, flags):
         imgui.pop_style_color()
         inner = open_w if up else size[0] - 2 * RAIL_PAD
-        _rail_toggle(panel, up, inner)
+        _rail_toggle(panel, up, inner, pad)
         room = imgui.get_content_region_avail().y
         if up:
             bars = head_bars(room, [(c.key, card_h()) for c in cards])
@@ -2110,19 +2127,29 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     imgui.pop_style_var()
 
 
-def _rail_toggle(panel, up: bool, width: float) -> None:
+def _rail_toggle(panel, up: bool, width: float, pad: tuple[float, float]) -> None:
     """The rail's first row: its title, while it is open, and its shut /
     open button at the row's right end (the whole row, shut). A click flips
     ``ui.rail``, as its key does. Lucide's panel icon on the kit; an arrow
     off it."""
     at = imgui.get_cursor_screen_pos()
-    x = at.x + width - TOGGLE if up else at.x + (width - TOGGLE) / 2
-    if up:
-        imgui.set_cursor_screen_pos(imgui.ImVec2(at.x, at.y + (TOGGLE - ui.FONT_MICRO) / 2))
+    # open, the row is inset as the side pane's head is: `pad`, its
+    # window's padding, from the surface's top and sides, its title in the
+    # same face
+    dx, dy = (pad[0] - RAIL_PAD, pad[1] - RAIL_PAD) if up else (0.0, 0.0)
+    at = imgui.ImVec2(at.x, at.y + dy)
+    x = at.x + width - dx - TOGGLE if up else at.x + (width - TOGGLE) / 2
+    kit = ui_kit.ready()
+    if up and not kit:
+        imgui.set_cursor_screen_pos(imgui.ImVec2(at.x + dx, at.y + (TOGGLE - ui.FONT_MICRO) / 2))
         ui._micro(RAIL_TITLE)
-    if ui_kit.ready():
+    if kit:
         k = ui_kit.begin(panel)
         with ui_kit.mod("uictx").chrome(k):
+            if up:
+                ui_kit.mod("draw").label(
+                    k.dl, at.x + dx, at.y, RAIL_TITLE, k.faces, "semibold", RAIL_TITLE_SIZE,
+                    k.col("foreground"), baseline_box=TOGGLE, max_w=width - 2 * dx - TOGGLE)
             got = ui_kit.mod("interact").icon_button(k, RAIL_ID, x, at.y, TOGGLE, RAIL_ICON)
         hit, over = got.clicked, got.hovered
     else:

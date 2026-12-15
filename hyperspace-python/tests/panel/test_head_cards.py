@@ -21,7 +21,10 @@ def test_the_rail_and_the_pane_are_the_pages_whole_height_over_the_canvas_edges(
     (cx, cy), (cw, ch) = r.panel.canvas_px[:2]
     toggle = d.rect(ui_graph.RAIL_ID)
     assert py == pytest.approx(cy) and ph == pytest.approx(ch)   # the pane: the canvas's height
-    assert toggle[1] - ui_graph.RAIL_PAD == pytest.approx(cy)    # the rail from the same top
+    pane_toggle = d.rect(ui_graph.TOGGLE_ID)
+    assert toggle[1] == pytest.approx(pane_toggle[1])            # the two heads: the same row,
+    assert toggle[3] - toggle[1] == pytest.approx(pane_toggle[3] - pane_toggle[1])   # the same button
+    assert (cx, cy) == (0.0, 0.0) and cw == imgui.get_io().display_size.x   # flush with the window
     assert px + _pw == pytest.approx(cx + cw)                    # the pane over the canvas's edge
     assert st["head_bars"] == set()
     rail = st["rail_takes"]

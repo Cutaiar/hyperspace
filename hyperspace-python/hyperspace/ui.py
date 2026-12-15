@@ -2489,13 +2489,18 @@ class Panel:
         x, y, w, h = self.panel_rect()
         imgui.set_next_window_pos(imgui.ImVec2(x, y), imgui.Cond_.always)
         imgui.set_next_window_size(imgui.ImVec2(w, h), imgui.Cond_.always)
+        # …nor padding: the page bleeds to the window's edges, and the footer
+        # under it keeps the padding as its own
+        pad = imgui.get_style().window_padding
+        pad = (pad.x, pad.y)
         imgui.push_style_var(imgui.StyleVar_.window_rounding, 0.0)
         imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
+        imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(0.0, 0.0))
         imgui.begin("CONTROLS", None,
                     imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move
                     | imgui.WindowFlags_.no_saved_settings
                     | imgui.WindowFlags_.no_bring_to_front_on_focus)
-        imgui.pop_style_var(2)
+        imgui.pop_style_var(3)
         self._panel_x = x
         self.ghosts = 0
         self.page = max(0, min(self.page, len(PAGE_KEYS) - 1))
@@ -2505,7 +2510,7 @@ class Panel:
         # The page fills itself and never scrolls (the pane does): its first
         # frame's content would give it a scrollbar, and the canvas a narrower
         # second frame, which the editor answers by moving the view.
-        foot = imgui.get_text_line_height_with_spacing()
+        foot = imgui.get_text_line_height_with_spacing() + pad[1]
         if imgui.begin_child("##page", imgui.ImVec2(0, -foot), 0, imgui.WindowFlags_.no_scrollbar):
             # a desk control is picked and can be mapped: the
             # canvas and the sections are drawn disabled — dimmed, no widget
@@ -2519,7 +2524,13 @@ class Panel:
             finally:
                 self._picking = False
         imgui.end_child()
-        self._footer(fps)
+        imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(pad[0], 0.0))
+        if imgui.begin_child("##foot", imgui.ImVec2(0, 0),
+                             imgui.ChildFlags_.always_use_window_padding,
+                             imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_background):
+            self._footer(fps)
+        imgui.end_child()
+        imgui.pop_style_var()
         imgui.end()
 
     def panel_rect(self) -> tuple[float, float, float, float]:
