@@ -130,6 +130,7 @@ from .library import install_saver as library_saver
 from .media import pool as media_pool
 from .media import proxy as media_proxy
 from .media import publish, record
+from .media import shared as shared_pictures
 from .media.channels import Channels, MediaState
 from .media.folder import MediaFolder
 from .media.panel import GRAPH as PANEL_GRAPH
@@ -1118,7 +1119,7 @@ def _surfaced(ho: Handoff | None, display: str, surfaces) -> Handoff | None:
 
 def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, flush=None,
                  preview=None, monitor=None, fade=None, panel_deck=None, surfaces=None,
-                 recorder=None, thumbs=None) -> None:
+                 recorder=None, thumbs=None, shared=None) -> None:
     """One render frame onto every output; the picture depends on no display:
 
     1. the root's context current; the stranded-target check; the handover,
@@ -1174,6 +1175,11 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
     `recorder` (a `media.record.Recorder`): its start or stop asked since the last frame
     is carried out at step 1; while it records it rides on output 1's view as one more
     publisher, through output 1's tap, else its own, so the file is what output 1 shows.
+
+    `shared` (a `media.shared.Shared`): the pictures clients in other processes asked
+    for. While one holds output 1's, it rides output 1's view as one more publisher,
+    through output 1's tap, else its own; after the draw, the node atlases asked for are
+    drawn and published, and the pictures no client holds any more are let go.
 
     `thumbs` (a `patchthumb.PatchThumbs`): the patches' thumbnails, taken at the frame's
     start (`begin_frame`: last frame's snapshots collected, the library's asks handed to
@@ -1233,6 +1239,9 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
         pubs, tap = [*pubs, pv], tap if tap is not None else pv.tap
     if recorder is not None and recorder.on:
         pubs, tap = [*pubs, recorder], tap if tap is not None else recorder.tap
+    onair = shared.onair(ctx, Offscreen) if shared is not None else None
+    if onair is not None:
+        pubs, tap = [*pubs, onair], tap if tap is not None else onair.tap
     try:
         target = root.frame.fit((fbw, fbh))
         target.use()
@@ -1268,6 +1277,8 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
         renderer.draw_outputs(s, max(w, 1), max(h, 1), fbw / max(w, 1), views)
         if own and preview is not None:
             preview.publish(getattr(renderer, "canvas_tex", None), 0.0)
+        if shared is not None:
+            shared.frame(ctx)
         _say_gl_error(ctx, watch)
         if presented or shown_to_panel or watched or off_preview:
             (flush or _gl_flush)()
@@ -2731,6 +2742,9 @@ def main(argv: list[str] | None = None) -> None:
     api.fade = fade                         # the SYSTEM page's GPU blocks (`status`)
     # GRAPH's canvas pictures (`pictures`): what lies behind the canvas, and the inset
     api.preview, api.monitor = getattr(panel, "preview", None), getattr(panel, "monitor", None)
+    # the pictures a client in another process asks for, published over Syphon on this Mac
+    if sys.platform == "darwin":
+        api.shared = shared_pictures.Shared(publish.SyphonOut)
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
@@ -2842,7 +2856,7 @@ def main(argv: list[str] | None = None) -> None:
         _draw_render(on_air.renderer, ctx, on_air.view, slots, root, render_watch,
                      preview=panel.preview, monitor=panel.monitor, fade=fade,
                      panel_deck=meta.panel, surfaces=surface_list, recorder=recorder,
-                     thumbs=patch_thumbs)
+                     thumbs=patch_thumbs, shared=api.shared)
 
     titled = [None]                     # what the control window's title last said
 
@@ -2908,6 +2922,8 @@ def main(argv: list[str] | None = None) -> None:
     publishers = _Closer(lambda: _close_each((lambda: _close_publishers(root_win, slots),
                                               recorder.close,
                                               panel.preview.close, panel.monitor.close,
+                                              *([api.shared.close] if api.shared is not None
+                                                else []),
                                               fade.close)))
 
     def all_windows() -> list:            # both exits destroy these before terminate, the root last

@@ -152,6 +152,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
+### shared-atlas-copies
+
+- **Where:** `hyperspace/media/shared.py:Shared._draw`
+- **What it does now:** the node atlas a client in another process reads is made by copying the deck's thumbnail textures (`outputs.PreviewTextures`, a texture per node) into its cells, a draw per cell whose thumbnail was copied since the atlas's last publish, at most `NODES_HZ` a second. The thumbnails themselves are still made one texture each, as the in-process panel reads them.
+- **The proper fix:** `PreviewTextures` draws each thumbnail straight into its cell of one atlas texture and hands out a cell (texture and rectangle) instead of a texture per node; the in-process panel draws its cell, the shared atlas is that texture, and `_draw` goes.
+- **Cost while it stays:** one more draw per changed thumbnail at up to 15 Hz while a client holds the atlas (all 40 cells: about 2 ms a publishing frame on llvmpipe; the spike measured the whole atlas's Syphon publish at 0.05 ms on the Mac), and a texture per node besides the atlas.
+
 ### kinect-pane-device-object
 
 - **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)

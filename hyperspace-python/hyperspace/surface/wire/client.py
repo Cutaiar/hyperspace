@@ -41,7 +41,13 @@ told otherwise (``epoch=None`` sends none), so ids read before a graph
 change are refused ``stale-epoch`` rather than land on another node.
 
 **The fast feed.** `subscribe(ids)` asks for the ids' values each frame
-they change; `feed` is the newest of them, latest-wins."""
+they change; `feed` is the newest of them, latest-wins.
+
+**Pictures.** `picture("output", "1")`, or `picture("node", ids=[...])` for
+the deck's node thumbnails as one atlas, names the server the picture is
+published under (``transport``: ``syphon``), its ``size``, its ``frame``
+count and, for the atlas, each node's ``cells``. The engine publishes it
+only while asked: ask again within the answer's ``hold`` seconds."""
 
 from __future__ import annotations
 
@@ -284,6 +290,14 @@ class Engine:
         got = self.ask({"op": "subscribe", "ids": list(ids)})["subscribed"]
         self.feed = {}
         return got
+
+    def picture(self, kind: str, pid: str = "", ids: list[str] | None = None) -> dict[str, Any]:
+        """Where picture `pid` of `kind` is published (see the module), and
+        kept published for the answer's ``hold`` seconds."""
+        msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
+        if ids is not None:
+            msg["ids"] = list(ids)
+        return self.ask(msg)["picture"]
 
     @property
     def epoch(self) -> int | None:

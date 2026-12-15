@@ -70,12 +70,28 @@ None with no thumbnails.
   by (`patchpics`); None for a patch with none, or one that will not
   decode. The ``panel`` role's alone, as the library's files are.
 
+`share(surface, by, kind, pid, ids)` is a picture handed to a client in
+another process, which cannot sample the render context's textures: the
+name of the server it is published under, which the client reads from the
+GPU (`media.shared`, Syphon on macOS), its ``size`` and its ``frame``, the
+pictures published so far. The answer also gives ``transport``, ``hold``
+(an ask keeps the picture published this many seconds: a client asks again
+before that) and ``error`` while the server failed. Any role may ask:
+
+- ``output`` ``1``: output 1's picture, what the room sees.
+- ``node``, with ``ids`` the client's deck's render nodes: their thumbnails
+  as one atlas, each node's place in it under ``cells`` (``rect``, ``uv0``,
+  ``uv1``, ``shade``), at most `media.shared.NODES_HZ` a second. A name that
+  has no picture (a text node, an id the graph lacks) gets no cell.
+
+An engine with no publisher for these (the app makes one on macOS) refuses.
+
 `effects(surface, by, query)` is what the effect picker lists: every effect
 file the client's deck's graph can add, each with the show's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews` and the package's `media`, `onair` and `patchpics`; the surface is duck-typed
+Imports `previews`, `graphview`, `media.shared` and the package's `media`, `onair` and `patchpics`; the surface is duck-typed
 (the glyph cache too: `glyphs` is the renderer's to import)."""
 
 from __future__ import annotations
@@ -84,7 +100,8 @@ from collections.abc import Iterable, Mapping
 from types import SimpleNamespace
 from typing import Any
 
-from .. import previews
+from .. import graphview, previews
+from ..media import shared as shared_pictures
 from ..render import SWATCH
 from . import media, onair, patchpics
 from .clients import PANEL
@@ -100,6 +117,10 @@ CANVAS_IDS = (BACKDROP, OUTPUT, ON_AIR)
 GL_UP = ((0.0, 1.0), (1.0, 0.0))        # a texture's cell, GL's rows bottom first
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
+OUTPUT = "output"
+SHARED = (OUTPUT, NODE)   # the kinds `share` hands another process
+NO_SHARING = ("this engine shares no pictures with other processes: it has no publisher "
+              "for them (Syphon, on macOS)")
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
 GHOST = "ghost:"          # …and a hands node's ghost, by its node: ``ghost:hands.1``
 
@@ -172,6 +193,30 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
         return None
     tex, uv0, uv1 = got
     return {"glo": int(tex.glo), "uv0": tuple(uv0), "uv1": tuple(uv1)}
+
+
+def share(surface: Any, by: Any, kind: Any, pid: Any = "",
+          ids: Any = None) -> dict[str, Any] | Refusal:
+    """Picture `pid` of `kind`, or for ``node`` the nodes `ids`, published
+    for a client in another process while it asks (the module's ``share``)."""
+    if kind not in SHARED:
+        return Refusal(BAD_COMMAND, f"no shared picture kind {kind!r}: they are {', '.join(SHARED)}")
+    pics = getattr(surface, "shared", None)
+    if pics is None:
+        return Refusal(REFUSED, NO_SHARING)
+    if kind == OUTPUT:
+        if pid != "1":
+            return Refusal(BAD_COMMAND, f"output {pid!r} is not shared: output 1's is")
+        return pics.ask_onair(by.id)
+    if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
+        return Refusal(BAD_COMMAND, "a node picture's ids are a list of node names")
+    how = {}
+    for name in ids:
+        got = graphview.thumb_of(name)
+        if got is not None:
+            how[name] = got
+    return pics.ask_nodes(by.id, shared_pictures.nodes_key(surface.deck_number(by)),
+                          surface.deck_of(by), how)
 
 
 def ask(surface: Any, by: Any, kind: str, ids: Iterable[str] | Mapping[str, str],

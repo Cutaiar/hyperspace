@@ -12,12 +12,15 @@ imports no `zmq`. The entry opens three sockets (DECISIONS, "The transport
 is ZeroMQ"):
 
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
-  `describe`, `subscribe`, `batch`, `ping`, `bye`. A client's DEALER sends
-  one JSON object a message, with an ``op`` and an ``ask`` it picks; the
-  answer carries the same ``ask``. ROUTER_MANDATORY with NOBLOCK makes an
-  answer to a peer whose queue is full, or that has gone, fail at once: it
-  is counted (`Server.drops`), never waited on, and a peer gone ends its
-  session.
+  `describe`, `subscribe`, `picture`, `batch`, `ping`, `bye`. A ``picture``
+  (``kind``, ``id``, and for a node atlas ``ids``) is answered with where
+  the client reads it from the GPU (`Surface.share_picture`), never a
+  texture of this process; asked again before its ``hold`` runs out, it
+  stays published. A client's DEALER sends one JSON object a message, with
+  an ``op`` and an ``ask`` it picks; the answer carries the same ``ask``.
+  ROUTER_MANDATORY with NOBLOCK makes an answer to a peer whose queue is
+  full, or that has gone, fail at once: it is counted (`Server.drops`),
+  never waited on, and a peer gone ends its session.
 - **PUB** for the events (topic ``E``): each event the surface's log holds
   (`read.Watch`), once, in order, with its ``seq`` and the log's ``run``. A
   client that sees a ``seq`` that is not its last plus one, or another
@@ -83,7 +86,7 @@ EVENT_TOPIC = b"E"
 PROBE_S = 1.0              # how often each session's peer is asked whether it is still there
 HEARTBEAT_MS = (1000, 5000)   # libzmq's heartbeat on the ROUTER: its interval, and silence that drops a peer
 IPC_MAX = 100              # an ipc:// path's longest, in bytes (macOS's sun_path is 104)
-OPS = ("hello", "snapshot", "describe", "subscribe", "batch", "ping", "bye")
+OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "ping", "bye")
 
 PROTOCOL_WORDS = "this engine speaks {ours}, not {theirs!r}; update the client"
 TOKEN_WORDS = "the token is not this engine's; read it again from {path}"
@@ -324,6 +327,9 @@ class Server:
             if not isinstance(got, Refusal):
                 s.feed = {}
             self._answer(ident, ask, "subscribed", got)
+        elif op == "picture":
+            self._answer(ident, ask, "picture",
+                         surface.share_picture(c, msg.get("kind"), msg.get("id", ""), msg.get("ids")))
         elif op == "batch":
             self._batch(s, ask, msg.get("batch"), clients)
         elif op == "ping":

@@ -1,0 +1,360 @@
+"""Pictures shared with clients in other processes (`media.shared`), with a
+stand-in publisher in place of Syphon: which pictures are published, under
+which names, at what rate, the node atlas's cells and what is drawn in them,
+one publisher whatever the number of clients, and nothing published once no
+client holds a picture."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from hyperspace.media import shared
+from hyperspace.media.shared import (
+    ATLAS,
+    CELLS,
+    HOLD_S,
+    NODES_HZ,
+    ONAIR,
+    Shared,
+    cell_answer,
+    cell_rect,
+    nodes_key,
+)
+
+
+class Clock:
+    def __init__(self, t: float = 100.0):
+        self.t = t
+
+    def __call__(self) -> float:
+        return self.t
+
+
+class StandIn:
+    """A publisher that keeps what it is handed."""
+
+    kind = "stand-in"
+
+    def __init__(self, name, ctx):
+        self.name, self.ctx = name, ctx
+        self.status = "waiting"
+        self.got: list[tuple[int, int]] = []
+        self.pixels = None
+        self.closed = False
+        self.failed: list[str] = []
+
+    def publish(self, tex, t):
+        self.got.append(tuple(tex.size))
+        self.status = "sending"
+        if hasattr(tex, "read"):
+            w, h = tex.size
+            self.pixels = np.frombuffer(tex.read(), np.uint8).reshape(h, w, 4)
+
+    def fail(self, why):
+        self.failed.append(why)
+        self.status = f"error: {why}"
+
+    def close(self):
+        self.closed = True
+
+
+class Made:
+    """The factory: every publisher it made, in order."""
+
+    def __init__(self):
+        self.made: list[StandIn] = []
+
+    def __call__(self, name, ctx):
+        p = StandIn(name, ctx)
+        self.made.append(p)
+        return p
+
+
+class Tap:
+    def __init__(self, ctx):
+        self.released = False
+
+    def release(self):
+        self.released = True
+
+
+class Thumbs:
+    """A `PreviewTextures` stand-in: a texture per node, when it was copied,
+    and what was wanted of it."""
+
+    def __init__(self, ctx=None):
+        self.ctx = ctx
+        self.tex: dict = {}
+        self.made: dict = {}
+        self.wants: list[dict] = []
+
+    def paint(self, name, rgb, size=(192, 108), at=1.0):
+        tex = self.tex.get(name)
+        if tex is None or tuple(tex.size) != size:
+            tex = self.tex[name] = self.ctx.texture(size, 4)
+        tex.write(bytes([*rgb, 255]) * (size[0] * size[1]))
+        self.made[name] = at
+
+    def get(self, name):
+        return self.tex.get(name)
+
+    def shade(self, name):
+        return 1.0 if name in self.made else 0.0
+
+    def want(self, how):
+        self.wants.append(dict(how))
+
+
+def _deck(thumbs):
+    return SimpleNamespace(renderer=SimpleNamespace(thumbs=thumbs))
+
+
+@pytest.fixture
+def made():
+    return Made()
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+@pytest.fixture
+def sh(made, clock):
+    return Shared(made, kind="stand-in", clock=clock)
+
+
+# ---- the cells ----
+
+
+def test_the_cells_run_row_by_row_from_the_top_left_each_thumbnail_centred_in_its_cell():
+    assert ATLAS == (1536, 540) and CELLS == 40
+    assert cell_rect(0) == (0, 0, 192, 108)
+    assert cell_rect(9) == (192, 108, 192, 108)
+    assert cell_rect(39) == (7 * 192, 4 * 108, 192, 108)
+    assert cell_rect(0, (192, 108)) == (0, 0, 192, 108)
+    assert cell_rect(1, (108, 192)) == (192 + (192 - 61) // 2, 0, 61, 108)   # portrait, fitted
+    assert cell_rect(2, (40, 30)) == (384 + 76, 39, 40, 30)                 # never scaled up
+
+
+def test_a_cells_corners_are_in_texture_coordinates_gl_rows_bottom_first():
+    got = cell_answer(9, (192, 108), 0.45)
+    assert got["rect"] == (192, 108, 192, 108) and got["shade"] == 0.45
+    assert got["uv0"] == pytest.approx((192 / 1536, 1 - 108 / 540))
+    assert got["uv1"] == pytest.approx((384 / 1536, 1 - 216 / 540))
+
+
+# ---- nothing asked, nothing published ----
+
+
+def test_an_engine_nobody_asks_makes_no_publisher_and_rides_nothing_on_output_1(sh, made):
+    assert sh.onair(None, Tap) is None
+    sh.frame(None)
+    assert made.made == [] and sh.pics == {}
+
+
+# ---- output 1's picture ----
+
+
+def test_an_ask_names_the_server_and_the_next_frame_makes_it_riding_output_1(sh, made):
+    got = sh.ask_onair("telephone")
+    assert got == {"transport": "stand-in", "server": "hyperspace onair", "size": None,
+                   "frame": 0, "hold": HOLD_S}
+    assert made.made == []                      # made on the frame thread, not at the ask
+    rider = sh.onair("ctx", Tap)
+    assert rider is not None and isinstance(rider.tap, Tap)
+    assert [p.name for p in made.made] == ["hyperspace onair"] and made.made[0].ctx == "ctx"
+    tex = SimpleNamespace(size=(1920, 1080))
+    for k in range(3):
+        rider.publish(tex, float(k))
+    assert made.made[0].got == [(1920, 1080)] * 3
+    assert sh.ask_onair("telephone") == {"transport": "stand-in", "server": "hyperspace onair",
+                                         "size": (1920, 1080), "frame": 3, "hold": HOLD_S}
+
+
+def test_a_second_client_asking_for_the_same_picture_adds_no_second_server(sh, made):
+    sh.ask_onair("telephone")
+    first = sh.onair(None, Tap)
+    sh.ask_onair("plugin")
+    assert sh.onair(None, Tap) is first
+    sh.frame(None)
+    assert len(made.made) == 1
+
+
+def test_a_failed_server_is_said_in_the_answer(sh, made):
+    sh.ask_onair("telephone")
+    rider = sh.onair(None, Tap)
+    rider.fail("no Syphon")
+    assert made.made[0].failed == ["no Syphon"]
+    assert sh.ask_onair("telephone")["error"] == "error: no Syphon"
+
+
+def test_publishing_stops_once_no_client_has_asked_for_the_hold(sh, made, clock):
+    sh.ask_onair("telephone")
+    rider = sh.onair(None, Tap)
+    clock.t += HOLD_S - 0.1
+    sh.frame(None)
+    assert sh.onair(None, Tap) is rider and not made.made[0].closed
+    clock.t += 0.2
+    sh.frame(None)
+    assert made.made[0].closed and rider.tap is None and sh.pics == {}
+    assert sh.onair(None, Tap) is None
+
+
+def test_a_client_asking_again_keeps_it_published_and_another_still_asking_holds_it(sh, made, clock):
+    sh.ask_onair("telephone")
+    sh.onair(None, Tap)
+    for _ in range(5):
+        clock.t += HOLD_S / 2
+        sh.ask_onair("telephone")
+        sh.frame(None)
+    assert not made.made[0].closed
+    sh.ask_onair("plugin")
+    clock.t += HOLD_S * 0.75
+    sh.ask_onair("plugin")
+    clock.t += HOLD_S * 0.5                  # the telephone's ask is past its hold, the plugin's not
+    sh.frame(None)
+    assert not made.made[0].closed and set(sh.asked[ONAIR]) == {"plugin"}
+
+
+def test_a_client_that_has_gone_holds_nothing(sh, made):
+    sh.ask_onair("telephone")
+    sh.onair(None, Tap)
+    sh.forget("telephone")
+    sh.frame(None)
+    assert made.made[0].closed and sh.onair(None, Tap) is None
+
+
+def test_close_lets_every_picture_go(sh, made):
+    sh.ask_onair("telephone")
+    rider = sh.onair(None, Tap)
+    tap = rider.tap
+    sh.close()
+    assert made.made[0].closed and tap.released and sh.asked == {}
+
+
+# ---- the node atlas ----
+
+
+def test_node_names_are_asked_of_the_decks_thumbnails_and_hold_their_cells(sh, made, clock, ctx):
+    th = Thumbs(ctx)
+    deck = _deck(th)
+    key = nodes_key(1)
+    got = sh.ask_nodes("telephone", key, deck, {"shape.1": "scene", "kaleido.1": "picture"})
+    assert got["server"] == "hyperspace nodes 1" and got["rate"] == NODES_HZ and got["cells"] == {}
+    sh.frame(ctx)
+    assert th.wants[-1] == {"shape.1": "scene", "kaleido.1": "picture"}
+    got = sh.ask_nodes("telephone", key, deck, {"shape.1": "scene", "kaleido.1": "picture"})
+    assert got["cells"]["shape.1"]["rect"] == (0, 0, 192, 108)
+    assert got["cells"]["kaleido.1"]["rect"] == (192, 0, 192, 108)
+    assert got["cells"]["shape.1"]["shade"] == 0.0        # no thumbnail copied yet
+    # another client's names join the atlas; the first keep their cells
+    sh.ask_nodes("plugin", key, deck, {"pattern.1": "picture", "shape.1": "scene"})
+    sh.frame(ctx)
+    assert sh.pics[key].cells == {"shape.1": 0, "kaleido.1": 1, "pattern.1": 2}
+    assert th.wants[-1] == {"shape.1": "scene", "kaleido.1": "picture", "pattern.1": "picture"}
+    assert len(made.made) == 1
+
+
+def test_the_atlas_holds_each_thumbnail_in_its_cell_and_leaves_the_frame_as_it_was(sh, made, ctx):
+    import moderngl
+
+    th = Thumbs(ctx)
+    th.paint("shape.1", (255, 0, 0))
+    th.paint("kaleido.1", (0, 255, 0), size=(108, 192))
+    target = ctx.texture((8, 8), 4)
+    fbo = ctx.framebuffer(color_attachments=[target])
+    fbo.use()
+    ctx.viewport = (0, 0, 8, 8)
+    ctx.enable(moderngl.BLEND)
+    sh.ask_nodes("telephone", nodes_key(1), _deck(th), {"shape.1": "scene", "kaleido.1": "picture"})
+    sh.frame(ctx)
+    assert ctx.fbo == fbo and ctx.viewport == (0, 0, 8, 8)
+    pub = made.made[0]
+    assert pub.got == [ATLAS]
+    px = pub.pixels[::-1]                       # top row first, as a person sees it
+    assert tuple(px[54, 96]) == (255, 0, 0, 255)
+    x, y, w, h = cell_rect(1, (108, 192))
+    assert tuple(px[y + h // 2, x + w // 2]) == (0, 255, 0, 255)
+    assert tuple(px[54, 192 + 5]) == (0, 0, 0, 255)       # beside a portrait thumbnail: black
+    assert tuple(px[300, 700]) == (0, 0, 0, 255)          # a cell nobody holds
+    got = sh.ask_nodes("telephone", nodes_key(1), _deck(th), {"shape.1": "scene", "kaleido.1": "picture"})
+    assert got["cells"]["kaleido.1"]["rect"] == (x, y, w, h)
+    assert got["cells"]["kaleido.1"]["shade"] == 1.0
+    assert got["size"] == ATLAS and got["frame"] == 1
+
+
+def test_the_atlas_is_published_at_most_fifteen_times_a_second(sh, made, clock, ctx):
+    th = Thumbs(ctx)
+    th.paint("shape.1", (255, 0, 0))
+    sh.ask_nodes("telephone", nodes_key(1), _deck(th), {"shape.1": "scene"})
+    for _ in range(120):                        # two seconds at 60 Hz
+        clock.t += 1 / 60
+        sh.ask_nodes("telephone", nodes_key(1), _deck(th), {"shape.1": "scene"})
+        sh.frame(ctx)
+    assert len(made.made[0].got) == pytest.approx(2 * NODES_HZ, abs=1)
+
+
+def test_only_the_cells_copied_since_the_last_publish_are_drawn_again(sh, made, clock, ctx, monkeypatch):
+    th = Thumbs(ctx)
+    for k, name in enumerate(("a.1", "b.1", "c.1")):
+        th.paint(name, (k * 80, 0, 0))
+    drawn = []
+    real = Shared._copy
+    monkeypatch.setattr(Shared, "_copy", lambda self, *a: (drawn.append(a[3]), real(self, *a)))
+    how = {"a.1": "picture", "b.1": "picture", "c.1": "picture"}
+    sh.ask_nodes("t", nodes_key(1), _deck(th), how)
+    sh.frame(ctx)
+    assert len(drawn) == 3
+    drawn.clear()
+    clock.t += 1 / NODES_HZ
+    sh.frame(ctx)
+    assert drawn == []                          # nothing copied since: nothing drawn, still published
+    assert len(made.made[0].got) == 2
+    th.paint("b.1", (0, 0, 255), at=2.0)
+    clock.t += 1 / NODES_HZ
+    sh.frame(ctx)
+    assert drawn == [shared._gl_rect(1, (192, 108))]
+    assert tuple(made.made[0].pixels[::-1][54, 192 + 96]) == (0, 0, 255, 255)
+
+
+def test_a_name_no_client_holds_gives_up_its_cell_and_the_cell_is_cleared(sh, made, clock, ctx):
+    th = Thumbs(ctx)
+    th.paint("a.1", (255, 0, 0))
+    th.paint("b.1", (0, 255, 0))
+    sh.ask_nodes("t", nodes_key(1), _deck(th), {"a.1": "picture", "b.1": "picture"})
+    sh.frame(ctx)
+    sh.ask_nodes("t", nodes_key(1), _deck(th), {"b.1": "picture"})
+    clock.t += 1 / NODES_HZ
+    sh.frame(ctx)
+    assert sh.pics[nodes_key(1)].cells == {"b.1": 1}
+    px = made.made[0].pixels[::-1]
+    assert tuple(px[54, 96]) == (0, 0, 0, 255) and tuple(px[54, 192 + 96]) == (0, 255, 0, 255)
+    sh.ask_nodes("t", nodes_key(1), _deck(th), {"b.1": "picture", "c.1": "picture"})
+    sh.frame(ctx)
+    assert sh.pics[nodes_key(1)].cells == {"b.1": 1, "c.1": 0}      # the first free cell
+
+
+def test_past_forty_names_the_rest_get_no_cell(sh, made, ctx):
+    th = Thumbs(ctx)
+    how = {f"n.{k}": "picture" for k in range(CELLS + 3)}
+    sh.ask_nodes("t", nodes_key(1), _deck(th), how)
+    sh.frame(ctx)
+    got = sh.ask_nodes("t", nodes_key(1), _deck(th), how)
+    assert len(got["cells"]) == CELLS and "n.40" not in got["cells"]
+
+
+def test_each_deck_has_its_own_atlas(sh, made, ctx):
+    sh.ask_nodes("t", nodes_key(1), _deck(Thumbs(ctx)), {"a.1": "picture"})
+    sh.ask_nodes("u", nodes_key(2), _deck(Thumbs(ctx)), {"a.1": "picture"})
+    sh.frame(ctx)
+    assert sorted(p.name for p in made.made) == ["hyperspace nodes 1", "hyperspace nodes 2"]
+
+
+def test_a_failing_atlas_is_said_on_its_publisher_and_costs_the_frame_nothing(sh, made):
+    sh.ask_nodes("t", nodes_key(1), _deck(None), {"a.1": "picture"})
+    sh.frame(None)                              # no context: the atlas cannot be made
+    assert made.made[0].failed and made.made[0].failed[0].startswith("AttributeError")
