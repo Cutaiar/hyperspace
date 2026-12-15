@@ -115,7 +115,9 @@ The verbs and their arguments (`VERBS`):
   loaded patch, folded, named ``name`` (absent: "group <n>"); what a group
   may not hold is left out, said in the result's ``refused``, and the new
   group's id is its ``group``. ``ungroup``: group `id`'s entry taken out,
-  every node and cable where it was; ``rename_group``: it is named
+  every node and cable where it was; ``delete_group``: group `id`'s
+  member nodes deleted as ``drop`` deletes one (a chain closed over each),
+  the entry with them, one undo step; ``rename_group``: it is named
   ``name``; ``open_group``: it is open (``on`` true) or folded; ``leave``,
   named by no id: each of ``moves`` (``[group, node]``) taken out of its
   group, a group its last member leaves gone with it; ``wire_saved``: each
@@ -363,6 +365,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "play_file": (("file",), ()),
     "group": ((), ("nodes", "name")),
     "ungroup": ((), ()),
+    "delete_group": ((), ()),
     "rename_group": (("name",), ()),
     "open_group": (("on",), ()),
     "leave": ((), ("moves",)),
@@ -411,7 +414,7 @@ ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
-GROUP_VERBS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved", "take_over")
+GROUP_VERBS = ("group", "ungroup", "delete_group", "rename_group", "open_group", "leave", "wire_saved", "take_over")
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture", "cloud_device",
                "switch_channels", *NODE_VERBS, *GROUP_VERBS)
 # a cable on GRAPH, named by its pins or its id (`cables`)
