@@ -69,7 +69,7 @@ def _http(b: Bridge, method: str, path: str, body=None, *, host: str | None = No
 def _socket(b: Bridge, sid: str, *, origin: str | None = "own", token: str | None = "own", **kw):
     """A WebSocket on `sid`'s events as the bridge's page opens it."""
     offered = [SUBPROTOCOL] + ([f"token.{b.token if token == 'own' else token}"] if token else [])
-    return connect(f"ws://{b.hosts[0]}/s/{sid}/events", origin=b.origins[0] if origin == "own" else origin,
+    return connect(f"ws://{b.hosts[0]}/p/{sid}/events", origin=b.origins[0] if origin == "own" else origin,
                    subprotocols=offered, **kw)
 
 
@@ -85,11 +85,11 @@ class Browser:
         self.b = b
         status, self.welcome = _post(b, "/hello", {"op": "hello", "name": name})
         assert status == 200 and self.welcome["op"] == "welcome", self.welcome
-        self.sid, self.client = self.welcome["session"], self.welcome["client"]
+        self.sid, self.client = self.welcome["page"], self.welcome["client"]
         self.snap = None
 
     def ask(self, msg):
-        return _post(self.b, f"/s/{self.sid}", msg)[1]
+        return _post(self.b, f"/p/{self.sid}", msg)[1]
 
     def read(self):
         got = self.ask({"op": "snapshot"})
@@ -206,8 +206,8 @@ def test_a_role_other_than_the_bridges_is_refused_and_bye_ends_the_session(rig, 
     while time.monotonic() < deadline and rig.api.clients:
         time.sleep(0.01)
     assert rig.api.clients == {}
-    status, got = _post(bridge, f"/s/{page.sid}", {"op": "snapshot"})
-    assert status == 404 and got["refusal"]["code"] == "no-session"
+    status, got = _post(bridge, f"/p/{page.sid}", {"op": "snapshot"})
+    assert status == 404 and got["refusal"]["code"] == "no-client"
 
 
 def test_a_session_with_no_websocket_ends_once_idle(rig):
@@ -259,7 +259,7 @@ def test_a_page_elsewhere_or_a_rebound_host_cannot_drive_the_engine(rig, bridge)
     page = Browser(bridge)
     for kw, code in (({"origin": "http://evil.example"}, "origin"), ({"token": None}, "token"),
                      ({"host": f"evil.example:{bridge.port}"}, "host")):
-        got_status, got = _post(bridge, f"/s/{page.sid}", {"op": "snapshot"}, **kw)
+        got_status, got = _post(bridge, f"/p/{page.sid}", {"op": "snapshot"}, **kw)
         assert got_status == 403 and got["refusal"]["code"] == code
     for kw in ({"origin": "http://evil.example"}, {"token": None}, {"token": "x" * 32}):
         with pytest.raises(InvalidStatus) as e:
@@ -288,12 +288,12 @@ def test_a_request_that_breaks_the_engine_client_is_answered_at_once_and_ends_th
 
     monkeypatch.setattr(wire_client.Engine, "ask", broken)
     t = time.monotonic()
-    status, got = _post(bridge, f"/s/{page.sid}", {"op": "describe"})
+    status, got = _post(bridge, f"/p/{page.sid}", {"op": "describe"})
     assert time.monotonic() - t < 5
     assert status == 502 and got["refusal"] == {
         "code": "engine", "words": "the bridge's engine client failed: the socket broke"}
-    status, got = _post(bridge, f"/s/{page.sid}", {"op": "ping"})
-    assert status == 404 and got["refusal"]["code"] == "no-session"
+    status, got = _post(bridge, f"/p/{page.sid}", {"op": "ping"})
+    assert status == 404 and got["refusal"]["code"] == "no-client"
 
 
 def test_a_request_to_a_session_whose_thread_has_stopped_is_refused_at_once(rig, bridge):
@@ -303,7 +303,7 @@ def test_a_request_to_a_session_whose_thread_has_stopped_is_refused_at_once(rig,
     s.thread.join(timeout=5)
     s.ended.clear()                 # asked between its last check and the thread's stop
     t = time.monotonic()
-    assert s.ask({"op": "ping"})["refusal"]["code"] == "no-session"
+    assert s.ask({"op": "ping"})["refusal"]["code"] == "no-client"
     assert time.monotonic() - t < 1
 
 
@@ -337,7 +337,7 @@ def test_a_request_not_taken_in_time_is_refused_and_never_lands(rig, bridge, mon
     busy = threading.Thread(target=page.ask, args=({"op": "snapshot"},))
     busy.start()
     time.sleep(0.1)
-    status, got = _post(bridge, f"/s/{page.sid}", {"op": "batch", "batch": {
+    status, got = _post(bridge, f"/p/{page.sid}", {"op": "batch", "batch": {
         "client": page.client, "commands": [{"verb": "set", "id": "shape.1.bright", "value": 2.0}]}})
     assert status == 504 and got["refusal"]["code"] == "timeout"
     busy.join()

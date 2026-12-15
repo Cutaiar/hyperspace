@@ -21,7 +21,7 @@ const token = (() => {
   }
 })();
 
-let session = null, client = null;
+let page = null, client = null;
 let snap = null, seq = null, run = null;
 let stale = true, reading = false;
 let held = [];                         // events that arrived while the snapshot was read
@@ -58,14 +58,14 @@ async function read() {
   try {
     let got;
     try {
-      got = await post(`/s/${session}`, {op: "snapshot"});
+      got = await post(`/p/${page}`, {op: "snapshot"});
     } catch (e) {
       got = {op: "refusal", refusal: {code: "bridge", words: String(e)}};
     }
     const r = refused(got);
     if (r) {
       say(r.words);
-      if (r.code !== "no-session") setTimeout(read, RETRY_MS);
+      if (r.code !== "no-client") setTimeout(read, RETRY_MS);
       return;
     }
     snap = got.snapshot; seq = snap.seq; run = snap.run; stale = false;
@@ -102,7 +102,7 @@ function draw() {
     box.append(line);
   }
   shown = picked.map((p) => p.id);
-  post(`/s/${session}`, {op: "subscribe", ids: shown}).then((got) => {
+  post(`/p/${page}`, {op: "subscribe", ids: shown}).then((got) => {
     const r = refused(got);
     if (r) say(r.words);
   });
@@ -138,7 +138,7 @@ async function set(id, norm) {
   try {
     while (sending.has(id)) {
       const value = sending.get(id);
-      const got = await post(`/s/${session}`, {op: "batch", batch: {
+      const got = await post(`/p/${page}`, {op: "batch", batch: {
         client, label: "the browser", epoch: snap.epoch,
         commands: [{verb: "set", id, norm: value}],
       }});
@@ -155,13 +155,13 @@ async function set(id, norm) {
 }
 
 function follow() {
-  const ws = new WebSocket(`ws://${location.host}/s/${session}/events`,
+  const ws = new WebSocket(`ws://${location.host}/p/${page}/events`,
                            ["hyperspace.bridge", `token.${token}`]);
   ws.onmessage = (m) => {
     const doc = JSON.parse(m.data);
     if (doc.kind === undefined) feed(doc.ids); else event(doc);
   };
-  ws.onclose = () => say("the bridge has closed this page's session; reload to begin another");
+  ws.onclose = () => say("the bridge has closed this page's client; reload to say hello again");
 }
 
 async function start() {
@@ -169,7 +169,7 @@ async function start() {
   const got = await post("/hello", {op: "hello", name: "browser"});
   const r = refused(got);
   if (r) { say(r.words); $("#who").textContent = "not connected"; return; }
-  session = got.session; client = got.client;
+  page = got.page; client = got.client;
   follow();
   await read();
   let typing = null;
@@ -178,7 +178,7 @@ async function start() {
     typing = setTimeout(draw, 200);
   });
   addEventListener("pagehide", () => {
-    fetch(`/s/${session}`, {
+    fetch(`/p/${page}`, {
       method: "POST", keepalive: true, credentials: "omit",
       headers: {"Content-Type": "application/json", "X-Hyperspace-Token": token || ""},
       body: JSON.stringify({op: "bye"}),

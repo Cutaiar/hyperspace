@@ -14,12 +14,13 @@ engine sends and takes it over ZeroMQ:
 - ``POST /hello`` with a ``hello`` (``name``, ``refuse_questions``) opens a
   session: the bridge adds the protocol, the engine's token and its own
   role, and answers the engine's ``welcome`` with one field more,
-  ``session``. A ``role`` other than the bridge's is refused.
-- ``POST /s/<session>`` with one request (``snapshot``, ``describe``,
+  ``page``, the page's name at the bridge. A ``role`` other than the
+  bridge's is refused.
+- ``POST /p/<page>`` with one request (``snapshot``, ``describe``,
   ``subscribe``, ``batch``, ``ping``, ``bye``) answers what the engine
   answers: the reply, or ``{"op": "refusal", "refusal": {code, words}}`` in
   the engine's words. An ``ask`` the browser sends comes back on the answer.
-- ``GET /s/<session>/events``, a WebSocket, carries the events in order,
+- ``GET /p/<page>/events``, a WebSocket, carries the events in order,
   each with its ``run`` and ``seq``, and the fast feed as the engine sends
   it, ``{"ids": {...}}``, latest-wins. The browser sends nothing on it.
 
@@ -53,8 +54,9 @@ body ``application/json`` (which, like the header, a page elsewhere cannot
 send without a preflight the bridge never grants). The page and its script
 hold nothing secret and are served to any request naming this bridge's
 ``Host``. What is refused is refused in the same shape as the engine's
-refusals, with codes ``host``, ``origin``, ``token``, ``no-session``,
-``bad-command``, ``role``, ``full`` and ``engine``."""
+refusals, with codes ``host``, ``origin``, ``token``, ``no-client`` (the
+engine's own, for a page that has not said hello or whose client ended),
+``bad-command``, ``role``, ``full``, ``timeout`` and ``engine``."""
 
 from __future__ import annotations
 
@@ -95,14 +97,14 @@ CLOSE_S = 2.0              # the longest a WebSocket waits for the browser's ans
 OPS = ("snapshot", "describe", "subscribe", "batch", "ping", "bye")
 FILES = {"/": ("page.html", "text/html; charset=utf-8"),
          "/page.js": ("page.js", "text/javascript; charset=utf-8")}
-SESSION_PATH = re.compile(r"/s/([A-Za-z0-9_-]{1,64})(/events)?")
+PAGE_PATH = re.compile(r"/p/([A-Za-z0-9_-]{1,64})(/events)?")
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 HOST_WORDS = "this bridge answers {hosts} only, not {host!r}"
 ORIGIN_WORDS = "this bridge answers its own page only ({origins}), not {origin!r}"
 TOKEN_WORDS = "open the address the bridge printed when it started"
-ENDED_WORDS = "the session has ended"
+ENDED_WORDS = "this page's client has ended; say hello again"
 ROLE_WORDS = "this bridge says hello as {ours}, not {theirs!r}"
 FULL_WORDS = "this bridge serves {n} browsers at once; close one"
 
@@ -169,7 +171,7 @@ class Session:
             self.ended.set()
             return
         self.welcome.set_result({**{k: v for k, v in eng.welcome.items() if k != "ask"},
-                                 "session": self.sid})
+                                 "page": self.sid})
         feed = eng.feed
         try:
             while not self.ended.is_set():
@@ -191,7 +193,7 @@ class Session:
                 if got or fresh is not None:
                     self._keep(got, fresh)
         except Exception as e:  # noqa: BLE001 - the session ends; the bridge goes on
-            print(f"bridge: session {self.sid} ended: {e}", file=sys.stderr)
+            print(f"bridge: page {self.sid} ended: {e}", file=sys.stderr)
         finally:
             self.ended.set()
             with self.lock:
@@ -202,7 +204,7 @@ class Session:
                     except queue.Empty:
                         break
                     if fut.set_running_or_notify_cancel():
-                        fut.set_result(refusal("no-session", ENDED_WORDS))
+                        fut.set_result(refusal("no-client", ENDED_WORDS))
             eng.close()
             self._wake()
 
@@ -249,13 +251,13 @@ class Session:
         fut: Future = Future()
         with self.lock:
             if self.done or self.ended.is_set():
-                return refusal("no-session", ENDED_WORDS)
+                return refusal("no-client", ENDED_WORDS)
             self.jobs.put((msg, fut))
         try:
             return fut.result(ANSWER_S)
         except FutureTimeout:
             if fut.cancel():
-                return refusal("timeout", "the bridge's session did not take the request in time; "
+                return refusal("timeout", "the bridge did not take the request in time; "
                                           "nothing of it landed")
         return fut.result()                         # taken already: it ends within the engine's timeout
 
@@ -406,7 +408,7 @@ class Bridge:
 def _status(doc: dict[str, Any]) -> int:
     if doc.get("op") != "refusal":
         return 200
-    return {"host": 403, "origin": 403, "token": 403, "no-session": 404, "bad-command": 400,
+    return {"host": 403, "origin": 403, "token": 403, "no-client": 404, "bad-command": 400,
             "role": 403, "full": 503, "engine": 502, "timeout": 504}.get(doc["refusal"]["code"], 200)
 
 
@@ -467,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
                 name, kind = FILES[url.path]
                 self._send(200, Path(__file__).with_name(name).read_bytes(), kind)
             return
-        m = SESSION_PATH.fullmatch(url.path)
+        m = PAGE_PATH.fullmatch(url.path)
         if m is None or not m.group(2):
             self._json(refusal("bad-command", f"nothing at {url.path}"), 404)
             return
@@ -475,10 +477,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         s = b.session(m.group(1))
         if s is None:
-            self._json(refusal("no-session", f"no session {m.group(1)!r}: say hello first"))
+            self._json(refusal("no-client", f"no page {m.group(1)!r} here: say hello first"))
             return
         if not s.claim():
-            self._json(refusal("bad-command", "this session's events already go to a WebSocket"), 409)
+            self._json(refusal("bad-command", "this page's events already go to a WebSocket"), 409)
             return
         try:
             self._websocket(s)
@@ -517,12 +519,12 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/hello":
             got = self.bridge.hello(msg)
         else:
-            m = SESSION_PATH.fullmatch(url.path)
+            m = PAGE_PATH.fullmatch(url.path)
             s = self.bridge.session(m.group(1)) if m is not None and not m.group(2) else None
             if m is None or m.group(2):
                 got = refusal("bad-command", f"nothing at {url.path}")
             elif s is None:
-                got = refusal("no-session", f"no session {m.group(1)!r}: say hello first")
+                got = refusal("no-client", f"no page {m.group(1)!r} here: say hello first")
             elif msg.get("op") not in OPS:
                 got = refusal("bad-command", f"no op {msg.get('op')!r} here: the ops are {', '.join(OPS)}")
             else:
@@ -539,8 +541,9 @@ class Handler(BaseHTTPRequestHandler):
         from websockets.http11 import Request
         from websockets.protocol import State
         from websockets.server import ServerProtocol
+        from websockets.typing import Subprotocol
 
-        shake = ServerProtocol(subprotocols=[SUBPROTOCOL], max_size=MAX_BYTES)
+        shake = ServerProtocol(subprotocols=[Subprotocol(SUBPROTOCOL)], max_size=MAX_BYTES)
         shake.send_response(shake.accept(Request(self.path, Headers(list(self.headers.items())))))
         self.wfile.write(b"".join(shake.data_to_send()))
         self.wfile.flush()
