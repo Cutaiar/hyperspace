@@ -516,10 +516,13 @@ def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the
     t = Bindings.load(path)
     got = {b.source: b.target for b in t.of("key") if b.source in tabs}
     assert got == {"key:7": "shape.1.plane.XY"}
-    # the sections take the other keys, in the panel's own table, beside its factory [, ] and Tab
+    # the sections take the other keys, in the panel's own table, beside its factory [, ], Tab
+    # and the command palette's two chords
     assert {r.source: r.target for r in nav} == {
         **{k: v for k, v in tabs.items() if k != "key:7"}, f"key:{ui_nav.SIDE_KEY}": "ui.side",
-        f"key:{ui_nav.RAIL_KEY}": "ui.rail", "key:TAB": "ui.deck.other"}
+        f"key:{ui_nav.RAIL_KEY}": "ui.rail", "key:TAB": "ui.deck.other",
+        f"key:SUPER+{ui_nav.COMMAND_KEY}": "ui.command",
+        f"key:SUPER+{ui_nav.PATCHES_KEY}": "ui.command.patches"}
     said = " ".join(notes)
     assert "the panel has key:7" not in said and "the panel has key:0 → ui.tab.9" in said
 

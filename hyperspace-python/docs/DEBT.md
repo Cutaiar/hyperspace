@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### command-palette-commands-by-hand
+
+- **Where:** `hyperspace/ui_command.py:command_entries` (and `node_entries`, `patch_entries`, `_row`, `_cards`, `set_style`)
+- **What it does now:** the palette's commands are a list written out in the palette: each names its words, its icon, the key it repeats and a function that pokes the page that owns the action (`ui_graph._state(...)["tidy"]`, `ui_nav.put`, `ui_pane.show`). Nothing that writes the engine is on it (new, save, the crossfade). It also reads three pages through their private names (`ui_graph._state` and `_keep`, `ui_loadable._loaded`, `ui_media._image_cover`, `ui_patch_browser._card`).
+- **The proper fix:** one registry of the panel's actions (an id, its words, its key from the live tables, whether it can run now, what it does), which the palette lists, the cheat sheet prints and the key rows fire, so an action is declared once by the page that owns it; and public reads on the three pages for what the palette draws.
+- **Cost while it stays:** a new action or a moved key reaches the palette only when someone edits its list, so the list and the key hints drift from the app; a hint is wrong on a Mac whose `navigation.json` or bindings moved the key.
+
 ### machine-preferences-scattered
 
 - **Where:** `hyperspace/library.py` (`LAST_INSTALL`, `RECENT`, `LAUNCH`: `Library.last_install` / `remember`, `recent_held` / `keep_recent`, `_read_launch` / `set_launch`), `hyperspace/ui_pane.py` (`UI_FILE`, `read_doc` / `write_key`), `hyperspace/placement.py` (`windows.json`), `hyperspace/devicelist.py` (`HERE`)

@@ -99,6 +99,7 @@ from . import (
     tempo,
     totem,
     ui_client,
+    ui_command,
     ui_kit,
     ui_media,
     ui_nav,
@@ -2977,7 +2978,9 @@ def main(argv: list[str] | None = None) -> None:
             # active, so `want_capture_keyboard` does not cover it and a
             # letter typed into the field would fire the key row learned
             # onto that letter as well (`ui_kit.typing_in_menu`)
-            keys.menu = ui_kit.typing_in_menu(panel)
+            # …and the command palette's field is a text item, but Tab is read
+            # through one (`Keys.THROUGH`) and is the palette's own while it is up
+            keys.menu = ui_kit.typing_in_menu(panel) or ui_command.is_open(panel)
             keys.typing = io.want_capture_keyboard or keys.menu
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
