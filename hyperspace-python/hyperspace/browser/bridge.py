@@ -142,6 +142,7 @@ class Session:
         self.feed: dict[str, Any] | None = None          # the newest feed not yet sent
         self.gaps = 0                                     # times events were dropped
         self.socket: Any = None                           # the WebSocket's wake-up, when one is open
+        self.claimed = False                              # a WebSocket has this session's events
         self.seen = time.monotonic()
         self.ended = threading.Event()
         self.done = False                                 # its thread has stopped taking requests
@@ -177,6 +178,8 @@ class Session:
                         msg, fut = self.jobs.get_nowait()
                     except queue.Empty:
                         break
+                    if not fut.set_running_or_notify_cancel():
+                        continue                    # its asker stopped waiting: it never lands
                     try:
                         fut.set_result(self._do(eng, msg))
                     except Exception as e:
@@ -198,7 +201,8 @@ class Session:
                         _, fut = self.jobs.get_nowait()
                     except queue.Empty:
                         break
-                    fut.set_result(refusal("no-session", ENDED_WORDS))
+                    if fut.set_running_or_notify_cancel():
+                        fut.set_result(refusal("no-session", ENDED_WORDS))
             eng.close()
             self._wake()
 
@@ -210,9 +214,9 @@ class Session:
         try:
             if op == "snapshot":
                 return {"op": "snapshot", "snapshot": eng.snapshot()}
-            got = dict(eng.ask(msg))
             if op == "subscribe":
-                eng.feed = {}
+                eng.feed = {}                       # what arrives while it is answered is the new ids'
+            got = dict(eng.ask(msg))
             got.pop("ask", None)
             return got
         except wire.EngineError as e:
@@ -250,7 +254,10 @@ class Session:
         try:
             return fut.result(ANSWER_S)
         except FutureTimeout:
-            return refusal("timeout", "the bridge's session did not answer in time")
+            if fut.cancel():
+                return refusal("timeout", "the bridge's session did not take the request in time; "
+                                          "nothing of it landed")
+        return fut.result()                         # taken already: it ends within the engine's timeout
 
     def take(self) -> list[dict[str, Any]]:
         """The events kept, in order, then the newest feed; none kept after."""
@@ -261,6 +268,14 @@ class Session:
                 out.append({"ids": self.feed})
                 self.feed = None
         return out
+
+    def claim(self) -> bool:
+        """This session's events for one WebSocket: false when another has them."""
+        with self.lock:
+            if self.claimed:
+                return False
+            self.claimed = True
+            return True
 
     def end(self) -> None:
         self.ended.set()
@@ -315,9 +330,9 @@ class Bridge:
             now = time.monotonic()
             with self.lock:
                 for sid, s in list(self.sessions.items()):
-                    if s.socket is None and now - s.seen > self.idle:
+                    if not s.claimed and now - s.seen > self.idle:
                         s.end()
-                    if s.ended.is_set() and s.socket is None:
+                    if s.ended.is_set() and not s.claimed:
                         self.sessions.pop(sid, None)
 
     def close(self) -> None:
@@ -392,7 +407,7 @@ def _status(doc: dict[str, Any]) -> int:
     if doc.get("op") != "refusal":
         return 200
     return {"host": 403, "origin": 403, "token": 403, "no-session": 404, "bad-command": 400,
-            "role": 403, "full": 503, "engine": 502}.get(doc["refusal"]["code"], 200)
+            "role": 403, "full": 503, "engine": 502, "timeout": 504}.get(doc["refusal"]["code"], 200)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -462,10 +477,15 @@ class Handler(BaseHTTPRequestHandler):
         if s is None:
             self._json(refusal("no-session", f"no session {m.group(1)!r}: say hello first"))
             return
-        if s.socket is not None:
+        if not s.claim():
             self._json(refusal("bad-command", "this session's events already go to a WebSocket"), 409)
             return
-        self._websocket(s)
+        try:
+            self._websocket(s)
+        finally:
+            with s.lock:
+                s.claimed = False
+            s.seen = time.monotonic()
 
     def do_POST(self) -> None:
         url = urlsplit(self.path)
@@ -584,7 +604,6 @@ class Handler(BaseHTTPRequestHandler):
                     break
         finally:
             w_, s.socket = s.socket, None
-            s.seen = time.monotonic()
             for x in (wake, w_):
                 with contextlib.suppress(OSError):
                     x.close()

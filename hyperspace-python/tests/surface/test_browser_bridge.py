@@ -11,6 +11,7 @@ import json
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -320,6 +321,73 @@ def test_a_websocket_that_never_answers_the_close_is_let_go(rig, monkeypatch):
             while time.monotonic() < deadline and page.sid in b.sessions:
                 time.sleep(0.02)
             assert s.socket is None and page.sid not in b.sessions
+
+
+def test_a_request_not_taken_in_time_is_refused_and_never_lands(rig, bridge, monkeypatch):
+    monkeypatch.setattr(browser_bridge, "ANSWER_S", 0.2)
+    page = Browser(bridge)
+    page.read()
+    read = wire_client.Engine.snapshot
+
+    def slow(self, **kw):
+        time.sleep(0.6)                 # the session's thread is busy past the request's wait
+        return read(self, **kw)
+
+    monkeypatch.setattr(wire_client.Engine, "snapshot", slow)
+    busy = threading.Thread(target=page.ask, args=({"op": "snapshot"},))
+    busy.start()
+    time.sleep(0.1)
+    status, got = _post(bridge, f"/s/{page.sid}", {"op": "batch", "batch": {
+        "client": page.client, "commands": [{"verb": "set", "id": "shape.1.bright", "value": 2.0}]}})
+    assert status == 504 and got["refusal"]["code"] == "timeout"
+    busy.join()
+    assert page.ask({"op": "ping"})["op"] == "pong"
+    assert _value(rig, "shape.1.bright") != pytest.approx(2.0)
+
+
+def test_one_websocket_alone_has_a_sessions_events(rig, bridge):
+    page = Browser(bridge)
+    gate, done = threading.Barrier(7), threading.Event()
+    opened, refused = [], []
+
+    def open_one():
+        gate.wait()
+        try:
+            with _socket(bridge, page.sid):
+                opened.append(True)
+                done.wait(5)
+        except InvalidStatus as e:
+            refused.append(e.response.status_code)
+
+    threads = [threading.Thread(target=open_one) for _ in range(6)]
+    for t in threads:
+        t.start()
+    gate.wait()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and len(opened) + len(refused) < 6:
+        time.sleep(0.01)
+    done.set()
+    for t in threads:
+        t.join()
+    assert len(opened) == 1 and refused == [409] * 5
+
+
+def test_a_feed_that_arrives_while_a_subscription_is_answered_is_kept(rig, bridge, monkeypatch):
+    page = Browser(bridge)
+    page.read()
+    asked = wire_client.Engine.ask
+
+    def answered_late(self, msg, timeout=None):
+        got = asked(self, msg, timeout)
+        if msg.get("op") == "subscribe":
+            self._wait(0.2)             # the first feed arrives before the answer is taken
+        return got
+
+    monkeypatch.setattr(wire_client.Engine, "ask", answered_late)
+    with page.events() as ws:
+        assert page.ask({"op": "subscribe", "ids": ["shape.1.bright"]})["op"] == "subscribed"
+        feed, _ = _until(ws, lambda d: "kind" not in d, wait=3)
+        assert feed["ids"]["shape.1.bright"]["text"] == "1.60×"
 
 
 # ---- a slow browser ----
