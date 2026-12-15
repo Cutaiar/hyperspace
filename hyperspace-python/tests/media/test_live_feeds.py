@@ -4,6 +4,7 @@ and loopbacks through the real libraries where they import."""
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import sys
@@ -233,9 +234,14 @@ def test_discovery_runs_off_the_frame_thread_every_two_seconds():
     k = FakeKind("ndi", {}, sleep=0.5)
     k.open()
     try:
-        t = time.perf_counter()
-        k.poll(0.016, 0.0)
-        assert time.perf_counter() - t < 0.010
+        gc.disable()            # a collection of earlier tests' garbage is no cost of poll's
+        try:
+            t = time.perf_counter()
+            k.poll(0.016, 0.0)
+            spent = time.perf_counter() - t
+        finally:
+            gc.enable()
+        assert spent < 0.010
         assert k.media_sources() == {} and k.status == "lost"
         assert until(lambda: "ndi:X" in k.media_sources())
         assert k.threads and all(n.startswith("media-pool") for n in k.threads)
