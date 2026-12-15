@@ -558,7 +558,7 @@ def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
 
 
 def _save_windows(home, render_win, ctrl_win, output, more=(), slots=(), away=None) -> None:
-    """Remember where the windows are, in <home>/windows.json
+    """Remember where the windows are, in this Mac's store
     (placement.py) — on quit and on restart only. Always the *windowed*
     rect: a fullscreen or overlay render window is remembered by the rect
     `Output` would restore, and a minimised window keeps its old entry.
@@ -736,7 +736,7 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
     Where they open is placement.py's say: ``[output] monitor`` /
     ``control_monitor`` in `cfg` (with a list, `config.load` put output 1's
     entry there) and each later output's ``monitor``, else where they were
-    (`home`'s windows.json, one render entry per output), else the default
+    (`home`'s kept places, one render entry per output), else the default
     spots on the primary screen — a later output's cascaded from output
     1's. Its notes go to stderr and `cfg["notes"]` (the SYSTEM page). With
     no screens no position is set and every output opens.
@@ -2427,7 +2427,7 @@ def main(argv: list[str] | None = None) -> None:
     root_win = _root_window()
     # the render outputs (one per [[output.screens]] entry, one
     # with no list) and the controls; output 1's window is the render window.
-    # On a laptop the show machine's windows.json is not read: its spots are the show machine's
+    # On a laptop the show machine's kept places are not read: its spots are the show machine's
     slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg, None if args.laptop else home, root_win, want)
     render_win = slots[0].win                 # None when no display shows output 1
     if args.laptop:
@@ -2484,7 +2484,7 @@ def main(argv: list[str] | None = None) -> None:
     control = Control(audio)
     # loadable patches, installs, the loadable patch bank (its install's): in the home, or in
     # the folder [library] path names — the machine files
-    # (config, bindings, windows, logs, last_install) stay in the home either way
+    # (config, bindings, the machine store, logs) stay in the home either way
     # A config.toml that doesn't read says nothing of [library]: the library is where this
     # Mac's copy says it last was, not the home, whose saves the next good launch would lose
     lp = cfg.get("library", {}).get("path", "")

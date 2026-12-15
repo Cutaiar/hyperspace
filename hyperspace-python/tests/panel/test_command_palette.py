@@ -26,7 +26,7 @@ def test_ranked_puts_the_best_answer_first_and_drops_what_does_not_answer():
 
 
 def test_a_row_answers_by_its_detail_and_its_words_for_less_than_by_its_label():
-    by_label = Entry(NODE, "a", "wave 1")
+    by_label = Entry(NODE, "a", "wave")
     by_detail = Entry(NODE, "b", "blocks 1", "effect · wave")
     by_words = Entry(COMMAND, "c", "Fit every node in view", words=("wave",))
     got = [e.key for _s, e in ui_command.ranked([by_words, by_detail, by_label], "wave")]

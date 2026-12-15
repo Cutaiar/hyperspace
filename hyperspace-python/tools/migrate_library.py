@@ -49,8 +49,7 @@ never see the other Mac: quit there first), then, in this order, because of what
 6. **Tidy:** ``.bak-v2-*`` and folders with nothing in them (a Drive ``Icon`` and
    ``.DS_Store`` count as nothing) are deleted, and what an older build left that no build
    reads (`migration.leftovers`): every install file as ``/2`` in today's ids, the retired module
-   groups' folders deleted, this Mac's trash under its old folder names, its ``last_show``
-   as its ``last_install``.
+   groups' folders deleted, this Mac's trash under its old folder names.
 7. **The folder move, last of all:** ``presets/`` to ``loadable/``, a rename, so a failure
    before it leaves today's paths.
 
@@ -60,7 +59,10 @@ holds a device of its own as ``analyzer`` while a file still names the old analy
 
 **This Mac's machine files** come first, each lifted on its own (`migration.machine`):
 ``config.toml`` (as text, its comments kept), ``hands.json``, and ``surfaces.json`` with
-this Mac's copy of it. ``--apply`` copies each into ``<home>/machine-backup-<stamp>/``
+this Mac's copy of it; then the one-purpose files an older build kept in the home
+(``last_install`` or ``last_show``, ``recent_patches``, ``launch_opens``, ``ui.json``,
+``windows.json``) into this Mac's store, ``<home>/machine.json``, and removed
+(`migration.machinestore`). ``--apply`` copies each into ``<home>/machine-backup-<stamp>/``
 before writing it; ``--to`` leaves them alone. With no library there (the Drive
 unmounted), this Mac's own files are still lifted, and the run then stops.
 
@@ -265,9 +267,8 @@ def environment_show(library: Path, home: Path, name: str | None = None
     before the migration ran) gives what its ``.bak-v2-eye`` /
     ``.bak-v2-look`` kept. Raises LookupError for a `name` the library has
     no show of."""
-    from hyperspace.library import LAST_INSTALL
+    from tools.migration import machinestore as store
     from tools.migration import shows as S
-    from tools.migration.leftovers import LAST_SHOW
 
     shows = {p.name[: -len(SHOW_SUFFIX)]: p for p in show_files(library)}
     if name is not None:
@@ -275,12 +276,7 @@ def environment_show(library: Path, home: Path, name: str | None = None
             raise LookupError(f"no show {name!r} under {library / PROJECTS}")
         path, how = shows[name], "--show"
     else:
-        last = ""
-        for file in (LAST_INSTALL, LAST_SHOW):
-            try:
-                last = last or (home / file).read_text().strip()
-            except OSError:
-                pass
+        last = store.last_install(home)
         if last in shows:
             path, how = shows[last], "this Mac's last show"
         elif len(shows) == 1:
@@ -1315,15 +1311,25 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
     for words in (machine.said_of_config(home) if a.to is None else ()):
         if not any(words in w for w in lift_words):
             print(words)
+    from tools.migration import machinestore as store
+    store_lift, store_troubles = store.plan(home) if a.to is None else (None, [])
+    machine_troubles += store_troubles
+    for words in store.said(store_lift):
+        print(("migrate: " if a.apply else "would migrate: ") + words)
+    kept = None
     if a.apply and lifts:
         kept, problems = machine.write(lifts, home)
-        print(f"machine files backed up in {kept}")
         machine_troubles += problems
+    if a.apply and store_lift is not None:
+        kept, problems = store.write(store_lift, kept)
+        machine_troubles += problems
+    if kept is not None:
+        print(f"machine files backed up in {kept}")
     for words in machine_troubles:
         print(words)
     if not has_library:
         print(f"no library at {library}: no {LOADABLE}/, {OLD_LOADABLE}/, {PROJECTS}/ or "
-              f"{INSTALLS}/" + (" (this Mac's own files done)" if a.apply and lifts else ""),
+              f"{INSTALLS}/" + (" (this Mac's own files done)" if a.apply and (lifts or store_lift) else ""),
               file=sys.stderr)
         return 2
     try:

@@ -45,7 +45,7 @@ A word typed puts the list back, over every patch. So "Open patch…", ⌘P
 and a launch's start screen show the same thing.
 
 **Two layouts** (`STYLES`), the same rows in each, switched by the
-palette's own two commands and kept for this Mac (``<machine>/ui.json``,
+palette's own two commands and kept for this Mac (the panel's settings,
 ``graph.command_style``):
 
 - ``float``: a modal in the upper middle of the window over a dimmed
@@ -95,7 +95,7 @@ HINTS = {ALL: "find a node, a patch or a command", NODE: "go to a node",
 VERBS = {NODE: "go to node", PATCH: "load off air", COMMAND: "run"}
 FLOAT, TOP = "float", "top"
 STYLES = (FLOAT, TOP)
-STYLE_KEY = "command_style"     # ``graph.command_style`` in this Mac's ui.json
+STYLE_KEY = "command_style"     # ``graph.command_style`` in the panel's settings on this Mac
 
 # how many rows of each kind the everything scope shows: with words, and with none
 CAP = {NODE: 7, PATCH: 5, COMMAND: 4}

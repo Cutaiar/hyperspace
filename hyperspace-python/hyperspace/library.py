@@ -85,18 +85,23 @@ the app starts on a blank loadable patch in an unsaved show.
 ``home()`` is the one resolver for that folder (config.py and the binding
 table path go through it).
 
+This Mac's own memory is the ``library`` namespace of the machine home's
+store (`machinestore`, ``<machine>/machine.json``): `LAST_INSTALL`, `RECENT`
+and `LAUNCH` are its keys, read by `Library._kept` and written through
+`machinestore`.
+
 Which install opens: the one opened last, its
-name in ``<home>/last_install`` (one line, written by every load and save
+name the store's ``last_install`` (written by every load and save
 as). None, or one that is gone or will not read (the reason in `error`),
 and the app starts on an unsaved show called ``untitled`` with an empty
 bank (``_open_default``).
 
 Which loadable patch a launch opens is this Mac's choice, `Library.launch`,
-one of `LAUNCH_OPENS`, kept in ``<machine>/launch_opens`` (one line, written
-by `set_launch`; no file, or words it does not know, is the startup patch):
+one of `LAUNCH_OPENS`, the store's ``launch_opens`` (written
+by `set_launch`; no key, or words it does not know, is the startup patch):
 the install's startup patch, or the patch loaded or saved last here
-(`Install.load_launch`). Those are
-``<machine>/recent_patches``, a listed name a line, the newest first, the
+(`Install.load_launch`). Those are the store's
+``recent_patches``, a list of listed names, the newest first, the
 last `RECENT_KEPT` (`Library.recent`, `note_recent`): every load of a
 loadable patch by name and every save of one writes it, a rename or a move
 carries its name along, and what a launch itself opens does not count. A
@@ -136,7 +141,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import libraryspec, undo
+from . import libraryspec, machinestore, undo
 from . import patches as patchdoc
 from . import schema as schemawords
 from .graphmodel import LayoutMap
@@ -213,13 +218,14 @@ INSTALLS = libraryspec.INSTALLS
 INSTALL_SUFFIX = ".json"
 TUNING = "tuning"                   # an install file's key for the meta controller's values
 PLAYS = "plays"                     # the playlist a launch starts by itself
-LAST_INSTALL = "last_install"       # <home>/last_install: the install opened last
-RECENT = "recent_patches"           # <machine>/recent_patches: the patches loaded or saved last
+# this Mac's memory: keys of the machine store's `machinestore.LIBRARY` namespace
+LAST_INSTALL = "last_install"       # the install opened last: its file name less .json
+RECENT = "recent_patches"           # the patches loaded or saved last: listed names, newest first
 RECENT_KEPT = 24                    # how many of them it holds
 # what a launch opens on this Mac (`Library.launch`, `libraryspec`)
 LAUNCH_STARTUP, LAUNCH_LATEST = libraryspec.LAUNCH_STARTUP, libraryspec.LAUNCH_LATEST
 LAUNCH_SCREEN, LAUNCH_OPENS = libraryspec.LAUNCH_SCREEN, libraryspec.LAUNCH_OPENS
-LAUNCH = "launch_opens"             # <machine>/launch_opens: one of them, on one line
+LAUNCH = "launch_opens"             # what a launch opens: one of them
 PROJECT_KIND = "hyperspace.project"       # a show, the file before the install file: refused
 UNTITLED = "untitled"
 # the tail of save-as's note on a full bank (`Install.save_new`)
@@ -1855,8 +1861,8 @@ class Library:
     def __init__(self, home_dir: Path | None = None, *, machine: Path | None = None,
                  period: float = 0.5):
         # `home` is the library root — loadable patches, installs, patches, the
-        # trash; `machine` the home for this machine's own files (last_install
-        # here; config, bindings, windows, logs in app.py). The same folder
+        # trash; `machine` the home for this machine's own files (the machine
+        # store here; config, bindings, logs in app.py). The same folder
         # unless [library] path points elsewhere
         self.home = ensure_home(home_dir) if home_dir is None else Path(home_dir)
         self.machine = self.home if machine is None else Path(machine)
@@ -2055,75 +2061,62 @@ class Library:
         """Register who is told the name a load of this group landed."""
         self._load_hooks[group] = hook
 
+    def _kept(self) -> dict:
+        """This Mac's memory as the machine store holds it: the keys
+        `LAST_INSTALL`, `RECENT` and `LAUNCH`, those it has."""
+        return machinestore.read(self._machine(), machinestore.LIBRARY)
+
     def last_install(self) -> str | None:
-        """The install opened last (`<machine>/last_install`), or None — a machine
-        file: two machines sharing a library each open their own."""
-        try:
-            name = (self._machine() / LAST_INSTALL).read_text().strip()
-        except OSError:
-            return None
-        return name or None
+        """The install opened last (the machine store's `LAST_INSTALL`), or
+        None: two machines sharing a library each open their own."""
+        name = self._kept().get(LAST_INSTALL)
+        return name.strip() or None if isinstance(name, str) else None
 
     def remember(self, name: str) -> None:
         """Note `name` — an install's file name less ``.json``
         (`Install.stem`) — as the install a launch opens; a
         write that fails costs only the memory."""
-        if name == self.last_install():
-            return
-        try:
-            (self._machine() / LAST_INSTALL).write_text(f"{name}\n")
-        except OSError as e:
-            print(f"library: {LAST_INSTALL} not written ({e})", file=sys.stderr)
+        machinestore.keep(self._machine(), machinestore.LIBRARY, {LAST_INSTALL: name})
 
     def _machine(self) -> Path:
         return self.__dict__.get("machine") or self.home   # (one from before a hot reload)
 
     def _read_launch(self) -> str:
-        """What `<machine>/launch_opens` says a launch opens; the startup
-        patch for no file or words that are none of `LAUNCH_OPENS`."""
-        try:
-            said = (self._machine() / LAUNCH).read_text(encoding="utf-8").strip()
-        except (OSError, ValueError):
-            return LAUNCH_STARTUP
-        return said if said in LAUNCH_OPENS else LAUNCH_STARTUP
+        """What the machine store's `LAUNCH` says a launch opens; the startup
+        patch for no key or words that are none of `LAUNCH_OPENS`."""
+        said = self._kept().get(LAUNCH)
+        return said if isinstance(said, str) and said in LAUNCH_OPENS else LAUNCH_STARTUP
 
     def set_launch(self, opens: str) -> str:
         """Keep `opens`, one of `LAUNCH_OPENS`, as what a launch opens on
         this Mac, from the next launch on. LibraryError, nothing changed, for
-        other words or a file that cannot be written."""
+        other words or a store that cannot be written."""
         if opens not in LAUNCH_OPENS:
             raise LibraryError(f"a launch opens one of {', '.join(LAUNCH_OPENS)}, not {opens!r}")
         try:
-            (self._machine() / LAUNCH).write_text(f"{opens}\n", encoding="utf-8")
-        except OSError as e:
-            raise LibraryError(f"{LAUNCH} not written ({e})") from e
+            machinestore.write(self._machine(), machinestore.LIBRARY, {LAUNCH: opens})
+        except machinestore.StoreError as e:
+            raise LibraryError(str(e)) from e
         self.launch = opens
         return opens
 
     def recent_held(self) -> list[str]:
-        """The names `<machine>/recent_patches` holds, the newest first,
-        whether or not each is still a loadable patch; [] for no file."""
-        try:
-            lines = (self._machine() / RECENT).read_text(encoding="utf-8").splitlines()
-        except (OSError, ValueError):
+        """The names the machine store's `RECENT` holds, the newest first,
+        whether or not each is still a loadable patch; [] for none."""
+        names = self._kept().get(RECENT)
+        if not isinstance(names, list):
             return []
-        return [n for n in dict.fromkeys(line.strip() for line in lines) if n][:RECENT_KEPT]
+        return [n for n in dict.fromkeys(names) if isinstance(n, str) and n][:RECENT_KEPT]
 
     def keep_recent(self, names: list[str]) -> None:
         """Write `names` as the recent loadable patches, the newest first; a
         write that fails costs only the memory."""
         names = list(dict.fromkeys(names))[:RECENT_KEPT]
-        if names == self.recent_held():
-            return
-        try:
-            (self._machine() / RECENT).write_text("".join(f"{n}\n" for n in names),
-                                                  encoding="utf-8")
-        except OSError as e:
-            print(f"library: {RECENT} not written ({e})", file=sys.stderr)
+        machinestore.keep(self._machine(), machinestore.LIBRARY, {RECENT: names})
 
     def note_recent(self, name: str | None) -> None:
         """Loadable patch `name` was loaded or saved now: the newest of the recent ones."""
-        if name and "\n" not in name:
+        if name:
             self.keep_recent([name, *self.recent_held()])
 
     def recent(self, *, fill: bool = False) -> list[str]:
