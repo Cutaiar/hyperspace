@@ -191,7 +191,7 @@ def lanes(deck: Any) -> dict[str, list[dict[str, Any]]]:
         str(sc): [{"label": str(n), "to": []} for n in names or ()]
         for sc, names in (getattr(router, "labels", None) or {}).items()}
     table = getattr(deck, "table", None)
-    if not out or table is None:
+    if not out or table is None or router is None:
         return out
     for b in table.routes():
         try:
@@ -359,7 +359,7 @@ class Watch:
         # DEBT: edited-compares-the-whole-patch
         lp = getattr(deck, "loaded_patch", None)
         sign = getattr(lp, "signature", None)
-        if sign is None:
+        if lp is None or sign is None:
             return
         now = float(getattr(surface, "now", 0.0))
         ed = edits.get(id(deck))
