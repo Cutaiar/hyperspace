@@ -20,7 +20,7 @@ from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
 from hyperspace.browser import bridge as browser_bridge
-from hyperspace.browser.bridge import COOKIE, Bridge
+from hyperspace.browser.bridge import HEADER, SUBPROTOCOL, Bridge
 
 wire_client = browser_bridge.wire           # the wire client as the bridge loaded it
 
@@ -40,17 +40,20 @@ def bridge(rig):
 
 
 def _http(b: Bridge, method: str, path: str, body=None, *, host: str | None = None,
-          origin: str | None = "own", cookie: str | None = "own", kind: str = "application/json"):
-    """`method` on `path` as a browser would send it: the bridge's own Host,
-    Origin and cookie unless told otherwise. Its status, headers and body."""
+          origin: str | None = "own", token: str | None = "own", kind: str = "application/json",
+          headers: dict[str, str] | None = None):
+    """`method` on `path` as the bridge's page sends it: the bridge's own
+    Host, Origin and token unless told otherwise. Its status, headers and body."""
     conn = http.client.HTTPConnection("127.0.0.1", b.port, timeout=30)
     try:
         conn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
         conn.putheader("Host", host or b.hosts[0])
         if origin is not None:
             conn.putheader("Origin", b.origins[0] if origin == "own" else origin)
-        if cookie is not None:
-            conn.putheader("Cookie", f"{COOKIE}={b.token if cookie == 'own' else cookie}")
+        if token is not None:
+            conn.putheader(HEADER, b.token if token == "own" else token)
+        for k, v in (headers or {}).items():
+            conn.putheader(k, v)
         data = b"" if body is None else (body if isinstance(body, bytes) else json.dumps(body).encode())
         if method == "POST":
             conn.putheader("Content-Type", kind)
@@ -60,6 +63,13 @@ def _http(b: Bridge, method: str, path: str, body=None, *, host: str | None = No
         return r.status, dict(r.getheaders()), r.read()
     finally:
         conn.close()
+
+
+def _socket(b: Bridge, sid: str, *, origin: str | None = "own", token: str | None = "own", **kw):
+    """A WebSocket on `sid`'s events as the bridge's page opens it."""
+    offered = [SUBPROTOCOL] + ([f"token.{b.token if token == 'own' else token}"] if token else [])
+    return connect(f"ws://{b.hosts[0]}/s/{sid}/events", origin=b.origins[0] if origin == "own" else origin,
+                   subprotocols=offered, **kw)
 
 
 def _post(b: Bridge, path: str, msg, **kw):
@@ -91,8 +101,7 @@ class Browser:
                                                   "commands": [{"verb": "set", "id": pid, **args}]}})
 
     def events(self, **kw):
-        return connect(f"ws://{self.b.hosts[0]}/s/{self.sid}/events", origin=self.b.origins[0],
-                       additional_headers={"Cookie": f"{COOKIE}={self.b.token}"}, **kw)
+        return _socket(self.b, self.sid, **kw)
 
 
 def _until(ws, want, wait: float = 10.0):
@@ -218,18 +227,15 @@ def test_the_bridge_refuses_when_no_engine_serves(tmp_path):
 # ---- who may use it ----
 
 
-def test_the_printed_address_sets_the_cookie_and_leaves_the_address_bar(bridge):
-    assert bridge.url == f"http://127.0.0.1:{bridge.port}/?token={bridge.token}"
-    status, headers, _ = _http(bridge, "GET", f"/?token={bridge.token}", origin=None, cookie=None)
-    assert status == 303 and headers["Location"] == "/"
-    assert headers["Set-Cookie"] == f"{COOKIE}={bridge.token}; HttpOnly; SameSite=Strict; Path=/"
-    status, headers, page = _http(bridge, "GET", "/", origin=None)
-    assert status == 200 and b'<script src="/page.js">' in page
-    assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
-    assert headers["Referrer-Policy"] == "no-referrer"
-    for path in (f"/?token={'x' * 32}", "/", "/page.js"):
-        status, _, data = _http(bridge, "GET", path, origin=None, cookie=None)
-        assert status == 403 and json.loads(data)["refusal"]["code"] == "token"
+def test_the_address_carries_the_token_in_its_fragment_and_the_page_holds_none(bridge):
+    assert bridge.url == f"http://127.0.0.1:{bridge.port}/#token={bridge.token}"
+    for path in ("/", "/page.js"):
+        status, headers, data = _http(bridge, "GET", path, origin=None, token=None)
+        assert status == 200 and bridge.token.encode() not in data
+        assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
+        assert headers["Referrer-Policy"] == "no-referrer" and "Set-Cookie" not in headers
+    status, _, data = _http(bridge, "GET", "/", origin=None, token=None, host=f"evil.example:{bridge.port}")
+    assert status == 403 and json.loads(data)["refusal"]["code"] == "host"
 
 
 def test_a_page_elsewhere_or_a_rebound_host_cannot_drive_the_engine(rig, bridge):
@@ -240,8 +246,9 @@ def test_a_page_elsewhere_or_a_rebound_host_cannot_drive_the_engine(rig, bridge)
         ({"origin": None}, 403, "origin"),
         ({"host": f"evil.example:{bridge.port}",                     # DNS rebinding to 127.0.0.1
           "origin": f"http://evil.example:{bridge.port}"}, 403, "host"),
-        ({"cookie": None}, 403, "token"),
-        ({"cookie": "x" * 32}, 403, "token"),
+        ({"token": None}, 403, "token"),
+        ({"token": "x" * 32}, 403, "token"),
+        ({"token": None, "headers": {"Cookie": f"token={bridge.token}"}}, 403, "token"),
         ({"kind": "text/plain"}, 415, "bad-command"),               # a form, or a fetch with no preflight
     ]
     for kw, status, code in cases:
@@ -249,21 +256,70 @@ def test_a_page_elsewhere_or_a_rebound_host_cannot_drive_the_engine(rig, bridge)
         assert (got_status, got["refusal"]["code"]) == (status, code), kw
     assert rig.api.clients == {}
     page = Browser(bridge)
-    for kw, code in (({"origin": "http://evil.example"}, "origin"), ({"cookie": None}, "token"),
+    for kw, code in (({"origin": "http://evil.example"}, "origin"), ({"token": None}, "token"),
                      ({"host": f"evil.example:{bridge.port}"}, "host")):
         got_status, got = _post(bridge, f"/s/{page.sid}", {"op": "snapshot"}, **kw)
         assert got_status == 403 and got["refusal"]["code"] == code
-    with pytest.raises(InvalidStatus) as e:
-        connect(f"ws://{bridge.hosts[0]}/s/{page.sid}/events", origin="http://evil.example",
-                additional_headers={"Cookie": f"{COOKIE}={bridge.token}"})
-    assert e.value.response.status_code == 403
-    with pytest.raises(InvalidStatus) as e:
-        connect(f"ws://{bridge.hosts[0]}/s/{page.sid}/events", origin=bridge.origins[0])
-    assert e.value.response.status_code == 403
+    for kw in ({"origin": "http://evil.example"}, {"token": None}, {"token": "x" * 32}):
+        with pytest.raises(InvalidStatus) as e:
+            _socket(bridge, page.sid, **kw)
+        assert e.value.response.status_code == 403, kw
+    with page.events() as ws:
+        assert ws.subprotocol == SUBPROTOCOL
 
 
 def test_the_bridge_listens_on_loopback_alone(bridge):
     assert bridge.httpd.server_address[0] == "127.0.0.1"
+
+
+# ---- a session that fails or ends ----
+
+
+def test_a_request_that_breaks_the_engine_client_is_answered_at_once_and_ends_the_session(
+        rig, bridge, monkeypatch):
+    page = Browser(bridge)
+    asked = wire_client.Engine.ask
+
+    def broken(self, msg, timeout=None):
+        if msg.get("op") == "describe":
+            raise RuntimeError("the socket broke")
+        return asked(self, msg, timeout)
+
+    monkeypatch.setattr(wire_client.Engine, "ask", broken)
+    t = time.monotonic()
+    status, got = _post(bridge, f"/s/{page.sid}", {"op": "describe"})
+    assert time.monotonic() - t < 5
+    assert status == 502 and got["refusal"] == {
+        "code": "engine", "words": "the bridge's engine client failed: the socket broke"}
+    status, got = _post(bridge, f"/s/{page.sid}", {"op": "ping"})
+    assert status == 404 and got["refusal"]["code"] == "no-session"
+
+
+def test_a_request_to_a_session_whose_thread_has_stopped_is_refused_at_once(rig, bridge):
+    page = Browser(bridge)
+    s = bridge.sessions[page.sid]
+    s.end()
+    s.thread.join(timeout=5)
+    s.ended.clear()                 # asked between its last check and the thread's stop
+    t = time.monotonic()
+    assert s.ask({"op": "ping"})["refusal"]["code"] == "no-session"
+    assert time.monotonic() - t < 1
+
+
+def test_a_websocket_that_never_answers_the_close_is_let_go(rig, monkeypatch):
+    monkeypatch.setattr(browser_bridge, "CLOSE_S", 0.2)
+    with Bridge(rig.dir, idle=0.2).start() as b:
+        page = Browser(b)
+        s = b.sessions[page.sid]
+        page.read()
+        with _socket(b, page.sid, max_queue=1, close_timeout=0.1):     # it reads nothing more
+            for value in (1.0, 2.0, 1.0):
+                assert page.set("shape.1.bright", value=value)["reply"]["ok"]
+            assert page.ask({"op": "bye"}) == {"op": "bye"}
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and page.sid in b.sessions:
+                time.sleep(0.02)
+            assert s.socket is None and page.sid not in b.sessions
 
 
 # ---- a slow browser ----
@@ -281,9 +337,7 @@ def test_a_slow_websocket_reader_holds_up_neither_the_engine_nor_another_browser
         assert slow.ask({"op": "subscribe", "ids": ids})["op"] == "subscribed"
         sock = socket.create_connection(("127.0.0.1", b.port))
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
-        stalled = stack.enter_context(connect(
-            f"ws://{b.hosts[0]}/s/{slow.sid}/events", sock=sock, origin=b.origins[0],
-            additional_headers={"Cookie": f"{COOKIE}={b.token}"}, max_queue=1, close_timeout=0.1))
+        stalled = stack.enter_context(_socket(b, slow.sid, sock=sock, max_queue=1, close_timeout=0.1))
         held = b.sessions[slow.sid]
         before = sorted(rig.frames(60, lambda _h: rig.costs[-60:]))
         with fast.events(max_queue=None) as ws:

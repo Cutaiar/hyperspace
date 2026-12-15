@@ -3,7 +3,7 @@ other, speaking HTTP and a WebSocket to browsers and ZeroMQ to the engine.
 
     python -m hyperspace.browser.bridge [--dir FOLDER] [--port N] [--role ROLE] [--open]
 
-It prints an address, ``http://127.0.0.1:PORT/?token=...``; opening it in a
+It prints an address, ``http://127.0.0.1:PORT/#token=...``; opening it in a
 browser on this machine shows the page. The engine must be serving control
 (a ``[[devices]] kind = "control"`` entry); `--dir` is the folder of its
 discovery file (default ``~/.hyperspace/control``, or ``$HYPERSPACE_CONTROL``).
@@ -38,17 +38,23 @@ order up to `EVENT_MAX`, past which they are dropped and the browser gets a
 
 **Who may use it.** It listens on 127.0.0.1 alone. The engine's token
 stays here: no answer carries it. A browser proves it may use the bridge
-with a token the bridge makes at each start: the printed address carries
-it, and opening that address sets it as a cookie (HttpOnly, SameSite
-Strict) and redirects to ``/``, so it leaves the address bar. Every request
-must then carry the cookie, name this bridge as its ``Host``
+with a token the bridge makes at each start, which the printed address
+carries in its fragment: a fragment is never sent to a server, and the page
+moves it into the tab's session storage and out of the address bar. The
+page sends it on every request, as the ``X-Hyperspace-Token`` header on a
+``POST`` and as a WebSocket subprotocol ``token.<token>`` beside
+``hyperspace.bridge`` (a browser's WebSocket can set no header), so it goes
+to this bridge alone, never to another server on this machine as a cookie
+would. Every request must name this bridge as its ``Host``
 (``127.0.0.1:PORT`` or ``localhost:PORT``: a DNS-rebinding page names its
 own), and a ``POST`` or a WebSocket must come from this bridge's own
 ``Origin`` (another page in the same browser has its own) with a ``POST``'s
-body ``application/json`` (which a page elsewhere cannot send without a
-preflight the bridge never grants). What is refused is refused in the same
-shape as the engine's refusals, with codes ``host``, ``origin``, ``token``,
-``no-session``, ``bad-command``, ``role`` and ``full``."""
+body ``application/json`` (which, like the header, a page elsewhere cannot
+send without a preflight the bridge never grants). The page and its script
+hold nothing secret and are served to any request naming this bridge's
+``Host``. What is refused is refused in the same shape as the engine's
+refusals, with codes ``host``, ``origin``, ``token``, ``no-session``,
+``bad-command``, ``role``, ``full`` and ``engine``."""
 
 from __future__ import annotations
 
@@ -68,15 +74,16 @@ import time
 from collections import deque
 from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FutureTimeout
-from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Self
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 LOOPBACK = "127.0.0.1"
-COOKIE = "hyperspace-bridge"
+HEADER = "X-Hyperspace-Token"
+SUBPROTOCOL = "hyperspace.bridge"
+TOKEN_PROTOCOL = "token."     # the WebSocket subprotocol that carries the token, before it
 MAX_SESSIONS = 8           # browsers at once
 MAX_BYTES = 1 << 20        # a request's largest, as the engine's server takes
 EVENT_MAX = 1000           # events kept for a browser that reads slowly; past it, a gap
@@ -84,6 +91,7 @@ IDLE_S = 30.0              # a session with no WebSocket open ends this long aft
 TICK_S = 0.01              # the longest a session's thread waits on the engine before its requests
 ANSWER_S = 15.0            # the longest a request waits for its session's thread
 SNDBUF = 64 * 1024         # a WebSocket's kernel send buffer, bytes
+CLOSE_S = 2.0              # the longest a WebSocket waits for the browser's answer to its close
 OPS = ("snapshot", "describe", "subscribe", "batch", "ping", "bye")
 FILES = {"/": ("page.html", "text/html; charset=utf-8"),
          "/page.js": ("page.js", "text/javascript; charset=utf-8")}
@@ -94,6 +102,7 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline';
 HOST_WORDS = "this bridge answers {hosts} only, not {host!r}"
 ORIGIN_WORDS = "this bridge answers its own page only ({origins}), not {origin!r}"
 TOKEN_WORDS = "open the address the bridge printed when it started"
+ENDED_WORDS = "the session has ended"
 ROLE_WORDS = "this bridge says hello as {ours}, not {theirs!r}"
 FULL_WORDS = "this bridge serves {n} browsers at once; close one"
 
@@ -135,6 +144,8 @@ class Session:
         self.socket: Any = None                           # the WebSocket's wake-up, when one is open
         self.seen = time.monotonic()
         self.ended = threading.Event()
+        self.done = False                                 # its thread has stopped taking requests
+        self.lock = threading.Lock()                      # `done` and the requests queued
         self.welcome: Future = Future()
         self.thread = threading.Thread(target=self._run, args=(hello,), name=f"bridge {sid}",
                                        daemon=True)
@@ -166,7 +177,11 @@ class Session:
                         msg, fut = self.jobs.get_nowait()
                     except queue.Empty:
                         break
-                    fut.set_result(self._do(eng, msg))
+                    try:
+                        fut.set_result(self._do(eng, msg))
+                    except Exception as e:
+                        fut.set_result(refusal("engine", f"the bridge's engine client failed: {e}"))
+                        raise
                 got = eng.poll(TICK_S if self.jobs.empty() else 0.0)  # DEBT: bridge-session-polls
                 fresh = eng.feed if eng.feed is not feed and eng.feed else None
                 feed = eng.feed
@@ -176,13 +191,15 @@ class Session:
             print(f"bridge: session {self.sid} ended: {e}", file=sys.stderr)
         finally:
             self.ended.set()
+            with self.lock:
+                self.done = True
+                while True:
+                    try:
+                        _, fut = self.jobs.get_nowait()
+                    except queue.Empty:
+                        break
+                    fut.set_result(refusal("no-session", ENDED_WORDS))
             eng.close()
-            while True:
-                try:
-                    _, fut = self.jobs.get_nowait()
-                except queue.Empty:
-                    break
-                fut.set_result(refusal("no-session", "the session has ended"))
             self._wake()
 
     def _do(self, eng: Any, msg: dict[str, Any]) -> dict[str, Any]:
@@ -225,10 +242,11 @@ class Session:
     def ask(self, msg: dict[str, Any]) -> dict[str, Any]:
         """`msg` handed to the session's thread, and its answer."""
         self.seen = time.monotonic()
-        if self.ended.is_set():
-            return refusal("no-session", "the session has ended")
         fut: Future = Future()
-        self.jobs.put((msg, fut))
+        with self.lock:
+            if self.done or self.ended.is_set():
+                return refusal("no-session", ENDED_WORDS)
+            self.jobs.put((msg, fut))
         try:
             return fut.result(ANSWER_S)
         except FutureTimeout:
@@ -274,7 +292,7 @@ class Bridge:
     @property
     def url(self) -> str:
         """The address to open: the page, with the token that admits the browser."""
-        return f"http://{LOOPBACK}:{self.port}/?token={self.token}"
+        return f"http://{LOOPBACK}:{self.port}/#token={self.token}"
 
     def start(self) -> Self:
         for target, name in ((self._serve, "bridge http"), (self._reap, "bridge reaper")):
@@ -332,16 +350,11 @@ class Bridge:
     def token_ok(self, token: str | None) -> bool:
         return isinstance(token, str) and secrets.compare_digest(token.encode(), self.token.encode())
 
-    def cookie_ok(self, header: str | None) -> bool:
-        if not header:
-            return False
-        jar: SimpleCookie = SimpleCookie()
-        try:
-            jar.load(header)
-        except CookieError:
-            return False
-        got = jar.get(COOKIE)
-        return got is not None and self.token_ok(got.value)
+    def subprotocols_ok(self, header: str | None) -> bool:
+        """Whether a WebSocket's offered subprotocols carry this bridge's token."""
+        offered = [p.strip() for p in (header or "").split(",")]
+        return SUBPROTOCOL in offered and any(
+            p.startswith(TOKEN_PROTOCOL) and self.token_ok(p.removeprefix(TOKEN_PROTOCOL)) for p in offered)
 
     # ---- sessions ----
 
@@ -379,7 +392,7 @@ def _status(doc: dict[str, Any]) -> int:
     if doc.get("op") != "refusal":
         return 200
     return {"host": 403, "origin": 403, "token": 403, "no-session": 404, "bad-command": 400,
-            "role": 403, "full": 503}.get(doc["refusal"]["code"], 200)
+            "role": 403, "full": 503, "engine": 502}.get(doc["refusal"]["code"], 200)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -414,15 +427,17 @@ class Handler(BaseHTTPRequestHandler):
         self._send(_status(doc) if status is None else status, json.dumps(doc).encode(),
                    "application/json")
 
-    def _admitted(self, *, origin: bool) -> bool:
-        """Whether the request names this bridge's host, carries the cookie
-        and, when `origin`, comes from its own page; answered if not."""
+    def _admitted(self, *, page: bool = False, upgrade: bool = False) -> bool:
+        """Whether the request names this bridge's host and, unless it asks
+        for the `page`, comes from the bridge's own page with the token (in
+        the subprotocols of a WebSocket's `upgrade`); answered if not."""
         b = self.bridge
         why = b.host_refused(self.headers.get("Host"))
-        if why is None and origin:
+        if why is None and not page:
             why = b.origin_refused(self.headers.get("Origin"))
-        if why is None and not b.cookie_ok(self.headers.get("Cookie")):
-            why = refusal("token", TOKEN_WORDS)
+            if why is None and not (b.subprotocols_ok(self.headers.get("Sec-WebSocket-Protocol")) if upgrade
+                                    else b.token_ok(self.headers.get(HEADER))):
+                why = refusal("token", TOKEN_WORDS)
         if why is not None:
             self.close_connection = True
             self._json(why)
@@ -432,19 +447,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         b = self.bridge
         url = urlsplit(self.path)
-        if url.path == "/" and "token" in parse_qs(url.query):
-            why = b.host_refused(self.headers.get("Host"))
-            if why is None and not b.token_ok(parse_qs(url.query)["token"][0]):
-                why = refusal("token", TOKEN_WORDS)
-            if why is not None:
-                self._json(why)
-                return
-            self._send(303, b"", "text/plain", {
-                "Location": "/",
-                "Set-Cookie": f"{COOKIE}={b.token}; HttpOnly; SameSite=Strict; Path=/"})
-            return
         if url.path in FILES:
-            if self._admitted(origin=False):
+            if self._admitted(page=True):
                 name, kind = FILES[url.path]
                 self._send(200, Path(__file__).with_name(name).read_bytes(), kind)
             return
@@ -452,7 +456,7 @@ class Handler(BaseHTTPRequestHandler):
         if m is None or not m.group(2):
             self._json(refusal("bad-command", f"nothing at {url.path}"), 404)
             return
-        if not self._admitted(origin=True):
+        if not self._admitted(upgrade=True):
             return
         s = b.session(m.group(1))
         if s is None:
@@ -465,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         url = urlsplit(self.path)
-        if not self._admitted(origin=True):
+        if not self._admitted():
             return
         kind = self.headers.get("Content-Type", "").split(";")[0].strip().lower()
         if kind != "application/json":
@@ -516,7 +520,7 @@ class Handler(BaseHTTPRequestHandler):
         from websockets.protocol import State
         from websockets.server import ServerProtocol
 
-        shake = ServerProtocol(max_size=MAX_BYTES)
+        shake = ServerProtocol(subprotocols=[SUBPROTOCOL], max_size=MAX_BYTES)
         shake.send_response(shake.accept(Request(self.path, Headers(list(self.headers.items())))))
         self.wfile.write(b"".join(shake.data_to_send()))
         self.wfile.flush()
@@ -532,11 +536,16 @@ class Handler(BaseHTTPRequestHandler):
         s.socket.setblocking(False)
         out = bytearray()
         eof = False
+        closing: float | None = None
         try:
             s._wake()
             while True:
                 if s.ended.is_set() and proto.state is State.OPEN:
-                    proto.send_close(1001, "the session has ended")
+                    proto.send_close(1001, ENDED_WORDS)
+                if proto.state is not State.OPEN:
+                    closing = time.monotonic() if closing is None else closing
+                    if time.monotonic() - closing > CLOSE_S:
+                        break                       # the browser never answered the close
                 if not out and proto.state is State.OPEN:
                     for doc in s.take():
                         proto.send_text(json.dumps(doc).encode())
@@ -547,7 +556,8 @@ class Handler(BaseHTTPRequestHandler):
                         eof = True
                 if eof and not out:
                     break
-                r, w, _ = select.select([sock, wake], [sock] if out else [], [], 1.0)
+                r, w, _ = select.select([sock, wake], [sock] if out else [], [],
+                                        1.0 if closing is None else CLOSE_S / 4)
                 if wake in r:
                     with contextlib.suppress(BlockingIOError):
                         wake.recv(4096)

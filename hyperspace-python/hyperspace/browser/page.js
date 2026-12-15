@@ -3,7 +3,23 @@
 "use strict";
 
 const SHOWN = 8;                       // params shown at once
+const HELD_MAX = 5000;                 // events held while the snapshot is read; past it, read again
+const RETRY_MS = 300;                  // a refused snapshot is asked for again after this long
 const $ = (sel) => document.querySelector(sel);
+
+// The bridge's token: in the address's fragment once (never sent to a server),
+// then in this tab's session storage, and out of the address bar.
+const token = (() => {
+  const got = new URLSearchParams(location.hash.slice(1)).get("token");
+  try {
+    if (got) sessionStorage.setItem("hyperspace-bridge", got);
+    return got || sessionStorage.getItem("hyperspace-bridge");
+  } catch (e) {
+    return got;
+  } finally {
+    if (location.hash) history.replaceState(null, "", location.pathname);
+  }
+})();
 
 let session = null, client = null;
 let snap = null, seq = null, run = null;
@@ -22,8 +38,9 @@ function log(line) {
 
 async function post(path, msg) {
   const r = await fetch(path, {
-    method: "POST", credentials: "same-origin",
-    headers: {"Content-Type": "application/json"}, body: JSON.stringify(msg),
+    method: "POST", credentials: "omit",
+    headers: {"Content-Type": "application/json", "X-Hyperspace-Token": token || ""},
+    body: JSON.stringify(msg),
   });
   return r.json();
 }
@@ -39,9 +56,18 @@ async function read() {
   reading = true;
   stale = true;
   try {
-    const got = await post(`/s/${session}`, {op: "snapshot"});
+    let got;
+    try {
+      got = await post(`/s/${session}`, {op: "snapshot"});
+    } catch (e) {
+      got = {op: "refusal", refusal: {code: "bridge", words: String(e)}};
+    }
     const r = refused(got);
-    if (r) { say(r.words); return; }
+    if (r) {
+      say(r.words);
+      if (r.code !== "no-session") setTimeout(read, RETRY_MS);
+      return;
+    }
     snap = got.snapshot; seq = snap.seq; run = snap.run; stale = false;
     const cols = snap.values.columns;
     rows = snap.values.rows
@@ -94,7 +120,11 @@ function feed(ids) {
 
 function event(e) {
   if (e.kind === "gap") { held = []; read(); return; }
-  if (stale) { held.push(e); return; }
+  if (stale) {
+    held.push(e);
+    if (held.length > HELD_MAX) held = [];        // the snapshot being read covers them
+    return;
+  }
   if (e.run === run && e.seq <= seq) return;          // the snapshot holds it
   if (e.run !== run || e.seq !== seq + 1) { held = [e]; read(); return; }
   seq = e.seq;
@@ -105,21 +135,28 @@ function event(e) {
 async function set(id, norm) {
   if (sending.has(id)) { sending.set(id, norm); return; }   // the newest goes once the last lands
   sending.set(id, norm);
-  while (sending.has(id)) {
-    const value = sending.get(id);
-    const got = await post(`/s/${session}`, {op: "batch", batch: {
-      client, label: "the browser", epoch: snap.epoch,
-      commands: [{verb: "set", id, norm: value}],
-    }});
-    const r = refused(got);
-    say(r ? r.words : "");
-    if (r && r.code === "stale-epoch") read();
-    if (sending.get(id) === value) sending.delete(id);
+  try {
+    while (sending.has(id)) {
+      const value = sending.get(id);
+      const got = await post(`/s/${session}`, {op: "batch", batch: {
+        client, label: "the browser", epoch: snap.epoch,
+        commands: [{verb: "set", id, norm: value}],
+      }});
+      const r = refused(got);
+      say(r ? r.words : "");
+      if (r && r.code === "stale-epoch") read();
+      if (sending.get(id) === value) sending.delete(id);
+    }
+  } catch (e) {
+    say(String(e));
+  } finally {
+    sending.delete(id);
   }
 }
 
 function follow() {
-  const ws = new WebSocket(`ws://${location.host}/s/${session}/events`);
+  const ws = new WebSocket(`ws://${location.host}/s/${session}/events`,
+                           ["hyperspace.bridge", `token.${token}`]);
   ws.onmessage = (m) => {
     const doc = JSON.parse(m.data);
     if (doc.kind === undefined) feed(doc.ids); else event(doc);
@@ -128,6 +165,7 @@ function follow() {
 }
 
 async function start() {
+  if (!token) { say("open the address the bridge printed when it started"); return; }
   const got = await post("/hello", {op: "hello", name: "browser"});
   const r = refused(got);
   if (r) { say(r.words); $("#who").textContent = "not connected"; return; }
@@ -141,8 +179,9 @@ async function start() {
   });
   addEventListener("pagehide", () => {
     fetch(`/s/${session}`, {
-      method: "POST", keepalive: true, credentials: "same-origin",
-      headers: {"Content-Type": "application/json"}, body: JSON.stringify({op: "bye"}),
+      method: "POST", keepalive: true, credentials: "omit",
+      headers: {"Content-Type": "application/json", "X-Hyperspace-Token": token || ""},
+      body: JSON.stringify({op: "bye"}),
     });
   });
 }
