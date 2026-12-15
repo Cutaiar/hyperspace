@@ -341,7 +341,8 @@ def _recording(snap: dict[str, Any]) -> bool:
 
 def do_record(eng: Any, preset: str | None, sound: str | None, length: float | None) -> int:
     """Output 1 recorded for `length` s (None: until Ctrl-C), then its file
-    waited for. A Ctrl-C at any wait stops the recording this started; a
+    waited for, by its name: another recording's file finishing meanwhile is
+    not this one's. A Ctrl-C at any wait stops the recording this started; a
     recording already running is someone else's, and refused."""
     w = wire()
     if preset is not None or sound is not None:
@@ -368,7 +369,11 @@ def do_record(eng: Any, preset: str | None, sound: str | None, length: float | N
         _err(f"the recorder did not start: {began.get('line')}" if began is not None
              else f"the recorder did not start in {RECORD_START_S:.0f} s")
         return REFUSED
-    made = began.get("made", 0)
+    mine = str(began.get("file", ""))
+
+    def finished(e: dict[str, Any]) -> bool:
+        return mine in (e.get("done") or ())
+
     _say(f"recording output 1{f' for {length:g} s' if length is not None else ', until Ctrl-C'}")
     end = None if length is None else time.monotonic() + length
     stopped = None
@@ -385,8 +390,8 @@ def do_record(eng: Any, preset: str | None, sound: str | None, length: float | N
     if stopped is None and not stop():
         return REFUSED
     try:
-        saved = (stopped if stopped is not None and stopped.get("made", 0) > made
-                 else _recorder_event(eng, lambda e: e.get("made", 0) > made, RECORD_SAVE_S))
+        saved = (stopped if stopped is not None and finished(stopped)
+                 else _recorder_event(eng, finished, RECORD_SAVE_S))
     except KeyboardInterrupt:
         _err("not waiting: the engine finishes the file in its record folder")
         return REFUSED
@@ -394,7 +399,13 @@ def do_record(eng: Any, preset: str | None, sound: str | None, length: float | N
         _err(f"the recording was not finished in {RECORD_SAVE_S:.0f} s")
         return REFUSED
     line = str(saved.get("line", ""))
-    if line.startswith("error") or line == "nothing recorded":
+    if line == "nothing recorded":
+        _err(f"the recording failed: {line}")
+        return REFUSED
+    if mine not in line:                 # another file finished in the same frame: its line
+        _say(f"saved {mine}")
+        return OK
+    if line.startswith("error"):
         _err(f"the recording failed: {line}")
         return REFUSED
     _say(line)

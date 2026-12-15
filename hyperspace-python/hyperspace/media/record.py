@@ -62,6 +62,7 @@ file; only the app's exit (`close`) waits for it. Nothing here imports
 
 from __future__ import annotations
 
+import collections
 import json
 import queue
 import shutil
@@ -109,6 +110,7 @@ POOL = 12                 # frames between the frame thread and the encoder (0.2
 JOIN_S = 5.0              # how long the app's exit waits for a file to be finished
 MAX_FILL_S = 2.0          # a gap longer than this is left a gap, not filled with copies
 HERE = "record.here.json"
+DONE_KEPT = 8             # the names of the files finished last, kept for a client to find its own
 MADE_IN = "recording"     # the home's folder a file is made in
 SHARED = "recordings"     # the library's folder of recordings
 # BT.709 (AVCOL_PRI/TRC/SPC_BT709) and limited range (AVCOL_RANGE_MPEG), as libav numbers them
@@ -675,6 +677,7 @@ class Recorder:
         self.last = ""              # what the last recording came to
         self.finished = 0           # files finished, saved or failed (`_reap`)
         self.starts = 0             # starts tried, begun or failed (`_start`)
+        self.done: collections.deque[str] = collections.deque(maxlen=DONE_KEPT)  # files finished, by name
         self.notes: list | None = None
         self._rate = _Rate(clock)
         self._pass: Nv12Pass | None = None
@@ -693,6 +696,12 @@ class Recorder:
     @property
     def name(self) -> str:
         return (self._rec or self.preset).key
+
+    @property
+    def file(self) -> str:
+        """The name of the file being recorded, "" while idle."""
+        w = self._writer
+        return w.path.name if w is not None else ""
 
     @property
     def fps(self) -> float:
@@ -824,6 +833,7 @@ class Recorder:
         for w in [w for w in self._finishing if w.done]:
             self._finishing.remove(w)
             self.finished += 1
+            self.done.append(w.path.name)
             if w.error:
                 self._said(f"{w.path.name}: {w.error}")
             elif not w.frames:

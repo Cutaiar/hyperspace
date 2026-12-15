@@ -288,8 +288,26 @@ def test_a_start_that_fails_is_said_in_the_recorders_words_and_asked_off(capsys)
 
 
 def test_a_recording_waits_for_its_file_and_says_where_it_is(capsys):
-    eng = FakeEngine(events=[[{"kind": "recorder", "on": True, "made": 2, "line": "REC"}],
-                             [], [{"kind": "recorder", "on": False, "made": 3, "line": "saved /m/a.mp4 (00:01)"}]])
+    eng = FakeEngine(events=[[{"kind": "recorder", "on": True, "made": 2, "line": "REC", "file": "a.mp4",
+                               "done": []}],
+                             [], [{"kind": "recorder", "on": False, "made": 3, "line": "saved /m/a.mp4 (00:01)",
+                                   "file": "", "done": ["a.mp4"]}]])
     assert cli.do_record(eng, None, None, 0.0) == cli.OK
     assert capsys.readouterr().out.splitlines()[-1] == "saved /m/a.mp4 (00:01)"
     assert eng.sent == [(cli.RECORD_ON, True), (cli.RECORD_ON, False)]
+
+
+def test_an_earlier_recordings_file_finishing_is_not_this_ones(capsys):
+    """A recording left finishing (its command line stopped waiting) ends while the next
+    records: that file's event is not the next one's file saved."""
+    eng = FakeEngine(events=[
+        [{"kind": "recorder", "on": True, "made": 2, "line": "REC", "file": "b.mp4", "done": []}],
+        [{"kind": "recorder", "on": True, "made": 3, "line": "REC", "file": "b.mp4", "done": ["a.mp4"]}],
+        [{"kind": "recorder", "on": False, "made": 3, "line": "saved /m/a.mp4 (05:00)", "file": "",
+          "done": ["a.mp4"]}],
+        [],
+        [{"kind": "recorder", "on": False, "made": 4, "line": "saved /m/b.mp4 (00:10)", "file": "",
+          "done": ["a.mp4", "b.mp4"]}]])
+    assert cli.do_record(eng, None, None, 60.0) == cli.OK
+    assert capsys.readouterr().out.splitlines()[-1] == "saved /m/b.mp4 (00:10)"
+    assert not eng.events                        # it waited for b's own event

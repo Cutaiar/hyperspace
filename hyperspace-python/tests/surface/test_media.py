@@ -211,6 +211,20 @@ def test_the_recorder_says_each_start_it_tries_and_when_its_file_is_finished(rig
     assert [(e["on"], e["made"]) for e in said] == [(True, 0), (False, 1), (False, 1), (False, 1)]
 
 
+def test_the_recorders_events_name_its_file_and_the_files_it_finished(rig):
+    rig.api.recorder = rec = FakeRecorder()
+    rec.file, rec.done = "", []
+    _frame(rig, 2)
+    seq = rig.api.watched.seq
+    rec.on, rec.starts, rec.file = True, 1, "b.mp4"
+    _frame(rig)
+    rec.finished, rec.done = 1, ["a.mp4"]          # an earlier file, finished while b records
+    _frame(rig)
+    said = [(e["file"], e["done"]) for e in rig.api.watched.log
+            if e["seq"] > seq and e["kind"] == "recorder"]
+    assert said == [("b.mp4", []), ("b.mp4", ["a.mp4"])]
+
+
 class FakeRecorder:
     def __init__(self):
         self.preset, self.audio = record.PRESETS[0], record.NO_SOUND

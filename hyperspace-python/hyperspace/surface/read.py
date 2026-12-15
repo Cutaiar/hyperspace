@@ -29,8 +29,9 @@ feed, and the fast feeds it subscribed to.
   note or a pad button was pressed (``pressed``: its source as a row names it
   and the layer up on its desk, whatever rows took it, so a client's own
   bindings hear it), the recorder tried a start, stopped, failed or
-  finished a file (``recorder``: whether it runs, the files it has finished
-  and its line, the surface's `recorder`). `Watch.observe` compares a few numbers once
+  finished a file (``recorder``: whether it runs, the files it has finished,
+  its line, the name of the file it records, and the names of the files it
+  finished last, so a client finds its own; the surface's `recorder`). `Watch.observe` compares a few numbers once
   a frame, in the scene-setter slot: an idle engine costs that and nothing
   more. The feed is a log of the last `EVENTS` events by sequence number; a
   ``serial`` event takes the place of one at the log's end, so a steady
@@ -289,7 +290,9 @@ class Watch:
             was = self.__dict__.get("recorder")
             self.__dict__["recorder"] = mark
             if was is not None and mark != was:
-                self.say({"kind": "recorder", "on": mark[0], "made": mark[1], "line": rec.line()})
+                self.say({"kind": "recorder", "on": mark[0], "made": mark[1], "line": rec.line(),
+                          "file": str(getattr(rec, "file", "")),
+                          "done": [str(f) for f in getattr(rec, "done", ())]})
         tables = {id(t): t for deck in decks_of(surface)
                   if (t := getattr(getattr(deck, "table", None), "meta_table", None)) is not None}
         for t in tables.values():
