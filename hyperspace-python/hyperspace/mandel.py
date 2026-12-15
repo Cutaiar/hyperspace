@@ -9,7 +9,7 @@ z₀ = mix(z₀, q, s), so s = 0 is the Mandelbrot set (z₀ fixed, 0 by default
 and s = 1 a Julia set (c fixed), with a tilt through both between
 (2swap's "Mandelbrot's Evil Twin").
 
-Three things live here and not in the shader:
+Four things live here and not in the shader:
 
 - **The drives** (`advance`). Pan x/y, Dive and the c and z₀ drives are rates,
   integrated in float64 into the terms every frame they run, in *view
@@ -27,6 +27,9 @@ Three things live here and not in the shader:
   the reference runs out, δ becomes z − Z₀ and the index restarts (`rebase`,
   Zhuoran's rule; with Z₀ = 0 it is |Z + δ| < |δ|). The reference is kept
   while its terms hold and it is still in view (`Reference.stale`).
+- **The dive points** (`declare`). A picker of places worth diving into
+  (`DIVE_POINTS`) and a Snap onto the nearest point a dive can go into for ever
+  (`snap`): two params that write the file's own and are never saved.
 - **The size and the skip** (`run`). The pass renders at 540, 810 or 1080
   lines and is upscaled to its output. With the inside black, on a slice
   whose set has no holes (p whole and z₀ = 0, or a pure Julia slice:
@@ -46,6 +49,7 @@ file is fx.py's as for any effect.
 
 from __future__ import annotations
 
+import cmath
 import math
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -87,6 +91,10 @@ SETTLE_K = PERIOD_EPS * VIEW / 810
 # or within the periodicity's own tolerance when that is wider; each later one
 # overwrites the last, so the estimate is the one nearest the cycle
 SETTLE_NEAR = 1e-3
+DEEPEST = 1e13          # the zoom's end (mandel.glsl's `u_zoom`)
+# what says where the view is, by key
+VIEW_KEYS = ("centre_x", "centre_y", "zoom", "z0_x", "z0_y", "c_x", "c_y", "slice", "power",
+             "iters")
 TIERS = ("auto", "direct", "perturb")
 DRIVES = (("centre_x", "pan_x"), ("centre_y", "pan_y"),
           ("c_x", "c_drive_x"), ("c_y", "c_drive_y"),
@@ -542,6 +550,263 @@ def advance(spec, v: dict, dt: float) -> None:
                 k = scale["c" if term.startswith("c_") else "z0"]
             lo, hi = rng[term]
             v[term] = min(max(float(v[term]) + r * h * k * dt, lo), hi)
+
+
+# ---- the dive points ----
+
+@dataclass(frozen=True)
+class DivePoint:
+    """A place worth diving into: the view's centre, the Julia constant `c`
+    (None: the Mandelbrot set) and the Steps it needs to keep its detail from
+    zoom 1 to the deepest. `centre` None is the spiral centre of `c`'s own
+    Julia set (`julia_centre`)."""
+    name: str
+    centre: complex | None
+    c: complex | None = None
+    steps: int = 1024
+
+    @property
+    def at(self) -> complex:
+        """The view's centre."""
+        return julia_centre(self.c or 0j) if self.centre is None else self.centre
+
+
+def julia_centre(c: complex) -> complex:
+    """The fixed point of z² + c the Julia set winds round: (1 − √(1 − 4c)) / 2.
+    It is on the Julia set while it repels, which it does for every c outside
+    the main cardioid."""
+    return (1.0 - cmath.sqrt(1.0 - 4.0 * c)) / 2.0
+
+
+# the spirals, stars and branches of the Mandelbrot set are Misiurewicz points, to
+# every digit float64 holds: the set is self-similar about one, so a dive there
+# never runs out of detail
+DIVE_POINTS = (
+    DivePoint("Seahorse spiral", -0.7756837680090538 + 0.1364673682946901j),
+    DivePoint("Seven-armed star", 0.3973918222965412 + 0.13351120487187762j),
+    DivePoint("Four-way branch", 0.36636298342276435 + 0.5915337732614452j),
+    DivePoint("Three-way branch", -0.10109636384562216 + 0.9562865108091415j),
+    DivePoint("Tight spiral", -0.7612293320658461 - 0.08478575570271181j, steps=2048),
+    DivePoint("Triple spiral", -0.08845402384940425 + 0.6543108953387043j),
+    DivePoint("Tendrils", -0.749015152089644 + 0.09926279576603382j),
+    # no cycle of its own: a new sight at every depth, and the dearest to draw
+    DivePoint("Classic seahorse", -0.743643887037151 + 0.13182590420533j, steps=4096),
+    DivePoint("Julia S spiral", None, -0.8 + 0.156j),
+    DivePoint("Julia flower rings", None, -0.4 + 0.6j, steps=2048),
+    DivePoint("Julia shell rings", None, 0.285 + 0.01j, steps=2048),
+    DivePoint("Julia star", None, 0.3973918222965412 + 0.13351120487187762j),
+)
+NO_POINT = "free"       # the picker's first choice: the view is at none of them
+DIVE_AT, DIVE_SNAP = "dive_at", "dive_snap"
+EXTRAS = (DIVE_AT, DIVE_SNAP)      # the params `declare` adds, by key: the strip's own rows
+
+SNAP_STARTS = 9         # the search starts from a grid of this many points a side
+SNAP_STEPS = 2048       # … follows each one's orbit at most this far
+SNAP_TRUST = 0.05       # … takes a guess only this near its start, as a share of the view
+SNAP_PERIOD = 6         # … for cycles up to this long
+SNAP_TRIES = 48         # the best guesses Newton's method is run on
+SNAP_WIDEN = 8.0        # nothing in view: look again over a view this much taller
+SNAP_STEPS_MAX = 4096   # the most Steps a snap asks for
+SNAP_FAINT = 0.1        # what a bare tip, or a point that needs more Steps than that, scores
+
+
+@dataclass(frozen=True)
+class Snap:
+    """A point `snap` found: where it is (`at`), how long its orbit runs
+    before it repeats (`start`), the cycle's length (`period`) and the cycle's
+    multiplier (`by`): the picture repeats each time the zoom grows |by|
+    times, turned by its angle."""
+    at: complex
+    start: int
+    period: int
+    by: complex
+
+    @property
+    def steps(self) -> int:
+        """The Steps a dive there needs to the deepest zoom: `period` more each
+        time the zoom grows |by| times, and half as many again for the detail
+        round it."""
+        grows = math.log(DEEPEST) / math.log(abs(self.by))
+        return int(1.5 * (self.start + self.period * grows)) + 128
+
+
+def _meets(a, da, b, db, p: int):
+    """(g, g′) for two steps a ≠ b of an orbit whose next steps agree: g = (aᵖ −
+    bᵖ) / (a − b), which is 0 there. Where a = b the orbit was on the cycle
+    already (a minibrot's centre, above all, whose cycle does not repel) and
+    g is not 0, so the search never lands on one. `da`, `db` are the steps'
+    derivatives; arrays or numbers."""
+    g = dg = 0.0
+    for j in range(p):
+        i = p - 1 - j
+        g = g + a ** i * b ** j
+        if i:
+            dg = dg + i * a ** (i - 1) * b ** j * da
+        if j:
+            dg = dg + j * a ** i * b ** (j - 1) * db
+    return g, dg
+
+
+def _newton(q: complex, start: int, period: int, v: dict) -> Snap | None:
+    """The point near `q` whose orbit, after `start` steps, repeats every
+    `period`, by Newton's method in float64; None when it runs off or the
+    cycle does not repel."""
+    p, s = int(v["power"]), float(v["slice"])
+    for _ in range(32):
+        c, z = (complex(x) for x in terms(q, v))
+        d, orbit = complex(s), []
+        for _n in range(start + period):
+            orbit.append((z, d))
+            d = p * z ** (p - 1) * d + (1.0 - s)
+            z = z ** p + c
+            if not abs(z) < 1e3:
+                return None
+        g, dg = (_meets(*orbit[start - 1], *orbit[-1], p) if start
+                 else (z - orbit[0][0], d - orbit[0][1]))
+        if dg == 0 or not cmath.isfinite(dg):
+            return None
+        step = g / dg
+        q -= step
+        if abs(step) <= 4e-16 * max(1.0, abs(q)):
+            break
+    else:
+        if abs(step) > 1e-14:
+            return None
+    z = orbit[start][0]
+    by = 1.0 + 0j
+    for _ in range(period):
+        by *= p * z ** (p - 1)
+        z = z ** p + c
+    return Snap(q, start, period, by) if abs(by) > 1.001 else None
+
+
+def _snap_in(v: dict, height: float) -> Snap | None:
+    """The best point within half of `height` of the view's centre, or None."""
+    p, s = int(v["power"]), float(v["slice"])
+    here = complex(v["centre_x"], v["centre_y"])
+    side = np.linspace(-0.4, 0.4, SNAP_STARTS) * height
+    q = (here + side[None, :] + 1j * side[:, None]).ravel()
+    c, z = (np.broadcast_to(np.asarray(x, np.complex128), q.shape) for x in terms(q, v))
+    d = np.full(q.shape, s, np.complex128)
+    zs, ds = [z], [d]
+    with np.errstate(all="ignore"):
+        for _ in range(min(SNAP_STEPS, steps(v))):
+            d = p * z ** (p - 1) * d + (1.0 - s)
+            z = z ** p + c
+            zs.append(z)
+            ds.append(d)
+            if not (np.abs(z) < 4.0).any():
+                break
+        # an inside point's orbit closes on its own cycle, so every guess from it is
+        # that cycle, which does not repel: only the starts that escape are read
+        out = ~(np.abs(z) < 4.0)
+        q, Z, D = q[out], np.array(zs)[:, out], np.array(ds)[:, out]
+        Z = np.where(np.maximum.accumulate(np.abs(Z) >= 4.0, axis=0), np.nan, Z)
+        guesses = []
+        for period in range(1, min(SNAP_PERIOD, len(Z) - 1) + 1):
+            # an orbit that is its cycle from the first step (a Julia set's own
+            # points: at Slice 0 that is a minibrot's centre), then one that joins it
+            g, dg = _meets(Z[:-period], D[:-period], Z[period:], D[period:], p)
+            first = np.full((1, q.size), np.nan + 0j)
+            g = np.concatenate([Z[period:period + 1] - Z[:1] if s else first, g])
+            dg = np.concatenate([D[period:period + 1] - D[:1] if s else first, dg])
+            at = q - g / dg                 # Newton's first step
+            off = np.abs(at - here)
+            # how big the point's surroundings are, capped at the view, over how
+            # far off it is: what stands out near the middle comes first
+            score = np.minimum(1.0 / np.abs(dg), height) / (off + height / 8.0)
+            # (a long first step is a guess from too far off to mean anything)
+            score = np.where((off < height / 2.0) & (np.abs(at - q) < SNAP_TRUST * height),
+                             score, np.nan)
+            start, k = np.nonzero(np.isfinite(score))
+            guesses += zip(score[start, k], at[start, k], start, [period] * len(start),
+                           strict=True)
+    best, top, seen = None, 0.0, set()
+    for score, at, start, period in sorted(guesses, key=lambda g: -g[0]):
+        near = (int(start), period, round(at.real / height, 1), round(at.imag / height, 1))
+        if near in seen:
+            continue
+        seen.add(near)
+        if len(seen) > SNAP_TRIES or score <= top:
+            break
+        got = _newton(complex(at), int(start), period, v)
+        if got is None or abs(got.at - here) > height / 2.0:
+            continue
+        if abs(got.by) ** (1.0 / period) > 1.1 * p or got.steps > SNAP_STEPS_MAX:
+            score *= SNAP_FAINT
+        if score > top:
+            best, top = got, score
+    return best
+
+
+def snap(v: dict) -> Snap | None:
+    """The point nearest the middle of the view `v` that a dive can go into for
+    ever: one whose orbit falls onto a repelling cycle, so the picture about it
+    repeats as the zoom grows. It holds for the Mandelbrot set, a Julia set and
+    the slices between, at any power. With none in view it looks wider, up to
+    the whole set; None when there is none there either."""
+    height = view_height(v["zoom"])
+    while True:
+        got = _snap_in(v, height)
+        if got is not None or height >= VIEW:
+            return got
+        height = min(height * SNAP_WIDEN, VIEW)
+
+
+def point_at(v: dict) -> int:
+    """The picker's choice for the values `v`: 1 + the index in `DIVE_POINTS`
+    of the point the view is centred on, 0 at none."""
+    if int(v["power"]) != 2 or float(v["z0_x"]) or float(v["z0_y"]):
+        return 0
+    here, c = complex(v["centre_x"], v["centre_y"]), complex(v["c_x"], v["c_y"])
+    for i, pt in enumerate(DIVE_POINTS):
+        if here == pt.at and float(v["slice"]) == float(pt.c is not None) and pt.c in (None, c):
+            return i + 1
+    return 0
+
+
+def declare(r, name: str, label: str, group: str) -> None:
+    """Node `name`'s dive-point picker and its Snap on registry `r`, beside the
+    params its file declares. Neither is saved: they write the file's params
+    (their bases, so a route on one rides on) and the picker reads back which
+    point those say. A pan or a term's drive would carry the view off the
+    point, so each is brought to rest."""
+    def put(**to) -> None:
+        for key, x in to.items():
+            p = r.get(f"{name}.{key}")
+            if p is not None:
+                p.set(x)
+
+    def now() -> dict:
+        return {k: r[f"{name}.{k}"].value for k in VIEW_KEYS}
+
+    def go(i) -> None:
+        if not 1 <= int(i) <= len(DIVE_POINTS):
+            return
+        pt = DIVE_POINTS[int(i) - 1]
+        to = {} if pt.c is None else {"c_x": pt.c.real, "c_y": pt.c.imag}
+        put(power=2, slice=float(pt.c is not None), z0_x=0.0, z0_y=0.0, zoom=1.0,
+            centre_x=pt.at.real, centre_y=pt.at.imag, iters=float(pt.steps), **to,
+            **{rate: 0.0 for _term, rate in DRIVES})
+
+    def to_nearest() -> None:
+        v = now()
+        got = snap(v)
+        if got is not None:
+            put(centre_x=got.at.real, centre_y=got.at.imag,
+                iters=float(min(max(steps(v), got.steps), max(steps(v), SNAP_STEPS_MAX))),
+                **{rate: 0.0 for _term, rate in DRIVES})
+
+    r.enum(f"{name}.{DIVE_AT}", f"{label} dive point", lambda: point_at(now()), go,
+           [NO_POINT, *(pt.name for pt in DIVE_POINTS)], group=group,
+           persist=False, modulatable=False,
+           tip="Goes to a place worth diving into, at zoom 1, with the Steps it needs: "
+               "then turn Dive up. Free: the view is at none of them.")
+    r.trigger(f"{name}.{DIVE_SNAP}", f"{label} snap", to_nearest, group=group,
+              modulatable=False,
+              tip="Moves the centre onto the nearest spiral, star or branch point, where a "
+                  "dive never runs into black or flat colour, and raises Steps to what it "
+                  "needs. Zoom stays.")
 
 
 # ---- the reference orbit ----

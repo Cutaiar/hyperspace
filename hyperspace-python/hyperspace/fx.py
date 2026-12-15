@@ -1078,6 +1078,16 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
                          lo=p.lo, hi=p.hi, log=p.log, wrap=p.wrap, integer=p.integer,
                          fmt=_fmt(p), group=g, tip=p.tip,
                          widget="knob" if getattr(p, "knob", False) else "slider")
+        # what a Python half adds over those: verbs and pickers that write them
+        more = getattr(HOOKS.get(spec.hook), "declare", None)
+        if more is not None:
+            more(r, name, lb, g)
+
+
+def extras(spec: EffectSpec) -> tuple[str, ...]:
+    """The keys of the params the file's Python half adds (`EXTRAS`, declared
+    by its `declare`): never saved, they write the file's own."""
+    return tuple(getattr(HOOKS.get(spec.hook), "EXTRAS", ()))
 
 
 _key = writes.key

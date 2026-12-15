@@ -31,13 +31,16 @@ runs at (`ParamView.value`), and it writes by the client's commands.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_fields, ui_kit, ui_palette
+from .paramspec import Kind
 from .surface.effects import FACES, UNFED, UNREACHED
 
+# the words on the rows a Python half adds, by key
+EXTRA_WORDS = {"dive_at": "dive point", "dive_snap": "snap"}
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
@@ -112,6 +115,8 @@ def strip(panel, sel: str) -> None:
     # no order slider — an effect's place is its wires (GRAPH)
     panel._combo(f"{pre}.blend")
     drawn(f"{pre}.blend")
+    for pid in _extras(panel, pre, spec["extras"]):
+        drawn(pid)
     params = spec["params"]
     mode = _values(c, sel, ("mode",)).get("mode", 0)
     labels = {p["key"]: p["label"].lower() for p in params}
@@ -176,6 +181,30 @@ def strip(panel, sel: str) -> None:
     if veiled:
         _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
         _relearn_frame(panel, rects)
+
+
+def _extras(panel, pre: str, keys: list[str]) -> Iterator[str]:
+    """The params `keys` an effect's Python half adds, on one row named for the
+    first: a picker for an enum, a button for a trigger, the pickers sharing
+    the room the buttons leave. Yields each one's id once it is drawn."""
+    pids = [f"{pre}.{k}" for k in keys]
+    if not pids:
+        return
+    words = [EXTRA_WORDS.get(k, k) for k in keys]
+    picks = [panel._view(pid).kind is Kind.ENUM for pid in pids]
+    panel._label_cell(words[0])
+    panel._ctx_label(panel._view(pids[0]))
+    gap = imgui.get_style().item_spacing.x
+    buttons = [ui.button_w(w) for w, pick in zip(words, picks, strict=True) if not pick]
+    room = imgui.get_content_region_avail().x - sum(buttons) - gap * (len(pids) - 1)
+    for i, (pid, word, pick) in enumerate(zip(pids, words, picks, strict=True)):
+        if i:
+            imgui.same_line()
+        if pick:
+            panel._combo(pid, room / sum(picks))
+        else:
+            panel._button(pid, word)
+        yield pid
 
 
 # an effect with many params would scroll the page, so the rows
