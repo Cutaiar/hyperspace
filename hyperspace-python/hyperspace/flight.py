@@ -265,7 +265,7 @@ class Flight:
             return
         dt = min(dt, 0.1)                       # a stall of the frame loop is not a leap
         c = _steady(c)
-        nose, up, right = self.axes()
+        nose, _, right = self.axes()
         r = self.distance()
         depth = _smooth((r - env.soft_start) / max(env.band(), 1e-9))
 

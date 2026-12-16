@@ -109,8 +109,7 @@ SURFACE = {
     ("shapeframe", "world"): ({"aligned"},
                               "a shape is drawn at its world pose: the world's offset on it"),
     ("sandbox", "world"): ({"aligned"},
-                           "a flying camera's sandbox bounds each object where it is drawn: "
-                           "the world's offset on it"),
+                           "a camera's sandbox bounds an object where it is drawn: its offset"),
     ("graph", "world"): ({"aligned"},
                          "a point cloud is drawn at its world pose: the world's offset on it"),
     ("ghost", "world"): ({"Pose", "quat_of"}, "the hands' calibration is their world pose"),

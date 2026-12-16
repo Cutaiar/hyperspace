@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Cut a flight demo: the render window's frames from tools/app_driver.py with
 the flight laid over them — a top and a side view of the sandbox with the
 aircraft's trail, how far from the centre it is against the turn-back band,
@@ -169,7 +168,7 @@ def main() -> None:
     n = 0
     for s in shots:
         row = tele.get(s["frame"])
-        if row is None:
+        if row is None or row.get("cut"):
             continue
         rows.append(row)
         img = Image.open(a.run / s["png"])

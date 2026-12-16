@@ -216,7 +216,10 @@ def test_each_flying_camera_flies_on_its_own():
 
 # ---- the host: each flying camera's sandbox goal from its scenes (`sandbox.fit`)
 
-def _host(view, graph=object()):
+_GRAPH = object()
+
+
+def _host(view, graph=_GRAPH):
     return NS(view=view, world=object(), renderer=NS(_graph=graph))
 
 
