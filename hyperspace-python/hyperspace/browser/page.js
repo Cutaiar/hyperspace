@@ -1,5 +1,5 @@
 // The bridge's page: says hello, reads the snapshot, follows the events and
-// the fast feed over the WebSocket, shows a handful of params and sets them.
+// the fast feed over the WebSocket, draws a handful of params and sets them.
 "use strict";
 
 const SHOWN = 8;                       // params shown at once

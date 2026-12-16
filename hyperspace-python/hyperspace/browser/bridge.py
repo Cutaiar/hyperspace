@@ -4,9 +4,14 @@ other, speaking HTTP and a WebSocket to browsers and ZeroMQ to the engine.
     python -m hyperspace.browser.bridge [--dir FOLDER] [--port N] [--role ROLE] [--open]
 
 It prints an address, ``http://127.0.0.1:PORT/#token=...``; opening it in a
-browser on this machine shows the page. The engine must be serving control
-(a ``[[devices]] kind = "control"`` entry); `--dir` is the folder of its
-discovery file (default ``~/.hyperspace/control``, or ``$HYPERSPACE_CONTROL``).
+browser on this machine opens the page. The engine must be serving the
+control API over ZeroMQ; `--dir` is the folder of its discovery file (default
+``~/.hyperspace/control``, or ``$HYPERSPACE_CONTROL``).
+
+**It keeps nothing.** Its port, role and `--open` are command-line choices
+only, read nowhere else; its token is made at each start and lives in memory;
+the page keeps the token in the tab's session storage, which the browser
+drops with the tab.
 
 **Nothing is translated.** Every message is the protocol's JSON, as the
 engine sends and takes it over ZeroMQ:
