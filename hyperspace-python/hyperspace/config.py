@@ -36,8 +36,9 @@ dream.py, too, is imported only when its gate is open.
                             # the primary screen)
     control_monitor = -1    # which screen the CONTROL window opens on: a name, an
                             # index, or -1 = where it was last time (else the primary).
-                            # "Last time" is <home>/windows.json (placement.py),
-                            # written on quit and on restart; delete it to forget.
+                            # "Last time" is the "windows" key of <home>/machine.json
+                            # (placement.py), written on quit and on restart; delete
+                            # the key to forget.
                             # An index with no such screen is treated as -1, with
                             # a note
     fullscreen = false      # launch fullscreen on that screen
@@ -322,7 +323,7 @@ and the file is left as it is (`older_form`).
                             # It holds the library: presets/, projects/, the module
                             # groups (fx/, dream/, band/…) and trash/.
                             # Machine files stay in the home: this config.toml,
-                            # bindings.json, hands.json, windows.json, last_show,
+                            # bindings.json, hands.json, machine.json,
                             # logs and weights/. `~` is expanded; a relative path is
                             # relative to this file's folder. If the folder is
                             # missing at launch it is never created: a warning says

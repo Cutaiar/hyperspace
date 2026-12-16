@@ -41,6 +41,7 @@ const WANT = [
   // the shape map's console (hyperspace/ui_shape_map.py): open the atlas
   "expand",
   // GRAPH's side pane (hyperspace/ui_graph.py): shut it, and open it again
+  "panel-left",
   "panel-right",
 ]
 

@@ -6,25 +6,40 @@ frame per instance:
 
 - **copy** the input's brightness into the finest level of a pyramid at the
   instance's working size (`Size` px across, the input's aspect), and halve
-  it `Levels − 1` times;
-- **match** coarse to fine, by Lucas–Kanade: at each level, for each pixel,
-  the offset `d` that makes the last frame at `x + d` look like this frame
-  at `x` over a window of `Window` px, refined `Steps` times from the coarser
-  level's answer. The window's structure tensor is this frame's gradients, so
-  it is made once a level (`GRAD_FS`); a pixel whose smaller eigenvalue is
-  under `Detail` keeps the coarser answer (an edge or a flat patch says
-  nothing about motion along it);
+  it `Levels − 1` times (`climb`);
+- **match** coarse to fine, by Lucas–Kanade (`match`): at each level, for
+  each pixel, the offset `d` that makes the last frame at `x + d` look like
+  this frame at `x` over a window of `Window` px, refined `Steps` times from
+  the coarser level's answer. The window's structure tensor is this frame's
+  gradients, so it is made once a level (`GRAD_FS`); a pixel whose smaller
+  eigenvalue is under `Detail` keeps the coarser answer (an edge or a flat
+  patch says nothing about motion along it);
 - **spread** the finest answer over `Spread` px, weighted by that eigenvalue,
   so flat areas move with the textured ones around them;
 - **hold** it against last frame's held answer (`Hold`: 0 follows, 1 frozen);
 - **draw** the file, the held answer bound on unit 2 (`u_flow`).
 
-Offsets are in the frame's 0 … 1 units throughout, so a coarser level's
-answer is read at a finer one as it is, and the file turns it into motion
-in frame heights. The pyramids swap after each estimate: this frame's is
-the next one's last. An instance that did not run on the chain's last frame
-has no last frame: its first pass makes no motion (and its held answer
-decays from what it held by `Hold`).
+**Shared.** The pyramids belong to the picture, not the instance (`Pyramid`,
+`key_of`): every Flow whose input is the same picture at the same working
+size and Levels reads one, made once a chain frame by the first of them to
+run. A picture is named by the node the graph says fed the pass
+(`FxChain.fed_by`), never by its texture, which the chain's pool hands to
+another picture later in the frame. The match is shared too: the first
+instance with a given Window, Steps and Detail matches into its own levels,
+and every later one with the same knobs on that pyramid reads its answer.
+Spread, Hold, Out and Gain are each instance's own. A pass the graph names no
+picture for has a pyramid of its own.
+
+Offsets are in the frame's 0 … 1 units while matching, so a coarser level's
+answer is read at a finer one as it is. The held answer is the offset per
+1/60 s: this frame's divided by its interval in sixtieths (`FxChain.dt`, the
+time between the two frames compared, which are always consecutive chain
+frames), and Hold is the share kept per 1/60 s, so a patch looks alike at
+any frame rate. The file turns it into motion in frame heights. The pyramids
+swap at each advance: last frame's is the one matched against. A pyramid
+not advanced on the chain's last frame has no last frame: its first answer
+is no motion (and an instance's held answer decays from what it held by
+`Hold`).
 
 A second pass in the same chain frame (a preview, a second reader) draws
 the answer it has and estimates nothing, so the last frame stays the
@@ -45,6 +60,7 @@ FLOW_UNIT = 2               # the answer's texture unit (fx: 2 is a hook's)
 MIN_SIDE = 8                # a level's smaller side never goes under this
 MAX_WINDOW = 5              # the shader's loop bound for `Window`
 STEP_LIMIT = 2.0            # px of its level one refinement may move at most
+FRAME_S = 1.0 / 60.0        # the held answer's unit of time, and `dt` with none
 
 # this frame's picture, brightness only, at the working size: the mean of
 # the input over the working pixel's footprint (four taps about its middle)
@@ -175,17 +191,18 @@ void main() {
 }
 """
 
-# the answer held: mix(this frame's, the held one, hold)
+# the answer held: mix(this frame's per 1/60 s, the held one, hold)
 HOLD_FS = """
 #version 330
 uniform sampler2D u_new;
 uniform sampler2D u_held;
 uniform float u_hold;
+uniform float u_per;           // this frame's offset × u_per: the offset per 1/60 s
 in vec2 v_uv;
 out vec4 f_color;
 void main() {
     vec4 a = texture(u_new, v_uv), b = texture(u_held, v_uv);
-    f_color = vec4(mix(a.xy, b.xy, clamp(u_hold, 0.0, 1.0)), a.z, 1.0);
+    f_color = vec4(mix(a.xy * u_per, b.xy, clamp(u_hold, 0.0, 1.0)), a.z, 1.0);
 }
 """
 
@@ -233,23 +250,22 @@ class Target:
 
 
 @dataclass
-class State:
-    """One instance's pyramids and answers, at its working size."""
+class Pyramid:
+    """A picture's brightness pyramids, this frame's and the last, and this
+    frame's gradients, at one working size: every Flow whose key matches reads
+    it (`Gl.pyramid`). `answers`: this frame's Lucas–Kanade answer per
+    (Window, Steps, Detail), the finest level's target of the instance that
+    made it."""
 
     sizes: list[tuple[int, int]] = field(default_factory=list)
     cur: list[Target] = field(default_factory=list)       # this frame, brightness
     prev: list[Target] = field(default_factory=list)      # last frame, brightness
     grad: list[Target] = field(default_factory=list)
-    flow: list[Target] = field(default_factory=list)      # each level's answer
-    spread: Target | None = None
-    held: list[Target] = field(default_factory=list)      # two, swapped each estimate
-    shown = 0                   # which of `held` is the answer
     has_prev = False
-    last = -10                  # the chain frame it last estimated in
-    estimates = 0
+    last = -10                  # the chain frame it last advanced in
+    answers: dict[tuple, Target] = field(default_factory=dict)
 
     def fit(self, ctx: moderngl.Context, sizes: list[tuple[int, int]]) -> None:
-        """Made again, everything, when the levels change: no last frame then."""
         if sizes == self.sizes and self.cur:
             return
         self.release()
@@ -257,40 +273,79 @@ class State:
         self.cur = [Target(ctx, s, 1) for s in sizes]
         self.prev = [Target(ctx, s, 1) for s in sizes]
         self.grad = [Target(ctx, s, 2) for s in sizes]
+
+    def release(self) -> None:
+        for t in (*self.cur, *self.prev, *self.grad):
+            t.release()
+        self.cur, self.prev, self.grad = [], [], []
+        self.sizes = []
+        self.has_prev = False
+        self.answers = {}
+
+
+@dataclass
+class State:
+    """One instance's own targets at its working size: each level's answer
+    (when it matches for itself), the spread one and the held two."""
+
+    sizes: list[tuple[int, int]] = field(default_factory=list)
+    flow: list[Target] = field(default_factory=list)      # each level's answer
+    spread: Target | None = None
+    held: list[Target] = field(default_factory=list)      # two, swapped each estimate
+    shown = 0                   # which of `held` is the answer
+    last = -10                  # the chain frame it last took an answer in
+    estimates = 0               # the frames it has taken an answer in
+
+    def fit(self, ctx: moderngl.Context, sizes: list[tuple[int, int]]) -> None:
+        """Made again, everything, when the levels change; the held answer is
+        then no motion."""
+        if sizes == self.sizes and self.flow:
+            return
+        self.release()
+        self.sizes = list(sizes)
         self.flow = [Target(ctx, s, 4) for s in sizes]
         self.spread = Target(ctx, sizes[0], 4)
         self.held = [Target(ctx, sizes[0], 4) for _ in range(2)]
         for t in self.held:
             t.fbo.clear(0.0, 0.0, 0.0, 0.0)
         self.shown = 0
-        self.has_prev = False
 
     def answer(self) -> moderngl.Texture | None:
         return self.held[self.shown].tex if self.held else None
 
     def release(self) -> None:
-        for t in (*self.cur, *self.prev, *self.grad, *self.flow, *self.held):
+        for t in (*self.flow, *self.held):
             t.release()
         if self.spread is not None:
             self.spread.release()
-        self.cur, self.prev, self.grad, self.flow, self.held = [], [], [], [], []
+        self.flow, self.held = [], []
         self.spread = None
         self.sizes = []
-        self.has_prev = False
 
 
 class Gl:
-    """Everything this module made on one chain's context: its programs and
-    each instance's `State`. Lives on the chain (`FxChain.flow`)."""
+    """Everything this module made on one chain's context: its programs, each
+    instance's `State` and the pyramids they read. Lives on the chain
+    (`FxChain.flow`). `advances` and `matches` count the pyramids made and the
+    Lucas–Kanade answers matched, every frame's, for what shares one."""
 
     def __init__(self) -> None:
         self.states: dict[str, State] = {}
+        self.pyramids: dict[tuple, Pyramid] = {}
         self.progs: dict[str, tuple[moderngl.Program, moderngl.VertexArray]] = {}
+        self.advances = 0
+        self.matches = 0
 
     def state(self, name: str) -> State:
         got = self.states.get(name)
         if got is None:
             got = self.states[name] = State()
+        return got
+
+    def pyramid(self, key: tuple) -> Pyramid:
+        got = self.pyramids.get(key)
+        if got is None:
+            got = self.pyramids[key] = Pyramid()
         return got
 
     def prog(self, ctx: moderngl.Context, key: str) -> tuple[moderngl.Program, moderngl.VertexArray]:
@@ -300,15 +355,22 @@ class Gl:
             got = self.progs[key] = (p, ctx.vertex_array(p, []))
         return got
 
-    def prune(self, names) -> None:
-        """Release every instance's objects that is not among `names`."""
+    def prune(self, names, frame: int) -> None:
+        """Release every instance's objects that is not among `names`, and
+        every pyramid not advanced in the chain frame before `frame` (it has
+        no last frame to match against)."""
         for name in [n for n in self.states if n not in names]:
             self.states.pop(name).release()
+        for key in [k for k, p in self.pyramids.items() if p.last < frame - 1]:
+            self.pyramids.pop(key).release()
 
     def release(self) -> None:
         for s in self.states.values():
             s.release()
         self.states.clear()
+        for p in self.pyramids.values():
+            p.release()
+        self.pyramids.clear()
         for p, vao in self.progs.values():
             vao.release()
             p.release()
@@ -334,8 +396,8 @@ def tick(chain) -> None:
         gl.release()
         chain.flow = None
         return
-    if gl.states:
-        gl.prune(chain.state.specs)
+    if gl.states or gl.pyramids:
+        gl.prune(chain.state.specs, int(getattr(chain, "_frame", 0)))
 
 
 def release(chain) -> None:
@@ -375,44 +437,84 @@ def _pass(ctx: moderngl.Context, gl: Gl, key: str, dst: Target,
     vao.render(moderngl.TRIANGLES, vertices=3)
 
 
-def estimate(chain, st: State, values, src: moderngl.Texture) -> None:
-    """This frame's answer into `st`, from `src` and the last frame it holds
-    (module docstring); then this frame becomes the last."""
+def key_of(name: str, source, src: moderngl.Texture, sizes: list[tuple[int, int]]) -> tuple:
+    """The pyramid an instance reads: one per picture and working size. A
+    picture is named by the node that fed it (`FxChain.fed_by`), with its
+    size; a pass with no such name reads a pyramid of its own."""
+    if source is None:
+        return ("own", name, tuple(sizes))
+    return ("from", source, tuple(src.size), tuple(sizes))
+
+
+def climb(chain, pyr: Pyramid, src: moderngl.Texture, now: int) -> None:
+    """This chain frame's brightness pyramid and gradients from `src`; last
+    frame's becomes the one matched against, if it advanced then."""
     ctx = chain.ctx
     gl = gl_of(chain)
-    sizes = st.sizes
-    _pass(ctx, gl, "luma", st.cur[0], {"u_src": src}, u_size=tuple(float(x) for x in sizes[0]))
+    pyr.has_prev = pyr.last == now - 1
+    pyr.prev, pyr.cur = pyr.cur, pyr.prev
+    pyr.answers = {}
+    pyr.last = now
+    sizes = pyr.sizes
+    _pass(ctx, gl, "luma", pyr.cur[0], {"u_src": src}, u_size=tuple(float(x) for x in sizes[0]))
     for i in range(1, len(sizes)):
-        _pass(ctx, gl, "down", st.cur[i], {"u_src": st.cur[i - 1].tex})
-    detail = float(values["detail"])
-    if st.has_prev:
+        _pass(ctx, gl, "down", pyr.cur[i], {"u_src": pyr.cur[i - 1].tex})
+    if pyr.has_prev:
+        for i, size in enumerate(sizes):
+            _pass(ctx, gl, "grad", pyr.grad[i], {"u_cur": pyr.cur[i].tex},
+                  u_size=tuple(float(x) for x in size))
+    gl.advances += 1
+
+
+def match(chain, pyr: Pyramid, st: State, values) -> Target:
+    """This frame's answer for the instance's Window, Steps and Detail: the one
+    already matched on `pyr` this frame with those knobs, else matched coarse
+    to fine into the instance's own levels (no motion without a last frame)."""
+    knobs = (int(values["window"]), int(values["steps"]), float(values["detail"]))
+    got = pyr.answers.get(knobs)
+    if got is not None:
+        return got
+    ctx = chain.ctx
+    gl = gl_of(chain)
+    sizes = pyr.sizes
+    if pyr.has_prev:
         for i in reversed(range(len(sizes))):
-            size = tuple(float(x) for x in sizes[i])
-            _pass(ctx, gl, "grad", st.grad[i], {"u_cur": st.cur[i].tex}, u_size=size)
             coarser = st.flow[i + 1].tex if i + 1 < len(sizes) else st.flow[i].tex
             _pass(ctx, gl, "lk", st.flow[i],
-                  {"u_prev": st.prev[i].tex, "u_cur": st.cur[i].tex, "u_grad": st.grad[i].tex,
+                  {"u_prev": pyr.prev[i].tex, "u_cur": pyr.cur[i].tex, "u_grad": pyr.grad[i].tex,
                    "u_init": coarser},
-                  u_has_init=int(i + 1 < len(sizes)), u_size=size,
-                  u_window=int(values["window"]), u_steps=int(values["steps"]), u_detail=detail)
+                  u_has_init=int(i + 1 < len(sizes)), u_size=tuple(float(x) for x in sizes[i]),
+                  u_window=knobs[0], u_steps=knobs[1], u_detail=knobs[2])
+        gl.matches += 1
     else:
         st.flow[0].fbo.clear(0.0, 0.0, 0.0, 0.0)
+    pyr.answers[knobs] = st.flow[0]
+    return st.flow[0]
+
+
+def estimate(chain, st: State, values, answer: Target) -> None:
+    """The instance's held answer from this frame's `answer`: spread over its
+    Spread, turned from this frame's interval to per 1/60 s, and held against
+    the last by its Hold (a share per 1/60 s)."""
+    ctx = chain.ctx
+    gl = gl_of(chain)
+    frames = float(getattr(chain, "dt", FRAME_S)) / FRAME_S
     assert st.spread is not None
-    _pass(ctx, gl, "spread", st.spread, {"u_flow": st.flow[0].tex},
-          u_size=tuple(float(x) for x in sizes[0]), u_spread=int(values["spread"]), u_detail=detail)
+    _pass(ctx, gl, "spread", st.spread, {"u_flow": answer.tex},
+          u_size=tuple(float(x) for x in st.sizes[0]), u_spread=int(values["spread"]),
+          u_detail=float(values["detail"]))
     nxt = 1 - st.shown
+    hold = min(max(float(values["hold"]), 0.0), 1.0)
     _pass(ctx, gl, "hold", st.held[nxt], {"u_new": st.spread.tex, "u_held": st.held[st.shown].tex},
-          u_hold=float(values["hold"]))
+          u_hold=hold ** frames, u_per=1.0 / frames)
     st.shown = nxt
-    st.prev, st.cur = st.cur, st.prev
-    st.has_prev = True
     st.estimates += 1
 
 
 def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
         src: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
-    """The Flow's pass (module docstring): estimate once a chain frame, then
-    draw the file with the held answer on unit 2."""
+    """The Flow's pass (module docstring): take an answer once a chain frame,
+    then draw the file with the held answer on unit 2."""
     ctx = chain.ctx
     gl = gl_of(chain)
     st = gl.state(name)
@@ -421,14 +523,15 @@ def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
     vp = tuple(dst.viewport)
     if st.last != now:
         sizes = level_sizes(working_size(int(values["size"]), tuple(src.size)), int(values["levels"]))
+        pyr = gl.pyramid(key_of(name, getattr(chain, "fed_by", None), src, sizes))
+        pyr.fit(ctx, sizes)
         st.fit(ctx, sizes)
-        if st.last != now - 1:
-            st.has_prev = False
-        first = not st.has_prev
-        estimate(chain, st, values, src)
+        if pyr.last != now:
+            climb(chain, pyr, src, now)
+        estimate(chain, st, values, match(chain, pyr, st, values))
         st.last = now
-        w, h = st.sizes[0]
-        _say(chain, name, (WARMING if first else FLOWING).format(w=w, h=h, n=len(st.sizes)))
+        w, h = sizes[0]
+        _say(chain, name, (FLOWING if pyr.has_prev else WARMING).format(w=w, h=h, n=len(sizes)))
         dst.use()
         ctx.viewport = vp
         src.use(location=0)

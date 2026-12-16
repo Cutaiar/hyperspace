@@ -7,8 +7,8 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import imgui, implot
 
+from hyperspace import envelope, hands, lfo, routing, surface, tempo, ui, ui_client
 from hyperspace import grip as grips
-from hyperspace import hands, lfo, routing, surface, tempo, ui, ui_client
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.control import Control
 from hyperspace.library import Library
@@ -241,6 +241,9 @@ def build_rig(tmp_path, renderer=None, audio=None):
     panel.output = output
     panel.outputs = slots
     router = Router(reg, table)
+    envs = envelope.Envelopes()                 # the envelope bank, as a deck steps it
+    envelope.register(reg, envs, clock)
+    router.use_bank(envs, clock)
     router.table.set_routes(legacy6_routes())   # a house preset's performer rows
     loaded_patch = LoadedPatch(lib, reg, router)  # the bank and the preset strip, as app.py builds them
     # nothing landed is the empty frame (every output black); the
@@ -255,7 +258,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     api, clients = give_client(panel, reg, loaded_patch=loaded_patch, clock=clock, control=control,
                                audio=audio, router=router, view=view, renderer=renderer)
     r = SimpleNamespace(panel=panel, lib=lib, reg=reg, view=view, chain=chain, router=router,
-                        slots=slots, clock=clock, lfos=lfos, loaded_patch=loaded_patch,
+                        slots=slots, clock=clock, lfos=lfos, envs=envs, loaded_patch=loaded_patch,
                         api=api, clients=clients, deck=api.deck, renderer=renderer)
     try:
         yield r

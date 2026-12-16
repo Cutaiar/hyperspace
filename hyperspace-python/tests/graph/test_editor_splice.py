@@ -197,6 +197,8 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     assert pressed[0] == "render:pattern.1" and lit["hint"] == "over" and not lit["hot"]
     assert probe["words"].startswith("hold ⌘")
     assert wires_of(rig.lib) == {*RUN, *more}
+    drag_to(rig, probe, "render:pattern.1", (mid[0], mid[1] + 260))     # off the cable again
+    assert wires_of(rig.lib) == {*RUN, *more}
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
     pressed, lit = drag_to(rig, probe, "render:pattern.1", mid, cmd=True)

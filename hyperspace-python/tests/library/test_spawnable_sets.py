@@ -88,3 +88,33 @@ def test_a_shipped_patch_draws_a_moving_picture(ctx, path):
     shown, source = _px(vs[0].target).astype(int), _px(vs[-1].target).astype(int)
     assert shown[..., :3].max() > 0
     assert not np.array_equal(shown, source)
+
+
+def test_the_hold_pad_holds_flows_hold_at_1_while_its_control_is_down(shell_rig):  # noqa: F811
+    """`mosh-hold-pad`: its desk row's note held presses its envelope's gate, and
+    the envelope pushes the Flow's Hold to 1; let go, Hold is its base again."""
+    from hyperspace.routing import press_momentary
+
+    path = ROOT / "mosh" / "mosh-hold-pad.json"
+    (shell_rig.lib.home / PATCHES).mkdir(exist_ok=True)
+    shutil.copy(path, shell_rig.lib.home / PATCHES / path.name)
+    assert spawned(shell_rig, path.stem) is None
+    reg, router, clock = shell_rig.reg, shell_rig.router, shell_rig.clock
+    row = next(b for b in router.table.desk() if b.source == "note:15:36")
+    assert row.op == "momentary" and row.target.endswith(".gate")
+    hold = next(p for p in reg if p.id.startswith("flow.") and p.id.endswith(".hold"))
+    t = [10.0]
+
+    def frames(n: int = 3) -> float:
+        for _ in range(n):
+            t[0] += 1 / 60
+            clock.tick(t[0])
+            router.modulate(1 / 60, t[0])
+            reg.apply()
+        return float(hold.get())
+
+    assert frames() == 0.0
+    press_momentary(reg[row.target], row.source, True)
+    assert frames() == pytest.approx(1.0, abs=1e-3)
+    press_momentary(reg[row.target], row.source, False)
+    assert frames() == pytest.approx(0.0, abs=1e-3)

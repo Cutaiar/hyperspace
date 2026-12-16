@@ -23,6 +23,7 @@ NID = "render:scene"
 
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
+    shell_rig.panel.rail_open = False       # the laid-out nodes clear of the rail
     return shell_rig
 
 

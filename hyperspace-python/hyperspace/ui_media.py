@@ -21,8 +21,8 @@ error) — of the shared folder, this Mac's own folder with the files added
 by hand, or the device registry's live feeds, Find NDI under the Live
 list. A row clicked goes into the cell the picker is for.
 
-Elsewhere: GRAPH's head says how many channels name a source this Mac
-lacks (`missing_chip`, asked once a second), OUTPUT sends an output over
+Elsewhere: the footer says how many channels name a source this Mac
+lacks (`missing_words`, asked once a second), OUTPUT sends an output over
 NDI (`ndi_send_row`), SYSTEM says the mixer's line (`mixer_line`), and a
 file dropped on a window or pasted goes into the channel last selected
 (`intake`).
@@ -53,6 +53,7 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass
 
@@ -331,15 +332,16 @@ def ndi_send_row(panel) -> None:
                        "for the other Mac (Find NDI there). This Mac remembers it.")
 
 
-# ---- GRAPH's head: the channels that name a source this Mac lacks ----
+# ---- the footer: the channels that name a source this Mac lacks ----
 
-MISSING_EVERY_S = 1.0      # how often the head asks the engine again
+MISSING_EVERY_S = 1.0      # how often the footer asks the engine again
 MISSING_CHIP = "{n} channel{s} missing media"
+MISSING_ID = "media.missing"       # its imgui id on the footer
 
 
 def missing_now(panel, now: float) -> dict[str, list[str]]:
     """The channels whose bins name ids this Mac lacks, by channel, asked at
-    most once a `MISSING_EVERY_S` (GRAPH draws every frame) and held between."""
+    most once a `MISSING_EVERY_S` (the footer draws every frame) and held between."""
     st = _state(panel)
     at, got = st.get("missing", (None, {}))
     if at is None or now - at >= MISSING_EVERY_S or now < at:
@@ -350,23 +352,24 @@ def missing_now(panel, now: float) -> dict[str, list[str]]:
     return got
 
 
-def missing_chip(panel, now: float, beside: bool = True) -> None:
-    """**N channels missing media** on GRAPH's head while any is, its hover
-    one line per channel and id; a click selects the first such channel."""
+def missing_words(panel, now: float) -> tuple[str, str, Callable[[], None]] | None:
+    """**N channels missing media** for the footer's standing warnings
+    while any is (`ui.Panel._standing`): the words, their hover — one line
+    per channel and id — and a click's doing, which selects the first such
+    channel. None while nothing is missing."""
     gone = missing_now(panel, now)
     if not gone:
-        return
+        return None
     text = MISSING_CHIP.format(n=len(gone), s="" if len(gone) == 1 else "s")
-    if beside:
-        imgui.same_line()
-    if ui.chip(f"{text}##media.missing"):
+    tip = "\n".join([f"{c.upper()}: {sid} — not on this Mac, shows black"
+                     for c, sids in gone.items() for sid in sids]
+                    + ["", "click: select the first"])
+
+    def select() -> None:
         from . import ui_graph  # (GRAPH's selection; imported late: a cycle)
         first = next(iter(gone))
         ui_graph.select_node(panel, _state(panel).get("missing_nodes", {}).get(first, first))
-    if imgui.is_item_hovered():
-        ui.tooltip("\n".join([f"{c.upper()}: {sid} — not on this Mac, shows black"
-                               for c, sids in gone.items() for sid in sids]
-                              + ["", "click: select the first"]))
+    return text, tip, select
 
 
 def _fit_note(title: str, text: str) -> str:
@@ -956,7 +959,7 @@ def keyed(panel, c: str) -> bool:
 
 def set_keyed(panel, c: str, on: bool) -> str | None:
     """Black is clear on channel `c`, or off: GRAPH's node verb on its node
-    (``set_node`` with ``key``), one undo step, said on GRAPH's head. The
+    (``set_node`` with ``key``), one undo step, said on the footer. The
     refusal, or None."""
     from . import ui_graph  # (the page's edits are GRAPH's; imported late: a cycle)
     ch = channels(panel).get(c)
