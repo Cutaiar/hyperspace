@@ -1125,7 +1125,7 @@ def page(panel, dt: float) -> None:
         rail_open_w = rail_width(cards, True)
         rail_w = rail_width(cards, False)
         rail_w = float(round(rail_w + (rail_open_w - rail_w) * rail_t))   # (whole px: sharp text)
-        st["rail_takes"] = rail_width(cards, rail_up) + TEMPO_GAP
+        st["rail_takes"] = rail_width(cards, rail_up)
         _top_bar(panel, wide, up, rail_up, st["rail_takes"])
     else:
         st.pop("rail_t", None)
@@ -1166,7 +1166,7 @@ def page(panel, dt: float) -> None:
         st["pane_takes"] = ("beside", 0.0)
     rail = ((origin.x, origin.y), (rail_w, avail.y)) if wide else None
     # what shows of the canvas between them, left edge and right, screen x
-    show_x0 = origin.x + (rail_w + TEMPO_GAP if wide else 0.0)
+    show_x0 = origin.x + (rail_w if wide else 0.0)   # (the rail's own padding is its gap)
     show_x1 = origin.x + max(avail.x, 80.0)
     if wide and drawn:
         show_x1 = min(show_x1, pos[0] - TEMPO_GAP)
