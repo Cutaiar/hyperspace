@@ -1,0 +1,174 @@
+{
+ "schema": "hyperspace.loadable/28",
+ "name": "burst-star",
+ "note": "A feedback starburst. Each frame the last one is pushed outward from point.1 (displace.1 Amount is how fast), turned a little and made ragged by swirl.1, and the shape is drawn over it again, so the colours on the shape's rim stream away from the point as rays. palette.2 greys the picture, curve.1 sets how much of it is dark, grain.1 crushes it to four levels and palette.1 paints each level one colour. The sub band pushes the speed.",
+ "graph": {
+  "frame": "wired",
+  "nodes": [
+   {
+    "kind": "camera"
+   },
+   {
+    "kind": "composite"
+   },
+   {
+    "kind": "delay"
+   },
+   {
+    "kind": "effect",
+    "file": "point"
+   },
+   {
+    "kind": "effect",
+    "file": "scale"
+   },
+   {
+    "kind": "effect",
+    "file": "swirl"
+   },
+   {
+    "kind": "effect",
+    "file": "displace"
+   },
+   {
+    "kind": "effect",
+    "file": "fade"
+   },
+   {
+    "kind": "effect",
+    "file": "palette",
+    "instance": 2
+   },
+   {
+    "kind": "effect",
+    "file": "curve"
+   },
+   {
+    "kind": "effect",
+    "file": "grain"
+   },
+   {
+    "kind": "effect",
+    "file": "palette"
+   }
+  ],
+  "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "shape.1",
+    "to": "scene.geometry"
+   },
+   {
+    "from": "pattern.1",
+    "to": "shape.1.faces"
+   },
+   {
+    "from": "scene",
+    "to": "composite.1.over"
+   },
+   {
+    "from": "composite.1",
+    "to": "delay.1.image"
+   },
+   {
+    "from": "delay.1",
+    "to": "displace.1.slot.1.image"
+   },
+   {
+    "from": "point.1.slot.1",
+    "to": "scale.1.slot.1.image"
+   },
+   {
+    "from": "scale.1.slot.1",
+    "to": "swirl.1.slot.1.image"
+   },
+   {
+    "from": "swirl.1.slot.1",
+    "to": "displace.1.slot.1.field"
+   },
+   {
+    "from": "displace.1.slot.1",
+    "to": "fade.1.slot.1.image"
+   },
+   {
+    "from": "fade.1.slot.1",
+    "to": "composite.1.under"
+   },
+   {
+    "from": "composite.1",
+    "to": "palette.2.slot.1.image"
+   },
+   {
+    "from": "palette.2.slot.1",
+    "to": "curve.1.slot.1.image"
+   },
+   {
+    "from": "curve.1.slot.1",
+    "to": "grain.1.slot.1.image"
+   },
+   {
+    "from": "grain.1.slot.1",
+    "to": "palette.1.slot.1.image"
+   },
+   {
+    "from": "palette.1.slot.1",
+    "to": "output.all.image"
+   }
+  ]
+ },
+ "values": {
+  "shape.1.scale": 1.0,
+  "shape.1.speed": 0.6,
+  "point.1.on": true,
+  "scale.1.on": true,
+  "scale.1.mul": -1.0,
+  "swirl.1.on": true,
+  "swirl.1.swirl": 0.001,
+  "swirl.1.radius": 0.6,
+  "swirl.1.noise": 0.0008,
+  "swirl.1.scale": 6.0,
+  "swirl.1.drift": 1.0,
+  "displace.1.on": true,
+  "displace.1.amount": 0.05,
+  "fade.1.on": true,
+  "fade.1.level": 1.0,
+  "grain.1.on": true,
+  "grain.1.amount": 0.0,
+  "grain.1.steps": 3,
+  "grain.1.dither": 0.0,
+  "palette.1.on": true,
+  "palette.1.mix": 1.0,
+  "palette.1.mode": 1,
+  "palette.1.anchors": 4,
+  "palette.1.a1_val": 0.0,
+  "palette.1.a2_hue": 45.0,
+  "palette.1.a2_sat": 1.0,
+  "palette.1.a2_val": 0.85,
+  "palette.1.a3_hue": 315.0,
+  "palette.1.a3_sat": 0.9,
+  "palette.1.a3_val": 1.0,
+  "palette.1.a4_hue": 190.0,
+  "palette.1.a4_sat": 0.75,
+  "palette.1.a4_val": 1.0,
+  "curve.1.on": true,
+  "curve.1.shape": 0.3,
+  "shape.1.form": 42,
+  "shape.1.faces": true,
+  "shape.1.faces_opacity": 1.0,
+  "pattern.1.mode": 16,
+  "palette.2.on": true,
+  "palette.2.mix": 1.0,
+  "palette.2.sat_to": 0.0
+ },
+ "routes": [
+  {
+   "source": "lane@analyzer:0",
+   "target": "displace.1.amount",
+   "op": "push",
+   "value": 0.25
+  }
+ ]
+}
