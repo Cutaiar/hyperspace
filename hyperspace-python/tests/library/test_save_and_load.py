@@ -75,7 +75,7 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     assert loadable.desk_json(table.desk()) == desk and table.macros_doc() == macros
     assert lib.current("camera") is None            # no module label
 
-    # the macros are patch state: the install carries none
+    # the macros are patch state: the meta controller carries none
     reg = rig.reg
     assert "macro" not in lib.groups() and "view" in lib.groups()
     m = reg["macro.2"]
@@ -86,12 +86,8 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     assert lib.is_dirty("loadable")                   # the loaded patch tracks it
     lib.install.load_slot(0)
     assert m.value == pytest.approx(0.3)             # the loadable patch brought it back
-    path = lib.install.save("Show")
-    doc = json.loads(path.read_text())
-    assert "macro.2" not in doc["tuning"] and "values" not in doc
-    assert "macro" not in doc["modules"]
-    m.set_value(0.1)
-    assert not lib.install.is_dirty()                # not the meta controller's
+    meta = lib.install.to_meta()
+    assert "macro.2" not in meta["values"] and "macro" not in meta["modules"]
 
 # --- node mode on a pad: the stand-in the save-after-leaving check drives
 

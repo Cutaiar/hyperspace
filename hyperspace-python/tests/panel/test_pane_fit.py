@@ -199,15 +199,6 @@ def _routing_headings(tmp_path, monkeypatch, width):
             assert right <= edge, (title, width)
 
 
-def _show_line(tmp_path, monkeypatch, width):
-    def draw():
-        ui._micro(ui.fit_micro(ui_loadable.SHOW_LINE, imgui.get_content_region_avail().x))
-
-    with build_rig(tmp_path):
-        right, edge = _in_a_pane(width, draw)
-        assert right <= edge
-
-
 def _four_outputs(tmp_path, monkeypatch, width):
     with build_rig(tmp_path) as rig:
         rig.panel.output.allowed = True
@@ -405,7 +396,6 @@ def _kinect_dead_sensor(tmp_path, monkeypatch, width):
 # case name -> (the test's width or None, what it runs)
 LONG_TEXT = {
     "routing headings": _routing_headings,
-    "show line": _show_line,
     "four outputs": _four_outputs,
     "video sound line": _video_sound_line,
     "silent line": _silent_line,
@@ -511,24 +501,6 @@ def _module_strips(tmp_path, monkeypatch, width):
                     assert not _overlap(items[a], items[b]), (a, b, items[a], items[b])
 
 
-def _show_row(tmp_path, monkeypatch):
-    with build_rig(tmp_path) as rig:
-        imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        # the install's row: the system section's, in its setup fold, open
-        monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
-        for _ in range(3):
-            page_frame(rig.panel, "system")
-        rects = ui_loadable._state(rig.panel)["rects"]
-        name, line = rects["show.name"], rects["show.line"]
-        assert line[3] <= name[1] and line[0] <= name[0]
-        keys = ["show.name", "show.menu", "show.save", "show.save_as", "show.new"]
-        for i, a in enumerate(keys):
-            for b in keys[i + 1:]:
-                assert not _overlap(rects[a], rects[b]), (a, b)
-            assert rects[a][1] < name[3] and name[1] < rects[a][3], a   # one row
-        assert rects["show.new"][2] <= ui_loadable._state(rig.panel)["show_right"] + 1
-
-
 LONG_GHOST_ERROR = ("ghost hands: ValueError: setting an array element with a sequence. The "
                     "requested array has an inhomogeneous shape after 1 dimensions.")
 
@@ -621,7 +593,6 @@ CHIP_CASES = [
     pytest.param(_tags_shown, (), id="tags_shown"),
     pytest.param(_band_tags, (), id="band tags"),
     *(pytest.param(_module_strips, (w,), id=f"strips at {w:g}") for w in (258.0, 340.0, 600.0)),
-    pytest.param(_show_row, (), id="the show row"),
     pytest.param(_ghost_controls, (CONTROL_SIZE, None), id="ghost at the control window"),
     pytest.param(_ghost_controls, ((320, CONTROL_SIZE[1]), None), id="ghost at MIN_SIZE"),
     pytest.param(_ghost_controls, (CONTROL_SIZE, 440), id="ghost at 440"),

@@ -2603,32 +2603,25 @@ class Panel:
         return (st["text"], st["warn"]) if held or now - st["at"] < MESSAGE_S else ("", False)
 
     def _footer_names(self, *, widest: bool = False) -> list[tuple[str, bool, str]]:
-        """The names at the footer's right end, left to right: the loaded
-        patch, a separator, then the open install — each (text, dirty,
-        hover), a dirty name carrying its dot. No loaded patch leaves the install alone; no
-        library leaves nothing. `widest` gives every name its dot, for
-        measuring the room they can take."""
+        """The name at the footer's right end: the loaded patch, (text, dirty,
+        hover), a dirty name carrying its dot. No loaded patch, or no library,
+        leaves nothing. `widest` gives the name its dot, for measuring the room
+        it can take."""
         c = ui_client.of(self)
-        lines = c.lines() if c is not None else None
+        lines = c.lines(dirty=False) if c is not None else None
         if lines is None:
             return []
-        out = []
         loaded = ui_loadable._loaded(self)
         patch = loaded["current"] if loaded is not None else None
-        if patch:
-            dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
-            out.append((f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
-                        dirty, f"the loaded patch — {patch}"))
-            out.append(("·", False, ""))
-        install = lines["install"]
-        dirty = install["dirty"]
-        out.append((f"{install['name']}{' ●' if dirty or widest else ''}", dirty,
-                    "the open install — the system section"))
-        return out
+        if not patch:
+            return []
+        dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
+        return [(f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
+                 dirty, f"the loaded patch — {patch}")]
 
     def _footer_room(self) -> float:
         """The width left on the footer's line for the message: from the
-        cursor to the patch's and the install's names, which sit flush right,
+        cursor to the patch's name, which sits flush right,
         less the dim readout that follows the message while the picture is
         dimmed."""
         room = imgui.get_content_region_avail().x

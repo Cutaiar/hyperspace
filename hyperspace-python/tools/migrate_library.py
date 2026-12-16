@@ -62,7 +62,10 @@ holds a device of its own as ``analyzer`` while a file still names the old analy
 this Mac's copy of it; then the one-purpose files an older build kept in the home
 (``last_install`` or ``last_show``, ``recent_patches``, ``launch_opens``, ``ui.json``,
 ``windows.json``) into this Mac's store, ``<home>/machine.json``, and removed
-(`migration.machinestore`). ``--apply`` copies each into ``<home>/machine-backup-<stamp>/``
+(`migration.machinestore`). Last, once the shows are install files, the install this Mac
+opened last (else the library's one install) becomes its meta controller, the store's
+``meta`` (`fold_meta`), on a library already moved too. ``--apply`` copies each into
+``<home>/machine-backup-<stamp>/``
 before writing it; ``--to`` leaves them alone. With no library there (the Drive
 unmounted), this Mac's own files are still lifted, and the run then stops.
 
@@ -786,6 +789,17 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
     return todo, left
 
 
+def fold_meta(home: Path, library: Path, *, apply: bool) -> list[str]:
+    """This Mac's last install as its meta controller (`migration.machinestore.meta_plan`),
+    said, and written with `apply`; a line per failure."""
+    from tools.migration import machinestore as store
+    state, said = store.meta_plan(home, library)
+    for words in said:
+        print(("migrate: " if apply and state is not None else
+               "would migrate: " if state is not None else "") + words)
+    return store.meta_write(home, state) if apply and state is not None else []
+
+
 def install_write(todo: list[InstallMove]) -> list[str]:
     """Write `install_plan`'s files, each show removed only after (the backup holds it)."""
     said = []
@@ -1391,6 +1405,7 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         stale = any(_owed(p) for p in files)
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
                 or stayed or table or left_over):
+            machine_troubles += fold_meta(home, library, apply=True)
             print("nothing to do: this library is already moved")
             return 1 if table_problems or machine_troubles else 0
         try:
@@ -1478,9 +1493,11 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         troubles += leftovers.apply(leftovers.plan(library, home))
         troubles += delete(empty_folders(library))
         troubles += folder_move(library)
+        troubles += fold_meta(home, library, apply=True)
         for words in troubles:
             print(words)
     else:
+        fold_meta(home, library, apply=False)
         print(f"would rewrite {len(writes)} as {NEW}, leave {len(untouched)} untouched "
               f"(already {NEW}), skip {len(skipped)}"
               + (f"; retaper {len(retapers)} first" if retapers else "")

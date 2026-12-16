@@ -169,9 +169,10 @@ def test_the_tool_lifts_an_old_library_that_the_app_then_opens(tmp_path, monkeyp
                               "value": 0.25}]
     install = json.loads((lib / "installs" / "rig.json").read_text())
     assert install["schema"] == "hyperspace.install/2" and "eye.fov" not in install["tuning"]
-    app = headless.make_app(lib, machine=tmp_path / "other")
+    assert machinestore.read(machine, machinestore.META)["values"] == install["tuning"]
+    app = headless.make_app(lib, machine=machine)
     assert app.lib.load(LOADABLE, "OLD") == [] and app.loaded_patch.notes == []
-    assert app.lib.install.load("rig", startup=False) == []
+    assert app.lib.error == ""
     # a second run finds nothing to do
     after = _tree(lib)
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
@@ -384,7 +385,8 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     rig = json.loads((machine / "trash" / "installs" / "rig.20261101-010101.json").read_text())
     assert rig["schema"] == "hyperspace.install/2" and rig["tuning"] == {"tempo.bpm": 99.0}
     assert not (machine / "last_show").exists()
-    assert machinestore.read(machine, machinestore.LIBRARY) == {"last_install": "rig"}
+    assert machinestore.read(machine, machinestore.LIBRARY) == {}
+    assert machinestore.read(machine, machinestore.META)["values"] == {"tempo.bpm": 120.0}
     backups = sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX))
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
@@ -394,7 +396,7 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
 def test_a_startup_patch_still_in_the_old_folder_is_kept(tmp_path, monkeypatch):
     """A library on the old layout alone (`presets/`, `projects/`): the show's startup
     and bank name a patch that is `loadable/`'s by the end of the run, so `--apply`
-    keeps them, and the install opens on it."""
+    keeps them, and the meta controller this Mac takes from it opens on it."""
     from hyperspace import headless
 
     tool = _tool()
@@ -413,8 +415,8 @@ def test_a_startup_patch_still_in_the_old_folder_is_kept(tmp_path, monkeypatch):
     doc = json.loads((lib / "installs" / "room.json").read_text())
     assert doc["startup"] == "Intro" and doc["bank"][0] == "Intro"
     assert (lib / "loadable" / "intro.json").is_file() and not (lib / "presets").exists()
-    app = headless.make_app(lib, machine=tmp_path / "other")
-    assert app.lib.install.load("room", startup=False) == []
+    app = headless.make_app(lib, machine=tmp_path / "machine")
+    assert (app.lib.install.startup, app.lib.install.bank[0]) == ("Intro", "Intro")
     assert app.lib.path_of("loadable", "Intro", loose=True) is not None
 
 

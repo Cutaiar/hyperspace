@@ -112,7 +112,7 @@ Every piece of state that survives a patch change, on `main` at `4ae9b4e`:
 `<home>/machine.json`, a new owner `meta`:
 
 ```json
-{"schema": "hyperspace.machine/2",
+{"schema": "hyperspace.machine/1",
  "meta": {
    "values":    {"tempo.bpm": 124.0, "hands.smooth": 0.4, "band.kick.gain": 0.8},
    "groups":    {"scarlett-full-band": {"patch": "audio/scarlett-full-band",
@@ -135,6 +135,9 @@ Every piece of state that survives a patch change, on `main` at `4ae9b4e`:
   `plays`, `modules`; the analyzer, OSC, MIDI-out and bridge entries of
   `devices.json`; `bindings.json` (as `desk`); `players.json`. Each keeps its
   own keys; this plan moves them and does not redesign them.
+- **The schema stays `hyperspace.machine/1`:** a new namespace is keys an
+  older build's reader ignores and its writer keeps (it merges its own
+  namespace and leaves the rest), so no bump is needed.
 - **`groups`** remembers which meta members each spawned group landed, so
   the group can be deleted, updated or spawned again as one thing.
 - **Saving itself:** every change marks `meta` dirty; a worker writes it

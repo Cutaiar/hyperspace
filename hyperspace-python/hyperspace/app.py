@@ -2498,7 +2498,7 @@ def main(argv: list[str] | None = None) -> None:
     audio = AudioEngine()
     audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
     control = Control(audio)
-    # loadable patches, installs, the loadable patch bank (its install's): in the home, or in
+    # loadable patches and the patches: in the home, or in
     # the folder [library] path names — the machine files
     # (config, bindings, the machine store, logs) stay in the home either way
     # A config.toml that doesn't read says nothing of [library]: the library is where this
@@ -2712,7 +2712,7 @@ def main(argv: list[str] | None = None) -> None:
     # the playlist: ticked by the meta controller, said in its pane section
     meta.playing = panel.playing = playlist.Playing(meta, library, fade)
     playlist.register(deck.reg, meta.playing)
-    playlist.at_launch(meta.playing, library.install)     # `plays` in the install file
+    playlist.at_launch(meta.playing, library.install)     # `plays` in the meta controller
     # what ⌘Z goes by; read off the class each time, as a reloaded
     # `ui.py` re-classes the panel and a bound method would keep the old function
     undos.where(lambda: panel.in_meta_section())
@@ -3031,6 +3031,7 @@ def main(argv: list[str] | None = None) -> None:
         _install_quit_signals(quitting)
 
     _quiet(save_windows)      # where the windows are, for the next launch (placement.py)
+    _quiet(library.close_meta)    # the meta controller as it is now (metastore.py)
     # the watchdog first: teardown is no stall; the panel before imgui goes
     # (its GRAPH page's node editor context)
     if display_list is not None:

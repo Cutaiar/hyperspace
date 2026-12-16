@@ -4,7 +4,6 @@ listing."""
 
 from types import SimpleNamespace
 
-from conftest import opened_last
 from support.analyzer import engine
 
 from hyperspace import library
@@ -16,11 +15,9 @@ from hyperspace.routing import Bindings, Router
 from hyperspace.view import ViewState
 
 
-def make(home, show: str | None = None):
-    """A library over `home`, the registry attached and a loader: the home
-    opens `show` last when one is named, else whatever it marks."""
-    if show:
-        opened_last(home, show)
+def make(home):
+    """A library over `home`, the registry attached and a loader, on the meta
+    controller `home`'s store holds."""
     audio, lst = engine()
     chain = lst.chain
     control = Control(audio)

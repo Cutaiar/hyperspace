@@ -169,9 +169,7 @@ The verbs and their arguments (`VERBS`):
   named by no id; ``retake`` on the loadable patches, a new thumbnail of the
   client's deck's patch; ``launch_opens`` (``opens``) on the loadable
   patches, what a launch opens on this Mac: the files' own verbs, each a batch of its own and no
-  undo step. ``install_open`` (``name``), ``install_save`` (``name``) and
-  ``install_new`` on the id ``installs``: the install's, each its own step.
-  Library verbs, the ``panel`` role's alone (`library`).
+  undo step. Library verbs, the ``panel`` role's alone (`library`).
 - ``choose``, ``create`` and ``append`` (``name``), ``remove`` (``at``,
   ``name``), ``dwell`` (``at``, ``name``, ``value``) and ``play_at_launch``
   (``on``): the playlist's verbs on the id ``playlist``, each a batch of its
@@ -284,9 +282,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "save_new": ((), ("name", "folder")),
     "retake": ((), ()),
     "launch_opens": ((), ("opens",)),
-    "install_open": ((), ("name",)),
-    "install_save": ((), ("name",)),
-    "install_new": ((), ()),
     "arm": ((), ("want",)),
     "disarm": ((), ()),
     "unbind": ((), ("desk", "routes")),
@@ -409,11 +404,10 @@ GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture
                "switch_channels", *NODE_VERBS, *GROUP_VERBS)
 # a cable on GRAPH, named by its pins or its id (`cables`)
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
-# the files' own verbs, no undo step, and the install's (`library`)
+# the files' own verbs, no undo step (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new",
               "retake", "launch_opens")
-INSTALL_VERBS = ("install_open", "install_save", "install_new")
-LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
+LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
 TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "label_macro",
                "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
@@ -428,7 +422,7 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
                                      "move_patch": ("name", "folder"), "save_new": ("name",),
-                                     "install_open": ("name",), "launch_opens": ("opens",),
+                                     "launch_opens": ("opens",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),

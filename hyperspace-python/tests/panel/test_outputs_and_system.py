@@ -438,8 +438,8 @@ def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  
     for _ in range(2):                                        # a status as well
         clock[0] += ui.MESSAGE_S + 1
         assert panel._message() == ("", False)
-        proj.save("MINE")
-        assert panel._message() == ("install: saved MINE", False)
+        lib.say("saved MINE")
+        assert panel._message() == ("saved MINE", False)
     # a line assigned in the same words every frame is not said again, and clears on time
     clock[0] += ui.MESSAGE_S + 1
     frame(panel, SHAPE_BODY)

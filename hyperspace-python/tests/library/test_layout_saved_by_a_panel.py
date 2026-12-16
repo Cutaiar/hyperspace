@@ -43,16 +43,12 @@ def test_a_files_layout_round_trips_through_a_load_and_a_panels_save(rig):
     assert set(again) == set(doc)
 
 
-def test_a_shows_layout_is_written_from_the_saving_panel_and_dirties_it(rig):
-    show = rig.lib.install
-    show.layout.update({"device:pad": [10, 20]})
-    show.save("laid show")
-    assert not show.is_dirty()
+def test_the_meta_controllers_layout_is_kept_from_the_saving_panel(rig):
+    meta = rig.lib.install
+    meta.layout.update({"device:pad": [10, 20]})
+    assert meta.to_meta()["layout"] == {"device:pad": [10, 20]}
     mine = ui_client.Layout()
-    mine.put(layout_map(show), "device:pad", (30, 40))
+    mine.put(layout_map(meta), "device:pad", (30, 40))
     with saving(mine):
-        assert show.is_dirty()                       # what this panel would write differs
-        doc = json.loads(show.save("laid show").read_text())
-        assert not show.is_dirty()
-    assert doc["layout"] == {"device:pad": [30, 40]}
-    assert show.layout == {"device:pad": [10, 20]}   # the engine's map: as it was loaded
+        assert meta.to_meta()["layout"] == {"device:pad": [30, 40]}
+    assert meta.layout == {"device:pad": [10, 20]}   # the engine's map: as it was

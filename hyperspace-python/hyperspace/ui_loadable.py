@@ -39,17 +39,16 @@ bottom (``page``):
               the trash: an archive icon that opens its own popup —
               restore per file, "empty trash…" asked twice in place
 
-The install's line (`show_line`: what an install is, then its name ●,
-open ▾, save, as, new) is drawn by the SYSTEM section, since an install is
-the rig's and no patch's. The ROUTING page's head is the loadable patch
-strip's save / as over the same ``presets`` group (ui_routing.head).
+The ROUTING page's head is the loadable patch strip's save / as over the
+same ``presets`` group (ui_routing.head). The meta controller has no line
+here: it saves itself (`metastore`).
 
 Everything here reaches the library through the panel's client
-(`ui_client`): what a strip, a list, the trash and the show line show is
+(`ui_client`): what a strip, a list and the trash show is
 the engine's library reads (`library`, `listing`, `trash`, `lines`), and
 what they do is the library's verbs (`step`, `save`, `save_as`, `reset`,
 `new`, `load`, `rename_patch`, `trash`, `restore`, `empty_trash`,
-`save_new`, the install's). A verb lands in the next frame; once it has,
+`save_new`). A verb lands in the next frame; once it has,
 the listings it changed are read again, and what the library refuses as it
 lands shows on its lines.
 
@@ -66,27 +65,16 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_kit
-from .libraryspec import INSTALLS, LOADABLE, NO_PRESETS, PATCHES, LibraryError
+from .libraryspec import LOADABLE, NO_PRESETS, PATCHES, LibraryError
 from .surface import Command
 from .surface.refusal import FAILED
 
 LIST_POLL = 1.0      # seconds between re-listings of a group's loadable patches
 NAME_MAX = 14        # chars of a loadable patch name the strip shows before eliding
-PROJECT = "show"     # the listing / name-field key for the show line
-SHOW_W = 96          # the open ▾ menu
 # a module strip's list and the trash's view
 LIST_ROWS = 12       # rows of a module strip's list, and of the trash, before each scrolls
 EMPTY_S = 4.0        # how long "empty trash…" stays armed for its second click
 TRASH_KEY = "\0trash"     # the listings cache: the trash
-# what a show is, in one line under the show label and in its hover
-SHOW_LINE = "install: pads, meta controller"
-SHOW_TIP = ("An install is the room the patches play in: which patch each of the desk's "
-            "twenty-four pads loads, off air (set on the desk — hold a pad, or SAVE + a pad), the "
-            "meta controller (tempo, hands, the analyzer, the outputs) and the analyzer's scene. "
-            "A patch is the look, with the bus cables it cuts on graph; the install is everything "
-            "around it. Open another, save this one, or start a new one here.")
-
-
 def trash_tag(item: dict) -> str:
     """A trash row's dim first column: its group's word, as the trash read says it."""
     return item["tag"]
@@ -134,9 +122,9 @@ def _loaded(panel, *, dirty: bool = False, fresh: bool = False) -> dict | None:
 
 
 def _listing(panel, key: str) -> list[str] | None:
-    """`key`'s patches by name, or the installs for `PROJECT` (`PanelClient.listing`)."""
+    """`key`'s patches by name (`PanelClient.listing`)."""
     client = ui_client.of(panel)
-    return client.listing(INSTALLS if key == PROJECT else key) if client is not None else None
+    return client.listing(key) if client is not None else None
 
 
 def _send(panel, cmd: Command, label: str, keys: tuple[str, ...] = (), heard=None) -> bool:
@@ -161,7 +149,7 @@ def _send(panel, cmd: Command, label: str, keys: tuple[str, ...] = (), heard=Non
 
 
 def names(panel, key: str) -> list[str]:
-    """A group's patches by name (or the installs, for `PROJECT`), as the
+    """A group's patches by name, as the
     client reads them (`PanelClient.listing`), refreshed on the poll
     cadence. A listing refused keeps the last one."""
     st = _state(panel)
@@ -802,7 +790,7 @@ def _save_as(panel, group: str, name: str) -> None:
 
 def _rename(panel, old: str, new: str, group: str = LOADABLE) -> None:
     _send(panel, Command("rename_patch", group, {"name": old, "to": new}),
-          f"rename {old} to {new}", (group, PROJECT))
+          f"rename {old} to {new}", (group,))
 
 
 def list_row_h() -> float:
@@ -1064,7 +1052,7 @@ def _trash_popup(panel, bin_: list) -> None:
                            "file: a name that is taken gets the next free one")
             if hit:
                 _send(panel, Command("restore", item["path"]), f"restore {item['name']}",
-                      (item["group"], PROJECT, LOADABLE))
+                      (item["group"], LOADABLE))
         imgui.end_child()
         rect("rows")
     imgui.separator()
@@ -1157,88 +1145,6 @@ def groups_chip(panel) -> None:
             _list_row(panel, PATCHES, name, None, drawn, rect)
     imgui.end_child()
     imgui.end_popup()
-
-
-# ---- the show: one line ----
-
-def show_line(panel, lines: dict) -> None:
-    """What a show is, in one line (SHOW_LINE, SHOW_TIP on hover); then
-    its name ● · open ▾ · save · as · new, the install as the library's
-    `lines` read says it. It is the SYSTEM section's (`Panel._page_system`);
-    its right edge is kept in `_state`'s ``show_right``. The pads are the desk's to set; the startup
-    loadable patch stays whatever the file says."""
-    proj = lines["install"]
-    imgui.push_id("show")
-    # the line's right edge: a chip that would pass it starts a new row
-    # (GRAPH's side pane; every page has the room for one row)
-    right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
-    _state(panel)["show_right"] = right
-    ui._micro(ui.fit_micro(SHOW_LINE, right - imgui.get_cursor_screen_pos().x))
-    _rect(panel, "show.line")
-    if imgui.is_item_hovered():
-        ui.tooltip(SHOW_TIP)
-    if _name_field(panel, PROJECT, lambda n: _project_save_as(panel, n)):
-        imgui.pop_id()
-        return
-    ui._readout(proj["name"])
-    _rect(panel, "show.name")
-    if imgui.is_item_hovered():
-        ui.tooltip(proj["path"] if proj["path"] else
-                   "not saved yet — save writes it into the library")
-    if proj["dirty"]:
-        imgui.same_line(0, 4)
-        imgui.text_colored(ui.RED, "●")
-        _rect(panel, "show.dot")
-        if imgui.is_item_hovered():
-            ui.tooltip("the install differs from its file: the meta controller (tempo, hands, "
-                       "the analyzer, output) or its pads")
-    _beside(right, SHOW_W)
-    imgui.set_next_item_width(SHOW_W)
-    if imgui.begin_combo("##shows", "open"):
-        listing = names(panel, PROJECT)
-        if not listing:
-            imgui.text_disabled("no saved installs")
-        for name in listing:
-            picked, _ = imgui.selectable(name, name == proj["stem"])
-            if picked:
-                _send(panel, Command("install_open", INSTALLS, {"name": name}),
-                      f"open install {name}", (LOADABLE,))
-        imgui.end_combo()
-    _rect(panel, "show.menu")
-    if imgui.is_item_hovered():
-        ui.tooltip("Open another install from the library")
-    _beside(right, ui.chip_w("save"))
-    if ui.chip("save"):
-        _send(panel, Command("install_save", INSTALLS), "save the install", (PROJECT,))
-    _rect(panel, "show.save")
-    if imgui.is_item_hovered():
-        ui.tooltip("Save the install — the meta controller (tempo, hands, the analyzer, output) "
-                   "and its pads")
-    _beside(right, ui.chip_w("as"))
-    if ui.chip("as"):
-        _begin_naming(panel, PROJECT, proj["name"])
-    _rect(panel, "show.save_as")
-    if imgui.is_item_hovered():
-        ui.tooltip("Save the install under another name")
-    _beside(right, ui.chip_w("new"))
-    if ui.chip("new"):
-        _send(panel, Command("install_new", INSTALLS), "new install", (LOADABLE,))
-    _rect(panel, "show.new")
-    if imgui.is_item_hovered():
-        ui.tooltip("A new install: fresh state, every pad empty")
-    imgui.pop_id()
-
-
-def _beside(right: float, w: float) -> None:
-    """The next item, `w` wide, on the line of the one before when it ends
-    by `right`; else (a narrow pane) on a row of its own."""
-    if imgui.get_item_rect_max().x + imgui.get_style().item_spacing.x + w <= right:
-        imgui.same_line()
-
-
-def _project_save_as(panel, name: str) -> None:
-    _send(panel, Command("install_save", INSTALLS, {"name": name}), f"save the install as {name}",
-          (PROJECT,))
 
 
 # ---- the library's lines ----

@@ -434,7 +434,7 @@ PLAY_TIP = ("Play the playlist: each look loads off air, then the crossfader run
 
 def at_launch(playing: Playing, install) -> bool:
     """A cart starts by itself after launch: the one key in the
-    install file names the list (`Install.plays`). A list that is gone or empty says so and
+    meta controller names the list (`Install.plays`). A list that is gone or empty says so and
     nothing plays. True when it started."""
     name = getattr(install, "plays", None)
     if not name or not playing.select(name):

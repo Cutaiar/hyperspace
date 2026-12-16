@@ -3,8 +3,6 @@ keys the canvas owns."""
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from imgui_bundle import imgui
 from support.graph_edit import panel_edit
@@ -15,8 +13,8 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import graphmodel, graphview, ui_graph, ui_graph_layout, undo
-from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks, layout_map
+from hyperspace import graphmodel, graphview, metastore, ui_graph, ui_graph_layout, undo
+from hyperspace.library import LOADABLE, Marks, layout_map
 from hyperspace.routing import Binding
 
 from ._3 import list_analyzer, segment_page
@@ -100,7 +98,7 @@ def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
     assert pr.name == "show-plain" and pr.layout == {} and not pr.is_dirty()
 
 
-def test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was(shell_rig):  # noqa: F811
+def test_a_meta_nodes_position_kept_by_the_meta_controller_lands_where_it_was(shell_rig):  # noqa: F811
     rig = shell_rig
     dev = list_analyzer(rig.panel)                    # an analyzer: a device of the environment
     view = graphview.build(rig.router.table, rig.reg, rig.router, rig.panel.devices, None, None)
@@ -109,20 +107,18 @@ def test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was(shell_rig):  #
     pre, show = graphview.split(view, {node.id: (123, 456)})
     assert pre == {} and show == {node.id: [123, 456]}
 
-    project = rig.lib.install
-    project.layout.update(show)
-    path = project.save("words position")
-    doc = json.loads(path.read_text())
-    assert doc["layout"][node.id] == [123, 456]
+    meta = rig.lib.install
+    meta.layout.update(show)
+    stored = meta.to_meta()
+    assert stored["layout"][node.id] == [123, 456]
+    rig.lib.close_meta()
 
-    project.layout.clear()
-    project.load("words position")
-    assert project.layout[node.id] == [123, 456]
-
-    # no key changed: the show's own keys as they were, and the section's word in none
-    assert doc["schema"] == INSTALL_SCHEMA and "tuning" in doc and "layout" in doc
-    assert not {graphview.META_SECTION, graphview.PATCH_SECTION} & set(doc)
-    assert graphview.META_SECTION not in set(doc["layout"])
+    meta.layout.clear()
+    meta._take_meta(metastore.read(rig.lib.machine))
+    assert meta.layout[node.id] == [123, 456]
+    # the section's word is in no key
+    assert not {graphview.META_SECTION, graphview.PATCH_SECTION} & set(stored)
+    assert graphview.META_SECTION not in set(stored["layout"])
 
 
 def test_saved_positions_are_read_in_the_scale_they_were_written_in():

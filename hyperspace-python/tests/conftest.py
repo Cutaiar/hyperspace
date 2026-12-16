@@ -364,17 +364,6 @@ def leave_no_undo() -> None:
     undo._loading = None
 
 
-def opened_last(home, show: str):
-    """A home whose last opened show is `show` (library.LAST_INSTALL)."""
-    from pathlib import Path
-
-    from hyperspace import machinestore
-
-    home = Path(home)
-    machinestore.write(home, machinestore.LIBRARY, {"last_install": show})
-    return home
-
-
 # ------------------------------------------------ a home like the owner's
 
 # in NIGHT TWO: a pad of clip row 4 the owner re-aimed, as its desk row,

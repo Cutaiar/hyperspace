@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### meta-controller-named-install
+
+- **Where:** `hyperspace/library.py:Install`, `DeckInstall`, `hot_slots.DeckInstallSlots`, `Library.install` and every `lib.install` / `INSTALL_SCHEMA` reader in the app and the tests
+- **What it does now:** the meta controller has no install file and saves itself (`metastore`), but the class that holds it in the library is still `Install`, reached as `lib.install`, and it keeps the install's in-memory fields a launch never sets now (`name`, `note`, `path`, `stem`, `ident`, the mark's head), so an undo mark keeps its shape. The install file's constants (`INSTALL_SCHEMA`, `INSTALLS`, `install_refusal`, `install_stem`, `installs`) stay in `library.py` for `tools/migration`.
+- **The proper fix:** rename `Install` to the meta controller's word (`Meta`, `lib.meta`) across the app, the tests and `hotreload`'s targets, drop the fields no launch sets and the mark's head that carries them, and move the install file's constants into `tools/migration/shows.py`.
+- **Cost while it stays:** a reader meets "install" in code that holds no install; the dead fields cost a few bytes in every undo mark.
+
 ### system-status-lines-unread
 
 - **Where:** `hyperspace/surface/status.py:read` (``gpu``, ``devices``, ``wanted``, ``publish``)

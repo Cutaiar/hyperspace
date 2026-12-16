@@ -11,7 +11,7 @@ import pytest
 import readme_copy
 
 from hyperspace import config, displays, headless, library, machinestore, sharedfile
-from hyperspace.library import LAST_INSTALL, LOADABLE, RECENT, LibraryError
+from hyperspace.library import LOADABLE, RECENT, LibraryError
 
 from ._2 import files, make_shared
 
@@ -99,7 +99,7 @@ def test_a_write_is_atomic_and_a_failed_write_leaves_the_old_file_and_no_temp(
 
 
 def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_path):
-    """A save lands in the library, and only this Mac's store, holding the install opened last and the recent patches, in the machine home; with the
+    """A save lands in the library, and only this Mac's store, holding the recent patches and the meta controller, in the machine home; with the
     folder gone, a relaunch warns, refuses saves and the bank's slot save says so, and
     nothing is created."""
     a, lib_root = tmp_path / "A", tmp_path / "L"
@@ -110,10 +110,14 @@ def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_p
     assert rig.lib.home == lib_root and rig.lib.machine == a and rig.lib.missing is None
     path = rig.loaded_patch.save_as("HI FREK")
     assert path == lib_root / LOADABLE / "hi-frek.json" and path.is_file()
-    rig.lib.install.save("mine")
-    assert (lib_root / "installs" / "mine.json").is_file()
+    rig.lib.install.put_slot(0, "HI FREK")
+    rig.lib.close_meta()
+    assert not (lib_root / "installs").exists()
     assert sorted(set(files(a)) - set(before)) == [machinestore.FILE]
-    assert machinestore.read(a, machinestore.LIBRARY) == {LAST_INSTALL: "mine", RECENT: ["HI FREK"]}
+    assert machinestore.read(a, machinestore.LIBRARY) == {RECENT: ["HI FREK"]}
+    assert machinestore.read(a, machinestore.META)["bank"][0] == "HI FREK"
+    # (the rig's desk params come after attach: their values would be news at the relaunch)
+    machinestore.write(a, machinestore.META, {"values": {}})
     assert not (lib_root / machinestore.FILE).exists()
 
     # the folder goes away (a cloud drive unmounted): relaunch
@@ -124,9 +128,9 @@ def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_p
         rig = make_shared(lib_root, machine=a)
         assert rig.lib.missing == lib_root
         assert "shared library not found at" in rig.lib.warning
-        # an unsaved show stands in: nothing read, nothing to list
-        assert rig.lib.install.name == "untitled" and rig.lib.install.path is None
-        assert rig.lib.list(LOADABLE) == [] and rig.lib.install.list() == []
+        # the meta controller is this Mac's: its bank is as it was, and nothing lists
+        assert rig.lib.install.bank[0] == "HI FREK"
+        assert rig.lib.list(LOADABLE) == []
         with pytest.raises(LibraryError, match="not saved; fix \\[library\\] path"):
             rig.loaded_patch.save_as("HI FREK 2")
         assert not lib_root.exists()
@@ -147,8 +151,6 @@ def test_no_library_path_is_no_library_and_every_save_says_how_to_set_it(tmp_pat
     assert rig.lib.list(LOADABLE) == []
     with pytest.raises(LibraryError, match="no library set — not saved"):
         rig.loaded_patch.save_as("HI FREK")
-    with pytest.raises(LibraryError, match="no library set"):
-        rig.lib.install.save("mine")
     assert sorted(p.name for p in home.iterdir() if p.is_dir()) == []
     assert not (home / library.NO_LIBRARY).exists()
 

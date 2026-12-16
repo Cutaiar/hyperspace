@@ -94,7 +94,7 @@ def check(surface: Any, cmd: Any) -> Landing | Refusal:
             return Refusal(BAD_VALUE, f"play_at_launch takes on as true or false, not {on!r}")
         install = getattr(p.lib, "install", None)
         if install is None:
-            return Refusal(REFUSED, "the library has no install to start a list at launch")
+            return Refusal(REFUSED, "the library has no meta controller to start a list at launch")
         if on and not p.key:
             return Refusal(NOTHING, "no list is open to start at launch: choose one first")
         key = p.key if on else None
