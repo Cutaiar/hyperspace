@@ -615,12 +615,14 @@ def card_h(w: float) -> float:
     return CARD_HEAD + (w - 2 * CARD_PAD) * 9 / 16 + CARD_PAD
 
 
-def _card(panel, name: str, w: float, wants: list[str], selected: bool) -> bool:
-    """One patch as a start screen's card (the module docstring), its id
-    ``##start.<name>``; a dark box where its picture is not made, its name
-    then asked for; ringed while it is the keys' `selected` one. True when
-    clicked."""
-    hit = imgui.invisible_button(f"##start.{name}", imgui.ImVec2(w, card_h(w)))
+def _card(panel, name: str, w: float, wants: list[str], selected: bool,
+          key: str = "start", tip: str = START_TIP) -> bool:
+    """One patch as a card (the module docstring), its id ``##<key>.<name>``
+    — the start screen's, and the command palette's recent patches
+    (`ui_command`, ``command.card``); a dark box where its picture is not
+    made, its name then asked for; ringed while it is the keys' `selected`
+    one; `tip` under its name in its hover. True when clicked."""
+    hit = imgui.invisible_button(f"##{key}.{name}", imgui.ImVec2(w, card_h(w)))
     a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     dl = imgui.get_window_draw_list()
     hovered = imgui.is_item_hovered()
@@ -651,7 +653,7 @@ def _card(panel, name: str, w: float, wants: list[str], selected: bool) -> bool:
         ui_media._image_cover(dl, tex, p0, p1, ui.ROUND, alpha)
     if hovered:
         imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
-        ui.tooltip(f"{name}\n{START_TIP}")
+        ui.tooltip(f"{name}\n{tip}")
     return hit
 
 
