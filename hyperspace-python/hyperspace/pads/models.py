@@ -131,12 +131,19 @@ _JOYCON_R_LAYOUT = (*_JOYCON_ROWS, ("MENU", "totem.reset", "fire", 1.0),
                     ("RB", "deck.chase", "momentary", 1.0))
 # Create, held, starts the recording on every Sony pad (a brush does
 # nothing) and, while it records, a press stops it, so Create is not the
-# base chase there. Hold-to-save is the
-# Edge's alone; its two back buttons and its two Fn buttons each hold the
-# base chase, as BACK does on a pad with no layout: a tap keeps what the pad
-# is pushing, a hold goes on keeping it
+# base chase there. Hold-to-save is the Edge's alone, and so is the patch
+# list on its D-pad, for that same reason and only on this pad: ← / → walk
+# the list from the patch on air onto the deck off air and fade the room into
+# it (`preset.fade.*`), the one row that moves the room from a controller.
+# ↑ / ↓ stay the brightness the table gives every pad. Named `hat.W` /
+# `hat.E`: a layout row on a D-pad direction (`routing._layout_source`). Its
+# two back buttons and its two Fn buttons each hold the base chase, as BACK
+# does on a pad with no layout: a tap keeps what the pad is pushing, a hold
+# goes on keeping it
 _SONY_LAYOUT = (("VIEW", "record.on", "hold", 1.0),)
 _EDGE_LAYOUT = (*_SONY_LAYOUT, ("MENU", "preset.save_new", "hold", 1.0),
+                ("hat.W", "preset.fade.prev", "fire", 1.0),
+                ("hat.E", "preset.fade.next", "fire", 1.0),
                 *((c, "deck.chase", "momentary", 1.0) for c in ("LP", "RP", "LFN", "RFN")))
 _JOYCON_L_GLYPHS = {
     "S": "↓", "E": "→", "W": "←", "N": "↑", "LB": "L", "LT": "ZL", "LP": "SL", "RP": "SR",

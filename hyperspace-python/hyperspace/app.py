@@ -2712,6 +2712,7 @@ def main(argv: list[str] | None = None) -> None:
     meta.device_undo.control = control        # …which puts back the band patch it was on
     fade = Fade(deck, deck2, mix, ctx, dream=dream_io, pointer=meta.on_air_pointer)
     media.seat(meta)
+    meta.fade = fade                   # whose warm draw a load's own fade waits for
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
     # the patches' thumbnails: a save's picture of its deck, to the file beside the patch
     patch_thumbs = PatchThumbs(library, lambda: meta.decks, Snapshot(ctx))

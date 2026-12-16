@@ -24,11 +24,13 @@ from hyperspace.routing import (
 
 PER_DECK = ["preset.next", "preset.select", "preset.save.0", "preset.save.7", "preset.save_new",
             "preset.home", "preset.load.0", "preset.prev", "preset.list.next",
-            "preset.list.prev", "deck.chase", "totem.on", "totem.reset", "poi.on",
+            "preset.list.prev", "preset.fade.next", "preset.fade.prev",
+            "deck.chase", "totem.on", "totem.reset", "poi.on",
             "poi.length", "poi.reset"]
 SHARED = ["band.analyzer.gain", "edit.undo", "edit.redo", "app.restart", "seq.page", "seq.select"]
 LIBRARY_VERBS = ["preset.select", "preset.next", "preset.prev", "preset.home", "preset.load.0",
-                 "preset.list.next", "preset.list.prev"]
+                 "preset.list.next", "preset.list.prev",
+                 "preset.fade.next", "preset.fade.prev"]
 SAVE_VERBS = ["preset.save.0", "preset.save.7", "preset.save_new"]
 SHIFT_UP = "global"
 
