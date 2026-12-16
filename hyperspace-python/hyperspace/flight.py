@@ -157,7 +157,8 @@ def _smooth(t: float) -> float:
 @dataclass
 class Controls:
     """What the pilot asks for this frame. Rates −1…1 (the stick), throttle
-    and brake 0…1, and the two assists."""
+    and brake 0…1, and the two assists. A value that is no finite number
+    reads as its rest (`Flight.step`)."""
 
     roll: float = 0.0
     pitch: float = 0.0
@@ -245,7 +246,7 @@ class Flight:
         p = sphere.to_unit(position)
         r = float(np.linalg.norm(p))
         keep = 0.96 * env.soft_start
-        if r > keep or r < 1e-6:
+        if r > 1.0 or r < 1e-6:
             d = p / r if r > 1e-6 else np.array([0.0, 0.0, 1.0])
             p = d * keep
             q = look_at(p, np.zeros(3))
@@ -263,6 +264,7 @@ class Flight:
         if not (dt > 0.0) or not math.isfinite(dt):
             return
         dt = min(dt, 0.1)                       # a stall of the frame loop is not a leap
+        c = _steady(c)
         nose, up, right = self.axes()
         r = self.distance()
         depth = _smooth((r - env.soft_start) / max(env.band(), 1e-9))
@@ -333,3 +335,16 @@ class Flight:
 
 def _clip1(v: float) -> float:
     return min(max(float(v), -1.0), 1.0)
+
+
+def _steady(c: Controls) -> Controls:
+    """`c` with each control that is no finite number read at its rest: a
+    centred stick, the lever at half, no brake."""
+    def ok(v, rest: float) -> float:
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            return rest
+        return v if math.isfinite(v) else rest
+    return Controls(ok(c.roll, 0.0), ok(c.pitch, 0.0), ok(c.yaw, 0.0), ok(c.throttle, 0.5),
+                    ok(c.brake, 0.0), bool(c.level), bool(c.recall))
