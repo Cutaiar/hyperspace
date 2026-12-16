@@ -220,11 +220,10 @@ puts it in a side column by itself, no chip). **The side column is resizable**: 
 leaves `CANVAS_MIN` of canvas (`side_width`), and the width is this Mac's,
 kept in the panel's settings (`ui_pane.read_doc`: `read_side` / `write_side`, written when
 the drag lets go), so it holds across loadable patches, shows and relaunches.
-**The pane shuts**: the button in its top right corner (`_side_toggle`) and
-] (`ui_nav`'s ``ui.side``, `Panel.side_open`) shut it and open it. Shut,
-the canvas has the whole page and the button alone is drawn, in the same
-place (`shut_rect`); no body draws, and a view shown meanwhile is the one
-up when it opens. Open or shut is this Mac's too (`read_open` /
+**The pane shuts**: the button at the right end of the page's top bar
+(`_top_bar`) and ] (`ui_nav`'s ``ui.side``, `Panel.side_open`) shut it and
+open it. Shut, the canvas has the page to its edge; no body draws, and a
+view shown meanwhile is the one up when it opens. Open or shut is this Mac's too (`read_open` /
 `write_open`, ``graph.side_open``), written when it changes.
 
 **The editor context** is the widget's own C++ object: made on the first
@@ -358,8 +357,7 @@ FIT_TOGETHER = 3         # frames apart a load's new name and new graph may land
 FIT_A, FIT_B = "n:@fit.a", "n:@fit.b"   # the fit's two invisible corners (`_fit_when_asked`)
 CANVAS_MIN = 240.0       # …and the canvas it must leave beside it
 GRIP_W = 8.0             # the drag grip on the column's left edge
-TOGGLE = 24.0            # px: the pane's shut / open button, a square in its top right corner
-TOGGLE_GAP = 4.0         # …and the room between it and the pane's title
+TOGGLE = 24.0            # px: the rail's and the pane's shut / open buttons on the top bar, squares
 TOGGLE_ID = "graph.side.toggle"
 TOGGLE_ICON = "panel_right"         # Lucide's (hyperspace/dkit/icons.py)
 TOGGLE_TIP = ("Shut the side pane: the canvas has the whole page (])",
@@ -373,8 +371,8 @@ NO_PATCH = "no patch loaded"
 RAIL_PAD = 8.0           # px between the rail's edge and its cards
 RAIL_ID = "graph.rail.toggle"       # the rail's shut / open button
 RAIL_ICON = "panel_left"            # Lucide's (hyperspace/dkit/icons.py)
-RAIL_TITLE = "controls"
-RAIL_TITLE_SIZE = 16.0   # px: the title's face, the side pane's (`ui_switcher.HEAD_SIZE`)
+TOP_H = 36.0             # the page's top bar (`_top_bar`): the two toggles and the patch's name
+TOP_NAME_SIZE = 14.0     # px: the name's face on it
 RAIL_TIP = ("Shut the controls: each card is a bar that opens it ([)",
             "Open the controls: every card whole ([)")
 BAR_W = 28.0             # a card drawn as a bar (`_bar`), where there is no room for it whole
@@ -1119,6 +1117,7 @@ def page(panel, dt: float) -> None:
         if st.get("side_read") and now != kept and (now or kept is not None):
             write_open(st["machine"], now, key)   # shut or opened since: this Mac's, as the width is
             st[f"{key}_kept"] = now
+    _top_bar(panel, wide, up, rail_up)
     cards = head_cards(panel, st, view, True, page_size.x)
     if wide:
         # down the rail, what is played by hand first: the meta controller's cards
@@ -1155,8 +1154,8 @@ def page(panel, dt: float) -> None:
                             else ("below", size[1]))
         # sliding in from the page's edge, on whole pixels
         pos = (pos[0] + float(round((1.0 - side_t) * size[0])), pos[1])
-    else:                                       # shut: its button alone, and all the canvas
-        pos, size = shut_rect((origin.x, origin.y), avail.x)
+    else:                                       # shut: all the canvas, and a px of pane for the flow
+        pos, size = (origin.x + avail.x - 1.0, origin.y), (1.0, 1.0)
         st["pane_takes"] = ("beside", 0.0)
     rail = ((origin.x, origin.y), (rail_w, avail.y)) if wide else None
     # what shows of the canvas between them, left edge and right, screen x
@@ -1168,7 +1167,7 @@ def page(panel, dt: float) -> None:
     # its canvas): noted here, before it draws, so `_menus` opens no graph
     # menu there and the control's own Learn menu opens
     mouse = imgui.get_mouse_pos()
-    st["details_rect"] = (pos, size)          # (shut, the button's: a click on it is no canvas click)
+    st["details_rect"] = (pos, size)
     st["over_details"] = (not show_x0 <= mouse.x < show_x1) or (
         pos[0] <= mouse.x < pos[0] + size[0] and pos[1] <= mouse.y < pos[1] + size[1])
     canvas = imgui.ImVec2(max(avail.x, 80.0), max(avail.y, 80.0))
@@ -1209,7 +1208,7 @@ def page(panel, dt: float) -> None:
                  style.child_rounding, bottom=wide)
     if rail is not None:
         with _dimmed(panel):
-            _rail(panel, st, cards, *rail, rail_t > 0.0, rail_open_w - 2 * RAIL_PAD)
+            _rail(panel, st, cards, *rail, rail_up, rail_open_w - 2 * RAIL_PAD)
     # the pane: its bottom is the canvas's, so the page ends where it did.
     # Beside the canvas it has four round corners, as its button has while
     # it is shut; under the canvas (a narrow page) it is a square band
@@ -1219,9 +1218,10 @@ def page(panel, dt: float) -> None:
         r, corners = 0.0, imgui.ImDrawFlags_.round_corners_none
     else:
         r, corners = style.child_rounding, imgui.ImDrawFlags_.round_corners_all
-    page_list.add_rect_filled(a, b, imgui.get_color_u32(imgui.Col_.window_bg), r, corners)
-    page_list.add_rect(a, b, imgui.get_color_u32(imgui.Col_.border), r,
-                       style.child_border_size, corners)
+    if drawn:
+        page_list.add_rect_filled(a, b, imgui.get_color_u32(imgui.Col_.window_bg), r, corners)
+        page_list.add_rect(a, b, imgui.get_color_u32(imgui.Col_.border), r,
+                           style.child_border_size, corners)
     imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
     opened = imgui.begin_child("##graph.side", imgui.ImVec2(*size), imgui.ChildFlags_.borders,
@@ -1230,7 +1230,6 @@ def page(panel, dt: float) -> None:
     omit = (i0, page_list.idx_buffer.size())
     st["pane_window"] = imgui.internal.get_current_window().name   # (the tests find it by it)
     if opened and drawn:
-        _side_toggle(panel, True)
         if wide:                        # the grip on the column's left edge, then the details
             _grip(st, pos, size, avail.x, side)
             imgui.indent(GRIP_W)
@@ -1238,9 +1237,7 @@ def page(panel, dt: float) -> None:
         home = home_page(sel[1]) if sel is not None and sel[0] == "node" else None
         ui_pane.draw(panel, st, dt,
                      (lambda: _side(panel, st, view, sel)) if sel else None,
-                     sel_words(sel), home[0] if home else None, TOGGLE + TOGGLE_GAP)
-    elif opened:
-        _side_toggle(panel, False)
+                     sel_words(sel), home[0] if home else None, 0.0)
     if not (opened and drawn):
         ui_pane.undrawn(st)
     imgui.end_child()
@@ -1429,43 +1426,6 @@ def details_rect(origin: tuple[float, float], avail: tuple[float, float],
     if wide:
         return (x + w - side_w, y), (side_w, h)
     return (x, y + h - band_h), (w, band_h)
-
-
-def shut_rect(origin: tuple[float, float], avail_w: float,
-              ) -> tuple[tuple[float, float], tuple[float, float]]:
-    """Where the shut pane's button is laid over the canvas (screen
-    position, size): `TOGGLE` and the window's padding round it, in the
-    canvas's top right corner — where the open column's own button is, so
-    it stays under the pointer through a click."""
-    pad = imgui.get_style().window_padding
-    w, h = TOGGLE + 2 * pad.x, TOGGLE + 2 * pad.y
-    return (origin[0] + avail_w - w, origin[1]), (w, h)
-
-
-def _side_toggle(panel, up: bool) -> None:
-    """The pane's shut / open button, first in the pane's child: a square
-    in its content's top right corner, the cursor left where it was (the
-    title is drawn `TOGGLE` + `TOGGLE_GAP` short of the edge, `ui_pane.draw`).
-    A click flips ``ui.side``, as its key does. Lucide's panel icon on the
-    kit; an arrow off it."""
-    at = imgui.get_cursor_screen_pos()
-    x = at.x + imgui.get_content_region_avail().x - TOGGLE
-    if ui_kit.ready():
-        k = ui_kit.begin(panel)
-        with ui_kit.mod("uictx").chrome(k):
-            got = ui_kit.mod("interact").icon_button(k, TOGGLE_ID, x, at.y, TOGGLE, TOGGLE_ICON)
-        hit, over = got.clicked, got.hovered
-    else:
-        imgui.set_cursor_screen_pos(imgui.ImVec2(x, at.y))
-        hit = imgui.arrow_button(f"##{TOGGLE_ID}", imgui.Dir.right if up else imgui.Dir.left)
-        over = imgui.is_item_hovered()
-    if over:
-        ui.tooltip(TOGGLE_TIP[0 if up else 1])
-    if hit:
-        ui_nav.put(panel, "ui.side", not up)
-    imgui.set_cursor_screen_pos(at)
-    if not up:                  # nothing follows it: the flow is told its size
-        imgui.internal.item_size(imgui.ImVec2(TOGGLE, TOGGLE))
 
 
 def side_width(wanted: float, avail_w: float) -> float:
@@ -2075,13 +2035,14 @@ def rail_width(cards: list[Card], up: bool) -> float:
 def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
           size: tuple[float, float], up: bool, open_w: float) -> None:
     """The rail: the page's left column, its whole height, the cards
-    (`head_cards`) stacked down it under its title and its shut / open
-    button (`ui.rail`, `_rail_toggle`). Open, each card is whole and as wide
+    (`head_cards`) stacked down it (`ui.rail` shuts and opens it: the top
+    bar's button, `_top_bar`). Open, each card is whole and as wide
     as the widest; the cards a page that short has no room for are bars
     lying across the rail (`head_bars`, by height). Shut, the rail is a
     bar wide and every card is a bar. A bar opens its card at the rail's
-    right. While it slides between the two it is laid out open, `open_w`
-    inside its padding, and `size` clips it. `st["head_bars"]` is the keys
+    right. It is laid out as it is going to be from the moment it is asked:
+    sliding shut it is already its bars, at its left edge, and sliding open
+    its cards, `open_w` inside its padding, which `size` clips. `st["head_bars"]` is the keys
     drawn as bars."""
     style = imgui.get_style()
     a, b = imgui.ImVec2(*pos), imgui.ImVec2(pos[0] + size[0], pos[1] + size[1])
@@ -2090,7 +2051,6 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     dl.add_rect(a, b, imgui.get_color_u32(imgui.Col_.border), style.child_rounding,
                 style.child_border_size)
     imgui.set_cursor_screen_pos(a)
-    pad = (style.window_padding.x, style.window_padding.y)     # the side pane's, for the head
     imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(RAIL_PAD, RAIL_PAD))
     imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
@@ -2098,7 +2058,6 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     if imgui.begin_child("##graph.rail", imgui.ImVec2(*size), imgui.ChildFlags_.borders, flags):
         imgui.pop_style_color()
         inner = open_w if up else size[0] - 2 * RAIL_PAD
-        _rail_toggle(panel, up, inner, pad)
         room = imgui.get_content_region_avail().y
         if up:
             bars = head_bars(room, [(c.key, card_h()) for c in cards])
@@ -2124,40 +2083,68 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     imgui.pop_style_var()
 
 
-def _rail_toggle(panel, up: bool, width: float, pad: tuple[float, float]) -> None:
-    """The rail's first row: its title, while it is open, and its shut /
-    open button at the row's right end (the whole row, shut). A click flips
-    ``ui.rail``, as its key does. Lucide's panel icon on the kit; an arrow
-    off it."""
+def _top_bar(panel, wide: bool, up: bool, rail_up: bool) -> None:
+    """The page's top bar, `TOP_H` tall and the page's whole width: the
+    rail's shut / open button at its left (a wide page: a narrow one has no
+    rail), the loaded patch's name beside it — red with its dot while the
+    deck has moved off it — and the side pane's button at its right, the
+    two the same but for the side their icon marks. A click flips
+    ``ui.rail`` / ``ui.side``, as their keys do. Lucide's panel icons on the
+    kit; arrows off it. The cursor is left under the bar."""
     at = imgui.get_cursor_screen_pos()
-    # open, the row is inset as the side pane's head is: `pad`, its
-    # window's padding, from the surface's top and sides, its title in the
-    # same face
-    dx, dy = (pad[0] - RAIL_PAD, pad[1] - RAIL_PAD) if up else (0.0, 0.0)
-    at = imgui.ImVec2(at.x, at.y + dy)
-    x = at.x + width - dx - TOGGLE if up else at.x + (width - TOGGLE) / 2
+    width = imgui.get_content_region_avail().x
+    pad = imgui.get_style().window_padding.x
+    y = at.y + (TOP_H - TOGGLE) / 2
     kit = ui_kit.ready()
-    if up and not kit:
-        imgui.set_cursor_screen_pos(imgui.ImVec2(at.x + dx, at.y + (TOGGLE - ui.FONT_MICRO) / 2))
-        ui._micro(RAIL_TITLE)
-    if kit:
-        k = ui_kit.begin(panel)
-        with ui_kit.mod("uictx").chrome(k):
-            if up:
-                ui_kit.mod("draw").label(
-                    k.dl, at.x + dx, at.y, RAIL_TITLE, k.faces, "semibold", RAIL_TITLE_SIZE,
-                    k.col("foreground"), baseline_box=TOGGLE, max_w=width - 2 * dx - TOGGLE)
-            got = ui_kit.mod("interact").icon_button(k, RAIL_ID, x, at.y, TOGGLE, RAIL_ICON)
-        hit, over = got.clicked, got.hovered
-    else:
-        imgui.set_cursor_screen_pos(imgui.ImVec2(x, at.y))
-        hit = imgui.arrow_button(f"##{RAIL_ID}", imgui.Dir.left if up else imgui.Dir.right)
-        over = imgui.is_item_hovered()
-    if over:
-        ui.tooltip(RAIL_TIP[0 if up else 1])
-    if hit:
-        ui_nav.put(panel, "ui.rail", not up)
-    imgui.set_cursor_screen_pos(imgui.ImVec2(at.x, at.y + TOGGLE + RAIL_PAD))
+    k = ui_kit.begin(panel) if kit else None
+
+    def toggle(cid: str, x: float, icon: str, on: bool, tips, target: str, way) -> None:
+        if kit:
+            with ui_kit.mod("uictx").chrome(k):
+                got = ui_kit.mod("interact").icon_button(k, cid, x, y, TOGGLE, icon)
+            hit, over = got.clicked, got.hovered
+        else:
+            imgui.set_cursor_screen_pos(imgui.ImVec2(x, y))
+            hit = imgui.arrow_button(f"##{cid}", way[0 if on else 1])
+            over = imgui.is_item_hovered()
+        if over:
+            ui.tooltip(tips[0 if on else 1])
+        if hit:
+            ui_nav.put(panel, target, not on)
+
+    x = at.x + pad
+    if wide:
+        toggle(RAIL_ID, x, RAIL_ICON, rail_up, RAIL_TIP, "ui.rail",
+               (imgui.Dir.left, imgui.Dir.right))
+        x += TOGGLE + pad
+    right = at.x + width - pad - TOGGLE
+    toggle(TOGGLE_ID, right, TOGGLE_ICON, up, TOGGLE_TIP, "ui.side",
+           (imgui.Dir.right, imgui.Dir.left))
+    said = ui_loadable._loaded(panel) if ui_client.of(panel) is not None else None
+    name = said["current"] if said is not None else None
+    edited = bool(name) and ui_loadable.deck_edited(panel)
+    room = right - pad - x - (2 * ui.DOT_R + pad if edited else 0.0)
+    if room > 0.0:
+        ink = ui.RED if edited else ui.TEXT if name else ui.DIM
+        if kit:
+            with ui_kit.mod("uictx").chrome(k):
+                w = ui_kit.mod("draw").label(
+                    k.dl, x, at.y, name or NO_PATCH, k.faces, "semibold", TOP_NAME_SIZE,
+                    (ink.x, ink.y, ink.z, ink.w), baseline_box=TOP_H, max_w=room)
+        else:
+            words = ui.fit_text(name or NO_PATCH, room)
+            imgui.set_cursor_screen_pos(
+                imgui.ImVec2(x, at.y + (TOP_H - imgui.get_text_line_height()) / 2))
+            imgui.text_colored(ink, words)
+            w = imgui.calc_text_size(words).x
+        if edited:
+            imgui.get_window_draw_list().add_circle_filled(
+                imgui.ImVec2(x + w + pad, at.y + TOP_H / 2), ui.DOT_R,
+                imgui.get_color_u32(ui.RED))
+    # (an item, so the flow knows the bar's height: the next one starts `TOP_H` down)
+    imgui.set_cursor_screen_pos(
+        imgui.ImVec2(at.x, at.y + TOP_H - imgui.get_style().item_spacing.y))
+    imgui.dummy(imgui.ImVec2(width, 0.0))
 
 
 def _head(panel, st: dict, cards: list[Card]) -> None:

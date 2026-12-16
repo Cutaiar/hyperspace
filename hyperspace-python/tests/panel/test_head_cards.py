@@ -19,19 +19,32 @@ def test_the_rail_and_the_pane_are_the_pages_whole_height_over_the_canvas_edges(
     st = _st(r)
     (px, py), (_pw, ph) = st["details_rect"]
     (cx, cy), (cw, ch) = r.panel.canvas_px[:2]
-    toggle = d.rect(ui_graph.RAIL_ID)
     assert py == pytest.approx(cy) and ph == pytest.approx(ch)   # the pane: the canvas's height
-    pane_toggle = d.rect(ui_graph.TOGGLE_ID)
-    assert toggle[1] == pytest.approx(pane_toggle[1])            # the two heads: the same row,
-    assert toggle[3] - toggle[1] == pytest.approx(pane_toggle[3] - pane_toggle[1])   # the same button
-    assert (cx, cy) == (0.0, 0.0) and cw == imgui.get_io().display_size.x   # flush with the window
+    # flush with the window's sides, under the top bar
+    assert (cx, cy) == (0.0, ui_graph.TOP_H) and cw == imgui.get_io().display_size.x
     assert px + _pw == pytest.approx(cx + cw)                    # the pane over the canvas's edge
     assert st["head_bars"] == set()
     rail = st["rail_takes"]
     assert 0 < rail < px - cx                                    # canvas shows between the two
-    for key in ("graph.canvas", ui_tempo.TAP, ui_tempo.TRIGGER, ui_graph.RAIL_ID):
+    for key in ("graph.canvas", ui_tempo.TAP, ui_tempo.TRIGGER):
         assert cx <= d.rects[key][0] and d.rects[key][2] <= cx + rail, key   # every card on the rail
     assert d.rects[ui_tempo.TAP][3] < d.rects["graph.canvas"][1]     # stacked: the clock first
+
+
+def test_the_top_bar_holds_both_toggles_alike_and_the_patchs_name_between_them(pane):  # noqa: F811
+    r, d = pane
+    st = _st(r)
+    rail, side = d.rect(ui_graph.RAIL_ID), d.rect(ui_graph.TOGGLE_ID)
+    width = imgui.get_io().display_size.x
+    assert rail[1] == side[1] and rail[3] - rail[1] == side[3] - side[1] == ui_graph.TOGGLE
+    assert 0.0 < rail[1] and rail[3] < ui_graph.TOP_H           # one row, over the three surfaces
+    assert rail[0] == pytest.approx(width - side[2])            # as far in from each end
+    # the pane's button is the bar's whether the pane is open or shut: nothing of the pane is left
+    d.run(d.click(ui_graph.TOGGLE_ID), d.park(), d.wait(SLID))
+    assert not ui_nav.value(r.panel, "ui.side") and d.rect(ui_graph.TOGGLE_ID) == side
+    assert st["details_rect"][1] == (1.0, 1.0) and st["pane_takes"] == ("beside", 0.0)
+    d.run(d.click(ui_graph.TOGGLE_ID), d.park(), d.wait(SLID))
+    assert ui_nav.value(r.panel, "ui.side")
 
 
 def test_the_rail_shut_is_a_bar_wide_and_a_bar_opens_its_card_beside_it(pane):  # noqa: F811
@@ -40,7 +53,9 @@ def test_the_rail_shut_is_a_bar_wide_and_a_bar_opens_its_card_beside_it(pane):  
     canvas, open_w = r.panel.canvas_px[:2], st["rail_takes"]
     d.run(d.click(ui_graph.RAIL_ID), d.park(), d.wait(2))
     assert not ui_nav.value(r.panel, "ui.rail")
-    assert "graph.canvas" in d.rects                             # sliding shut: still its cards
+    # sliding shut: its bars already, at its left edge, the rail still wider than them
+    assert "graph.canvas" not in d.rects and ui_graph.bar_id("canvas") in d.rects
+    assert 0.0 < st["rail_t"] < 1.0
     d.run(d.wait(SLID))
     assert st["head_bars"] == {"patch", "canvas", "tempo"}       # every card this rig has
     assert "graph.canvas" not in d.rects and ui_tempo.TAP not in d.rects
