@@ -466,7 +466,7 @@ def test_a_request_over_max_request_is_refused_in_words_unread_and_the_session_g
                 m = json.loads(sock.recv())
                 if m["op"] in ("refusal", "pong"):
                     got.append(m)
-        assert got[0] == {"op": "refusal", "ask": None, "refusal": {
+        assert got[0] == {"op": "refusal", "ask": 7, "refusal": {
             "code": "bad-command", "words": f"a request holds at most {wire_server.MAX_REQUEST} "
                                            f"bytes over the wire, not {len(msg)}; send less in each"}}
         assert got[1] == {"op": "pong", "ask": 8}
@@ -474,6 +474,14 @@ def test_a_request_over_max_request_is_refused_in_words_unread_and_the_session_g
         assert not rig.errors
     finally:
         ctx.destroy(linger=0)
+
+
+def test_a_client_asking_too_much_is_told_so_in_the_engines_words_not_timed_out(rig, eng):
+    with pytest.raises(EngineError) as e:
+        eng.ask({"op": "ping", "pad": "x" * wire_server.MAX_REQUEST}, timeout=5)
+    assert e.value.code == "bad-command" and "bytes over the wire" in e.value.words
+    assert wire_server._ask_of(b'{"ask": "a-1", "pad": "' + b"x" * 1000 + b'"}') == "a-1"
+    assert wire_server._ask_of(b"x" * 1000) is None
 
 
 def test_the_reading_stops_once_it_has_spent_its_time_a_frame(rig, eng, monkeypatch):

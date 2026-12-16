@@ -57,7 +57,8 @@ same frame, whose answer is sent as it lands. It reads at most
 spent `READ_MS` reading (at least one is read a frame); ZeroMQ's ROUTER
 takes them from each peer in turn. A message over `MAX_BYTES` drops its
 peer (ZeroMQ's MAXMSGSIZE). From a peer that is not a ``panel`` session, a
-message over `MAX_REQUEST` is refused in words unread, and a batch holds at
+message over `MAX_REQUEST` is refused in words unread, under the ``ask``
+found at either end of it (`_ask_of`), and a batch holds at
 most `MAX_COMMANDS` commands, one with more refused whole in words, so no
 one request costs the reading or the landing more than a few ms.
 Nothing here blocks or starts a thread: libzmq's I/O thread moves the bytes.
@@ -72,6 +73,7 @@ import contextlib
 import json
 import math
 import os
+import re
 import secrets
 import stat
 import time
@@ -129,6 +131,18 @@ class Session:
 
 
 _clock = time.perf_counter
+_ASK = re.compile(rb'"ask"\s*:\s*(-?\d{1,18}|"[^"\\]{0,64}"|null)')
+EDGE = 256                 # the bytes at each end of a request too large to read where its ask is looked for
+
+
+def _ask_of(data: bytes) -> Any:
+    """The ``ask`` of a request too large to read, found in its last
+    `EDGE` bytes or else its first, so its refusal reaches the asker; None
+    when neither holds one."""
+    tail, head = _ASK.findall(data[-EDGE:]), _ASK.findall(data[:EDGE])
+    if tail:
+        return json.loads(tail[-1])
+    return json.loads(head[0]) if head else None
 
 
 def _folder(raw: Any) -> Path:
@@ -290,7 +304,7 @@ class Server:
             if len(data) > MAX_REQUEST:
                 s = self.sessions.get(ident)
                 if s is None or s.client.role != PANEL:
-                    self._refuse(ident, None, Refusal(BAD_COMMAND, REQUEST_WORDS.format(
+                    self._refuse(ident, _ask_of(data), Refusal(BAD_COMMAND, REQUEST_WORDS.format(
                         most=MAX_REQUEST, n=len(data))))
                     continue
             self._handle(ident, data, clients, surface)
