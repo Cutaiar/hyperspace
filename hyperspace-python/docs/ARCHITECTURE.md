@@ -1429,7 +1429,10 @@ outputs (plan 42) is a sink too: `<role>:0`–`8` (`devices.SINKS`: light
 bar hue, level, whiteness, the two rumble motors, each trigger's
 resistance, the player lights, the mic light), one `Effects` a frame over
 the pad's identity (`devices.pad_effects`), written by the hid reader only
-when it changed. A point cloud
+when it changed. While `record.on` is on, `PadDevice.send` lays the
+recording's lights over that (`devices.recording_effects`): the light bar
+blinking red, whatever a sink row sends it. A
+point cloud
 is no scheme at all: `DeviceRegistry.clouds` holds it as `cloud:<role>`,
 off the Router.
 

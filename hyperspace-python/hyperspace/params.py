@@ -202,11 +202,13 @@ SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world", "analyzer")
 
 # the shared meta params whose group is not their id's first segment
-# (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
-# verbs and the desk's page latch: no part of a look. Asked first by `part_of_id`,
+# (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`;
+# `record.on`: group `output`). The app's verbs and the desk's page latch: no
+# part of a look. Asked first by `part_of_id`,
 # so a table with no registry (`routing.meta_refusal`) and `part_of` cannot
 # disagree (tests/registry/test_flags_and_layers.py walks the registry)
-SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select", "seq.cols")
+SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select", "seq.cols",
+                   "record.on")
 # the spin's phases — where each plane is in its turn. The spin's orientation
 # they turn is saved by every loadable patch in the shape's state (its
 # `spin`, loadable.SPIN_KEY, beside `values`) and set by its load. The params
