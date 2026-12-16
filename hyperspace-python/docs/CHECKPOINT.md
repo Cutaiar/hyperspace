@@ -138,7 +138,7 @@ preset under fresh ids as one undo step through the existing doors, its
 host ports open pins, or spliced in when dropped on a picture cable; a
 knob or hand that collides is asked in one sheet, every row starting on
 the patch. The devices the loaded preset wants and the environment lacks are said
-on the group, as **N devices missing** on GRAPH's head and the PRESET
+on the group, as **N devices missing** on the footer and the PRESET
 strip, and on SYSTEM; a device coming back is said in the footer. The fx
 module presets are retired outright (the FX page stays, less its module
 strip); `patch.py` is `modgraph.py`. Plan 38's PROJECTOR inset, which

@@ -368,9 +368,10 @@ def opened_last(home, show: str):
     """A home whose last opened show is `show` (library.LAST_INSTALL)."""
     from pathlib import Path
 
+    from hyperspace import machinestore
+
     home = Path(home)
-    home.mkdir(parents=True, exist_ok=True)
-    (home / "last_install").write_text(f"{show}\n")
+    machinestore.write(home, machinestore.LIBRARY, {"last_install": show})
     return home
 
 

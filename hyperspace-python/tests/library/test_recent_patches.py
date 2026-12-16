@@ -3,7 +3,7 @@ rename and a move carry a name along, and a launch opens the latest where the Ma
 
 import pytest
 
-from hyperspace import library
+from hyperspace import library, machinestore
 from hyperspace.library import (
     LAUNCH,
     LAUNCH_LATEST,
@@ -18,6 +18,10 @@ from hyperspace.library import (
 from ._2 import make, make_shared
 
 
+def _kept(home) -> dict:
+    return machinestore.read(home, machinestore.LIBRARY)
+
+
 @pytest.fixture()
 def rig(tmp_path):
     return make(tmp_path)
@@ -25,7 +29,7 @@ def rig(tmp_path):
 
 def test_a_load_and_a_save_are_each_the_newest_and_a_module_preset_is_none(rig, tmp_path):
     lib = rig.lib
-    assert lib.recent() == [] and not (tmp_path / RECENT).exists()
+    assert lib.recent() == [] and RECENT not in _kept(tmp_path)
     for name in ("ALPHA", "party/BETA", "GAMMA"):
         rig.loaded_patch.save_as(name)
     assert lib.recent() == ["GAMMA", "party/BETA", "ALPHA"]
@@ -35,7 +39,7 @@ def test_a_load_and_a_save_are_each_the_newest_and_a_module_preset_is_none(rig, 
     lib.save_as("view", "Wide")
     lib.load("view", "Wide")
     assert lib.recent() == ["ALPHA", "GAMMA", "party/BETA"]
-    assert (tmp_path / RECENT).read_text() == "ALPHA\nGAMMA\nparty/BETA\n"
+    assert _kept(tmp_path)[RECENT] == ["ALPHA", "GAMMA", "party/BETA"]
 
 
 def test_filled_the_rest_of_the_library_follows_by_the_file_written_last(rig, tmp_path):
@@ -44,7 +48,7 @@ def test_filled_the_rest_of_the_library_follows_by_the_file_written_last(rig, tm
     paths = {n: rig.loaded_patch.save_as(n) for n in ("OLD", "party/NEW", "MID")}
     for k, n in enumerate(("OLD", "MID", "party/NEW")):
         os.utime(paths[n], (1_000_000 + k, 1_000_000 + k))
-    (tmp_path / RECENT).unlink()                                    # a Mac that loaded none
+    machinestore.write(tmp_path, machinestore.LIBRARY, {RECENT: []})   # a Mac that loaded none
     assert lib.recent() == [] and lib.recent(fill=True) == ["party/NEW", "MID", "OLD"]
     rig.loaded_patch.load("OLD")
     assert lib.recent() == ["OLD"] and lib.recent(fill=True) == ["OLD", "party/NEW", "MID"]
@@ -81,21 +85,21 @@ def test_the_recent_patches_are_this_macs_not_the_shared_librarys(tmp_path):
     shared.mkdir(), home.mkdir()
     r = make_shared(shared, home)
     r.loaded_patch.save_as("ALPHA")
-    assert (home / RECENT).read_text() == "ALPHA\n" and not (shared / RECENT).exists()
+    assert _kept(home)[RECENT] == ["ALPHA"] and not (shared / machinestore.FILE).exists()
 
 
 def test_what_a_launch_opens_is_kept_on_this_mac_and_read_at_the_next_launch(tmp_path):
     shared, home = tmp_path / "drive", tmp_path / "home"
     shared.mkdir(), home.mkdir()
     lib = Library(shared, machine=home, period=0.0)
-    assert lib.launch == LAUNCH_STARTUP and not (home / LAUNCH).exists()
+    assert lib.launch == LAUNCH_STARTUP and LAUNCH not in _kept(home)
     assert lib.set_launch(LAUNCH_SCREEN) == LAUNCH_SCREEN and lib.launch == LAUNCH_SCREEN
-    assert (home / LAUNCH).read_text() == "screen\n" and not (shared / LAUNCH).exists()
+    assert _kept(home)[LAUNCH] == "screen" and not (shared / machinestore.FILE).exists()
     assert Library(shared, machine=home, period=0.0).launch == LAUNCH_SCREEN
     with pytest.raises(LibraryError, match="one of startup, latest, screen"):
         lib.set_launch("newest")
-    assert lib.launch == LAUNCH_SCREEN and (home / LAUNCH).read_text() == "screen\n"
-    (home / LAUNCH).write_text("newest\n")                          # words it does not know
+    assert lib.launch == LAUNCH_SCREEN and _kept(home)[LAUNCH] == "screen"
+    machinestore.write(home, machinestore.LIBRARY, {LAUNCH: "newest"})   # words it does not know
     assert Library(shared, machine=home, period=0.0).launch == LAUNCH_STARTUP
 
 

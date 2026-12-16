@@ -1,5 +1,5 @@
 """Choosing a patch to load — a meta controller verb, so it lives on GRAPH's
-deck row (ui_graph._deck_row: **open** · new · duplicate ▾ · playlist), not in
+patch card (ui_graph._patch_block: **open** · new · duplicate ▾ · playlist), not in
 the side pane.
 
 **open** brings up the Mac's own file dialog (portable_file_dialogs, as MEDIA's
@@ -347,7 +347,7 @@ def save_at(panel, path: Path) -> str | None:
 
 
 def chip(panel) -> bool:
-    """The **open** chip on GRAPH's deck row; True when pressed (the dialog
+    """The **open** chip on GRAPH's patch card; True when pressed (the dialog
     is then open). Lit while the dialog is up. ⌘O asks the same, from
     anywhere in the panel (`key_pressed`)."""
     from . import ui

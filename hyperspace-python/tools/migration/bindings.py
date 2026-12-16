@@ -217,6 +217,14 @@ PLANE_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
     (f"key:{p + 1}", f"shape.1.plane.{n}", "toggle", 1.0): "the number row shows the side "
     "pane's sections" for p, n in enumerate(PLANES)}
 RETIRED_KEY_ROWS.update(PLANE_KEY_ROWS)
+# [ and ] stepped the shape's brightness before the panel's two side surfaces took them
+BRACKET_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
+    ("key:LEFT_BRACKET", "shape.1.bright", "step", -3.0): "[ shuts and opens the controls rail",
+    ("key:RIGHT_BRACKET", "shape.1.bright", "step", 3.0): "] shuts and opens the side pane"}
+RETIRED_KEY_ROWS.update(BRACKET_KEY_ROWS)
+# the old factory key rows dropped from a table of any older schema, a table
+# the app read as it was among them (`freed_keys`)
+FREED_KEY_ROWS = {**PLANE_KEY_ROWS, **BRACKET_KEY_ROWS}
 # the theme bank is the loadable patch bank: any row on a theme param moves
 # to the patch param of the same slot
 THEME_TO_BANK = {
@@ -593,13 +601,14 @@ def pose_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     return out, notes
 
 
-def plane_keys(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
-    """The rows less the number row's old plane rows (`PLANE_KEY_ROWS`), each
-    with a note. Returns (rows, the notes)."""
+def freed_keys(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """The rows less the old factory rows on keys the panel has since taken
+    (`FREED_KEY_ROWS`: the number row's plane rows, the brackets' brightness
+    rows), each with a note. Returns (rows, the notes)."""
     out, notes = [], []
     for b in rows:
-        if _key(b) in PLANE_KEY_ROWS:
-            notes.append(f"removed {b.source} → {b.target} ({PLANE_KEY_ROWS[_key(b)]})")
+        if _key(b) in FREED_KEY_ROWS:
+            notes.append(f"removed {b.source} → {b.target} ({FREED_KEY_ROWS[_key(b)]})")
         else:
             out.append(b)
     return out, notes
@@ -879,7 +888,7 @@ def _lifted(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         notes += more
         rows, more = analyzer_ids(rows)
         notes += more
-        rows, more = plane_keys(rows)
+        rows, more = freed_keys(rows)
         notes += more
         rows, more = slot_ids(rows)
         notes += more

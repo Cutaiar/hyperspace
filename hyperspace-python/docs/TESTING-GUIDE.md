@@ -884,16 +884,16 @@ second launch prints nothing and changes no file.
 **Needs:** laptop. The projector part is C3.
 
 **Do:** drag and resize both windows; Esc; launch again. Then ⌘R with a
-window moved. Then delete `<home>/windows.json` and launch.
+window moved. Then delete the `windows` key from `<home>/machine.json` and launch.
 
 **Right if:** both windows come back where and as large as they were;
-`<home>/windows.json` has one `control` entry and one `render` entry;
+`<home>/machine.json`'s `windows` has one `control` entry and one `render` entry;
 after ⌘R the moved window stays where you put it; with the file deleted,
 the old default placement returns (render window top-left, control
 window flush right, both full size — on a small screen they may overlap).
 
 **Wrong if:** a window off every screen or not where it was; no file
-after Esc. If a window ever opens out of reach, delete `windows.json`.
+after Esc. If a window ever opens out of reach, delete the `windows` key from `machine.json`.
 
 *(check 61)*
 
@@ -1765,8 +1765,8 @@ them away (L122).
 1. Both Macs pointed at the same folder (`[library] path`). On Mac A,
    save a new preset (**as**). Watch Mac B's PRESETS list.
 2. On Mac B, load that preset. On Mac A, change it and save it again.
-3. Check `config.toml`, `bindings.json` and `windows.json` in each home:
-   their dates do not change on a save, and none of them is in the
+3. Check `config.toml` and `bindings.json` in each home:
+   their dates do not change on a save, and neither they nor `machine.json` are in the
    shared folder.
 4. On the scratch home, set `path` to a folder that does not exist and
    launch. Look at the footer and the SYSTEM page, then try a save.
@@ -7298,7 +7298,7 @@ whole ground (check the OUTPUT page: is it in overlay mode?).
 **Do:**
 1. Drag the render window onto the projector; Esc; launch.
 2. Set `[output] fullscreen = true` (no `monitor`); launch. Esc; look at
-   `<home>/windows.json`.
+   `windows` in `<home>/machine.json`.
 3. Unplug the projector; launch. Put `fullscreen` back to false.
 4. Projector in. Set `monitor = 0`, `control_monitor = 1`; launch. Then
    `monitor = 7`; launch. Then `monitor = "left"`; launch. Remove both
@@ -7319,7 +7319,7 @@ whole run — plug in first.
 
 **Wrong if:** a window off every screen; the wrong screen for a number;
 the app not launching with "left". If a window cannot be reached, delete
-`windows.json`.
+the `windows` key from `machine.json`.
 
 *(check 61)*
 
@@ -7501,7 +7501,7 @@ same picture; the control window is on the laptop; SYSTEM has no config
 note; the OUTPUT page shows two blocks, "1 glass" and "2 projector",
 each with three ticks and a **dim** row (100% and 60%), and under them
 "paced by output 1 · frame W×H · below: output 1's window"; the same
-after relaunch; `<home>/windows.json` has two `render` entries in this
+after relaunch; `<home>/machine.json`'s `windows` has two `render` entries in this
 order.
 
 **Wrong if:** one window; outputs swapped (output 1 is the first entry);

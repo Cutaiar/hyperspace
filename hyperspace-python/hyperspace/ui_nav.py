@@ -64,7 +64,9 @@ FILE = "navigation.json"
 TAB_KEYS = 10
 OPS = ("fire", "toggle", "step", "set")
 MODIFIERS = ("SHIFT", "SUPER", "CONTROL")
-SIDE_KEY = "SUPER+B"     # the factory's key on the side pane: ⌘B
+RAIL_KEY = "LEFT_BRACKET"    # the factory's key on the controls rail, at the left: [
+SIDE_KEY = "RIGHT_BRACKET"   # …and on the side pane, at the right: ]
+COMMAND_KEY, PATCHES_KEY = "K", "P"     # …and, with ⌘, on the command palette and its patches
 # the APC40's buttons the factory gives the panel: DEVICE ON/OFF, DETAIL VIEW
 DEVICE_ON, DETAIL = 0x3B, 0x3E
 REFUSED_WORDS = ("{file}: {why} — this build reads " + SCHEMA + " only; the panel's factory "
@@ -96,7 +98,10 @@ def _targets() -> dict[str, Target]:
                "a free axis (turn, zoom, the 4D spin)."),
         Target("ui.side", "Side pane", "toggle",
                "The graph's side pane, beside the canvas: shut, the canvas has the whole page "
-               "and the pane's button stays in its top right corner (⌘B)."),
+               "and the pane's button stays in its top right corner (])."),
+        Target("ui.rail", "Controls rail", "toggle",
+               "The graph's controls, down the page's left edge: shut, each card is a bar "
+               "that opens it, and the canvas has the room ([)."),
         Target("ui.pad_view", "Pad view", "enum"),    # its tip is the pad views' (`tip`)
         Target("ui.page", "Side pane view", "enum",
                "What the graph's side pane shows, at its full height: a section, or graph for "
@@ -108,6 +113,11 @@ def _targets() -> dict[str, Target]:
                  f"Show the section {'before' if by < 0 else 'after'} this one in the side "
                  f"pane's tab row, round the end (the {key} key).")
           for word, by, key in (("prev", -1, "-"), ("next", 1, "="))),
+        Target("ui.command", "Command palette", "trigger",
+               "The command palette, over the panel: one field that finds a node of the "
+               "canvas, a patch or a command (⌘K). Again, and it closes."),
+        Target("ui.command.patches", "Command palette on the patches", "trigger",
+               "The command palette showing the patches alone, the recent ones first (⌘P)."),
         Target("ui.deck.other", "Panel to the other deck", "trigger",
                "This panel shows and edits the other deck: from the one on air to the one "
                "off air, or back (the Tab key). Nothing on air moves."),
@@ -128,8 +138,8 @@ def tip(t: Target) -> str:
 
 # a toggle target → the panel attribute that holds it
 _FLAGS = {"ui.panel": "open", "ui.cheatsheet": "cheatsheet", "ui.desk": "desk",
-          "ui.pad_diagram": "pad_diagram", "ui.side": "side_open"}
-_UP = ("ui.side",)       # …and the ones up on a panel that holds no such attribute
+          "ui.pad_diagram": "pad_diagram", "ui.side": "side_open", "ui.rail": "rail_open"}
+_UP = ("ui.side", "ui.rail")       # …and the ones up on a panel that holds no such attribute
 
 
 def names(nid: str) -> tuple[str, ...]:
@@ -178,7 +188,8 @@ def go(panel: Any, k: int) -> None:
 
 def fire(panel: Any, nid: str) -> None:
     """A trigger target: a section of the tab row by its place, a step along
-    it, or the panel to another deck (``ui.deck.<which>``, `ui_decks.deck_for`;
+    it, the command palette (``ui.command``, ``ui.command.patches``:
+    `ui_command.toggle`), or the panel to another deck (``ui.deck.<which>``, `ui_decks.deck_for`;
     nothing with no meta controller, or on that deck already)."""
     from . import ui_switcher  # (late: it imports the pane, which imports the panel)
     if nid.startswith("ui.deck."):
@@ -187,6 +198,10 @@ def fire(panel: Any, nid: str) -> None:
         to = None if decks is None else ui_decks.deck_for(decks, nid.rpartition(".")[2])
         if to is not None:
             ui_graph.go_deck(panel, to)
+        return
+    if nid.startswith("ui.command"):
+        from . import ui_command  # (late, as above)
+        ui_command.toggle(panel, ui_command.PATCH if nid.endswith(".patches") else ui_command.ALL)
         return
     tail = nid.rpartition(".")[2]
     if tail.isdigit():
@@ -263,14 +278,18 @@ class Row:
 
 def factory(profile: str = "apc40") -> list[Row]:
     """The panel's rows under whatever ``navigation.json`` holds (`merged`): H the
-    panel, ⌘B the side pane, the number row the tab row's sections, - and = a step along it,
-    Tab the panel to the other deck;
+    panel, [ the controls rail and ] the side pane, the number row the tab row's sections,
+    - and = a step along it,
+    Tab the panel to the other deck, ⌘K the command palette and ⌘P the palette on the patches;
     on an APC40, DEVICE ON/OFF the panel and DETAIL VIEW the cheat sheet,
     each lit while it is up."""
     rows = [Row("key:H", "ui.panel", "toggle"), Row(f"key:{SIDE_KEY}", "ui.side", "toggle"),
+            Row(f"key:{RAIL_KEY}", "ui.rail", "toggle"),
             *(Row(f"key:{(n + 1) % 10}", f"ui.tab.{n}", "fire") for n in range(TAB_KEYS)),
             Row("key:MINUS", "ui.tab.prev", "fire"), Row("key:EQUAL", "ui.tab.next", "fire"),
-            Row("key:TAB", "ui.deck.other", "fire")]
+            Row("key:TAB", "ui.deck.other", "fire"),
+            Row(f"key:SUPER+{COMMAND_KEY}", "ui.command", "fire"),
+            Row(f"key:SUPER+{PATCHES_KEY}", "ui.command.patches", "fire")]
     if profile == "apc40":
         rows += [Row(f"note:0:{DEVICE_ON}", "ui.panel", "toggle", feedback="led"),
                  Row(f"note:0:{DETAIL}", "ui.cheatsheet", "toggle", feedback="led")]
@@ -506,7 +525,10 @@ DOES = {"ui.panel": "shows and hides the panel", "ui.cheatsheet": "shows and hid
         "ui.desk": "shows and hides the desk diagram",
         "ui.pad_diagram": "shows and hides the pad diagram",
         "ui.side": "shuts and opens the side pane",
-        "ui.pad_view": "steps the pad diagram's view", "ui.page": "shows a section of the side pane"}
+        "ui.rail": "shuts and opens the controls rail",
+        "ui.pad_view": "steps the pad diagram's view", "ui.page": "shows a section of the side pane",
+        "ui.command": "opens the command palette",
+        "ui.command.patches": "opens the command palette on the patches"}
 
 
 def does(row: Row) -> str:

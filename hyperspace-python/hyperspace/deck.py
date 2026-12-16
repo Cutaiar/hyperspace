@@ -704,6 +704,7 @@ def _carry(src: Deck, dst: Deck) -> None:
             c.take_spin(got)
         elif isinstance(c, InstancesState) and isinstance(got, InstancesState):
             c.phase = got.phase               # an instancing node's motion
+            c.depth = got.depth               # and where its dive is
         elif isinstance(c, PatternState) and isinstance(got, PatternState):
             c.media_phase = got.media_phase   # the pattern's media path
     dst.reg.take_running(src.reg)
