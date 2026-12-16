@@ -147,22 +147,22 @@ fix deletes the entry and its pointers.
 
 ### wire-spectrum-whole
 
-- **Where:** `hyperspace/surface/wire/codec.py:encode` (`_listed`)
+- **Where:** `hyperspace/surface/wire/server.py:encode` (`_listed`)
 - **What it does now:** a client over the wire that watches an analyzer's spectrum (`spectrum@<id>`, `surface.streams`) is sent the whole 240 × 256 history in dB as JSON lists, and the server republishes a session's whole feed whenever anything in it changed, so at 60 Hz that is about 600 KB encoded on the frame thread a frame. The panel reads it in process, as arrays, and pays nothing of this.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
 
 ### panel-hello-in-process
 
-- **Where:** `hyperspace/ui_client.py:PanelClient.__init__` (its `Surface.hello`); `tests/support/encoded.py:EXEMPT`
+- **Where:** `hyperspace/ui_client.py:PanelClient.__init__` (its `Surface.hello`); `tests/support/wire.py:EXEMPT`
 - **What it does now:** the panel says hello in process, handing `Surface.hello` the deck pointer it lands through (`MetaController.panel_pointer`, a live object) and keeping the `Client` it is answered with as its session. The panel suite's encoded mode passes this call as it is, by name.
 - **The proper fix:** the engine makes the panel's session on its own side, on the meta controller's panel pointer, when a connection says hello in the panel's role (which the server admits only when its entry lists it); the panel then holds the welcome's client id and its feed topic, as `wire.client.Engine` does.
 - **Cost while it stays:** the panel cannot say hello over a transport, and the encoded mode checks nothing of the hello.
 
 ### graph-read-dataclasses
 
-- **Where:** `hyperspace/surface/engine.py:Surface.graph` (`graphread.read`, `graphview.values`); `hyperspace/ui_client.py:PanelClient.graph`; `tests/support/encoded.py:EXEMPT`
-- **What it does now:** GRAPH's read hands the panel a `graphmodel.View`: dataclasses (`VNode`, `VCable`, `VPort`, `VGroup`, `LayoutMap`) whose refs are frozen dataclasses (`NodeRef`, `RowRef`, `ModRef`, `WireRef`), with tuples and sets inside, which the panel reads by attribute. JSON has no form for any of it, so the panel suite's encoded mode passes this call as it is, by name. Measured on the panel rig, the view is about 230 KB as JSON (through `dataclasses.asdict`), read once a frame.
+- **Where:** `hyperspace/surface/engine.py:Surface.graph` (`graphread.read`, `graphview.values`); `hyperspace/ui_client.py:PanelClient.graph`; `tests/support/wire.py:EXEMPT`
+- **What it does now:** GRAPH's read hands the panel a `graphmodel.View`: dataclasses (`VNode`, `VCable`, `VPort`, `VGroup`, `LayoutMap`) whose refs are frozen dataclasses (`NodeRef`, `RowRef`, `ModRef`, `WireRef`), with tuples and sets inside, which the panel reads by attribute. JSON has no form for any of it, so the panel suite's encoded mode passes this call as it is, by name. Measured with every page of the panel drawn, the view is about 230 KB as JSON (through `dataclasses.asdict`), read once a frame.
 - **The proper fix:** a `to_json`/`from_json` for `View` and what it holds, the refs as tagged objects, and the panel rebuilding its `View` from that; then the read sent only when it moved (its `epoch` and the readings' serial), its readings apart from its shape, so a frame sends kilobytes, not the whole view.
 - **Cost while it stays:** GRAPH cannot be drawn in another process, the encoded mode checks nothing of the canvas's main read, and sent whole each frame it would be the largest message a remote panel reads.
 

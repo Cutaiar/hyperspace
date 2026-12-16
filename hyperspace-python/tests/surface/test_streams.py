@@ -143,7 +143,7 @@ def test_a_surface_with_no_audio_engine_knows_no_spectrum(rig):
 
 
 def test_a_spectrum_goes_over_the_wire_as_lists():
-    from hyperspace.surface.wire.codec import encode
+    from hyperspace.surface.wire.server import encode
     doc = {"ids": {"spectrum@a": {"db": np.full((2, 3), -90.0, dtype=np.float32),
                                   "freqs": np.array([20.0, 200.0, 2000.0]), "seconds": HIST_S}}}
     got = json.loads(encode(doc))["ids"]["spectrum@a"]

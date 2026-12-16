@@ -84,7 +84,7 @@ jobs:
         # crashed worker's queue goes to its replacement, up to four, then
         # the run ends (the same values as pyproject's addopts).
         # HYPERSPACE_ENCODED: tests/panel/ runs once, its client's every call
-        # and answer through the wire's JSON (tests/panel/conftest.py); a
+        # and answer through the wire's JSON (tests/conftest.py); a
         # local `pytest` runs it with direct calls, as the app does
         env:
           HYPERSPACE_ENCODED: "1"
