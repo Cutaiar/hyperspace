@@ -234,9 +234,12 @@ class Model:
 
 ## 6. Connected devices
 
-- Detection per bus on a worker (MIDI ports, GLFW and HID pads, CoreAudio,
-  the Leap, the Kinect, cameras, displays, NDI and Syphon). A found device
-  takes the first model that matches, else the bus's generic one.
+- Detection per bus: MIDI ports, HID pads, CoreAudio, cameras, NDI and
+  Syphon on a worker; GLFW pads and displays on the main thread, where GLFW
+  must be asked, as today. **The Leap and the Kinect are found by USB id**
+  (libusb, as `kinect.py` already enumerates Kinects), so a Mac without
+  their SDK never imports it; the SDK is loaded when one is found. A found
+  device takes the first model that matches, else the bus's generic one.
 - **The role is what the device is,** the same on every Mac. Plugged in is
   on: it opens, publishes, and is a node on GRAPH. Unplugged, its node
   greys and the rows on it rest until it is back. There is no adopt step and
@@ -380,15 +383,40 @@ end.
 About 21–27 days. A comes first: it removes the install, and every other
 package lands state in `meta`.
 
-## 14. Decisions for the owner
+## 14. Decided
 
-1. **Respawn replaces.** Spawning a group over analyzers that are already
-   there replaces them with the group's definition and tuning, with no
-   question. Is that right, or should a spawn over existing analyzers ask?
-2. **Two groups with one id.** If a "Volt band" group and a "Scarlett band"
-   group both have `kick`, the one spawned last owns `kick` and every patch's
-   `lane@kick` follows it. Is that the wanted behaviour (patches stay
-   interface-agnostic), or should ids be unique to their group?
-3. **Kinect patch file names.** The roles become `kinect-360` and
-   `kinect-one`. Should the Kinect patch files (`kinect-mirror`,
-   `kinect-body`, …) also be renamed, and to what?
+The owner's answers (2026-12-16):
+
+1. **Respawn replaces** existing analyzers with the group's definition and
+   tuning, without asking.
+2. **Analyzer ids are shared across groups:** the group spawned last owns an
+   id, and patches follow it.
+3. **Kinect patch files keep their names;** only the roles inside them are
+   rewritten (`room` → `kinect-360`, `room2` → `kinect-one`).
+4. **Per Mac:** each Mac's meta controller, including the pads' bank and the
+   desk's rows, is its own. Setups move between Macs as groups.
+5. **No other installs are kept** beyond the backup: they hold nothing that
+   is not already in the library (§2).
+
+## 15. Before and during the build
+
+- **Real device names.** The catalog's `match` and its CI fixture need the
+  strings the Macs actually report: CoreAudio names (the Scarlett 18i20, the
+  Volt 276, BlackHole 16ch), MIDI port names (APC40, DDJ-FLX4), USB ids
+  (the Leap, both Kinects, each pad). WP B ships `tools/device_probe.py`,
+  which prints them; it is run once on each Mac with the devices plugged in,
+  and its output becomes the fixture. A cloud session can't see the
+  hardware.
+- **One integration branch, one migration.** Every work package lands on
+  `plan108/integration`, and only that merges to `main`, so each Mac runs
+  `tools/migrate_library.py --apply` once. Both Macs move to the new build
+  together: an older build left running writes old roles back into
+  patches it saves.
+- **Order:** B (catalog and probe) and A (the meta controller, the install
+  removed) first and in parallel; then C (detection) and E (device
+  settings); then D (groups), which needs A, B and C; then F (config); G
+  (migration) and H (deletions, §12 tests) last; I (docs) with each.
+- **Hand checks on the Macs** before the merge, which no test here can make:
+  the Scarlett found and its group spawned on both Macs; the Kinects found
+  with no SDK prompt on a Mac without one; the Leap's calibration kept;
+  displays coming back on their projectors; a respawn in under a minute.
