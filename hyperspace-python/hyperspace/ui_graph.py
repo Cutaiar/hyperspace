@@ -1141,9 +1141,9 @@ def page(panel, dt: float) -> None:
     # so a narrow window never shrinks what a wide one was set to)
     side = side_width(st["side_w"], avail.x)
     # the canvas is the page's whole size whatever the rail and the side pane
-    # do: both lie over it, and the page's ground with them from a gap
-    # (`TEMPO_GAP`) clear of each, so what shows of it is a surface of its
-    # own between the two. Its picture never moves while they slide, and
+    # do: both lie over it, and the page's ground with them (to the rail's
+    # edge, whose own padding is its gap, and from `TEMPO_GAP` clear of the
+    # pane), so what shows of it is a surface of its own between the two. Its picture never moves while they slide, and
     # the node editor never sees its canvas change size for them (it
     # re-centres its view when it does: no `CanvasSizeMode` keeps the
     # top-left). What does change the size (a window) is `keep_corner`'s.

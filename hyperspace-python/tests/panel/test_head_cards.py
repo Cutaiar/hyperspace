@@ -93,7 +93,7 @@ def test_this_mac_keeps_whether_the_rail_was_left_shut(pane):  # noqa: F811
 def test_a_page_too_short_for_every_card_lays_the_first_to_go_across_the_rail(pane):  # noqa: F811
     r, d = pane
     st = _st(r)
-    imgui.get_io().display_size = imgui.ImVec2(1600, 520)
+    imgui.get_io().display_size = imgui.ImVec2(1600, 470)
     d.run(d.wait(2))
     assert st["head_bars"] == {"canvas"}
     bar, tap = d.rects[ui_graph.bar_id("canvas")], d.rects[ui_tempo.TAP]
