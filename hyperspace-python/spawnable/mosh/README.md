@@ -1,6 +1,6 @@
 # Mosh patches
 
-Ten spawnable patches (`hyperspace.patch/18`) for trying datamosh without a
+Twelve spawnable patches (`hyperspace.patch/18`) for trying datamosh without a
 codec: **Flow** (the motion in a picture, as a field) and **Mosh** (last
 frame's picture dragged along that motion, partly made new from the source
 each frame). They are not part of the app (nothing ships with it). Copy them
@@ -38,7 +38,8 @@ and the Mosh. The Mosh's output goes through a Delay into its own stack
 port: that is last frame's picture, which it drags along this frame's
 motion. On its first frame the stack holds nothing and the Mosh shows the
 source, so every mosh starts clean. The moshing needs motion: the scene
-turning, a camera, a video channel.
+turning, a camera, a video channel. `mosh-swirl` puts a Swirl on the field wire between
+the Flow and the Mosh.
 
 | Patch | What you see |
 | --- | --- |
@@ -49,6 +50,8 @@ turning, a camera, a video channel.
 | `mosh-blocks` | The codec look: 16 px blocks moved by whole pixels, with the colours parting along the drag. |
 | `mosh-sideways` | Turn a quarter turn, so motion shears the picture across the way it moves. |
 | `mosh-shadows` | Bright parts stay clean and dark parts mosh: To field puts the source's brightness on Refresh. Wire a Matte or a segment's mask there instead to choose by mask. |
+| `mosh-hold-pad` | Hold a button to freeze the motion, let go to follow again: MIDI note 36 on channel 16 (`note:15:36`) presses the patch's envelope's gate and the envelope pushes Flow Hold to 1. Learn your own pad or key onto the envelope's gate to use it. |
+| `mosh-swirl` | The melt with its motion bent: a Swirl between the Flow and the Mosh whirls the smear round the middle and lets it wander with drifting noise. |
 | `mosh-kick` | Moshes between the beats and comes clean on each kick: the sub band pushes Refresh. |
 | `mosh-transfer` | One picture's motion moves another. Two inlets: **motion** into the Flow, **paint** into the Mosh. |
 | `flow-stretch` | No feedback: the picture displaced by its own motion (Flow into Displace), smeared back along its path. |
