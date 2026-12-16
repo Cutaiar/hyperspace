@@ -216,10 +216,10 @@ fix deletes the entry and its pointers.
 
 ### noise-drift-precision
 
-- **Where:** `hyperspace/shaders/fx/noise.glsl` and `octaves.glsl` (their `@clock u_drift_t drift*scale`); `hyperspace/shaders/fx/_lib.glsl:perlin`
+- **Where:** `hyperspace/shaders/fx/noise.glsl`, `octaves.glsl` and `swirl.glsl` (their `@clock u_drift_t drift*scale`); `hyperspace/shaders/fx/_lib.glsl:perlin`
 - **What it does now:** the drift clock has no period, so the noise's sampling coordinate grows without bound in a float32. Octaves multiplies it by up to 128 for its finest octave. Past about 2^16 cells, sampling moves in 1/128-cell steps. Past 2^23 it has no fraction left and `perlin` returns 0 there, while that octave still counts in Octaves' normalisation. At Scale 2, Drift 1 and 5 octaves this takes about 5.7 h; at Scale 64, Drift 8 and 8 octaves the finest octaves coarsen within seconds.
 - **The proper fix:** a lattice hash that repeats every P cells, and the drift clock wrapped to P cells (`@clock … period`). Every octave's coordinate is 2^k × the coarsest one's, so each wraps at a multiple of P with no seam. P must be large enough that octave k's repeat (P / 2^k coarse cells) doesn't show, yet small enough to keep the coordinate's fraction. Splitting each octave's drift into whole and fractional cells before the hash is the alternative.
-- **Cost while it stays:** at high Scale × Drift, a long set loses Octaves' finest detail, then Noise's.
+- **Cost while it stays:** at high Scale × Drift, a long set loses Octaves' finest detail, then Noise's and Swirl's.
 
 ### value-port-unbuilt
 
@@ -346,7 +346,7 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/graph.py:Scene._run`, `hyperspace/render.py:draw_posed` (`_depth_pass`)
 - **What it does now:** a scene draws its see-through geometries one after another in its wire order, each painter-sorted within itself and depth-tested against what solid depth is there. Each shape outside the overlap is pixel-identical to it drawn alone, and each keeps its own faces, picture, pattern and cover; but where two overlap, one shape's faint faces (below `DEPTH_ALPHA`, no depth written) are drawn over by the other even where it is behind.
 - **The proper fix:** the scene sorts the see-through primitives of all its shapes together (one painter order over every shape's faces, edges and points), or draws them order-independent.
-- **Cost while it stays:** two shapes that interpenetrate show the later-wired one's faint faces in front of the other's wherever they overlap.
+- **Cost while it stays:** two shapes that interpenetrate show the later-wired one's faint faces in front of the other's wherever they overlap. A flying camera (`camera.<n>.fly`) sees two see-through geometries from every side, so the wire order is wrong from the side where the later-wired one is behind.
 
 ### first-scene-is-named-bare
 
@@ -460,16 +460,44 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the file as an overlay on the factory table, as `navigation.json` is (`ui_nav.merged`): the factory rows always load, the file holds differences. The app writes the table on every edit, so this takes differences-only saving, a deleted factory row recorded as one switched off, and a schema bump with a migration of the files in use.
 - **Cost while it stays:** every new factory row needs an entry in one of the lists or it reaches no machine that has a file; a default cannot be changed for such a machine; a deleted factory key or desk row of those lists cannot stay deleted.
 
-### mosh-per-frame-units
+### flight-fixed-clip-planes
 
-- **Where:** `hyperspace/shaders/fx/flow.glsl` (Out), `hyperspace/shaders/fx/mosh.glsl` (`u_refresh`, `u_threshold`)
-- **What it does now:** Flow's motion is how far a pixel moved since the last frame, and Mosh's Refresh and Threshold are per frame: a pull of one frame's motion, that share of the source each frame, that speed a frame.
-- **The proper fix:** hand the effect pass the frame's interval (the chain knows its frame time) and measure motion and Threshold per second and Refresh as a share per second, so a patch looks the same at 30, 60 and 120 frames a second.
-- **Cost while it stays:** the same patch heals twice as fast a second and gates at half the speed at 120 frames a second as at 60; a patch tuned on one output's rate looks different on another's.
+- **Where:** `hyperspace/geometry.py:EYE_NEAR`, `EYE_FAR`, `eye_matrix` (every caller takes the defaults: `graph.py`, `render.py`, `ghost.py`, `poi_guide.py`)
+- **What it does now:** every camera's near and far planes are the constants 0.05 and 1000 world units, whatever its sandbox's size.
+- **The proper fix:** a flying camera's near and far follow its sandbox (near a fraction of the radius, far past the far side), with the depth range checked against what the scene's depth test needs.
+- **Cost while it stays:** a sandbox under about half a world unit across cuts the content the camera flies close to; one past a few hundred units in radius cuts its far side.
 
-### mosh-heal-frame-clock
+### flight-fitted-field-through-the-camera
 
-- **Where:** `hyperspace/shaders/fx/mosh.glsl:effect` (Heal cells)
-- **What it does now:** the cells Heal replaces are drawn afresh every sixtieth of a second of `u_time`, not every frame the pass runs: there is no frame count among an effect's uniforms.
-- **The proper fix:** a frame count uniform beside `u_time` (`FxChain._frame`), the draw keyed on it.
-- **Cost while it stays:** above 60 frames a second two frames in a row can replace the same cells; below it a frame skips a draw. Neither shows, but the count is not what the knob says per frame.
+- **Where:** `hyperspace/render.py:Renderer._copies_of`, `field_px_per_unit`
+- **What it does now:** a fitted instance field (`instances.<n>.fit`) is laid out through the camera it is drawn through, by that camera's field of view and the world origin's depth before it.
+- **The proper fix:** a fitted field is laid out through the reference camera (the default camera) while the camera that draws it flies, as `sandbox.fit` already lays it out.
+- **Cost while it stays:** a flying camera re-lays a fitted field out every frame as it moves: the copies grow, shrink and move with the camera's distance to the origin, and the sandbox fitted round them no longer matches what is drawn.
+
+### flight-lattices-flat
+
+- **Where:** `hyperspace/field.py:field` (its rows: a centre on screen, a scale and an alpha), `hyperspace/render.py:Renderer._copies_of`
+- **What it does now:** a 3D lattice's copies are laid in the geometry's plane, each at a 2D centre with a scale and fade from its depth (the field's own `perspective`), not at a 3D position.
+- **The proper fix:** an instance field's copies get true 3D positions in the geometry's frame, drawn through the camera like any geometry.
+- **Cost while it stays:** a camera flown round or through a 3D lattice sees a flat sheet of copies, its depth only painted on.
+
+### flight-sandbox-sphere-only
+
+- **Where:** `hyperspace/sandbox.py:fit`, `hyperspace/flight.py:Sphere`
+- **What it does now:** the sandbox is the bounding sphere of what the camera's scenes draw.
+- **The proper fix:** an ellipsoid or a box round the content: the same unit sphere under a scale per axis and a turn (`Sphere.to_world` / `to_unit` become that affine map), the flight model unchanged.
+- **Cost while it stays:** a flat layout (a grid of copies, a wide ring) leaves most of its sphere empty, so the camera spends much of its flight far above or below the content.
+
+### flight-hands-reference-eye
+
+- **Where:** `hyperspace/ghost.py:calibration` and the hands' placement (`through_eye`, `Settled.ref`); `hyperspace/sandbox.py:members` (a hands node is no member)
+- **What it does now:** the hands are placed in the world by a calibration fitted to the reference eye (the default camera at `EYE_DISTANCE`), whatever camera sees them, and the sandbox does not bound them.
+- **The proper fix:** decide what hands mean for a flying camera (riding with the camera as a cockpit's, or a place in the world the sandbox includes) and calibrate or bound them to it.
+- **Cost while it stays:** a flying camera that leaves the reference eye's place sees the hands from the side or behind, or not at all, and a person's reach no longer maps to what is in front of them.
+
+### flight-sandbox-on-air-only
+
+- **Where:** `hyperspace/app.py:_fit_sandboxes`
+- **What it does now:** the host fits the sandbox goal only for the on-air deck's flying cameras; an off-air deck's flying camera flies on in the goal it last had (the default sphere about the origin until it is fitted).
+- **The proper fix:** fit each deck's flying cameras against that deck's own graph and world, as the off-air integrate already runs per deck (`_off_air`).
+- **Cost while it stays:** a camera flown off air is bounded by a stale or default sphere, so it can wander away from what its scenes draw until its deck goes on air.
