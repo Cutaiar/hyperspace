@@ -39,7 +39,7 @@ from .view import ViewState
 def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     """The app's registry, library, router and loadable patches over the library at
     `home` (`machine`: the home for this machine's files — bindings.json,
-    last_install — default `home`); `env_seq` False builds
+    the machine store — default `home`); `env_seq` False builds
     without envelopes and sequencer. Its audio engine lists the default
     analyzer (`config.DEFAULT_ANALYZER`) on the ``audio`` source, as a fresh
     home does, so a route scaled by its drive keeps its scale."""

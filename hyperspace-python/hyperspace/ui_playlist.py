@@ -1,11 +1,11 @@
 """The playlist: choose one, play it, and write one. A playlist is the meta
 controller's, so it is not in the side pane: a
-**playlist** chip on GRAPH's deck row (open · new · duplicate ▾ · playlist;
-`ui_graph._deck_row`), lit while one plays, its hover saying where it has got to
+**playlist** chip on GRAPH's patch card (open · new · duplicate ▾ · playlist;
+`ui_graph._patch_block`), lit while one plays, its hover saying where it has got to
 (`where`), opens these controls in a popup under it (`popup`), `WIDTH` wide.
 
 Top to bottom: the file to play (or a new one by name), play and stop, back and on (the
-fade's seconds are the deck row's own, beside its fade), a line saying where it has got
+fade's seconds are the patch card's own, beside its fade), a line saying where it has got
 to, then the entries, each one row `ROW_H` tall (a trackpad's target): its place and name,
 its dwell and a × to take it out. The entries are a list of their own that scrolls, as tall as the screen leaves under the
 popup, so a long list never runs off its edge;
@@ -226,7 +226,7 @@ def page(panel, dt: float = 0.0) -> None:
 
 
 def label(panel) -> str | None:
-    """The deck row's chip: "playlist", or "playlist: <name>" once one is chosen;
+    """The patch card's chip: "playlist", or "playlist: <name>" once one is chosen;
     None: there is no playlist here."""
     s = _read(panel)
     if s is None:
@@ -238,14 +238,17 @@ def label(panel) -> str | None:
     return f"playlist: {name}"
 
 
-def chip(panel, st: dict) -> None:
-    """The **playlist** chip on GRAPH's deck row and its popup (`popup`). Lit while a list
+SHORT = "playlist"       # the chip's words where its card has no room for the list's name
+
+
+def chip(panel, st: dict, words: str | None = None) -> None:
+    """The **playlist** chip on GRAPH's patch card and its popup (`popup`). Lit while a list
     plays; the hover says where it has got to. `st`: GRAPH's state, where ⌘Z reads what
     is under the mouse (``pane_under``). Nothing with no playlist here (a test's panel)."""
     s = _read(panel)
     if s is None:
         return
-    if ui.lit_chip(f"{label(panel)}##graph.playlist", s["on"]):
+    if ui.lit_chip(f"{words or label(panel)}##graph.playlist", s["on"]):
         imgui.open_popup(POPUP)
     under = imgui.ImVec2(imgui.get_item_rect_min().x, imgui.get_item_rect_max().y + 4)
     if imgui.is_item_hovered():

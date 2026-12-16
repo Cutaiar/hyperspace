@@ -16,6 +16,11 @@
 //   u_phase    float     — the effect's clock: seconds × its speed fader
 //   u_time     float     — seconds, wall clock (for flicker that must not
 //                          stop when the speed is 0)
+//   u_dt       float     — seconds since the chain's last frame (1/60 on its
+//                          first, a quarter second at most): what a per-frame
+//                          step scales by, so a look holds at any frame rate
+//   u_frame    int       — the chain's frame count: one number for every pass
+//                          of a frame, the next on the next
 //   u_<clock>  float     — a `// @clock u_<clock> <rate-param> [period]` line
 //                          at the top of a file: a phase fx.py integrates
 //                          every frame at speed × that param (wrapped to the

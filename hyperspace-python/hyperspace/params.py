@@ -2236,8 +2236,10 @@ def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
 # ---- the cameras: each `camera.<n>` a world object a scene sees through ----
 CAMERA_GROUP = CAMERA_KIND
 # its params, `camera.<n>.<key>` (`_camera_params`), in order: its projection,
-# then the orbit that writes its pose
-CAMERA_KEYS = ("fov", "distance", "yaw", "pitch", "target.x", "target.y", "target.z")
+# the orbit that writes its pose, then flight, the other strategy that writes it
+CAMERA_KEYS = ("fov", "distance", "yaw", "pitch", "target.x", "target.y", "target.z",
+               "fly", "fly.roll", "fly.pitch", "fly.yaw", "fly.throttle", "fly.brake",
+               "fly.level", "fly.recall")
 # the orbit's pitch stops short of straight up or down: it orbits with y up
 CAMERA_PITCH_MOST = 1.55
 # the orbit's target's reach, world units (the shape's position's)
@@ -2263,8 +2265,9 @@ def _target_cell(st: CameraState, i: int):
 
 def _camera_params(r: Registry, name: str, st: CameraState) -> None:
     """Camera node `name`'s params over its state `st` (`<name>.<key>`):
-    its field of view, and the orbit that places it — how far from its
-    target it stands, its yaw and pitch about it, and the target. Group
+    its field of view, the orbit that places it — how far from its
+    target it stands, its yaw and pitch about it, and the target — and its
+    flight (`_flight_params`). Group
     `camera`, the loadable patch's, modulatable: a lane on the field of view
     breathes the framing. The fov's taper is linear, the distance's log."""
     g = CAMERA_GROUP
@@ -2302,6 +2305,50 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
                      tip="The point the camera orbits and looks at, in world units (shape "
                          "radii): x right, y up, z toward the default camera. 0 is the "
                          "world's centre.")
+    _flight_params(r, name, st)
+
+
+def _control_cell(st: CameraState, key: str, cast):
+    """A param's cell over camera `st`'s flight controls' `key`."""
+    return (lambda: getattr(st.controls, key)), (lambda v: setattr(st.controls, key, cast(v)))
+
+
+# the flight stick's three turns: (key, word, what +1 does)
+_FLY_TURNS = (("roll", "roll", "rolls right"), ("pitch", "pitch", "lifts the nose"),
+              ("yaw", "yaw", "swings the nose right"))
+
+
+def _flight_params(r: Registry, name: str, st: CameraState) -> None:
+    """Camera node `name`'s flight (`view.CameraState.fly_mode`): the mode,
+    the stick's roll, pitch and yaw (−1…1, momentary: never saved), the
+    throttle lever (saved) and the brake (never saved), and the two assists,
+    wings level (saved) and the recall (never saved). Every one an ordinary
+    param, so any controller flies it by a route."""
+    g = CAMERA_GROUP
+    n = name.rpartition(".")[2]
+    r.toggle(f"{name}.fly", f"Camera {n} fly", lambda: st.fly, st.fly_mode, group=g,
+             tip="Fly the camera through the world, roll, pitch and yaw and a throttle, "
+                 "inside a sphere round what its scenes draw that it cannot leave. Off: "
+                 "the orbit places it.")
+    for key, word, does in _FLY_TURNS:
+        r.continuous(f"{name}.fly.{key}", f"Camera {n} fly {word}",
+                     *_control_cell(st, key, float), lo=-1.0, hi=1.0,
+                     fmt=lambda v: f"{v:+.2f}", group=g, persist=False,
+                     tip=f"The flight stick's {word}, −1 to 1: +1 {does} at full rate, 0 holds. "
+                         "A stick or a tilt routed here flies it.")
+    r.continuous(f"{name}.fly.throttle", f"Camera {n} fly throttle",
+                 *_control_cell(st, "throttle", float), lo=0.0, hi=1.0, group=g,
+                 tip="The speed asked for: 0 the slowest the camera flies (it never stops), "
+                     "1 the fastest.")
+    r.continuous(f"{name}.fly.brake", f"Camera {n} fly brake",
+                 *_control_cell(st, "brake", float), lo=0.0, hi=1.0, group=g, persist=False,
+                 tip="Takes the speed back toward the slowest: 1 all the way.")
+    r.toggle(f"{name}.fly.level", f"Camera {n} fly level", *_control_cell(st, "level", bool),
+             group=g, tip="The wings level themselves whenever the roll is centred.")
+    r.toggle(f"{name}.fly.recall", f"Camera {n} fly recall", *_control_cell(st, "recall", bool),
+             group=g, persist=False,
+             tip="Turns the camera back toward the middle of its sphere and levels it, "
+                 "until it is near the middle.")
 
 
 # ---- the mattes' values ----

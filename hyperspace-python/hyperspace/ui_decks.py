@@ -146,7 +146,7 @@ def deck_tip(name: str, on: bool, shown: bool) -> ui.Tip:
             ("Off air: what it holds reaches no room until the crossfader brings it up, "
              "and the canvas is framed red while you are on it."),
             "Controllers go where their players' duties say, whichever you look at.",
-            ("Loads: a pad or an F-key loads the deck off air; open on the head's row loads "
+            ("Loads: a pad or an F-key loads the deck off air; open on the head's patch card loads "
              "there too, and new makes its patch on the deck this panel shows."),
         ),
         facts=(ui.Fact("air", air_words(on), "live" if on else "warn"),))

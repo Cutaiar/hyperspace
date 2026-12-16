@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 import pytest
 from support.undo import DT, SETTLE, boot
 
-from hyperspace import surface, undo
+from hyperspace import machinestore, surface, undo
 from hyperspace.library import LOADABLE, thumb_path
 from hyperspace.surface import Batch, ClientsDevice, Command, patchpics
 from hyperspace.surface.refusal import BAD_COMMAND, NOTHING, REFUSED, ROLE
@@ -162,7 +162,7 @@ def test_what_a_launch_opens_is_set_by_the_panel_alone_and_read_on_the_lines(rig
     steps = (len(rig.undo.stack), len(rig.meta_undo.stack))
     got = _send(rig, Command("launch_opens", LOADABLE, {"opens": "screen"}))
     assert got.ok and rig.api.lines(rig.panel)["launch"] == "screen"
-    assert (rig.lib.machine / "launch_opens").read_text() == "screen\n"
+    assert machinestore.read(rig.lib.machine, machinestore.LIBRARY)["launch_opens"] == "screen"
     assert (len(rig.undo.stack), len(rig.meta_undo.stack)) == steps      # no undo step
     bad = _send(rig, Command("launch_opens", LOADABLE, {"opens": "newest"}))
     assert not bad.ok and "one of startup, latest, screen" in bad.refusal.words

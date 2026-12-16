@@ -176,7 +176,7 @@ class Hotplug:
         return [g.win for g in self.held]
 
     def away_spots(self) -> dict[str, tuple]:
-        """Where each window with none open now was, by its display's memory: for windows.json,
+        """Where each window with none open now was, by its display's memory: for this Mac's kept places (`placement.save`),
         as a display unplugged at a quit keeps its spot."""
         out = dict(self.gone_spots)
         for g in self.held:

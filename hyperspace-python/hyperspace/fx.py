@@ -118,7 +118,7 @@ from __future__ import annotations
 import functools
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
@@ -1239,6 +1239,18 @@ def retaper_of(pid: str, files: dict[str, EffectSpec]
 
 # ---- GL ----
 
+FRAME_S = 1.0 / 60.0       # the frame interval a pass is told when there is no last frame
+MAX_DT = 0.25               # the longest frame interval a pass is told (a stall's)
+
+
+def frame_interval(t: float, last: float | None) -> float:
+    """The interval from the frame time `last` to `t`, in seconds: FRAME_S
+    with no last frame or none before `t`, at most MAX_DT."""
+    if last is None or not t > last:
+        return FRAME_S
+    return min(t - last, MAX_DT)
+
+
 # every effect is compiled inside this: the shared helpers (string 1,
 # shaders/_common.glsl), the lib (string 2) and the effect file (string 3)
 # — #line makes a compile error name the file's own line
@@ -1247,6 +1259,8 @@ uniform sampler2D u_src;   // the frame so far
 uniform vec2 u_res;        // its size, px
 uniform float u_phase;     // the effect's clock: seconds × its speed
 uniform float u_time;      // seconds, wall clock
+uniform float u_dt;        // seconds since the chain's last frame (FRAME_S on its first)
+uniform int u_frame;       // the chain's frame count (`FxChain._frame`)
 uniform float u_mix;       // its mix (wet/dry)
 uniform int u_blend;       // index into BLENDS
 uniform int u_opaque;      // 1 on an opaque ground (window, fullscreen): alpha stays 1
@@ -1438,6 +1452,9 @@ class FxChain:
         self._tried: dict[str, str] = {}        # name → source of the last attempt
         self.errors: dict[str, str] = {}
         self._frame = 0
+        self.dt = FRAME_S       # this chain frame's interval (`u_dt`, `_clock`)
+        self._clocked: tuple[int, float] | None = None  # (frame, t) of the last frame clocked
+        self.fed_by = None      # the node that fed this pass's input (`run_one`'s `source`)
         self.opaque = False     # the ground is opaque: every pass writes alpha 1 (Renderer.draw)
         self.mandel = None      # `mandel.Gl`, the hook's GL objects, made on first use
         # the dream's — its GL objects (`dreamhook.Gl`), the worker
@@ -1555,6 +1572,8 @@ class FxChain:
         self._set(prog, "u_res", (float(w), float(h)))
         self._set(prog, "u_phase", float(st.phase.get(name, 0.0)))
         self._set(prog, "u_time", float(t))
+        self._set(prog, "u_dt", float(getattr(self, "dt", FRAME_S)))
+        self._set(prog, "u_frame", int(self._frame))
         self._set(prog, "u_mix", float(v["mix"]))
         self._set(prog, "u_blend", int(v["blend"]))
         self._set(prog, "u_opaque", opaque)
@@ -1572,6 +1591,15 @@ class FxChain:
         for c in getattr(spec, "clocks", None) or ():
             self._set(prog, c.uniform, float(clocks.get(name, {}).get(c.uniform, 0.0)))
 
+    def _clock(self, t: float) -> None:
+        """The frame interval `dt` (`u_dt`): at the first pass of a chain
+        frame, the time from the first pass of the last chain frame that ran
+        one to `t` (`frame_interval`). Every later pass of the frame keeps it."""
+        at = getattr(self, "_clocked", None)
+        if at is None or at[0] != self._frame:
+            self.dt = frame_interval(t, None if at is None else at[1])
+            self._clocked = (self._frame, t)
+
     def ready(self, name: str) -> bool:
         """Whether effect `name` has a program to run (built now if it has
         not been tried): False for a file that never compiled."""
@@ -1583,7 +1611,7 @@ class FxChain:
                 res: tuple[int, int] | None = None,
                 field: moderngl.Texture | None = None,
                 knobs: dict[str, tuple[moderngl.Texture, float]] | None = None,
-                stack: dict | None = None) -> None:
+                stack: dict | None = None, source: Hashable | None = None) -> None:
         """One effect's pass (a `graph.Effect` node's): its
         program over `src` into `dst`'s viewport, every uniform set, the
         clocks moved first (once per frame time,
@@ -1609,7 +1637,14 @@ class FxChain:
         refused in words before it got here. `stack`: a delay's
         kept frames on the effect's `stack` port (`stack.DelayStack.read`: the
         array, each frame's layer and age newest first), bound on
-        unit 2; None, and the file's `stack_at` reads transparent black."""
+        unit 2; None, and the file's `stack_at` reads transparent black.
+        `source`: what names `src`'s picture within this chain frame (the
+        graph's node that fed it, `graph.FieldEffect.image`), so a hook may
+        share work between two passes over one picture (`flowhook`); None:
+        nothing does, and the texture alone is no such name (the pool hands
+        one texture to several pictures in a frame)."""
+        self._clock(t)
+        self.fed_by = source
         self.state.advance_to(t)
         spec = self.state.specs.get(name)
         given = knobs or {}

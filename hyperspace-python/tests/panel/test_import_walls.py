@@ -105,8 +105,9 @@ def _reach():
 
 
 def test_no_panel_module_imports_an_engine_module_but_surface_its_libraries_and_the_pure_leaves():
-    """The panel imports `surface`, its own libraries (`LIBS`) and the pure
-    leaves (`PURE`) of the engine, nothing else, nested imports included."""
+    """The panel imports `surface`, its own libraries (`LIBS`), the leaves both
+    sides share (`SHARED`) and the pure leaves (`PURE`) of the engine, nothing
+    else, nested imports included."""
     reach = _reach()
     assert len(reach.panel_files()) > 20
     got = [f"{r['module']}:{r['line']} imports {r['imports']}" for r in reach.engine_imports()]

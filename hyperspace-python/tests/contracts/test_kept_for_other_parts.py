@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from contracts._4 import PACKAGE, refusal, report
-from hyperspace import glsl
+from hyperspace import glsl, machinestore
 from hyperspace.hotreload import MODULES
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -248,8 +248,8 @@ def test_ctrl_c_quits_the_real_app_without_a_traceback(quiet_on_a_mac, gl_window
     assert "KeyboardInterrupt" not in err, f"Ctrl-C unwound the stack:\n{tail}"
     assert p.returncode == 0, f"Ctrl-C exited {p.returncode}:\n{tail}"
     # the teardown ran: `_quiet(save_windows)` is its first line, and nothing
-    # else in a launch writes this file (placement.py)
-    assert (home / "windows.json").exists(), f"Ctrl-C skipped the teardown:\n{tail}"
+    # else in a launch writes the windows' places (placement.py)
+    assert machinestore.read(home, machinestore.WINDOWS), f"Ctrl-C skipped the teardown:\n{tail}"
     assert time.monotonic() - sent < QUIT_S
 
 

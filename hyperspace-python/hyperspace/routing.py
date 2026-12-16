@@ -1092,7 +1092,6 @@ def keymap() -> list[Binding]:
         ("RIGHT", "shape.1.form", "step", 1), ("LEFT", "shape.1.form", "step", -1),
         ("SPACE", "shape.1.rotate", "toggle"), ("P", "shape.1.points", "toggle"),
         ("L", "shape.1.lines", "toggle"), ("F", "shape.1.faces", "toggle"),
-        ("LEFT_BRACKET", "shape.1.bright", "step", -3), ("RIGHT_BRACKET", "shape.1.bright", "step", 3),
         ("COMMA", "shape.1.speed", "step", -4), ("PERIOD", "shape.1.speed", "step", 4),
         ("M", "audio.mic", "toggle"), ("K", "audio.play", "toggle"),
         ("G", "output.passthrough", "toggle"),
@@ -1118,6 +1117,22 @@ def padmap() -> list[Binding]:
         ("hat:N", "shape.1.bright", "step", 3), ("hat:S", "shape.1.bright", "step", -3),
     ]
     return [Binding(src, pid, op, *arg) for src, pid, op, *arg in rows]
+
+
+def flight_rows(camera: str, role: str = "") -> list[Binding]:
+    """The twin-stick rows that fly camera node `camera` (`camera.1`:
+    `params._flight_params`) from a pad (`role` its qualifier, "" the
+    primary): the right stick rolls (X) and pitches (Y, pulled back lifts
+    the nose), the left stick's X yaws, the right trigger opens the throttle
+    past its lever (half the range at full squeeze: the default lever's 0.5
+    to full) and the left trigger brakes. Every row a push
+    about the axis's rest, so a centred stick and released triggers leave
+    the bases; each takes its axis off the sticks' steering job
+    (`gamepad.steer`)."""
+    axis = qualified("axis", role)
+    rows = (("RX", "roll", 1.0), ("RY", "pitch", -1.0), ("LX", "yaw", 1.0),
+            ("RT", "throttle", 0.5), ("LT", "brake", 1.0))
+    return [Binding(f"{axis}:{a}", f"{camera}.fly.{key}", "push", depth) for a, key, depth in rows]
 
 
 def press_momentary(p: Param, source: str, down: bool) -> None:

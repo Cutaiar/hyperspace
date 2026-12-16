@@ -504,6 +504,19 @@ def test_a_modifier_of_no_kind_bad_params_or_none_by_that_id_is_refused(rig):
     assert rig.table.modifiers == ()
 
 
+def test_a_modifier_is_added_with_its_params_clamped_to_their_kinds_range_and_says_so(rig):
+    got = _land(rig, Command("add_modifier", "scale",
+                             {"inputs": [LANE], "params": {"mul": 9.0, "offset": -5, "clamp": 3}}))
+    mid = got.results[0]["id"]
+    assert got.results[0]["notes"] == ["mul 9 is clamped to 4, inside -4…4",
+                                       "offset -5 is clamped to -1, inside -1…1",
+                                       "clamp 3 is clamped to 1, inside 0…1"]
+    assert rig.table.modifier(mid).params == {"mul": 4.0, "offset": -1.0, "clamp": 1.0}
+    assert rig.reg[f"{mid}.mul"].value == 4.0
+    mid = _land(rig, Command("add_modifier", "combine", {"params": {"how": 9}})).results[0]["id"]
+    assert rig.table.modifier(mid).params["how"] == 4.0
+
+
 # ---- the routing read and the sinks ----
 
 
@@ -534,6 +547,17 @@ def test_the_routing_read_gives_a_modifier_its_inputs_params_and_lane(rig):
     assert {p["pid"] for p in m["params"]} >= {f"{mid}.mul", f"{mid}.offset"}
     offered = [a for a, _ in rig.api.routing(rig.panel)["mod_sources"] if a != m["address"]]
     assert offered[m["at_inputs"][0]] == LANE
+
+
+def test_a_smooth_modifiers_feel_in_the_routing_read_follows_its_params_as_they_move(rig):
+    mid = _land(rig, Command("add_modifier", "smooth", {"inputs": [LANE]})).results[0]["id"]
+    assert rig.api.routing(rig.panel)["modifiers"][0]["feel"]["atk"] == pytest.approx(0.05)
+    rig.reg[f"{mid}.attack"].set(1.5)
+    rig.reg[f"{mid}.release"].set(2.0)
+    (m,) = rig.api.routing(rig.panel)["modifiers"]
+    assert (m["feel"]["atk"], m["feel"]["rel"]) == (pytest.approx(1.5), pytest.approx(2.0))
+    rig.reg[f"{mid}.spring"].set(True)
+    assert rig.api.routing(rig.panel)["modifiers"][0]["feel"]["mode"] == "spring"
 
 
 def test_a_base_subscriber_added_with_no_ends_starts_where_its_param_sits(rig):

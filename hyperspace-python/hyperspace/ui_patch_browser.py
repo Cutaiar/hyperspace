@@ -1,7 +1,7 @@
 """The patch browser: the library's loadable patches as a grid of pictures.
 
 It is the last thing in the pane's **patches** section (`ui_loadable.page`),
-beside **open** on GRAPH's deck row (`ui_browse`), which stays the Mac's own
+beside **open** on GRAPH's patch card (`ui_browse`), which stays the Mac's own
 file dialog:
 
   library › party   12 patches  retake  finder  trash     where it is, what is there
