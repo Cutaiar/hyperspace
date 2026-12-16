@@ -117,6 +117,7 @@ from .read import (
     decks_of,
     describe,
     described,
+    face_inputs,
     feel,
     key_chords,
     key_fires,
@@ -680,6 +681,11 @@ class Surface:
         deck's patch (`kinects.cloud_crop`): its ``cloud`` and its ``quads``
         as tables; None: no cloud node names it."""
         return kinects.cloud_crop(self.deck_of(by), role)
+
+    def face_inputs(self, by: Client, node: Any) -> dict[str, Any] | None:
+        """Shape `node`'s face table and which of its face inputs are wired
+        in `by`'s deck's patch (`read.face_inputs`); None: no such shape."""
+        return face_inputs(self, by, node) if isinstance(node, str) else None
 
     def subscribe(self, by: Client, ids: Any) -> dict[str, Any] | Refusal:
         """`by`'s fast feed watches `ids`, a list of param and stream ids

@@ -7,7 +7,7 @@ import itertools
 
 import pytest
 
-from hyperspace import ui, ui_fields, ui_graph, ui_pane, ui_shape
+from hyperspace import ui, ui_faces, ui_fields, ui_graph, ui_pane, ui_shape
 from hyperspace.geometry import shape_index
 from panel._1 import shape_page, shape_pane
 
@@ -30,7 +30,7 @@ def test_selecting_the_shape_shows_its_state_in_sections_under_the_wireframe(tmp
     with shape_pane(tmp_path, monkeypatch) as (r, d):
         assert ui_pane.showing(r.panel) == "selection"
         assert r.panel.graph_selected == "render:shape.1"
-        assert ui_shape.shown(r.panel, S) == ("shape", "transform", "spin", "look")
+        assert ui_shape.shown(r.panel, S) == ("shape", "transform", "spin", "look", "faces")
         # every section's params, by id, in the pane
         for pid in ("shape.1.form", *ui_shape.ids(S, ui_shape.TRANSFORM), *ui_shape.ids(S, ui_shape.SPIN), "shape.1.bright",
                     "shape.1.depth4", "shape.1.points", "shape.1.lines", "shape.1.three_d",
@@ -56,7 +56,7 @@ def test_the_fractal_section_shows_only_while_the_shape_is_a_fractal(tmp_path, m
         assert not any(pid in d.rects for pid in ui_shape.ids(S, ui_shape.FRACTAL))
         r.reg["shape.1.form"].set(shape_index("Menger sponge"))
         d.run(d.wait(3))
-        assert ui_shape.shown(r.panel, S) == ("shape", "transform", "spin", "look", "fractal")
+        assert ui_shape.shown(r.panel, S) == ("shape", "transform", "spin", "look", "faces", "fractal")
         for pid in ui_shape.ids(S, ui_shape.FRACTAL):
             d.rect(pid)
         assert d.rect("shape.1.face_map")[1] < d.rect("shape.1.frac_dive")[1]
@@ -138,3 +138,42 @@ def test_the_spin_section_draws_its_rates_and_phases_as_knobs_two_to_a_row(tmp_p
         # inside the pane
         (px, _), (pw, _) = ui_graph._state(r.panel)["details_rect"]
         assert all(px <= rect[0] and rect[2] <= px + pw for rect in rects)
+
+
+def _table(r):
+    return dict(r.loaded_patch.graph.spec.wiring().face_tables).get(S, ())
+
+
+def test_a_click_on_a_face_moves_it_to_the_next_input_and_a_fill_sets_them_all(tmp_path,
+                                                                               monkeypatch):
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        assert _table(r) == ()
+        faces = r.panel.client.shape(int(r.reg["shape.1.form"].base))["faces"]
+        assert faces > 1
+        for f in range(min(faces, ui_faces.SHOWN)):
+            d.rect(f"shape.1.faces.{f}")                     # a chip a face
+        # face 2 from input 1 to the next: nothing else is wired, so its pattern (0)
+        d.run(d.click("shape.1.faces.1"), d.park(), d.wait(2))
+        got = _table(r)
+        assert len(got) == faces and got[1] == 0 and set(got[:1] + got[2:]) == {1}
+        # "pattern": every face its pattern; "all 1": the table gone
+        d.run(d.click("shape.1.faces.fill.3"), d.park(), d.wait(2))
+        assert _table(r) == (0,)
+        d.run(d.click("shape.1.faces.fill.0"), d.park(), d.wait(2))
+        assert _table(r) == ()
+
+
+def test_the_fills_and_the_click_order_follow_the_wired_inputs():
+    assert ui_faces.choices([]) == [0, 1]
+    assert ui_faces.choices([1, 3, 2]) == [0, 1, 2, 3]
+    assert [ui_faces.next_input(k, [1, 3]) for k in (0, 1, 3, 4)] == [1, 3, 0, 0]
+    assert ui_faces.fill("all 1", [1, 2]) == []
+    assert ui_faces.fill("alternate", [1, 3, 4]) == [1, 3]
+    assert ui_faces.fill("alternate", [1]) == [1, 0]
+    assert ui_faces.fill("cycle", [4, 2]) == [1, 2, 4]
+    assert ui_faces.fill("cycle", []) == []
+    assert ui_faces.fill("pattern", [2]) == [0]
+    assert ui_faces.faces_of({"faces": 24}, ()) == 24
+    assert ui_faces.faces_of({"faces": 0}, (1, 2, 0)) == 3
+    assert ui_faces.faces_of(None, ()) == ui_faces.ROW
+    assert [ui_faces.label(k) for k in (0, 1, 4)] == ["·", "1", "4"]

@@ -20,6 +20,8 @@ Its sections, top to bottom (`SECTIONS`):
 - **look**: brightness, 4D depth, points, lines, faces and the 3D switch,
   the layers' opacities (the faces' only while there are faces), screen
   strokes, and what the faces show;
+- **faces**: which picture input each face shows, the shape's face table
+  (`ui_faces`);
 - **fractal**, only while the shape is a fractal: how deep the view is and
   whether a grab holds the shape or the space, then the dive, the detail,
   the reach and the near, Additive and To the top;
@@ -40,7 +42,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_fields, ui_kit
+from . import ui, ui_client, ui_faces, ui_fields, ui_kit
 from .paramspec import PAN_FLIP, PLANE_NAMES, Kind
 
 # each section's params by their keys, under the node's id
@@ -60,11 +62,13 @@ SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("transform", "transform", TRANSFORM),
     ("spin", "rot", SPIN),
     ("look", None, LOOK),
+    ("faces", None, ()),
     ("fractal", None, FRACTAL),
 )
 NAMED = frozenset(k for _, _, keys in SECTIONS for k in keys)   # every key a section names
 OTHER = "other"          # the header over a param of the node no section names
 PLANES_CELL = "planes"   # the spin's joined plane toggles, one cell
+FACES = "faces"          # the face table's section, no params (`ui_faces`)
 
 
 def ids(name: str, keys) -> tuple[str, ...]:
@@ -220,6 +224,9 @@ def draw(panel, name: str, pids, dive=None) -> None:
         if title == "shape":
             hero(panel, name, sh)
             panel._shape_combo(f"{name}.{FORM}")
+            continue
+        if title == FACES:
+            ui_faces.draw(panel, name, sh)
             continue
         if title == "fractal":
             for i, s in enumerate(fractal_lines(panel, name, dive, sh)):

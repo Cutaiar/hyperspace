@@ -217,3 +217,14 @@ def test_a_second_scene_through_a_delay_reaches_its_faces_a_frame_later(ctx):
     assert r.face_error == "", r.face_error
     plain_later = _draw(ctx, wired_renderer(ctx, None, pairs[:2]), _faces(), frames=2)[0]
     assert not np.array_equal(later, plain_later)
+
+
+def test_the_read_says_a_shapes_table_and_its_wired_inputs(rig):
+    assert rig.api.face_inputs(rig.panel, "shape.1") == {"table": [], "wired": []}
+    for cmd in (Command("wire", "shape.1.faces3", {"from": "channel.a"}),
+                Command("face_inputs", "shape.1", {"table": [3, 0]})):
+        got = _send(rig, cmd)
+        assert got.ok, got.refusal
+    assert rig.api.face_inputs(rig.panel, "shape.1") == {"table": [3, 0], "wired": [3]}
+    assert rig.api.face_inputs(rig.panel, "shape.4") is None
+    assert rig.api.shape(rig.panel, 3)["faces"] == 24      # the tesseract's square faces

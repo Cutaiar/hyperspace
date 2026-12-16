@@ -415,7 +415,7 @@ def test_a_shape_reads_as_the_catalog_and_its_built_geometry_say(rig):
     sh, g = geometry.SHAPES[i], geometry.geom(i)
     assert got == {"index": i, "name": sh.name, "alias": sh.alias, "cells": 8, "dims": 4,
                    "family": sh.family, "sym": sh.sym, "corners": g["n"], "edges": g["m"],
-                   "fractal": False}
+                   "faces": 24, "fractal": False}
     assert rig.api.shape(t, geometry.shape_index("Menger sponge"))["fractal"] is True
 
 

@@ -561,6 +561,11 @@ class PanelClient:
         (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
         return self.api.cloud_crop(self.me, role)
 
+    def face_inputs(self, shape: str) -> dict[str, Any] | None:
+        """Shape `shape`'s face table and its wired face inputs
+        (`Surface.face_inputs`), read at once; None: no such shape."""
+        return self.api.face_inputs(self.me, shape)
+
     def node_mode(self, node: str) -> dict[str, Any] | None:
         """Node mode on `node` of the deck's patch (`Surface.node_mode`): the
         controllers that can point at it, where each is, why it may not
