@@ -7,9 +7,12 @@ writer wins: a client's base written in a frame lands after a desk's
 (DECISIONS, "The control API"). Clients take turns: each client's batches
 land in the order it sent them, and next is always the oldest waiting of
 the client whose last landing is the longest ago (one with nothing landed
-since it last had nothing waiting goes first). So between clients with one
-batch each the batch that arrived last lands last, and one client's backlog
-never holds up another's next batch, in this frame or the next. Then the ramps step, and the events and the fast feeds are read
+since it last had nothing waiting goes first). So with no client's batches
+left waiting from an earlier frame, and one batch each, the batch that
+arrived last lands last; and one client's backlog never holds up another's
+next batch, in this frame or the next, which can land the newer batch of
+a client with nothing waiting before the older batches of one with a
+backlog. Then the ramps step, and the events and the fast feeds are read
 (`Surface.observe`).
 
 The drain is capped per frame, as the OSC device caps its datagrams: at
@@ -72,8 +75,7 @@ class ClientsDevice:
             if last is not None:
                 _, was, told = self.waiting[last]
                 if (was.gesture, was.phase, was.dry) == (batch.gesture, "perform", batch.dry):
-                    # it takes the place of the older and lands where it arrived: after
-                    # what another client sent in between
+                    # it takes the place of the older as this client's newest waiting
                     del self.waiting[last]
                     self.waiting.append((by, batch, answer))
                     if told is not None:

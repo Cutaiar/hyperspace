@@ -240,13 +240,16 @@ def _a_launch_waits_for_its_read(monkeypatch):
 @pytest.fixture(autouse=True)
 def _the_landing_never_runs_out_of_time(monkeypatch):
     """The control API's drain stops landing other clients' batches once a
-    frame has spent `surface.device.BUDGET_MS` on them, which a loaded
-    machine can pass in a test that sends a few batches a frame. Tests are
-    about what lands, so the drain's clock stands still; the tests of the
-    budget give it a clock of their own."""
+    frame has spent `surface.device.BUDGET_MS` on them, and its server stops
+    reading once it has spent `wire.server.READ_MS`, which a loaded machine
+    can pass in a test that sends a few a frame. Tests are about what lands
+    and what is read, so both clocks stand still; the tests of the budgets
+    give them clocks of their own."""
     from hyperspace.surface import device
+    from hyperspace.surface.wire import server
 
     monkeypatch.setattr(device, "_clock", lambda: 0.0)
+    monkeypatch.setattr(server, "_clock", lambda: 0.0)
 
 
 @pytest.fixture(autouse=True)

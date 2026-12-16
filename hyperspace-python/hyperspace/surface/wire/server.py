@@ -85,9 +85,11 @@ fed, within its own bounds (above), into `ingest.Lanes`, which the
 device's `feed` publishes under its role in the feed slot and an
 armed Learn may take (`Lanes.learn`); ZeroMQ's ROUTER
 takes them from each peer in turn. A message over `MAX_BYTES` drops its
-peer (ZeroMQ's MAXMSGSIZE). A batch from a client of any role but
-``panel`` holds at most `MAX_COMMANDS` commands; one with more is refused
-whole in words, so no one batch costs the landing more than a few ms.
+peer (ZeroMQ's MAXMSGSIZE). From a peer that is not a ``panel`` session, a
+message over `MAX_REQUEST` is refused in words unread, under the ``ask``
+found at either end of it (`_ask_of`), and a batch holds at
+most `MAX_COMMANDS` commands, one with more refused whole in words, so no
+one request costs the reading or the landing more than a few ms.
 Nothing here blocks or starts a thread: libzmq's I/O thread moves the bytes.
 
 **Hot reload.** The sockets, the sessions and the token live on the
@@ -100,6 +102,7 @@ import contextlib
 import json
 import math
 import os
+import re
 import secrets
 import stat
 import time
@@ -121,7 +124,8 @@ TRANSPORTS = ("ipc", "tcp")
 LOOPBACK = "127.0.0.1"
 MAX_MESSAGES = 64          # requests read a frame, every client's together
 READ_MS = 2.0              # the reading's time a frame; one request is always read
-MAX_BYTES = 1 << 16        # a request's largest; a peer that sends more is dropped
+MAX_BYTES = 1 << 20        # a request's largest; a peer that sends more is dropped
+MAX_REQUEST = 1 << 16      # a request's largest but a panel's; more is refused unread
 MAX_COMMANDS = 64          # a batch's commands over the wire, but a panel's
 EVENT_HWM = 10_000         # events queued a subscriber before it loses the oldest
 FEED_HWM = 4
@@ -140,6 +144,7 @@ PROTOCOL_WORDS = "this engine speaks {ours}, not {theirs!r}; update the client"
 TOKEN_WORDS = "the token is not this engine's; read it again from {path}"
 ROLE_WORDS = "this engine admits {roles} over the wire, not {role!r}"
 COMMANDS_WORDS = "a batch holds at most {most} commands over the wire, not {n}; send them as more batches"
+REQUEST_WORDS = "a request holds at most {most} bytes over the wire, not {n}; send less in each"
 HELLO_FIRST = "say hello first"
 
 
@@ -167,6 +172,18 @@ def _number(x: Any) -> float | None:
 
 
 _clock = time.perf_counter
+_ASK = re.compile(rb'"ask"\s*:\s*(-?\d{1,18}|"[^"\\]{0,64}"|null)')
+EDGE = 256                 # the bytes at each end of a request too large to read where its ask is looked for
+
+
+def _ask_of(data: bytes) -> Any:
+    """The ``ask`` of a request too large to read, found in its last
+    `EDGE` bytes or else its first, so its refusal reaches the asker; None
+    when neither holds one."""
+    tail, head = _ASK.findall(data[-EDGE:]), _ASK.findall(data[:EDGE])
+    if tail:
+        return json.loads(tail[-1])
+    return json.loads(head[0]) if head else None
 
 
 def _folder(raw: Any) -> Path:
@@ -279,7 +296,7 @@ class Server:
                                    HEARTBEAT_IVL=HEARTBEAT_MS[0], HEARTBEAT_TIMEOUT=HEARTBEAT_MS[1])
         self.events = self._socket(zmq.PUB, SNDHWM=EVENT_HWM)
         self.feeds = self._socket(zmq.PUB, SNDHWM=FEED_HWM)
-        self.pull = self._socket(zmq.PULL, RCVHWM=INGEST_HWM, MAXMSGSIZE=MAX_BYTES)
+        self.pull = self._socket(zmq.PULL, RCVHWM=INGEST_HWM, MAXMSGSIZE=MAX_REQUEST)
         self.addr: dict[str, str] = {}
         try:
             for name, sock in (("cmd", self.router), ("events", self.events), ("feed", self.feeds),
@@ -346,6 +363,12 @@ class Server:
             if len(frames) != 2:
                 continue                     # not a DEALER's one-part message
             ident, data = frames
+            if len(data) > MAX_REQUEST:
+                s = self.sessions.get(ident)
+                if s is None or s.client.role != PANEL:
+                    self._refuse(ident, _ask_of(data), Refusal(BAD_COMMAND, REQUEST_WORDS.format(
+                        most=MAX_REQUEST, n=len(data))))
+                    continue
             self._handle(ident, data, clients, surface)
         if self.pull is not None and self.lanes is not None:
             self.ingest(self.lanes)
@@ -498,7 +521,7 @@ class Server:
                    "client": got.id, "role": got.role, "topic": topic.decode(),
                    "events": self.addr["events"], "feed": self.addr["feed"],
                    "ops": list(OPS), "verbs": sorted(VERBS if verbs is None else verbs),
-                   "max_bytes": MAX_BYTES,
+                   "max_bytes": MAX_BYTES if got.role == PANEL else MAX_REQUEST,
                    "max_commands": None if got.role == PANEL else MAX_COMMANDS}
         lanes = self.lanes
         if got.role in INGEST_ROLES and self.pull is not None and lanes is not None:
