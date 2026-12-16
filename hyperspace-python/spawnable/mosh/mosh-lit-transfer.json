@@ -1,0 +1,124 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "mosh lit transfer",
+ "note": "The motion inlet's movement drags the paint inlet, but only where the paint is bright: a Flow of the motion video multiplied (Combine) by the paint's own brightness (To field, unsigned), so its highlights smear with the other video and its shadows hold still. Set To field's Read to peak for colour to count as bright, or put a Scale (× below 0) after it to move the shadows instead.",
+ "nodes": [
+  {
+   "kind": "composite"
+  },
+  {
+   "kind": "effect",
+   "file": "tofield"
+  },
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "combine"
+  },
+  {
+   "kind": "effect",
+   "file": "mosh"
+  },
+  {
+   "kind": "delay"
+  }
+ ],
+ "wires": [
+  {
+   "from": "composite.1",
+   "to": "tofield.1.slot.1.image"
+  },
+  {
+   "from": "composite.1",
+   "to": "mosh.1.slot.1.image"
+  },
+  {
+   "from": "flow.1.slot.1",
+   "to": "combine.1.slot.1.image"
+  },
+  {
+   "from": "tofield.1.slot.1",
+   "to": "combine.1.slot.1.field"
+  },
+  {
+   "from": "combine.1.slot.1",
+   "to": "mosh.1.slot.1.field"
+  },
+  {
+   "from": "mosh.1.slot.1",
+   "to": "delay.1.image"
+  },
+  {
+   "from": "delay.1",
+   "to": "mosh.1.slot.1.stack"
+  }
+ ],
+ "values": {
+  "tofield.1.on": true,
+  "tofield.1.about": 1,
+  "flow.1.on": true,
+  "flow.1.gain": 2.0,
+  "combine.1.on": true,
+  "combine.1.how": 1,
+  "mosh.1.on": true,
+  "mosh.1.refresh": 0.005
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "paint",
+   "type": "image",
+   "to": "composite.1.under",
+   "was": "scene"
+  },
+  {
+   "id": "motion",
+   "type": "image",
+   "to": "flow.1.slot.1.image",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "mosh.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:composite.1": [
+   0,
+   0
+  ],
+  "render:tofield.1": [
+   240,
+   -160
+  ],
+  "render:flow.1": [
+   240,
+   -360
+  ],
+  "render:combine.1": [
+   480,
+   -240
+  ],
+  "render:mosh.1": [
+   720,
+   0
+  ],
+  "render:delay.1": [
+   720,
+   220
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}
