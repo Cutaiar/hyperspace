@@ -28,7 +28,7 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
 }
 ```
 
-- No file, or a `pid` that is not running: no engine. Show "engine not
+- No file, or a `pid` that is not running: no engine. Say "engine not
   running", retry every few seconds, never block.
 - The token changes at every engine start. Read the file again after a
   `token` refusal or a lost connection.
@@ -95,7 +95,7 @@ patch's params, less the knobs that can cost a frame. Anything else is refused
 in words (`role`, `meta`, `cost`, `outside`, `alias`). R7, never driven
 without a token, is the token above.
 
-## 4. What the plugin shows (R1), from events
+## 4. What the plugin draws (R1), from events
 
 Read a **snapshot** once after hello, and again when an event says the
 patch changed (`patch`, `edited`, `table`, `graph`, `params`) or a `gap`.
@@ -129,9 +129,13 @@ language client uses) what the plugin's window draws:
   last line, `warning` its warning; `said` counts how many times each was
   said, so the same words said again are news again.
 - **Lane labels:** `lanes` has every lane scheme the engine's router names,
-  each lane's label and the params it is routed to. The host's own scheme is
+  each lane's label and the params it is routed to. It is read from the
+  deck's live routing table, whichever file holds it (today the patch's
+  routes and `bindings.json`; the meta controller's `desk` once that holds
+  the desk's rows), so it follows that move with no change here; nothing in
+  it reads a file. The host's own scheme is
   made by the fast ingest channel (R3, below). Until it lands there is no
-  `host` scheme; show the slots unlabelled.
+  `host` scheme; draw the slots unlabelled.
 - **`seq` and `run`:** the event feed's place when the snapshot was built.
   Drop events with `seq` ≤ it.
 
@@ -184,7 +188,7 @@ most once a second; keep the last one in memory for `getStateInformation`):
 - It writes nothing and is no undo step.
 - A patch over 60 KB as a request carries it is refused `bad-value`
   ("patch_out: the patch is N KB as a request carries it; a blob is 60 KB at
-  most…"): it could not come back in. Show the words and keep the last blob that fitted.
+  most…"): it could not come back in. Say the words and keep the last blob that fitted.
 
 **In.** When the project reopens (`setStateInformation`), after hello:
 
@@ -194,18 +198,19 @@ most once a second; keep the last one in memory for `getStateInformation`):
    [{"verb": "patch_in", "id": "", "patch": "<the stored text>", "air": true}]}}
 ```
 
-- It loads as **one undo step**, labelled `daw: patch_in <name>`, so the
-  plugin's own `undo` takes it back:
+- It loads as **one undo step** on the patch's side (the deck's stack;
+  nothing lands on the meta controller's), labelled `daw: patch_in <name>`,
+  so the plugin's own `undo` takes it back:
   `{"verb": "undo", "id": ""}` in a batch of its own.
 - **Off air unless `air`.** On a deck that is on air (with one deck, the
   one deck always is) it is refused `refused` unless the command says
   `air: true`. Whether to say `air` is a product decision for the plugin:
-  reopening a project on a live rig replaces what the room sees.
+  loading a patch onto the deck on air replaces what the room sees.
 - **Refused whole, in words, with nothing written:** text that is not a JSON
   object or names no patch (`bad-value`); a blob from a newer build
   ("…was saved by a newer build…: update"); a blob from an older build (it
   names `tools/migrate_library.py`, `refused`); text over 60 KB as
-  a request carries it (`bad-value`). Show the words; keep the blob as it is.
+  a request carries it (`bad-value`). Say the words; keep the blob as it is.
 - The patch lands under its own name, clean, and **unsaved**: the panel's
   Save is refused and Save As names a file, so a project's copy never writes
   over the library's file of the same name.
@@ -215,7 +220,7 @@ most once a second; keep the last one in memory for `getStateInformation`):
 
 The window is generic (DECISIONS: "The DAW plugin's window is a generic
 control surface in JUCE components"). It draws what the engine describes and
-knows no particular param. Ask for the params it shows (the lanes' targets,
+knows no particular param. Ask for the params it draws (the lanes' targets,
 or a list the person picks) by id:
 
 ```json

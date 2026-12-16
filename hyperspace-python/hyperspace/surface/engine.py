@@ -290,7 +290,7 @@ class Surface:
 
     def snapshot(self, by: Client) -> dict[str, Any] | Refusal:
         """`by`'s deck as it stands, built now (`read.snapshot`), with its
-        loaded patch as a client shows it (``loaded``: `blob.loaded`); at
+        loaded patch as a client draws it (``loaded``: `blob.loaded`); at
         most one a client every `SNAPSHOT_S` of frame time, else refused
         `busy`: a snapshot is built on the frame thread."""
         if (why := self._paced("snapshot_at", SNAPSHOT_S, by, "a snapshot")) is not None:

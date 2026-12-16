@@ -112,9 +112,11 @@ def test_patch_in_restores_the_patch_and_one_undo_of_the_plugins_takes_it_back(r
     _frame(rig, SETTLE)
     moved = rig.reg[PID].base
     assert moved != pytest.approx(was)
+    metas = len(rig.meta_undo.stack)
     got = _in(rig, daw, blob, air=True)
     assert got.ok, got.refusal
     assert got.results[0]["name"] == "kept" and got.results[0]["current"] == "kept"
+    assert len(rig.meta_undo.stack) == metas          # the patch's side alone
     assert rig.reg[PID].base == pytest.approx(was)
     assert rig.undo.stack[-1].label == "daw: patch_in kept"
     assert rig.loaded_patch.is_dirty() is False

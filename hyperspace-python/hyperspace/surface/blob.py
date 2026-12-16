@@ -1,4 +1,4 @@
-"""The loaded patch as one blob, out and back in, and what a client shows
+"""The loaded patch as one blob, out and back in, and what a client draws
 of it: what a DAW plugin keeps inside its host's project.
 
 - ``patch_out``, named by no id: the client's deck's loaded patch as one
@@ -28,7 +28,7 @@ of it: what a DAW plugin keeps inside its host's project.
 Each is a batch of its own, in no gesture, and in the ``panel`` and
 ``plugin`` roles (`clients.VERBS_OF`).
 
-`loaded(surface, deck)` is what a client shows of the loaded patch, read
+`loaded(surface, deck)` is what a client draws of the loaded patch, read
 with the snapshot: its ``name``, ``dirty`` (it compares the whole patch,
 `LoadedPatch.is_dirty`), ``unsaved``, ``on_air``, and the library's
 ``status`` and ``warning`` lines and how many times each was said
@@ -71,7 +71,7 @@ def _loaded_patch(deck: Any) -> Any:
 
 
 def loaded(surface: Any, deck: Any) -> dict[str, Any] | None:
-    """The loaded patch on `deck` as a client shows it (see the module);
+    """The loaded patch on `deck` as a client draws it (see the module);
     None for a deck with no library."""
     lib, lp = library_of(deck), _loaded_patch(deck)
     if lib is None or lp is None:
