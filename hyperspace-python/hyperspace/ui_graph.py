@@ -369,6 +369,7 @@ CANVAS_W = 232.0         # …and the canvas's (`_canvas_block`)
 PATCH_NAME_Y = 20.0      # px from a block's top to the row under its title
 NO_PATCH = "no patch loaded"
 RAIL_PAD = 8.0           # px between the rail's edge and its cards
+RAIL_LIFT = 2.0          # px the rail's child starts over its first card (`_rail`)
 RAIL_ID = "graph.rail.toggle"       # the rail's shut / open button
 RAIL_ICON = "panel_left"            # Lucide's (hyperspace/dkit/icons.py)
 TOP_H = 36.0             # the page's top bar (`_top_bar`): the two toggles and the patch's name
@@ -2059,9 +2060,11 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     sliding shut it is already its bars, at its left edge, and sliding open
     its cards, `open_w` inside its padding, which `size` clips. `st["head_bars"]` is the keys
     drawn as bars."""
+    # its first card's top is the canvas's: the child starts `RAIL_LIFT` over
+    # it and pads that much, so its clip keeps the card's top border
+    pos, size = (pos[0], pos[1] - RAIL_LIFT), (size[0], size[1] + RAIL_LIFT)
     imgui.set_cursor_screen_pos(imgui.ImVec2(*pos))
-    # (no padding over its first card: its top is the canvas's)
-    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(RAIL_PAD, 0.0))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(RAIL_PAD, RAIL_LIFT))
     imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
     flags = imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
