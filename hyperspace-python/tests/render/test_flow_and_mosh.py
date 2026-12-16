@@ -2,11 +2,13 @@
 along it.
 
 Flow is held to pictures moved by a known number of pixels (its answer in frame
-heights a frame, x with the aspect), its first frame, a still picture, Hold, a
-second pass in one frame and Out speed. Mosh is held to its stack (nothing on
-it: the source; a canvas on it: the canvas moved by the field), Refresh, the
-Gate, Block and Refresh taking a field. The loop through a Delay is drawn by
-the renderer from a wired frame.
+heights per 1/60 s, x with the aspect, at any frame rate), its first frame, a
+still picture, Hold, a second pass in one frame, Out speed, and one estimate
+for every Flow on one picture. Mosh is held to its stack (nothing on it: the
+source; a canvas on it: the canvas moved by the field), Refresh, the Gate,
+Block, Heal's draw once a chain frame, Refresh taking a field, and the same
+drag and refresh a second at 30 and 60 frames a second. The loop through a
+Delay is drawn by the renderer from a wired frame.
 """
 
 from __future__ import annotations
@@ -51,11 +53,11 @@ class FlowRig:
         self.chain = FxChain(ctx, st)
         self.out = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4, dtype="f4")])
 
-    def frame(self, picture: np.ndarray, tick: bool = True) -> np.ndarray:
+    def frame(self, picture: np.ndarray, tick: bool = True, t: float = 0.0) -> np.ndarray:
         if tick:
             self.chain.tick()
         src = self.ctx.texture((W, H), 4, picture.tobytes())
-        self.chain.run_one("flow.1", src, self.out, 0.0, opaque=1, res=(W, H))
+        self.chain.run_one("flow.1", src, self.out, t, opaque=1, res=(W, H))
         src.release()
         assert self.chain.errors == {} and self.ctx.error == "GL_NO_ERROR"
         return np.frombuffer(self.out.read(components=4, dtype="f4"), np.float32).reshape(H, W, 4).copy()
@@ -142,6 +144,40 @@ def test_out_speed_is_a_scalar_of_the_motion_and_gain_scales_it(ctx):
     assert np.median(c[..., 0]) == pytest.approx(2 * 5 / H, rel=0.03)
 
 
+def test_flow_is_per_sixtieth_of_a_second_at_any_frame_rate(ctx):
+    """2 px a sixtieth: 2 px a frame at 60 frames a second and 4 px a frame at
+    30 are the same motion, 2 / 180 frame heights per 1/60 s."""
+    for fps, step in ((60, 2), (30, 4)):
+        rig = FlowRig(ctx)
+        for k in range(3):
+            f = rig.frame(textured(step * k, 0), t=k / fps)
+        assert np.median(middle(f)[..., 0]) == pytest.approx(2 / H, rel=0.03), fps
+
+
+def test_hold_keeps_a_share_per_sixtieth_of_a_second(ctx):
+    """Hold 0.5 halves a stopped motion each 1/60 s: a quarter of it after two
+    frames at 60 frames a second, and after one at 30."""
+    for fps, still_frames in ((60, 2), (30, 1)):
+        rig = FlowRig(ctx)
+        step = 120 // fps
+        for k in range(3):
+            moving = rig.frame(textured(step * k, 0), t=k / fps)
+        rig.chain.state.values["flow.1"].update(hold=0.5)
+        for j in range(still_frames):
+            f = rig.frame(textured(step * 2, 0), t=(3 + j) / fps)
+        ratio = np.median(middle(f)[..., 0]) / np.median(middle(moving)[..., 0])
+        assert ratio == pytest.approx(0.25, abs=0.02), fps
+
+
+def test_the_frame_interval_is_the_time_since_the_last_chain_frame():
+    from hyperspace.fx import FRAME_S, MAX_DT, frame_interval
+    assert frame_interval(1.0, None) == FRAME_S
+    assert frame_interval(1.0, 1.0) == FRAME_S
+    assert frame_interval(1.0, 1.5) == FRAME_S
+    assert frame_interval(1.0, 1.0 - 1 / 30) == pytest.approx(1 / 30)
+    assert frame_interval(9.0, 1.0) == MAX_DT
+
+
 def test_the_levels_halve_to_the_smallest_side_and_the_size_keeps_the_aspect():
     assert flowhook.working_size(192, (1920, 1080)) == (192, 108)
     assert flowhook.working_size(640, (320, 180)) == (320, 180)
@@ -210,16 +246,72 @@ def test_heal_cells_replaces_whole_squares_at_random_and_fade_blends_every_pixel
     cells = got[: H // 16 * 16, :, 0].reshape(H // 16, 16, W // 16, 16)
     assert np.all(cells.min(axis=(1, 3)) == cells.max(axis=(1, 3)))
     assert 0.15 < (cells[:, 0, :, 0] == 0).mean() < 0.45
+
+
+def test_heal_cells_draws_once_a_chain_frame_whatever_the_time(ctx):
+    """Two passes in one chain frame replace the same squares, even at times a
+    sixtieth apart; the next chain frame draws new ones."""
+    canvas, src = flat(200), flat(0)
+    still = motion_field(ctx, 0.0, 0.0)
     st = FxState()
     st.values["mosh.1"].update(on=True, mix=1.0, refresh=0.3, block=16)
     chain = FxChain(ctx, st)
     tex = ctx.texture((W, H), 4, src.tobytes())
     out = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4)])
-    frames = []
-    for t in (0.0, 1 / 60):
+
+    def drawn(t: float) -> np.ndarray:
         chain.run_one("mosh.1", tex, out, t, opaque=1, field=still, stack=stack_of(ctx, canvas))
-        frames.append(np.frombuffer(out.read(components=4), np.uint8).copy())
-    assert not np.array_equal(*frames)
+        return np.frombuffer(out.read(components=4), np.uint8).copy()
+
+    chain.tick()
+    first, again = drawn(0.0), drawn(1 / 60)
+    assert np.array_equal(first, again)
+    chain.tick()
+    assert not np.array_equal(first, drawn(1 / 60))
+
+
+class MoshRig:
+    """One Mosh on its own chain fed its own output back as its stack, a still
+    source of 0 over a canvas, and a frame at each time given."""
+
+    def __init__(self, ctx, canvas: np.ndarray, field, **values):
+        self.ctx, self.field = ctx, field
+        st = FxState()
+        st.values["mosh.1"].update(on=True, mix=1.0, **values)
+        self.chain = FxChain(ctx, st)
+        self.src = ctx.texture((W, H), 4, flat(0).tobytes())
+        self.out = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4)])
+        self.canvas = canvas
+
+    def frame(self, t: float) -> np.ndarray:
+        self.chain.tick()
+        self.chain.run_one("mosh.1", self.src, self.out, t, opaque=1, field=self.field,
+                           stack=stack_of(self.ctx, self.canvas))
+        assert self.chain.errors == {} and self.ctx.error == "GL_NO_ERROR"
+        self.canvas = np.frombuffer(self.out.read(components=4), np.uint8).reshape(H, W, 4).copy()
+        return self.canvas
+
+
+@pytest.mark.parametrize("values", [{"refresh": 0.0, "block": 4},
+                                    {"refresh": 0.5, "heal": 1}], ids=["drag", "refresh"])
+def test_mosh_drags_and_refreshes_alike_a_second_at_30_and_60_frames(ctx, values):
+    """3 px per 1/60 s drags 6 px in two frames at 60 and in one at 30;
+    Refresh 0.5 per 1/60 s leaves a quarter of the canvas either way."""
+    field = motion_field(ctx, 3 / H if "block" in values else 0.0, 0.0)
+    got = []
+    for fps, n in ((60, 2), (30, 1)):
+        rig = MoshRig(ctx, textured(0, 0), field, **values)
+        rig.frame(0.0)
+        rig.canvas = textured(0, 0)                 # the frame that sets the clock, undone
+        for k in range(n):
+            out = rig.frame((k + 1) / fps)
+        got.append(out)
+    if "block" in values:                           # (the left edge reads a mirror)
+        assert np.array_equal(got[0][:, 6:, :3], textured(0, 0)[:, :-6, :3])
+        assert np.array_equal(got[0][:, 6:], got[1][:, 6:])
+    else:
+        assert np.abs(got[0][..., 0].astype(int) - textured(0, 0)[..., 0] // 4).max() <= 2
+        assert np.abs(got[0].astype(int) - got[1].astype(int)).max() <= 2
 
 
 def test_motion_and_turn_scale_and_turn_the_drag(ctx):
@@ -287,3 +379,147 @@ def test_the_loop_through_a_delay_starts_clean_and_moshes_a_moving_picture(ctx):
         diffs.append(np.abs(a - b).mean())
     assert diffs[0] == 0.0
     assert all(later > earlier for earlier, later in itertools.pairwise(diffs[1:]))
+
+
+# ---------------------------------------------------------------- one estimate shared
+
+def two_flows(second_reads: str) -> dict:
+    """Two Waves over the scene, flow.1 reading the first and flow.2 `second_reads`,
+    each Flow shown on an output."""
+    return {"frame": "wired",
+            "nodes": [{"kind": "effect", "file": f, "instance": n}
+                      for f in ("wave", "flow") for n in (1, 2)],
+            "wires": [{"from": "shape.1", "to": "scene.geometry"},
+                      {"from": "scene", "to": "wave.1.slot.1.image"},
+                      {"from": "scene", "to": "wave.2.slot.1.image"},
+                      {"from": "wave.1.slot.1", "to": "flow.1.slot.1.image"},
+                      {"from": second_reads, "to": "flow.2.slot.1.image"},
+                      {"from": "flow.1.slot.1", "to": "output.1.image"},
+                      {"from": "flow.2.slot.1", "to": "output.2.image"}]}
+
+
+def estimates_a_frame(ctx, second_reads: str, **second) -> tuple[int, int]:
+    """(pyramids made, answers matched) in each of the last frames of a few
+    drawn with both Flows on, flow.2's knobs set to `second`."""
+    spec = G.read_graph(two_flows(second_reads), effects=set(FxState().specs))
+    assert not spec.notes, spec.notes
+    st = FxState()
+    st.set_node_counts({"wave": 2, "flow": 2})
+    r = Renderer(ctx, fx=st)
+    r.ghost_of("hands.1").state.on = False
+    r.wiring = spec.wiring()
+    vs = [OutputDraw(Switches(), (160, 120), target=_fbo(ctx, 160, 120)) for _ in range(2)]
+    for name, amount in (("wave.1", 0.2), ("wave.2", 0.3)):
+        r.fx.state.values[name].update(on=True, mix=1.0, amount=amount)
+    r.fx.state.values["flow.1"].update(on=True)
+    r.fx.state.values["flow.2"].update(on=True, **second)
+    counts = []
+    for k in range(1, 5):
+        r.draw_outputs(_faces(), 160, 120, 1.0, vs, t_now=2.0 + k / 60)
+        assert ctx.error == "GL_NO_ERROR" and not r.fx.errors
+        counts.append((r.fx.flow.advances, r.fx.flow.matches))
+    (a0, m0), (a1, m1) = counts[-2], counts[-1]
+    return a1 - a0, m1 - m0
+
+
+@pytest.mark.slow
+def test_two_flows_on_one_picture_estimate_once_a_frame(ctx):
+    assert estimates_a_frame(ctx, "wave.1.slot.1") == (1, 1)
+
+
+@pytest.mark.slow
+def test_two_flows_on_different_pictures_do_not_share(ctx):
+    assert estimates_a_frame(ctx, "wave.2.slot.1") == (2, 2)
+
+
+@pytest.mark.slow
+def test_a_flow_with_another_size_has_its_own_estimate(ctx):
+    assert estimates_a_frame(ctx, "wave.1.slot.1", size=96) == (2, 2)
+
+
+@pytest.mark.slow
+def test_a_flow_with_another_window_shares_the_pyramid_and_matches_its_own(ctx):
+    assert estimates_a_frame(ctx, "wave.1.slot.1", window=3) == (1, 2)
+
+
+@pytest.mark.slow
+def test_spread_and_hold_stay_each_flows_own_on_a_shared_estimate(ctx):
+    assert estimates_a_frame(ctx, "wave.1.slot.1", spread=0, hold=0.5, gain=-1.0) == (1, 1)
+
+
+def test_passes_with_no_picture_named_estimate_each_their_own(ctx):
+    """The chain's pool hands one texture to several pictures in a frame, so a
+    pass the graph names no picture for shares with none, even on one texture."""
+    st = FxState()
+    st.set_node_counts({"flow": 2})
+    for name in ("flow.1", "flow.2"):
+        st.values[name].update(on=True)
+    chain = FxChain(ctx, st)
+    out = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4, dtype="f4")])
+    src = ctx.texture((W, H), 4, textured(0, 0).tobytes())
+    for _ in range(2):
+        chain.tick()
+        before = chain.flow.advances if chain.flow else 0
+        for name in ("flow.1", "flow.2"):
+            chain.run_one(name, src, out, 0.0, opaque=1)
+    assert chain.flow.advances - before == 2
+    chain.tick()
+    for name in ("flow.1", "flow.2"):
+        chain.run_one(name, src, out, 0.0, opaque=1, source="wave.1.slot.1")
+    assert len([k for k in chain.flow.pyramids if k[0] == "from"]) == 1
+
+
+# ---------------------------------------------------------------- Swirl
+
+def swirl(ctx, field: moderngl.Texture, frames=(0.0,), **values) -> np.ndarray:
+    """Swirl's field out of `field`, after a pass at each time in `frames`."""
+    st = FxState()
+    st.values["swirl.1"].update(on=True, **values)
+    chain = FxChain(ctx, st)
+    out = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4, dtype="f4")])
+    for t in frames:
+        chain.tick()
+        chain.run_one("swirl.1", field, out, t, opaque=0)
+    assert chain.errors == {} and ctx.error == "GL_NO_ERROR"
+    got = np.frombuffer(out.read(components=4, dtype="f4"), np.float32).reshape(H, W, 4).copy()
+    chain.release()
+    return got
+
+
+def test_swirl_passes_the_field_through_untouched_with_every_knob_off(ctx):
+    rng = np.random.default_rng(3)
+    f = rng.normal(0.0, 0.01, (H, W, 4)).astype(np.float32)
+    f[..., 3] = 1.0
+    f[: H // 2, :, 3] = 0.0                # a scalar half: passed as it is too
+    got = swirl(ctx, ctx.texture((W, H), 4, f.tobytes(), dtype="f4"))
+    assert np.array_equal(got, f)
+
+
+def test_swirl_curl_turns_every_vector(ctx):
+    got = swirl(ctx, motion_field(ctx, 0.01, 0.0), curl=np.pi / 2)
+    assert np.allclose(got[..., 0], 0.0, atol=1e-6) and np.allclose(got[..., 1], 0.01, atol=1e-6)
+    assert np.all(got[..., 3] == 1.0)
+
+
+def test_swirl_pushes_round_its_centre_and_fades_past_its_radius(ctx):
+    """Anticlockwise about the middle: up on its right, down on its left, none
+    far out."""
+    got = swirl(ctx, motion_field(ctx, 0.0, 0.0), swirl=0.02, radius=0.1)
+    mid_y = H // 2
+    right, left = got[mid_y, W // 2 + 9], got[mid_y, W // 2 - 9]       # 0.05 frame heights out
+    assert right[1] > 0.015 and left[1] < -0.015
+    assert abs(right[0]) < 1e-3
+    assert np.abs(got[mid_y, 5, :2]).max() < 1e-6                     # 0.86 out: nothing
+    cw = swirl(ctx, motion_field(ctx, 0.0, 0.0), swirl=-0.02, radius=0.1, cx=0.5)
+    assert cw[mid_y, W // 2 + W // 4 + 9, 1] < -0.015                 # about the moved centre
+
+
+def test_swirl_noise_adds_a_wander_that_drifts_with_its_clock(ctx):
+    still = motion_field(ctx, 0.0, 0.0)
+    a = swirl(ctx, still, noise=0.02, drift=2.0)
+    b = swirl(ctx, still, frames=(0.0, 0.5), noise=0.02, drift=2.0)
+    assert 0.002 < np.abs(a[..., :2]).mean() < 0.02
+    assert np.abs(a[..., :2]).max() <= 0.02 * 1.5
+    assert not np.allclose(a, b)
+    held = swirl(ctx, still, frames=(0.0, 0.5), noise=0.02, drift=0.0)
+    assert np.array_equal(a, held)

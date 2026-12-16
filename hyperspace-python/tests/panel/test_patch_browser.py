@@ -14,7 +14,15 @@ from PIL import Image
 from support.ui_pane import _focus_rig, _only, _spills, _st
 from support.ui_shell import build_rig
 
-from hyperspace import ui, ui_browse, ui_loadable, ui_media, ui_patch_browser, ui_system
+from hyperspace import (
+    machinestore,
+    ui,
+    ui_browse,
+    ui_loadable,
+    ui_media,
+    ui_patch_browser,
+    ui_system,
+)
 from hyperspace.library import LOADABLE, thumb_path
 from hyperspace.surface import patchpics
 
@@ -462,7 +470,7 @@ def test_system_says_what_a_launch_opens_and_a_pick_keeps_it_for_this_mac(tmp_pa
         assert ui_system.LAUNCH_LABEL in said and "the startup patch" in said
         d.run(d.pick("library.launch", 2), d.park(), d.wait(3))
         assert r.lib.launch == "screen"
-        assert (r.lib.machine / "launch_opens").read_text() == "screen\n"
+        assert machinestore.read(r.lib.machine, machinestore.LIBRARY)["launch_opens"] == "screen"
         said.clear()
         d.run(d.wait(2))
         assert "the start screen" in said

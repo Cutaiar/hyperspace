@@ -1,0 +1,116 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "mosh hold pad",
+ "note": "Hold a button to freeze the motion, let go to follow again: while it is down the Flow's Hold is pushed to 1, so the picture keeps streaming the way it last moved (the duplicated P-frame bloom). The button is MIDI note 36 on channel 16, chosen to clash with nothing; it presses envelope 6's gate (attack and release 1 ms, sustain 1), and the envelope pushes Hold. To use your own pad or key, learn its control onto the envelope's gate on the desk (or edit the desk row note:15:36).",
+ "nodes": [
+  {
+   "kind": "composite"
+  },
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "mosh"
+  },
+  {
+   "kind": "delay"
+  }
+ ],
+ "wires": [
+  {
+   "from": "composite.1",
+   "to": "flow.1.slot.1.image"
+  },
+  {
+   "from": "composite.1",
+   "to": "mosh.1.slot.1.image"
+  },
+  {
+   "from": "flow.1.slot.1",
+   "to": "mosh.1.slot.1.field"
+  },
+  {
+   "from": "mosh.1.slot.1",
+   "to": "delay.1.image"
+  },
+  {
+   "from": "delay.1",
+   "to": "mosh.1.slot.1.stack"
+  }
+ ],
+ "values": {
+  "flow.1.on": true,
+  "mosh.1.on": true,
+  "mosh.1.refresh": 0.01,
+  "env.6.mode": 0,
+  "env.6.attack": 0.001,
+  "env.6.hold": 0.001,
+  "env.6.decay": 0.001,
+  "env.6.sustain": 1.0,
+  "env.6.release": 0.001,
+  "env.6.amount": 1.0,
+  "env.6.velocity": 0.0
+ },
+ "modifiers": [],
+ "routes": [
+  {
+   "source": "env:5",
+   "target": "flow.1.hold",
+   "op": "push",
+   "value": 1.0
+  }
+ ],
+ "desk": [
+  {
+   "source": "note:15:36",
+   "target": "env.6.gate",
+   "op": "momentary"
+  }
+ ],
+ "macros": {},
+ "lfos": [],
+ "envs": [
+  6
+ ],
+ "ports": [
+  {
+   "id": "in",
+   "type": "image",
+   "to": "composite.1.under",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "mosh.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:composite.1": [
+   0,
+   0
+  ],
+  "render:flow.1": [
+   240,
+   -120
+  ],
+  "render:mosh.1": [
+   480,
+   0
+  ],
+  "render:delay.1": [
+   480,
+   220
+  ],
+  "env.6": [
+   0,
+   -240
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

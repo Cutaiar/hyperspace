@@ -7,7 +7,7 @@ window holds the context the frame is rendered on, which no unplugged display ca
 take; every output's window shows the frame through an
 `outputs.Presenter` in its own context (`_draw_render`), and the first live one's
 swap paces the loop (`pacing.py`). The *control* window holds every widget — the
-CONTROLS panel, the cheat sheet, the hot-reload error toast — in its own
+CONTROLS panel, the cheat sheet, the red alert banner — in its own
 imgui context and GlfwRenderer. Keys are polled, not callback-driven, so
 they work from whichever window is focused (the control window defers to
 imgui while it is typing); the mouse orbits, pans and zooms in the render
@@ -94,12 +94,14 @@ from . import (
     playlist,
     poi,
     replay,
+    sandbox,
     shapeframe,
     sharedfile,
     surfaces,
     tempo,
     totem,
     ui_client,
+    ui_command,
     ui_kit,
     ui_media,
     ui_nav,
@@ -567,7 +569,7 @@ def _command_line() -> list[str]:
 
 
 def _save_windows(home, render_win, ctrl_win, output, more=(), slots=(), away=None) -> None:
-    """Remember where the windows are, in <home>/windows.json
+    """Remember where the windows are, in this Mac's store
     (placement.py) — on quit and on restart only. Always the *windowed*
     rect: a fullscreen or overlay render window is remembered by the rect
     `Output` would restore, and a minimised window keeps its old entry.
@@ -745,7 +747,7 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
     Where they open is placement.py's say: ``[output] monitor`` /
     ``control_monitor`` in `cfg` (with a list, `config.load` put output 1's
     entry there) and each later output's ``monitor``, else where they were
-    (`home`'s windows.json, one render entry per output), else the default
+    (`home`'s kept places, one render entry per output), else the default
     spots on the primary screen — a later output's cascaded from output
     1's. Its notes go to stderr and `cfg["notes"]` (the SYSTEM page). With
     no screens no position is set and every output opens.
@@ -1538,7 +1540,8 @@ class Keys:
     own. This is the `keys` the
     router's key rows read: pressed() is an edge, shift() / super() /
     control() the modifier state a "key:SHIFT+B" or "key:CONTROL+Z" row
-    needs (routing.MODIFIERS). R and F1–F8 / ⇧F1–F8 are
+    needs (routing.MODIFIERS). A key that went down while imgui had the
+    keyboard is no edge when imgui lets go of it: that press was the field's. R and F1–F8 / ⇧F1–F8 are
     table rows; Cmd+R and ↑ / ↓ stay in the
     loop (`frame`), Cmd+R claiming R's edge before the table reads it.
     """
@@ -1565,7 +1568,7 @@ class Keys:
     def pressed(self, key: int) -> bool:
         down = self._down(key)
         was = self.prev.get(key, False)
-        self.prev[key] = down
+        self.prev[key] = down or glfw.get_key(self.ctrl_win, key) == glfw.PRESS
         return down and not was
 
     def held(self, key: int, now: float) -> float:
@@ -2046,6 +2049,25 @@ def _fly(h: Host, reg) -> None:
         fractal.fold_flight(sh, reg, shape[1].offset.model3(), shape[1].epoch, sid)
 
 
+def _fit_sandboxes(h: Host) -> None:
+    """Each flying camera's sandbox goal (`CameraState.aim_sandbox`): the
+    sphere round what the scenes wired to it draw (`sandbox.fit`, the point
+    clouds' frames from the renderer's source), in the graph the renderer
+    last built. A fit that finds nothing to bound, or no
+    graph built yet, leaves the goal where it was."""
+    # DEBT: flight-sandbox-on-air-only
+    flying = [sid for sid, st in h.view.nodes.items()
+              if isinstance(st, CameraState) and st.flight is not None]
+    graph = getattr(h.renderer, "_graph", None) if flying else None
+    if graph is None:
+        return
+    clouds = getattr(h.renderer, "cloud_source", None)      # cloud:<role> → its frame
+    for sid in flying:
+        got = sandbox.fit(graph, h.view, h.world, sid, clouds=clouds)
+        if got is not None:
+            h.view.nodes[sid].aim_sandbox(got)
+
+
 def on_air_crops(h) -> dict:
     """The crop quads of the on-air deck's patch, by the device they crop
     (`graph.cloud_crops` of its graph section); a patch on a deck off air
@@ -2132,6 +2154,10 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     on_keys.router.keys(edges, beside=ui_nav.key_chords(h.panel))
     if h.panel is not None:
         ui_nav.keys(h.panel, edges, beside=_key_chords(on_keys.router))
+        # the palette's field is typed into, and a chord pressed in a render
+        # window leaves the keyboard there
+        if ui_command.asked(h.panel):
+            _quiet(lambda: glfw.focus_window(keys.ctrl_win))
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
@@ -2216,7 +2242,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         if devs is not None:
             # the devices' feeds: the hands feed `hand` (and complete a
             # hand Learn), the bridge feeds `ext` (its out half is a sink,
-            # below) — each guarded by the registry, the first error the toast's
+            # below) — each guarded by the registry, the first error the banner's
             devs.feed(sources)
             if devs.error and ok:
                 ok, reloader.runtime_error = False, devs.error
@@ -2240,6 +2266,12 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
                 ok, reloader.runtime_error = False, devs.error
     except Exception as e:  # noqa: BLE001
         ok, reloader.runtime_error = False, _err("step", e)
+    # each flying camera's sandbox goal from what its scenes draw, before
+    # the integrator flies it
+    try:
+        _fit_sandboxes(h)
+    except Exception as e:  # noqa: BLE001
+        ok, reloader.runtime_error = False, _err("camera.sandbox", e)
     # the integrator on its own: the turn, the field's motion
     # and the media path keep moving through a step that raised every frame
     try:
@@ -2400,23 +2432,6 @@ def _step_world(h: Host, dt: float) -> None:
         grip.publish(getattr(h, "router", None), world, state)   # `grip:*`, the next frame's
 
 
-def _hot_error_toast(msg: str) -> None:
-    """The hot-reload failure notice, top-left of the control window."""
-    imgui.set_next_window_pos(imgui.ImVec2(12, 12), imgui.Cond_.always)
-    imgui.set_next_window_bg_alpha(0.7)
-    imgui.begin(
-        "##hoterr", None,
-        imgui.WindowFlags_.no_decoration
-        | imgui.WindowFlags_.always_auto_resize
-        | imgui.WindowFlags_.no_move
-        | imgui.WindowFlags_.no_focus_on_appearing
-        | imgui.WindowFlags_.no_nav,
-    )
-    imgui.text_colored(imgui.ImVec4(1, 0.4, 0.3, 1), f"HOT RELOAD  {msg}")
-    imgui.text_disabled("last good code keeps running — fix the file and save")
-    imgui.end()
-
-
 def _args(argv: list[str] | None = None) -> argparse.Namespace:
     """The command line. ``--laptop`` (or ``--single``): no projector on
     this machine — config.laptop reads the show machine's config for one screen."""
@@ -2487,8 +2502,8 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(daemon.no_display(str(e)) if args.engine else e.code) from None
     # the render outputs (one per [[output.screens]] entry, one
     # with no list) and the controls; output 1's window is the render window.
-    # On a laptop the show machine's windows.json is not read: its spots are the show machine's;
-    # with no window shown, no spot is read
+    # On a laptop this Mac's kept window places are not read: they are for its own displays;
+    # with no window shown, none is read either
     # DEBT: engine-needs-window-server
     slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg,
                                None if args.laptop or windowless else home, root_win, want,
@@ -2548,7 +2563,7 @@ def main(argv: list[str] | None = None) -> None:
     control = Control(audio)
     # loadable patches, installs, the loadable patch bank (its install's): in the home, or in
     # the folder [library] path names — the machine files
-    # (config, bindings, windows, logs, last_install) stay in the home either way
+    # (config, bindings, the machine store, logs) stay in the home either way
     # A config.toml that doesn't read says nothing of [library]: the library is where this
     # Mac's copy says it last was, not the home, whose saves the next good launch would lose
     lp = cfg.get("library", {}).get("path", "")
@@ -2966,7 +2981,7 @@ def main(argv: list[str] | None = None) -> None:
                 ctrl_win, slots[0].win, root_win]
 
     def save_windows() -> None:           # both exits: quit below, ⌘R in _restart
-        if args.laptop or windowless:     # the show machine's spots are kept for it
+        if args.laptop or windowless:     # this Mac's kept places stay as they were
             return
         _save_windows(home, slots[0].win, ctrl_win, output, [sl.output for sl in slots[1:]], slots,
                       plug.away_spots() if plug is not None else None)
@@ -3052,7 +3067,9 @@ def main(argv: list[str] | None = None) -> None:
             # active, so `want_capture_keyboard` does not cover it and a
             # letter typed into the field would fire the key row learned
             # onto that letter as well (`ui_kit.typing_in_menu`)
-            keys.menu = ui_kit.typing_in_menu(panel)
+            # …and the command palette's field is a text item, but Tab is read
+            # through one (`Keys.THROUGH`) and is the palette's own while it is up
+            keys.menu = ui_kit.typing_in_menu(panel) or ui_command.is_open(panel)
             keys.typing = io.want_capture_keyboard or keys.menu
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
@@ -3066,10 +3083,10 @@ def main(argv: list[str] | None = None) -> None:
             fps = 1.0 / max(frame_s, 1e-6)
             frame_times.add(took)
 
+            # the panel's red banner says it (`Panel.alerts`): a reload that
+            # failed, or what the last frame's guarded step raised
+            panel.hot_error = reloader.error or reloader.runtime_error or ""
             frame(host, now, dt, fps)
-
-            if reloader.error or reloader.runtime_error:
-                _hot_error_toast(reloader.error or reloader.runtime_error)
 
             imgui.render()
             impl.render(imgui.get_draw_data())

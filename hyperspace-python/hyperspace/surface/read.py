@@ -189,8 +189,9 @@ def described(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, 
     """`ids` of client `by`'s deck, each as `describe` says it, with what a
     control drawing it needs besides: a continuous param's fader marks
     (``marks``: `schema.fader_marks`), its readouts at the ends it was
-    declared with (``ends``, what a readout's room is measured by), a
-    taper's value at each of its detents (``detents``), an alias's
+    declared with (``ends``) and its longest readout anywhere in its range
+    (``widest``, over every detent of a taper): what a readout's room is
+    measured by; a taper's value at each of its detents (``detents``), an alias's
     target as it stands (``target``), and whether the undo history keeps
     its base (``watched``: `undo.watched`).
     An id the deck lacks is left out."""
@@ -214,8 +215,14 @@ def described(surface: Any, by: Any, ids: Iterable[str]) -> dict[str, dict[str, 
         if p.kind is Kind.CONTINUOUS:
             rec["marks"] = fader_marks(p, effect_spec(p, files))
             rec["ends"] = [readout(p, p.lo), readout(p, p.hi)]
+            said = [t for t in rec["ends"] if t is not None]
             if p.taper is not None:
                 rec["detents"] = [num(p.taper.map(i)) for i in range(p.taper.steps + 1)]
+                # an amount's ends are its shortest readouts ("0", "0.5"): the
+                # widest is found over every detent
+                said += [t for i in range(p.taper.steps + 1)
+                         if (t := readout(p, p.taper.map(i))) is not None]
+            rec["widest"] = max(said, key=len, default=None)
         out[pid] = rec
     return out
 

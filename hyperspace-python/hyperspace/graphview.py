@@ -146,7 +146,6 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     GEOMETRY,
     GROUND_ID,
     GROUP_IN,
-    GROUP_NO_DELETE,
     GROUP_OUT,
     HEAD_H,
     IMAGE,
@@ -2477,6 +2476,8 @@ GROUP_NEEDS_NAME = "a group needs a name"
 GROUP_MOVED = "{node} left {other} for this group"
 GROUPED = "grouped {n} node{s} as {name}"
 UNGROUPED = "{name} taken apart: its {n} node{s} stay where they are"
+GROUP_DELETED = "{name} deleted, with its {n} node{s}"
+GROUP_PART_KEPT = "{name}: {n} stayed ({why})"
 LEFT_GROUP = "{node} left {name}"
 LEFT_EMPTY = "{node} left {name}, the last of it: the group is gone"
 # a patch spawned, spliced, wired as saved; a group saved as one
@@ -2937,7 +2938,7 @@ class TakeOver:
 
 # verb → the edit it is: the loaded patch's groups (membership, name, open),
 # and a spawn's open pins wired as saved (taking ports over or not)
-GROUP_EDITS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved",
+GROUP_EDITS = ("group", "ungroup", "delete_group", "rename_group", "open_group", "leave", "wire_saved",
                "take_over")
 
 
@@ -2984,6 +2985,8 @@ def group_verb(e: Edit, verb: str, gid: str, args: Mapping[str, Any]) -> str | d
         return {"group": entry["id"], "refused": "; ".join(said)}
     if verb == "ungroup":
         why = e.ungroup(gid)
+    elif verb == "delete_group":
+        why = e.delete_group(gid)
     elif verb == "rename_group":
         why = e.rename_group(gid, args["name"])
     elif verb == "open_group":
@@ -4045,6 +4048,50 @@ class Edit:
         k = len(g["nodes"])
         self.said = UNGROUPED.format(name=g["name"], n=k, s="" if k == 1 else "s")
         return None
+
+    def delete_group(self, gid: str) -> str | None:
+        """Delete a group: every member node deleted as `remove_node` deletes
+        one — a picture node's chain closed over it, a modifier's feed wired
+        on — and the entry with them, as **one** undo step. Members go in the
+        group's order, so a chain inside it closes over each in turn. A member
+        that may not go (a lane envelope, the camera) stays, in the group, said;
+        the group goes only when none stays. Devices a group holds are the
+        shared list's and stay."""
+        g = self._group(gid)
+        if g is None:
+            return NO_GROUP.format(gid=gid)
+        total = len(g["nodes"])
+        kept: list[str] = []
+        why: list[str] = []
+        self._step(f"delete {g['name']}")
+        push, self.push = self.push, None       # (the one step above is the verb's)
+        try:
+            for cid in list(g["nodes"]):
+                refused = (removal_refusal(self, cid) if self.dry and value_node(cid)
+                           else self._remove_member(cid))
+                if refused:
+                    kept.append(cid)
+                    why.append(str(refused))
+        finally:
+            self.push = push
+        groups = self._groups() or []
+        # (a landing takes a deleted member off its group, and an emptied group
+        # off the list: `LoadedPatch.settle_groups`; a dry run's copy is left as it is)
+        held = any(x is g for x in groups)
+        if kept:
+            g["nodes"] = kept
+            self.said = GROUP_PART_KEPT.format(name=g["name"], n=len(kept), why="; ".join(why))
+            return None
+        if held:
+            groups.remove(g)
+        self.said = GROUP_DELETED.format(name=g["name"], n=total, s="" if total == 1 else "s")
+        return None
+
+    def _remove_member(self, cid: str) -> str | None:
+        """Group member `cid` deleted (`remove_node`, as its own verb): the
+        refusal in words, or None."""
+        got = self.remove_node(cid)
+        return str(got) if isinstance(got, Refusal) else None
 
     def rename_group(self, gid: str, name: str) -> str | None:
         """Rename… (the side pane's name, Enter): one undo step; an empty
@@ -6577,6 +6624,8 @@ def render_drop(edit: Edit, node: str) -> str | None:
             if kind == "effect" else [])
     for x in ([name, *mine] if kind == "effect" else ()):
         _lift(doc, x)                     # (the node lifts its slot 1, its primary picture)
+    if kind != "effect" and insert_ports(name) is not None and insert_ports(name)[0]:
+        _lift(doc, name)                  # any other picture node with an inlet: the chain closes over it
     names |= set(mine)
     if kind == "effect":
         names.add(rgraph.slot_name(name, 1))

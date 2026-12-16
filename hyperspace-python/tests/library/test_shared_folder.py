@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import readme_copy
 
-from hyperspace import config, displays, headless, library, sharedfile
+from hyperspace import config, displays, headless, library, machinestore, sharedfile
 from hyperspace.library import LAST_INSTALL, LOADABLE, RECENT, LibraryError
 
 from ._2 import files, make_shared
@@ -99,7 +99,7 @@ def test_a_write_is_atomic_and_a_failed_write_leaves_the_old_file_and_no_temp(
 
 
 def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_path):
-    """A save lands in the library, and only `last_install` and `recent_patches` in the machine home; with the
+    """A save lands in the library, and only this Mac's store, holding the install opened last and the recent patches, in the machine home; with the
     folder gone, a relaunch warns, refuses saves and the bank's slot save says so, and
     nothing is created."""
     a, lib_root = tmp_path / "A", tmp_path / "L"
@@ -112,9 +112,9 @@ def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_p
     assert path == lib_root / LOADABLE / "hi-frek.json" and path.is_file()
     rig.lib.install.save("mine")
     assert (lib_root / "installs" / "mine.json").is_file()
-    assert sorted(set(files(a)) - set(before)) == [LAST_INSTALL, RECENT]
-    assert (a / LAST_INSTALL).read_text() == "mine\n"
-    assert not (lib_root / LAST_INSTALL).exists()
+    assert sorted(set(files(a)) - set(before)) == [machinestore.FILE]
+    assert machinestore.read(a, machinestore.LIBRARY) == {LAST_INSTALL: "mine", RECENT: ["HI FREK"]}
+    assert not (lib_root / machinestore.FILE).exists()
 
     # the folder goes away (a cloud drive unmounted): relaunch
     for p in sorted(lib_root.rglob("*"), reverse=True):
