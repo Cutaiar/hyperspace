@@ -1092,7 +1092,6 @@ def keymap() -> list[Binding]:
         ("RIGHT", "shape.1.form", "step", 1), ("LEFT", "shape.1.form", "step", -1),
         ("SPACE", "shape.1.rotate", "toggle"), ("P", "shape.1.points", "toggle"),
         ("L", "shape.1.lines", "toggle"), ("F", "shape.1.faces", "toggle"),
-        ("LEFT_BRACKET", "shape.1.bright", "step", -3), ("RIGHT_BRACKET", "shape.1.bright", "step", 3),
         ("COMMA", "shape.1.speed", "step", -4), ("PERIOD", "shape.1.speed", "step", 4),
         ("M", "audio.mic", "toggle"), ("K", "audio.play", "toggle"),
         ("G", "output.passthrough", "toggle"),
