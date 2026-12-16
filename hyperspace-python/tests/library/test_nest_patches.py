@@ -15,9 +15,9 @@ PATCHES = Path(__file__).resolve().parents[2] / "loadable" / "nest"
 NAMES = sorted(p.stem for p in PATCHES.glob("*.json"))
 
 
-def test_the_set_is_the_five_its_readme_lists():
+def test_the_set_is_the_four_its_readme_lists():
     readme = (PATCHES / "README.md").read_text()
-    assert len(NAMES) == 5
+    assert len(NAMES) == 4
     for name in NAMES:
         assert f"`nest/{name}`" in readme
 

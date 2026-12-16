@@ -1,6 +1,6 @@
 {
  "schema": "hyperspace.loadable/28",
- "name": "nest-4-grid",
+ "name": "nest-3-grid",
  "note": "A fitted 3 by 3 grid nested at a ratio of a third: each level is the whole grid inside its own middle cell. Change Count, Layout and Ratio on instances.1.",
  "graph": {
   "frame": "wired",

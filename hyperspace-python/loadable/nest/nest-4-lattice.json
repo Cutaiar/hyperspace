@@ -1,6 +1,6 @@
 {
  "schema": "hyperspace.loadable/28",
- "name": "nest-5-lattice",
+ "name": "nest-4-lattice",
  "note": "A face-centred cubic lattice of icosahedra nested in itself: the lattice fills the frame and the dive falls through it without end. Turn the shape to turn every level's lattice.",
  "graph": {
   "frame": "wired",

@@ -1,12 +1,15 @@
 {
  "schema": "hyperspace.loadable/28",
- "name": "nest-2-shape",
- "note": "The shape node's Nest section: a cube holding an octahedron holding a cube. Every level is fitted to the one outside it, so try Nest with, Twist, Axis, Fit, Spins and Spin on shape.1.",
+ "name": "nest-2-instances",
+ "note": "The same cube nested by the instances node: one copy, twelve levels. Every level is the same shape at the same turn, Ratio is yours to set, and any geometry nests.",
  "graph": {
   "frame": "wired",
   "nodes": [
    {
     "kind": "camera"
+   },
+   {
+    "kind": "instances"
    }
   ],
   "wires": [
@@ -16,6 +19,10 @@
    },
    {
     "from": "shape.1",
+    "to": "instances.1.geometry"
+   },
+   {
+    "from": "instances.1",
     "to": "scene.geometry"
    },
    {
@@ -29,10 +36,11 @@
   "shape.1.bright": 1.5,
   "shape.1.speed": 0.15,
   "shape.1.form": 27,
-  "shape.1.nest": true,
-  "shape.1.nest_with": 29,
-  "shape.1.nest_fit": 0,
-  "shape.1.nest_dive": 0.25
+  "instances.1.count": 1,
+  "instances.1.levels": 12,
+  "instances.1.ratio": 0.62,
+  "instances.1.dive": 0.25,
+  "shape.1.scale": 1.2
  },
  "routes": []
 }

@@ -138,20 +138,3 @@ def test_the_spin_section_draws_its_rates_and_phases_as_knobs_two_to_a_row(tmp_p
         # inside the pane
         (px, _), (pw, _) = ui_graph._state(r.panel)["details_rect"]
         assert all(px <= rect[0] and rect[2] <= px + pw for rect in rects)
-
-
-def test_the_nest_section_shows_for_a_shape_that_can_be_nested_and_opens_with_its_switch(
-        tmp_path, monkeypatch):
-    with shape_pane(tmp_path, monkeypatch) as (r, d):
-        assert "nest" not in ui_shape.shown(r.panel, S)         # a 4D shape
-        r.reg["shape.1.form"].set(shape_index("Cube"))
-        d.run(d.wait(3))
-        assert ui_shape.shown(r.panel, S)[-1] == "nest"
-        assert "shape.1.nest" in d.rects and "shape.1.nest_dive" not in d.rects
-        r.reg["shape.1.nest"].set(True)
-        d.run(d.wait(3))
-        for pid in ui_shape.ids(S, ui_shape.NEST):
-            assert pid in d.rects, pid
-        r.reg["shape.1.form"].set(shape_index("Mysterium Cosmographicum"))
-        d.run(d.wait(3))
-        assert "nest" not in ui_shape.shown(r.panel, S)         # a compound shape

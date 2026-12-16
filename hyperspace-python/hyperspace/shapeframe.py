@@ -7,9 +7,6 @@ what it is.
   `geometry.geom`, turned by `geometry.shape_model`.
 - **A compound shape** is its layers, each at its own spin (the same call;
   its per-layer weights are its `style`).
-- **A nested shape** (nest.py: a 3D shape with its Nest on) is made for the
-  frame: its levels, each the shape or the one it alternates with, turned
-  and sized by the nest's phases, then turned as one by the shape's spin.
 - **A fractal** (fractal.py) is made for the frame: `fractal.walk` picks the
   cells the eye can see. Sorted, the CPU makes their geometry
   (`fractal.geometry_of`) and the pass painter-sorts it as any shape's;
@@ -30,16 +27,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import fractal, nest
-from .geometry import (
-    camera_axes,
-    face_triangles,
-    face_uvs,
-    geom,
-    shape_model,
-    turned_depth,
-    turned_points,
-)
+from . import fractal
+from .geometry import camera_axes, face_triangles, face_uvs, geom, shape_model, turned_depth
 from .world import aligned
 
 
@@ -108,29 +97,6 @@ class Compound(Fixed):
     by `shape_model`, each edge's and point's weight its layer's (`style`)."""
 
 
-class Nest:
-    """A 3D shape nested in itself (nest.py), made for the frame: every level
-    turned by the shape's one spin, each edge's, point's and face's weight
-    its level's (`style`)."""
-
-    def __init__(self, i: int):
-        self.i = i
-
-    def frame(self, s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
-        i = self.i
-        g = nest.geometry_of(s, i)
-        P, w4, _ = turned_points(g["V"], s.spin_matrix(1.0, True), s.turn(), s.depth4)
-        # every level is 3D: it sorts and cues on its depth toward the camera,
-        # after the offset's turn (as `geometry.turned_depth` reads a 3D shape)
-        back = seen_from(eye)
-        axis = np.array([0.0, 0.0, 1.0]) if back is None else np.asarray(back, dtype=np.float64)
-        if offset is not None:
-            axis = np.asarray(offset, dtype=np.float64)[:3, :3].T @ axis
-        pd = P @ axis
-        return ShapeFrame(g, P, w4, pd, dens_m=geom(i)["m"],
-                          _faces=lambda: (g["tris"], g["tri_uv"], g["tri_alpha"]))
-
-
 class Fractal:
     """A self-similar shape (fractal.py), made for the frame. `additive`:
     the cells go to the GPU unsorted (`shape.1.frac_additive`); else the CPU
@@ -196,13 +162,10 @@ def drawn_offset(s, world=None, oid: str = ""):
     return None if offset is None else aligned(offset, s.pose.ql)
 
 
-def provider(i: int, by_geom: bool = False, nested: bool = False) -> Fixed | Fractal | Nest:
-    """Shape i's provider: a fractal's, a compound shape's or a fixed shape's
-    — or, `nested`, a nest's, for a shape that can be one (`nest.nests`).
+def provider(i: int, by_geom: bool = False) -> Fixed | Fractal:
+    """Shape i's provider: a fractal's, a compound shape's or a fixed shape's.
     `by_geom`: a fractal as its built levels (a view with no `dive`, which
     cannot be zoomed into)."""
-    if nested and nest.nests(i):
-        return Nest(i)
     spec = fractal.spec_of(i)
     if spec is not None and not by_geom:
         return Fractal(spec)
@@ -216,5 +179,4 @@ def frame(s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
     `eye` (a `view.CameraState`: the camera of the scene it is drawn for;
     None the default camera), which its painter sort, its depth cue and a
     fractal's cull read — `provider(s.form).frame`."""
-    return provider(s.form, by_geom=not hasattr(s, "dive"),
-                    nested=bool(getattr(s, "nest", False))).frame(s, w, h, offset, eye)
+    return provider(s.form, by_geom=not hasattr(s, "dive")).frame(s, w, h, offset, eye)
