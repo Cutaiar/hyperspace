@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### relief-mesh-shapes-only
+
+- **Where:** `hyperspace/render.py:Renderer._draw_cells` (its cover closure), `Renderer._draw_relief`
+- **What it does now:** `scene.relief` draws the faces of mesh shapes only; a fractal's faces are drawn from its cells on the GPU (`fractal_gl`), and its cover closure draws nothing into the relief, so a Drape over a fractal shows nothing.
+- **The proper fix:** a relief program for the cells (`fractal_gl.FACE_VS`'s placement, `render.RELIEF_VS`'s height, the cell's own centre and reach) drawn by the same closure with `relief=True`.
+- **Cost while it stays:** a fractal can't be draped; the Drape over one is transparent.
+
 ### upright-faces-mesh-only
 
 - **Where:** `hyperspace/render.py:Renderer.pose_shape` (`face_turns`, `turn_uv`, `FaceTurns`, `_screen_px`)

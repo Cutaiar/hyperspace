@@ -1581,9 +1581,9 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         if kind == "segment":                    # every instance's three pins
             for p, typ in rgraph.SEGMENT_PINS.items():
                 add_port(n, VPort(f"rout:{name}.{p}", p, OUT, typ))
-        if kind == "scene":                      # every scene's own cover and depth
-            for p in ("cover", "depth"):
-                typ = rgraph.WIRED_MAKES[p if p == "cover" else rgraph.DEPTH_PORT]
+        if kind == "scene":                      # every scene's own cover, depth and relief
+            for p in ("cover", "depth", "relief"):
+                typ = rgraph.WIRED_MAKES[rgraph.DEPTH_PORT if p == "depth" else p]
                 add_port(n, VPort(f"rout:{name}.{p}", p, OUT, typ))
         if isinstance(r, rgraph.PointCloud):
             # what its device is doing, in words (none picked, not

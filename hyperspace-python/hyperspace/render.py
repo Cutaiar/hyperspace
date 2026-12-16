@@ -906,6 +906,41 @@ out vec4 f_color;
 void main() { f_color = vec4(1.0); }
 """
 
+# the faces' relief (`ReliefTarget`, `scene.relief`): the face pass's
+# geometry, written solid and depth-tested, each fragment its height toward
+# the eye — 1 at the copy's nearest reach (its centre's distance less its
+# radius), 0 at its centre's plane and behind — in a copy's own range, so
+# the map holds still as the shape turns. Distance is the clip w, the eye
+# depth along the view axis
+RELIEF_VS = """
+#version 330
+in vec3 in_pos;
+in float in_w4;
+in vec4 in_inst;
+uniform mat4 u_vp;
+uniform mat4 u_model;
+uniform float u_radius;      // the posed shape's reach about its origin, its own units
+out float v_h;
+void main() {
+    vec4 q = vec4(in_pos * in_inst.z + vec3(in_inst.xy, 0.0), 1.0);
+    vec4 c = u_vp * (u_model * q);
+    gl_Position = c * in_w4;
+    float centre = (u_vp * (u_model * vec4(in_inst.xy, 0.0, 1.0))).w;
+    float reach = u_radius * in_inst.z * length(u_model[0].xyz);
+    v_h = (centre - c.w) / max(reach, 1e-6);
+}
+"""
+
+RELIEF_FS = """
+#version 330
+in float v_h;
+out vec4 f_color;
+void main() {
+    float h = clamp(v_h, 0.0, 1.0);
+    f_color = vec4(h, h, h, 1.0);
+}
+"""
+
 # the faces' id pass (`FaceIds`): the face pass's geometry, written solid
 # and depth-tested, each fragment its face's id + 1 (0 is the ground)
 FACE_ID_VS = """
@@ -1158,6 +1193,38 @@ class CoverTarget:
         self.size = (0, 0)
 
 
+class ReliefTarget:
+    """The faces' relief, `scene.relief`: at the scene's pixel size, each
+    pixel the height of the nearest face toward the eye (`RELIEF_VS`) as
+    grey, alpha 1 where a face is and 0 elsewhere; half floats, so a slope
+    read off it does not band. Its own depth buffer keeps the nearest face
+    of every shape and copy."""
+
+    def __init__(self, ctx: moderngl.Context):
+        self.ctx = ctx
+        self.size = (0, 0)
+        self.tex: moderngl.Texture | None = None
+        self.depth: Any = None
+        self.fbo: moderngl.Framebuffer | None = None
+
+    def ensure(self, size: tuple[int, int]) -> None:
+        if size == self.size and self.tex is not None:
+            return
+        self.release()
+        self.size = size
+        self.tex = self.ctx.texture(size, 4, dtype="f2")
+        self.tex.repeat_x = self.tex.repeat_y = False
+        self.depth = self.ctx.depth_renderbuffer(size)
+        self.fbo = self.ctx.framebuffer(color_attachments=[self.tex], depth_attachment=self.depth)
+
+    def release(self) -> None:
+        for res in (self.fbo, self.depth, self.tex):
+            if res is not None:
+                res.release()
+        self.fbo = self.depth = self.tex = None
+        self.size = (0, 0)
+
+
 class PosedShape:
     """The shape posed for a frame (`Renderer.pose_shape`):
     what the CPU makes of it once — the shape node (`name`), the view state
@@ -1209,12 +1276,14 @@ class ScenePass:
                  cover: CoverTarget | None = None):
         self.target = target if target is not None else SceneTarget(ctx)
         self.cover = cover if cover is not None else CoverTarget(ctx)
+        self.relief = ReliefTarget(ctx)
         self.face_verts = 0            # face vertices its shapes' faces drew (one copy each)
         self.copies = 0                # copies its shapes drew
         self.mats = (b"", b"")         # the camera the last shape was drawn in (u_vp, u_model)
         # each shape's faces drawn again into the cover, in draw order: each
         # is handed the renderer (none holds it, so a pass and its renderer
-        # make no cycle and go when the last reference does)
+        # make no cycle and go when the last reference does), and drawn into
+        # the relief with `relief=True`
         self.covers: tuple[Callable[[Any], None], ...] = ()
         self.pic: moderngl.Texture | None = None
         self.face_layer: Any = False
@@ -1226,6 +1295,7 @@ class ScenePass:
     def release(self) -> None:
         self.target.release()
         self.cover.release()
+        self.relief.release()
 
 
 def _on_pass(name: str, doc: str) -> property:
@@ -1797,6 +1867,7 @@ class Renderer:
     # the renderer's own outside any scene's run
     scene = _on_pass("target", "The current scene's target (`SceneTarget`).")
     cover = _on_pass("cover", "The current scene's faces' coverage mask (`CoverTarget`).")
+    relief = _on_pass("relief", "The current scene's faces' relief (`ReliefTarget`).")
     _face_verts = _on_pass("face_verts", "Face vertices the current scene's pass drew.")
     _copies = _on_pass("copies", "Copies the current scene's pass drew.")
     _scene_mats = _on_pass("mats", "The camera the current scene's faces were drawn in.")
@@ -2124,6 +2195,12 @@ class Renderer:
             cvao = ctx.vertex_array(cover_prog,
                                     [(self._fbuf, "3f 1f 20x", "in_pos", "in_w4"), inst])
             made.append(cvao)
+            # the relief pass reads the same, and draws it with its height
+            relief_prog = ctx.program(vertex_shader=RELIEF_VS, fragment_shader=RELIEF_FS)
+            made.append(relief_prog)
+            rvao = ctx.vertex_array(relief_prog,
+                                    [(self._fbuf, "3f 1f 20x", "in_pos", "in_w4"), inst])
+            made.append(rvao)
             pvao = ctx.vertex_array(points, [(self._pbuf, POINT_FORMAT, "in_pos", "in_corner",
                                               "in_size", "in_alpha", "in_rgb"), inst])
         except Exception:
@@ -2132,6 +2209,7 @@ class Renderer:
             raise
         self._lines, self._points, self._lvao, self._cover_prog, self._cvao, self._pvao = (
             lines, points, lvao, cover_prog, cvao, pvao)
+        self._relief_prog, self._rvao = relief_prog, rvao
 
     def on_reload(self) -> None:
         """Hot-swap hook (hotreload.py): recompile every GL program so edits
@@ -2141,7 +2219,8 @@ class Renderer:
         this). An attribute a newer __init__ would have added is missing
         until a restart, and the reloader reports the AttributeError rather
         than this hook guessing at a value."""
-        olds = (self._lvao, self._pvao, self._cvao, self._lines, self._points, self._cover_prog)
+        olds = (self._lvao, self._pvao, self._cvao, self._lines, self._points, self._cover_prog,
+                self._rvao, self._relief_prog)
         if getattr(self, "_ibuf", None) is None:     # a renderer from before the instanced draws
             self._ibuf = self.ctx.buffer(reserve=MAX_INSTANCES * 4 * 4, dynamic=True)
         self._build_wire_programs()
@@ -4351,6 +4430,34 @@ class Renderer:
                 ctx.enable(moderngl.BLEND)
         return self.cover.tex
 
+    def _draw_relief(self, w: int, h: int) -> moderngl.Texture:
+        """The faces again, solid and depth-tested, into the relief
+        (`ReliefTarget`) — from the vertices the scene pass left in the face
+        buffer, as the cover is. The framebuffer, the viewport, the blend
+        and the depth test are as they were after."""
+        ctx = self.ctx
+        was, vp = ctx.fbo, tuple(ctx.viewport)
+        try:
+            self.relief.ensure(self.scene.size)
+            self.relief.fbo.use()
+            ctx.viewport = (0, 0, *self.scene.size)
+            self.relief.fbo.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+            covers = getattr(self, "_covers", ())
+            if covers:
+                ctx.disable(moderngl.BLEND)
+                ctx.enable(moderngl.DEPTH_TEST)
+                try:
+                    for draw in covers:
+                        draw(self, relief=True)
+                finally:
+                    ctx.disable(moderngl.DEPTH_TEST)
+                    ctx.enable(moderngl.BLEND)
+            return self.relief.tex
+        finally:
+            if was is not None:
+                was.use()
+                ctx.viewport = vp
+
     def _faces_pattern(self) -> str | None:
         """The pattern node the faces drawn now read: the one the shape's
         `prepare` handed over (`_face_pattern`: a node id, or None for faces
@@ -4362,18 +4469,23 @@ class Renderer:
 
     @staticmethod
     def _mesh_cover(ps: PosedShape, inst: np.ndarray, mats: tuple,
-                    verts: int) -> Callable[[Any], None]:
-        """One shape's faces into the bound cover: the vertices of the pose
-        it drew (`ps`), its copies' rows (`inst`) and the camera it drew
-        them through (`mats`) — each its own, whatever was drawn after."""
+                    verts: int) -> Callable[..., None]:
+        """One shape's faces into the bound cover, or with `relief` into
+        the bound relief (`RELIEF_VS`, its reach the posed points' farthest
+        from its origin): the vertices of the pose it drew (`ps`), its
+        copies' rows (`inst`) and the camera it drew them through (`mats`)
+        — each its own, whatever was drawn after."""
         copies = len(inst)
 
-        def draw(r: Renderer) -> None:
+        def draw(r: Renderer, relief: bool = False) -> None:
             r._upload_posed(ps)
             r._rows_into_ibuf(inst)
-            r._cover_prog["u_vp"].write(mats[0])
-            r._cover_prog["u_model"].write(mats[1])
-            r._cvao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
+            prog, vao = (r._relief_prog, r._rvao) if relief else (r._cover_prog, r._cvao)
+            prog["u_vp"].write(mats[0])
+            prog["u_model"].write(mats[1])
+            if relief:
+                prog["u_radius"].value = float(np.linalg.norm(ps.sf.P, axis=1).max())
+            vao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
         return draw
 
     def clear_scene(self) -> None:
@@ -4898,9 +5010,12 @@ class Renderer:
                             top = wmax * 0.065 * sh.bright * 2.8 * (1.0 - k) + wmax * k
                             draws.append((None, 0, fp, top, go))
 
-                        def cover(_r, cp=cd.cover, rows=inst, mats=mats, cells=cells):
+                        def cover(_r, relief=False, cp=cd.cover, rows=inst, mats=mats,
+                                  cells=cells):
                             # (its own cells: another fractal drawn after it
                             # left the instance buffers its own)
+                            if relief:
+                                return          # DEBT: relief-mesh-shapes-only
                             cd.upload(cells)
                             put(cp, "u_vp", mats[0])
                             put(cp, "u_model", mats[1])
