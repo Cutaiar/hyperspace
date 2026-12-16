@@ -8,8 +8,6 @@
   {"source": "key:P", "target": "shape.1.points", "op": "toggle"},
   {"source": "key:L", "target": "shape.1.lines", "op": "toggle"},
   {"source": "key:F", "target": "shape.1.faces", "op": "toggle"},
-  {"source": "key:LEFT_BRACKET", "target": "shape.1.bright", "op": "step", "value": -3},
-  {"source": "key:RIGHT_BRACKET", "target": "shape.1.bright", "op": "step", "value": 3},
   {"source": "key:COMMA", "target": "shape.1.speed", "op": "step", "value": -4},
   {"source": "key:PERIOD", "target": "shape.1.speed", "op": "step", "value": 4},
   {"source": "key:M", "target": "audio.mic", "op": "toggle"},

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from hyperspace import ui_decks, ui_graph, ui_record, ui_tempo
+from hyperspace import ui_decks, ui_graph, ui_tempo
 
 
 def test_a_decks_share_of_the_mix_follows_the_fader():
@@ -19,13 +19,27 @@ def test_a_deck_says_its_name_and_whether_it_is_on_air():
     assert ui_decks.deck_words("deck 2", False) == "deck 2 · off air"
 
 
-def test_three_blocks_sit_beside_the_rows_only_where_the_rows_keep_their_room():
-    across = ui_graph.blocks_w((ui_decks.BLOCK_W, ui_record.BLOCK_W, ui_tempo.BLOCK_W))
-    assert across == (ui_decks.BLOCK_W + ui_record.BLOCK_W + ui_tempo.BLOCK_W
-                      + 2 * ui_graph.TEMPO_GAP)
-    least = across + ui_graph.TEMPO_GAP + ui_graph.HEAD_ROWS_MIN
-    assert ui_graph.blocks_beside(least, across)
-    assert not ui_graph.blocks_beside(least - 1, across)
+CARDS = [("patch", 248.0), ("canvas", 248.0), ("decks", 240.0), ("record", 174.0),
+         ("tempo", 234.0)]
+
+
+def test_the_heads_cards_are_whole_while_they_fit_and_give_way_to_bars_in_order():
+    whole = ui_graph.blocks_w(w for _k, w in CARDS)
+    assert whole == sum(w for _k, w in CARDS) + 4 * ui_graph.TEMPO_GAP
+    assert ui_graph.head_bars(whole, CARDS) == set()
+    width, bars = whole, set()
+    for key in ui_graph.COLLAPSE:           # a pixel short each time: the next one gives way
+        bars.add(key)
+        assert ui_graph.head_bars(width - 1, CARDS) == bars
+        width -= dict(CARDS)[key] - ui_graph.BAR_W
+        assert ui_graph.head_bars(width, CARDS) == bars
+    assert ui_graph.head_bars(0.0, CARDS) == {k for k, _w in CARDS}
+
+
+def test_only_the_cards_there_are_give_way():
+    two = [("patch", 248.0), ("tempo", 234.0)]
+    assert ui_graph.head_bars(300.0, two) == {"patch"}
+    assert ui_graph.head_bars(100.0, two) == {"patch", "tempo"}
 
 
 def test_a_card_is_its_block_and_the_padding_around_it():

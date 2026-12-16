@@ -138,13 +138,17 @@ def test_a_broken_adapter_is_a_note_not_a_crash(monkeypatch, capsys):
         assert line in err
 
 
-def test_placement_imports_nothing_from_the_package():
-    """No GL, no imgui, nothing from hyperspace: glfw is passed in (the
-    rule tests/modulators/test_boundary.py holds for the clock and the LFOs)."""
+def test_placement_imports_nothing_from_the_package_but_the_machine_store():
+    """No GL, no imgui, nothing from hyperspace but the store its places are kept in, a
+    leaf of the standard library alone: glfw is passed in (the rule
+    tests/modulators/test_boundary.py holds for the clock and the LFOs)."""
     tree = ast.parse(Path(placement.__file__).read_text())
     for n in ast.walk(tree):
         if isinstance(n, ast.ImportFrom):
-            assert not n.level, f"placement.py imports from the package: {'.' * n.level}{n.module}"
+            if n.level:
+                assert (n.module, [a.name for a in n.names]) == (None, ["machinestore"]), (
+                    f"placement.py imports from the package: {'.' * n.level}{n.module}")
+                continue
             mods = [n.module or ""]
         elif isinstance(n, ast.Import):
             mods = [a.name for a in n.names]
