@@ -718,6 +718,7 @@ class KinectDevice(devices.Base):
     and `info`); a test passes its own."""
 
     kind = "kinect"
+    kind_words = "Kinect"
 
     def __init__(self, role: str, entry: dict | None = None,
                  ctx: devices.Context | None = None, *, io=None, sensor=Sensor):

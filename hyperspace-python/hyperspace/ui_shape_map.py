@@ -181,7 +181,8 @@ BONE = {"4D": _hex("C4CCD6", "8E9AA8", "E3E8EE", "A7B2BF", "D3DAE2"),
         "": _hex("D7FF3A")}
 
 
-def _picked(table: dict) -> Callable[[list[dict]], list[tuple[float, float, float]]]:
+def _picked(table: dict[str, list[tuple[float, float, float]]]
+            ) -> Callable[[list[dict]], list[tuple[float, float, float]]]:
     def colors(sections):
         out = []
         for sec in sections:
@@ -342,7 +343,7 @@ def hull(points: np.ndarray, pad: np.ndarray) -> np.ndarray:
     if len(pts) == 1:
         ring = [pts[0]]
     else:
-        def half(seq):
+        def half(seq: list[tuple[float, float]]) -> list[tuple[float, float]]:
             out: list = []
             for p in seq:
                 while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
@@ -392,7 +393,7 @@ def trace(m: Model, i: int) -> tuple[set[int], set[int]]:
     return nodes, edges
 
 
-def _reach(table: list, i: int) -> set[int]:
+def _reach(table: list[list[tuple[int, str]]], i: int) -> set[int]:
     seen: set[int] = set()
     todo = [i]
     while todo:
@@ -1336,7 +1337,7 @@ def ego(m: Model, i: int, size: tuple[float, float]) -> tuple[np.ndarray, np.nda
     radius[i] = big
     shown = {i}
 
-    def column(table, x: float) -> None:
+    def column(table: list[list[tuple[int, str]]], x: float) -> None:
         ids = [j for j, _ in table[i] if j not in shown][:EGO_EACH]
         for k, j in enumerate(ids):
             pos[j] = (x, (k - (len(ids) - 1) / 2) * small * 2.6 + h * 0.04)

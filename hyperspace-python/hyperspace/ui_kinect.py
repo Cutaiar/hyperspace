@@ -68,8 +68,8 @@ from functools import lru_cache
 
 from imgui_bundle import imgui
 
-from . import cropquads, skeleton, ui, ui_client, ui_fields, ui_kit
-from .bodyspec import HEIGHT_MAX, HEIGHT_MIN, WEIGHT_MAX, J
+from . import cropquads, ui, ui_client, ui_fields, ui_kit
+from .bodyspec import HEIGHT_MAX, HEIGHT_MIN, NJ, TERMS, TUBES, WEIGHT_MAX, J
 from .dkit.tokens import SPACE
 from .kinectspec import (
     EXPOSURE_MAX,
@@ -113,7 +113,6 @@ BODY_SPAN = 2.4                     # metres the front view's height spans
 BODY_TIP = ("The fitted skeleton seen from the sensor, mirrored as the cloud: bright where the "
             "fit is sure of a joint, dim where it is not; the person's left hand ringed.")
 BODY_NOT_SAVED = "the weights are this run's: they are not saved"
-TERMS = tuple((t.name, t.label) for t in skeleton.TERMS)     # the fit's cost terms: (name, label)
 
 VIDEO_LABELS = (("off", "off"), ("color", "colour"), ("ir", "infrared"))
 
@@ -516,9 +515,9 @@ def _front(b) -> None:
             return imgui.ImVec2(min(max(x, r0.x), r1.x), min(max(y, r0.y), r1.y))
 
         sure = ui.TEXT if b.state == "tracking" else ui.DIM if b.state == "seeking" else ui.RED
-        for a, c in zip(skeleton.TUBE_A, skeleton.TUBE_B, strict=True):
-            dl.add_line(at(int(a)), at(int(c)), ui.u32(sure), 1.5)
-        for j in range(skeleton.NJ):
+        for _, a, c, _ in TUBES:
+            dl.add_line(at(J[a]), at(J[c]), ui.u32(sure), 1.5)
+        for j in range(NJ):
             col = ui.TEXT if float(b.joint_confidence[j]) >= 0.5 else ui.FAINT
             dl.add_circle_filled(at(j), 2.5, ui.u32(col), 8)
         dl.add_circle(at(J["l_wrist"]), 5.0, ui.u32(ui.RED), 12, 1.5)

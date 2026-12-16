@@ -50,7 +50,8 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from .bodyspec import HEIGHT_DEFAULT, HEIGHT_MAX, HEIGHT_MIN, JOINTS, NJ, J
+from .bodyspec import HEIGHT_DEFAULT, HEIGHT_MAX, HEIGHT_MIN, JOINTS, NJ, TUBES, J
+from .bodyspec import TERMS as TERM_WORDS
 
 # ---------------------------------------------------------------- the figure
 
@@ -76,23 +77,6 @@ REST = np.array([
     (-0.055, 0.040, 0.0),    # r_ankle
 ], np.float64)
 
-# (name, joint a, joint b, radius in heights): the capsules the body is made of
-TUBES = (
-    ("spine", "pelvis", "neck", 0.065),
-    ("head", "neck", "head", 0.055),
-    ("shoulders", "l_shoulder", "r_shoulder", 0.035),
-    ("l_flank", "l_shoulder", "l_hip", 0.045),
-    ("r_flank", "r_shoulder", "r_hip", 0.045),
-    ("hips", "l_hip", "r_hip", 0.050),
-    ("l_upper_arm", "l_shoulder", "l_elbow", 0.028),
-    ("l_forearm", "l_elbow", "l_wrist", 0.023),
-    ("r_upper_arm", "r_shoulder", "r_elbow", 0.028),
-    ("r_forearm", "r_elbow", "r_wrist", 0.023),
-    ("l_thigh", "l_hip", "l_knee", 0.042),
-    ("l_shin", "l_knee", "l_ankle", 0.030),
-    ("r_thigh", "r_hip", "r_knee", 0.042),
-    ("r_shin", "r_knee", "r_ankle", 0.030),
-)
 TUBE_A = np.array([J[a] for _, a, _, _ in TUBES])
 TUBE_B = np.array([J[b] for _, _, b, _ in TUBES])
 TUBE_R = np.array([r for *_, r in TUBES], np.float64)
@@ -750,7 +734,6 @@ class Term:
     square root)."""
 
     name = ""
-    label = ""
 
     def residuals(self, p: np.ndarray, s: Suggestions) -> tuple[np.ndarray, np.ndarray]:
         raise NotImplementedError
@@ -763,7 +746,7 @@ class CentroidsToTubes(Term):
     """Each centroid wants to lie on its nearest tube's surface, with a
     Cauchy loss (`sigma` metres) so stray points cannot drag the body."""
 
-    name, label = "centroids", "centroids → tubes"
+    name = "centroids"
     sigma = 0.04
 
     def residuals(self, p, s):
@@ -796,7 +779,7 @@ class TubesToData(Term):
     empty air costs nothing. A sample outside the picture is unseen, not in
     empty air, and wants nothing."""
 
-    name, label = "coverage", "tubes → data"
+    name = "coverage"
     sigma = 0.12
     slack = 0.015
 
@@ -834,7 +817,7 @@ class FreeSpace(Term):
     which a push along the ray cannot mend: the other terms move it. No
     picture, no term."""
 
-    name, label = "free space", "free space"
+    name = "free space"
     margin = 0.04
     reach = 0.25
     sigma = 0.15
@@ -877,7 +860,7 @@ class Links(Term):
     """The bones keep their lengths and the torso its shape: each link's
     length against the person's (`LINK_LEN` scaled by height)."""
 
-    name, label = "bones", "bone lengths"
+    name = "bones"
 
     def residuals(self, p, s):
         a, b = p[LINK_A], p[LINK_B]
@@ -914,7 +897,7 @@ class JointLimits(Term):
     knee in front of the hip–ankle line), no elbow or knee folds past
     `FOLD_MOST`, and the head stays within 60° of the spine."""
 
-    name, label = "limits", "joint limits"
+    name = "limits"
 
     def residuals(self, p, s):
         _, up, fwd = body_axes(p, s.hand)
@@ -956,7 +939,7 @@ class Collisions(Term):
     """Tubes may not pass through each other (`COLLIDE`: the limbs against
     the torso and against each other)."""
 
-    name, label = "collisions", "collisions"
+    name = "collisions"
 
     def residuals(self, p, s):
         i1, i2 = COLLIDE[:, 0], COLLIDE[:, 1]
@@ -980,7 +963,7 @@ class Collisions(Term):
 class Prediction(Term):
     """Stay near the predicted pose: the weight is the skeleton's inertia."""
 
-    name, label = "prediction", "prediction"
+    name = "prediction"
 
     def residuals(self, p, s):
         return (p - s.predicted).ravel(), np.eye(3 * NJ)
@@ -991,7 +974,7 @@ class RestPose(Term):
     so a skeleton that sees nothing relaxes rather than freezing oddly. The
     torso itself is left alone: only the limbs and the head are pulled."""
 
-    name, label = "rest", "rest pose"
+    name = "rest"
     joints = np.array([J[n] for n in JOINTS if n not in
                        ("pelvis", "neck", "l_shoulder", "r_shoulder", "l_hip", "r_hip")])
 
@@ -1010,7 +993,7 @@ class RestPose(Term):
 class SpeedLimit(Term):
     """Penalise joint speeds a person cannot reach (`SPEED`)."""
 
-    name, label = "speed", "speed limit"
+    name = "speed"
 
     def residuals(self, p, s):
         d = p - s.previous
@@ -1028,6 +1011,7 @@ TERMS: tuple[Term, ...] = (CentroidsToTubes(), TubesToData(), FreeSpace(), Links
                            JointLimits(), Collisions(), Prediction(), RestPose(),
                            SpeedLimit())
 TERM_NAMES = tuple(t.name for t in TERMS)
+assert TERM_NAMES == tuple(n for n, _ in TERM_WORDS)   # one vocabulary
 
 # each term's weight unless the fit's are changed; 0 is off
 WEIGHTS = {"centroids": 1.0, "coverage": 0.6, "free space": 0.5, "bones": 400.0,

@@ -282,6 +282,9 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
     if cmd.verb == "tune":
         return _tune(deck, table, cmd, hit)
     if cmd.verb == "unroute":
+        if len(hit) > 1 and isinstance(cmd.args.get("enabled"), bool):
+            hit = [b for b in hit if bool(b.enabled) == cmd.args["enabled"]]
+
         def unroute() -> dict[str, Any]:
             for b in hit:
                 table.remove(b)
@@ -657,8 +660,10 @@ def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
     `remove_modifier`): a modifier of kind `id` added reading ``inputs``
     (source addresses, "" for none) with ``params`` (its kind's, by key);
     modifier `id`'s input ``at`` reading ``source`` (absent: none); modifier
-    `id` taken out, what fed it wired on to what it fed. Its params are
-    declared and dropped in the deck's registry."""
+    `id` taken out, what fed it wired on to what it fed. An added
+    modifier's param is clamped to its kind's range (`modifiers.PARAMS`),
+    each clamp a line of the result's ``notes``. Its params are declared
+    and dropped in the deck's registry."""
     reg = deck.reg
     if cmd.verb == "add_modifier":
         if cmd.id not in MOD_KINDS:
@@ -676,9 +681,14 @@ def _modifier(deck: Any, table: Any, cmd: Command) -> Landing | Refusal:
             return Refusal(BAD_VALUE, f"a {cmd.id}'s params are numbers by "
                                       f"{', '.join(sorted(keys))}, not {params!r}")
 
+        spans = {sp.key: (sp.lo, sp.hi) for sp in MOD_PARAMS[cmd.id]}
+        vals = {k: min(max(float(v), spans[k][0]), spans[k][1]) for k, v in params.items()}
+        notes = [f"{k} {float(params[k]):g} is clamped to {v:g}, inside {spans[k][0]:g}…{spans[k][1]:g}"
+                 for k, v in vals.items() if v != float(params[k])]
+
         def add() -> dict[str, Any]:
-            m = table.add_modifier(cmd.id, ins, reg, **{k: float(v) for k, v in params.items()})
-            return {"verb": cmd.verb, "id": m.id, "kind": m.kind}
+            m = table.add_modifier(cmd.id, ins, reg, **vals)
+            return {"verb": cmd.verb, "id": m.id, "kind": m.kind, "notes": notes}
         return add
     m = table.modifier(cmd.id)
     if m is None:
@@ -851,14 +861,21 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     one's ``feel``; ``mod_sources``, [address, label] a modifier's input may
     read (the route sources but the modifiers', then each modifier's lane);
     ``sinks``, each its source, target, ``enabled`` and
-    words; and ``dropped``, the rows the last load dropped, in words. All
-    empty with no table."""
+    words; ``dropped``, the rows the last load dropped, in words; and
+    ``notes``, what the head says of the table until the next edit:
+    ``dropped``, each row the referee refused from the last load and why
+    ("source → target: why"), ``table``, what a migration dropped or moved,
+    and ``loops``, each cable the patch keeps off to break a loop no delay
+    breaks; and ``router``, whether the deck has a router to route through.
+    All empty with no table."""
     deck = surface.deck_of(by)
     table = table_of(deck)
+    router = getattr(deck, "router", None)
     if table is None:
         return {"routes": [], "sources": [], "gates": [], "macros": {}, "shared": {},
-                "modifiers": [], "mod_sources": [], "sinks": [], "dropped": []}
-    router, reg = getattr(deck, "router", None), deck.reg
+                "modifiers": [], "mod_sources": [], "sinks": [], "dropped": [],
+                "notes": {"dropped": [], "table": [], "loops": []}, "router": router is not None}
+    reg = deck.reg
     key = _structure_key(surface, deck, table, router, reg)
     held = surface.__dict__.setdefault("routing_reads", {}).get(id(deck))
     if held is None or held[0] != key:
@@ -877,7 +894,13 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     for got, m in zip(out["modifiers"], mods):
         got["output"] = _reading(router, m.address)
         got["input"] = _reading(router, m.inputs[0] if m.inputs else None)
-    out["dropped"] = [b.describe() for b, _ in getattr(table, "dropped", ()) or ()]
+        got["feel"] = smooth_motion(m.params).to_json() if m.kind == "smooth" else None
+    dropped = getattr(table, "dropped", ()) or ()
+    out["dropped"] = [b.describe() for b, _ in dropped]
+    out["notes"] = {"dropped": [f"{b.source} → {b.target}: {why}" for b, why in dropped],
+                    "table": [str(n) for n in getattr(table, "notes", ()) or ()],
+                    "loops": [str(n) for n in getattr(router, "modgraph_notes", ()) or ()]}
+    out["router"] = router is not None
     return out
 
 
@@ -937,8 +960,7 @@ def _structure(surface: Any, deck: Any, table: Any, router: Any, reg: Any) -> di
             "params": [{"pid": f"{m.id}.{sp.key}", "label": sp.label, "kind": sp.kind}
                        for sp in MOD_PARAMS[m.kind] if f"{m.id}.{sp.key}" in reg],
             "output": _reading(router, m.address),
-            "input": _reading(router, m.inputs[0] if m.inputs else None),
-            "feel": smooth_motion(m.params).to_json() if m.kind == "smooth" else None})
+            "input": _reading(router, m.inputs[0] if m.inputs else None)})
     out["mod_sources"] = [[a, lb] for a, lb in sources if not a.startswith("mod:")] + [
         [a, lb] for a, lb in lanes.items()]
     out["sinks"] = [{"source": b.source, "target": b.target, "enabled": bool(b.enabled),

@@ -40,11 +40,10 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from .duty import Duty
+from .duty import NUMBERS, Duty
 
 FILE = "players.json"
 SCHEMA = "players/1"
-NUMBERS = (1, 2, 3, 4)
 _ROLE = re.compile(r"p([1-4])")
 NAMES = frozenset(f"p{n}" for n in NUMBERS[1:])     # what a row calls players 2, 3, 4
 # where a controller is, for an undo of a move (`DeviceRegistry.presence`)

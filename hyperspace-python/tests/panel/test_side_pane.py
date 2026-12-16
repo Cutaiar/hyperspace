@@ -8,7 +8,7 @@ import pytest
 from imgui_bundle import imgui
 from support.analyzer import engine
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
-from support.ui_shell import build_rig, frame
+from support.ui_shell import build_rig, deck_of, frame
 
 from hyperspace import envelope, routing, ui, ui_analyzers, ui_graph, ui_nav, ui_pane, ui_switcher
 from hyperspace.ui import PAGE_KEYS
@@ -20,6 +20,7 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
     # every page draws headless, twice (the second frame has layout state); the analyzer
     # device's pane (GRAPH's side pane on its node) follows its band count
     from hyperspace.control import Control
+    from hyperspace.params import build_registry
     from hyperspace.ui import Panel, apply_style, load_fonts
     from hyperspace.view import ViewState
 
@@ -31,7 +32,10 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
         apply_style()
         load_fonts()
         audio, lst = engine()
-        panel = Panel(Control(audio), audio, ViewState())  # no library: no strips
+        control, view = Control(audio), ViewState()
+        panel = Panel(control, audio,                       # no library: no strips
+                      registry=build_registry(view, control, audio, None))
+        panel.view = view
         dev = list_analyzer(panel)
 
         def draw(pane=False):
@@ -48,8 +52,8 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
             draw()
             draw()
         panel.go_page(PAGE_KEYS.index("graph"))
-        for change in (panel.reg["band.remove"].fire, panel.reg["band.add"].fire,
-                       panel.reg["band.add"].fire):
+        for change in (deck_of(panel).reg["band.remove"].fire, deck_of(panel).reg["band.add"].fire,
+                       deck_of(panel).reg["band.add"].fire):
             change()
             draw(pane=True)
         assert lst.chain.n == 7
@@ -254,7 +258,7 @@ def test_cmd_brackets_walk_back_and_forth_through_every_view_shown(pane):  # noq
 
     envs = envelope.Envelopes()                        # an envelope's node opens on SEQ
     envelope.register(p.reg, envs, r.clock)
-    p.router.use_bank(envs, r.clock)
+    r.router.use_bank(envs, r.clock)
     ui_graph.reveal_node(_st(r), "env.2")
     d.run(d.wait(1))
     view = ui_graph.view_of(p)
@@ -313,7 +317,7 @@ def _with_seq(r):
     envs, seq = envelope.Envelopes(), sequencer.Sequencer()
     envelope.register(r.reg, envs, r.panel.clock)
     sequencer.register(r.reg, seq, r.panel.clock)
-    r.panel.envs, r.panel.seq = envs, seq
+    r.deck.envs, r.deck.seq = envs, seq
 
 
 @pytest.mark.parametrize("key", sorted(STAGE2_IDS))
@@ -381,6 +385,8 @@ def test_each_last_section_draws_in_the_pane_and_nothing_passes_its_edge(
         d.run(d.wait(2))
         st = _st(r)
         st["side_w"] = ui_graph.SIDE_MIN if width == "min" else ui_graph.SIDE_W
+        if key == "system":         # its setup fold open, so its switches are measured too
+            monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
         _only(r, key)
         d.run(d.wait(3))
         assert st["pane_drawn"] == [key]

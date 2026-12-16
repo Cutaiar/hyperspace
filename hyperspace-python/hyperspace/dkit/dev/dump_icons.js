@@ -12,6 +12,8 @@ const path = require("path")
 const WANT = [
   // sidebar and header
   "gauge", "shapes", "layers", "activity", "waves", "music", "box", "boxes",
+  "archive", "folder", "switch-camera",
+  "copy-plus", "file-plus",
   // no "github": Lucide dropped brand icons, and the header button is text
   "sparkles", "settings", "life-buoy",
   // stats
@@ -38,6 +40,9 @@ const WANT = [
   "chart-spline", "square-function", "sliders-horizontal", "image", "keyboard",
   // the shape map's console (hyperspace/ui_shape_map.py): open the atlas
   "expand",
+  // GRAPH's side pane (hyperspace/ui_graph.py): shut it, and open it again
+  "panel-left",
+  "panel-right",
 ]
 
 // __dirname is <repo>/hyperspace-python/hyperspace/dkit/dev, and prototypes/ is

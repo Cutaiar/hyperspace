@@ -41,9 +41,9 @@ def test_the_perspective_label_is_not_cut(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         d = tall_rig(r, monkeypatch, "default")
         select(r, d, "render:instances.1")
-        r.panel.reg["instances.1.layout"].set(NAMES.index("fcc"))      # a lattice has perspective
+        r.reg["instances.1.layout"].set(NAMES.index("fcc"))      # a lattice has perspective
         d.run(d.wait(3))
-        p = r.panel.reg["instances.1.perspective"]
+        p = r.reg["instances.1.perspective"]
         words = ui_fields.group_label("Instances 1", p.label)
         assert words == "Perspective"
         content = d.rect("instances.1.fit")[2] - d.rect("instances.1.count")[0]

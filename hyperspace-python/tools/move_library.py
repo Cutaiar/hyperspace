@@ -12,7 +12,7 @@ and start Hyperspace: the library is read and written in DEST from then on.
 It never overwrites: a file DEST already has is left alone — identical is
 ``have``, different is ``KEPT THEIRS`` (yours is kept, at the path it
 prints). The machine files (config.toml, bindings.json and its backups, hands.json,
-windows.json, last_install, logs, weights/, media/, media-cache/), the trash,
+machine.json, logs, weights/, media/, media-cache/), the trash,
 backups, dot-files and ``.git`` stay behind. A home still in an older build's
 folders (``presets/``, ``projects/``) is refused: tools/migrate_library.py goes
 first.

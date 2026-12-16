@@ -63,7 +63,9 @@ spawn's title, each conflict in words, each device's two setups, the wants
 and the answers it starts from (`spawn_detail`); a route's, above.
 
 `Asked.observe` reads each deck's Learn once a frame, in the scene-setter
-slot: two attribute reads a deck while nothing asks. Opening and answering
+slot: two attribute reads a deck while nothing asks. While any question is
+open, each deck's Learn is held (`Learn.hold`): no source completes an armed
+learn until it is answered. Opening and answering
 are events (``question``, ``answered``).
 
 Imports `learn`, `undo`, `patches` and `graphview` (and, to name a desk's
@@ -76,7 +78,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import graphview, patches, undo
 from .. import learn as learning
-from .read import table_mark
+from .read import decks_of, table_mark
 
 if TYPE_CHECKING:
     from ..routing import Binding
@@ -125,17 +127,31 @@ def _label(reg: Any, pid: str) -> str:
 
 
 def replace_question(qid: str, deck: Any, pending: tuple) -> Question:
+    """Replace / Keep: `pending` is (the row asking, the performer). Its
+    `detail`: the param, its label, its performer and the row asking, in
+    their router's words."""
     new, old = pending
     router = getattr(deck, "router", None)
     who = router.describe(old) if router is not None else old.describe()
     asks = router.describe(new) if router is not None else new.describe()
-    words = [f"{_label(deck.reg, new.target)} is already performed by {who}.", f"{asks} asks for it."]
-    return Question(qid, "replace", deck, words, REPLACE_CHOICES, KEEP, REPLACE, pending)
+    label = _label(deck.reg, new.target)
+    words = [f"{label} is already performed by {who}.", f"{asks} asks for it."]
+    return Question(qid, "replace", deck, words, REPLACE_CHOICES, KEEP, REPLACE, pending,
+                    detail={"target": new.target, "label": label, "performer": who, "asks": asks})
 
 
 def pair_question(qid: str, deck: Any, ask: Any) -> Question:
+    """A pair's overlap. Its `detail`: the param, the row asking, the
+    performer that lets go of the param either way (None: none does), and
+    whether a meta controller's row is among the poles'."""
+    cur = ask.table.owner(ask.new.target)
+    lets_go = (cur.describe() if ask.new.is_performer and cur is not None
+               and not any(cur is x for x in ask.skip) else None)
     return Question(qid, "pair", deck, learning.pair_lines(ask, deck.reg), PAIR_CHOICES,
-                    learning.CANCEL, learning.TAKE_OVER, ask)
+                    learning.CANCEL, learning.TAKE_OVER, ask,
+                    detail={"target": ask.new.target, "asks": learning.row_words(ask.new),
+                            "lets_go": lets_go,
+                            "meta": any(learning.is_meta_row(x) for x in ask.rows)})
 
 
 def removal_question(qid: str, deck: Any, removal: graphview.Removal, names: dict[str, str],
@@ -223,21 +239,13 @@ class RouteAsk:
 def route_question(qid: str, deck: Any, ask: RouteAsk, asker: str) -> Question:
     new = ask.asking
     q = replace_question(qid, deck, (new, ask.old))
-    router = getattr(deck, "router", None)
-    words = router.describe if router is not None else (lambda b: b.describe())
     q.cause, q.asker, q.mark, q.marker = ask, asker, route_mark(deck), route_mark
-    q.detail = {"target": new.target, "label": _label(deck.reg, new.target),
-                "performer": words(ask.old), "asks": words(new)}
     return q
 
 
 def route_pair_question(qid: str, deck: Any, ask: learning.PairAsk, asker: str) -> Question:
     q = pair_question(qid, deck, ask)
-    cur = ask.table.owner(ask.new.target)
     q.asker, q.mark, q.marker = asker, route_mark(deck), route_mark
-    q.detail = {"target": ask.new.target, "asks": learning.row_words(ask.new),
-                "lets_go": None if cur is None else cur.describe(),
-                "meta": any(learning.is_meta_row(x) for x in ask.rows)}
     return q
 
 
@@ -312,6 +320,10 @@ class Asked:
                                 (getattr(lrn, "pair_ask", None), pair_question)):
                 if cause is None:
                     continue
+                if make is pair_question and cause.stale:     # its poles moved, or a load
+                    lrn.pair_ask = None
+                    lrn.said(learning.withdrawn_words(cause))
+                    continue
                 q = next((x for x in self.open.values() if x.cause is cause), None)
                 if q is None:
                     q = make(self._id(), deck, cause)
@@ -321,12 +333,22 @@ class Asked:
         for qid in [k for k, q in self.open.items()
                     if (k not in held if of_learn(q) else not standing(q))]:
             self.close(surface, self.open[qid], None, None)
+        self.hold(decks)
+
+    def hold(self, decks: list[Any]) -> None:
+        """Each deck's Learn held while a question is open (no source
+        completes an armed learn), let go when none is."""
+        for deck in decks:
+            lrn = getattr(deck, "learn", None)
+            if lrn is not None and hasattr(lrn, "hold"):
+                lrn.hold(bool(self.open))
 
     def ask(self, surface: Any, make: Any) -> Question:
         """A question a command asks: `make(id)` opened and announced."""
         q = make(self._id())
         self.open[q.id] = q
         surface.watched.say({"kind": "question", **q.to_json(surface.words(q.deck))})
+        self.hold(decks_of(surface))
         return q
 
     def of_kind(self, kind: str) -> Question | None:
@@ -340,6 +362,7 @@ class Asked:
         while len(self.closed) > 64:
             self.closed.pop(next(iter(self.closed)))
         surface.watched.say({"kind": "answered", "id": q.id, "choice": choice, "by": by})
+        self.hold(decks_of(surface))
 
     def settle(self, surface: Any, q: Question, choice: str, by: str, label: str,
                sides: dict | None = None) -> dict[str, Any]:

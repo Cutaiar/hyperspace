@@ -1,43 +1,63 @@
 #!/usr/bin/env python3
-"""The HANDS page's ghost controls with every line showing, as a PNG.
+"""A hands node's ghost block with every line showing, as a PNG.
 
 Not the app and not the camera: a **hidden** GLFW window at the control
-window's size with the panel drawn over the headless objects
-`tools/undo_demo.py` builds, on a fresh temp home of its own. The ghost
-is on in its longest style, the tracker's mode is screentop (the
-"unmeasured" note) and the ghost reports an error — every ghost line the
-page can draw. The second picture is a crop of the panel round them.
+window's size with the panel drawn over the headless rig the panel's tests
+use (`tests/support/ui_shell.build_rig`), on a fresh temp home of its own.
+Hands node ``hands.1`` is selected on GRAPH, so the side pane shows its
+block (`hands.panel.ghost_node`). The node is on in its longest style, the
+tracker's mode is screentop (the "unmeasured" note) and the ghost reports
+an error: every line the block can draw. The second picture is a crop
+round the block; the third has its "! more ▸" notes open.
 
-  uv run python tools/ghost_row_shots.py [name]
-      → docs/plans/assets/21-outputs-and-the-hands/<name>.png  (default ghost-row)
+  uv run python tools/ghost_row_shots.py [name] [--out DIR]
+      → DIR/<name>.png, <name>-crop.png, <name>-more.png  (default ghost-row
+        in docs/plans/assets/21-outputs-and-the-hands)
 """
 
-# ruff: noqa: I001 — undo_demo is imported first, on purpose: it sets
-# HYPERSPACE_HOME to a temp home and points pyGLFW at imgui_bundle's
-# libglfw before anything loads glfw
 from __future__ import annotations
 
+import argparse
+import importlib.util
+import os
 import sys
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-import undo_demo as demo
+ROOT = Path(__file__).resolve().parents[1]
+os.environ["HYPERSPACE_HOME"] = tempfile.mkdtemp(prefix="hyperspace-ghost-")
+# pyGLFW and imgui_bundle each ship a libglfw; loading both trips ObjC class
+# collisions on macOS. Point pyGLFW at imgui_bundle's copy before it loads.
+if "PYGLFW_LIBRARY" not in os.environ:
+    _spec = importlib.util.find_spec("imgui_bundle")
+    if _spec and _spec.origin:
+        _dylib = Path(_spec.origin).parent / "libglfw.3.dylib"
+        if _dylib.exists():
+            os.environ["PYGLFW_LIBRARY"] = str(_dylib)
+sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT))
 
 import glfw
 import numpy as np
-from imgui_bundle import imgui, implot
+from imgui_bundle import imgui
 from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
 from OpenGL import GL
 from PIL import Image
+from support.ui_shell import build_rig
+from ui_driver import Driver
 
 from hyperspace.app import CONTROL_SIZE
-from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
+from hyperspace.ui import PAGE_KEYS
 
-OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "21-outputs-and-the-hands"
+OUT = ROOT / "docs" / "plans" / "assets" / "21-outputs-and-the-hands"
+NODE = "hands.1"
+SELECT = f"render:{NODE}"
 ERROR = "ghost tethers: OSError: cannot open resource"
+CROP_PAD = 16       # px of panel kept round the block in the crop
 
 
-def main(name: str = "ghost-row") -> None:
+def _window():
     if not glfw.init():
         raise SystemExit("GLFW failed to initialise (no display?)")
     glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
@@ -50,79 +70,77 @@ def main(name: str = "ghost-row") -> None:
         glfw.terminate()
         raise SystemExit("could not create the hidden window")
     glfw.make_context_current(win)
-    imgui.create_context()
-    implot.create_context()
-    apply_style()
-    load_fonts()
-    impl = GlfwRenderer(win)
+    return win
 
-    r = demo.boot()
-    panel = Panel(r.control, r.audio, r.view, bank=r.lib.install, registry=r.reg,
-                  library=r.lib)
-    panel.clock, panel.lfos, panel.router, panel.learn = r.clock, r.lfos, r.router, r.learn
-    panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
-    panel.midi, panel.undo = r.midi, r.undo
-    panel.renderer = SimpleNamespace(made_ghosts=lambda: {"hands.1": SimpleNamespace(error=ERROR)})
-    r.hands_io.cfg["mode"] = "screentop"
-    for pid, v in (("hands.1.on", True), ("hands.1.style", 4)):
-        r.reg[pid].set(v)
-    panel.go_page(PAGE_KEYS.index("hands"))
-    rects: dict[str, tuple[float, float, float, float]] = {}
-    real = imgui.button
 
-    def button(label, *a, **k):                 # where each button is, as the tests find it
-        hit = real(label, *a, **k)
-        lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-        rects[label.split("##", 1)[-1]] = (lo.x, lo.y, hi.x, hi.y)
-        return hit
-    imgui.button = button
-
-    def draw(n: int = 1, mouse=None) -> None:
-        for _ in range(n):
-            demo.frames(r)
-            glfw.poll_events()
-            impl.process_inputs()
-            if mouse is not None:               # a simulated mouse, after the backend's own
-                mouse(imgui.get_io())
-            imgui.new_frame()
-            GL.glClearColor(0.0, 0.0, 0.0, 1.0)
-            GL.glClear(GL.GL_COLOR_BUFFER_BIT)
-            panel.draw(demo.DT, 60.0)
-            imgui.render()
-            impl.render(imgui.get_draw_data())
-            GL.glFinish()
-
-    def shoot(stem: str) -> None:
-        w, h = glfw.get_framebuffer_size(win)
-        raw = GL.glReadPixels(0, 0, w, h, GL.GL_RGB, GL.GL_UNSIGNED_BYTE)
-        px = np.frombuffer(raw, dtype=np.uint8).reshape(h, w, 3)[::-1]
-        if not px.any():
-            raise SystemExit("the hidden window read back black: no picture on this machine")
-        OUT.mkdir(parents=True, exist_ok=True)
-        img = Image.fromarray(px)
-        img.save(OUT / f"{stem}.png", optimize=True)
-        # the panel's top half, where the ghost lines are
-        s = w / CONTROL_SIZE[0]
-        x0 = int((CONTROL_SIZE[0] - 540 - 12) * s)
-        img.crop((x0, 0, w, int(h * 0.45))).save(OUT / f"{stem}-crop.png", optimize=True)
-        print(f"wrote {OUT / f'{stem}.png'} and the crop — framebuffer {w}×{h} (scale {s:g})")
-
+def main(name: str, out: Path) -> None:
+    win = _window()
+    d = Driver()
+    d.record()                                  # each control's rect, by its id
     try:
-        draw(8)
-        shoot(name)
-        if "hands.1.more" in rects:             # the "more ▸" popup, opened by a click
-            x0, y0, x1, y1 = rects["hands.1.more"]
-            x, y = (x0 + x1) / 2, (y0 + y1) / 2
-            draw(2, lambda io: io.add_mouse_pos_event(x, y))
-            draw(1, lambda io: io.add_mouse_button_event(0, True))
-            draw(1, lambda io: io.add_mouse_button_event(0, False))
-            draw(4, lambda io: io.add_mouse_pos_event(x - 200, y + 300))
-            shoot(f"{name}-more")
+        with build_rig(Path(tempfile.mkdtemp())) as r:
+            impl = GlfwRenderer(win)
+            panel = r.panel
+            panel.desk = False
+            r.deck.renderer = SimpleNamespace(made_ghosts=lambda: {NODE: SimpleNamespace(error=ERROR)})
+            panel.hands.cfg["mode"] = "screentop"
+            style = r.reg[f"{NODE}.style"]
+            r.reg[f"{NODE}.on"].set(True)
+            style.set(max(range(len(style.names)), key=lambda k: len(style.names[k])))
+            panel.go_page(PAGE_KEYS.index("graph"))
+
+            def draw() -> None:
+                glfw.poll_events()
+                impl.process_inputs()
+                imgui.new_frame()
+                GL.glClearColor(0.0, 0.0, 0.0, 1.0)
+                GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+                panel.draw(1 / 60, 60.0)
+                imgui.render()
+                impl.render(imgui.get_draw_data())
+                GL.glFinish()
+            d.step = draw
+
+            for _ in range(8):                  # selecting a node takes a frame of its own
+                if panel.graph_selected != SELECT:
+                    panel.select_graph_node(SELECT)
+                draw()
+            if panel.graph_selected != SELECT:
+                raise SystemExit(f"{SELECT} would not select: is it in the rig's graph?")
+            d.run(d.wait(4))
+            block = [d.rect(f"{NODE}.{k}") for k in ("on", "more", "style", "material", "draw")
+                     if f"{NODE}.{k}" in d.rects]
+            _shoot(win, out, name, block)
+            d.run(d.click(f"{NODE}.more"), d.park(), d.wait(4))
+            _shoot(win, out, f"{name}-more")
+            impl.shutdown()
     finally:
-        imgui.button = real
-        impl.shutdown()
         glfw.terminate()
 
 
+def _shoot(win, out: Path, stem: str, block=None) -> None:
+    w, h = glfw.get_framebuffer_size(win)
+    raw = GL.glReadPixels(0, 0, w, h, GL.GL_RGB, GL.GL_UNSIGNED_BYTE)
+    px = np.frombuffer(raw, dtype=np.uint8).reshape(h, w, 3)[::-1]
+    if not px.any():
+        raise SystemExit("the hidden window read back black: no picture on this machine")
+    out.mkdir(parents=True, exist_ok=True)
+    img = Image.fromarray(px)
+    img.save(out / f"{stem}.png", optimize=True)
+    print(f"wrote {out / f'{stem}.png'}: framebuffer {w}×{h}")
+    if block:
+        s = w / CONTROL_SIZE[0]                 # screen px to framebuffer px
+        x0 = min(b[0] for b in block) - CROP_PAD
+        y0 = min(b[1] for b in block) - CROP_PAD
+        y1 = max(b[3] for b in block) + CROP_PAD
+        box = (max(int(x0 * s), 0), max(int(y0 * s), 0), w, min(int(y1 * s), h))
+        img.crop(box).save(out / f"{stem}-crop.png", optimize=True)
+        print(f"wrote {out / f'{stem}-crop.png'}")
+
+
 if __name__ == "__main__":
-    sys.exit(main(*sys.argv[1:2]))
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("name", nargs="?", default="ghost-row")
+    ap.add_argument("--out", type=Path, default=OUT)
+    a = ap.parse_args()
+    main(a.name, a.out)

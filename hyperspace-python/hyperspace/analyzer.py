@@ -64,6 +64,7 @@ from .bandshape import (
     CURVES,
     F_HI,
     F_LO,
+    N_MAX,
     RECT,
     centre_q,
     curve_index,
@@ -71,7 +72,6 @@ from .bandshape import (
     weighting,
 )
 
-N_MAX = 16
 W_EPS = 1e-4                   # below this weight a bin is outside the band
 
 # history ring: HIST_T columns over HIST_S seconds, HIST_F log-spaced bins

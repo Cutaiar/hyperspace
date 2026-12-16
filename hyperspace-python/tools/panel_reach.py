@@ -3,22 +3,33 @@ the engine reaches back into the panel, as one JSON document and a TSV of the
 writes.
 
     .venv/bin/python tools/panel_reach.py OUT_DIR
-    .venv/bin/python tools/panel_reach.py check       # the ratchet: no module's count rises
-    .venv/bin/python tools/panel_reach.py baseline    # rewrite the baseline (only ever lower it)
+    .venv/bin/python tools/panel_reach.py check       # the import wall: no reach but the named ones
 
 The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
-`fonts`, and `pinch`, the trackpad's input to the panel's windows) and the
-control API (`API`: `surface`) are neither side. Every
+`fonts`, and `pinch` and `multitouch`, the trackpad's input to the panel's
+windows), the
+control API (`API`: `surface`) and the leaves both sides call (`SHARED`:
+`machinestore`, this Mac's one preference file, which the library reads
+before a panel exists and the panel reads for its own settings; the standard
+library alone, no engine object) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
 models, lanes, layout and gesture words in `pads`; a player's duty, `duty`; a band's
 edges and curves, `bandshape`; the Kinect's numbers, `kinectspec`; crop quads
 as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
 envelope's curve, `adsr`; the APC40's protocol numbers and layout,
-`apc40spec`; a display's surface as a value and its geometry, `surfaces`) is
-static to the panel, which may import it.
+`apc40spec`; a display's surface as a value and its geometry, `surfaces`; a
+control's taper, `tapers`; the instances' layouts, `field`; a group's words,
+`groupwords`; a param's kind, widget and planes, `paramspec`; a node's kinds,
+`nodespec`; the modulators' and the clock's words, `modspec`; the library's
+kinds, `libraryspec`; the hands' words and numbers, `hands.spec`; media's
+words, `media.spec`; GRAPH's model as values and the words on its pins,
+`graphmodel`; Learn's wants and answers, `learnspec`; undo's settle time and
+stack names, `undospec`; a route's ops and modifier kinds, `routespec`) is static to the panel, which may import it.
+`engine_imports` lists every import a panel module makes of an engine module
+that is none of these.
 
 A **site** is one maximal expression the panel evaluates against the engine:
 an attribute chain, a subscript or a call whose root is
@@ -28,9 +39,20 @@ an attribute chain, a subscript or a call whose root is
 - a handle the app hands the panel (`HANDLES`: `panel.router`,
   `self.reg`), read off a panel (`panel`, `self` inside `ui.Panel`, `p`);
 - a function parameter whose name is an engine object's (`PARAMS`: `router`,
-  `table`, `view`);
+  `table`, `view`), unless its annotation names plain values alone
+  (`plain`: `table: list[list[int]]` is the function's own data);
 - a local bound from any of the above, in the same function (`p =
-  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class).
+  panel.reg.get(pid)` makes `p.set(v)` a site of `p`'s class), but not
+  one bound from a call into a function of the same module whose return
+  annotation names plain values alone (`returns_values`: `-> list[int]`,
+  never a bare `-> dict` or `-> Any`), which hands back no engine object
+  whatever it was handed. The annotation is held to its body by the type
+  ratchet's pyright run.
+
+Inside a panel class other than `ui.Panel`, `self.reg` and its like
+(`SELF_HANDLES`) stand for the engine object of that name, unless the class
+binds the attribute itself and never from the engine (`self.seq = got["seq"]`
+is the class's own number): then it is the class's own state and no site.
 
 A site is a **write** when it is assigned, deleted, augmented or passed to
 `setattr`, or when its call ends in a name `WRITE` matches; otherwise a
@@ -46,19 +68,17 @@ that imports the panel or reads a panel attribute (`back`).
 
 The output is deterministic for a given tree.
 
-**The ratchet** (`check`, `baseline`). The panel moves behind the control
-API by a count that may only fall (DECISIONS, "The control API"). For each
-panel module `ratchet_counts` takes two numbers from its direct sites (a
-call into a panel helper that writes is counted inside the helper): its
-**reaches**, every site whose class is not ``static`` (a constant or a type
-needs no API; a call into `surface` is no site at all), and its **undo**
-writes, the undo pushes a command should carry. `BASELINE` holds them per
-module, measured as `RATCHET_SCHEMA` says. `check` fails when any module's
-count is above it, a new module reaches the engine at all, or the baseline
-was measured another way. `baseline` writes the counts as they are; it
-refuses a rise, unless no total rose (a module split, a helper moved: the
-count only changed hands) or the scan itself changed (`RATCHET_SCHEMA`
-bumped). When every count is zero the ratchet becomes an import wall.
+**The wall** (`check`, `wall`; `tests/panel/test_import_walls.py`). The
+panel reaches the engine only through the control API. No panel module
+imports an engine module but `surface`, the panel's own libraries (`LIBS`),
+the shared leaves (`SHARED`) and the pure leaves (`PURE`): `engine_imports` is empty. No panel module
+pushes an undo step. And the panel's sites into the engine, every direct
+site whose class is not ``static`` (a call into a panel helper that writes
+is counted inside the helper), are exactly `EXCEPTIONS`: each a function by
+its module and qualified name, how many sites it has, and the `docs/DEBT.md`
+entry that says what it reads and what would end it. A new reach anywhere
+breaks the wall; an exception resolved is deleted from `EXCEPTIONS`, which
+the wall requires, so the list never names a reach that is gone.
 """
 
 from __future__ import annotations
@@ -67,25 +87,32 @@ import ast
 import json
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
-LIBS = ("dkit", "imgui_gl", "fonts", "pinch")
+LIBS = ("dkit", "imgui_gl", "fonts", "pinch", "multitouch")
+# Leaves the engine and the panel both call, holding no engine object: neither side.
+# Each is held to the standard library (tests/contracts/test_panel_reach.py).
+SHARED = ("machinestore",)
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
-BASELINE = Path(__file__).resolve().parent / "panel_reach_baseline.json"
-RATCHET = ("reaches", "undo")
-# how `ratchet_counts` measures: a change to the scan that moves the counts bumps it
-RATCHET_SCHEMA = "hyperspace.panel-reach-ratchet/3"
+# The panel's reaches into the engine the wall allows: (module, function) → (the DEBT
+# entry that names it, how many sites it has). Nothing else reaches the engine.
+EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
+    ("ui_client", "_local"): ("panel-local-client", 1),
+    ("ui_graph", "_kinect_of"): ("kinect-pane-device-object", 1),
+}
 # Engine leaves of pure functions and constants: every site into one is static. Each is
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
-        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces")
+        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
+        "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
+        "learnspec", "undospec", "routespec", "frametimes")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
@@ -103,8 +130,8 @@ def is_panel(mod: str) -> bool:
 
 
 def is_lib(mod: str) -> bool:
-    """The panel's own libraries and the control API: neither side."""
-    return mod.split(".")[0] in LIBS + API
+    """The panel's own libraries, the control API and the shared leaves: neither side."""
+    return mod.split(".")[0] in LIBS + API + SHARED
 
 
 # What a handle the app sets on the panel holds, by the engine area it stands for.
@@ -260,6 +287,36 @@ def _chain(node: ast.AST) -> tuple[ast.AST, list[str]]:
             return node, names[::-1]
 
 
+# the return annotations' words that name plain values: a module's function annotated
+# with these alone returns the panel's own value, whatever it was handed
+SCALARS = frozenset({"int", "float", "str", "bool"})
+CONTAINERS = frozenset({"list", "tuple", "dict", "set", "frozenset"})
+
+
+def plain(node: ast.expr) -> bool:
+    """Does annotation `node` name plain values alone: a scalar (`SCALARS`),
+    None, a union of them, or a container (`CONTAINERS`) whose every element
+    type is named and plain (`list[int]`, `dict[str, tuple[int, ...]]`)? A
+    bare container (`dict`), `Any` or any other name could hold an engine
+    object, so it is not plain."""
+    if isinstance(node, ast.Name):
+        return node.id in SCALARS
+    if isinstance(node, ast.Constant):
+        return node.value is None or node.value is Ellipsis
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return plain(node.left) and plain(node.right)
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) \
+            and node.value.id in CONTAINERS:
+        args = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+        return all(plain(a) for a in args)
+    return False
+
+
+def returns_values(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Is `fn` annotated to return plain values alone (`plain`)?"""
+    return fn.returns is not None and plain(fn.returns)
+
+
 class Scan(ast.NodeVisitor):
     """One panel module's sites."""
 
@@ -274,12 +331,17 @@ class Scan(ast.NodeVisitor):
         self.aliases: list[set[str]] = [set()]     # locals bound to an engine object itself
         self.func: list[str] = ["<module>"]
         self.cls: list[str] = []
+        # per open class: a `SELF_HANDLES` name the class binds on `self` → whether any
+        # binding is the engine's; and the sites read through such a name
+        self.own: list[dict[str, bool]] = []
+        self.self_sites: list[list[tuple[str, dict]]] = []
         self.parents: dict[ast.AST, ast.AST] = {}
         self.taken: set[int] = set()
         self.panel_mods: dict[str, str] = {}   # name an import binds -> the panel module
         # ((module, name, lexical), line, caller): `lexical` for a bare name, resolved
         # against the caller's enclosing functions
         self.calls: list[tuple[tuple[str, str, bool], int, str]] = []
+        self.valued: set[str] = set()          # the module's functions that return plain values
 
     # imports ------------------------------------------------------------
     def _engine_of(self, absolute: str) -> str | None:
@@ -323,8 +385,17 @@ class Scan(ast.NodeVisitor):
     # scopes ---------------------------------------------------------------
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self.cls.append(node.name)
+        self.own.append({})
+        self.self_sites.append([])
         self.generic_visit(node)
+        own, through = self.own.pop(), self.self_sites.pop()
+        mine = [site for attr, site in through if attr in own and not own[attr]]
+        self.sites = [s for s in self.sites if not any(s is m for m in mine)]
         self.cls.pop()
+
+    def _self_handle(self, names: list[str]) -> bool:
+        """Is `self.<names[0]>` read through `SELF_HANDLES` in a class other than `ui.Panel`?"""
+        return bool(self.cls and self.cls[-1] != "Panel" and names and names[0] in SELF_HANDLES)
 
     def visit_FunctionDef(self, node) -> None:
         scope: dict[str, str] = {}
@@ -338,7 +409,8 @@ class Scan(ast.NodeVisitor):
             elif engine_ann:
                 m = self.imports[engine_ann[0]]
                 scope[a.arg] = MODULE_CLASS.get(m) or MODULE_CLASS.get(m.split(".")[0], "param")
-            elif a.arg in PARAMS and a.arg not in PANEL_ROOTS:
+            elif a.arg in PARAMS and a.arg not in PANEL_ROOTS \
+                    and not (a.annotation is not None and plain(a.annotation)):
                 scope[a.arg] = MODULE_CLASS.get(PARAMS[a.arg], "param")
         self.scopes.append(scope)
         self.aliases.append(set(scope))
@@ -439,10 +511,13 @@ class Scan(ast.NodeVisitor):
     def _site(self, node: ast.AST, how: str, cls: str, write: bool, root: ast.Name,
               names: list[str], call: bool) -> None:
         text = ".".join([root.id, *names]) + ("()" if call else "")
-        self.sites.append({
+        site = {
             "module": self.mod, "line": node.lineno, "function": self.func[-1],
             "how": how, "kind": "write" if write else "read", "class": cls, "chain": text,
-        })
+        }
+        self.sites.append(site)
+        if how == "handle" and root.id == "self" and self._self_handle(names):
+            self.self_sites[-1].append((names[0], site))
         for sub in ast.walk(node):
             if sub is not node and isinstance(sub, (ast.Attribute, ast.Subscript, ast.Call)):
                 r, _n = _chain(sub)
@@ -499,8 +574,10 @@ class Scan(ast.NodeVisitor):
 
     def _target(self, t: ast.expr, value: ast.expr | None, aug: bool = False) -> None:
         if isinstance(t, (ast.Tuple, ast.List)):
-            for e in t.elts:
-                self._target(e, value if not isinstance(value, ast.Tuple) else None, aug)
+            paired = isinstance(value, ast.Tuple) and len(value.elts) == len(t.elts)
+            for i, e in enumerate(t.elts):
+                self._target(e, value.elts[i] if paired else
+                             value if not isinstance(value, ast.Tuple) else None, aug)
             if isinstance(value, ast.Tuple) and len(value.elts) == len(t.elts):
                 for e, v in zip(t.elts, value.elts):
                     self._bind(e, v)
@@ -510,6 +587,12 @@ class Scan(ast.NodeVisitor):
                 self._bind(t, value)
             return
         if isinstance(t, (ast.Attribute, ast.Subscript)):
+            root, names = _chain(t)
+            if (isinstance(t, ast.Attribute) and isinstance(root, ast.Name) and root.id == "self"
+                    and len(names) == 1 and self._self_handle(names) and not aug):
+                own = self.own[-1]
+                own[names[0]] = own.get(names[0], False) or value is None \
+                    or self._engine_in(value) is not None
             if self._root_class(t):
                 self._record(t, True)
             else:
@@ -529,12 +612,20 @@ class Scan(ast.NodeVisitor):
     def _engine_in(self, value: ast.expr) -> tuple[str, str, list[str]] | None:
         """What a name bound from `value` stands for: `value`'s own root, else the first
         root inside it. A pure leaf's root stands for nothing (what it returns is the
-        panel's own value), so the search goes on past it."""
-        for sub in ast.walk(value):
+        panel's own value), so the search goes on past it; a call into a function of
+        this module that returns plain values (`returns_values`) stands for nothing either,
+        whatever it is handed, so the search skips it."""
+        todo = deque([value])
+        while todo:
+            sub = todo.popleft()
+            if (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+                    and sub.func.id in self.valued and self._local(sub.func.id) is None):
+                continue
             if isinstance(sub, ast.expr):
                 found = self._root_class(sub)
                 if found and not _pure(found[0]):
                     return found
+            todo.extend(ast.iter_child_nodes(sub))
         return None
 
     def _bind(self, t: ast.expr, value: ast.expr) -> None:
@@ -613,6 +704,8 @@ class Scan(ast.NodeVisitor):
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 self.visit(node)
+        self.valued = {s.name for s in tree.body
+                       if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)) and returns_values(s)}
         for stmt in tree.body:
             if not isinstance(stmt, (ast.Import, ast.ImportFrom)):
                 self.visit(stmt)
@@ -702,6 +795,56 @@ def widget_sites(scans: list[Scan], sites: list[dict]) -> list[dict]:
     return out
 
 
+def _imported_module(name: str, mods: set[str]) -> str:
+    """The longest prefix of the dotted `name` that is a module or package of `mods`."""
+    parts = name.split(".")
+    for n in range(len(parts), 0, -1):
+        cand = ".".join(parts[:n])
+        if cand in mods:
+            return cand
+    return name
+
+
+def allowed_import(mod: str) -> bool:
+    """May a panel module import `mod`: another panel module, a panel library, the
+    control API, a shared leaf or a pure leaf."""
+    return is_panel(mod) or is_lib(mod) or mod in PURE
+
+
+def engine_imports(pkg: Path = PKG) -> list[dict]:
+    """Every import a panel module makes of an engine module that `allowed_import`
+    refuses, nested imports included: one row per imported module per statement,
+    with the names the statement takes from it."""
+    allmods = {module_name(p, pkg) for p in pkg.rglob("*.py")} - {""}
+    out: list[dict] = []
+    for path in panel_files(pkg):
+        mod = module_name(path, pkg)
+        here = mod.split(".")[:-1]
+        for n in ast.walk(ast.parse(path.read_text())):
+            found: dict[str, list[str]] = defaultdict(list)
+            if isinstance(n, ast.ImportFrom):
+                if n.level:
+                    base = ".".join([*here[: len(here) - (n.level - 1)],
+                                     *(n.module.split(".") if n.module else [])])
+                elif n.module == "hyperspace" or (n.module or "").startswith("hyperspace."):
+                    base = (n.module or "").removeprefix("hyperspace").lstrip(".")
+                else:
+                    continue
+                for a in n.names:
+                    full = f"{base}.{a.name}" if base else a.name
+                    target = _imported_module(full, allmods)
+                    found[target].append("" if target == full else a.name)
+            elif isinstance(n, ast.Import):
+                for a in n.names:
+                    if a.name.startswith("hyperspace."):
+                        found[_imported_module(a.name.removeprefix("hyperspace."), allmods)].append("")
+            for target, names in found.items():
+                if not allowed_import(target):
+                    out.append({"module": mod, "line": n.lineno, "imports": target,
+                                "names": sorted(x for x in names if x)})
+    return sorted(out, key=lambda r: (r["module"], r["line"], r["imports"]))
+
+
 def scan(pkg: Path = PKG) -> dict:
     files = panel_files(pkg)
     allmods = {module_name(p, pkg): p for p in pkg.rglob("*.py")}
@@ -778,87 +921,67 @@ def summarise(res: dict) -> dict:
     }
 
 
-def ratchet_counts(res: dict) -> dict[str, dict[str, int]]:
-    """Per panel module: its reaches into the engine (every direct site whose
-    class is not ``static``) and its direct undo writes. A call into a panel
-    function that writes (a ``widget`` site) is left out: the writes inside
-    it are counted where they are. A module with neither is left out."""
+def reaches(res: dict) -> Counter:
+    """The panel's sites into the engine, counted by (module, function): every
+    direct site whose class is not ``static``. A call into a panel function that
+    writes (a ``widget`` site) is left out: the writes inside it are counted
+    where they are."""
+    return Counter((s["module"], s["function"]) for s in res["sites"]
+                   if not s.get("how", "").startswith("widget") and s["class"] != "static")
+
+
+def counts(res: dict) -> dict[str, dict[str, int]]:
+    """Per panel module: its reaches (`reaches`) and its undo writes
+    (`undo_writes`). A module with neither is left out."""
     out: dict[str, Counter] = defaultdict(Counter)
-    for s in res["sites"]:
-        if s.get("how", "").startswith("widget"):
-            continue
-        if s["class"] != "static":
-            out[s["module"]]["reaches"] += 1
-        if s["class"] == "undo" and s["kind"] == "write":
-            out[s["module"]]["undo"] += 1
-    return {m: {k: c[k] for k in RATCHET} for m, c in sorted(out.items())}
+    for (mod, _fn), n in reaches(res).items():
+        out[mod]["reaches"] += n
+    for s in undo_writes(res):
+        out[s["module"]]["undo"] += 1
+    return {m: {"reaches": c["reaches"], "undo": c["undo"]} for m, c in sorted(out.items())}
 
 
-def totals(counts: dict[str, dict[str, int]]) -> dict[str, int]:
-    return {k: sum(c.get(k, 0) for c in counts.values()) for k in RATCHET}
+def undo_writes(res: dict) -> list[dict]:
+    """Every site where a panel module writes to undo itself. A call into a
+    panel function that writes undo (a ``widget`` site) is left out: the
+    write is counted inside that function."""
+    return [s for s in res["sites"] if s["class"] == "undo" and s["kind"] == "write"
+            and not s.get("how", "").startswith("widget")]
 
 
-def risen(base: dict[str, dict[str, int]], now: dict[str, dict[str, int]]) -> list[str]:
-    """Each count in `now` above `base`, in words: a module the baseline
-    lacks counts from zero."""
-    out = []
-    for m, counts in now.items():
-        for k in RATCHET:
-            was = base.get(m, {}).get(k, 0)
-            if counts[k] > was:
-                out.append(f"{m}: {k} {was} → {counts[k]}")
+def wall(res: dict | None = None, pkg: Path = PKG) -> list[str]:
+    """Every breach of the wall, in words; empty while it holds: an engine
+    import (`engine_imports`), an undo write, a reach no exception names or
+    more sites than it allows, and an exception with fewer sites than it
+    names (resolved, or partly: lower or delete it)."""
+    res = scan(pkg) if res is None else res
+    out = [f"{r['module']}:{r['line']} imports {r['imports']}"
+           + (f" ({', '.join(r['names'])})" if r["names"] else "") for r in engine_imports(pkg)]
+    out += [f"{s['module']}:{s['line']} writes undo ({s['chain']})" for s in undo_writes(res)]
+    got = reaches(res)
+    for (mod, fn), n in sorted(got.items()):
+        slug, allowed = EXCEPTIONS.get((mod, fn), (None, 0))
+        if n > allowed:
+            out.append(f"{mod}.{fn} reaches the engine at {n} site{'s' if n != 1 else ''}"
+                       + (f", {allowed} allowed (DEBT {slug})" if slug else ", none allowed"))
+    for (mod, fn), (slug, allowed) in sorted(EXCEPTIONS.items()):
+        n = got.get((mod, fn), 0)
+        if n < allowed:
+            out.append(f"{mod}.{fn} reaches the engine at {n} of the {allowed} sites EXCEPTIONS "
+                       f"allows (DEBT {slug}): lower it, or delete it once none is left")
     return out
 
 
-def moved_only(base: dict[str, dict[str, int]], now: dict[str, dict[str, int]]) -> bool:
-    """Did no total rise? Then any module that rose took its count from
-    another (a module split, a helper moved), and `baseline` may record it."""
-    was, got = totals(base), totals(now)
-    return all(got[k] <= was[k] for k in RATCHET)
-
-
-def check(base_path: Path = BASELINE) -> int:
-    doc = json.loads(base_path.read_text())
-    if doc.get("schema") != RATCHET_SCHEMA:
-        print(f"panel reach: the baseline is {doc.get('schema')!r}, measured another way than "
-              f"{RATCHET_SCHEMA!r}; run `baseline` to measure it again")
+def check() -> int:
+    """The wall, said: 0 while it holds."""
+    breaches = wall()
+    if breaches:
+        print("panel reach: the panel reaches the engine past the import wall:\n  "
+              + "\n  ".join(breaches)
+              + "\nreach the engine through the control API (`surface`) instead")
         return 1
-    base = doc["modules"]
-    now = ratchet_counts(scan())
-    up = risen(base, now)
-    if up:
-        move = moved_only(base, now)
-        print("panel reach: these panel modules reach further into the engine than the baseline:\n  "
-              + "\n  ".join(up)
-              + ("\nno total rose, so this is a move between modules: run `baseline` to record it"
-                 if move else
-                 "\nreach the engine through the control API (`surface`) instead; never raise the baseline"))
-        return 1
-    down = [m for m in base if any(now.get(m, {}).get(k, 0) < base[m].get(k, 0) for k in RATCHET)]
-    total = totals(now)
-    print(f"panel reach: ok ({total['reaches']} reaches, {total['undo']} undo writes"
-          + (f"; {len(down)} modules lower than the baseline, run `baseline` to lock in" if down else "")
-          + ")")
-    return 0
-
-
-def baseline(base_path: Path = BASELINE) -> int:
-    """Write the counts as they are. A rise is refused, unless no total rose
-    (a move between modules) or the baseline was measured another way (a
-    change to the scan, `RATCHET_SCHEMA`)."""
-    now = ratchet_counts(scan())
-    if base_path.exists():
-        doc = json.loads(base_path.read_text())
-        up = risen(doc["modules"], now)
-        if up and doc.get("schema") == RATCHET_SCHEMA and not moved_only(doc["modules"], now):
-            print("refusing to raise the baseline for:\n  " + "\n  ".join(up), file=sys.stderr)
-            return 1
-    # one module a line, so two page migrations that lower two modules merge cleanly
-    lines = [f' {json.dumps(m)}: {json.dumps(c)}' for m, c in now.items()]
-    base_path.write_text('{"schema": ' + json.dumps(RATCHET_SCHEMA) + ', "modules": {\n'
-                         + ",\n".join(lines) + "\n}}\n")
-    total = totals(now)
-    print(f"baseline: {total['reaches']} reaches and {total['undo']} undo writes in {len(now)} modules")
+    print(f"panel reach: the wall holds ({sum(n for _s, n in EXCEPTIONS.values())} reaches, "
+          f"each a named exception)")
     return 0
 
 
@@ -866,9 +989,10 @@ def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[1] == "check":
         return check()
     if len(argv) == 2 and argv[1] == "baseline":
-        return baseline()
+        print("panel_reach.py has no baseline: the wall is `EXCEPTIONS`, exactly", file=sys.stderr)
+        return 2
     if len(argv) != 2 or argv[1].startswith("-"):
-        print("usage: panel_reach.py OUT_DIR | check | baseline", file=sys.stderr)
+        print("usage: panel_reach.py OUT_DIR | check", file=sys.stderr)
         return 2
     out = Path(argv[1])
     out.mkdir(parents=True, exist_ok=True)

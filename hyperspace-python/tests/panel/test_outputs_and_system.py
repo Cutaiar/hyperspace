@@ -19,7 +19,7 @@ from support.ui_shell import (
 )
 from wiredframe import Shows, wiring
 
-from hyperspace import app, devices, graphview, ui, ui_graph
+from hyperspace import app, devices, graphview, ui, ui_graph, ui_system
 from hyperspace import graph as G
 from hyperspace.graph import BUS_PORTS, EMPTY, BusCuts, Wire, Wiring, bus_wire
 from hyperspace.library import HOME_UNSET, Library
@@ -162,28 +162,27 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     said.clear()
     frame(rig.panel, SHAPE_BODY)
     assert "·  dim black" in said
-    rig.panel.renderer = NS(dim_error="dim: Error: refused", pattern_error="")
+    rig.deck.renderer = NS(dim_error="dim: Error: refused", pattern_error="")
     said.clear()
     frame(rig.panel, "output")
     assert "dim: Error: refused — the picture is not dimmed" in said
 
 
-def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_path):  # noqa: F811
-    drawn: list[tuple[str, bool]] = []
-    real_colored, real_disabled = imgui.text_colored, imgui.text_disabled
-    monkeypatch.setattr(imgui, "text_colored",
-                        lambda col, s: (drawn.append((s, True)), real_colored(col, s)))
-    monkeypatch.setattr(imgui, "text_disabled",
-                        lambda s: (drawn.append((s, False)), real_disabled(s)))
+def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tmp_path):  # noqa: F811
+    drawn: list[tuple[str, object]] = []
+    monkeypatch.setattr(ui_system, "said", lambda text, col: drawn.append((text, col)))
 
-    def shown() -> list[tuple[str, bool]]:
+    def shown() -> list[ui_system.Tile]:
+        """The section drawn once, and its tiles as it read them."""
         drawn.clear()
         page_frame(rig.panel, "system")
         imgui.end_frame()
-        return [(s, warn) for s, warn in drawn
-                if s.startswith(("no device", "pad  ·", "apc40  ·", "leap  ·", "bridge  ·"))]
+        return ui_system.tiles(rig.panel._status())
 
-    assert shown() == [("no device registry", False)]
+    def words() -> list[str]:
+        return [t for t, _ in drawn]
+
+    assert shown() == [] and "no device registry" in words()
     bridge = NS(on=False, name="", error="", encoding="pitch", room=16, sent=0,
                 decoder=NS(n=16), close=lambda: None)
     midi = NS(on=False, name="", error="", last="", profile=None, bindings=[],
@@ -193,24 +192,46 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
         devices.MidiDevice("apc40", io=midi),
         devices.OffDevice("leap", "hands"),
         devices.BridgeDevice("bridge", io=bridge, audio=None)])
-    assert shown() == [("pad  ·  gamepad  ·  lost  ·  27 sources", False),
-                       ("apc40  ·  midi  ·  lost  ·  0 sources", False),
-                       ("leap  ·  hands  ·  off  ·  0 sources", False),
-                       ("bridge  ·  bridge  ·  lost  ·  16 sources", False)]
+    # broken ones first, then a device the patch wants that has no entry (the rig's
+    # patch reads the analyzer), off ones last, the list's order otherwise
+    assert [(t.role, t.state, t.word) for t in shown()] == [
+        ("pad", "lost", "lost"), ("apc40", "lost", "lost"), ("bridge", "lost", "lost"),
+        ("analyzer", "missing", "missing"), ("leap", "off", "off")]
+    assert "pad" in words() and "gamepad · 27 sources" in words()
     bridge.on, bridge.name, bridge.sent = True, "out IAC Bus 1", 42
     midi.on, midi.name, midi.last = True, "Akai APC40", "cc 0 48 = 64"
-    assert shown()[1] == (("apc40  ·  midi  ·  connected  ·  0 sources  ·  Akai APC40  ·  "
-                           "0 bindings  ·  cc 0 48 = 64"), False)
-    assert shown()[3] == (("bridge  ·  bridge  ·  connected  ·  16 sources  ·  out IAC Bus 1  ·  "
-                           "pitch, 16 lanes  ·  42 sent"), False)
+    got = {t.role: t for t in shown()}
+    assert (got["apc40"].state, got["apc40"].word) == ("live", "live")
+    assert got["apc40"].last == "Akai APC40 · 0 bindings · cc 0 48 = 64"
+    assert got["bridge"].last == "out IAC Bus 1 · pitch, 16 lanes · 42 sent"
+    assert ("live", ui.GOOD) in drawn                 # the chip's word in the live colour
+    assert "2 of 5 live" in words()
     bridge.error = "no such port"
-    assert shown()[3] == ("bridge  ·  bridge  ·  error: no such port  ·  16 sources", True)
+    got = {t.role: t for t in shown()}
+    assert (got["bridge"].state, got["bridge"].why) == ("error", "no such port")
+    assert ("no such port", ui.BAD_TEXT) in drawn and ("error", ui.BAD_TEXT) in drawn
+    # an off device's words are dimmed
+    leap = [(t, c) for t, c in drawn if t == "leap"]
+    assert leap and leap[0][1].w < 1.0
     rig.panel.devices = devices.DeviceRegistry([])
-    assert shown() == [("no devices — drag one from the player board's tray", False)]
+    # an empty list says so, and the patch's wanted devices still stand as dashed tiles
+    assert {t.state for t in shown()} == {"missing"}
+    assert "no devices — drag one from the player board's tray" in words()
     monkeypatch.undo()
 
-    # the config error and notes show while they are true
-    said = _drawn(monkeypatch)
+    # the loud lines stand at the section's top, before PERFORMANCE
+    monkeypatch.setattr(ui_system, "said", lambda text, col: drawn.append((text, col)))
+    rig.panel.config_error = "config: Expected ']' at line 1"
+    shown()
+    assert words().index(rig.panel.config_error) < words().index("PERFORMANCE")
+    assert (rig.panel.config_error, ui.CAUTION_TEXT) in drawn
+    rig.panel.config_error = ""
+    monkeypatch.undo()
+
+    # the config error is loud; the notes are in the setup fold, said once it is open
+    said: list[str] = []
+    monkeypatch.setattr(ui_system, "said", lambda text, col: said.append(text))
+    monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
     rig.panel.config_error = "config: Expected ']' at line 1"
     rig.panel.config_notes = ["config: [output] bg = 'x' is not a number — 0.0"]
     frame(rig.panel, "system")
@@ -220,23 +241,28 @@ def test_system_lists_one_line_per_device_and_every_alert(rig, monkeypatch, tmp_
     frame(rig.panel, "system")
     assert not any(s.startswith("config:") for s in said)
 
-    # the dream worker's reason and the stall log's line
+    # the dream worker's reason is loud; the stall log's line and count are on the stalls card
     rig.panel.dream_error = app.dream_error(ModuleNotFoundError("no torch", name="torch"))
     assert rig.panel.dream_error == (
         "dream worker off: torch is not installed — run `uv sync`, "
         "then launch with `uv run hyperspace`")
-    wd = Watchdog(tmp_path / "stall.log", loadable=lambda: "FACES")
+    clock = [0.0]
+    wd = Watchdog(tmp_path / "stall.log", loadable=lambda: "FACES", clock=lambda: clock[0])
     rig.panel.watchdog = wd
     said.clear()
     frame(rig.panel, "system")
     assert rig.panel.dream_error in said
     assert not any(s.startswith("stall log:") for s in said)
-    assert wd.open() and wd.log("stall", "no frame for 2.4 s")
+    assert said[said.index("Stalls") + 1] == "0"
+    clock[0] = 3.0                                  # no frame for 3 s: a stall
+    assert wd.open() and wd.check()
     said.clear()
     frame(rig.panel, "system")
     assert f"stall log: {wd.path} (1 stall)" in said
+    assert said[said.index("Stalls") + 1] == "1"
     wd.close()
     rig.panel.dream_error = ""
+    monkeypatch.undo()
 
     # where the library is, or that it is missing
     def lines(lib):
@@ -311,13 +337,17 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     lst.live = True
     rig.router.table.bindings.append(HAND_ROW)
     frame(p, "graph")
-    assert "2 devices missing##wants" in seen
-    seen.clear()
-    frame(p, "loadable")
-    assert "2 devices missing##wants" in seen
+    assert "·  2 devices missing" in texts               # the footer's standing warnings
+    tiles: list[tuple[str, object]] = []
+    monkeypatch.setattr(ui_system, "said", lambda text, col: tiles.append((text, col)))
     frame(p, "system")
-    assert "wanted by the patch: leap — not set up on this Mac; 1 row wait" in texts
-    assert any(t.startswith("wanted by the patch: apc40 — lost; ") for t in texts)
+    words = [t for t, _ in tiles]
+    # leap has no entry: a dashed tile of its own; the lost desk's tile says what waits on it
+    assert "leap" in words and "missing" in words
+    assert "not set up on this Mac · 1 row wait" in words
+    assert any(t.startswith("the patch waits: ") and "control" in t for t in words)
+    assert (words[words.index("leap") + 1], tiles[words.index("leap") + 1][1]) == (
+        "missing", ui.CAUTION_TEXT)
     rig.router.table.bindings.remove(HAND_ROW)
 
     # a window the meta lacks: a patch wiring Output 6 and cutting a bus cable into Output 5
@@ -333,11 +363,16 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     want = [graphview.WINDOW_WANTED.format(n=n) for n in (5, 6)]
     assert ui_graph.window_wants(p) == want
     texts.clear()
-    frame(p, "output")             # the head, always drawn, and the focused section
-    assert [t for t in texts if t in want] == [*want, *want]
+    said = [f"·  {w}" for w in want]        # the footer's standing warnings, on every view
+    frame(p, "output")             # the focused section says them; the footer has them too
+    assert [t for t in texts if t in want] == want
+    standing = [text for text, _tip, _click in p._standing()]
+    assert standing[-2:] == said
+    count = f"·  {len(standing)} warnings"  # too long for one line together: their count
+    assert count in texts
     texts.clear()
     frame(p, "graph")
-    assert [t for t in texts if t in want] == want
+    assert not [t for t in texts if t in want] and count in texts
 
 
 @contextmanager

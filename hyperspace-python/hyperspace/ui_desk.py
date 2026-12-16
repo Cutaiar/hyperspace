@@ -84,8 +84,9 @@ from dataclasses import dataclass, fields, replace
 
 from imgui_bundle import imgui
 
-from . import apc40spec, graphview, ui, ui_client, ui_nav, ui_pane, ui_routing
+from . import apc40spec, ui, ui_client, ui_nav, ui_pane, ui_routing
 from .apc40spec import GREEN, GREEN_BLINK, RED, RED_BLINK, YELLOW, YELLOW_BLINK
+from .nodespec import NODE_MODE_RGB
 from .surface import Command, desks
 from .ui_diagram import EDGE, GAP, GLYPH_PX, HEAD_H, PAD  # shared with the pad (ui_diagram.py)
 
@@ -150,7 +151,7 @@ NODE_FAINT = 0.3        # a filled control while the desk is on the other `Deck`
 
 
 def _node_ink(away: bool) -> imgui.ImVec4:
-    return imgui.ImVec4(*graphview.NODE_MODE_RGB, NODE_FAINT if away else 1.0)
+    return imgui.ImVec4(*NODE_MODE_RGB, NODE_FAINT if away else 1.0)
 
 
 # the rows node mode fills on a controller, by `id`, each with whether it is

@@ -286,7 +286,8 @@ def test_the_pane_decorations_are_noted_for_the_replay_to_cut_out(tmp_path):
     """imgui draws a child's ground, border and scrollbar on its parent's
     list inside `begin_child`: on the page's list, the canvas's picture.
     With a node selected the page notes the indices they took, and every
-    vertex of that range lies on the pane; outside the range no vertex of
+    vertex of that range lies on the pane or on the round frame along the
+    canvas's edge; outside the range no vertex of
     the page list's window-clipped commands lies inside the pane."""
     import ctypes
 
@@ -324,6 +325,15 @@ def test_the_pane_decorations_are_noted_for_the_replay_to_cut_out(tmp_path):
             return ((v["x"] >= pos[0] - slack) & (v["x"] <= pos[0] + psize[0] + slack)
                     & (v["y"] >= pos[1] - slack) & (v["y"] <= pos[1] + psize[1] + slack))
 
+        def on_frame(v, slack):
+            """Within the rounding of an edge of what shows of the canvas:
+            its own rect, down to the pane under it."""
+            x0, y0, x1, y1 = origin[0], origin[1], origin[0] + _size[0], pos[1]
+            reach = imgui.get_style().child_rounding + slack
+            inside = ((v["x"] > x0 + reach) & (v["x"] < x1 - reach)
+                      & (v["y"] > y0 + reach) & (v["y"] < y1 - reach))
+            return ~inside
+
         for c in dl.cmd_buffer:
             if not c.elem_count:
                 continue
@@ -331,11 +341,11 @@ def test_the_pane_decorations_are_noted_for_the_replay_to_cut_out(tmp_path):
             cut = (np.arange(c.idx_offset, c.idx_offset + c.elem_count) >= omit[0]) & (
                 np.arange(c.idx_offset, c.idx_offset + c.elem_count) < omit[1])
             dec = vtx[ids[cut]]
-            # the decorations: on the pane. The border's anti-aliasing fringe
+            # the decorations: on the pane or the canvas's frame. The border's anti-aliasing fringe
             # lands a vertex a pixel or so outside it (CI's Linux a hair
             # further than the Mac), so the slack is a few px, still far
             # inside anything the canvas draws
-            assert on_pane(dec, 4.0).all(), (
+            assert (on_pane(dec, 4.0) | on_frame(dec, 4.0)).all(), (
                 f"decorations off the pane {pos}+{psize}: x {dec['x'].min()}..{dec['x'].max()} "
                 f"y {dec['y'].min()}..{dec['y'].max()}") if len(dec) else True
             if c.clip_rect[1] < origin[1]:                     # the window's clip, not the canvas's

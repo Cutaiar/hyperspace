@@ -8,12 +8,13 @@ from types import SimpleNamespace as NS
 import pytest
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
-from support.ui_shell import frame, rig  # noqa: F401
+from support.ui_shell import deck_of, frame, rig  # noqa: F401
 
-from hyperspace import devices, graphview, routing, ui_client, ui_graph, ui_routing
+from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import TAKE_OVER, Learn
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
 from hyperspace.routing import Binding, Bindings, Router
+from hyperspace.surface.rows import glyph
 
 from ._2 import TARGET, UP_DOWN, rows, with_router
 
@@ -28,10 +29,11 @@ def test_a_route_added_on_routing_is_a_cable_on_graph_next_frame(rig):  # noqa: 
     frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
     assert sum(1 for c in view.cables if c.kind == "route") == n0 + 1
-    assert any(c.ref is b for c in view.cables)
+    assert any(c.kind == "route" and c.ref.key == graphmodel.row_key(b) for c in view.cables)
     rig.router.table.remove(b)
     frame(rig.panel, "graph")
-    assert not any(c.ref is b for c in ui_graph._state(rig.panel)["view"].cables)
+    assert not any(c.kind == "route" and c.ref.key == graphmodel.row_key(b)
+                   for c in ui_graph._state(rig.panel)["view"].cables)
 
 
 def test_a_cable_from_a_pad_pair_lands_the_row_learn_would(pad_rig):  # noqa: F811
@@ -101,7 +103,8 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
         in_desk = []
         with monkeypatch.context() as m:
             m.setattr(ui_routing, "_row", lambda *a: bool(
-                row(*a) or (go == ["route"] and a[2] is victim and not go.clear())))
+                row(*a) or (go == ["route"] and a[1] == graphmodel.row_key(victim)
+                                     and not go.clear())))
             m.setattr(ui_routing, "_sub", lambda *a: bool(
                 sub(*a) or (go == ["sub"] and not go.clear())))
             m.setattr(ui_routing, "_control_cell",
@@ -120,13 +123,13 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     was = state()
     click("route")
     assert victim not in table.routes() and state()[2] != was[2]    # its subscriber went too
-    assert [s.label for s in u.stack] == [f"delete route {victim.source} → {victim.target}"]
+    assert [s.label for s in u.stack] == [f"panel: delete route {victim.source} → {victim.target}"]
     assert u.undo() and state() == was
     quiet()
     first = table.desk()[0]
     click("desk")
     assert len(table.desk()) == len(was[1]) - 1
-    assert [s.label for s in u.stack] == [f"panel: unmap {ui_routing.control_glyph(table, first)}"]
+    assert [s.label for s in u.stack] == [f"panel: unmap {glyph(table, first)}"]
     assert u.undo() and state() == was
     quiet()
     click("sub")
@@ -148,7 +151,7 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     assert u.undo() and state() == was
     quiet()
     # a held hand learn answered by the prompt: Replace's step, not two
-    lrn = panel.learn = Learn(reg, table)
+    lrn = deck_of(panel).learn = Learn(reg, table)
     lrn.arm(owner.target)
     lrn.learn_source("hand:1")
     assert lrn.pending is not None
@@ -168,9 +171,9 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     from hyperspace.params import part_of
 
     panel, reg = rig.panel, rig.reg
-    lfos = panel.lfos
+    lfos = rig.lfos
     router = Router(reg, Bindings([]))
-    panel.router = router
+    deck_of(panel).router = router
     panel.audio.publish(router.sources)        # the analyzer's lanes and their names
     before = ui_routing._sources(panel)
     assert before and all(s.startswith("lane@analyzer:") for s, _ in before)
@@ -187,13 +190,13 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     # a row naming a scheme nobody feeds still shows it — up to the lane its
     # rows name
     r2 = Router(reg, Bindings([Binding("ext:5", "shape.1.bright", "push", 0.1)]))
-    panel.router = r2
+    deck_of(panel).router = r2
     ui_client.of(panel).frame()
     offered = ui_routing._sources(panel)
     assert ("ext:5", "ext 5") in offered and not any(s == "ext:6" for s, _ in offered)
     frame(panel)
 
-    offered = ui_routing.base_targets(panel)
+    offered = [reg[q["id"]] for q in ui_routing.base_targets(panel)]
     ids = {q.id for q in offered}
     assert "shape.1.bright" in ids and "shape.1.lines_alpha" in ids
     assert not ids & {"tempo.bpm", "band.analyzer.gain", "band.analyzer.0.trim", "band.sel.trim",
@@ -207,9 +210,9 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
 def shell(rig, tmp_path):  # noqa: F811
     """The headless panel over a fresh table, with a Learn on it."""
     table = Bindings.factory(path=routing.bindings_path(tmp_path))
-    rig.panel.router = Router(rig.reg, table)
-    rig.panel.learn = Learn(rig.reg, table)
-    return NS(panel=rig.panel, reg=rig.reg, table=table, learn=rig.panel.learn)
+    rig.router = rig.deck.router = Router(rig.reg, table)
+    rig.deck.learn = Learn(rig.reg, table)
+    return NS(panel=rig.panel, reg=rig.reg, table=table, learn=rig.deck.learn)
 
 
 @pytest.mark.parametrize("taken", [True, False])
@@ -220,7 +223,7 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
             table.remove(x)
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5))
     ui_client.of(panel).frame()
-    got = ui_routing._move_source(panel, ui_routing._route_of(panel, b), UP_DOWN)
+    got = ui_routing._move_source(panel, ui_routing._route_of(panel, graphmodel.row_key(b)), UP_DOWN)
     if not taken:
         assert b.source == UP_DOWN and not ui_routing.asked(got)
         assert ui_routing.route_asked(panel) is None
@@ -231,3 +234,39 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
     assert ui_routing.answer_question(panel, asked, TAKE_OVER).ok
     assert b.source == UP_DOWN and table.owner(TARGET) is b
     assert not any(x.source in ("hat:N", "hat:S") for x in table.bindings)
+
+
+def test_routings_head_says_the_learn_the_loads_notes_and_saves_by_the_librarys_verb(
+        rig, monkeypatch):  # noqa: F811
+    """The head reads the Learn, the library and the table through the panel's
+    client: the last learn's refusal, the desk rows the last load dropped,
+    what the referee refused and the table's notes, the layer up; its save
+    chip saves by the library's ``save``."""
+    panel, table = rig.panel, rig.router.table
+    deck_of(panel).learn = Learn(rig.reg, table)
+    deck_of(panel).learn.last, deck_of(panel).learn.refused = "that control is invariant", True
+    rig.loaded_patch.desk_notes = ["cc:0:14 → shape.1.bright: invariant", "cc:0:15 → x: invariant"]
+    table.dropped = [(Binding("hand:9", "shape.1.bright", "push", 0.1), "taken")]
+    table.notes = ["moved a row"]
+    said = []
+    for name in ("text_colored", "text_disabled", "text_wrapped"):
+        real = getattr(ui_routing.imgui, name)
+        monkeypatch.setattr(ui_routing.imgui, name,
+                            lambda *a, _real=real, **k: (said.append(a[-1]), _real(*a, **k))[1])
+    frame(panel, "routing")
+    assert "learn: that control is invariant" in said
+    assert "desk: cc:0:14 → shape.1.bright: invariant  (+1 more)" in said
+    assert "dropped hand:9 → shape.1.bright: taken" in said and "moved a row" in said
+    assert ui_routing.desk_lines(panel)["layer"] == "preset"
+    sent = []
+    monkeypatch.setattr(ui_routing.ui_loadable, "save_chip", lambda *a, **k: True)
+    monkeypatch.setattr(ui_routing.ui_loadable, "_send",
+                        lambda panel, cmd, label, keys=(), heard=None: sent.append(cmd) or True)
+    frame(panel, "routing")
+    assert not rig.lib.unsaved("loadable")          # opened from a file: save writes over it
+    assert [(c.verb, c.id) for c in sent] == [("save", "loadable")]
+    sent.clear()
+    rig.loaded_patch.new((0.0, 0.0))                # never opened from a file: save names it
+    assert rig.lib.unsaved("loadable")
+    frame(panel, "routing")
+    assert sent == [] and ui_routing.ui_loadable._state(panel)["naming"] == ui_routing.NAMING

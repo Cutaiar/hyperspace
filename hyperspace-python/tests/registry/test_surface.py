@@ -40,9 +40,11 @@ def test_ids_are_unique_and_stable_and_every_layout_row_names_one(rig):
 
     layout_reg = totem_rig()[0]
     missing = {b.target for m in models.MODELS.values() for b in routing.layout_of(m).rows
-               # (a Deck's project adds the bank's own: the save and the patch fades)
                if b.target not in layout_reg
-               and not b.target.startswith(("preset.save_new", "preset.fade."))}
+               # (a Deck's project adds the save and the patch fades, the app's
+               # outputs the recording)
+               and b.target not in ("preset.save_new", "record.on")
+               and not b.target.startswith("preset.fade.")}
     assert not missing
 
 

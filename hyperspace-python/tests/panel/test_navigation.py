@@ -1,5 +1,5 @@
-"""The panel's navigation: its own rows (`ui_nav`), kept in its own file and
-acted on by the panel — its keys, the desk's and the pads' presses the
+"""The panel's navigation: its own rows (`ui_nav`), the factory's under the
+differences its own file holds, acted on by the panel — its keys, the desk's and the pads' presses the
 engine says, and the LEDs it lights through the control API. None of it is
 a param of the engine's."""
 
@@ -50,6 +50,7 @@ class Keys:
 def test_the_factory_rows_are_the_panels_and_the_engine_holds_none():
     rows = {(r.source, r.target, r.op, r.feedback) for r in ui_nav.factory()}
     assert ("key:H", "ui.panel", "toggle", None) in rows
+    assert ("key:TAB", "ui.deck.other", "fire", None) in rows
     assert (DEVICE_ON, "ui.panel", "toggle", "led") in rows
     assert (f"note:0:{apc40.N_DETAIL}", "ui.cheatsheet", "toggle", "led") in rows
     assert not [r for r in ui_nav.factory("launchpad") if r.scheme == "note"]
@@ -59,13 +60,85 @@ def test_the_factory_rows_are_the_panels_and_the_engine_holds_none():
                 if b["target"] in ui_nav.TARGETS]
 
 
-def test_a_file_is_read_and_one_this_build_does_not_read_is_left_alone(tmp_path):
+def test_a_files_rows_lie_over_the_factorys(tmp_path):
     path = tmp_path / ui_nav.FILE
-    assert ui_nav.Table.load(path).rows == ui_nav.factory()
-    mine = [ui_nav.Row("key:J", "ui.panel", "toggle"), ui_nav.Row(DEVICE_ON, "ui.page", "set", 9)]
+    factory = ui_nav.factory()
+    assert ui_nav.Table.load(path).rows == factory
+    # a row on a free source is added; one on a factory row's source stands in its place
+    mine = [ui_nav.Row("key:J", "ui.panel", "toggle"), ui_nav.Row(DEVICE_ON, "ui.page", "set", 9),
+            ui_nav.Row("key:h", "ui.cheatsheet", "toggle")]
     path.write_text(ui_nav.dumps(mine))
     got = ui_nav.Table.load(path)
-    assert got.rows == mine and got.said == ""
+    assert got.said == "" and got.rows[:3] == mine
+    assert got.rows[3:] == [r for r in factory if r.source not in ("key:H", DEVICE_ON)]
+    assert [r.target for r in got.rows if r.key == ("H", frozenset())] == ["ui.cheatsheet"]
+    # a file that repeats the factory's rows, in any order, and an empty one: no file
+    for rows in (factory, factory[::-1], []):
+        path.write_text(ui_nav.dumps(rows))
+        got = ui_nav.Table.load(path)
+        assert got.said == "" and len(got.rows) == len(factory)
+        assert all(r in factory for r in got.rows)
+    # the factory's rows are this build's and this profile's, whatever the file was written beside
+    path.write_text(ui_nav.dumps(factory[1:-1]))
+    assert sorted(r.source for r in ui_nav.Table.load(path).rows) == sorted(
+        r.source for r in factory)
+    path.write_text(ui_nav.dumps(ui_nav.factory("launchpad")))
+    assert not [r for r in ui_nav.Table.load(path, "launchpad").rows if r.scheme == "note"]
+
+
+def test_a_file_row_takes_the_factory_rows_a_press_of_it_reaches():
+    led = ui_nav.Row(DEVICE_ON, "ui.panel", "toggle", feedback="led")
+    for row, stands in ((ui_nav.Row(DEVICE_ON, "ui.desk", "toggle", layer="global"), False),
+                        (ui_nav.Row(f"note:*:{apc40.N_DEVICE_ON}", "ui.desk", "toggle"), False),
+                        (ui_nav.Row(f"note@launch:0:{apc40.N_DEVICE_ON}", "ui.desk", "toggle"), True),
+                        (ui_nav.Row("key:SHIFT+H", "ui.desk", "toggle"), True),
+                        (ui_nav.Row("pad:S", "ui.desk", "toggle"), True)):
+        got = ui_nav.merged([row])
+        assert (led in got) is stands, row
+        assert ui_nav.Row("key:H", "ui.panel", "toggle") in got
+    both = ui_nav.Row("pad:S", "ui.desk", "toggle")
+    assert ui_nav.on_source(both, ui_nav.Row("pad:S", "ui.desk", "toggle", layer="preset"))
+    assert not ui_nav.on_source(ui_nav.Row("pad:S", "ui.desk", "toggle", layer="global"),
+                                ui_nav.Row("pad:S", "ui.desk", "toggle", layer="preset"))
+
+
+def test_a_disabled_row_switches_the_factorys_off_and_holds_its_chord(tmp_path):
+    path = tmp_path / ui_nav.FILE
+    path.write_text(ui_nav.dumps([ui_nav.Row("key:H", "ui.panel", "toggle", enabled=False),
+                                  ui_nav.Row(DEVICE_ON, "ui.panel", "toggle", enabled=False)]))
+    p, sent = Panel(), []
+    p.nav = ui_nav.Table.load(path)
+    assert [r.enabled for r in p.nav.rows if r.source in ("key:H", DEVICE_ON)] == [False, False]
+    ui_nav.keys(p, Keys("H"))
+    assert p.open is True and not ui_nav.fires(p, "H", set())
+    assert ("H", frozenset()) in ui_nav.key_chords(p)        # the chord is still the panel's
+    p.client = SimpleNamespace(take_presses=lambda: [(DEVICE_ON, "preset")],
+                               send=lambda *cmds, label="": sent.extend(cmds))
+    ui_nav.frame(p)
+    assert p.open is True
+    assert DEVICE_ON not in [c.id for c in sent]             # no light, no claim
+    ui_nav.keys(p, Keys("2"))                                # the other factory rows stand
+    assert [c.id for c in sent if c.verb == "claim"] == [f"note:0:{apc40.N_DETAIL}"]
+
+
+def test_a_tables_differences_read_back_as_the_table():
+    factory = ui_nav.factory()
+    assert ui_nav.differences(factory) == [] == ui_nav.differences(factory[::-1])
+    page = ui_nav.Row(DEVICE_ON, "ui.page", "set", 9, layer="global")
+    table = [r for r in factory if r.source != "key:H"] + [ui_nav.Row("key:J", "ui.desk", "toggle"),
+                                                           page]
+    diff = ui_nav.differences(table)
+    # the factory row a row of the table shares a source with is written beside it
+    assert diff == [ui_nav.Row(DEVICE_ON, "ui.panel", "toggle", feedback="led"),
+                    ui_nav.Row("key:J", "ui.desk", "toggle"), page,
+                    ui_nav.Row("key:H", "ui.panel", "toggle", enabled=False)]
+    got = ui_nav.merged(diff)
+    assert sorted(map(repr, (r for r in got if r.enabled))) == sorted(map(repr, table))
+    assert ui_nav.differences(got) == diff
+
+
+def test_a_file_this_build_does_not_read_is_left_alone(tmp_path):
+    path = tmp_path / ui_nav.FILE
     for doc in ({"schema": "hyperspace.navigation/2", "bindings": []},
                 {"schema": ui_nav.SCHEMA, "bindings": [{"source": "key:J", "target": "ui.nope",
                                                        "op": "toggle"}]},
@@ -117,6 +190,19 @@ def test_a_key_chord_is_settled_over_both_tables():
     assert hit == []
     router.keys(Keys("B"), beside=[("B", frozenset({"SHIFT"}))])
     assert hit == ["tap"]
+
+
+def test_the_brackets_shut_and_open_the_rail_and_the_side_pane_and_no_engine_row_hears_them():
+    p = Panel()                                          # (no attribute yet: both are open)
+    assert ui_nav.value(p, "ui.side") is True and ui_nav.value(p, "ui.rail") is True
+    router = Router(Registry(), Bindings.factory())
+    assert not [b for b in router.table.of("key") if "BRACKET" in b.key_name.upper()]
+    for key, rail, side in (("RIGHT_BRACKET", True, False), ("LEFT_BRACKET", False, False),
+                            ("RIGHT_BRACKET", False, True), ("LEFT_BRACKET", True, True)):
+        keys = Keys(key)
+        router.keys(keys, beside=ui_nav.key_chords(p))
+        ui_nav.keys(p, keys, [(b.key_name.upper(), b.modifiers) for b in router.table.of("key")])
+        assert (ui_nav.value(p, "ui.rail"), ui_nav.value(p, "ui.side")) == (rail, side)
 
 
 def test_a_press_reaches_the_rows_on_its_control_and_layer():

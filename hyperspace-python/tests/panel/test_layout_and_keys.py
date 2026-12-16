@@ -7,6 +7,7 @@ import json
 
 import pytest
 from imgui_bundle import imgui
+from support.graph_edit import panel_edit
 from support.graph_segment import FIXTURE  # noqa: F401
 from support.ui_pane import WIDE, _st
 from support.ui_shell import build_rig, frame
@@ -14,8 +15,8 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import graphview, ui_graph, undo
-from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks
+from hyperspace import graphmodel, graphview, ui_graph, ui_graph_layout, undo
+from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks, layout_map
 from hyperspace.routing import Binding
 
 from ._3 import list_analyzer, segment_page
@@ -37,14 +38,14 @@ def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig
     n = view.node("render:segment.1")
     # a collapsed picture node is its title block — its title line and the air
     # under its band — and its picture, nothing else
-    assert (graphview.height(n, collapsed=True)
-            == graphview.HEAD_H + graphview.BAND_AIR + graphview.THUMB_H)
-    assert "render:segment.1" not in graphview.layout(view, {"render:segment.1": (123.0, 456.0)}).nodes
+    assert (ui_graph_layout.height(n, collapsed=True)
+            == graphview.HEAD_H + graphview.BAND_AIR + ui_graph_layout.THUMB_H)
+    assert "render:segment.1" not in ui_graph_layout.layout(view, {"render:segment.1": (123.0, 456.0)}).nodes
     # a patch with no saved layout takes the auto layout, which counts the thumbnail's height
-    laid = graphview.layout(view, collapsed=lambda nid: True).nodes
-    boxes = [(nid, *xy, graphview.height(v, collapsed=True))
+    laid = ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes
+    boxes = [(nid, *xy, ui_graph_layout.height(v, collapsed=True))
              for nid, xy in laid.items() if (v := view.node(nid)) is not None and not v.idle]
-    assert any(graphview.height(view.node(b[0]), collapsed=True) >= graphview.THUMB_H
+    assert any(ui_graph_layout.height(view.node(b[0]), collapsed=True) >= ui_graph_layout.THUMB_H
                for b in boxes)
     assert apart(boxes)
 
@@ -55,12 +56,12 @@ def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig
                                  graphview.VNode("b", "lfo", "b")])
     a, b = tall.node("a"), tall.node("b")
     opened = frozenset({("a", "a")})
-    folded = graphview.auto_layout(tall)
-    unfolded = graphview.auto_layout(tall, unfolded=opened)
-    assert graphview.height(a, opened) > graphview.height(a)
+    folded = ui_graph_layout.auto_layout(tall)
+    unfolded = ui_graph_layout.auto_layout(tall, unfolded=opened)
+    assert ui_graph_layout.height(a, opened) > ui_graph_layout.height(a)
     for lay, sections in ((folded, frozenset()), (unfolded, opened)):
-        assert apart([("a", *lay["a"], graphview.height(a, sections)),
-                      ("b", *lay["b"], graphview.height(b))])
+        assert apart([("a", *lay["a"], ui_graph_layout.height(a, sections)),
+                      ("b", *lay["b"], ui_graph_layout.height(b))])
     assert unfolded["b"][1] > folded["b"][1]                 # pushed down by the unfolded section
 
 
@@ -162,7 +163,7 @@ def canvas(tmp_path, monkeypatch):
 def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
     r, d, seen = canvas
     st, pre = _st(r), r.lib.loaded_patch
-    e = ui_graph.group_edit(r.panel)
+    e = panel_edit(r.panel, step=False)
     for f in ("acid", "wobble"):
         assert e.add_node("effect", f) is None
     assert e.wire("scene", "acid.1.slot.1.image") is None
@@ -178,7 +179,7 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
 
     d.run(d.key(imgui.Key.t), d.wait(4))
     assert st["open"] == set(ids[:3])                                 # the expanded stay expanded
-    placed = ui_graph.own_layout(r.panel).placed(pre)
+    placed = ui_graph.own_layout(r.panel).placed(layout_map(pre))
     assert not [k for k in placed if k in set(ids)]                   # every position forgotten
     assert st["said"].startswith("laid out") and "collapsed" not in st["said"]
     assert (st["zoom"], st["pan"], st["seen_rect"]) == (zoom, pan, rect)   # zoom and place stay
@@ -188,7 +189,7 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
     lay = ui_graph.laid_out(st, view)                                 # each node at the size it has
 
     def tall(n):
-        return graphview.height(n, st["unfolded"], collapsed=ui_graph.collapsed(st, n.id))
+        return ui_graph_layout.height(n, st["unfolded"], collapsed=ui_graph.collapsed(st, n.id))
     assert all(st["applied"][nid] == xy for nid, xy in lay.nodes.items() if nid in st["applied"])
     cables = 0
     for c in view.cables:
@@ -205,8 +206,8 @@ def test_turbo_tidy_lays_out_by_flow_and_keeps_zoom_and_place(canvas):
         if src.id == "render:hands.1.guide":
             continue                                    # DEBT: tidy-guide-cable-crosses
         (x0, y0), (x1, y1) = lay.nodes[src.id], lay.nodes[dst.id]
-        line = graphview.bezier((x0 + ui_graph.NODE_W, y0 + graphview.PIN_DY),
-                                (x1, y1 + graphview.PIN_DY))
+        line = ui_graph_layout.bezier((x0 + ui_graph.NODE_W, y0 + ui_graph_layout.PIN_DY),
+                                (x1, y1 + ui_graph_layout.PIN_DY))
         for n in view.nodes:
             if n.id in (src.id, dst.id) or n.id not in lay.nodes or n.idle:
                 continue
@@ -250,7 +251,7 @@ def test_a_tidy_is_the_panels_own_and_leaves_no_undo_step(canvas):
         d.run(d.key(imgui.Key.t), d.wait(4))
         u.tick(3.0)
         u.tick(3.0 + undo.SETTLE_S + 0.1)
-        placed = ui_graph.own_layout(r.panel).placed(pre)
+        placed = ui_graph.own_layout(r.panel).placed(layout_map(pre))
         assert not [k for k in placed if k in muddle]
         assert {k: pre.layout[k] for k in muddle} == muddle
         assert st["open"] == set(ids[:3])
@@ -303,7 +304,7 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
     assert press() == []
 
     # Delete or Backspace takes the selection only with the canvas focused
-    e = ui_graph.group_edit(r.panel)
+    e = panel_edit(r.panel, step=False)
     assert e.add_node("effect", "acid") is None
     d.run(d.wait(3))
     r.panel.select_graph_node("render:acid.1")
@@ -356,6 +357,29 @@ def test_c_collapses_every_node_and_shift_c_expands_every_node(canvas):
         assert st["open"] == some, mods
 
 
+def test_x_runs_the_crossfade_the_fade_chip_sends(canvas, monkeypatch):
+    r, d, _seen = canvas
+    sent: list = []
+    send = r.panel.client.send
+    monkeypatch.setattr(r.panel.client, "send",
+                        lambda cmd, **kw: (sent.append(cmd.verb), send(cmd, **kw))[1])
+    d.run(d.key(imgui.Key.x), d.wait(2))
+    assert sent == ["crossfade"]
+
+    # any modifier is not the canvas's
+    sent.clear()
+    for mods in ((imgui.Key.mod_shift,), (imgui.Key.mod_ctrl,), (imgui.Key.mod_super,)):
+        d.run(d.key(imgui.Key.x, *mods), d.wait(2))
+    assert sent == []
+
+    # a row learned onto X takes the key back
+    assert not [b for b in r.router.table.of("key") if b.key_name == ui_graph.FADE_KEY]
+    r.router.table.add(Binding(source=f"key:{ui_graph.FADE_KEY}", target="shape.1.points",
+                               op="toggle"))
+    d.run(d.key(imgui.Key.x), d.wait(2))
+    assert sent == []
+
+
 def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
     r, d, _seen = canvas
     st = ui_graph._state(r.panel)
@@ -406,7 +430,7 @@ def test_a_nodes_column_comes_from_its_cables_alone():
              "idle": "macro"}
     nodes = [graphview.VNode(nid, kind, nid) for nid, kind in kinds.items()]
     links = {("chan", "fx"): 1.0, ("fx", "out"): 1.0, ("lfo", "out"): 1.0, ("dev", "lfo"): 1.0}
-    cols, _tops = graphview.flow(nodes, links, lambda n: graphview.HEAD_H)
+    cols, _tops = ui_graph_layout.flow(nodes, links, lambda n: graphview.HEAD_H)
     assert cols == {"chan": 0, "fx": 1, "out": 2, "lfo": 1, "dev": 0, "idle": 0}
 
 
@@ -424,11 +448,104 @@ def test_a_folded_group_is_laid_out_as_one_node():
     view.pins = {p.id: (n.id, p.id) for n in nodes for p in n.ports}
     by = {n.id: n for n in nodes}
     view.groups = [graphview.VGroup("group.1", "g", members=[by["m1"], by["m2"]])]
-    lay = graphview.layout(view, collapsed=lambda nid: True)
+    lay = ui_graph_layout.layout(view, collapsed=lambda nid: True)
     corner = (min(lay.nodes[m][0] for m in ("m1", "m2")), min(lay.nodes[m][1] for m in ("m1", "m2")))
     assert corner == lay.nodes["m1"] and corner[0] == graphview.COL_W     # one past `src`
     assert lay.cols["out"] == 2                                           # the group is one column
-    box = (*corner, graphview.folded_height(view.groups[0]))
-    others = [(nid, *lay.nodes[nid], graphview.height(by[nid], collapsed=True))
+    box = (*corner, ui_graph_layout.folded_height(view.groups[0]))
+    others = [(nid, *lay.nodes[nid], ui_graph_layout.height(by[nid], collapsed=True))
               for nid in ("src", "low", "out")]
     assert apart([("group.1", *box), *others])
+
+
+def grouped_view(open_: bool = False):
+    """src → m1 → m2 → out, low → out, with m1 and m2 one group."""
+    nodes = [graphview.VNode(nid, "render", nid) for nid in ("src", "low", "m1", "m2", "out")]
+    cables = [graphview.VCable(f"c{i}", f"rout:{a}", f"rin:{b}/image", kind="render")
+              for i, (a, b) in enumerate((("src", "m1"), ("m1", "m2"), ("m2", "out"),
+                                          ("low", "out")))]
+    for n in nodes:
+        n.ports = [graphview.VPort(f"rin:{n.id}/image", "image", "in"),
+                   graphview.VPort(f"rout:{n.id}", "out", "out")]
+    view = graphview.View(nodes=nodes, cables=cables)
+    view.pins = {p.id: (n.id, p.id) for n in nodes for p in n.ports}
+    by = {n.id: n for n in nodes}
+    view.groups = [graphview.VGroup("group.1", "g", members=[by["m1"], by["m2"]], open=open_)]
+    return view
+
+
+def tall(view):
+    return lambda nid: ui_graph_layout.height(view.node(nid), collapsed=True)
+
+
+def lay_of(view):
+    return lambda on: ui_graph_layout.layout(view, collapsed=lambda nid: True,
+                                             open_groups=on).nodes
+
+
+def region_of(view, at):
+    """An open group's region over its members at `at`, title bar and all."""
+    x0, y0, x1, y1 = graphview.region(view.groups[0].rect(
+        at, lambda nid: (ui_graph_layout.FLOW_NODE_W, tall(view)(nid))))
+    return (x0, y0 - graphmodel.GROUP_BAR, x1, y1)
+
+
+def test_an_open_group_is_laid_out_as_one_block():
+    """An open group's region holds its members and nothing else, and the column after it
+    starts past its right edge."""
+    view = grouped_view(open_=True)
+    at = ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes
+    x0, y0, x1, y1 = region_of(view, at)
+    assert at["m2"][0] == at["m1"][0] + graphview.COL_W          # its members by their own flow
+    assert x0 == graphview.COL_W                                 # the region, one past `src`
+    for nid in ("src", "low", "out"):
+        ax, ay = at[nid]
+        outside = (ax + ui_graph_layout.FLOW_NODE_W <= x0 or ax >= x1
+                   or ay + tall(view)(nid) <= y0 or ay >= y1)
+        assert outside, (nid, at[nid], (x0, y0, x1, y1))
+    assert at["out"][0] > x1
+
+
+def test_opening_a_group_makes_room_and_folding_gives_it_back():
+    """A group that opens moves every node by what the layout moves it, its region's corner
+    where its folded node was; folding it puts everything back. A node placed by hand keeps
+    its offset."""
+    view = grouped_view()
+    folded = dict(ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes)
+    folded["low"] = (folded["low"][0] + 40.0, folded["low"][1] + 300.0)      # placed by hand
+    corner = folded["m1"]
+    view.groups[0].open = True
+    moved = ui_graph_layout.regrouped(view, "group.1", folded, lay_of(view), tall(view))
+    opened = {**folded, **moved}
+    assert region_of(view, opened)[:2] == corner
+    assert opened["m1"] == (corner[0] + graphview.GAP,
+                            corner[1] + graphmodel.GROUP_BAR + graphview.GAP)
+    assert opened["out"][0] > region_of(view, opened)[2]
+    assert opened["src"] == folded["src"]
+    flow = lay_of(view)
+    was, now = flow(frozenset()), flow(frozenset({"group.1"}))
+    assert opened["low"] == (folded["low"][0] + now["low"][0] - was["low"][0],
+                             folded["low"][1] + now["low"][1] - was["low"][1])
+    view.groups[0].open = False
+    back = {**opened, **ui_graph_layout.regrouped(view, "group.1", opened, lay_of(view),
+                                                  tall(view))}
+    assert back == folded
+
+
+def test_a_group_whose_members_sit_loose_opens_laid_by_its_flow():
+    """Members strewn over the canvas are laid by their own flow, from the folded node's
+    corner, as the group opens; members a hand placed close keep their places."""
+    view = grouped_view()
+    folded = dict(ui_graph_layout.layout(view, collapsed=lambda nid: True).nodes)
+    strewn = {**folded, "m2": (folded["m2"][0] + 4 * graphview.COL_W, folded["m2"][1] + 900.0)}
+    view.groups[0].open = True
+    opened = {**strewn, **ui_graph_layout.regrouped(view, "group.1", strewn, lay_of(view),
+                                                    tall(view))}
+    inset = (graphview.GAP, graphmodel.GROUP_BAR + graphview.GAP)
+    assert opened["m1"] == (strewn["m1"][0] + inset[0], strewn["m1"][1] + inset[1])
+    assert opened["m2"][0] == opened["m1"][0] + graphview.COL_W
+    assert abs(opened["m2"][1] - opened["m1"][1]) < graphview.COL_W
+    near = {**folded, "m2": (folded["m2"][0] + 20.0, folded["m2"][1] + 120.0)}
+    kept = {**near, **ui_graph_layout.regrouped(view, "group.1", near, lay_of(view), tall(view))}
+    assert (kept["m2"][0] - kept["m1"][0], kept["m2"][1] - kept["m1"][1]) == (
+        near["m2"][0] - near["m1"][0], near["m2"][1] - near["m1"][1])

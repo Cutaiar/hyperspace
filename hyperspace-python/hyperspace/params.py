@@ -76,7 +76,6 @@ import re
 import warnings
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from enum import Enum
 from typing import Any, NamedTuple
 
 from . import fractal, groupwords, patterns, tapers, undo, writes
@@ -85,9 +84,11 @@ from .bands import CEIL, NORMS, SHAPERS
 from .bandshape import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .fx import FACE_MAPS, FxState
 from .fx import declare as declare_fx
-from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES
+from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
+from .nodespec import INSTANCES_KEYS
+from .paramspec import GUIDE_KIND, KEY_GROUP, PAN_FLIP, PLANE_NAMES, RAW_STEPS, Kind, Widget
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
@@ -148,7 +149,6 @@ INST_MOTION = ["still", "circle", "wave", "ripple"]
 MEDIA_PATHS = ["STILL", "CIRCLE", "FIG-8", "SWAY"]   # the faces' media path (pattern.1.media_path)
 PLANES = PLANE_NAMES   # the rotation planes' names, in geometry.PLANES's order
 
-RAW_STEPS = 100  # detents across an untapered continuous range
 N_MACROS = 8     # macro.1–8: knobs that act through their subscribers and may be owned
 # the bank slots a function key reaches (F1–F8): each has a `preset.load.k`
 # and a `preset.save.k` trigger. The bank itself is longer (library.SLOTS);
@@ -202,11 +202,13 @@ SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world", "analyzer")
 
 # the shared meta params whose group is not their id's first segment
-# (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
-# verbs and the desk's page latch: no part of a look. Asked first by `part_of_id`,
+# (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`;
+# `record.on`: group `output`). The app's verbs and the desk's page latch: no
+# part of a look. Asked first by `part_of_id`,
 # so a table with no registry (`routing.meta_refusal`) and `part_of` cannot
 # disagree (tests/registry/test_flags_and_layers.py walks the registry)
-SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select", "seq.cols")
+SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select", "seq.cols",
+                   "record.on")
 # the spin's phases — where each plane is in its turn. The spin's orientation
 # they turn is saved by every loadable patch in the shape's state (its
 # `spin`, loadable.SPIN_KEY, beside `values`) and set by its load. The params
@@ -265,24 +267,6 @@ CHASE_LABEL = "base chase"     # the undo step's name
 # a macro's base moves its base subscribers (`Router.follow_macros`), which an
 # offset never did: committing one would jump them
 CHASE_REFUSED_GROUPS = ("macro",)
-
-
-class Kind(Enum):
-    CONTINUOUS = "continuous"
-    ENUM = "enum"
-    TOGGLE = "toggle"
-    TRIGGER = "trigger"
-    TEXT = "text"
-
-
-class Widget(Enum):
-    """How the panel draws a CONTINUOUS param where the place it is drawn
-    can take either (`ui_fields.any_param`): a slider field, or a knob.
-    Presentation only — no file stores it, no write reads it."""
-
-    SLIDER = "slider"
-    KNOB = "knob"
-
 
 
 @dataclass(eq=False)
@@ -1545,7 +1529,6 @@ UNITS_KEY = "units"
 DEPTH_UNIT, DEPTH_TAPER = "fx.depth", "taper"
 UNITS = {DEPTH_UNIT: DEPTH_TAPER}
 PAN_IDS = (f"{SHAPE}.position.x", f"{SHAPE}.position.y")
-PAN_FLIP = "y"           # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)
 
 
 _attr = writes.cell
@@ -1859,8 +1842,6 @@ def _turn_put(obj, i: int, v) -> None:
 
 
 INSTANCES_GROUP = INSTANCES_KIND
-INSTANCES_KEYS = ("count", "layout", "fit", "spacing", "perspective", "motion", "amplitude",
-                  "rate", "phase")
 
 
 def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
@@ -2232,8 +2213,10 @@ def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
 # ---- the cameras: each `camera.<n>` a world object a scene sees through ----
 CAMERA_GROUP = CAMERA_KIND
 # its params, `camera.<n>.<key>` (`_camera_params`), in order: its projection,
-# then the orbit that writes its pose
-CAMERA_KEYS = ("fov", "distance", "yaw", "pitch", "target.x", "target.y", "target.z")
+# the orbit that writes its pose, then flight, the other strategy that writes it
+CAMERA_KEYS = ("fov", "distance", "yaw", "pitch", "target.x", "target.y", "target.z",
+               "fly", "fly.roll", "fly.pitch", "fly.yaw", "fly.throttle", "fly.brake",
+               "fly.level", "fly.recall")
 # the orbit's pitch stops short of straight up or down: it orbits with y up
 CAMERA_PITCH_MOST = 1.55
 # the orbit's target's reach, world units (the shape's position's)
@@ -2259,8 +2242,9 @@ def _target_cell(st: CameraState, i: int):
 
 def _camera_params(r: Registry, name: str, st: CameraState) -> None:
     """Camera node `name`'s params over its state `st` (`<name>.<key>`):
-    its field of view, and the orbit that places it — how far from its
-    target it stands, its yaw and pitch about it, and the target. Group
+    its field of view, the orbit that places it — how far from its
+    target it stands, its yaw and pitch about it, and the target — and its
+    flight (`_flight_params`). Group
     `camera`, the loadable patch's, modulatable: a lane on the field of view
     breathes the framing. The fov's taper is linear, the distance's log."""
     g = CAMERA_GROUP
@@ -2298,6 +2282,50 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
                      tip="The point the camera orbits and looks at, in world units (shape "
                          "radii): x right, y up, z toward the default camera. 0 is the "
                          "world's centre.")
+    _flight_params(r, name, st)
+
+
+def _control_cell(st: CameraState, key: str, cast):
+    """A param's cell over camera `st`'s flight controls' `key`."""
+    return (lambda: getattr(st.controls, key)), (lambda v: setattr(st.controls, key, cast(v)))
+
+
+# the flight stick's three turns: (key, word, what +1 does)
+_FLY_TURNS = (("roll", "roll", "rolls right"), ("pitch", "pitch", "lifts the nose"),
+              ("yaw", "yaw", "swings the nose right"))
+
+
+def _flight_params(r: Registry, name: str, st: CameraState) -> None:
+    """Camera node `name`'s flight (`view.CameraState.fly_mode`): the mode,
+    the stick's roll, pitch and yaw (−1…1, momentary: never saved), the
+    throttle lever (saved) and the brake (never saved), and the two assists,
+    wings level (saved) and the recall (never saved). Every one an ordinary
+    param, so any controller flies it by a route."""
+    g = CAMERA_GROUP
+    n = name.rpartition(".")[2]
+    r.toggle(f"{name}.fly", f"Camera {n} fly", lambda: st.fly, st.fly_mode, group=g,
+             tip="Fly the camera through the world, roll, pitch and yaw and a throttle, "
+                 "inside a sphere round what its scenes draw that it cannot leave. Off: "
+                 "the orbit places it.")
+    for key, word, does in _FLY_TURNS:
+        r.continuous(f"{name}.fly.{key}", f"Camera {n} fly {word}",
+                     *_control_cell(st, key, float), lo=-1.0, hi=1.0,
+                     fmt=lambda v: f"{v:+.2f}", group=g, persist=False,
+                     tip=f"The flight stick's {word}, −1 to 1: +1 {does} at full rate, 0 holds. "
+                         "A stick or a tilt routed here flies it.")
+    r.continuous(f"{name}.fly.throttle", f"Camera {n} fly throttle",
+                 *_control_cell(st, "throttle", float), lo=0.0, hi=1.0, group=g,
+                 tip="The speed asked for: 0 the slowest the camera flies (it never stops), "
+                     "1 the fastest.")
+    r.continuous(f"{name}.fly.brake", f"Camera {n} fly brake",
+                 *_control_cell(st, "brake", float), lo=0.0, hi=1.0, group=g, persist=False,
+                 tip="Takes the speed back toward the slowest: 1 all the way.")
+    r.toggle(f"{name}.fly.level", f"Camera {n} fly level", *_control_cell(st, "level", bool),
+             group=g, tip="The wings level themselves whenever the roll is centred.")
+    r.toggle(f"{name}.fly.recall", f"Camera {n} fly recall", *_control_cell(st, "recall", bool),
+             group=g, persist=False,
+             tip="Turns the camera back toward the middle of its sphere and levels it, "
+                 "until it is near the middle.")
 
 
 # ---- the mattes' values ----
@@ -2430,9 +2458,6 @@ def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
 
 
 # ---- black is clear, on any picture node ----
-KEY_GROUP = "key"
-# a hands guide node's kind (`hands.<n>.guide`, its params `hands.<n>.guide.*`)
-GUIDE_KIND = "guide"
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
 # `<node>.key.<k>`: the knobs of a node the loadable patch's graph keys
 # (`"keys"`), in the panel's order
@@ -2663,8 +2688,7 @@ def build_registry(view, control, audio, bank=None, fx=None,
     (library.Install), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to
     restart the process (``app.restart``; app.py polls a flag) — a no-op
-    without a host. Only the panel's own state (``ui.*``) is added by the
-    panel once it exists.
+    without a host. The panel adds nothing: its own state is no param.
     """
     if meta_reg is None:
         meta_reg = build_meta(control, audio, restart, media=media)

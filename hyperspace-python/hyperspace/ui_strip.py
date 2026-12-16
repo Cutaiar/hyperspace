@@ -1,7 +1,9 @@
 """A group's patch strip on dkit (`ui_kit`): what `ui_loadable.strip` draws
 where the kit is there — ◀ name ▶ as one joined group of the kit's outline
 Buttons, the dirty dot inside the name's button, and the strip's actions
-(new · save · as · reset) flush right as the kit's Buttons: save solid in
+(new · save · as · reset) flush right as the kit's Buttons (on the loadable
+patches' strip three square icon Buttons, `ui_loadable.STRIP_ICONS`, their
+hovers saying what each does and its key): save solid in
 the one red while there is something to write (the stock strip's lit
 chip), the rest quiet.
 
@@ -13,9 +15,8 @@ next frame, the group's list is read again once it has, and what the
 library refuses as it lands shows on its warning line. The
 rest is still `ui_loadable`'s: the list a module name opens (`_list_popup`,
 in the same id scope, under ``push_id("strip.<group>")``), the save-as
-field that stands in for the strip while a name is typed (`_name_field`),
-the save's words and hover (`SAVE_WORD`, `save_words`), the
-devices-missing chip under a loadable strip (`ui_graph._wants_chip`). Each control's rect goes into the strip's
+field that stands in for the strip while a name is typed (`strip_name_field`),
+the save's words and hover (`SAVE_WORD`, `save_words`). Each control's rect goes into the strip's
 state as the stock one's does (``strip.<group>.<name|next|save|as|reset|new|dot>``,
 `ui_loadable._rect`), so what reads them reads the kit's.
 
@@ -41,7 +42,7 @@ def strip(panel, group: str) -> None:
         return
     imgui.push_id(f"strip.{group}")
     try:
-        if L._name_field(panel, group, lambda n: _save_as(panel, group, n)):
+        if L.strip_name_field(panel, group, said, lambda n: _save_as(panel, group, n)):
             return
         _draw(panel, group, said)
     finally:
@@ -74,7 +75,8 @@ def _draw(panel, group: str, said: dict) -> None:
     k = ui_kit.begin(panel)
     gap = T.SPACE[1]
     rh = ui.FIELD_ROW_H
-    aw = [ui_fields.button_w(k, words[a]) for a in actions]
+    icons = L.STRIP_ICONS if group == L.LOADABLE else {}       # the patches': icons, no words
+    aw = [rh if a in icons else ui_fields.button_w(k, words[a]) for a in actions]
     actions_w = sum(aw) + gap * (len(aw) - 1)
     x, y, w, _ = ui_kit.block(0.0)
     arrows_w = 0.0 if group == L.LOADABLE else 2 * rh      # (no ◀ ▶ on the patches' strip)
@@ -86,13 +88,10 @@ def _draw(panel, group: str, said: dict) -> None:
         ax = x + w - actions_w if roomy else x
         ay = y if roomy else y + rh + T.SPACE[2]
         for a, bw in zip(actions, aw):
-            _action(panel, k, group, a, words[a], said, (ax, ay, bw, rh))
+            _action(panel, k, group, a, words[a], said, (ax, ay, bw, rh), icons.get(a))
             ax += bw + gap
     ui_kit.end_block((x, y, w, h))
-    if group == L.LOADABLE:
-        from . import ui_graph  # (late: ui_graph imports ui_routing, which imports ui_loadable)
-        ui_graph._wants_chip(panel, beside=False)
-    else:
+    if group != L.LOADABLE:
         L._list_popup(panel, group, listing, cur)
     del st
 
@@ -101,7 +100,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, on_deck: str, x, y, w, h) -> N
     """◀ name ● ▶, one joined group; the arrows step by name order, a module
     strip's name opens its list. The loadable patches' strip is the name
     alone (and its dot): which patch a deck holds is the meta controller's
-    to choose — open on GRAPH's deck row, a pad, the walk. The dirty dot
+    to choose — open on GRAPH's patch card, a pad, the walk. The dirty dot
     (a 12 px disc between the name and ▶) is a segment of its
     own, there only while the group has moved off its patch."""
     L, C, T = ui_loadable, ui_kit.mod("comp_button"), ui_kit.mod("tokens")
@@ -140,7 +139,7 @@ def _nav(panel, k, group, cur, listing, is_dirty, on_deck: str, x, y, w, h) -> N
             ui.tooltip(f"no patch loaded{on_deck}")
         elif group == L.LOADABLE:
             ui.tooltip(f"{cur}{on_deck}  ·  the loaded patch — open on the graph's "
-                       "deck row picks another")
+                       "patch card picks another")
         else:
             ui.tooltip(f"{cur}  ·  click for the list")
     if s.clicked and group != L.LOADABLE:
@@ -164,15 +163,19 @@ def _nav(panel, k, group, cur, listing, is_dirty, on_deck: str, x, y, w, h) -> N
             _send(panel, group, Command("step", group, {"by": 1}), f"next {group}")
 
 
-def _action(panel, k, group, what, words, said: dict, rect) -> None:
+def _action(panel, k, group, what, words, said: dict, rect, icon: str | None = None) -> None:
+    """One of the strip's actions in `rect`: its words on a Button, or with
+    `icon` a square Button of that Lucide icon alone, its hover saying what
+    it does."""
     L, C = ui_loadable, ui_kit.mod("comp_button")
     cur, unsaved = said["current"], said["unsaved"]
     x, y, w, h = rect
+    look = {"size": ui_fields.BUTTON_SIZE} if icon is None else {"size": ARROW, "icon": icon}
+    label = words if icon is None else ""
     if what == "save":
         lit = bool(said["dirty"] and cur is not None)
-        s = C.ui_button(k, f"strip.{group}:save", x, y, w, h, words,
-                        variant="default" if lit else "secondary", size=ui_fields.BUTTON_SIZE,
-                        disabled=cur is None)
+        s = C.ui_button(k, f"strip.{group}:save", x, y, w, h, label,
+                        variant="default" if lit else "secondary", disabled=cur is None, **look)
         L._rect(panel, f"strip.{group}.save")
         st = L._state(panel)
         st["save"][f"strip.{group}"] = (words, lit)
@@ -180,26 +183,25 @@ def _action(panel, k, group, what, words, said: dict, rect) -> None:
             ui.tooltip(L.save_words(cur, unsaved))
         if s.clicked:
             if unsaved:
-                L._begin_naming(panel, group, "")      # unnamed: save acts as the as chip
+                L._begin_save_as(panel, group, said)   # unnamed: save acts as the as chip
             else:
                 _send(panel, group, Command("save", group), f"save {group}")
         return
-    s = C.ui_button(k, f"strip.{group}:{what}", x, y, w, h, words, variant="ghost",
-                    size=ui_fields.BUTTON_SIZE)
+    s = C.ui_button(k, f"strip.{group}:{what}", x, y, w, h, label,
+                    variant="ghost" if icon is None else "outline", **look)
     L._rect(panel, f"strip.{group}.{what}")
     if what == "new":
         if s.hovered:
-            ui.tooltip("A new patch: default values, shape → scene → All outputs — "
-                       "a shape on every window")
+            ui.tooltip(L.STRIP_NEW_TIP)
         if s.clicked:            # the panel's deck, on air or off: a person chose it
             from . import ui_graph  # (late, as ui_loadable's)
             at = list(ui_graph.in_view(panel))
             _send(panel, group, Command("new", group, {"at": at, "air": True}), "new patch")
     elif what == "as":
         if s.hovered:
-            ui.tooltip("Save the settings as a new patch")
+            ui.tooltip(L.as_tip(group))
         if s.clicked:
-            L._begin_naming(panel, group, "" if unsaved else (cur or ""))
+            L._begin_save_as(panel, group, said)
     elif what == "reset":
         if s.hovered:
             d = said["default"]

@@ -23,7 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from hyperspace import placement
+from hyperspace import machinestore, placement
 from hyperspace.placement import Screen, place
 
 RENDER = (1280, 820)       # app.RENDER_SIZE
@@ -78,8 +78,8 @@ def main() -> None:
         home = Path(tmp)
         # a quit with the render dragged to the projector, the controls on the laptop
         placement.save(home, (300, 90, 900, 860), [(2000, 140, 1600, 900)], both)
-        say("-- a quit, the render dragged onto the projector: <home>/windows.json")
-        for ln in (home / placement.FILE).read_text().splitlines():
+        say("-- a quit, the render dragged onto the projector: <home>/machine.json")
+        for ln in (home / machinestore.FILE).read_text().splitlines():
             say("   " + ln)
         say()
         seen = placement.load(home)
@@ -106,24 +106,25 @@ def main() -> None:
         say()
 
         nonsense = {
-            "a rect off every screen": {"schema": placement.SCHEMA,
-                                        "control": {"x": -9000, "y": 50, "w": 960, "h": 900},
+            "a rect off every screen": {"control": {"x": -9000, "y": 50, "w": 960, "h": 900},
                                         "render": [{"x": 500, "y": 9000, "w": 1280, "h": 820}]},
-            "entries that are not rects": {"schema": placement.SCHEMA, "control": "top right",
+            "entries that are not rects": {"control": "top right",
                                            "render": [{"x": "left", "y": None}]},
-            "another schema": {"schema": "hyperspace.windows/9",
-                               "render": [{"x": 2000, "y": 140, "w": 1600, "h": 900}]},
         }
         for title, doc in nonsense.items():
-            (home / placement.FILE).write_text(json.dumps(doc))
+            (home / machinestore.FILE).write_text(json.dumps(
+                {"schema": machinestore.SCHEMA, machinestore.WINDOWS: doc}))
             launch(f"nonsense file: {title}", both, seen=placement.load(home))
-        (home / placement.FILE).write_text("{ this is not json")
+        (home / machinestore.FILE).write_text(json.dumps(
+            {"schema": "hyperspace.machine/9",
+             machinestore.WINDOWS: {"render": [{"x": 2000, "y": 140, "w": 1600, "h": 900}]}}))
+        launch("nonsense file: another schema", both, seen=placement.load(home))
+        (home / machinestore.FILE).write_text("{ this is not json")
         launch("nonsense file: not JSON", both, seen=placement.load(home))
 
         say("-- an unwritable home: the quit goes on, only the memory is lost")
         placement.save(home / "no-such-folder", (300, 90, 900, 860), [(2000, 140, 1600, 900)], both)
-        say("   save() returned; stderr got: \"placement: could not write <home>/windows.json "
-            "(…) — the windows' positions are not remembered\"")
+        say("   save() returned; stderr got: \"windows: machine.json not written (…)\"")
         say()
 
     if "--out" in sys.argv:

@@ -1,0 +1,92 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "mosh freeze",
+ "note": "The opposite gate: only what is still moshes, so the still parts keep whatever passed over them while the moving ones show the source. Something that stops leaves its old picture frozen behind it.",
+ "nodes": [
+  {
+   "kind": "composite"
+  },
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "mosh"
+  },
+  {
+   "kind": "delay"
+  }
+ ],
+ "wires": [
+  {
+   "from": "composite.1",
+   "to": "flow.1.slot.1.image"
+  },
+  {
+   "from": "composite.1",
+   "to": "mosh.1.slot.1.image"
+  },
+  {
+   "from": "flow.1.slot.1",
+   "to": "mosh.1.slot.1.field"
+  },
+  {
+   "from": "mosh.1.slot.1",
+   "to": "delay.1.image"
+  },
+  {
+   "from": "delay.1",
+   "to": "mosh.1.slot.1.stack"
+  }
+ ],
+ "values": {
+  "flow.1.on": true,
+  "mosh.1.on": true,
+  "mosh.1.refresh": 0.0,
+  "mosh.1.gate": 2,
+  "mosh.1.threshold": 0.002,
+  "mosh.1.soft": 0.5
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "in",
+   "type": "image",
+   "to": "composite.1.under",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "mosh.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:composite.1": [
+   0,
+   0
+  ],
+  "render:flow.1": [
+   240,
+   -120
+  ],
+  "render:mosh.1": [
+   480,
+   0
+  ],
+  "render:delay.1": [
+   480,
+   220
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

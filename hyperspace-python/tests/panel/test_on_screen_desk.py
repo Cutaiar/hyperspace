@@ -7,7 +7,7 @@ import pytest
 from support.midi import cc, push
 from support.midi import rig as midi_rig  # noqa: F401 — the MIDI adapter's rig
 from support.patches import example
-from support.ui_shell import frame, rig  # noqa: F401 — the headless panel fixture
+from support.ui_shell import deck_of, frame, rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import apc40, routing, ui_client, ui_desk, ui_nav
 from hyperspace.midi import PICKUP_TOL
@@ -77,7 +77,7 @@ def test_the_desk_lights_the_live_layers_rows_and_follows_an_edit(rig, midi_rig)
         assert set(_shown(panel)) == lit | own
     (device_on,) = apc40.controls(f"note:0:{apc40.N_DEVICE_ON}")
     b, now = _now(panel, device_on.glyph)
-    assert now["says"] == ui_desk.text(panel.reg, b) == "Control panel"
+    assert now["says"] == ui_desk.text(deck_of(panel).reg, b) == "Control panel"
     panel.open = True
     assert ui_desk.led(*_now(panel, device_on.glyph)) is not None
     panel.open = False
@@ -179,7 +179,7 @@ def test_send_b_draws_as_fine_unless_a_row_takes_it(rig):  # noqa: F811
     assert b.target == routing.FINE_PARAM and c.glyph not in desks.lit(table)
     assert "Fine" in now["says"]
     assert "unmapped" not in ui_desk.label(ui_client.of(panel).desk(), c, b, now)
-    p = panel.reg[routing.FINE_PARAM]
+    p = deck_of(panel).reg[routing.FINE_PARAM]
     assert ui_desk.led(*_now(panel, c.glyph)) is None
     p.set(True)
     assert ui_desk.led(*_now(panel, c.glyph)) is not None

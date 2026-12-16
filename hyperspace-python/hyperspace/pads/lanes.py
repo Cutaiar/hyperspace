@@ -25,12 +25,17 @@ AXES = ("LX", "LY", "RX", "RY", "LT", "RT")
 AXIS_LABELS = ("left stick X", "left stick Y", "right stick X", "right stick Y",
                "left trigger", "right trigger")
 AXIS_RESTS = (0.5, 0.5, 0.5, 0.5, 0.0, 0.0)
+# each axis's raw index in a reading's axes, in `AXES` order
+AX_LX, AX_LY, AX_RX, AX_RY, AX_LT, AX_RT = range(len(AXES))
 
 # each stick read as a clock face (`gamepad.dial`): a lane per sector,
 # ``<stick>.<compass>``, every one resting at 0
 COMPASS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 DIAL_SIDES = ("L", "R")
+DIAL = len(COMPASS)         # a dial's sectors
 DIAL_LANES = tuple(f"{s}.{c}" for s in DIAL_SIDES for c in COMPASS)
+# the raw (x, y) axes each stick's dial reads, in `DIAL_SIDES` order
+DIAL_STICKS = dict(zip(DIAL_SIDES, ((AX_LX, AX_LY), (AX_RX, AX_RY)), strict=True))
 DIAL_LABELS = tuple(f"{'left' if s == 'L' else 'right'} dial {c}"
                     for s in DIAL_SIDES for c in COMPASS)
 
@@ -38,6 +43,14 @@ DIAL_LABELS = tuple(f"{'left' if s == 'L' else 'right'} dial {c}"
 LANES = AXES + DIAL_LANES
 LANE_LABELS = AXIS_LABELS + DIAL_LABELS
 LANE_RESTS = AXIS_RESTS + (0.0,) * len(DIAL_LANES)
+
+# the D-pad is the hat, a GLFW bitmask
+HAT_UP, HAT_RIGHT, HAT_DOWN, HAT_LEFT = 1, 2, 4, 8
+HATS = {"N": HAT_UP, "E": HAT_RIGHT, "S": HAT_DOWN, "W": HAT_LEFT}
+# the Xbox pad's buttons, the names a row's source spells (pad:<BUTTON>), by raw index
+BUTTONS = {n: CANON[n] for n in ("S", "E", "W", "N", "LB", "RB", "VIEW", "MENU", "GUIDE",
+                                 "LSTICK", "RSTICK", "SHARE")}
+DEADZONE = 0.18     # a stick's dead radius, as a fraction of its travel
 
 BUTTON_WORDS = {
     "LB": "left bumper", "RB": "right bumper", "VIEW": "BACK (View)",

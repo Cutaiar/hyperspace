@@ -35,7 +35,10 @@ their net, ARCHITECTURE §3.10):
   (`harmless`), saved in that folder;
 - ``retake``, on the loadable patches: a new thumbnail of the client's deck's
   picture for the patch that deck holds (`Library.retake`); the patch's file
-  is not written. Refused while that patch has no file.
+  is not written. Refused while that patch has no file;
+- ``launch_opens``, on the loadable patches: what a launch opens on this
+  Mac from the next launch on, ``opens`` one of `library.LAUNCH_OPENS`
+  (`Library.set_launch`).
 
 The install's verbs, on the id ``installs``, are the install's own steps
 (`Install.load` and `new` push theirs): ``install_open`` (``name``),
@@ -78,7 +81,9 @@ patch's file is in, its patches by name, the name a new save would take, and
 the name a file is listed by; it reads the disk, so it is asked when a dialog
 opens or answers, never once a frame. `folders(surface, by)` is every folder
 under the loadable patches', empty ones too (`Library.folders`); it walks
-them, so it is asked on a poll.
+them, so it is asked on a poll. `recent(surface, by)` is this Mac's recent
+loadable patches, the newest first (`Library.recent`); it reads a file and
+lists a folder, so it is asked when a start screen opens, never once a frame.
 
 Imports `library`, `groupwords` and the package's `clients`, `commands` and `refusal`."""
 
@@ -92,6 +97,8 @@ from typing import Any
 from ..groupwords import group_word
 from ..library import (
     INSTALLS,
+    LAUNCH_OPENS,
+    LAUNCH_STARTUP,
     LOADABLE,
     NO_LIBRARY,
     RENAMABLE,
@@ -138,7 +145,9 @@ def on_air(surface: Any, deck: Any) -> bool:
 def read(surface: Any, by: Any, group: str, *, dirty: bool = True) -> dict[str, Any] | Refusal:
     """Group `group` of client `by`'s deck as a strip shows it. Whether its
     values have moved off its patch compares them all (a loadable patch's
-    whole graph): with `dirty` false it is not asked, and ``dirty`` is None."""
+    whole graph): with `dirty` false it is not asked, and ``dirty`` is None.
+    ``desk_notes``: the desk rows the last load of a loadable patch dropped,
+    in words (none for a module's group)."""
     if (why := bad_group(group)) is not None:
         return why
     deck = surface.deck_of(by)
@@ -164,6 +173,7 @@ def read(surface: Any, by: Any, group: str, *, dirty: bool = True) -> dict[str, 
         "dirty": None if moved is None else bool(moved),
         "unsaved": lib.unsaved(group),
         "new": loaded is not None,
+        "desk_notes": [str(n) for n in getattr(loaded, "desk_notes", None) or ()],
     }
 
 
@@ -211,7 +221,9 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
     the panel shows it (``install``: its ``name``, ``path``, ``stem``, and
     ``dirty`` while the live state
     differs from its file; None with `dirty` false, since it compares every
-    meta param) and ``where`` (`where`). Cheap enough to read a frame."""
+    meta param), ``where`` (`where`), ``machine``, the folder this Mac's
+    own files are kept in (`Library.machine`), and ``launch``, what a launch
+    opens here (`Library.launch`). Cheap enough to read a frame."""
     if (why := _panel_only(by, "the library's lines")) is not None:
         return why
     deck = surface.deck_of(by)
@@ -224,7 +236,8 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
             "said": {k: int(v) for k, v in (getattr(lib, "said", None) or {}).items()},
             "install": {"name": inst.name, "path": str(path) if path else None,
                         "stem": inst.stem, "dirty": bool(inst.is_dirty()) if dirty else None},
-            "where": where(lib)}
+            "where": where(lib), "machine": str(getattr(lib, "machine", lib.home)),
+            "launch": getattr(lib, "launch", LAUNCH_STARTUP)}
 
 
 def where(lib: Any) -> list[list[Any]]:
@@ -258,6 +271,23 @@ def folders(surface: Any, by: Any) -> list[str] | Refusal:
         return Refusal(REFUSED, f"{surface.words(deck)} has no library")
     try:
         return lib.folders()
+    except (LibraryError, OSError) as e:
+        lib.error = f"library: {e}"
+        return Refusal(REFUSED, lib.error)
+
+
+def recent(surface: Any, by: Any) -> list[str] | Refusal:
+    """This Mac's recent loadable patches by listed name, the newest first,
+    then the rest of the library by the file written last (`Library.recent`
+    with ``fill``), `library.RECENT_KEPT` at most."""
+    if (why := _panel_only(by, "the recent patches")) is not None:
+        return why
+    deck = surface.deck_of(by)
+    lib = library_of(deck)
+    if lib is None:
+        return Refusal(REFUSED, f"{surface.words(deck)} has no library")
+    try:
+        return lib.recent(fill=True)
     except (LibraryError, OSError) as e:
         lib.error = f"library: {e}"
         return Refusal(REFUSED, lib.error)
@@ -434,6 +464,15 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
                 raise RuntimeError(lib.install.bank_error or f"{name}: not saved")
             return {"name": lib.current(LOADABLE)}
         return _landing(lib, verb, group, save, warn=True)
+    if verb == "launch_opens":
+        opens = args["opens"]
+        if group != LOADABLE:
+            return Refusal(REFUSED, f"launch_opens says which loadable patch a launch opens; "
+                                    f"{group} is a module's")
+        if opens not in LAUNCH_OPENS:
+            return Refusal(BAD_VALUE, f"launch_opens takes opens as one of "
+                                      f"{', '.join(LAUNCH_OPENS)}, not {opens!r}")
+        return _landing(lib, verb, group, lambda: {"opens": lib.set_launch(opens)}, warn=True)
     if verb == "retake":
         if group != LOADABLE:
             return Refusal(REFUSED, f"retake takes a loadable patch's thumbnail; {group} "

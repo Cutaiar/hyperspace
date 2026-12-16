@@ -9,9 +9,10 @@ through the control API (`ui_client`): a base from the panel's mirror, a
 write as this frame's command of the view's drag, so a drag is one undo step. A handle
 that sets one param is that param's control (its tooltip, menu and Learn
 frame); one that sets two or more (a dot's hue and saturation, a swatch)
-has its own id. Which view each mode shows is a panel setting
-(`ui.palette_compress_view`, `ui.palette_gradient_view`), not saved with a
-patch; "sliders" hands the rows back to `ui_fx.strip`."""
+has its own id. Which view each mode shows is the panel's own state
+(`COMPRESS_KEY`, `GRADIENT_KEY` on the panel, as its navigation is): no
+param, never saved, the first view at each launch; "sliders" hands the rows
+back to `ui_fx.strip`."""
 
 from __future__ import annotations
 
@@ -27,11 +28,6 @@ from .surface import Command
 COMPRESS_VIEWS = ("wheel", "sliders")
 GRADIENT_VIEWS = ("dots", "bar", "wheels", "sliders")
 COMPRESS_KEY, GRADIENT_KEY = "palette_compress_view", "palette_gradient_view"
-COMPRESS_PID, GRADIENT_PID = "ui.palette_compress_view", "ui.palette_gradient_view"
-VIEW_TIP = ("How the Palette strip shows its colours. wheel: the slice drawn on a colour "
-            "wheel. dots: each gradient colour a dot on a wheel. bar: the gradient with its "
-            "stops and a picker. wheels: one grading wheel per colour, shadows to "
-            "highlights. sliders: every param as a slider.")
 
 WHEEL_MAX = 220.0       # px: a big wheel's side at its widest
 RIM_PAD = 14.0          # px: from the square's edge to the colour disk
@@ -82,17 +78,6 @@ SLICES = (
     ("grey", (0.0, 360.0, 0.0, 0.0, 0.0, 0.0, 1.0)),
 )
 SLICE_KEYS = ("hue_from", "hue_to", "hue_turn", "sat_from", "sat_to", "val_from", "val_to")
-
-
-def declare(panel, r) -> None:
-    """The two view settings, panel-only."""
-    for pid, key, label, views in ((COMPRESS_PID, COMPRESS_KEY, "Palette compress view",
-                                    COMPRESS_VIEWS),
-                                   (GRADIENT_PID, GRADIENT_KEY, "Palette gradient view",
-                                    GRADIENT_VIEWS)):
-        r.enum(pid, label, lambda key=key: panel.__dict__.get(key, 0),
-               lambda i, key=key: panel.__dict__.__setitem__(key, int(i)), list(views),
-               group="ui", persist=False, modulatable=False, tip=VIEW_TIP)
 
 
 def view(panel, mode: int) -> str:
@@ -349,12 +334,12 @@ def _chips(labels, lit=None) -> int | None:
 
 def _switch(panel, mode: int) -> None:
     views = GRADIENT_VIEWS if mode else COMPRESS_VIEWS
-    pid = GRADIENT_PID if mode else COMPRESS_PID
-    imgui.push_id(pid)
+    key = GRADIENT_KEY if mode else COMPRESS_KEY
+    imgui.push_id(key)
     got = _chips(views, views.index(view(panel, mode)))
     imgui.pop_id()
-    if got is not None and _client(panel).entry(pid) is not None:
-        _client(panel).send(Command("set", pid, {"choice": views[got]}), label="palette view")
+    if got is not None:
+        panel.__dict__[key] = got
 
 
 def _anchor_cols(panel, sel: str, n: int) -> list:

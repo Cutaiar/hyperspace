@@ -1,6 +1,6 @@
 """The structured tooltip: a `Tip` draws every block inside the tooltip
 window with fonts balanced, a plain string still draws as it did, and the
-deck chip's hover says the deck's own state — on air or off, shown here or
+deck tile's hover says the deck's own state — on air or off, shown here or
 a click away."""
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ import pytest
 from imgui_bundle import imgui
 
 from hyperspace import ui
-from hyperspace.ui_graph import deck_tip
+from hyperspace.ui_decks import deck_tip
 
 
 @pytest.fixture

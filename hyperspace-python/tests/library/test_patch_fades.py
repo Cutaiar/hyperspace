@@ -150,13 +150,16 @@ def test_a_fade_verb_is_refused_between_the_ends_and_loads_nothing(rig, verb):
 
 def test_the_edges_d_pad_fades_the_list_and_no_other_pads_does(rig):
     """The rows are the Edge model's own (`models._EDGE_LAYOUT`), so the same D-pad on a
-    DualSense walks nothing: that pad has no layout at all."""
+    DualSense walks nothing: what that pad's layout holds is the recording every Sony
+    pad starts, and no D-pad row at all."""
     edge = routing.layout_of(gamepad.models.MODELS["edge"])
     rows = {b.source: (b.target, b.op) for b in edge.rows}
     assert rows["hat:W"] == ("preset.fade.prev", "fire")
     assert rows["hat:E"] == ("preset.fade.next", "fire")
     assert edge.sources >= {"hat:W", "hat:E"}, "the table's own D-pad rows are not heard"
-    assert not routing.layout_of(gamepad.models.MODELS["dualsense"]).rows
+    plain = routing.layout_of(gamepad.models.MODELS["dualsense"])
+    assert not any(b.source.startswith("hat:") for b in plain.rows), "no D-pad but the Edge's"
+    assert not any(b.target.startswith("preset.") for b in plain.rows), "and no patch row"
     from hyperspace.pads import models
 
     on_air = rig.one.loaded_patch.lib.current(LOADABLE)

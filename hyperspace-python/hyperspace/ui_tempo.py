@@ -3,8 +3,9 @@
 Tempo is one clock for both decks and every patch: a patch load, a deck
 switch or a crossfade never moves it, and the LFOs and the sequencer only
 read it. So its controls sit at the head's right (`ui_graph._head`),
-beside the decks and the canvas's chips, drawn whatever the side pane
-shows — one block, `BLOCK_W` × `BLOCK_H`:
+last of its cards, drawn whatever the side pane shows — one block,
+`BLOCK_W` × `BLOCK_H`, or a bar that opens it where the head is too
+narrow for every card (`ui_graph.head_bars`):
 
   ┌──────────────────────┐ ┌───┐
   │ TAP           3 taps │ │ + │
@@ -59,33 +60,31 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client
-from .lfo import GROUP as LFO_GROUP
+from . import ui, ui_block, ui_client
+from .modspec import LFO_GROUP, METERS, TEMPO_GROUP
 from .surface import Command
-from .tempo import GROUP as TEMPO_GROUP
-from .tempo import METERS
 
 PAD_W = 176.0         # the pad, px
-BLOCK_H = 88.0        # the pad's height, and the rail's
-RAIL_W = 36.0
-RAIL_GAP = 6.0        # px between the pad and the rail
-RAIL_STEP_GAP = 4.0   # px between the rail's chips
+BLOCK_H = ui_block.BLOCK_H
+RAIL_W = ui_block.RAIL_W
+RAIL_GAP = ui_block.RAIL_GAP
+RAIL_STEP_GAP = ui_block.RAIL_STEP_GAP
 BLOCK_W = PAD_W + RAIL_GAP + RAIL_W
-LINK_H = 20.0         # the link's row under the pad and the rail
-LINK_GAP = 6.0        # px between the pad and the link's row
-PAD_ROUND = 14.0
-PAD_INSET = imgui.ImVec2(10, 8)
+LINK_H = ui_block.FOOT_H          # the link's row under the pad and the rail
+LINK_GAP = ui_block.FOOT_GAP
+PAD_ROUND = ui_block.PAD_ROUND
+PAD_INSET = ui_block.PAD_INSET
 READ_PX = 38.0        # the tempo's whole beats on the pad
 FRAC_PX = 18.0        # …and its tenth
-SEG_H = 4.0           # a beat's segment along the pad's foot
+SEG_H = ui_block.SEG_H          # a beat's segment along the pad's foot
 SEG_GAP = 2.0
 GROUP_GAP = 5.0       # where a group starts, the gap is this wide instead
 PRESS_S = 0.11        # s the pad stays red after a tap
 TYPED_PX = 30.0       # the typed tempo's face
-SURFACE = imgui.ImVec4(0.086, 0.086, 0.094, 1.0)
-ACCENT = imgui.ImVec4(0.36, 0.36, 0.39, 1.0)       # a group's first beat, idle
-BEAT_EDGE = imgui.ImVec4(0.42, 0.42, 0.45, 1.0)    # the border on a beat that is not the one
-PRESSED_SEG = imgui.ImVec4(1, 1, 1, 0.4)
+SURFACE = ui_block.SURFACE
+ACCENT = ui_block.ACCENT         # a group's first beat, idle
+BEAT_EDGE = ui_block.HOT_EDGE    # the border on a beat that is not the one
+PRESSED_SEG = ui_block.PRESSED_SEG
 
 BEAT_R = 7.0          # the sequencer's beat light (`beats`): its radius, px
 BAR_PITCH = 12.0      # px between the bar's beat dots

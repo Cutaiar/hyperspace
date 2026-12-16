@@ -10,7 +10,7 @@ from types import SimpleNamespace as NS
 import pytest
 from support.undo import DT, SETTLE, boot
 
-from hyperspace import surface, undo
+from hyperspace import machinestore, surface, undo
 from hyperspace.library import LOADABLE, thumb_path
 from hyperspace.surface import Batch, ClientsDevice, Command, patchpics
 from hyperspace.surface.refusal import BAD_COMMAND, NOTHING, REFUSED, ROLE
@@ -91,6 +91,7 @@ def test_the_thumbnails_are_the_panels_alone(rig):
     assert rig.api.ask_pictures(rig.performer, "patch", ["LOOK"]).code == ROLE
     assert rig.api.picture(rig.performer, "patch", "LOOK").code == ROLE
     assert rig.api.folders(rig.performer).code == ROLE
+    assert rig.api.recent(rig.performer).code == ROLE
     assert not _send(rig, Command("retake", LOADABLE), c=rig.performer).ok
     assert rig.uploads == {} and rig.lib.take_thumb_wants() == []
 
@@ -113,9 +114,9 @@ def test_a_thumbnail_taken_again_is_read_again_and_the_disk_is_left_alone_betwee
     _asked(rig, ["LOOK"])
     assert rig.api.picture(rig.panel, "patch", "LOOK")["size"] == [32, 18]
     looks = []
-    real = rig.lib.thumb_of
-    monkeypatch.setattr(type(rig.deck.loaded_patch.lib), "thumb_of",
-                        lambda self, name: looks.append(name) or real(name))
+    real = rig.lib.thumbs
+    monkeypatch.setattr(type(rig.deck.loaded_patch.lib), "thumbs",
+                        lambda self: looks.append(1) or real())
     for _ in range(50):                                     # a page drawn every frame
         rig.api.ask_pictures(rig.panel, "patch", ["LOOK"])
         rig.api.picture(rig.panel, "patch", "LOOK")
@@ -124,8 +125,8 @@ def test_a_thumbnail_taken_again_is_read_again_and_the_disk_is_left_alone_betwee
     stamp = png.stat().st_mtime_ns + 2_000_000_000
     os.utime(png, ns=(stamp, stamp))
     rig.clock_s[0] += patchpics.STAT_S
-    _asked(rig, ["LOOK"])
-    assert looks.count("LOOK") == 1
+    _asked(rig, ["LOOK", "NOT THERE", "NOR THIS"])
+    assert looks == [1]                                     # the library read once, for them all
     assert rig.api.picture(rig.panel, "patch", "LOOK")["size"] == [64, 36]
 
 
@@ -146,6 +147,29 @@ def test_the_folders_are_listed_empty_ones_too(rig):
     _saved(rig, "party/deep/LOOK")
     rig.lib.make_folder("", "empty")
     assert rig.api.folders(rig.panel) == ["empty", "party", "party/deep"]
+
+
+def test_the_recent_patches_are_read_newest_first(rig):
+    assert rig.api.recent(rig.panel) == []
+    _saved(rig, "ALPHA")
+    _saved(rig, "party/BETA")
+    assert _send(rig, Command("load", LOADABLE, {"name": "ALPHA", "air": True})).ok
+    assert rig.api.recent(rig.panel) == ["ALPHA", "party/BETA"]
+
+
+def test_what_a_launch_opens_is_set_by_the_panel_alone_and_read_on_the_lines(rig):
+    assert rig.api.lines(rig.panel)["launch"] == "startup"
+    steps = (len(rig.undo.stack), len(rig.meta_undo.stack))
+    got = _send(rig, Command("launch_opens", LOADABLE, {"opens": "screen"}))
+    assert got.ok and rig.api.lines(rig.panel)["launch"] == "screen"
+    assert machinestore.read(rig.lib.machine, machinestore.LIBRARY)["launch_opens"] == "screen"
+    assert (len(rig.undo.stack), len(rig.meta_undo.stack)) == steps      # no undo step
+    bad = _send(rig, Command("launch_opens", LOADABLE, {"opens": "newest"}))
+    assert not bad.ok and "one of startup, latest, screen" in bad.refusal.words
+    assert not _send(rig, Command("launch_opens", "view", {"opens": "latest"})).ok
+    assert not _send(rig, Command("launch_opens", LOADABLE, {"opens": "latest"}),
+                     c=rig.performer).ok
+    assert rig.lib.launch == "screen"
 
 
 def test_retake_asks_for_a_new_thumbnail_and_writes_no_patch(rig):

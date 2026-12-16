@@ -122,14 +122,16 @@ def test_a_hot_reload_keeps_the_stacks_focus_and_watching(rig):
     assert u.redo() and rig.reg["shape.1.bright"].base == was
 
 
-def test_undo_imports_nothing_from_the_package():
+def test_undo_imports_nothing_from_the_package_but_its_words():
     """undo.py is a leaf (the rule lfo.py and tempo.py keep): the registry
     and the table arrive as arguments, so any module may import it and no
-    boundary test moves. It never calls `Param.modulate` or `feed`."""
+    boundary test moves. Of the package it imports only its words, `undospec`,
+    a leaf of the standard library. It never calls `Param.modulate` or `feed`."""
     tree = ast.parse((PKG / "undo.py").read_text())
     for n in ast.walk(tree):
         if isinstance(n, ast.ImportFrom):
-            assert not n.level, f"undo.py imports from the package: {'.' * n.level}{n.module}"
+            assert not n.level or (n.level == 1 and n.module == "undospec"), \
+                f"undo.py imports from the package: {'.' * n.level}{n.module}"
             assert not (n.module or "").startswith("hyperspace"), n.module
         elif isinstance(n, ast.Import):
             assert not any(a.name.startswith("hyperspace") for a in n.names)

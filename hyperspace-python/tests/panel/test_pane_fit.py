@@ -21,6 +21,7 @@ from support.ui_shell import (
 from ui_driver import Driver
 
 from hyperspace import (
+    devices,
     graphview,
     kinect,
     playlist,
@@ -61,7 +62,7 @@ def _with_seq(r):
     envs, seq = envelope.Envelopes(), sequencer.Sequencer()
     envelope.register(r.reg, envs, r.panel.clock)
     sequencer.register(r.reg, seq, r.panel.clock)
-    r.panel.envs, r.panel.seq = envs, seq
+    r.deck.envs, r.deck.seq = envs, seq
 
 
 def _tabs() -> tuple[str, ...]:
@@ -353,6 +354,7 @@ class KinectPane:
 
     def __init__(self, r, monkeypatch, dev, width, height=1800):
         self.r, self.dev, self.size = r, dev, (width, height)
+        r.panel.devices = devices.DeviceRegistry(devices=[dev])
         imgui.get_io().display_size = imgui.ImVec2(width + 40, height + 40)
         self.d = Driver(step=self.frame)
         self.d.record(monkeypatch.setattr)
@@ -361,7 +363,8 @@ class KinectPane:
     def frame(self) -> None:
         r = self.r
         st = ui_graph._state(r.panel)
-        node = graphview.VNode(f"device:{self.dev.role}", "device", self.dev.role, ref=self.dev)
+        node = graphview.VNode(f"device:{self.dev.role}", "device", self.dev.role,
+                               ref=graphview.node_ref(self.dev))
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(10, 10))
         imgui.set_next_window_size(imgui.ImVec2(*self.size))
@@ -511,7 +514,11 @@ def _module_strips(tmp_path, monkeypatch, width):
 def _show_row(tmp_path, monkeypatch):
     with build_rig(tmp_path) as rig:
         imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        rects = _page(rig.panel, 3)["rects"]
+        # the install's row: the system section's, in its setup fold, open
+        monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
+        for _ in range(3):
+            page_frame(rig.panel, "system")
+        rects = ui_loadable._state(rig.panel)["rects"]
         name, line = rects["show.name"], rects["show.line"]
         assert line[3] <= name[1] and line[0] <= name[0]
         keys = ["show.name", "show.menu", "show.save", "show.save_as", "show.new"]
@@ -519,7 +526,7 @@ def _show_row(tmp_path, monkeypatch):
             for b in keys[i + 1:]:
                 assert not _overlap(rects[a], rects[b]), (a, b)
             assert rects[a][1] < name[3] and name[1] < rects[a][3], a   # one row
-        assert rects["show.new"][2] <= ui_loadable._state(rig.panel)["page"]["right"] + 1
+        assert rects["show.new"][2] <= ui_loadable._state(rig.panel)["show_right"] + 1
 
 
 LONG_GHOST_ERROR = ("ghost hands: ValueError: setting an array element with a sequence. The "
@@ -532,7 +539,7 @@ def _every_ghost_line(rig) -> None:
     for pid, v in (("hands.1.on", True), ("hands.1.style", 4)):
         rig.reg[pid].set(v)
     rig.panel.hands.cfg["mode"] = "screentop"
-    rig.panel.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error=LONG_GHOST_ERROR)})
+    rig.deck.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error=LONG_GHOST_ERROR)})
 
 
 def _ghost_rects(rig, monkeypatch, display, panel_w):

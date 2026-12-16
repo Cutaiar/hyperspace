@@ -1,4 +1,4 @@
-"""GRAPH's deck row: open opens the library's patch folder and loads a pick onto the deck off air;
+"""GRAPH's patch card: open opens the library's patch folder and loads a pick onto the deck off air;
 duplicate writes a new patch beside the loaded one; save as never writes over a file, and save to
 replaces the patch whose file the dialog asked to replace; new starts a blank patch and save writes
 the deck back over its own file."""
@@ -12,17 +12,17 @@ from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import loadable, ui, ui_client, ui_graph, ui_loadable
+from hyperspace import loadable, ui_client, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE
 
 FOLDER = "4-install-nov/distort"
 
 
 def _stand_in_meta(r):
-    """Enough of a meta controller for GRAPH's deck row: the panel on deck 1, on air."""
+    """Enough of a meta controller for GRAPH's patch card: the panel on deck 1, on air."""
     one, two = NS(name="deck 1"), NS(name="deck 2")
     m = NS(decks=(one, two), panel=one, on_air=one, timed=None, moved=[],
-           deck_name=lambda deck: deck.name, playing=None)
+           deck_name=lambda deck: deck.name, playing=None, bars_copy=lambda: None)
     m.words = lambda deck: f"{deck.name} · {'on air' if deck is m.on_air else 'off air'}"
     m.point_panel = m.moved.append
     return m
@@ -81,9 +81,9 @@ def _one_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        assert ui_loadable.DUPLICATE_ID in d.rects                   # beside open
+        assert ui_loadable.DUPLICATE_ID in d.rects                   # on open's card
         load, save = d.rects["graph.load"], d.rects[ui_loadable.DUPLICATE_ID]
-        assert save[0] > load[2] and abs(save[1] - load[1]) < 1      # on its line, right of it
+        assert save[1] >= load[3] and save[0] - load[0] < ui_graph.PATCH_W   # the row under it
         r.reg["shape.1.bright"].set(0.37)
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
@@ -574,7 +574,7 @@ def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
 
 
 def _deck_toggle(tmp_path, monkeypatch):
-    """A deck at each end of the fader, the panel's lit; the other moves the panel."""
+    """A tile each deck over the fader's ends, the panel's lit; the other moves the panel."""
     from hyperspace.deck import Mix, register_xfade
 
     with build_rig(tmp_path) as r:
@@ -584,8 +584,9 @@ def _deck_toggle(tmp_path, monkeypatch):
         d.run(d.wait(2))
         one, two = d.rect("graph.deck.0"), d.rect("graph.deck.1")
         fader = d.rect("##output.xfade")
-        assert abs(two[1] - one[1]) < 1 and abs(fader[1] - one[1]) < 1     # all on one line
-        assert one[2] <= fader[0] and fader[2] <= two[0]        # a deck at each end of it
+        assert abs(two[1] - one[1]) < 1 and one[2] <= two[0]    # side by side, deck 1 first
+        assert fader[1] >= one[3]                               # the fader under them
+        assert abs(fader[0] - one[0]) < 1 and fader[2] >= two[2]   # a deck over each end of it
 
         d.run(d.click("graph.deck.1", frames=2))
         assert meta.moved == [meta.decks[1]]
@@ -615,30 +616,39 @@ def _on_air_swap_does_not_move_the_fader(tmp_path, monkeypatch):
         assert d.rect("graph.deck.0") == before[1]
 
 
-def _a_narrow_row_squeezes_the_fader(tmp_path, monkeypatch):
-    """Everything on the line but the fader is a fixed width, so the fader is what
-    gives: the narrowest panel (`ui.PANEL_W`) has less room than the mixer wants."""
+def _the_deck_keys_move_the_panel(tmp_path, monkeypatch):
+    """The panel's deck targets go where a tile's click goes; one naming the deck the
+    panel is on already moves nothing."""
+    from hyperspace import ui_nav
+
+    with build_rig(tmp_path) as r:
+        meta = r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        d.run(d.wait(2))
+        ui_nav.fire(r.panel, "ui.deck.on_air")
+        d.run(d.wait(2))
+        assert meta.moved == []
+        ui_nav.fire(r.panel, "ui.deck.other")
+        d.run(d.wait(2))
+        assert meta.moved == [meta.decks[1]]
+        ui_nav.fire(r.panel, "ui.deck.off_air")
+        d.run(d.wait(2))
+        assert meta.moved == [meta.decks[1]] * 2
+
+
+def _tab_puts_the_keyboard_in_no_slider(tmp_path, monkeypatch):
+    """Tab is the panel's key (the other deck), never imgui's walk to the next field: it
+    leaves the crossfade's seconds, and every other slider, as they were."""
     from hyperspace.deck import Mix, register_xfade
 
     with build_rig(tmp_path) as r:
         register_xfade(r.reg, Mix())
         r.panel.meta = _stand_in_meta(r)
-        wide, tight = 1200.0, float(ui.PANEL_W)
-        seen, real = {}, ui_graph._fader_w
-
-        def spy(panel, meta, width):          # the widths, measured inside a frame
-            seen["wide"] = real(panel, meta, wide)
-            seen["tight"] = real(panel, meta, tight)
-            seen["fits"] = ui_graph._mixer_w(panel, meta, seen["tight"])
-            return real(panel, meta, width)
-
-        monkeypatch.setattr(ui_graph, "_fader_w", spy)
         d = _graph(r, monkeypatch)
-        d.run(d.wait(2))
-
-        assert seen["wide"] == ui_graph.XFADE_W                  # room to spare: full width
-        assert ui_graph.XFADE_MIN_W <= seen["tight"] < ui_graph.XFADE_W
-        assert seen["fits"] <= tight + 0.5                       # and the line holds it
+        d.run(d.wait(2), d.click("graph.deck.0"), d.park(), d.wait(2))   # the head has the focus
+        for _ in range(6):
+            d.run(d.key(imgui.Key.tab), d.wait(2))
+            assert not imgui.get_io().want_text_input and not imgui.is_any_item_active()
 
 
 def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
@@ -667,8 +677,9 @@ ROW_CASES = {
     "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
     "the arrow carries the edited dot": _edited_dot_on_the_arrow,
     "the deck toggle shows both and moves the panel": _deck_toggle,
+    "the deck keys move the panel": _the_deck_keys_move_the_panel,
+    "tab puts the keyboard in no slider": _tab_puts_the_keyboard_in_no_slider,
     "an on-air swap does not move the fader": _on_air_swap_does_not_move_the_fader,
-    "a narrow row squeezes the fader": _a_narrow_row_squeezes_the_fader,
     "moving deck drops a name being typed": _moving_deck_drops_a_name_being_typed,
 }
 

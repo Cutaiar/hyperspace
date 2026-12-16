@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 import frame_runs
 import pytest
-from support.graph_edit import _section, free_rig
+from support.graph_edit import _section, free_rig, panel_edit
 from support.graphview import views
 from support.loadable import put
 from support.ui_shell import frame
@@ -16,7 +16,9 @@ from support.undo import boot as undo_boot
 from support.undo import settle
 
 from hyperspace import graph as G
-from hyperspace import graphview, learn, ui_graph, ui_routing
+from hyperspace import graphview, learn, ui_client, ui_graph, ui_graph_layout, ui_routing
+from hyperspace.graphmodel import row_key
+from hyperspace.library import Marks
 from hyperspace.outputs import Switches
 from hyperspace.routing import Binding
 
@@ -73,17 +75,17 @@ def test_cable_nearness_follows_the_drawn_curve_nearest_first():
     view = graphview.View(cables=[graphview.VCable("c", "out:a", "mod:x", kind="route")],
                           pins={"out:a": ("n1", "a"), "mod:x": ("n2", "x")})
     pins = {"out:a": (0.0, 0.0), "mod:x": (300.0, 200.0)}
-    mid = graphview.bezier(pins["out:a"], pins["mod:x"])[8]
-    assert graphview.cable_near(view, pins, mid) is view.cables[0]
-    assert graphview.cable_near(view, pins, (40.0, 80.0)) is None
-    assert graphview.cable_near(view, pins, mid, skip=("n2",)) is None
+    mid = ui_graph_layout.bezier(pins["out:a"], pins["mod:x"])[8]
+    assert ui_graph_layout.cable_near(view, pins, mid) is view.cables[0]
+    assert ui_graph_layout.cable_near(view, pins, (40.0, 80.0)) is None
+    assert ui_graph_layout.cable_near(view, pins, mid, skip=("n2",)) is None
 
     # a wire drawn to a collapsed node's stub is found where it is drawn: by
     # the ends the page drew it between, its own pin not being on the canvas
     stubbed = {"out:a": pins["out:a"], graphview.stub_in("n2"): pins["mod:x"]}
-    assert graphview.cable_near(view, stubbed, mid) is None
+    assert ui_graph_layout.cable_near(view, stubbed, mid) is None
     drawn = {"c": ("out:a", graphview.stub_in("n2"))}
-    assert [c.id for _, c in graphview.cables_near(view, stubbed, mid, ends=drawn)] == ["c"]
+    assert [c.id for _, c in ui_graph_layout.cables_near(view, stubbed, mid, ends=drawn)] == ["c"]
 
     # a dragged node over cables: each within `NEAR` of its centre - or, given
     # its size, through its box - with its distance from the centre, nearest
@@ -97,12 +99,12 @@ def test_cable_nearness_follows_the_drawn_curve_nearest_first():
     pins = {"out:a": (0.0, 8.0), "mod:x": (400.0, 8.0),
             "out:b": (0.0, -3.0), "mod:y": (400.0, -3.0),
             "out:c": (0.0, 300.0), "mod:z": (400.0, 300.0)}
-    under = graphview.cables_near(view, pins, (200.0, 0.0))
+    under = ui_graph_layout.cables_near(view, pins, (200.0, 0.0))
     assert [c.id for _, c in under] == ["high", "low"]
     assert [round(d) for d, _ in under] == [3, 8]
     pins["out:a"], pins["mod:x"] = (0.0, 40.0), (400.0, 40.0)    # out of reach of the centre
-    assert [c.id for _, c in graphview.cables_near(view, pins, (200.0, 0.0))] == ["high"]
-    boxed = graphview.cables_near(view, pins, (200.0, 0.0), size=(100.0, 60.0))
+    assert [c.id for _, c in ui_graph_layout.cables_near(view, pins, (200.0, 0.0))] == ["high"]
+    boxed = ui_graph_layout.cables_near(view, pins, (200.0, 0.0), size=(100.0, 60.0))
     assert [c.id for _, c in boxed] == ["high", "low"]          # the box reaches it
 
 
@@ -116,7 +118,7 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         nodes=[{"kind": "effect", "file": "wobble", "instance": 2}])))
     rig.lib.load("loadable", "Free")
     gs = rig.lib.loaded_patch.graph
-    rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
+    rig.deck.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
                                                    effects=("wobble", "wobble.2")))
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
@@ -150,14 +152,14 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         ("scene", "acid.1.slot.1.image"), ("acid.1.slot.1", "wobble.1.slot.1.image"), ("wobble.1.slot.1", "output.all.image"))))
     rig.lib.load("loadable", "Run")
     gs = rig.lib.loaded_patch.graph
-    rig.panel.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
+    rig.deck.renderer = NS(_graph=G.build_graph(views(Switches()), gs.spec.wiring(),
                                                    effects=("acid.1", "wobble.1")))
     frame(rig.panel, "graph")
     st = ui_graph._state(rig.panel)
     view = st["view"]
-    pushed = []
-    with monkeypatch.context() as m:
-        m.setattr(undo_mod, "push", lambda label, load=False: pushed.append(label))
+    u = undo_mod.Undo(rig.reg, rig.router.table, marks=Marks(rig.lib))
+    undo_mod.install(u)
+    try:
         xy = {"render:scene": 0.0, "render:acid.1": 300.0, "render:wobble.1": 600.0,
               "render:output.all": 900.0}
         st["curves"].clear()        # the pins are placed by hand: no stroke of the last frame's
@@ -170,11 +172,14 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
         # on another cable without the lift key: only moved on the canvas
         assert ui_graph.dropped(rig.panel, view, "render:acid.1", (800.0, 0.0)) is None
         assert G.run_back(gs.spec, "output.all.image") == ("acid.1.slot.1", "wobble.1.slot.1")
-        assert pushed == []
+        assert u.stack == []
         cable = next(c for c in view.cables if c.dst_port == "rin:output.all/image")
         assert ui_graph.dropped(rig.panel, view, "render:acid.1", (800.0, 0.0), lift=True) is cable
         assert G.run_back(gs.spec, "output.all.image") == ("wobble.1.slot.1", "acid.1.slot.1")
-        assert pushed == ["move acid.1 onto wobble.1.slot.1 → output.all.image"]
+        me = ui_client.of(rig.panel).me.id         # the command's own step, named by its client
+        assert [x.label for x in u.stack] == [f"{me}: move acid.1 onto wobble.1.slot.1 → output.all.image"]
+    finally:
+        undo_mod.install(None)
 
     # the lift key on a wired pattern (wired `channel.b -> pattern.1.media`,
     # `pattern.1 -> shape.1.faces`) dragged onto `scene -> output.all.image`: out
@@ -192,6 +197,8 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     assert pressed[0] == "render:pattern.1" and lit["hint"] == "over" and not lit["hot"]
     assert probe["words"].startswith("hold ⌘")
     assert wires_of(rig.lib) == {*RUN, *more}
+    drag_to(rig, probe, "render:pattern.1", (mid[0], mid[1] + 260))     # off the cable again
+    assert wires_of(rig.lib) == {*RUN, *more}
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
     pressed, lit = drag_to(rig, probe, "render:pattern.1", mid, cmd=True)
@@ -206,7 +213,7 @@ def test_a_source_dropped_on_a_cable_takes_it_over(rig, monkeypatch, tmp_path):
     # the old wire gone, the scene kept, and the line says it feeds nothing now
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
-    assert ui_graph.add_render(rig.panel, ui_graph.render_edit(rig.panel), "channel",
+    assert ui_graph.add_render(rig.panel, "channel",
                                None, (250.0, 400.0)) is None      # media > channel: channel.a
     for _ in range(60):                 # (the editor's glide to the selection, run out)
         frame(rig.panel)
@@ -487,7 +494,7 @@ def test_the_drag_lights_the_cable_the_drop_will_land_on_at_any_zoom(rig, monkey
     assert (probe["zoom"] > 2.5) == bool(notches)
     _, (_, sy) = node_box(rig, "render:wobble.2")
     # the box's top edge a hair under the wire: a drop by its box, not its centre
-    reach = graphview.drop_reach(probe["zoom"])
+    reach = ui_graph_layout.drop_reach(probe["zoom"])
     pressed, lit = drag_to(rig, probe, "render:wobble.2", (mid[0], mid[1] + sy / 2 + reach * 0.5))
     assert pressed[0] == "render:wobble.2"
     assert lit["best"] == c.id, (lit, probe["zoom"])
@@ -515,7 +522,7 @@ def test_the_cable_menu_and_place_node_insert_any_kind_by_its_table(rig, tmp_pat
     c = next(c for c in view.cables if c.dst_port == "rin:composite.1/over")
     assert ui_graph.insert_node(rig.panel, c, "delay", at=(1.0, 2.0)) is None
     assert wires_of(rig.lib) >= {("acid.1.slot.1", "delay.1.image"), ("delay.1", "composite.1.over")}
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     assert {k: why for k, _, why in graphview.insert_items(e)}["pattern"] is None
     assert e.add_node("pattern") is None
     items = {k: why for k, _, why in graphview.insert_items(e)}
@@ -596,12 +603,12 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     q = _free_param(rig, centred=False)
     push = table.add(Binding("lane@analyzer:4", q.id, "push", 0.3))
     frame(panel, "graph")
-    free = ui_graph.add_modifier(panel, "curve", at=(10, 10))
+    free = rig.router.table.modifier(ui_graph.add_modifier(panel, "curve", at=(10, 10)))
     assert panel.library.loaded_patch.layout[free.id] == [10, 10]
     frame(panel, "graph")
     st = ui_graph._state(panel)
     view = st["view"]
-    cab = next(x for x in _cables(view) if x.ref is push)
+    cab = next(x for x in _cables(view) if x.kind == "route" and x.ref.key == row_key(push))
     st["pin_xy"] = {cab.src_port: (0.0, 0.0), cab.dst_port: (400.0, 0.0)}
     assert ui_graph.dropped(panel, view, free.id, (500.0, 300.0)) is None    # off the curve
     assert push.source == "lane@analyzer:4"
@@ -630,9 +637,10 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     panel = NS(router=r.router, reg=r.reg, library=r.lib, midi=None)
     view = ui_graph.view_of(panel)
     c = next(c for c in _cables(view) if c.ref.target == pid)
-    m = ui_graph.insert_modifier(panel, c, "smooth")
+    assert "said" in ui_graph.insert_modifier(panel, c, "smooth")
     row = table.owner(pid)
-    assert row.source == m.address and row.rest == r.router.rest_of("lane@analyzer:4")
+    m = next(x for x in table.modifiers if x.address == row.source)
+    assert row.rest == r.router.rest_of("lane@analyzer:4")
     settle(r)
     assert len(r.undo.stack) == 1 and r.undo.undo()
     assert table.modifier(m.id) is None and not table.modifiers

@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from imgui_bundle import imgui
-from support.ui_shell import frame
+from support.ui_shell import deck_of, frame
 
 from hyperspace import devices, gamepad, node_desk, ui_pad
 
@@ -106,7 +106,6 @@ def pad_frames(rig, monkeypatch, n=3) -> dict:
 
 def node_window(shell, deck_rows, *, away=False, model=None):
     """The real pad window on a stand-in `NodeDesk` for the panel's table."""
-    from hyperspace import ui_routing
 
     panel = shell.panel
     panel.desk = False
@@ -115,9 +114,9 @@ def node_window(shell, deck_rows, *, away=False, model=None):
     io = StandIn(model)
     panel.pad = io
     panel.devices = devices.DeviceRegistry(
-        devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=panel.reg), io=io)],
-        ctx=devices.Context(reg=panel.reg))
-    table = ui_routing.router_of(panel).table
+        devices=[devices.PadDevice(ROLE, {}, devices.Context(reg=deck_of(panel).reg), io=io)],
+        ctx=devices.Context(reg=deck_of(panel).reg))
+    table = deck_of(panel).router.table
     table.node_desk = SimpleNamespace(
         rows=lambda role=None: deck_rows if role == ROLE else [],
         serial=lambda role=None: len(deck_rows), under=lambda _b: False,

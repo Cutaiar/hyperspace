@@ -22,6 +22,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
+from .bandshape import CEIL, KNEE  # noqa: F401 — read as bands.CEIL
 from .motion import follow, pole, spring
 
 # the package's one clamp (tapers.py), re-exported under the
@@ -62,8 +63,6 @@ BANDS = [
 
 # -------------------------------------------------------------- constants
 
-KNEE = 1.25      # where the soft ceiling starts to bend
-CEIL = 2.6       # asymptotic ceiling, fader output
 HEAD = CEIL      # the reference's name for the same ceiling on the input / transfer signal
 U_LO, U_SPAN = -80.0, 56.0
 PK_TAU, VAL_TAU = 2.5, 6.0

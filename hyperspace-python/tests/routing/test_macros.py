@@ -118,11 +118,13 @@ def test_a_route_scaled_by_anything_but_a_shared_meta_param_is_refused(tmp_path,
     put(tmp_path, "SHARED", routes=[shared], macros={})
     r.loaded_patch.load("SHARED")
     assert [b.scale for b in r.router.table.routes()] == ["band.analyzer.gain"]
-    # the ROUTING page's combo offers shared meta params only
+    # the ROUTING page's combo offers shared meta params only (the pickers' ``scale`` rule)
     from types import SimpleNamespace
 
-    from hyperspace import ui_routing
-    offered = {q.id for q in ui_routing._scales(SimpleNamespace(reg=r.reg), "shape.1.rate.ZW")}
+    from hyperspace.surface import picks
+    deck = SimpleNamespace(reg=r.reg, router=r.router)
+    offered = {q["id"] for q in picks.params(SimpleNamespace(), deck, "scale",
+                                             {"but": "shape.1.rate.ZW"})}
     assert "band.analyzer.gain" in offered and "shape.1.speed" not in offered
     assert not any(pid.startswith("macro.") for pid in offered)
     assert all(routing.is_shared_meta_id(pid) for pid in offered)

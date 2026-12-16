@@ -441,7 +441,8 @@ def _an_edge_on_any_table_saves_and_no_other_pad_does(_):
     fired = saved(reg)
     hold_menu(router, pad, routing.HOLD_S + 0.1)
     assert fired == [1]
-    assert not MODELS["dualsense"].layout and not MODELS["x360"].layout
+    assert not [row for row in MODELS["dualsense"].layout if row[1] == "preset.save_new"]
+    assert not MODELS["x360"].layout
 
 
 def _an_edge_entry_keeps_hold_to_save_on_a_qualified_row_alone(edge_is_primary):
@@ -481,14 +482,15 @@ def test_the_edges_layout_saves_on_a_long_hold_only_for_its_own_pad(request, fix
     scenario(request.getfixturevalue(fixture))
 
 
-def test_the_edges_back_and_fn_buttons_hold_the_chase_beside_back_and_on_no_other_pad():
+def test_the_edges_back_and_fn_buttons_hold_the_chase_and_on_no_other_pad():
     assert {c: (t, op) for c, t, op, _ in EDGE.layout if t == CHASE_PARAM} == {
         name: (CHASE_PARAM, "momentary") for name in EDGE_CHASE}
     assert not [row for row in MODELS["dualsense"].layout if row[1] == CHASE_PARAM]
-    # BACK's factory row is every pad's, the Edge's too
+    # BACK's factory row is heard by a pad whose layout leaves BACK alone: not a Sony pad
     assert ("pad:VIEW", CHASE_PARAM, "momentary") in {
         (b.source, b.target, b.op) for b in routing.padmap()}
-    assert "pad:VIEW" not in routing.layout_of(EDGE).sources
+    assert "pad:VIEW" not in routing.layout_of(MODELS["xbox"]).sources
+    assert "pad:VIEW" in routing.layout_of(EDGE).sources
     # a table row on one of the four is not heard by the Edge, and is by a pad with no such layout
     for model, heard in ((EDGE, False), (MODELS["dualsense"], True)):
         reg, _, router, pad = layout_rig(model)
@@ -502,6 +504,61 @@ def test_the_edges_back_and_fn_buttons_hold_the_chase_beside_back_and_on_no_othe
         pad.frame(hold=held)
         router.pad(pad, buttons=True)
         assert reg[CHASE_PARAM].value is on, held
+
+
+def hold_create(router, pad, seconds, start=100.0):
+    pad.frame(hold=("VIEW",))
+    router.pad(pad, now=start, buttons=True)
+    pad.frame(hold=("VIEW",))
+    router.pad(pad, now=start + seconds, buttons=True)
+    pad.frame()
+    router.pad(pad, now=start + seconds + 0.01, buttons=True)
+
+
+def recording(reg):
+    """`record.on` over a plain flag, as the app's recorder registers it."""
+    state = NS(on=False)
+    reg.toggle("record.on", "Record", lambda: state.on, lambda v: setattr(state, "on", bool(v)),
+               group="output", persist=False, modulatable=False)
+    return state
+
+
+@pytest.mark.parametrize("model", [MODELS["dualsense"], EDGE], ids=lambda m: m.id)
+def test_create_held_starts_the_recording_and_a_press_stops_it_on_a_sony_pad(model):
+    reg, _, router, pad = layout_rig(model, [routing.Binding("pad:VIEW", CHASE_PARAM, "momentary")])
+    rec = recording(reg)
+    hold_create(router, pad, 0.05)
+    assert rec.on is False                                  # a brush records nothing
+    hold_create(router, pad, routing.HOLD_S + 0.1, start=200.0)
+    assert rec.on is True
+    pad.frame(hold=("VIEW",))                               # recording: the press stops it
+    router.pad(pad, now=300.0, buttons=True)
+    assert rec.on is False
+    pad.frame(hold=("VIEW",))                               # and held on, starts nothing
+    router.pad(pad, now=305.0, buttons=True)
+    assert rec.on is False
+    pad.frame()
+    router.pad(pad, now=306.0, buttons=True)
+    pad.frame(hold=("VIEW",))                               # started, and held on: once per press
+    router.pad(pad, now=400.0, buttons=True)
+    pad.frame(hold=("VIEW",))
+    router.pad(pad, now=401.0, buttons=True)
+    assert rec.on is True
+    router.pad(pad, now=410.0, buttons=True)
+    assert rec.on is True
+    # Create is the layout's alone: no table row on it is heard
+    assert reg[CHASE_PARAM].value is False
+
+
+def test_back_held_records_nothing_on_a_pad_that_is_not_sonys():
+    reg, _, router, pad = layout_rig(MODELS["xbox"],
+                                     [routing.Binding("pad:VIEW", CHASE_PARAM, "momentary")])
+    rec = recording(reg)
+    pad.frame(hold=("VIEW",))
+    router.pad(pad, now=100.0, buttons=True)
+    pad.frame(hold=("VIEW",))
+    router.pad(pad, now=100.0 + routing.HOLD_S + 0.1, buttons=True)
+    assert rec.on is False and reg[CHASE_PARAM].value is True
 
 
 # ---------------------------------------------------------------- the Joy-Con's layout

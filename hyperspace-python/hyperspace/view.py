@@ -23,6 +23,7 @@ from typing import Any
 
 import numpy as np
 
+from . import flight as flights
 from . import fractal, writes
 from .fractal import Dive
 from .geometry import (
@@ -33,6 +34,13 @@ from .geometry import (
     is_3d,
     pose_angles,
     spin_keys,
+)
+from .nodespec import (  # noqa: F401 — the node kinds' words, read as view.SHAPE_KIND
+    CAMERA_KIND,
+    INSTANCES_KIND,
+    PATTERN_KIND,
+    RED,
+    SHAPE_KIND,
 )
 from .world import (
     W_PLANES,
@@ -49,7 +57,6 @@ from .world import (
 )
 
 N_MOD = 8   # pattern.1.mod.* inputs the face shader reads as u_mod[N_MOD]
-RED = (1.0, 43 / 255, 43 / 255)   # the points' colour, and the panel's one accent (ui.RED)
 
 # The periods the integrated phases wrap at — a whole period
 # of every use. The media path reads sin/cos of ph and 2·ph (2π); the
@@ -165,18 +172,10 @@ ID_RULE_KINDS = ("composite", "switch", "delay", "resize", "matte", "cut", "segm
                  "handmask", "bodymask", "cloud", "shape", "pattern", "camera", "instances")
 # the shape node, `shape.1`: a frame holds one (`patches.ONE_PER_FRAME`), and its
 # params are `shape.1.<key>` (its form, look, spin, pose, fractal controls)
-SHAPE_KIND = "shape"
 SHAPE = "shape.1"
 # the faces pattern node, `pattern.1`: a frame holds one (`patches.ONE_PER_FRAME`),
 # its params `pattern.1.<key>` over its `PatternState` in `ViewState.nodes`
-PATTERN_KIND = "pattern"
 PATTERN = "pattern.1"
-# a camera node, `camera.<n>`: a world object (its `CameraState`), seen
-# through by the scene it is wired into (`camera.<n>` → `<scene>.camera`)
-CAMERA_KIND = "camera"
-# an instancing node, `instances.<n>`: geometry in, its copies out (its
-# `InstancesState`: how many, laid out how, moving how)
-INSTANCES_KIND = "instances"
 # a keyed node's black is clear knobs, in the panel's order
 KEY_KNOBS = ("level", "soft", "measure", "feather", "keep", "invert", "ramp")
 _ID_RULE_PARAM = re.compile(rf"(?:{'|'.join(ID_RULE_KINDS)})\.[1-9][0-9]*(?=\.)")
@@ -434,6 +433,32 @@ class Orbit:
         return orbit_pose(self.distance, self.yaw, self.pitch, self.target)
 
 
+# where a flying camera's sandbox is until its scene says (`CameraState.sandbox`):
+# a sphere about the world's centre, world units
+SANDBOX = flights.Sphere((0.0, 0.0, 0.0), 4.0)
+# how fast a sandbox eases toward its goal, a second (`CameraState.fly_step`)
+SANDBOX_RATE = 3.0
+# the smallest sandbox a goal may set, world units
+SANDBOX_LEAST = 1e-3
+# how far out in a sandbox a seeded aircraft may start, of its radius: a camera
+# farther from the goal's centre widens the sandbox it starts in to this
+SEED_REACH = 0.95
+
+
+def _finite_pose(position, q) -> bool:
+    return bool(np.all(np.isfinite(position)) and np.all(np.isfinite(q))
+                and float(np.linalg.norm(q)) > 1e-9)
+
+
+def _eased(at: flights.Sphere, goal: flights.Sphere, a: float) -> flights.Sphere:
+    """`a` (0…1) of the way from sphere `at` to `goal`: the centre in a
+    line, the radius by its ratio."""
+    c = np.asarray(at.centre, dtype=np.float64)
+    c = c + (np.asarray(goal.centre, dtype=np.float64) - c) * a
+    r = at.radius * (goal.radius / at.radius) ** a
+    return flights.Sphere((float(c[0]), float(c[1]), float(c[2])), float(r))
+
+
 @dataclass
 class CameraState:
     """A camera node's state (`camera.<n>.*`: `params.NODE_PARAMS["camera"]`),
@@ -441,18 +466,110 @@ class CameraState:
     scene it is wired into (`graph.Frame.camera_of`): a world object whose
     `pose` (a 3D `world.Pose`: where it stands and its orientation, looking
     down its own −z) is stored like any other's, and its projection, `fov`
-    degrees across the shorter side of the picture. Its `orbit` writes the
-    pose (`aim`), on every write of an orbit param. A fresh one is the
+    degrees across the shorter side of the picture. A fresh one is the
     default camera, on +z looking at the world origin (`orbit_pose`'s default).
-    A value, never a rebuild."""
+    A value, never a rebuild.
+
+    Two strategies write the pose. With `fly` off, its `orbit` does, on
+    every write of an orbit param (`aim`). With `fly` on, an aircraft does
+    (`flight`, a `flight.Flight`), stepped once a frame by `fly_step` under
+    `controls` (a `flight.Controls`, the `camera.<n>.fly.*` params) inside
+    `sandbox`, the sphere in the world it cannot leave; `aim` then writes
+    nothing. The sandbox eases toward `sandbox_goal` (`aim_sandbox`: the
+    host's fit of what the camera's scenes draw), and the aircraft, held in
+    sandbox units, rides with it."""
 
     fov: float = EYE_FOV
     orbit: Orbit = field(default_factory=Orbit)
     pose: Pose = field(default_factory=orbit_pose)
+    fly: bool = False
+    controls: flights.Controls = field(default_factory=flights.Controls)
+    flight: flights.Flight | None = None
+    sandbox: flights.Sphere = SANDBOX
+    sandbox_goal: flights.Sphere = SANDBOX
+    # seeded and not yet stepped: a goal set now seeds it again, in the goal
+    fresh: bool = False
 
     def aim(self) -> None:
-        """Write the pose the orbit gives."""
-        self.pose = self.orbit.pose()
+        """Write the pose the orbit gives; nothing while the camera flies."""
+        if self.flight is None:
+            self.pose = self.orbit.pose()
+
+    def fly_mode(self, on) -> None:
+        """Flight on or off. On: an aircraft seeded where the camera stands
+        and as it is turned (`seed`), so the picture does not jump. Off: the
+        orbit's pose written back."""
+        on = bool(on)
+        self.fly = on
+        if on and self.flight is None:
+            self.seed()
+        elif not on and self.flight is not None:
+            self.flight = None
+            self.fresh = False
+            self.aim()
+
+    def seed(self) -> None:
+        """An aircraft at the camera's pose, in a sandbox about the goal's
+        centre: the goal's, widened so the camera starts inside it
+        (`SEED_REACH`); it eases to the goal as it flies."""
+        at = np.asarray(self.pose.position, dtype=np.float64)[:3]
+        q = np.asarray(self.pose.ql, dtype=np.float64)
+        goal = self.sandbox_goal
+        if not _finite_pose(at, q):
+            at, q = np.asarray(goal.centre, dtype=np.float64), np.array([0.0, 0.0, 0.0, 1.0])
+        reach = float(np.linalg.norm(at - np.asarray(goal.centre, dtype=np.float64)))
+        self.sandbox = flights.Sphere(goal.centre, max(goal.radius, reach / SEED_REACH))
+        flight = self.flight = flights.Flight.from_pose(self.sandbox, at, q)
+        self.fresh = True
+        self._land(flight)
+
+    def aim_sandbox(self, sphere) -> bool:
+        """Set where the sandbox goes (a `flight.Sphere`, world units). One
+        whose centre or radius is no finite number, or smaller than
+        `SANDBOX_LEAST`, is refused: False, and the goal stays. A goal set
+        between a seed and the first step seeds the aircraft again in it."""
+        try:
+            c = tuple(float(v) for v in sphere.centre)
+            r = float(sphere.radius)
+        except (AttributeError, TypeError, ValueError):
+            return False
+        if len(c) != 3 or not all(math.isfinite(v) for v in (*c, r)) or r < SANDBOX_LEAST:
+            return False
+        self.sandbox_goal = flights.Sphere(c, r)
+        if self.flight is not None and self.fresh:
+            self.seed()
+        return True
+
+    def fly_step(self, dt: float) -> None:
+        """One frame of flight: the sandbox eased toward its goal
+        (`SANDBOX_RATE`), the aircraft stepped under `controls`, and the pose
+        written from where it is. Nothing while the camera is not flying. A
+        step that yields no finite pose keeps the last one and seeds the
+        aircraft there again."""
+        flight = self.flight
+        if flight is None:
+            return
+        try:
+            dt = float(dt)
+        except (TypeError, ValueError):
+            return
+        if not math.isfinite(dt) or dt <= 0.0:
+            return
+        dt = min(dt, 0.1)
+        self.fresh = False
+        self.sandbox = _eased(self.sandbox, self.sandbox_goal, 1.0 - math.exp(-SANDBOX_RATE * dt))
+        flight.step(self.controls, dt)
+        if not self._land(flight):
+            at = np.asarray(self.pose.position, dtype=np.float64)[:3]
+            self.flight = flights.Flight.from_pose(self.sandbox, at, self.pose.ql)
+
+    def _land(self, flight: flights.Flight) -> bool:
+        """The pose from `flight`, if it is a finite one."""
+        at, q = flight.pose(self.sandbox)
+        if not _finite_pose(at, q):
+            return False
+        self.pose = Pose(at, q, q)
+        return True
 
 
 # the default camera: what a scene with no camera wired into it sees through,
@@ -1141,7 +1258,8 @@ class ViewState(writes.Observed):
     def integrate(self, dt: float) -> None:
         """Each frame's phases: every node's that moves on its own — the
         shapes' spins (`ShapeState.integrate`), each instancing node's motion,
-        each faces pattern's media path.
+        each faces pattern's media path, each flying camera's aircraft
+        (`CameraState.fly_step`).
 
         The copies' motion and the media path are integrated
         here and not as t × rate in the draw — a step on a rate changes the
@@ -1156,3 +1274,5 @@ class ViewState(writes.Observed):
                 c.media_phase = (c.media_phase + dt * c.media_rate) % MEDIA_PERIOD
             elif isinstance(c, ShapeState):
                 c.integrate(dt)
+            elif isinstance(c, CameraState):         # a flying camera's aircraft
+                c.fly_step(dt)
