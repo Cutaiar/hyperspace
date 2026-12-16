@@ -7,7 +7,9 @@ is settled with the bare key's row and ``navigation.json`` can move it. Words in
 the field leave the rows that answer them, the best first (`ranked`: the
 kit's ranked subsequence match, so a few letters in order are enough), the
 letters that matched lit in each row. ↑ ↓ move the selection, Enter or a
-click runs the selected row, Tab steps the scope, Esc or ⌘K closes it.
+click runs the selected row, Tab steps the scope, Esc, ⌘K or the x at the
+field's right end (`CLOSE_ID`) closes it. Over the start screen the chords
+open it in that screen's place.
 
 **Three kinds of row**, each drawn its own way so a glance tells them apart:
 
@@ -19,7 +21,7 @@ click runs the selected row, Tab steps the scope, Esc or ⌘K closes it.
 - a **patch** of the library: its thumbnail, its name, its folder. Enter
   loads it onto the deck off air (`ui_browse.load_named`, the browser's
   own pick). The patch the panel's deck holds says "loaded";
-- a **command**: an icon, its words, its own key on a cap at the right.
+- a **command**: an icon, its words, its own key at the right.
   Enter does what the key does.
 
 **Scopes** (`SCOPES`): everything, or one kind. A scope is the chip row
@@ -88,11 +90,11 @@ QUERY_ID = "##command.query"
 NODE, PATCH, COMMAND = "node", "patch", "command"
 ALL = "all"
 SCOPES = (ALL, NODE, PATCH, COMMAND)
-SCOPE_WORDS = {ALL: "all", NODE: "nodes", PATCH: "patches", COMMAND: "commands"}
+SCOPE_WORDS = {ALL: "All", NODE: "Nodes", PATCH: "Patches", COMMAND: "Commands"}
 PREFIX = {"@": NODE, "#": PATCH, ">": COMMAND}      # typed first in the field: its scope
 PREFIX_OF = {v: k for k, v in PREFIX.items()}
-HEADS = {NODE: "nodes on the canvas", PATCH: "patches", COMMAND: "commands"}
-HINT = "find a node, a patch or a command"
+HEADS = {NODE: "Nodes", PATCH: "Patches", COMMAND: "Commands"}
+HINT = "Search"
 FLOAT, TOP = "float", "top"
 STYLES = (FLOAT, TOP)
 STYLE_KEY = "command_style"     # ``graph.command_style`` in the panel's settings on this Mac
@@ -120,7 +122,7 @@ class Look:
     cards: bool          # the patches with no words are cards
 
 
-LOOKS = {FLOAT: Look(680.0, 56.0, 20.0, 40.0, 16.0, 53.0, 9.5, 12.0, False, True),
+LOOKS = {FLOAT: Look(680.0, 56.0, 20.0, 40.0, 16.0, 53.0, 9.5, 16.0, False, True),
          TOP: Look(560.0, 40.0, 16.0, 28.0, 15.0, 36.0, 8.5, 8.0, True, False)}
 CARDS = 6                # the recent patches shown as cards
 CARD_COLS = 3            # …this many a row
@@ -129,17 +131,17 @@ MORE = "type to search all {n} patches"
 DIM = imgui.ImVec4(0.0, 0.0, 0.0, 0.5)      # the panel under the floating palette
 FLOAT_AT = 0.16          # the floating palette's top, of the window's height
 EDGE = 24.0              # px the palette keeps from the window's sides
-PAD = 14.0               # px from the palette's edge to a row's content
-INSET = 6.0              # px from the palette's edge to a row's highlight
+PAD = 20.0               # px from the palette's edge to a row's content
+INSET = 8.0              # px from the palette's edge to a row's highlight
 GAP = 10.0               # px between a row's parts
-HEAD_H = 26.0            # a section's heading
-SCOPE_H = 30.0           # the scope chips' row
+HEAD_H = 32.0            # a section's heading
+SCOPE_H = 38.0           # the scope chips' row
 SWATCH = 10.0            # a node's swatch
 ICON = 16.0              # a command's icon
-CAP_PAD = 5.0            # a key cap's words from its ends
-DETAIL = 0.86            # a row's detail, of its label's size
-SELECTED = imgui.ImVec4(1.0, 1.0, 1.0, 0.07)
-CAP_FILL = imgui.ImVec4(1.0, 1.0, 1.0, 0.08)
+CLOSE = 26.0             # the close button, square
+CLOSE_ID = "##command.close"
+SELECTED = imgui.ImVec4(1.0, 1.0, 1.0, 0.10)
+HOVER = imgui.ImVec4(1.0, 1.0, 1.0, 0.05)
 
 
 @dataclass(frozen=True)
@@ -514,27 +516,16 @@ def _label(dl, x: float, y: float, s: str, px: float, query: str, room: float,
     return w
 
 
-def _cap(dl, right: float, mid: float, s: str, col=None) -> float:
-    """A key cap whose right end is at `right`, centred on `mid`; its width."""
-    w = _width(s, ui.FONT_MICRO, "micro") + 2 * CAP_PAD
-    h = ui.FONT_MICRO + 6.0
-    a = imgui.ImVec2(right - w, mid - h / 2)
-    dl.add_rect_filled(a, imgui.ImVec2(right, mid + h / 2), ui.u32(CAP_FILL), 4.0)
-    _text(dl, a.x + CAP_PAD, a.y + 3.0, s, ui.FONT_MICRO, col or ui.DIM, "micro")
-    return w
-
-
-def _row(panel, e: Entry, look: Look, selected: bool, tag: bool, wants: list[str]) -> bool:
+def _row(panel, e: Entry, look: Look, selected: bool, wants: list[str]) -> bool:
     """One row at the cursor, the list's full width (the module docstring
-    says how each kind is drawn). `tag` says its kind at its right end,
-    where the list holds more than one. True when clicked."""
+    says how each kind is drawn). True when clicked."""
     w = imgui.get_content_region_avail().x
     hit = imgui.invisible_button(f"##command.{e.kind}.{e.key}", imgui.ImVec2(w, look.row_h))
     a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     dl = imgui.get_window_draw_list()
     if selected:
         dl.add_rect_filled(imgui.ImVec2(a.x + INSET, a.y + 1), imgui.ImVec2(b.x - INSET, b.y - 1),
-                           ui.u32(SELECTED), 6.0)
+                           ui.u32(SELECTED), 8.0)
     mid = (a.y + b.y) / 2
     x, right = a.x + PAD, b.x - PAD
     lead = look.thumb_w                         # every kind's mark is centred in the same room
@@ -557,41 +548,42 @@ def _row(panel, e: Entry, look: Look, selected: bool, tag: bool, wants: list[str
         ui_kit.mod("draw").icon(dl, e.icon, x + (lead - ICON) / 2, mid - ICON / 2, ICON,
                                 (ui.DIM.x, ui.DIM.y, ui.DIM.z, 1.0))
     x += lead + GAP
-    if tag:
-        right -= _width(e.kind, ui.FONT_MICRO, "micro")
-        _text(dl, right, mid - ui.FONT_MICRO / 2 - 1, e.kind, ui.FONT_MICRO, ui.LINE if not selected
-              else ui.FAINT, "micro")
-        right -= GAP
     if e.hint:
-        if e.kind == COMMAND:
-            right -= _cap(dl, right, mid, e.hint)
-        else:
-            right -= _width(e.hint, ui.FONT_MICRO, "micro")
-            _text(dl, right, mid - ui.FONT_MICRO / 2 - 1, e.hint, ui.FONT_MICRO,
-                  ui.RED if e.lit else ui.FAINT, "micro")
+        right -= _width(e.hint, ui.FONT_MICRO)
+        _text(dl, right, mid - ui.FONT_MICRO / 2 - 1, e.hint, ui.FONT_MICRO,
+              ui.RED if e.lit else ui.FAINT)
         right -= GAP
     query = _state(panel)["query"]
     y = mid - look.label_px / 2 - 1
-    x += _label(dl, x, y, e.label, look.label_px, query, right - x, e.quiet) + GAP
+    x += _label(dl, x, y, e.label, look.label_px, query, right - x, e.quiet)
     if e.detail and right - x > 40.0:
-        px = look.label_px * DETAIL
-        _text(dl, x, mid - px / 2 - 1, _fit(e.detail, px, right - x), px, ui.FAINT)
+        x += look.label_px * 0.3
+        _text(dl, x, y, _fit(f"· {e.detail}", look.label_px, right - x), look.label_px, ui.FAINT)
     if imgui.is_item_hovered():
         imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
     return hit
 
 
 def _field(panel, st: dict, look: Look, x: float, y: float, w: float) -> None:
-    """The field's row: Lucide's search and the field itself, whose text
-    is the scope's prefix and the words (`split`)."""
+    """The field's row: the field itself, whose text is the scope's prefix
+    and the words (`split`), and the close button at its right end
+    (`CLOSE_ID`: Lucide's x)."""
     dl = imgui.get_window_draw_list()
     mid = y + look.field_h / 2
     at = x + PAD
+    right = x + w - PAD - CLOSE - GAP
+    imgui.set_cursor_screen_pos(imgui.ImVec2(right + GAP, mid - CLOSE / 2))
+    if imgui.invisible_button(CLOSE_ID, imgui.ImVec2(CLOSE, CLOSE)):
+        st["shut"] = True
+    over = imgui.is_item_hovered()
+    if over:
+        imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
+        dl.add_rect_filled(imgui.get_item_rect_min(), imgui.get_item_rect_max(),
+                           ui.u32(SELECTED), 6.0)
     if ui_kit.ready():
-        ui_kit.mod("draw").icon(dl, "search", at, mid - ICON / 2, ICON,
-                                (ui.FAINT.x, ui.FAINT.y, ui.FAINT.z, 1.0))
-        at += ICON + GAP
-    right = x + w - PAD
+        c = ui.TEXT if over else ui.DIM
+        ui_kit.mod("draw").icon(dl, "x", right + GAP + (CLOSE - ICON) / 2, mid - ICON / 2, ICON,
+                                (c.x, c.y, c.z, 1.0))
 
     def live(data) -> int:
         # text put from here (a scope's key, chip or command) replaces the
@@ -630,30 +622,24 @@ def _field(panel, st: dict, look: Look, x: float, y: float, w: float) -> None:
 
 
 def _scopes(st: dict, x: float, y: float, w: float) -> None:
-    """The scope chips: each its word and its prefix, the one up lit."""
+    """The scope chips: each its word, the one up on a filled chip."""
     dl = imgui.get_window_draw_list()
-    at = x + PAD
+    px = ui.FONT_BASE - 1.0
+    at, ch = x + PAD - 10.0, SCOPE_H - 10.0
     for scope in SCOPES:
         word = SCOPE_WORDS[scope]
-        pre = PREFIX_OF.get(scope, "")
-        ww = _width(word, ui.FONT_MICRO + 1, "ui")
-        pw = _width(pre, ui.FONT_MICRO, "micro") + 6.0 if pre else 0.0
-        cw, ch = ww + pw + 16.0, SCOPE_H - 8.0
+        cw = _width(word, px) + 20.0
         imgui.set_cursor_screen_pos(imgui.ImVec2(at, y))
         hit = imgui.invisible_button(f"##command.scope.{scope}", imgui.ImVec2(cw, ch))
         on = scope == st["scope"]
-        if on or imgui.is_item_hovered():
+        over = imgui.is_item_hovered()
+        if on or over:
             dl.add_rect_filled(imgui.ImVec2(at, y), imgui.ImVec2(at + cw, y + ch),
-                               ui.u32(CAP_FILL if on else SELECTED), ch / 2)
-        ty = y + (ch - ui.FONT_MICRO - 1) / 2 - 1
-        _text(dl, at + 8.0, ty, word, ui.FONT_MICRO + 1, ui.TEXT if on else ui.DIM)
-        if pre:
-            _text(dl, at + 8.0 + ww + 6.0, ty + 1, pre, ui.FONT_MICRO, ui.FAINT, "micro")
+                               ui.u32(SELECTED if on else HOVER), 7.0)
+        _text(dl, at + 10.0, y + (ch - px) / 2 - 1, word, px, ui.TEXT if on or over else ui.DIM)
         if hit and not on:
             _scope(st, scope, st["query"])
-        at += cw + 4.0
-    tab = "tab"
-    _cap(dl, x + w - PAD, y + (SCOPE_H - 8.0) / 2, tab, ui.FAINT)
+        at += cw + 2.0
 
 
 def _list_height(rows: list[Entry | str], look: Look) -> float:
@@ -682,7 +668,7 @@ def _cards(panel, st: dict, entries: list[Entry], total: int, w: float, look: Lo
     dl = imgui.get_window_draw_list()
     c = imgui.get_cursor_screen_pos()
     _text(dl, c.x + PAD, c.y + HEAD_H - ui.FONT_MICRO - 5.0,
-          ui_patch_browser.START_HEAD.upper(), ui.FONT_MICRO - 1.0, ui.FAINT, "micro")
+          ui_patch_browser.START_HEAD, ui.FONT_MICRO, ui.FAINT)
     cw, gap = _card_w(w), ui_patch_browser.CARD_GAP
     ch = ui_patch_browser.card_h(cw)
     picked = None
@@ -696,7 +682,7 @@ def _cards(panel, st: dict, entries: list[Entry], total: int, w: float, look: Lo
             st["sel"] = k
     lines = -(-len(entries) // CARD_COLS)
     y = c.y + HEAD_H + lines * (ch + gap)
-    _text(dl, c.x + PAD, y + 2.0, MORE.format(n=total), ui.FONT_MICRO, ui.FAINT, "micro")
+    _text(dl, c.x + PAD, y + 2.0, MORE.format(n=total), ui.FONT_MICRO, ui.FAINT)
     imgui.set_cursor_screen_pos(imgui.ImVec2(c.x, y))
     imgui.dummy(imgui.ImVec2(w, look.row_h * 0.7))
     return picked
@@ -707,8 +693,15 @@ def draw(panel) -> None:
     st = _state(panel)
     ask = st["ask"]
     st["ask"] = None
-    if ask is not None and not st["open"] and not imgui.is_popup_open(
-            "", imgui.PopupFlags_.any_popup_id):
+    # the start screen has the keyboard while it is up, so the loop's key
+    # rows hear nothing: the palette's chords are read here, and it opens
+    # in the start screen's place
+    starting = bool(getattr(panel, "start_screen", False))
+    fresh = starting and not st["open"]         # (its chord, read here, is not its closing one)
+    if fresh:
+        ask = ALL if _again(imgui.Key.k) else PATCH if _again(imgui.Key.p) else ask
+    if ask is not None and not st["open"] and (starting or not imgui.is_popup_open(
+            "", imgui.PopupFlags_.any_popup_id)):
         _open(panel, ask)
     if not st["open"]:
         return
@@ -785,7 +778,9 @@ def draw(panel) -> None:
         _scope(st, SCOPES[(at + (-1 if io.key_shift else 1)) % len(SCOPES)], st["query"])
     entered = (imgui.is_key_pressed(imgui.Key.enter, False)
                or imgui.is_key_pressed(imgui.Key.keypad_enter, False))
-    if _again(imgui.Key.p) and st["scope"] != PATCH:
+    if fresh:
+        pass
+    elif _again(imgui.Key.p) and st["scope"] != PATCH:
         _scope(st, PATCH)
     elif _again(imgui.Key.k) or imgui.is_key_pressed(imgui.Key.escape, False) or st["shut"]:
         shut = True
@@ -796,7 +791,6 @@ def draw(panel) -> None:
     moved = io.mouse_delta.x != 0.0 or io.mouse_delta.y != 0.0
     if imgui.begin_child("##command.list", imgui.ImVec2(w, list_h)):
         k = 0
-        tag = st["scope"] == ALL
         ldl = imgui.get_window_draw_list()
         if not rows:
             c = imgui.get_cursor_screen_pos()
@@ -807,11 +801,11 @@ def draw(panel) -> None:
         for r in () if cards else rows:
             if isinstance(r, str):
                 c = imgui.get_cursor_screen_pos()
-                _text(ldl, c.x + PAD, c.y + HEAD_H - ui.FONT_MICRO - 5.0, HEADS[r].upper(),
-                      ui.FONT_MICRO - 1.0, ui.FAINT, "micro")
+                _text(ldl, c.x + PAD, c.y + HEAD_H - ui.FONT_MICRO - 8.0, HEADS[r],
+                      ui.FONT_MICRO, ui.FAINT)
                 imgui.dummy(imgui.ImVec2(w, HEAD_H))
                 continue
-            if _row(panel, r, look, k == st["sel"], tag, wants):
+            if _row(panel, r, look, k == st["sel"], wants):
                 picked = r
             if imgui.is_item_hovered() and moved and k != st["sel"]:
                 st["sel"], st["sel_at"] = k, imgui.get_time()

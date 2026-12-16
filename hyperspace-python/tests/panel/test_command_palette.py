@@ -269,3 +269,20 @@ def test_the_nodes_the_canvas_draws_come_before_the_ones_it_leaves_off(palette):
     r, _d = palette
     quiet = [e.quiet for e in ui_command.node_entries(r.panel)]
     assert quiet == sorted(quiet) and not all(quiet)
+
+
+def test_the_close_button_takes_the_palette_down(palette):
+    r, d = palette
+    ui_nav.fire(r.panel, "ui.command")
+    d.run(d.wait(3), d.click("command.close"), d.wait(2))
+    assert not ui_command.is_open(r.panel)
+
+
+def test_over_the_start_screen_the_chord_opens_the_palette_in_its_place(palette):
+    r, d = palette
+    r.lib.loaded_patch.save_as("P0")
+    r.panel.start_screen = True
+    d.run(d.wait(3))
+    assert r.panel.start_screen                 # the start screen is up, a modal with the keyboard
+    d.run(d.key(imgui.Key.k, imgui.Key.mod_super), d.wait(3))
+    assert ui_command.is_open(r.panel) and not r.panel.start_screen
