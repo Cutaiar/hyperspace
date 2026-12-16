@@ -1,0 +1,50 @@
+{
+ "schema": "hyperspace.loadable/28",
+ "name": "nest-5-lattice",
+ "note": "A face-centred cubic lattice of icosahedra nested in itself: the lattice fills the frame and the dive falls through it without end. Turn the shape to turn every level's lattice.",
+ "graph": {
+  "frame": "wired",
+  "nodes": [
+   {
+    "kind": "camera"
+   },
+   {
+    "kind": "instances"
+   }
+  ],
+  "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "shape.1",
+    "to": "instances.1.geometry"
+   },
+   {
+    "from": "instances.1",
+    "to": "scene.geometry"
+   },
+   {
+    "from": "scene",
+    "to": "output.all.image"
+   }
+  ]
+ },
+ "values": {
+  "shape.1.points": false,
+  "shape.1.bright": 1.5,
+  "shape.1.speed": 0.1,
+  "shape.1.form": 30,
+  "instances.1.count": 63,
+  "instances.1.layout": 5,
+  "instances.1.fit": false,
+  "instances.1.spacing": 1.6,
+  "instances.1.perspective": 0.6,
+  "instances.1.levels": 5,
+  "instances.1.ratio": 0.4,
+  "instances.1.dive": 0.2,
+  "shape.1.scale": 1.4
+ },
+ "routes": []
+}

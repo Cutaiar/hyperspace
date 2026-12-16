@@ -1,0 +1,47 @@
+{
+ "schema": "hyperspace.loadable/28",
+ "name": "nest-4-grid",
+ "note": "A fitted 3 by 3 grid nested at a ratio of a third: each level is the whole grid inside its own middle cell. Change Count, Layout and Ratio on instances.1.",
+ "graph": {
+  "frame": "wired",
+  "nodes": [
+   {
+    "kind": "camera"
+   },
+   {
+    "kind": "instances"
+   }
+  ],
+  "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "shape.1",
+    "to": "instances.1.geometry"
+   },
+   {
+    "from": "instances.1",
+    "to": "scene.geometry"
+   },
+   {
+    "from": "scene",
+    "to": "output.all.image"
+   }
+  ]
+ },
+ "values": {
+  "shape.1.points": false,
+  "shape.1.bright": 1.5,
+  "shape.1.speed": 0.15,
+  "shape.1.form": 28,
+  "instances.1.count": 9,
+  "instances.1.layout": 0,
+  "instances.1.fit": true,
+  "instances.1.levels": 6,
+  "instances.1.ratio": 0.3333333333333333,
+  "instances.1.dive": 0.2
+ },
+ "routes": []
+}

@@ -1,0 +1,38 @@
+{
+ "schema": "hyperspace.loadable/28",
+ "name": "nest-2-shape",
+ "note": "The shape node's Nest section: a cube holding an octahedron holding a cube. Every level is fitted to the one outside it, so try Nest with, Twist, Axis, Fit, Spins and Spin on shape.1.",
+ "graph": {
+  "frame": "wired",
+  "nodes": [
+   {
+    "kind": "camera"
+   }
+  ],
+  "wires": [
+   {
+    "from": "camera.1",
+    "to": "scene.camera"
+   },
+   {
+    "from": "shape.1",
+    "to": "scene.geometry"
+   },
+   {
+    "from": "scene",
+    "to": "output.all.image"
+   }
+  ]
+ },
+ "values": {
+  "shape.1.points": false,
+  "shape.1.bright": 1.5,
+  "shape.1.speed": 0.15,
+  "shape.1.form": 27,
+  "shape.1.nest": true,
+  "shape.1.nest_with": 29,
+  "shape.1.nest_fit": 0,
+  "shape.1.nest_dive": 0.25
+ },
+ "routes": []
+}
