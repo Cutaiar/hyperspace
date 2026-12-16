@@ -1126,7 +1126,7 @@ def page(panel, dt: float) -> None:
         rail_w = rail_width(cards, False)
         rail_w = float(round(rail_w + (rail_open_w - rail_w) * rail_t))   # (whole px: sharp text)
         st["rail_takes"] = rail_width(cards, rail_up)
-        _top_bar(panel, wide, up, rail_up, st["rail_takes"])
+        _top_bar(panel, wide, up, rail_up, rail_width(cards, False))
     else:
         st.pop("rail_t", None)
         st.pop("side_t", None)
@@ -2096,8 +2096,8 @@ def _top_bar(panel, wide: bool, up: bool, rail_up: bool, graph_x: float) -> None
     """The page's top bar, `TOP_H` tall and the page's whole width: the
     rail's shut / open button at its left (a wide page: a narrow one has no
     rail), the loaded patch's name — its left edge the canvas surface's,
-    `graph_x` from the bar's left, where the rail comes to rest (it does
-    not ride the slide); a red dot
+    `graph_x` from the bar's left, the canvas's edge beside the shut
+    rail: it stays there whatever the rail does; a red dot
     after it while the deck has moved off it — and the side pane's button at its right, the
     two the same but for the side their icon marks. A click flips
     ``ui.rail`` / ``ui.side``, as their keys do. Lucide's panel icons on the
