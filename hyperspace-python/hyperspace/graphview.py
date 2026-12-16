@@ -257,8 +257,10 @@ from .graphmodel import (
 from .graphmodel import scene_links as graphmodel_links
 from .groupwords import group_title
 from .nodespec import (  # noqa: F401 — read as graphview.GRIP_KINDS
+    FACE_TABLE_KEY,
     GRIP_KINDS,
     POSE_KINDS,
+    face_table_refusal,
 )
 from .params import NODE_PADS, PATCH_GROUPS, Kind, Param, Registry, rename_keys, switch_id
 from .routing import (
@@ -777,6 +779,10 @@ def wanted_windows(spec, bus_cuts=None) -> list[int]:
 CLOUD_DEVICE_SAID = "{cloud}: {device}"
 CLOUD_NO_SUCH = "no {cloud} node in this patch"
 CLOUD_CROP_SAID = "{cloud}: {n} crop quads"
+# a shape's face table (`set_face_inputs`)
+FACES_NO_SUCH = "no {shape} in this patch"
+FACES_SAID = "{shape}: faces show inputs {table}"
+FACES_PLAIN = "{shape}: every face shows input 1"
 # hands over: on picture cable `src → dst` a hands node in a scene of its
 # own (no camera: the reference eye, so the hands keep their size and place
 # on screen) laid over the picture by one composite, and its guide by a
@@ -6354,6 +6360,35 @@ def set_cloud_crop(edit: Edit, name: str, quads) -> str | None:
         entry[rgraph.CLOUD_CROP_KEY] = [crops.row_of(q) for q in quads]
     doc["nodes"] = [*nodes[:at], entry, *nodes[at + 1:]]
     return _land(edit, doc, f"crop {name}", CLOUD_CROP_SAID.format(cloud=name, n=len(quads)))
+
+
+def set_face_inputs(edit: Edit, name: str, table) -> str | None:
+    """Shape `name`'s face table is `table` (`nodespec.face_input`: face f
+    shows input table[f mod len], 0 its pattern; empty, every face input 1),
+    the patch's, on the shape's entry, one undo step. Refused in words for a
+    table `nodespec.face_table_refusal` refuses, or a shape the patch has
+    neither an entry for nor a wire naming."""
+    why = face_table_refusal(table)
+    if why is not None:
+        return why
+    if rgraph.wire_node_kind(name) != SHAPE_KIND:
+        return FACES_NO_SUCH.format(shape=name)
+    doc = _with_frame(_doc(edit))
+    nodes = doc.get("nodes", [])
+    at = next((i for i, e in enumerate(nodes) if e.get("kind") == SHAPE_KIND
+               and _node_name(e) == name), None)
+    if at is None and name not in _named(doc):
+        return FACES_NO_SUCH.format(shape=name)
+    n = rgraph.split_instance(name)[1]
+    entry = ({k: v for k, v in nodes[at].items() if k != FACE_TABLE_KEY}
+             if at is not None else {"kind": SHAPE_KIND, **({"instance": n} if n != 1 else {})})
+    if table:
+        entry[FACE_TABLE_KEY] = [int(x) for x in table]
+    doc["nodes"] = ([*nodes[:at], entry, *nodes[at + 1:]] if at is not None
+                    else [*nodes, entry])
+    said = (FACES_SAID.format(shape=name, table=", ".join(str(x) for x in table)) if table
+            else FACES_PLAIN.format(shape=name))
+    return _land(edit, doc, f"faces {name}", said)
 
 
 def render_insert(edit: Edit, cable, kind: str, file: str | None = None,

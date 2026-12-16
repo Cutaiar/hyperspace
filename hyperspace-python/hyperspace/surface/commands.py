@@ -100,7 +100,10 @@ The verbs and their arguments (`VERBS`):
 - ``wire``: a picture from ``from`` into the port `id` names; ``unwire``:
   what is wired into port `id` (only from ``from``, given); ``drop``: the node
   `id` deleted, with every wire on it; ``crop``: cloud node `id`'s crop quads
-  are ``quads``, a list of `cropquads` tables (empty: no crop); ``picture``:
+  are ``quads``, a list of `cropquads` tables (empty: no crop);
+  ``face_inputs``: shape `id`'s face table is ``table``, face f showing input
+  table[f mod its length], 0 its pattern, [] every face input 1
+  (`graphview.set_face_inputs`); ``picture``:
   picture port `id` shows ``show``, one of its picks by name
   (`outputs.choices`, `graphview.set_picture`); ``cloud_device``: point
   cloud node `id` draws the cloud device ``device`` names (a role; ``""``
@@ -297,6 +300,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "request": ((), ("kind", "value")),
     "place": ((), ("near", "far", "centre", "step", "mirror")),
     "crop": ((), ("quads",)),
+    "face_inputs": ((), ("table",)),
     "picture": ((), ("show",)),
     "cloud_device": (("device",), ()),
     "switch_channels": ((), ()),
@@ -405,7 +409,8 @@ ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
 GROUP_VERBS = ("group", "ungroup", "delete_group", "rename_group", "open_group", "leave", "wire_saved", "take_over")
-GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture", "cloud_device",
+GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "face_inputs", "picture",
+               "cloud_device",
                "switch_channels", *NODE_VERBS, *GROUP_VERBS)
 # a cable on GRAPH, named by its pins or its id (`cables`)
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
@@ -432,7 +437,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),
-                                     "request": ("kind",), "crop": ("quads",), "picture": ("show",),
+                                     "request": ("kind",), "crop": ("quads",), "face_inputs": ("table",),
+                                     "picture": ("show",),
                                      "unroute": ("source",), "enable": ("source", "on"),
                                      "move": ("source",), "tune": ("source",),
                                      "unmap": ("source",), "edit_sub": ("at",),
@@ -505,6 +511,8 @@ class Command:
             return _bad(f"open_group {pid} takes on as true or false, not {args['on']!r}")
         if verb == "cloud_device" and not isinstance(args["device"], str):
             return _bad(f"cloud_device {pid} takes device as words, not {args['device']!r}")
+        if verb == "face_inputs" and not isinstance(args["table"], list):
+            return _bad(f"face_inputs {pid} takes table as a list of inputs, not {args['table']!r}")
         if verb == "crop" and not isinstance(args["quads"], list):
             return _bad(f"crop {pid} takes quads as a list of tables, not {args['quads']!r}")
         return cls(verb, pid, args)

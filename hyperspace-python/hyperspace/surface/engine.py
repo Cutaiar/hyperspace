@@ -1752,6 +1752,8 @@ class Surface:
         def run(e: Any) -> str | None:
             if cmd.verb == "crop":
                 return graphview.set_cloud_crop(e, cmd.id, quads)
+            if cmd.verb == "face_inputs":
+                return graphview.set_face_inputs(e, cmd.id, cmd.args["table"])
             if cmd.verb == "picture":
                 return graphview.set_picture(e, cmd.id, cmd.args["show"])
             if cmd.verb == "cloud_device":
@@ -1767,7 +1769,8 @@ class Surface:
         why = run(edit(True))
         if why:
             missing = (why.startswith("no node") or why.endswith((NOT_IN_GRAPH, NO_WIRE))
-                       or why == graphview.CLOUD_NO_SUCH.format(cloud=cmd.id))
+                       or why == graphview.CLOUD_NO_SUCH.format(cloud=cmd.id)
+                       or why == graphview.FACES_NO_SUCH.format(shape=cmd.id))
             return Refusal(NO_NODE if missing else REFUSED, why)
 
         def land() -> dict[str, Any]:
