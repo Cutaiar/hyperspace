@@ -298,6 +298,7 @@ from . import (
     ui_tempo,
 )
 from . import ui_effect_picker as fxpick
+from . import ui_patch_picker as patchpick
 from .groupwords import group_title
 from .hands import panel as ui_hands
 from .libraryspec import PATCHES
@@ -5065,11 +5066,31 @@ def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
         spawn(panel, slug, None if not at else (at[0] - px, at[1] - py),
               hand=isinstance(at, InHand))
 
-    with m.sub("spawn"):
+    m.item(patchpick.MENU_LABEL, lambda: patchpick.open_picker(st, at), id="graph.pick.spawn")
+    # The patches themselves, for the SEARCH only (`Row.search_only`): the
+    # menu shows the picker where the submenu was.
+    with m.sub("spawn", id="graph.find.spawn"):
         for row in rows:
             m.item(row["name"], lambda slug=row["slug"]: at_pointer(slug),
-                   id=f"spawn.{row['slug']}",
+                   id=f"spawn.{row['slug']}", search_only=True,
                    tip="\n".join(x for x in (row["note"], row["words"]) if x))
+
+
+def patch_picker(panel, st: dict) -> str | None:
+    """The patch picker (`ui_patch_picker`) while it is asked for: a pick
+    spawns the patch where the menu opened (in hand when that was the add
+    menu's). Returns the slug picked this frame."""
+    s = patchpick.state(st)
+    if s is None:
+        return None
+    at = s.get("at")
+
+    def land(slug: str) -> None:
+        px, py = panned(st)
+        spawn(panel, slug, None if not at else (at[0] - px, at[1] - py),
+              hand=isinstance(at, InHand))
+
+    return patchpick.draw(st, panel, patch_list(panel), land)
 
 
 def _drop_target(panel, st: dict, view: graphmodel.View) -> None:
@@ -8886,6 +8907,7 @@ def _menus(panel, st: dict, view: graphmodel.View) -> None:
             _popup(panel, ONTO, lambda m: None, held.get("screen"))
             st["onto"] = None               # closed without a pick
     effect_picker(panel, st, view)          # over the canvas, as a menu is
+    patch_picker(panel, st)
     ed.resume()
 
 
