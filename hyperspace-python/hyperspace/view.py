@@ -519,9 +519,9 @@ class CameraState:
             at, q = np.asarray(goal.centre, dtype=np.float64), np.array([0.0, 0.0, 0.0, 1.0])
         reach = float(np.linalg.norm(at - np.asarray(goal.centre, dtype=np.float64)))
         self.sandbox = flights.Sphere(goal.centre, max(goal.radius, reach / SEED_REACH))
-        self.flight = flights.Flight.from_pose(self.sandbox, at, q)
+        flight = self.flight = flights.Flight.from_pose(self.sandbox, at, q)
         self.fresh = True
-        self._land()
+        self._land(flight)
 
     def aim_sandbox(self, sphere) -> bool:
         """Set where the sandbox goes (a `flight.Sphere`, world units). One
@@ -546,7 +546,8 @@ class CameraState:
         written from where it is. Nothing while the camera is not flying. A
         step that yields no finite pose keeps the last one and seeds the
         aircraft there again."""
-        if self.flight is None:
+        flight = self.flight
+        if flight is None:
             return
         try:
             dt = float(dt)
@@ -557,14 +558,14 @@ class CameraState:
         dt = min(dt, 0.1)
         self.fresh = False
         self.sandbox = _eased(self.sandbox, self.sandbox_goal, 1.0 - math.exp(-SANDBOX_RATE * dt))
-        self.flight.step(self.controls, dt)
-        if not self._land():
+        flight.step(self.controls, dt)
+        if not self._land(flight):
             at = np.asarray(self.pose.position, dtype=np.float64)[:3]
             self.flight = flights.Flight.from_pose(self.sandbox, at, self.pose.ql)
 
-    def _land(self) -> bool:
-        """The pose from the aircraft, if it is a finite one."""
-        at, q = self.flight.pose(self.sandbox)
+    def _land(self, flight: flights.Flight) -> bool:
+        """The pose from `flight`, if it is a finite one."""
+        at, q = flight.pose(self.sandbox)
         if not _finite_pose(at, q):
             return False
         self.pose = Pose(at, q, q)
