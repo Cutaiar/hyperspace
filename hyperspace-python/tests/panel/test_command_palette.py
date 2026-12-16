@@ -147,14 +147,48 @@ def test_a_command_runs_what_its_key_runs(palette):
     assert ui_nav.value(r.panel, "ui.side") is not was
 
 
-def test_tab_steps_the_scope_and_backspace_in_an_empty_field_goes_back(palette):
+@pytest.mark.parametrize("text, want", [
+    ("", (ALL, "")),
+    ("blocks", (ALL, "blocks")),
+    ("@", (NODE, "")),
+    ("@blocks", (NODE, "blocks")),
+    ("> fit", (COMMAND, "fit")),
+    ("#a@b", (PATCH, "a@b")),           # a prefix is the first character alone
+    ("a>b", (ALL, "a>b")),
+])
+def test_split_reads_the_scope_off_the_text_s_first_character(text, want):
+    assert ui_command.split(text) == want
+
+
+def test_a_scope_s_prefix_stays_in_the_field_s_text(palette):
     r, d = palette
     st = ui_command._state(r.panel)
     ui_nav.fire(r.panel, "ui.command")
-    d.run(d.wait(2), d.key(imgui.Key.tab))
-    assert st["scope"] == NODE
-    d.run(d.wait(2), d.key(imgui.Key.backspace))
-    assert st["scope"] == ALL
+    d.run(d.wait(2), d.type(">"), d.type("fit"), d.wait(2))
+    assert (st["text"], st["scope"], st["query"]) == (">fit", COMMAND, "fit")
+    d.run(d.key(imgui.Key.backspace), d.key(imgui.Key.backspace), d.key(imgui.Key.backspace),
+          d.wait(2))
+    assert (st["text"], st["scope"]) == (">", COMMAND)
+    d.run(d.key(imgui.Key.backspace), d.wait(2))          # the prefix is deleted as any letter is
+    assert (st["text"], st["scope"]) == ("", ALL)
+
+
+def test_tab_puts_the_next_scope_s_prefix_before_the_words(palette):
+    r, d = palette
+    st = ui_command._state(r.panel)
+    ui_nav.fire(r.panel, "ui.command")
+    d.run(d.wait(2), d.type("sha"), d.wait(2), d.key(imgui.Key.tab), d.wait(3))
+    assert (st["text"], st["scope"], st["query"]) == ("@sha", NODE, "sha")
+    d.run(d.type("p"), d.wait(2))                         # the caret is after the words, nothing selected
+    assert st["text"] == "@shap"
+
+
+def test_the_patches_key_opens_on_the_patches_prefix(palette):
+    r, d = palette
+    st = ui_command._state(r.panel)
+    ui_nav.fire(r.panel, "ui.command.patches")
+    d.run(d.wait(3), d.type("al"), d.wait(2))
+    assert (st["text"], st["scope"]) == ("#al", PATCH)
 
 
 def test_under_the_top_sheet_the_canvas_follows_the_selection_and_esc_puts_it_back(palette):

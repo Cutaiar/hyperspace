@@ -23,9 +23,11 @@ click runs the selected row, Tab steps the scope, Esc or ⌘K closes it.
   Enter does what the key does.
 
 **Scopes** (`SCOPES`): everything, or one kind. A scope is the chip row
-under the field; Tab and ⇧Tab step it, and `@`, `#` or `>` typed first in
-the field go to nodes, patches or commands (Backspace in an empty field
-goes back to everything). In everything, each kind is a headed section of
+under the field, and in the field it is the text's first character
+(`PREFIX`: `@` nodes, `#` patches, `>` commands, none everything), which
+stays in the text (`split`): typed, deleted, copied and pasted as any
+other. Tab, ⇧Tab and a chip put the prefix there, the words kept. In
+everything, each kind is a headed section of
 its best few rows, the section holding the best row first; in one scope
 its rows are one list.
 
@@ -49,7 +51,7 @@ palette's own two commands and kept for this Mac (the panel's settings,
 ``graph.command_style``):
 
 - ``float``: a modal in the upper middle of the window over a dimmed
-  panel, tall rows, a footer of the keys;
+  panel, tall rows;
 - ``top``: a narrower sheet hung from the window's top edge, compact rows,
   nothing dimmed, so the canvas it moves shows beside it.
 
@@ -90,9 +92,7 @@ SCOPE_WORDS = {ALL: "all", NODE: "nodes", PATCH: "patches", COMMAND: "commands"}
 PREFIX = {"@": NODE, "#": PATCH, ">": COMMAND}      # typed first in the field: its scope
 PREFIX_OF = {v: k for k, v in PREFIX.items()}
 HEADS = {NODE: "nodes on the canvas", PATCH: "patches", COMMAND: "commands"}
-HINTS = {ALL: "find a node, a patch or a command", NODE: "go to a node",
-         PATCH: "open a patch", COMMAND: "run a command"}
-VERBS = {NODE: "go to node", PATCH: "load off air", COMMAND: "run"}
+HINT = "find a node, a patch or a command"
 FLOAT, TOP = "float", "top"
 STYLES = (FLOAT, TOP)
 STYLE_KEY = "command_style"     # ``graph.command_style`` in the panel's settings on this Mac
@@ -115,14 +115,13 @@ class Look:
     label_px: float      # a row's label
     thumb_w: float       # a patch's thumbnail (16:9)
     rows: float          # the rows the list shows before it scrolls
-    footer: bool         # the keys along the bottom
     round: float         # the palette's corners
     peek: bool           # the canvas follows the selection
     cards: bool          # the patches with no words are cards
 
 
-LOOKS = {FLOAT: Look(680.0, 56.0, 20.0, 40.0, 16.0, 53.0, 9.5, True, 12.0, False, True),
-         TOP: Look(560.0, 40.0, 16.0, 28.0, 15.0, 36.0, 8.5, False, 8.0, True, False)}
+LOOKS = {FLOAT: Look(680.0, 56.0, 20.0, 40.0, 16.0, 53.0, 9.5, 12.0, False, True),
+         TOP: Look(560.0, 40.0, 16.0, 28.0, 15.0, 36.0, 8.5, 8.0, True, False)}
 CARDS = 6                # the recent patches shown as cards
 CARD_COLS = 3            # …this many a row
 CARD_TIP = "click: it loads on the deck off air"
@@ -135,7 +134,6 @@ INSET = 6.0              # px from the palette's edge to a row's highlight
 GAP = 10.0               # px between a row's parts
 HEAD_H = 26.0            # a section's heading
 SCOPE_H = 30.0           # the scope chips' row
-FOOT_H = 34.0            # the footer
 SWATCH = 10.0            # a node's swatch
 ICON = 16.0              # a command's icon
 CAP_PAD = 5.0            # a key cap's words from its ends
@@ -170,10 +168,10 @@ class Entry:
 
 def _state(panel) -> dict:
     st = panel.__dict__.setdefault(STATE, {})
-    for k, v in (("open", False), ("scope", ALL), ("query", ""), ("sel", 0), ("style", None),
+    for k, v in (("open", False), ("text", ""), ("scope", ALL), ("query", ""), ("sel", 0), ("style", None),
                  ("focus", 0), ("seek", False), ("engaged", False), ("sel_at", 0.0),
                  ("peeked", None), ("origin", None), ("opened_at", 0.0), ("recent", None),
-                 ("rows", None), ("drop", 0), ("ask", None), ("shut", False)):
+                 ("rows", None), ("put", None), ("ask", None), ("shut", False)):
         st.setdefault(k, v)
     return st
 
@@ -222,13 +220,15 @@ def toggle(panel, scope: str = ALL) -> None:
 
 
 def _open(panel, scope: str) -> None:
-    """Put the palette up on `scope`, its field empty and holding the keyboard."""
+    """Put the palette up on `scope`, its field holding the scope's prefix
+    alone and the keyboard."""
     st = _state(panel)
     client = ui_client.of(panel)
-    st.update(open=True, scope=scope, query="", sel=0, focus=2, seek=True, engaged=False,
+    st.update(open=True, text="", scope=ALL, query="", focus=2, engaged=False,
               peeked=None, origin=ui_graph.view_box(panel), opened_at=imgui.get_time(),
-              recent=client.recent() if client is not None else None, rows=None, drop=0,
+              recent=client.recent() if client is not None else None, rows=None, put=None,
               shut=False)
+    _scope(st, scope)
     imgui.open_popup(POPUP)
 
 
@@ -352,9 +352,26 @@ def command_entries(panel) -> list[Entry]:
     return out
 
 
-def _scope(st: dict, to: str) -> None:
-    """Show scope `to`, the field emptied and the selection on its first row."""
-    st.update(scope=to, query="", sel=0, seek=True, focus=1, drop=st["drop"] + 1)
+def split(text: str) -> tuple[str, str]:
+    """The field's text as (its scope, its words): a first character of
+    `PREFIX` is the scope and the rest the words, any other text is words
+    over everything."""
+    to = PREFIX.get(text[:1])
+    return (ALL, text) if to is None else (to, text[1:].lstrip())
+
+
+def _take(st: dict, text: str) -> None:
+    """The field's text is `text`: its scope and words, the selection on
+    the first row."""
+    scope, query = split(text)
+    st.update(text=text, scope=scope, query=query, sel=0, seek=True)
+
+
+def _scope(st: dict, to: str, words: str = "") -> None:
+    """Show scope `to`: its prefix put in the field, then `words`, the
+    caret after them."""
+    _take(st, PREFIX_OF.get(to, "") + words)
+    st.update(put=st["text"], focus=1)
 
 
 def score(e: Entry, query: str) -> float:
@@ -565,8 +582,8 @@ def _row(panel, e: Entry, look: Look, selected: bool, tag: bool, wants: list[str
 
 
 def _field(panel, st: dict, look: Look, x: float, y: float, w: float) -> None:
-    """The field's row: Lucide's search, the field itself, and at its right
-    end the scope's prefix on a cap, or esc."""
+    """The field's row: Lucide's search and the field itself, whose text
+    is the scope's prefix and the words (`split`)."""
     dl = imgui.get_window_draw_list()
     mid = y + look.field_h / 2
     at = x + PAD
@@ -575,15 +592,16 @@ def _field(panel, st: dict, look: Look, x: float, y: float, w: float) -> None:
                                 (ui.FAINT.x, ui.FAINT.y, ui.FAINT.z, 1.0))
         at += ICON + GAP
     right = x + w - PAD
-    right -= _cap(dl, right, mid, "esc") + GAP
 
-    def typed(data) -> int:
-        # a scope's prefix typed first goes to that scope and leaves the field
-        buf = data.buf or ""
-        to = PREFIX.get(buf[:1])
-        if to is not None:
-            data.delete_chars(0, 1)
-            st["scope"], st["rows"] = to, None
+    def live(data) -> int:
+        # text put from here (a scope's key, chip or command) replaces the
+        # field's own, the caret at its end and nothing selected
+        put = st["put"]
+        if put is not None:
+            st["put"] = None
+            data.delete_chars(0, data.buf_text_len)
+            data.insert_chars(0, put)
+            data.cursor_pos = data.selection_start = data.selection_end = data.buf_text_len
         return 0
 
     if st["focus"] > 0:
@@ -598,17 +616,17 @@ def _field(panel, st: dict, look: Look, x: float, y: float, w: float) -> None:
     imgui.push_style_var(imgui.StyleVar_.frame_border_size, 0.0)
     imgui.set_cursor_screen_pos(imgui.ImVec2(at, mid - imgui.get_text_line_height() / 2))
     imgui.set_next_item_width(right - at)
-    was = st["query"]
-    # (an id per scope switch: a field made anew is the one way its text is put from here)
-    imgui.push_id(st["drop"])
-    _entered, query = imgui.input_text_with_hint(
-        QUERY_ID, HINTS[st["scope"]], was, imgui.InputTextFlags_.callback_edit, typed)
-    imgui.pop_id()
+    waiting = st["put"] is not None
+    _entered, text = imgui.input_text_with_hint(
+        QUERY_ID, HINT, st["text"], imgui.InputTextFlags_.callback_always, live)
     imgui.pop_style_var(2)
     imgui.pop_style_color(4)
     imgui.pop_font()
-    if query != was:
-        st.update(query=query, sel=0, seek=True, engaged=True, sel_at=imgui.get_time())
+    # (while text put from here waits for the field to hold the keyboard, the
+    # field still gives back its own)
+    if not waiting and text != st["text"]:
+        _take(st, text)
+        st.update(engaged=True, sel_at=imgui.get_time())
 
 
 def _scopes(st: dict, x: float, y: float, w: float) -> None:
@@ -632,28 +650,10 @@ def _scopes(st: dict, x: float, y: float, w: float) -> None:
         if pre:
             _text(dl, at + 8.0 + ww + 6.0, ty + 1, pre, ui.FONT_MICRO, ui.FAINT, "micro")
         if hit and not on:
-            _scope(st, scope)
+            _scope(st, scope, st["query"])
         at += cw + 4.0
     tab = "tab"
     _cap(dl, x + w - PAD, y + (SCOPE_H - 8.0) / 2, tab, ui.FAINT)
-
-
-def _footer(st: dict, sel: Entry | None, n: int, x: float, y: float, w: float) -> None:
-    """The keys, and how many rows there are."""
-    dl = imgui.get_window_draw_list()
-    dl.add_line(imgui.ImVec2(x, y), imgui.ImVec2(x + w, y), ui.u32(ui.LINE))
-    mid = y + FOOT_H / 2
-    at = x + PAD
-    for cap, words in (("↑↓", "select"), ("enter", VERBS[sel.kind] if sel else "run"),
-                       ("esc", "close")):
-        cw = _width(cap, ui.FONT_MICRO, "micro") + 2 * CAP_PAD
-        _cap(dl, at + cw, mid, cap)
-        at += cw + 6.0
-        at += _text(dl, at, mid - ui.FONT_MICRO / 2 - 1, words, ui.FONT_MICRO, ui.FAINT,
-                    "micro") + 16.0
-    count = f"{n} row" + ("" if n == 1 else "s")
-    _text(dl, x + w - PAD - _width(count, ui.FONT_MICRO, "micro"), mid - ui.FONT_MICRO / 2 - 1,
-          count, ui.FONT_MICRO, ui.FAINT, "micro")
 
 
 def _list_height(rows: list[Entry | str], look: Look) -> float:
@@ -733,7 +733,7 @@ def draw(panel) -> None:
         most = content
     list_h = min(content, most) + INSET
     top_pad = look.round if now_style == TOP else 0.0   # its top corners are past the window's edge
-    h = top_pad + look.field_h + SCOPE_H + 1.0 + list_h + (FOOT_H if look.footer else 0.0)
+    h = top_pad + look.field_h + SCOPE_H + 1.0 + list_h
     ease = min(1.0, (imgui.get_time() - st["opened_at"]) / OPEN_S)
     ease = 1.0 - (1.0 - ease) ** 3
     rise = (1.0 - ease) * OPEN_RISE
@@ -782,10 +782,7 @@ def draw(panel) -> None:
                 st["focus"] = 1
     if imgui.is_key_pressed(imgui.Key.tab, False):
         at = SCOPES.index(st["scope"])
-        _scope(st, SCOPES[(at + (-1 if io.key_shift else 1)) % len(SCOPES)])
-    if (imgui.is_key_pressed(imgui.Key.backspace, False) and not st["query"]
-            and st["scope"] != ALL):
-        _scope(st, ALL)
+        _scope(st, SCOPES[(at + (-1 if io.key_shift else 1)) % len(SCOPES)], st["query"])
     entered = (imgui.is_key_pressed(imgui.Key.enter, False)
                or imgui.is_key_pressed(imgui.Key.keypad_enter, False))
     if _again(imgui.Key.p) and st["scope"] != PATCH:
@@ -826,8 +823,6 @@ def draw(panel) -> None:
             k += 1
         st["seek"] = False
     imgui.end_child()
-    if look.footer:
-        _footer(st, sel, total, x, rule + 1.0 + list_h, w)
     if picked is None and entered:
         picked = sel
     if picked is not None and picked.run is not None:
