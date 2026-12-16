@@ -12,6 +12,7 @@ from support.pads_sony import bt_report, usb_report
 
 from hyperspace import devices
 from hyperspace.pads import hid, nintendo, sony
+from hyperspace.params import Registry
 
 DUALSENSE_BT = {"path": b"ds-1", "vendor_id": 0x054C, "product_id": 0x0CE6,
                 "usage_page": 1, "usage": 5, "bus_type": 2}
@@ -44,6 +45,41 @@ def test_sink_rows_become_one_effects_written_only_on_change():
     r._sent_t = 0.0
     r._write(dev)
     assert len(dev.writes) == 2                              # the same effects: no write
+
+
+def test_a_recording_blinks_the_light_bar_red_and_pulses_the_mic_light():
+    was = sony.Effects(light=(0, 0, 255), players=sony.player_bits(1), rumble_low=0.4,
+                       left=sony.Trigger("resist", start=0.15, strength=0.5))
+    full = devices.recording_effects(was, 10.0)
+    dim = devices.recording_effects(was, 10.0 + devices.RECORD_BLINK_S / 2)
+    assert full.light == devices.RECORD_LIGHT and full.mic == devices.MIC_PULSE
+    assert dim.mic == devices.MIC_PULSE
+    assert dim.light[0] < full.light[0] and dim.light[0] > 0 and dim.light[1:] == (0, 0)
+    assert devices.recording_effects(was, 11.0).key() == full.key()     # the blink comes round
+    for e in (full, dim):                                   # the rest is as it was
+        assert (e.players, e.rumble_low, e.left) == (was.players, was.rumble_low, was.left)
+    assert was.light == (0, 0, 255) and was.mic == 0
+
+    # the pad device shows it while `record.on` is on, and the pad's own colour once it is off
+    class Io:
+        on, model = True, hid.models.MODELS["dualsense"]
+
+        def send_effects(self, e):
+            self.sent = e
+    state = {"on": False}
+    reg = Registry()
+    reg.toggle("record.on", "Record", lambda: state["on"], lambda v: state.update(on=bool(v)),
+               group="output", persist=False, modulatable=False)
+    dev = devices.PadDevice("pad", {"light": "#00ff00"}, io=Io())
+    dev.send(reg, None)
+    assert dev.io.sent.light == (0, 255, 0) and dev.io.sent.mic == 0
+    state["on"] = True
+    dev.send(reg, None)
+    assert dev.io.sent.light[1:] == (0, 0) and dev.io.sent.light[0] > 0
+    assert dev.io.sent.mic == devices.MIC_PULSE
+    state["on"] = False
+    dev.send(reg, None)
+    assert dev.io.sent.light == (0, 255, 0) and dev.io.sent.mic == 0
 
 
 def test_outputs_go_quiet_when_the_reader_stops():

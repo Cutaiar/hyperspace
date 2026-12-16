@@ -129,10 +129,13 @@ _JOYCON_L_LAYOUT = (*_JOYCON_ROWS, ("VIEW", "totem.reset", "fire", 1.0),
 _JOYCON_R_LAYOUT = (*_JOYCON_ROWS, ("MENU", "totem.reset", "fire", 1.0),
                     ("GUIDE", "totem.on", "toggle", 1.0),
                     ("RB", "deck.chase", "momentary", 1.0))
-# hold-to-save is the Edge's alone; its two back buttons and its two Fn
-# buttons each hold the base chase, as BACK does on every pad: a tap keeps
-# what the pad is pushing, a hold goes on keeping it
-_EDGE_LAYOUT = (("MENU", "preset.save_new", "hold", 1.0),
+# Create, held, starts and stops the recording on every Sony pad (a brush
+# does nothing), so Create is not the base chase there. Hold-to-save is the
+# Edge's alone; its two back buttons and its two Fn buttons each hold the
+# base chase, as BACK does on a pad with no layout: a tap keeps what the pad
+# is pushing, a hold goes on keeping it
+_SONY_LAYOUT = (("VIEW", "record.on", "hold", 1.0),)
+_EDGE_LAYOUT = (*_SONY_LAYOUT, ("MENU", "preset.save_new", "hold", 1.0),
                 *((c, "deck.chase", "momentary", 1.0) for c in ("LP", "RP", "LFN", "RFN")))
 _JOYCON_L_GLYPHS = {
     "S": "↓", "E": "→", "W": "←", "N": "↑", "LB": "L", "LT": "ZL", "LP": "SL", "RP": "SR",
@@ -152,7 +155,7 @@ MODELS: dict[str, Model] = {m.id: m for m in (
     Model("xbox", "Xbox pad", "xbox", "glfw", ((MICROSOFT_VID, 0),)),
     Model("x360", "wired Xbox 360 pad", "xbox", "usb"),
     Model("dualsense", "DualSense", "sony", "hid", ((SONY_VID, 0x0CE6),),
-          _SONY_OUT, {**_SONY_GLYPHS}),
+          _SONY_OUT, {**_SONY_GLYPHS}, None, _SONY_LAYOUT),
     Model("edge", "DualSense Edge", "sony", "hid", ((SONY_VID, 0x0DF2),),
           _SONY_OUT | {"back", "fn"}, {**_SONY_GLYPHS}, None, _EDGE_LAYOUT),
     Model("joycon-l", "Joy-Con (L)", "nintendo", "hid", ((NINTENDO_VID, 0x2006),),

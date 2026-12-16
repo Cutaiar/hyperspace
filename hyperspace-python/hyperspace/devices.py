@@ -96,7 +96,7 @@ import functools
 import math
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -823,8 +823,10 @@ class PadDevice(Base):
 
     def send(self, reg, analyzer) -> None:
         """The sink rows on this pad's ports, read after `reg.apply`, as one
-        `Effects` over the pad's identity (`pad_effects`); the hid reader
-        writes it only when it changed."""
+        `Effects` over the pad's identity (`pad_effects`), and over that,
+        while output 1 is recorded, the recording's lights
+        (`recording_effects`); the hid reader writes it only when it
+        changed."""
         io = self.io
         if io is None or not getattr(io, "on", False) or not hasattr(io, "send_effects"):
             return
@@ -837,7 +839,11 @@ class PadDevice(Base):
         if table is not None and hasattr(table, "sinks"):
             from .routing import sink_values
             vals = sink_values(table.sinks(self.role), reg, analyzer)
-        io.send_effects(pad_effects(vals, self.identity))
+        effects = pad_effects(vals, self.identity)
+        rec = reg.get(RECORD_PARAM) if reg is not None else None
+        if rec is not None and rec.value:
+            effects = recording_effects(effects, time.monotonic())
+        io.send_effects(effects)
 
     @property
     def identity(self) -> tuple[tuple[int, int, int], int]:
@@ -1154,6 +1160,27 @@ def pad_effects(vals: dict[int, float], identity) -> object:
                         rumble_low=ch("rumble.low") or 0.0,
                         rumble_high=ch("rumble.high") or 0.0,
                         left=trig("trigger.left"), right=trig("trigger.right"))
+
+
+# while output 1 is recorded (media/record.py's `record.on`) a pad with a
+# light bar or a mic light says so: the bar blinks red, full then dim, and
+# the mic light pulses
+RECORD_PARAM = "record.on"
+RECORD_LIGHT = (255, 0, 0)
+RECORD_DIM = 0.2         # the blink's low half, of the full red
+RECORD_BLINK_S = 1.0     # one blink, full then dim
+MIC_PULSE = 2            # `sony.Effects.mic`: the mic light breathing
+
+
+def recording_effects(effects, now: float):
+    """`effects` as a pad shows them while the app records, at `now`
+    (seconds, any steady clock): the light bar red in place of its colour,
+    full for the first half of each `RECORD_BLINK_S` and dim for the
+    second, and the mic light pulsing. Rumble, the triggers and the player
+    lights are left as they are. A pad shows what it has of the two."""
+    full = (now % RECORD_BLINK_S) < RECORD_BLINK_S / 2
+    k = 1.0 if full else RECORD_DIM
+    return replace(effects, light=tuple(round(c * k) for c in RECORD_LIGHT), mic=MIC_PULSE)
 
 
 class BridgeDevice(Base):
