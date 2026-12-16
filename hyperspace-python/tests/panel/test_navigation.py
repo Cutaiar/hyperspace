@@ -192,18 +192,17 @@ def test_a_key_chord_is_settled_over_both_tables():
     assert hit == ["tap"]
 
 
-def test_cmd_b_shuts_and_opens_the_side_pane_and_taps_no_tempo():
-    p = Panel()                                          # (no attribute yet: the pane is open)
-    assert ui_nav.value(p, "ui.side") is True
-    hit = []
-    reg = Registry()
-    reg.trigger("tempo.tap", "Tap", lambda: hit.append("tap"))
-    router = Router(reg, Bindings.factory())
-    for keys, side in ((Keys("B", "SUPER"), False), (Keys("B", "SUPER"), True), (Keys("B"), True)):
+def test_the_brackets_shut_and_open_the_rail_and_the_side_pane_and_no_engine_row_hears_them():
+    p = Panel()                                          # (no attribute yet: both are open)
+    assert ui_nav.value(p, "ui.side") is True and ui_nav.value(p, "ui.rail") is True
+    router = Router(Registry(), Bindings.factory())
+    assert not [b for b in router.table.of("key") if "BRACKET" in b.key_name.upper()]
+    for key, rail, side in (("RIGHT_BRACKET", True, False), ("LEFT_BRACKET", False, False),
+                            ("RIGHT_BRACKET", False, True), ("LEFT_BRACKET", True, True)):
+        keys = Keys(key)
         router.keys(keys, beside=ui_nav.key_chords(p))
         ui_nav.keys(p, keys, [(b.key_name.upper(), b.modifiers) for b in router.table.of("key")])
-        assert ui_nav.value(p, "ui.side") is side
-    assert hit == ["tap"]                                # the bare B alone
+        assert (ui_nav.value(p, "ui.rail"), ui_nav.value(p, "ui.side")) == (rail, side)
 
 
 def test_a_press_reaches_the_rows_on_its_control_and_layer():

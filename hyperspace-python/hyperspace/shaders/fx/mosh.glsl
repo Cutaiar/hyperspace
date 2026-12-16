@@ -9,26 +9,28 @@
 // @tip the source into its input, a Flow of the source into its field, and its own output
 // @tip through a Delay into its stack: what was there keeps moving with whatever moves now.
 // @tip A Flow of another picture moves this one by that one's motion. Refresh is how much
-// @tip of the source comes back each frame (0: never, the mosh runs on; 1: clean), and it
+// @tip of the source comes back each 1/60 s (0: never, the mosh runs on; 1: clean), and it
 // @tip takes a field, so a mask or a brightness can choose where. Gate moshes only where
 // @tip things move, or only where they are still. Block moves the picture in squares of
 // @tip that many pixels, whole pixels at a time, as a codec's blocks move.
 
 // The canvas is the newest frame on the stack port (its own last output, through a
 // delay); the source is the input; the motion is the field port's vector, frame
-// heights a frame, x with the aspect (Flow's Out motion). Each pixel reads the canvas
-// where its content was a frame ago, `uv − motion`, and takes Refresh of the source
-// over it. While the stack holds nothing (its first frame, or no delay wired) the
-// source shows as it is.
+// heights per 1/60 s, x with the aspect (Flow's Out motion). Each pixel reads the
+// canvas where its content was a frame ago, `uv − motion × frames`, and takes
+// Refresh of the source over it. `frames` is this frame's interval in sixtieths of a
+// second (u_dt × 60), so motion, Refresh and Threshold mean the same at any frame
+// rate. While the stack holds nothing (its first frame, or
+// no delay wired) the source shows as it is.
 
-uniform float u_refresh;   // @param 0 1 0.02 amount "Refresh" How much of the source replaces the moving picture each frame: 0 never (the mosh runs on), 1 always (no mosh). Takes a field: a mask or a picture's brightness says where it is made new.
+uniform float u_refresh;   // @param 0 1 0.02 amount "Refresh" How much of the source replaces the moving picture each 1/60 s: 0 never (the mosh runs on), 1 always (no mosh). Takes a field: a mask or a picture's brightness says where it is made new.
 uniform float u_motion;    // @param -4 4 1 bipolar knob "Motion" Multiplies the motion it drags the picture by: 1 follows it, more overshoots, below 0 runs against it.
 uniform float u_turn;      // @param 0 6.2832 0 wrap knob "Turn" Turns the motion, radians: a quarter turn drags everything sideways to the way it moves.
 uniform int   u_gate;      // @param choice [everywhere|moving|still] 0 "Gate" Where it moshes: everywhere, only where the motion is over Threshold (the still parts stay clean), or only where it is under it.
-uniform float u_threshold; // @param 0 0.05 0.004 "Threshold" The Gate's speed, in frame heights a frame (Flow's Out motion: 0.004 is about four pixels at 1080 lines).
+uniform float u_threshold; // @param 0 0.05 0.004 "Threshold" The Gate's speed, in frame heights per 1/60 s (Flow's Out motion: 0.004 is about four pixels at 1080 lines a sixtieth of a second).
 uniform float u_soft;      // @param 0 1 0.5 "Soft" How gradually the Gate opens about its Threshold: 0 a hard edge.
 uniform int   u_block;     // @param 1 64 1 "Block" Moves the picture in squares this many pixels across, each by its middle's motion rounded to whole pixels, and gates it square by square: a codec's blocky look. 1: smooth.
-uniform int   u_heal;      // @param choice [cells|fade] 0 "Heal" How Refresh brings the source back. Cells: each frame that share of squares (Block across, 8 px at least) is replaced outright, at random, as a codec's refresh blocks are; both stay sharp. Fade: every pixel blends that much of the source in, which softens the moving picture toward grey.
+uniform int   u_heal;      // @param choice [cells|fade] 0 "Heal" How Refresh brings the source back. Cells: each 1/60 s that share of squares (Block across, 8 px at least) is replaced outright, at random, as a codec's refresh blocks are; both stay sharp. Fade: every pixel blends that much of the source in, which softens the moving picture toward grey.
 uniform float u_split;     // @param 0 1 0 "Split" Parts the colours along the drag: red is dragged this much further, blue this much less.
 
 // where a pixel reads its motion and its gate: its own place, or its block's middle
@@ -65,7 +67,8 @@ vec4 effect(vec2 uv) {
     vec2 at = block_at(uv);
     vec2 m = field_vector(field_port(at), 0.0);
     float speed = length(m);
-    vec2 drag = rot(u_turn) * m * u_motion;
+    float frames = u_dt * 60.0;
+    vec2 drag = rot(u_turn) * m * u_motion * frames;
     // frame heights → 0 … 1 across, and whole pixels in blocks
     vec2 o = drag * vec2(u_res.y / u_res.x, 1.0);
     if (u_block > 1) o = floor(o * u_res + 0.5) / u_res;
@@ -83,11 +86,13 @@ vec4 effect(vec2 uv) {
         w = smoothstep(lo, hi, speed);
         if (u_gate == 2) w = 1.0 - w;
     }
+    // Refresh's share per 1/60 s, as the share this frame's interval takes
     float r = 1.0 - w * (1.0 - clamp(u_refresh, 0.0, 1.0));
+    r = 1.0 - pow(1.0 - r, frames);
     if (u_heal == 0) {
-        // a new draw for each cell each sixtieth of a second. DEBT: mosh-heal-frame-clock
+        // a new draw for each cell each frame
         vec2 cell = floor(uv * u_res / float(max(u_block, 8)));
-        r = hash21(cell + vec2(floor(u_time * 60.0) * 0.618, 0.0)) < r ? 1.0 : 0.0;
+        r = hash21(cell + vec2(float(u_frame % 4096) * 0.618, 0.0)) < r ? 1.0 : 0.0;
     }
     return mix(moved, src(uv), r);
 }

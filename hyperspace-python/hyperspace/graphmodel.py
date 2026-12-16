@@ -1102,10 +1102,6 @@ def bundle_tip(view: View, b: VBundle) -> str:
     return "\n".join(lines)
 
 
-GROUP_NO_DELETE = ("{name} is a group: Ungroup it from its menu (its nodes stay), or open it "
-                   "and delete its nodes")
-
-
 NO_REMOVE = "no device list on this Mac: nothing removed"
 
 

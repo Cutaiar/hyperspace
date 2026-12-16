@@ -1,4 +1,4 @@
-"""Where each window opens, how screens are named, windows.json, and GRAPH's first zoom.
+"""Where each window opens, how screens are named, the places this Mac keeps, and GRAPH's first zoom.
 
 Fake screens throughout, no window system. The laptop is the primary screen; the projector sits to
 its right.
@@ -26,9 +26,9 @@ from host._4 import (
     _OutGlfw,
     _screens_cfg,
 )
-from hyperspace import app, config, displays, placement
+from hyperspace import app, config, displays, machinestore, placement
 from hyperspace.displays import CONTROL, row, wanted
-from hyperspace.placement import FILE, MARGIN, SCHEMA, Screen, place
+from hyperspace.placement import MARGIN, Screen, place
 
 RENDER = (1280, 820)
 CONTROL_WIN = (960, 900)
@@ -194,7 +194,7 @@ def test_the_windows_open_where_placement_says_and_a_placement_failure_opens_def
     assert (g.size[render], g.pos[render]) == (app.RENDER_SIZE, (16, 54))
     # the control window, wider than the laptop, opens as wide as it (less the margins)
     assert (g.size[ctrl], g.pos[ctrl]) == ((1728 - 32, app.CONTROL_SIZE[1]), (16, 54))
-    assert "notes" not in cfg and not (tmp_path / placement.FILE).exists()   # a launch only reads
+    assert "notes" not in cfg and not (tmp_path / machinestore.FILE).exists()   # a launch only reads
 
     # remembered: created at the remembered size, put at the remembered spot
     placement.save(tmp_path, (300, 90, 800, 850), [(1900, 120, 1000, 700)],
@@ -468,28 +468,31 @@ def test_settle_turns_names_into_indices_once_and_places_there(monkeypatch, tmp_
                              "(connected: Built-in, MStar) — using the last position")]
 
 
-# ---- windows.json ----
+# ---- the places this Mac keeps ----
 
-def test_windows_json_round_trips_atomically_by_display_label(tmp_path):
+def _kept(home, windows) -> None:
+    """The machine store with `windows` as the windows' namespace."""
+    (home / machinestore.FILE).write_text(json.dumps(
+        {"schema": machinestore.SCHEMA, machinestore.WINDOWS: windows}))
+
+
+def test_the_windows_places_round_trip_atomically_by_display_label(tmp_path):
     placement.save(tmp_path, (300, 90, 960, 900), [(1900, 120, 1280, 820)], BOTH)
-    doc = json.loads((tmp_path / FILE).read_text())
+    doc = json.loads((tmp_path / machinestore.FILE).read_text())[machinestore.WINDOWS]
     assert doc == {
-        "schema": SCHEMA,
         "control": {"x": 300, "y": 90, "w": 960, "h": 900, "screen": LAPTOP.name},
         "render": [{"x": 1900, "y": 120, "w": 1280, "h": 820, "screen": PROJECTOR.name}],
     }
-    assert SCHEMA == "hyperspace.windows/1" and FILE == "windows.json"
     assert isinstance(doc["render"], list) and len(doc["render"]) == 1
     assert placement.load(tmp_path) == doc
     assert not list(tmp_path.glob("*.tmp"))                    # atomic: nothing left behind
     # and what was saved is what opens
     assert place("control", CONTROL_WIN, BOTH, -1, doc["control"]) == ((300, 90, 960, 900), "")
     assert place("render", RENDER, BOTH, -1, doc["render"][0]) == ((1900, 120, 1280, 820), "")
-    # a second output is a second entry in the same schema
+    # a second output is a second entry
     placement.save(tmp_path, None, [(1900, 120, 1280, 820), (10, 60, 640, 480)], BOTH)
     doc = placement.load(tmp_path)
     assert [e["screen"] for e in doc["render"]] == [PROJECTOR.name, LAPTOP.name]
-    assert doc["schema"] == SCHEMA
 
 
 def test_a_window_not_saved_keeps_its_old_entry(tmp_path):
@@ -518,9 +521,12 @@ def test_a_window_not_saved_keeps_its_old_entry(tmp_path):
     ("file", "not json {"),
     ("file", "[1, 2, 3]"),
     ("file", '"windows"'),
-    ("file", json.dumps({"schema": "hyperspace.windows/2", "render": [entry(100, 100, 800, 600)]})),
-    ("file", json.dumps({"render": [entry(100, 100, 800, 600)]})),                 # no schema
-    ("file", json.dumps({"schema": SCHEMA, "render": entry(100, 100, 800, 600)})),  # not a list
+    ("file", json.dumps({"schema": "hyperspace.machine/2",
+                         "windows": {"render": [entry(100, 100, 800, 600)]}})),
+    ("file", json.dumps({"windows": {"render": [entry(100, 100, 800, 600)]}})),    # no schema
+    ("file", json.dumps({"schema": machinestore.SCHEMA, "windows": [1]})),         # no object
+    ("file", json.dumps({"schema": machinestore.SCHEMA,
+                         "windows": {"render": entry(100, 100, 800, 600)}})),      # not a list
     *[("entry", bad) for bad in (
         "left", 7, [1, 2, 3, 4], {}, {"x": 1, "y": 2},
         entry("100", 100, 800, 600), entry(True, 100, 800, 600),
@@ -528,17 +534,16 @@ def test_a_window_not_saved_keeps_its_old_entry(tmp_path):
         entry(float("nan"), 100, 800, 600), entry(float("inf"), 100, 800, 600),
         entry(10 ** 30, 100, 800, 600), entry(100, 10 ** 400, 800, 600))],
 ], ids=lambda v: v if isinstance(v, str) and v in ("file", "entry") else None)
-def test_a_bad_windows_json_costs_only_its_bad_entries(tmp_path, kind, bad):
+def test_bad_kept_places_cost_only_their_bad_entries(tmp_path, kind, bad):
     if kind == "file":
-        (tmp_path / FILE).write_text(bad)
+        (tmp_path / machinestore.FILE).write_text(bad)
         assert placement.load(tmp_path) == {}
         return
     # wrong types inside a well-formed file: that window opens at its default spot (with a
     # note), the other still where it was
     assert placement.load(tmp_path) == {}                      # no file at all
     default = placement.default_rect("render", RENDER, LAPTOP)
-    (tmp_path / FILE).write_text(json.dumps(
-        {"schema": SCHEMA, "control": entry(300, 90, 960, 900), "render": [bad]}))
+    _kept(tmp_path, {"control": entry(300, 90, 960, 900), "render": [bad]})
     doc = placement.load(tmp_path)
     r, note = place("render", RENDER, [LAPTOP], -1, doc["render"][0])
     assert r == default and "not a rect" in note, bad
@@ -549,11 +554,11 @@ def test_an_unwritable_home_costs_only_the_memory(tmp_path, capsys):
     gone = tmp_path / "no-such-folder"
     placement.save(gone, (300, 90, 960, 900), [(1900, 120, 1280, 820)], BOTH)   # no raise
     assert not gone.exists()                                   # and no folder made
-    assert "could not write" in capsys.readouterr().err
-    # a home whose windows.json cannot be replaced (it is a folder): the same
-    (tmp_path / FILE).mkdir()
+    assert "windows: machine.json not written" in capsys.readouterr().err
+    # a home whose store cannot be replaced (it is a folder): the same
+    (tmp_path / machinestore.FILE).mkdir()
     placement.save(tmp_path, (300, 90, 960, 900), [(1900, 120, 1280, 820)], BOTH)
-    assert (tmp_path / FILE).is_dir() and not list(tmp_path.glob("*.tmp"))
+    assert (tmp_path / machinestore.FILE).is_dir() and not list(tmp_path.glob("*.tmp"))
     assert placement.load(tmp_path) == {}
 
 
@@ -670,7 +675,7 @@ def test_a_spot_goes_by_the_display_not_the_outputs_place(monkeypatch, tmp_path)
     placement.save(tmp_path, None, [(100, 100, 800, 500)], scr,
                    {"Projector": (1900, 120, 1000, 700)})
     doc = placement.load(tmp_path)
-    assert doc["schema"] == "hyperspace.windows/1" and doc["displays"]["Projector"]["x"] == 1900
+    assert doc["displays"]["Projector"]["x"] == 1900
     assert doc["render"][0]["x"] == 100, "still there for an older build"
     g, slots, *_ = _launch(monkeypatch, {"Projector": row("output.3")}, home=tmp_path)
     assert g.pos[slots[2].win] == (1900, 120) and g.size[slots[2].win] == (1000, 700)

@@ -5,7 +5,8 @@ Two sources, in this order:
 - ``[output] monitor`` / ``control_monitor`` in config.toml — a screen
   index, or a screen's name (`match`). At 0 or above, or on a name
   that is connected, the window opens on that screen.
-- ``<home>/windows.json`` — the windowed rects at the last quit (or ⌘R).
+- this Mac's memory — the windowed rects at the last quit (or ⌘R), the
+  ``windows`` namespace of the machine store (`machinestore`).
   It fills in what the config leaves at −1, and on a configured screen it
   still supplies the spot when the last position was on that screen.
 
@@ -17,10 +18,9 @@ screen to be grabbed (`usable`); anything else — an unplugged projector, a
 hand-edited file, a rect off every screen — falls back to the default spot
 and says so in a note. Nothing here can leave a window unreachable.
 
-The file::
+The namespace (`WHERE` names it in a note)::
 
-    {"schema": "hyperspace.windows/1",
-     "control": {"x": 2100, "y": 60, "w": 960, "h": 900, "screen": "Built-in Retina Display"},
+    {"control": {"x": 2100, "y": 60, "w": 960, "h": 900, "screen": "Built-in Retina Display"},
      "render": [{"x": 1744, "y": 41, "w": 1280, "h": 820, "screen": "DELL U2720Q"}]}
 
 ``x, y, w, h`` are GLFW screen coordinates of the content area, always the
@@ -31,15 +31,17 @@ one entry with no list), and `place` is called once per window, so
 nothing here assumes how many render windows there are. A file with one
 entry still loads for an install with two: the second opens at its default spot. ``screen`` is the
 name of the screen the rect was on, kept for the note; placement is decided
-by geometry alone. The file is written on quit and on restart only; delete it to forget.
+by geometry alone. It is written on quit and on restart only; delete the
+``windows`` key from the store's file to forget.
 
 **Since each display's row says what it shows (`displays.py`),** an output can move
 between displays, so a place in ``render`` says little: a window's spot goes under
 ``displays``, by the display's label, ``{"displays": {"TV #2": {"x": ...}}}``, and that's read
-first (`spot`). The file stays ``/1``: ``render`` is still written, an older build reads it,
-and it's where a display with no entry of its own looks once.
+first (`spot`). ``render`` is still written:
+it's where a display with no entry of its own looks once.
 
-No GL, no imgui, and nothing imported from the package: `glfw` is passed
+No GL, no imgui, and nothing imported from the package but the machine
+store, itself a leaf: `glfw` is passed
 in, and the home folder is the caller's (app.py takes it from
 `library.home()`, where `config.load` looks).
 """
@@ -47,16 +49,14 @@ in, and the home folder is the caller's (app.py takes it from
 from __future__ import annotations
 
 import ctypes
-import json
 import math
-import os
 import re
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-FILE = "windows.json"
-SCHEMA = "hyperspace.windows/1"
+from . import machinestore
+
+WHERE = f"{machinestore.FILE}'s {machinestore.WINDOWS}"   # where the places are kept, for a note
 MIN_VISIBLE = (120, 80)        # px of a window that must be on a screen
 MIN_SIZE = (320, 240)          # a remembered size never opens smaller
 MARGIN = 16                    # the default spot's inset
@@ -153,15 +153,10 @@ def window_zoom(glfw, win) -> float:
 # ---- the file ----
 
 def load(home: Path) -> dict:
-    """The remembered file; {} when missing, unreadable, or another schema.
+    """What is remembered; {} when the store holds none or ``render`` is no list.
     Each window's entry is checked where it is used (`place`), so one bad
     entry costs only that window's memory."""
-    try:
-        doc = json.loads((Path(home) / FILE).read_text())
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
-        return {}
+    doc = machinestore.read(home, machinestore.WINDOWS)
     if not isinstance(doc.get("render", []), list):
         return {}
     return doc
@@ -173,8 +168,8 @@ def save(home: Path, control: Rect | None, render: list[Rect | None],
     """Write the windowed rects. A None (a minimised window) keeps that
     window's old entry. `spots`: each window's rect by the label of the display
     it's on (`spot`). `away` (SC3b): where a window was on a display with no window now, by its
-    memory, kept though no display here can show it: `place` says if it's any use later. Atomic — a temp file, then a rename — and a failed
-    write costs only the memory: it is said on stderr and never raised."""
+    memory, kept though no display here can show it: `place` says if it's any use later. A failed
+    write costs only the memory: it is said on stderr and never raised (`machinestore.keep`)."""
     home = Path(home)
     old = load(home)
     olds = old.get("render", [])
@@ -182,8 +177,7 @@ def save(home: Path, control: Rect | None, render: list[Rect | None],
     for i in range(max(len(render), len(olds))):
         new = _entry(render[i], scr) if i < len(render) else None
         entries.append(new if new is not None else olds[i] if i < len(olds) else None)
-    doc = {"schema": SCHEMA,
-           "control": _entry(control, scr) or old.get("control"),
+    doc = {"control": _entry(control, scr) or old.get("control"),
            "render": entries}
     kept = old.get("displays")
     kept = dict(kept) if isinstance(kept, dict) else {}
@@ -197,17 +191,7 @@ def save(home: Path, control: Rect | None, render: list[Rect | None],
             kept[memory(tag)] = new
     if kept:
         doc["displays"] = kept
-    tmp = home / f"{FILE}.{os.getpid()}.tmp"     # its own: two instances may share a home
-    try:
-        tmp.write_text(json.dumps(doc, indent=1) + "\n")
-        os.replace(tmp, home / FILE)
-    except (OSError, TypeError, ValueError) as e:
-        print(f"placement: could not write {home / FILE} ({e}) — "
-              "the windows' positions are not remembered", file=sys.stderr)
-        try:
-            tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
+    machinestore.keep(home, machinestore.WINDOWS, doc)
 
 
 def spot(seen: dict, tag: str, n: int) -> dict | None:
@@ -579,7 +563,7 @@ def place(kind: str, size: tuple[int, int], scr: list[Screen],
         target = scr[monitor]
     rect = _rect(remembered)
     if remembered is not None and rect is None:
-        notes.append(f"placement: the {what or kind} window's entry in {FILE} is not a rect — "
+        notes.append(f"placement: the {what or kind} window's entry in {WHERE} is not a rect — "
                      "ignored")
     if rect is not None:
         fitted = _fit(rect, scr)

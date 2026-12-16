@@ -75,7 +75,21 @@ through ``sin`` or ``fract``; without one it runs on like ``u_phase``
 (a scrolled noise field has no period to wrap to). A rate may be a
 product of the file's params (``drift*scale``, each once): warp counts
 its scroll in noise cells, so the cells a second are drift × scale and a
-scale step re-zooms the cells about the centre without sliding them. The phases live on
+scale step re-zooms the cells about the centre without sliding them.
+
+    // @clock u_carry_t u_spin_t down u_dive_t     a phase carried down a zoom
+
+A zoom that never ends draws levels: ``u_dive_t`` counts them, and level j
+below its whole part turns by ``j * u_spin_t``. That alone jumps every time
+the count passes a whole number and every j moves by one, and ``(j −
+fract(u_dive_t)) * u_spin_t`` jumps when ``u_spin_t`` wraps. A carried
+clock is the phase that closes both: the shader reads ``j * u_spin_t +
+u_carry_t``, and each level turns at its depth × the source's rate, the
+level the view stands on not at all (`ladder.carried_step`). Its source and its
+ladder are plain clocks declared above it; it wraps at its source's period,
+so the source has one.
+
+The phases live on
 ``FxState.clocks`` and survive a hot reload of this module as the speed
 phases do; ``tests/render/test_effect_clocks_and_tapers.py`` holds every shipped shader
 to the rule.
@@ -104,7 +118,7 @@ from __future__ import annotations
 import functools
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
@@ -114,6 +128,7 @@ import numpy as np
 
 from . import dreamhook, flowhook, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
+from .ladder import carried_step
 from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
 
 FX_DIR = Path(__file__).parent / "shaders" / "fx"
@@ -235,6 +250,10 @@ class ClockSpec:
     # lives there), read every frame by `clock_rate`; () on a spec built by
     # hand or before a hot reload, which `clock_rate` splits for itself
     factors: tuple[str, ...] = field(default=(), compare=False)
+    # a carried clock (`@clock <uniform> <source> down <ladder>`): the two
+    # clocks it reads, by uniform; "" on a clock with a rate
+    source: str = ""
+    ladder: str = ""
 
 
 @dataclass
@@ -339,7 +358,10 @@ def _rate_word(words: list[str]) -> list[str]:
 def _parse_clock(name: str, n: int, val: str) -> ClockSpec:
     """`@clock <uniform> <rate-param>[*<rate-param>…] [period]` → its spec,
     the rate still to be checked against the file's params (`_check_clocks`)."""
-    words = _rate_word(val.split())
+    raw = val.split()
+    if len(raw) == 4 and raw[2] == "down":
+        return _parse_carried(name, n, raw)
+    words = _rate_word(raw)
     if len(words) not in (2, 3):
         raise SpecError(f"{name}:{n}: @clock wants <u_uniform> "
                         "<rate-param>[*<rate-param>…] [period]")
@@ -364,6 +386,20 @@ def _parse_clock(name: str, n: int, val: str) -> ClockSpec:
     return ClockSpec(uniform=uniform, rate=rate, period=period)
 
 
+def _parse_carried(name: str, n: int, words: list[str]) -> ClockSpec:
+    """`@clock <uniform> <source> down <ladder>` → its spec, the two clocks it
+    names still to be checked (`_check_clocks`). Its rate is the line's own
+    words, so two carried clocks that differ have two spellings."""
+    uniform, source, _, ladder = words
+    for u in (uniform, source, ladder):
+        if not _CLOCK_UNIFORM.match(u):
+            raise SpecError(f"{name}:{n}: @clock {u} — a clock's uniform is u_lower_snake")
+    if uniform in HEAD_UNIFORMS:
+        raise SpecError(f"{name}:{n}: @clock {uniform} — every effect already has it")
+    return ClockSpec(uniform=uniform, rate=f"{source} down {ladder}", period=None,
+                     source=source, ladder=ladder)
+
+
 _DECLARED = re.compile(r"\buniform\s+\w+\s+(u_\w+)\s*(?:\[[^\]]*\])?\s*;")
 
 
@@ -386,6 +422,29 @@ def _check_clocks(name: str, spec: EffectSpec) -> None:
     declared = _declared_uniforms(spec.source)
     seen: set[str] = set()
     for k, c in enumerate(spec.clocks):
+        if c.source:
+            # a carried clock reads two plain clocks declared above it, and
+            # wraps where its source does (a source that runs on would be
+            # multiplied by a level's number, and lose its low bits)
+            above = {x.uniform: x for x in spec.clocks[:k] if not x.source}
+            for u in (c.source, c.ladder):
+                if u not in above:
+                    raise SpecError(f"{name}: @clock {c.uniform} — {u} is no plain @clock "
+                                    "above this line (a carried clock reads two of them)")
+            if c.source == c.ladder:
+                raise SpecError(f"{name}: @clock {c.uniform} — its source and its ladder "
+                                "are one clock")
+            if above[c.source].period is None:
+                raise SpecError(f"{name}: @clock {c.uniform} — its source {c.source} has no "
+                                "period (a carried clock wraps where its source does)")
+            if c.uniform in by_uniform or c.uniform in seen:
+                raise SpecError(f"{name}: @clock {c.uniform} — that uniform is taken")
+            if c.uniform in declared:
+                raise SpecError(f"{name}: @clock {c.uniform} — leave the uniform undeclared: "
+                                "fx.py declares every clock beside u_phase")
+            seen.add(c.uniform)
+            spec.clocks[k] = replace(c, period=above[c.source].period)
+            continue
         factors: list[str] = []
         for word in c.rate.split("*"):
             if not word:
@@ -1003,9 +1062,16 @@ class FxState(writes.Observed):
             speed = v["speed"]
             self.phase[n] = self.phase.get(n, 0.0) + dt * speed
             spec = self.specs.get(n)
+            moved: dict[str, tuple[float, float]] = {}      # a plain clock's phase before, and its step
             for c in (getattr(spec, "clocks", None) or ()):
                 ph = clocks.setdefault(n, {})
-                x = ph.get(c.uniform, 0.0) + dt * speed * clock_rate(c, v)
+                was = ph.get(c.uniform, 0.0)
+                if getattr(c, "source", ""):
+                    x = was + carried_step(moved[c.ladder], moved[c.source])
+                else:
+                    step = dt * speed * clock_rate(c, v)
+                    moved[c.uniform] = (was, step)
+                    x = was + step
                 if c.period:
                     x %= c.period
                 ph[c.uniform] = x
@@ -1173,6 +1239,18 @@ def retaper_of(pid: str, files: dict[str, EffectSpec]
 
 # ---- GL ----
 
+FRAME_S = 1.0 / 60.0       # the frame interval a pass is told when there is no last frame
+MAX_DT = 0.25               # the longest frame interval a pass is told (a stall's)
+
+
+def frame_interval(t: float, last: float | None) -> float:
+    """The interval from the frame time `last` to `t`, in seconds: FRAME_S
+    with no last frame or none before `t`, at most MAX_DT."""
+    if last is None or not t > last:
+        return FRAME_S
+    return min(t - last, MAX_DT)
+
+
 # every effect is compiled inside this: the shared helpers (string 1,
 # shaders/_common.glsl), the lib (string 2) and the effect file (string 3)
 # — #line makes a compile error name the file's own line
@@ -1181,6 +1259,8 @@ uniform sampler2D u_src;   // the frame so far
 uniform vec2 u_res;        // its size, px
 uniform float u_phase;     // the effect's clock: seconds × its speed
 uniform float u_time;      // seconds, wall clock
+uniform float u_dt;        // seconds since the chain's last frame (FRAME_S on its first)
+uniform int u_frame;       // the chain's frame count (`FxChain._frame`)
 uniform float u_mix;       // its mix (wet/dry)
 uniform int u_blend;       // index into BLENDS
 uniform int u_opaque;      // 1 on an opaque ground (window, fullscreen): alpha stays 1
@@ -1372,6 +1452,9 @@ class FxChain:
         self._tried: dict[str, str] = {}        # name → source of the last attempt
         self.errors: dict[str, str] = {}
         self._frame = 0
+        self.dt = FRAME_S       # this chain frame's interval (`u_dt`, `_clock`)
+        self._clocked: tuple[int, float] | None = None  # (frame, t) of the last frame clocked
+        self.fed_by = None      # the node that fed this pass's input (`run_one`'s `source`)
         self.opaque = False     # the ground is opaque: every pass writes alpha 1 (Renderer.draw)
         self.mandel = None      # `mandel.Gl`, the hook's GL objects, made on first use
         # the dream's — its GL objects (`dreamhook.Gl`), the worker
@@ -1489,6 +1572,8 @@ class FxChain:
         self._set(prog, "u_res", (float(w), float(h)))
         self._set(prog, "u_phase", float(st.phase.get(name, 0.0)))
         self._set(prog, "u_time", float(t))
+        self._set(prog, "u_dt", float(getattr(self, "dt", FRAME_S)))
+        self._set(prog, "u_frame", int(self._frame))
         self._set(prog, "u_mix", float(v["mix"]))
         self._set(prog, "u_blend", int(v["blend"]))
         self._set(prog, "u_opaque", opaque)
@@ -1506,6 +1591,15 @@ class FxChain:
         for c in getattr(spec, "clocks", None) or ():
             self._set(prog, c.uniform, float(clocks.get(name, {}).get(c.uniform, 0.0)))
 
+    def _clock(self, t: float) -> None:
+        """The frame interval `dt` (`u_dt`): at the first pass of a chain
+        frame, the time from the first pass of the last chain frame that ran
+        one to `t` (`frame_interval`). Every later pass of the frame keeps it."""
+        at = getattr(self, "_clocked", None)
+        if at is None or at[0] != self._frame:
+            self.dt = frame_interval(t, None if at is None else at[1])
+            self._clocked = (self._frame, t)
+
     def ready(self, name: str) -> bool:
         """Whether effect `name` has a program to run (built now if it has
         not been tried): False for a file that never compiled."""
@@ -1517,7 +1611,7 @@ class FxChain:
                 res: tuple[int, int] | None = None,
                 field: moderngl.Texture | None = None,
                 knobs: dict[str, tuple[moderngl.Texture, float]] | None = None,
-                stack: dict | None = None) -> None:
+                stack: dict | None = None, source: Hashable | None = None) -> None:
         """One effect's pass (a `graph.Effect` node's): its
         program over `src` into `dst`'s viewport, every uniform set, the
         clocks moved first (once per frame time,
@@ -1543,7 +1637,14 @@ class FxChain:
         refused in words before it got here. `stack`: a delay's
         kept frames on the effect's `stack` port (`stack.DelayStack.read`: the
         array, each frame's layer and age newest first), bound on
-        unit 2; None, and the file's `stack_at` reads transparent black."""
+        unit 2; None, and the file's `stack_at` reads transparent black.
+        `source`: what names `src`'s picture within this chain frame (the
+        graph's node that fed it, `graph.FieldEffect.image`), so a hook may
+        share work between two passes over one picture (`flowhook`); None:
+        nothing does, and the texture alone is no such name (the pool hands
+        one texture to several pictures in a frame)."""
+        self._clock(t)
+        self.fed_by = source
         self.state.advance_to(t)
         spec = self.state.specs.get(name)
         given = knobs or {}
