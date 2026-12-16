@@ -108,10 +108,13 @@ from .view import (
     KEY_KNOBS,
     KEY_MEASURES,
     KEY_RAMPS,
+    LEVELS_MOST,
     MATTE_FEATHER,
     MATTE_FROM,
     N_MOD,
     PATTERN_KIND,
+    RATIO_LEAST,
+    RATIO_MOST,
     RESIZE_ASPECTS,
     RESIZE_FILTERS,
     RESIZE_FITS,
@@ -1896,6 +1899,27 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                  hi=float(INST_PERIOD), wrap=True, widget="knob",
                  fmt=lambda v: f"phase {v:.2f}", group=g,
                  persist=False, tip="Where the motion is in its turn right now.")
+    r.continuous(f"{name}.levels", label("Levels"), *_attr(st, "levels"), lo=1,
+                 hi=LEVELS_MOST, integer=True,
+                 fmt=lambda v: "1 level · not nested" if int(v) <= 1 else f"{int(v)} levels",
+                 group=g,
+                 tip="Nest the field in itself: this many of it about its centre, each "
+                     "smaller than the one outside it by Ratio. One copy nests a shape "
+                     "inside itself; a grid or a lattice nests the whole field. 1 is the "
+                     "field alone.")
+    r.continuous(f"{name}.ratio", label("Ratio"), *_attr(st, "ratio"),
+                 lo=RATIO_LEAST, hi=RATIO_MOST,
+                 fmt=lambda v: f"ratio {v:.3f}", group=g,
+                 tip="Each level's size against the one outside it.")
+    r.continuous(f"{name}.dive", label("Dive"), *_attr(st, "dive"), lo=-4.0, hi=4.0,
+                 fmt=lambda v: f"dive {v:+.2f} levels/s", group=g, widget="knob",
+                 tip="How fast the view falls into the nest, in levels a second: each "
+                     "level grows into the place of the one outside it, without end. "
+                     "Negative climbs out.")
+    # where the dive is: integrated by the host like `phase`
+    r.continuous(f"{name}.depth", label("Depth"), *_attr(st, "depth"), lo=0.0, hi=1.0,
+                 wrap=True, widget="knob", fmt=lambda v: f"depth {v:.2f}", group=g,
+                 persist=False, tip="Where the dive is between one level and the next.")
 
 
 # ---- the point clouds' values ----
@@ -1931,7 +1955,8 @@ NODE_PADS: dict[str, tuple[NodePad, ...]] = {
 _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLANE_NAMES),
                "points", "lines", "points_alpha", "lines_alpha", "screen_strokes",
                "frac_detail", "frac_far", "frac_near", "frac_dive", "frac_top",
-               "frac_additive", "faces", "faces_opacity", "three_d", "rotate",
+               "frac_additive",
+               "faces", "faces_opacity", "three_d", "rotate",
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
                "reset_w", "scale", "position.x", "position.y", "position.z", "orientation.x",
                "orientation.y", "orientation.z", "reset",
