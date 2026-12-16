@@ -8,7 +8,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import ui_browse, ui_command, ui_graph, ui_nav, ui_patch_browser
+from hyperspace import app, ui_browse, ui_command, ui_graph, ui_nav, ui_patch_browser
 from hyperspace.ui_command import ALL, COMMAND, NODE, PATCH, Entry
 
 SHAPE = "render:shape.1"
@@ -103,6 +103,48 @@ def test_its_key_puts_it_up_and_again_takes_it_down(palette):
     ui_nav.fire(r.panel, "ui.command")
     d.run(d.wait(2))
     assert not ui_command.is_open(r.panel)
+
+
+@pytest.mark.parametrize("name, key, scope", [("K", imgui.Key.k, ALL), ("P", imgui.Key.p, PATCH)])
+def test_a_held_chord_in_the_panels_window_opens_it_once_and_command_k_held_closes_it_once(
+        tmp_path, monkeypatch, name, key, scope):
+    """The loop polls GLFW and imgui hears GLFW's events, so one press reaches both."""
+    g, held = app.glfw, set()
+    monkeypatch.setattr(g, "get_key", lambda win, k: g.PRESS if (win, k) in held else g.RELEASE)
+    with build_rig(tmp_path) as r:
+        io = imgui.get_io()
+        io.display_size = imgui.ImVec2(1600, 900)
+        keys = app.Keys("render", "ctrl")
+
+        def step(frames: int) -> list[bool]:
+            """The loop's order: imgui's frame begun, the key rows, the panel drawn."""
+            up = []
+            for _ in range(frames):
+                imgui.new_frame()
+                keys.menu = ui_command.is_open(r.panel)
+                keys.typing = io.want_capture_keyboard or keys.menu
+                ui_nav.keys(r.panel, app.FrameKeys(keys))
+                r.panel.draw(1 / 60, 60.0)
+                imgui.end_frame()
+                up.append(ui_command.is_open(r.panel))
+            return up
+
+        def chord(code: int, ikey, down: bool) -> None:
+            for k in (g.KEY_LEFT_SUPER, code):
+                (held.add if down else held.discard)(("ctrl", k))
+            io.add_key_event(imgui.Key.mod_super, down)
+            io.add_key_event(ikey, down)
+
+        step(3)
+        chord(getattr(g, f"KEY_{name}"), key, True)
+        assert step(5) == [True] * 5
+        assert ui_command._state(r.panel)["scope"] == scope
+        chord(getattr(g, f"KEY_{name}"), key, False)
+        assert step(3) == [True] * 3
+        chord(g.KEY_K, imgui.Key.k, True)
+        assert not any(step(8)[2:])             # imgui spreads a chord's events over frames
+        chord(g.KEY_K, imgui.Key.k, False)
+        assert not any(step(3))
 
 
 def test_every_node_of_the_canvas_is_a_row(palette):

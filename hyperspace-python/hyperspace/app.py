@@ -1520,7 +1520,8 @@ class Keys:
     own. This is the `keys` the
     router's key rows read: pressed() is an edge, shift() / super() /
     control() the modifier state a "key:SHIFT+B" or "key:CONTROL+Z" row
-    needs (routing.MODIFIERS). R and F1–F8 / ⇧F1–F8 are
+    needs (routing.MODIFIERS). A key that went down while imgui had the
+    keyboard is no edge when imgui lets go of it: that press was the field's. R and F1–F8 / ⇧F1–F8 are
     table rows; Cmd+R and ↑ / ↓ stay in the
     loop (`frame`), Cmd+R claiming R's edge before the table reads it.
     """
@@ -1547,7 +1548,7 @@ class Keys:
     def pressed(self, key: int) -> bool:
         down = self._down(key)
         was = self.prev.get(key, False)
-        self.prev[key] = down
+        self.prev[key] = down or glfw.get_key(self.ctrl_win, key) == glfw.PRESS
         return down and not was
 
     def held(self, key: int, now: float) -> float:
@@ -2114,6 +2115,10 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     on_keys.router.keys(edges, beside=ui_nav.key_chords(h.panel))
     if h.panel is not None:
         ui_nav.keys(h.panel, edges, beside=_key_chords(on_keys.router))
+        # the palette's field is typed into, and a chord pressed in a render
+        # window leaves the keyboard there
+        if ui_command.asked(h.panel):
+            _quiet(lambda: glfw.focus_window(keys.ctrl_win))
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)

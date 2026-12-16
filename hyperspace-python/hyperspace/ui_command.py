@@ -183,6 +183,11 @@ def is_open(panel) -> bool:
     return bool(panel.__dict__.get(STATE, {}).get("open"))
 
 
+def asked(panel) -> bool:
+    """Has its key asked for the palette, which the next `draw` puts up?"""
+    return panel.__dict__.get(STATE, {}).get("ask") is not None
+
+
 def style(panel) -> str:
     """The palette's layout: this Mac's (`STYLE_KEY`), `FLOAT` at first."""
     st = _state(panel)
@@ -697,8 +702,10 @@ def draw(panel) -> None:
     # rows hear nothing: the palette's chords are read here, and it opens
     # in the start screen's place
     starting = bool(getattr(panel, "start_screen", False))
-    fresh = starting and not st["open"]         # (its chord, read here, is not its closing one)
-    if fresh:
+    # imgui sees the opening chord in the frame the palette opens, pressed in
+    # the panel's window: that press is not its closing one
+    fresh = not st["open"]
+    if fresh and starting:
         ask = ALL if _again(imgui.Key.k) else PATCH if _again(imgui.Key.p) else ask
     if ask is not None and not st["open"] and (starting or not imgui.is_popup_open(
             "", imgui.PopupFlags_.any_popup_id)):
