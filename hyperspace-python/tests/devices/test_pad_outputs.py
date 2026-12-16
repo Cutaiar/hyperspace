@@ -47,17 +47,16 @@ def test_sink_rows_become_one_effects_written_only_on_change():
     assert len(dev.writes) == 2                              # the same effects: no write
 
 
-def test_a_recording_blinks_the_light_bar_red_and_pulses_the_mic_light():
+def test_a_recording_blinks_the_light_bar_red_and_leaves_the_rest():
     was = sony.Effects(light=(0, 0, 255), players=sony.player_bits(1), rumble_low=0.4,
                        left=sony.Trigger("resist", start=0.15, strength=0.5))
     full = devices.recording_effects(was, 10.0)
     dim = devices.recording_effects(was, 10.0 + devices.RECORD_BLINK_S / 2)
-    assert full.light == devices.RECORD_LIGHT and full.mic == devices.MIC_PULSE
-    assert dim.mic == devices.MIC_PULSE
+    assert full.light == devices.RECORD_LIGHT
     assert dim.light[0] < full.light[0] and dim.light[0] > 0 and dim.light[1:] == (0, 0)
     assert devices.recording_effects(was, 11.0).key() == full.key()     # the blink comes round
     for e in (full, dim):                                   # the rest is as it was
-        assert (e.players, e.rumble_low, e.left) == (was.players, was.rumble_low, was.left)
+        assert (e.players, e.rumble_low, e.left, e.mic) == (was.players, was.rumble_low, was.left, 0)
     assert was.light == (0, 0, 255) and was.mic == 0
 
     # the pad device shows it while `record.on` is on, and the pad's own colour once it is off
@@ -76,7 +75,7 @@ def test_a_recording_blinks_the_light_bar_red_and_pulses_the_mic_light():
     state["on"] = True
     dev.send(reg, None)
     assert dev.io.sent.light[1:] == (0, 0) and dev.io.sent.light[0] > 0
-    assert dev.io.sent.mic == devices.MIC_PULSE
+    assert dev.io.sent.mic == 0
     state["on"] = False
     dev.send(reg, None)
     assert dev.io.sent.light == (0, 255, 0) and dev.io.sent.mic == 0

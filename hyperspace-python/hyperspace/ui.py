@@ -975,7 +975,7 @@ CHEATSHEET = [
     ("pad S N · E W", "faces · lines · points · screen strokes"),
     ("pad BACK", "freeze what the pad is pushing · tap, or hold"),
     ("Edge back / Fn", "freeze, as BACK"),
-    ("DualSense CREATE", "record: hold to start, hold to stop · the light bar blinks red"),
+    ("DualSense CREATE", "record: hold to start, tap to stop · the light bar blinks red"),
     ("LB / RB", "previous / next shape"),
     ("d-pad ↑ / ↓", "brightness"),
     ("sticks", "turn · zoom ↕ 4D spin ↔ — click resets each"),

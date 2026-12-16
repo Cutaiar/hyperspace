@@ -129,8 +129,9 @@ _JOYCON_L_LAYOUT = (*_JOYCON_ROWS, ("VIEW", "totem.reset", "fire", 1.0),
 _JOYCON_R_LAYOUT = (*_JOYCON_ROWS, ("MENU", "totem.reset", "fire", 1.0),
                     ("GUIDE", "totem.on", "toggle", 1.0),
                     ("RB", "deck.chase", "momentary", 1.0))
-# Create, held, starts and stops the recording on every Sony pad (a brush
-# does nothing), so Create is not the base chase there. Hold-to-save is the
+# Create, held, starts the recording on every Sony pad (a brush does
+# nothing) and, while it records, a press stops it, so Create is not the
+# base chase there. Hold-to-save is the
 # Edge's alone; its two back buttons and its two Fn buttons each hold the
 # base chase, as BACK does on a pad with no layout: a tap keeps what the pad
 # is pushing, a hold goes on keeping it

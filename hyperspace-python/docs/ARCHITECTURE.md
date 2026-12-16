@@ -1431,7 +1431,7 @@ resistance, the player lights, the mic light), one `Effects` a frame over
 the pad's identity (`devices.pad_effects`), written by the hid reader only
 when it changed. While `record.on` is on, `PadDevice.send` lays the
 recording's lights over that (`devices.recording_effects`): the light bar
-blinking red and the mic light pulsing, whatever a sink row sends them. A
+blinking red, whatever a sink row sends it. A
 point cloud
 is no scheme at all: `DeviceRegistry.clouds` holds it as `cloud:<role>`,
 off the Router.

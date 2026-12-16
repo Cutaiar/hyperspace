@@ -524,20 +524,28 @@ def recording(reg):
 
 
 @pytest.mark.parametrize("model", [MODELS["dualsense"], EDGE], ids=lambda m: m.id)
-def test_create_held_starts_and_stops_the_recording_on_a_sony_pad(model):
+def test_create_held_starts_the_recording_and_a_press_stops_it_on_a_sony_pad(model):
     reg, _, router, pad = layout_rig(model, [routing.Binding("pad:VIEW", CHASE_PARAM, "momentary")])
     rec = recording(reg)
     hold_create(router, pad, 0.05)
     assert rec.on is False                                  # a brush records nothing
     hold_create(router, pad, routing.HOLD_S + 0.1, start=200.0)
     assert rec.on is True
-    pad.frame(hold=("VIEW",))                               # once per press, however long
+    pad.frame(hold=("VIEW",))                               # recording: the press stops it
     router.pad(pad, now=300.0, buttons=True)
-    pad.frame(hold=("VIEW",))
+    assert rec.on is False
+    pad.frame(hold=("VIEW",))                               # and held on, starts nothing
     router.pad(pad, now=305.0, buttons=True)
     assert rec.on is False
-    router.pad(pad, now=310.0, buttons=True)
-    assert rec.on is False
+    pad.frame()
+    router.pad(pad, now=306.0, buttons=True)
+    pad.frame(hold=("VIEW",))                               # started, and held on: once per press
+    router.pad(pad, now=400.0, buttons=True)
+    pad.frame(hold=("VIEW",))
+    router.pad(pad, now=401.0, buttons=True)
+    assert rec.on is True
+    router.pad(pad, now=410.0, buttons=True)
+    assert rec.on is True
     # Create is the layout's alone: no table row on it is heard
     assert reg[CHASE_PARAM].value is False
 

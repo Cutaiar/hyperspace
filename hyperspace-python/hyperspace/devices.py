@@ -1163,24 +1163,21 @@ def pad_effects(vals: dict[int, float], identity) -> object:
 
 
 # while output 1 is recorded (media/record.py's `record.on`) a pad with a
-# light bar or a mic light says so: the bar blinks red, full then dim, and
-# the mic light pulses
+# light bar says so: the bar blinks red, full then dim
 RECORD_PARAM = "record.on"
 RECORD_LIGHT = (255, 0, 0)
 RECORD_DIM = 0.2         # the blink's low half, of the full red
 RECORD_BLINK_S = 1.0     # one blink, full then dim
-MIC_PULSE = 2            # `sony.Effects.mic`: the mic light breathing
 
 
 def recording_effects(effects, now: float):
     """`effects` as a pad shows them while the app records, at `now`
     (seconds, any steady clock): the light bar red in place of its colour,
     full for the first half of each `RECORD_BLINK_S` and dim for the
-    second, and the mic light pulsing. Rumble, the triggers and the player
-    lights are left as they are. A pad shows what it has of the two."""
+    second. Everything else is left as it is."""
     full = (now % RECORD_BLINK_S) < RECORD_BLINK_S / 2
     k = 1.0 if full else RECORD_DIM
-    return replace(effects, light=tuple(round(c * k) for c in RECORD_LIGHT), mic=MIC_PULSE)
+    return replace(effects, light=tuple(round(c * k) for c in RECORD_LIGHT))
 
 
 class BridgeDevice(Base):
