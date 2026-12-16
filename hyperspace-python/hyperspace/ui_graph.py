@@ -1151,10 +1151,16 @@ def page(panel, dt: float) -> None:
     if drawn:
         pos, size = details_rect((origin.x, origin.y), (avail.x, avail.y), wide, side,
                                  band_height(avail.y, ui_pane.showing(panel) != ui_pane.SELECTION))
-        st["pane_takes"] = (("beside", size[0] + TEMPO_GAP if up else 0.0) if wide
-                            else ("below", size[1]))
-        # sliding in from the page's edge, on whole pixels
-        pos = (pos[0] + float(round((1.0 - side_t) * size[0])), pos[1])
+        if wide:
+            # at rest it stands `RAIL_PAD` in from the page's edge, as the rail's
+            # cards do from theirs, and `TEMPO_GAP` clear of the canvas; it
+            # slides the whole of that, so the canvas's edge reaches the page's
+            # as the last of it leaves (whole pixels)
+            takes = size[0] + TEMPO_GAP + RAIL_PAD
+            st["pane_takes"] = ("beside", takes if up else 0.0)
+            pos = (pos[0] - RAIL_PAD + float(round((1.0 - side_t) * takes)), pos[1])
+        else:
+            st["pane_takes"] = ("below", size[1])
     else:                                       # shut: all the canvas, and a px of pane for the flow
         pos, size = (origin.x + avail.x - 1.0, origin.y), (1.0, 1.0)
         st["pane_takes"] = ("beside", 0.0)
@@ -1205,8 +1211,11 @@ def page(panel, dt: float) -> None:
         if x1 > x0 + 1.0:           # the page's ground, under the rail or the pane and its gap
             page_list.add_rect_filled(imgui.ImVec2(x0, origin.y - 1.0),
                                       imgui.ImVec2(x1, origin.y + canvas.y + 1.0), ground)
-    _round_frame(page_list, free, (show_x1, origin.y + clear[1]), style.child_rounding,
-                 bottom=wide, right=show_x1 < origin.x + canvas.x)
+    # (its right corners square off over the last of the pane's slide: at the
+    # page's edge they are square)
+    r = style.child_rounding
+    _round_frame(page_list, free, (show_x1, origin.y + clear[1]), r, bottom=wide,
+                 right=min(max(origin.x + canvas.x - show_x1, 0.0), r))
     if rail is not None:
         with _dimmed(panel):
             _rail(panel, st, cards, *rail, rail_up, rail_open_w - 2 * RAIL_PAD)
@@ -1252,37 +1261,36 @@ def page(panel, dt: float) -> None:
 
 
 def _round_frame(dl, lo: tuple[float, float], hi: tuple[float, float], r: float,
-                 bottom: bool = True, right: bool = True) -> None:
+                 bottom: bool = True, right: float | None = None) -> None:
     """Round the corners of what is drawn in the rect `lo`–`hi` and frame
-    it: the page's ground laid over each corner outside a quarter circle of
-    radius `r` (the canvas's picture is square, and nothing clips it), then
-    the border round the whole. `bottom` false leaves the lower two corners
-    square, `right` false the right two (the rect runs to the page's edge)."""
+    it: the page's ground laid over each corner outside a quarter circle
+    (the canvas's picture is square, and nothing clips it), then the border
+    round the whole. The radius is `r`; `right` is the right two corners'
+    (None: `r`; 0: square, where the rect runs to the page's edge), and
+    `bottom` false leaves the lower two square."""
     ground = imgui.get_color_u32(imgui.Col_.window_bg)
     (x0, y0), (x1, y1) = lo, hi
-    # each corner: where it is, and the way in from it
-    for cx, cy, sx, sy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
-        if (sy < 0 and not bottom) or (sx < 0 and not right):
+    rr = r if right is None else right
+    steps = [k * math.pi / 2 / ROUND_STEPS for k in range(ROUND_STEPS + 1)]
+    outline: list[imgui.ImVec2] = []
+    # each corner, clockwise from the top left: where it is, the way in from it, its radius
+    for cx, cy, sx, sy, cr in ((x0, y0, 1, 1, r), (x1, y0, -1, 1, rr),
+                               (x1, y1, -1, -1, rr if bottom else 0.0),
+                               (x0, y1, 1, -1, r if bottom else 0.0)):
+        if cr <= 0.5:
+            outline.append(imgui.ImVec2(cx, cy))
             continue
-        out = imgui.ImVec2(cx - sx, cy - sy)        # a pixel past the corner: the old frame's too
-        mid = (cx + sx * r, cy + sy * r)
-        pts = [imgui.ImVec2(mid[0] - sx * r * math.cos(t), mid[1] - sy * r * math.sin(t))
-               for t in (k * math.pi / 2 / ROUND_STEPS for k in range(ROUND_STEPS + 1))]
+        mid = (cx + sx * cr, cy + sy * cr)
+        arc = [imgui.ImVec2(mid[0] - sx * cr * math.cos(t), mid[1] - sy * cr * math.sin(t))
+               for t in steps]
+        out = imgui.ImVec2(cx - sx, cy - sy)        # a pixel past the corner: the square frame's too
         # past the arc's two ends, along the edges, so no sliver of the square frame shows
-        pts = [imgui.ImVec2(cx - sx, mid[1]), *pts, imgui.ImVec2(mid[0], cy - sy)]
+        pts = [imgui.ImVec2(cx - sx, mid[1]), *arc, imgui.ImVec2(mid[0], cy - sy)]
         for p, q in itertools.pairwise(pts):
             dl.add_triangle_filled(out, p, q, ground)
-    F = imgui.ImDrawFlags_
-    flags = F.round_corners_top_left
-    if right:
-        flags |= F.round_corners_top_right
-    if bottom:
-        flags |= F.round_corners_bottom_left
-        if right:
-            flags |= F.round_corners_bottom_right
-    dl.add_rect(imgui.ImVec2(x0, y0), imgui.ImVec2(x1, y1),
-                imgui.get_color_u32(imgui.Col_.border), r,
-                imgui.get_style().child_border_size, flags)
+        outline += arc if sx * sy > 0 else arc[::-1]    # (the arc runs from its side edge: clockwise)
+    dl.add_polyline(outline, imgui.get_color_u32(imgui.Col_.border),
+                    imgui.get_style().child_border_size, imgui.ImDrawFlags_.closed)
 
 
 SLIDE_RATE = 45.0        # the rail's and the side pane's slide: a critically damped spring's

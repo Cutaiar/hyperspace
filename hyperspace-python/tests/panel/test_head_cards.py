@@ -22,7 +22,9 @@ def test_the_rail_and_the_pane_are_the_pages_whole_height_over_the_canvas_edges(
     assert py == pytest.approx(cy) and ph == pytest.approx(ch)   # the pane: the canvas's height
     # flush with the window's sides, under the top bar
     assert (cx, cy) == (0.0, ui_graph.TOP_H) and cw == imgui.get_io().display_size.x
-    assert px + _pw == pytest.approx(cx + cw)                    # the pane over the canvas's edge
+    # the pane over the canvas's edge, as far in from the page's as the rail's cards are
+    assert px + _pw == pytest.approx(cx + cw - ui_graph.RAIL_PAD)
+    assert st["pane_takes"] == ("beside", _pw + ui_graph.TEMPO_GAP + ui_graph.RAIL_PAD)
     assert st["head_bars"] == set()
     rail = st["rail_takes"]
     assert 0 < rail < px - cx                                    # canvas shows between the two
