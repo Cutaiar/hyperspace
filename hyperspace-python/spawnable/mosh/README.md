@@ -1,6 +1,6 @@
 # Mosh patches
 
-Twelve spawnable patches (`hyperspace.patch/18`) for trying datamosh without a
+Fifteen spawnable patches (`hyperspace.patch/18`) for trying datamosh without a
 codec: **Flow** (the motion in a picture, as a field) and **Mosh** (last
 frame's picture dragged along that motion, partly made new from the source
 each frame). They are not part of the app (nothing ships with it). Copy them
@@ -23,7 +23,8 @@ is listed as `KEPT THEIRS`.
 
 ## How one is wired
 
-Every mosh patch but `mosh-transfer` has one picture in and one out, so it
+Every mosh patch but the two-picture ones (`mosh-transfer`, `mosh-crossflow`,
+`mosh-lit-transfer`, `mosh-colour-wind`) has one picture in and one out, so it
 splices onto any picture cable:
 
 ```
@@ -54,6 +55,9 @@ the Flow and the Mosh.
 | `mosh-swirl` | The melt with its motion bent: a Swirl between the Flow and the Mosh whirls the smear round the middle and lets it wander with drifting noise. |
 | `mosh-kick` | Moshes between the beats and comes clean on each kick: the sub band pushes Refresh. |
 | `mosh-transfer` | One picture's motion moves another. Two inlets: **motion** into the Flow, **paint** into the Mosh. |
+| `mosh-crossflow` | Two pictures' motion added. Two inlets: **paint** is dragged by its own motion plus the **motion** inlet's (a Flow of each, Combine add). |
+| `mosh-lit-transfer` | The **motion** inlet's movement drags the **paint** inlet only where the paint is bright (its Flow × the paint's brightness, Combine multiply): highlights smear, shadows hold. |
+| `mosh-colour-wind` | The **wind** inlet's red and green push the **paint** inlet sideways and up (To field red/green, scaled small), added to the paint's own motion and slowly swirled. |
 | `flow-stretch` | No feedback: the picture displaced by its own motion (Flow into Displace), smeared back along its path. |
 
 `tests/library/test_spawnable_sets.py` reads each one, spawns it through
