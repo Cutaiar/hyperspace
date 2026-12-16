@@ -2060,7 +2060,8 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     its cards, `open_w` inside its padding, which `size` clips. `st["head_bars"]` is the keys
     drawn as bars."""
     imgui.set_cursor_screen_pos(imgui.ImVec2(*pos))
-    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(RAIL_PAD, RAIL_PAD))
+    # (no padding over its first card: its top is the canvas's)
+    imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(RAIL_PAD, 0.0))
     imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
     flags = imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
