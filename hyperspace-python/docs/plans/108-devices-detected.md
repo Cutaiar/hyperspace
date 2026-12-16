@@ -5,154 +5,201 @@ answers). The direction, in the owner's terms:
 
 - **Two things are on the screen: the meta controller and the patch.** Those
   are the model. Install, show, rig and environment are not: each is an
-  in-between object that hides state from the person using the program. They
-  go.
+  in-between object that hides state. They go.
 - **Patches are ephemeral.** Load one, play a minute or two, move on, or
   compose something onto it and move on. Nothing about a device may need
   setting up again after a patch change.
-- **What persists between patches is the meta controller's,** and the meta
-  controller saves itself. There is no Save for it and nothing to open: one
-  meta controller per Mac, always the one on the screen.
+- **Hyperspace is live, improvised performance software.** Audio
+  reactivity is set up at the start of a night and runs all night. Every
+  patch played hooks into it.
+- **The meta controller is per Mac and saves itself.** There is no Save for
+  it and nothing to open.
+- **Everything needed to use a device is in a spawnable patch** (a group, in
+  `<library>/patches/`, synced through Drive like every other patch). No
+  per-Mac setup stands between a group and a working device, except facts
+  about a physical unit on that Mac (a Leap's calibration).
 - **Devices are a universal registry of what Hyperspace supports.** Plug a
   supported device into any Mac and it shows up on GRAPH and works.
-- **What a physical unit needs that can't be detected** (a Leap's
-  calibration, a Kinect's options, later stereo calibration, a display's
-  output, fullscreen and flips) has a sane default in code and a per-Mac
-  override in the `devices` section of this Mac's settings file.
-- **Analyzers are not in the patch.** They keep running across patch
-  changes, as the meta controller's.
+- **Persistent setups are low stakes.** If analyzers get into a bad state,
+  delete their group and spawn it again, and in a minute everything is
+  hooked up as before.
 
-The facts in §1 come from a read of `main` at `4ae9b4e` and of the library's
-`devices.json` and three patches on 2026-12-16. Check each against the code
-before relying on it. Where they disagree, the code is right.
+## 0. The case this plan has to make work
 
-## 0. The model
+1. Claude is asked for "a node group of analyzers for a full band on the
+   Scarlett 18i20" and writes it to `<library>/patches/`.
+2. Dan picks it from GRAPH's spawnable patches and plugs in the Scarlett.
+   The analyzers appear, listening to the Scarlett's inputs, in the meta
+   controller.
+3. Dan flips decks and loads patch after patch all night. The analyzers
+   never stop, and every patch whose rows name their lanes (`lane@kick:2`)
+   reacts to them.
+4. Something goes wrong with the analyzers. Dan deletes the group and spawns
+   it again. Same analyzer ids, the group's known-good tuning; every patch's
+   rows are live again with no rewiring. About a minute.
+5. Dylan unplugs the Scarlett from Dan's Mac, plugs it into his, picks the
+   same group on his Mac. It works the same.
+
+Each section below says what makes a step of this work.
+
+## 1. The model
 
 | thing | what it holds | where | saved |
 |---|---|---|---|
-| **A patch** | A look: values, effects, routes on device rows, groups composed on. | `<library>/loadable/`, shared by both Macs. | By you (Save, a pad save), as now. |
-| **The meta controller** | Everything that keeps running across patches: tempo, the hands' settings, **the analyzers and their tuning**, the desk's rows, players and who holds what, the pads' bank, the DAW bridge, MIDI-out, OSC. | `<home>/machine.json`, namespace `meta`. This Mac's. | **By itself**, a moment after every change and at quit. |
-| **Device settings** | Per-unit overrides of the catalog's defaults: calibration, a Kinect's options, a display's output and flips, which serial is which seat. | `<home>/machine.json`, namespace `devices`. This Mac's. | By itself. |
-| **The catalog** | Every supported device type: how it is recognised, its role, its defaults. | Code. | A commit. |
-| **Connected devices** | What is plugged in now. | Memory. | Never saved: the hardware answers. |
+| **A patch** | A look: values, effects, routes on device rows. | `<library>/loadable/`, shared. | By you, as now. |
+| **A spawnable patch (a group)** | Something to compose: look members (nodes, routes) and **meta members** (analyzers, an OSC input, desk rows on meta params). The way to use a device. | `<library>/patches/`, shared through Drive, as now. | By you (Save as patch, Update patch), as now. |
+| **The meta controller** | Everything that keeps running across patches: the analyzers and the groups they came from, tempo, the hands' settings, the desk's rows, players, the pads' bank, the DAW bridge, MIDI-out, OSC. | `<home>/machine.json`, namespace `meta`. This Mac's. | **By itself.** |
+| **Device settings** | Per-unit facts about this Mac's hardware: calibration, a Kinect's options, a display's output, fullscreen and flips, which serial is which seat. | `<home>/machine.json`, namespace `devices`. This Mac's. | By itself. |
+| **The catalog** | Every supported device type: how it is recognised, its role, its inputs, its defaults. | Code. | A commit. |
+| **Connected devices** | What is plugged in now. | Memory. | Never: the hardware answers. |
 
-**One rule for saving:** a patch is saved when you save it; everything else
-saves itself, on this Mac. There is no third kind.
+**Saving:** patches and groups are saved when you save them; everything else
+saves itself, on this Mac.
 
-**One rule for where a thing goes:** if it must keep running when the patch
-changes, it is the meta controller's. If it belongs to one look, it is the
-patch's. If it is a fact about one physical unit on this Mac, it is a device
-setting. Whether a device exists is never stored.
+**Where a thing goes:** if it must keep running when the patch changes, the
+meta controller's. If it belongs to one look, the patch's. If it is a fact
+about one physical unit on this Mac, a device setting. To carry any of it to
+another Mac or keep it for later, put it in a group. Whether a device exists
+is never stored.
 
-**Swapping persistent setups is composing,** not opening a file. A group in
-the library ("band analyzers on the Volt", "Kinect over the stage", "FLX4
-deck controls") is spawned onto GRAPH. Its patch-side members land in the
-deck's patch, and its persistent members (analyzers, an OSC input) land in
-the meta controller. Removing them is deleting their nodes. Every setup you
-can swap in is therefore a visible group, and the state it leaves behind is
-visible nodes.
+**A spawn lands each member where it lives:** look members in the deck's
+patch, meta members in the meta controller. The group stays one thing on
+GRAPH while any of its members are there.
 
-## 1. What is there now
+## 2. What is there now
 
-Every piece of state that survives a patch change, on `main`:
+Every piece of state that survives a patch change, on `main` at `4ae9b4e`:
 
 | state | file | shared or per Mac | written |
 |---|---|---|---|
 | Meta controller values (tempo, hands, analyzer tuning, output) | install `tuning` | shared, one of many installs | **only on Save install** |
 | Pads' bank, startup patch, playlist, band strip modules | install | shared | on a pad save (the document as last loaded or saved) |
-| Which devices exist; analyzer, bridge, OSC, MIDI-out definitions | `<library>/devices.json` | shared, belongs to no install | automatically (read–merge–write through Drive) |
+| Which devices exist; analyzer, bridge, OSC, MIDI-out definitions | `<library>/devices.json` | shared, belongs to no install | automatically, through Drive |
 | A display's output, fullscreen, flips | `<library>/displays.json` | shared | automatically |
-| The desk's meta controller rows | `<home>/bindings.json` | per Mac | automatically, at once |
+| The desk's meta controller rows | `<home>/bindings.json` | per Mac | automatically |
 | Who holds which controller | `<home>/players.json` | per Mac | automatically |
 | Device on/off; last-seen list | `devices.here.json`, `devices.last.json` | per Mac | automatically |
 | The Leap's box | `<home>/hands.json` | per Mac | by calibration |
 | Recording preset | `<home>/record.here.json` | per Mac | automatically |
-| Last install, recent patches, launch, panel, window places | `<home>/machine.json` (`hyperspace.machine/1`, `machinestore`) | per Mac | automatically |
-| Library path, seeds, options | `<home>/config.toml` | per Mac | by hand, read at launch |
+| Last install, recent patches, launch, panel, window places | `<home>/machine.json` (`machinestore`) | per Mac | automatically |
+| Library path, record folder, dream, trackpad, device and output seeds | `<home>/config.toml` | per Mac | by hand, read at launch |
 
-- **An install** (`<library>/installs/<name>.json`, `hyperspace.install/2`,
-  `library.Install`) is the meta controller's saved file, any number of them,
-  one open. A launch opens the one this Mac opened last. The panel offers
-  Open, New, Save and Save as (`install_open`, `install_new`,
-  `install_save`). A pad save writes the file as it was last loaded or saved
-  (`Install.write`), so **live tuning is lost unless Save install is
-  pressed**. Two Macs on one install: the later save wins. "Show" is the old
-  name of an install (`hyperspace.project`, refused and lifted by the tool),
-  still in UI words and ARCHITECTURE.
-- **The environment** is the code's word for the device list. The panel's
-  tooltips call it "the rig's" (`ui_routing.REMOVAL_TIP`,
-  `ui_graph.OUTSIDE_TIP`).
+- **The installs in the library** are five, all unnamed (`untitled`,
+  `untitled 4` to `untitled 7`), each with one or two patches in its bank,
+  no startup patch and no playlist. One holds tuning for the default
+  `analyzer`; none holds tuning for the band analyzers (`ac-drums`, `vox`,
+  …), which run on their defaults.
 - **One analyzer is spread over three files with three save rules:** it
-  exists in `devices.json` (automatic, shared, no install), its tuning is in
-  the install (by hand, per install), and the desk row controlling it is in
-  `bindings.json` (automatic, per Mac).
-- **`machine.json`** (`machinestore.py`) is one file with a namespace per
-  owner (`OWNERS`: `library`, `panel`, `windows`), one lenient reader and
-  one writer that merges an owner's keys under a lock and replaces the file
-  whole through a temporary file. `windows.displays` holds a window's spot
-  per display label.
-- **The library's list today** (18 entries): `edge`, `xbox`, `joy`
-  (Nintendo), `p2` (any pad), `apc40`, `ddj-flx4`, `leap`, `camera`, `room`
-  (Kinect), `room2` (`kind = "kinect2"`), `bh` (audio-in, "Volt 276"), six
-  analyzers on `bh` or `audio`, `bridge` (off). The group
-  `full-band-blackhole` uses `bh` for a different interface, BlackHole 16ch.
+  exists in `devices.json`, its tuning is in the install, and a desk row on it
+  is in `bindings.json`.
+- **A spawn of a group with analyzers today** lands the interface and its
+  analyzers in `devices.json` (`graphview.land_spawn_devices`). A role the
+  list has is used, not replaced; one set up differently is a row of the
+  spawn's sheet. The group's interface entry names a CoreAudio device
+  (`full-band-blackhole`: `"role": "bh", "device": "BlackHole 16ch"`), and
+  the shared list names a different one under the same role (`bh` = "Volt
+  276").
+- **`machine.json`** (`machinestore.py`): one file, a namespace per owner
+  (`OWNERS`: `library`, `panel`, `windows`), one lenient reader, one writer
+  that merges an owner's keys under a lock and replaces the file whole.
 - **Where patches name a device role:** Kinect patches as a node's `device`
-  and in sources (`"device": "room"`, `cloud:room`); desk rows a MIDI desk's
-  role (`note@ddj-flx4`); analyzer lanes the analyzer's id (`lane@vox`); pad
-  rows the **player** (`pad@p2:A`), not the pad.
+  and in sources (`"device": "room"`, `cloud:room`, `kinect:room/depth`);
+  desk rows a MIDI desk's role (`note@ddj-flx4`); analyzer lanes the
+  analyzer's id (`lane@vox`); pad rows the player (`pad@p2:A`).
 
-## 2. The meta controller's state
+## 3. The meta controller's state
 
-**Where:** `<home>/machine.json`, a new owner `meta` in `machinestore.OWNERS`.
+`<home>/machine.json`, a new owner `meta`:
 
 ```json
 {"schema": "hyperspace.machine/2",
  "meta": {
-   "values":    {"tempo.bpm": 124.0, "hands.smooth": 0.4, "band.vox.gain": 0.8},
-   "analyzers": {"vox":  {"source": "volt-276", "taps": [[9, 0.5], [10, 0.5]], "name": "vocals"},
-                 "kick": {"source": "volt-276", "taps": [[1, 1.0]], "name": "kick"}},
-   "osc":       {"phone": {"axes": ["/x", "/y"], "hits": ["/hit"], "rest": 0.5}},
-   "midi_out":  {"daw":   {"port": "IAC Bus 1", "carries": "leap"}},
-   "bridge":    {"send": ["lane@vox:*"], "encoding": "pitch"},
+   "values":    {"tempo.bpm": 124.0, "hands.smooth": 0.4, "band.kick.gain": 0.8},
+   "groups":    {"scarlett-full-band": {"patch": "audio/scarlett-full-band",
+                                        "members": ["kick", "snare", "bass", "gtr", "vox"]}},
+   "analyzers": {"kick": {"source": "scarlett-18i20", "taps": [[1, 1.0]], "name": "kick"},
+                 "vox":  {"source": "scarlett-18i20", "taps": [[9, 0.5], [10, 0.5]], "name": "vocals"}},
+   "osc":       {},
+   "midi_out":  {},
+   "bridge":    {"send": ["lane@kick:*"], "encoding": "pitch"},
    "desk":      [{"src": "cc@apc40:48", "op": "set", "target": "band.vox.gain"}],
    "players":   {"p1": ["edge"], "p2": ["xbox"]},
    "bank":      ["distort/wave-petals", "kinect-mirror", null],
    "startup":   "kinect-mirror",
-   "playlist":  "friday",
-   "modules":   {"band": "four-piece"}
+   "playlist":  null
  },
- "devices": { "…": "§5" },
- "library": {}, "panel": {}, "windows": {}}
+ "devices": {}, "library": {}, "panel": {}, "windows": {}, "record": {}, "dream": {}, "trackpad": {}}
 ```
 
-- **What folds in:** the install's `tuning` (as `values`), `bank`,
-  `startup`, `plays`, `modules`; the analyzer, OSC, MIDI-out and bridge
-  entries of `devices.json`; `bindings.json` (as `desk`); `players.json`.
-  Each keeps its own schema of keys inside its key; this plan moves them and
-  does not redesign them.
-- **Saving itself.** Every change marks the namespace dirty. A worker writes
-  it through `machinestore.write` at most once every `SAVE_S` (2 s) after
-  the last change, and once at quit. The frame thread never touches the
-  disk. A crash loses at most the last `SAVE_S`. The home is local disk, so
-  there is no stall to wait for.
-- **Undo** stays as it is: the meta controller's own stack
-  (`undo.installed_meta`, renamed). Undo changes the state, and the state
-  saves itself.
-- **Per Mac.** Each Mac's meta controller is its own: the analyzers tap the
-  interface plugged into that Mac, the desk's rows answer that Mac's desk.
-  Nothing about it is shared through Drive, so there is no merge, no hold
-  and no last-writer race between Macs. What both Macs share is patches and
-  groups (the library). Getting Mac A's analyzers onto Mac B is spawning the
-  same group on B.
-- **Launch:** read `meta`, open the devices that are connected, land the
-  patch `library.launch_opens` says (`startup` now read from `meta`).
+- **What folds in:** the install's `tuning` (as `values`), `bank`, `startup`,
+  `plays`, `modules`; the analyzer, OSC, MIDI-out and bridge entries of
+  `devices.json`; `bindings.json` (as `desk`); `players.json`. Each keeps its
+  own keys; this plan moves them and does not redesign them.
+- **`groups`** remembers which meta members each spawned group landed, so
+  the group can be deleted, updated or spawned again as one thing.
+- **Saving itself:** every change marks `meta` dirty; a worker writes it
+  through `machinestore.write` at most once every `SAVE_S` (2 s) after the
+  last change, and at quit. The frame thread never touches the disk. A crash
+  loses at most the last `SAVE_S`.
+- **Undo** stays the meta controller's own stack. Undo changes the state,
+  and the state saves itself.
+- **Launch:** read `meta`, open what is connected, land the patch
+  `library.launch_opens` says.
 
-**What goes with the install:** `library.Install` as a file kind,
+**What goes with the install:** `library.Install` as a document,
 `<library>/installs/`, `install_open` / `install_new` / `install_save`, the
 panel's install menu, `machine.json`'s `last_install`, an install load's
 undo, and "show" in UI words and ARCHITECTURE.
 
-## 3. The catalog
+## 4. Groups that carry devices (steps 1, 2, 4, 5)
+
+A group's document gains an `analyzers` key in place of today's `devices`
+(and `osc` where it carries one). It names devices **only by catalog role**,
+never by a CoreAudio name or a Mac's setup:
+
+```json
+{"schema": "hyperspace.patch/19",
+ "name": "scarlett full band",
+ "analyzers": {
+   "kick":  {"source": "scarlett-18i20", "taps": [[1, 1.0]], "name": "kick",
+             "tuning": {"layout": "kick-6", "gain": 0.9}},
+   "snare": {"source": "scarlett-18i20", "taps": [[2, 1.0]], "name": "snare"},
+   "bass":  {"source": "scarlett-18i20", "taps": [[5, 0.5], [6, 0.5]], "name": "bass"},
+   "gtr":   {"source": "scarlett-18i20", "taps": [[7, 0.5], [8, 0.5]], "name": "guitar"},
+   "vox":   {"source": "scarlett-18i20", "taps": [[9, 0.5], [10, 0.5]], "name": "vocals"}
+ },
+ "nodes": [], "routes": []}
+```
+
+- **Spawn:** each analyzer lands in `meta.analyzers` under the group's id, with
+  the group's tuning, and `meta.groups` records the group. If the Scarlett
+  is plugged in, they listen at once; if not, they wait ("waiting for
+  scarlett-18i20") and start when it is.
+- **Ids are the contract with patches.** A patch's rows name `lane@kick:2`.
+  Spawning the same group always gives the same ids, so every patch that
+  names them is live again with no rewiring. Ids are never renamed on spawn.
+- **Spawning over what is there replaces it.** An analyzer id the meta
+  controller already has is replaced by the group's definition and tuning,
+  and the GRAPH says which ones. That is the repair: no sheet, no "keep
+  mine". It replaces today's rule that a role the list has is used and a
+  difference is a row of the spawn's sheet (DECISIONS: "A device member is
+  landed once, by role").
+- **Delete the group:** its analyzers leave the meta controller, and the
+  rows on their lanes rest. One undo step, with no question asked. The low
+  stakes come from respawn and undo, not from a warning.
+- **Tuning made during the night** lives in the meta controller and saves
+  itself. **Update patch** on the group writes it back into the group's file,
+  so the next spawn, on any Mac, starts from it.
+- **Another Mac:** the group is in the library, so Dylan's Mac lists it. It
+  names `scarlett-18i20`, which is the same role on every Mac. Spawning it
+  there gives the same analyzers with the same ids.
+- **Writing a group by hand or by Claude.** The group format is documented
+  in ARCHITECTURE. `tools/group_check.py <file>` checks a group without the
+  device present: every `source` is a catalog role, every tap's channel is
+  within that model's inputs, ids are well formed, the tuning reads. A group
+  that passes spawns.
+
+## 5. The catalog (steps 2 and 5)
 
 One module, `hyperspace/catalog.py`: one record per supported device type,
 gathering what is scattered today (`pads/models.py`, `apc40.py`'s
@@ -162,157 +209,186 @@ gathering what is scattered today (`pads/models.py`, `apc40.py`'s
 ```python
 @dataclass(frozen=True)
 class Model:
-    id: str                 # "apc40", "edge", "joycon-l", "kinect", "leap", "volt-276"
+    id: str                 # "apc40", "edge", "scarlett-18i20", "kinect-360", "leap"
+    name: str               # what GRAPH shows: "Scarlett 18i20", "Xbox 360 Kinect"
     kind: str               # the device class, as devices.kinds()
     bus: str                # "midi" | "hid" | "audio" | "leap" | "kinect" | "camera" | "display" | …
-    match: Callable[[Found], bool]   # a port name, a USB id, a CoreAudio name
+    match: Callable[[Found], bool]   # a CoreAudio name, a port name, a USB id
     role: str               # the first unit's role; the second is "<role>-2"
+    inputs: int = 0         # an audio interface's input channels (18 for the 18i20)
     positional: bool = False         # units sit in different places (Kinect, Leap, camera, display)
     defaults: dict = field(default_factory=dict)   # a unit's settings with no override
 ```
 
+- **Records to start with:** the pads in `pads/models.py`, the APC40, the
+  DDJ-FLX4, the Leap, the Scarlett 18i20, the Volt 276, BlackHole 16ch, the
+  Xbox 360 Kinect (`kinect-360`), and the Xbox One Kinect (`kinect-one`)
+  once its kind is on `main`.
 - **Each bus has a generic model,** so any MIDI port, pad, audio input,
-  camera or display shows up, its role the slug of its name (`ddj-flx4`,
-  `blackhole-16ch`) or `pad-vvvv-pppp`. A model adds a better name, a
-  profile, a layout or defaults.
+  camera or display shows up, with its role the slug of its name. A model
+  adds a name, a profile, its inputs or defaults.
 - **Supporting a device is a PR.** CI checks that roles are unique, no two
   models match one found device (a fixture of real names and USB ids), and
-  every role a factory or fixture patch names is one the catalog produces.
+  every role a group or fixture patch in the repository names is in the
+  catalog.
 
-## 4. Connected devices
+## 6. Connected devices
 
 - Detection per bus on a worker (MIDI ports, GLFW and HID pads, CoreAudio,
   the Leap, the Kinect, cameras, displays, NDI and Syphon). A found device
   takes the first model that matches, else the bus's generic one.
-- **The role is what the device is,** the same on both Macs. Plugged in is
-  on: it opens, publishes, and is a node on GRAPH. Unplugged, its node greys
-  and its rows rest until it is back. There is no adopt step and no on/off:
-  the player board's tray only assigns a controller to a player.
+- **The role is what the device is,** the same on every Mac. Plugged in is
+  on: it opens, publishes, and is a node on GRAPH. Unplugged, its node
+  greys and the rows on it rest until it is back. There is no adopt step and
+  no on/off: the player board's tray only assigns a controller to a player.
 - **Seats.** Two units of one model are `<role>` and `<role>-2`. Pads are
-  alike, so first-found is fine. A **positional** model's units are told
-  apart by serial: this Mac's device settings say which serial is which
-  seat, and with none the order is by serial, which is stable.
+  alike, so first-found is fine. A positional model's units are told apart
+  by serial: this Mac's device settings say which serial is which seat, and
+  with none the order is by serial.
 - **Primaries** with no player holding the kind are the first by role.
-- **What is not plugged in is not a device:** analyzers, the DAW bridge,
-  MIDI-out and OSC are the meta controller's (§2); a recorded point cloud
-  (`cloud`) is a patch's media source, like a video file; the panel's
-  control server (`control`) is the app's own.
+- **Not devices:** analyzers, the DAW bridge, MIDI-out and OSC are the meta
+  controller's (§3); a recorded point cloud (`cloud`) is a patch's media
+  source; the panel's control server (`control`) is the app's own.
 
-## 5. Device settings
+## 7. Device settings
 
 `machine.json`, namespace `devices`, keyed by role (displays by label):
 
 ```json
 "devices": {
-  "leap":     {"mode": "desktop", "calibration": {"box": [[-120, 80, -90], [120, 380, 110]]}},
-  "kinect":   {"serial": "A00366A17971042A", "colors": true, "label": "room"},
-  "kinect-2": {"serial": "A00362A08822104A"},
-  "displays": {
-    "EPSON PJ": {"target": "output.1", "fullscreen": true, "flip_x": true, "window": {"x": 0, "y": 0}},
-    "Built-in": {"target": "control"}
-  }
+  "leap":       {"mode": "desktop", "calibration": {"box": [[-120, 80, -90], [120, 380, 110]]}},
+  "kinect-360": {"serial": "A00366A17971042A", "colors": true},
+  "displays":   {"EPSON PJ": {"target": "output.1", "fullscreen": true, "flip_x": true,
+                              "window": {"x": 0, "y": 0}},
+                 "Built-in": {"target": "control"}}
 }
 ```
 
 - **A unit's settings are the catalog's `defaults` with this Mac's entry laid
   over them, key by key.** Only what differs from the default is written.
-- **`label`** is a name shown on GRAPH. It is never an address: rows and
-  patches use the role.
-- **Displays:** which output a display shows is the display's setting (the
-  owner's answer). `displays.json`'s rows and `windows.displays`' spots merge
-  here, by label. `displays.json` leaves the library.
-- **Folds in:** `hands.json`, `displays.json`, `windows.displays`, a Kinect
-  entry's options. Later, stereo calibration.
+- **Displays:** which output a display shows is the display's setting.
+  `displays.json`'s rows and `windows.displays`' spots merge here, by label.
+- **Folds in:** `hands.json`, `displays.json`, `windows.displays`, the
+  device options in `config.toml`'s `[[devices]]`. Later, stereo calibration.
+- **Never needed to make a group work.** A group spawns and its analyzers
+  run with no device settings at all.
 
-## 6. What goes
+## 8. `config.toml` and `record.here.json` fold in
 
-- **Files:** `devices.json`, `devices.here.json`, `devices.last.json`,
-  `displays.json`, `bindings.json`, `players.json`, `hands.json`, and
-  `<library>/installs/`.
-- **Code:** `devicelist.py`, `displays.py`'s shared sync, `sharedfile.py`
-  (nothing else uses it), `library.Install` as a document, `[[devices]]` and
-  `config.DEFAULT_DEVICES`, adopting, `patches.DEVICE_KINDS` /
-  `device_plan` / `land_spawn_devices` (a spawn lands analyzers in the meta
-  controller instead).
-- **Words:** install, show, rig, environment, in UI text, ARCHITECTURE and
-  DECISIONS.
-- **DEBT:** `device-list-edit-lost-without-library`.
+`config.toml` goes. Its sections become keys of their owners in
+`machine.json`:
 
-`config.toml` and `record.here.json` are left alone by this plan (§10.3).
+| `config.toml` | `machine.json` |
+|---|---|
+| `[library] path` | `library.path` |
+| `[record]` | `record` (with `record.here.json`'s preset and sound) |
+| `[dream]` | `dream` |
+| `[trackpad]` | `trackpad` |
+| `[output]`, `[[output.screens]]` | `devices.displays` (they were seeds for display rows) |
+| `[[devices]]` | gone: the catalog's defaults, `devices` overrides, and the meta controller's bridge / OSC / MIDI-out |
 
-## 7. Spawning and removing
+- **Editing:** the SYSTEM page edits these keys, which `machine.json` saves.
+  A hand edit of `machine.json` while the app runs may be overwritten by the
+  app's next write, so hand edits are for when it is closed. `config.toml`'s
+  re-read while running (`hotreload.py`) goes.
+- `config.py`'s template and its checks move to the owners' keys; the
+  checking of values (a bad one is a note and its default stands) stays.
 
-- A group's analyzers land in `meta.analyzers` by id. An id already there is
-  used, never copied (DECISIONS: "A device member is landed once, by role").
-  One that differs in taps or source is a row of the spawn's sheet, as now.
-- A group's `devices` key becomes `analyzers` (plus `osc` where a group
-  carries one), with `source` naming the catalog role of the interface.
-- Deleting an analyzer node (after asking, as now) removes it from the meta
-  controller. Its lanes' rows rest.
-- **Save as group** from selected analyzer nodes writes their definitions and
-  tuning into a library group, which is how a setup moves to the other Mac
-  or is kept for later.
-
-## 8. Role renames, with today's list
+## 9. Role renames, with today's list
 
 | role today | what it is | catalog role | named in patches? | rewrite |
 |---|---|---|---|---|
 | `edge`, `xbox`, `apc40` | DualSense Edge, Xbox pad, APC40 | same | — | none |
-| `ddj-flx4` | DDJ-FLX4 (generic MIDI) | same (slug of its port) | `note@ddj-flx4` | none |
+| `ddj-flx4` | DDJ-FLX4 | same | `note@ddj-flx4` | none |
 | `leap` | Leap Motion | `leap` | — | none |
 | `joy` | any Nintendo pad | `joycon-l`, `joycon-r` or `procon`, by unit | pad rows name the player | `meta.players` only |
 | `p2` | any pad, named like player 2 | the plugged pad's model | as above | `meta.players` only |
 | `camera` | a camera | its model, else the slug of its name | media sources naming it | patches using it |
-| `room` | Kinect v1 | `kinect` (label "room" in settings) | `"device": "room"`, `cloud:room`, `kinect:room/depth` | **every Kinect patch** |
-| `room2` | `kind = "kinect2"` | the catalog's role for that model | unknown | patches using it |
-| `bh` | Volt 276 (list), BlackHole 16ch (groups) | `volt-276`, `blackhole-16ch` | analyzers' `source` only | analyzers and groups |
+| `room` | Xbox 360 Kinect | **`kinect-360`** | `"device": "room"`, `cloud:room`, `kinect:room/depth` | **every Kinect patch** |
+| `room2` | Xbox One Kinect (`kind = "kinect2"`) | **`kinect-one`** | patches using it | patches using it |
+| `bh` | Volt 276 (list), BlackHole 16ch (groups) | `volt-276`, `blackhole-16ch` | analyzers' `source` | analyzers and groups |
 | `ac-drums`, `vox`, … | analyzers | ids unchanged | `lane@vox:3` | none |
 
-## 9. Migration (`tools/migrate_library.py`, on each Mac)
+## 10. Migration (`tools/migrate_library.py`)
 
-1. **The meta controller from the install this Mac opened last**
-   (`machine.json`'s `last_install`): `tuning`, `bank`, `startup`, `plays`,
-   `modules` into `meta`. With none, the defaults.
-2. **From `devices.json`:** analyzers, OSC, MIDI-out and bridge into `meta`,
-   with `source` and role rewrites from §8. Controllers are dropped: they
-   are detected.
-3. **This Mac's** `bindings.json` into `meta.desk`, `players.json` into
-   `meta.players` (roles rewritten), `hands.json`, `displays.json` and
-   `windows.displays` into `devices`.
-4. **Patches and groups in the library:** device roles rewritten (§8); a
-   group's `devices` becomes `analyzers`. This runs once, from whichever Mac
-   migrates first; the second finds them done.
-5. **Other installs** (not the last opened): each one's analyzers and tuning
-   are written as a library group, `groups/from-install-<name>`, so nothing
-   is lost and any of them can be spawned. Their banks are written as
-   playlists.
-6. Every old file is backed up and removed; the app reads none of them. A
-   test migrates a library and a home holding every kind, end to end.
+**Once, from whichever Mac runs it first, on the library:**
 
-## 10. Work packages
+1. Device roles in every patch and group rewritten (§9), each rewrite listed.
+2. Each group's `devices` becomes `analyzers`: the interface entry dropped,
+   each analyzer's `source` set to the catalog role of the interface the
+   entry named.
+3. `devices.json`'s analyzers written as one group,
+   `patches/from-device-list.json`, so they can be spawned on either Mac.
+4. `<library>/installs/`, `devices.json` and `displays.json` backed up and
+   removed. Every patch an install's bank named is still in the library.
+
+**On each Mac, on its home:**
+
+5. `meta` from this Mac's last-opened install (`tuning`, `bank`, `startup`,
+   `plays`, `modules`), `bindings.json`, `players.json` (roles rewritten),
+   and the analyzers, bridge, OSC and MIDI-out of `devices.json`. With no
+   install, the defaults.
+6. `devices` from `hands.json`, `displays.json`, `windows.displays` and
+   `config.toml`'s device keys; `library`, `record`, `dream`, `trackpad`
+   from `config.toml` and `record.here.json`.
+7. The old files backed up and removed; the app reads none of them.
+
+A test runs both halves on a library and a home holding every kind, end to
+end.
+
+## 11. What goes
+
+- **Files:** `devices.json`, `devices.here.json`, `devices.last.json`,
+  `displays.json`, `bindings.json`, `players.json`, `hands.json`,
+  `record.here.json`, `config.toml`, `<library>/installs/`.
+- **Code:** `devicelist.py`, `displays.py`'s shared sync, `sharedfile.py`,
+  `library.Install` as a document, `config.py`'s TOML reading and
+  hot re-read, `config.DEFAULT_DEVICES`, adopting, the spawn sheet's
+  "environment's setup or the group's" rows.
+- **Words:** install, show, rig, environment, in UI text, ARCHITECTURE and
+  DECISIONS.
+- **DEBT:** `device-list-edit-lost-without-library`.
+
+## 12. Tests that prove step 0
+
+- Spawn a group of five analyzers on a fake 18-input `scarlett-18i20`; load
+  a patch whose rows name `lane@kick:2`; the rows move.
+- Load another patch on the other deck and flip; the analyzers' state is
+  untouched.
+- Change an analyzer's tuning; delete the group; spawn it again; the ids and
+  the group's tuning are back, and the patch's rows move with no edit.
+- Spawn with no Scarlett; the analyzers wait; connect it; they run.
+- Two homes (two Macs) and one library: spawn the group on each; both have
+  the same analyzers.
+- `group_check.py` accepts a well-formed group and refuses one naming an
+  unknown role or a channel past the model's inputs.
+
+## 13. Work packages
 
 | WP | what | size |
 |---|---|---|
-| A | `meta` namespace: the state, the self-saving worker, launch from it; the install's parts moved in; install verbs and panel menu removed | 3–4 d |
-| B | `catalog.py`: models, generic models per bus, defaults, CI fixture | 2–3 d |
+| A | `meta` namespace: the state, the self-saving worker, launch from it; the install removed | 3–4 d |
+| B | `catalog.py`: models, generic models per bus, inputs, defaults, CI fixture | 2–3 d |
 | C | Detection feeding `DeviceRegistry`; roles from the catalog; seats; the tray as assignment only | 3–4 d |
-| D | Analyzers, OSC, MIDI-out, bridge from `meta`; spawn and delete onto `meta`; `cloud` as a media source; `control` off the device table | 2–3 d |
-| E | `devices` namespace: defaults plus overrides; the Leap's box, displays and window spots moved onto it | 2 d |
-| F | Migration (§9) and its end-to-end test | 3 d |
-| G | Deleting `devicelist.py`, `sharedfile.py`, the install document and their tests; tests for detection, seats, self-saving | 2–3 d |
-| H | ARCHITECTURE, DECISIONS (rows overturned: the install, "controllers are composed in the app", the shared folder holding displays, analyzer settings saved with the show), DEBT | 1 d |
+| D | Groups with meta members: spawn into `meta`, replace on respawn, delete as one undo step, Update patch from `meta`; `group_check.py` | 3–4 d |
+| E | `devices` namespace: defaults plus overrides; the Leap's box and displays moved onto it | 2 d |
+| F | `config.toml` and `record.here.json` into `machine.json`; the SYSTEM page editing them | 2–3 d |
+| G | Migration (§10) and its end-to-end test | 3 d |
+| H | Deleting the old files' code and tests; the §12 tests | 2–3 d |
+| I | ARCHITECTURE (the group format), DECISIONS (rows overturned: the install, "controllers are composed in the app", "a device member is landed once, by role", the shared folder holding displays, analyzer settings saved with the show), DEBT | 1 d |
 
-About 18–23 days. A is first: it removes the install, and every other
+About 21–27 days. A comes first: it removes the install, and every other
 package lands state in `meta`.
 
-## 11. Decisions for the owner
+## 14. Decisions for the owner
 
-1. **Per Mac, with groups to carry setups between Macs.** Each Mac's meta
-   controller is its own and nothing of it syncs; a setup moves as a group.
-   Is that right, or must both Macs share one meta controller live?
-2. **Other installs become groups and playlists (§9.5).** Is that the right
-   way to keep them, or are they dropped after the backup?
-3. **`config.toml` and `record.here.json`.** Fold them into `machine.json`
-   in this plan, or leave them for one of their own?
-4. **The Kinect rewrite (§8).** `room` → `kinect` in every Kinect patch,
-   with "room" kept as a label?
+1. **Respawn replaces.** Spawning a group over analyzers that are already
+   there replaces them with the group's definition and tuning, with no
+   question. Is that right, or should a spawn over existing analyzers ask?
+2. **Two groups with one id.** If a "Volt band" group and a "Scarlett band"
+   group both have `kick`, the one spawned last owns `kick` and every patch's
+   `lane@kick` follows it. Is that the wanted behaviour (patches stay
+   interface-agnostic), or should ids be unique to their group?
+3. **Kinect patch file names.** The roles become `kinect-360` and
+   `kinect-one`. Should the Kinect patch files (`kinect-mirror`,
+   `kinect-body`, …) also be renamed, and to what?
