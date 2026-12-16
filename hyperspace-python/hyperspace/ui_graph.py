@@ -1126,7 +1126,7 @@ def page(panel, dt: float) -> None:
         rail_w = rail_width(cards, False)
         rail_w = float(round(rail_w + (rail_open_w - rail_w) * rail_t))   # (whole px: sharp text)
         st["rail_takes"] = rail_width(cards, rail_up) + TEMPO_GAP
-        _top_bar(panel, wide, up, rail_up, rail_w + TEMPO_GAP)
+        _top_bar(panel, wide, up, rail_up, st["rail_takes"])
     else:
         st.pop("rail_t", None)
         st.pop("side_t", None)
@@ -1205,8 +1205,8 @@ def page(panel, dt: float) -> None:
         if x1 > x0 + 1.0:           # the page's ground, under the rail or the pane and its gap
             page_list.add_rect_filled(imgui.ImVec2(x0, origin.y - 1.0),
                                       imgui.ImVec2(x1, origin.y + canvas.y + 1.0), ground)
-    _round_frame(page_list, free, (show_x1, origin.y + clear[1]),
-                 style.child_rounding, bottom=wide)
+    _round_frame(page_list, free, (show_x1, origin.y + clear[1]), style.child_rounding,
+                 bottom=wide, right=show_x1 < origin.x + canvas.x)
     if rail is not None:
         with _dimmed(panel):
             _rail(panel, st, cards, *rail, rail_up, rail_open_w - 2 * RAIL_PAD)
@@ -1252,17 +1252,17 @@ def page(panel, dt: float) -> None:
 
 
 def _round_frame(dl, lo: tuple[float, float], hi: tuple[float, float], r: float,
-                 bottom: bool = True) -> None:
+                 bottom: bool = True, right: bool = True) -> None:
     """Round the corners of what is drawn in the rect `lo`–`hi` and frame
     it: the page's ground laid over each corner outside a quarter circle of
     radius `r` (the canvas's picture is square, and nothing clips it), then
     the border round the whole. `bottom` false leaves the lower two corners
-    square."""
+    square, `right` false the right two (the rect runs to the page's edge)."""
     ground = imgui.get_color_u32(imgui.Col_.window_bg)
     (x0, y0), (x1, y1) = lo, hi
     # each corner: where it is, and the way in from it
     for cx, cy, sx, sy in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x0, y1, 1, -1), (x1, y1, -1, -1)):
-        if sy < 0 and not bottom:
+        if (sy < 0 and not bottom) or (sx < 0 and not right):
             continue
         out = imgui.ImVec2(cx - sx, cy - sy)        # a pixel past the corner: the old frame's too
         mid = (cx + sx * r, cy + sy * r)
@@ -1272,8 +1272,14 @@ def _round_frame(dl, lo: tuple[float, float], hi: tuple[float, float], r: float,
         pts = [imgui.ImVec2(cx - sx, mid[1]), *pts, imgui.ImVec2(mid[0], cy - sy)]
         for p, q in itertools.pairwise(pts):
             dl.add_triangle_filled(out, p, q, ground)
-    flags = (imgui.ImDrawFlags_.round_corners_all if bottom
-             else imgui.ImDrawFlags_.round_corners_top)
+    F = imgui.ImDrawFlags_
+    flags = F.round_corners_top_left
+    if right:
+        flags |= F.round_corners_top_right
+    if bottom:
+        flags |= F.round_corners_bottom_left
+        if right:
+            flags |= F.round_corners_bottom_right
     dl.add_rect(imgui.ImVec2(x0, y0), imgui.ImVec2(x1, y1),
                 imgui.get_color_u32(imgui.Col_.border), r,
                 imgui.get_style().child_border_size, flags)
@@ -2045,13 +2051,7 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     sliding shut it is already its bars, at its left edge, and sliding open
     its cards, `open_w` inside its padding, which `size` clips. `st["head_bars"]` is the keys
     drawn as bars."""
-    style = imgui.get_style()
-    a, b = imgui.ImVec2(*pos), imgui.ImVec2(pos[0] + size[0], pos[1] + size[1])
-    dl = imgui.get_window_draw_list()
-    dl.add_rect_filled(a, b, imgui.get_color_u32(imgui.Col_.window_bg), style.child_rounding)
-    dl.add_rect(a, b, imgui.get_color_u32(imgui.Col_.border), style.child_rounding,
-                style.child_border_size)
-    imgui.set_cursor_screen_pos(a)
+    imgui.set_cursor_screen_pos(imgui.ImVec2(*pos))
     imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(RAIL_PAD, RAIL_PAD))
     imgui.push_style_color(imgui.Col_.child_bg, imgui.ImVec4(0, 0, 0, 0))
     imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
@@ -2088,7 +2088,8 @@ def _top_bar(panel, wide: bool, up: bool, rail_up: bool, graph_x: float) -> None
     """The page's top bar, `TOP_H` tall and the page's whole width: the
     rail's shut / open button at its left (a wide page: a narrow one has no
     rail), the loaded patch's name — its left edge the canvas surface's,
-    `graph_x` from the bar's left, so it rides the rail's slide; a red dot
+    `graph_x` from the bar's left, where the rail comes to rest (it does
+    not ride the slide); a red dot
     after it while the deck has moved off it — and the side pane's button at its right, the
     two the same but for the side their icon marks. A click flips
     ``ui.rail`` / ``ui.side``, as their keys do. Lucide's panel icons on the
@@ -2114,13 +2115,15 @@ def _top_bar(panel, wide: bool, up: bool, rail_up: bool, graph_x: float) -> None
         if hit:
             ui_nav.put(panel, target, not on)
 
-    x = at.x + pad
+    # each button's middle is the shut rail's: over its column of bars
+    inset = (BAR_W + 2 * RAIL_PAD - TOGGLE) / 2
+    x = at.x + inset
     if wide:
         toggle(RAIL_ID, x, RAIL_ICON, rail_up, RAIL_TIP, "ui.rail",
                (imgui.Dir.left, imgui.Dir.right))
-        x += TOGGLE + pad
+        x += TOGGLE + inset
     x = max(x, at.x + graph_x)
-    right = at.x + width - pad - TOGGLE
+    right = at.x + width - inset - TOGGLE
     toggle(TOGGLE_ID, right, TOGGLE_ICON, up, TOGGLE_TIP, "ui.side",
            (imgui.Dir.right, imgui.Dir.left))
     said = ui_loadable._loaded(panel) if ui_client.of(panel) is not None else None
