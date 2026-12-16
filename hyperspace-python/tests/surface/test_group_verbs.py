@@ -243,3 +243,25 @@ def test_a_group_read_is_the_panels(held):
     info = r.api.group(r.panel, r.gid)
     assert set(info) == {"waits", "words", "kept", "renames", "open"}
     json.dumps(info)
+
+
+def test_delete_group_takes_its_nodes_with_it_as_one_undo_step(held):
+    r = held
+    name = _groups(r)[0]["name"]
+    nodes = list(_groups(r)[0]["nodes"])
+    assert nodes == ["render:acid.1", "lfo.5", "macro.3"]       # a picture node, a voice, a macro
+    table, bank = r.deck.router.table, graphview.bank_of(r.deck.router, "lfo")
+    assert "macro.3" in table.macros and 5 in bank.ids()
+    got = _one_step(r, r.panel, Command("delete_group", r.gid), f"delete {name}")
+    assert got["said"] == graphview.GROUP_DELETED.format(name=name, n=3, s="s")
+    assert _groups(r) == []
+    assert "macro.3" not in table.macros and 5 not in bank.ids()
+    assert not [e for e in r.deck.loaded_patch.graph.spec.effects if e.file == "acid"]
+    r.undo.undo()
+    assert "macro.3" in table.macros and 5 in bank.ids()
+    assert [e for e in r.deck.loaded_patch.graph.spec.effects if e.file == "acid"]
+
+
+def test_delete_group_refuses_a_group_that_is_not_there(held):
+    got = _send(held, held.panel, Command("delete_group", "group.9"), dry=True)
+    assert not got.ok and got.refusal.words == graphview.NO_GROUP.format(gid="group.9")

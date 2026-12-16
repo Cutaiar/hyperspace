@@ -61,7 +61,8 @@ def test_each_control_is_lit_by_the_first_enabled_row_it_has():
     assert said["pad:LB"].target == params.CHASE_PARAM
     edge = gamepads.source_rows(table, EDGE)
     assert edge["pad:MENU"].target == "preset.save_new"
-    assert edge["pad:VIEW"].target == "tempo.tap" and edge["pad:LB"].target == "shape.1.form"
+    assert edge["pad:VIEW"].target == "record.on" and edge["pad:LB"].target == "shape.1.form"
+    assert gamepads.source_rows(table, None)["pad:VIEW"].target == "tempo.tap"
     assert gamepads.rows(table, JOYCON)["pad:LSTICK"].target == "shape.1.reset"
     # a pair's row is on both its poles
     pair = Binding("pair:hat.N/hat.S", "shape.1.bright", "step", 1.0)
