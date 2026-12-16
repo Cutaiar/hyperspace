@@ -621,7 +621,7 @@ def test_a_row_on_a_lane_moves_the_params_effective_value_and_never_its_base(rig
 
     with rig.held() as r:
         r.table.add(Binding("control:daw.x", "shape.1.bright", "push"))
-    base = rig.frames(1, lambda r: r.reg["shape.1.bright"].base)
+    base, steps = rig.frames(1, lambda r: (r.reg["shape.1.bright"].base, len(r.undo.stack)))
     seen = []
     for v in (0.1, 0.9):
         with rig.held():
@@ -631,6 +631,7 @@ def test_a_row_on_a_lane_moves_the_params_effective_value_and_never_its_base(rig
     assert [b for b, _ in seen] == [pytest.approx(base, rel=1e-9)] * 2     # a base under a lane is kept as its norm
     lo, hi = (v for _, v in seen)
     assert hi > lo
+    assert rig.frames(30, lambda r: len(r.undo.stack)) == steps      # a lane's value is never an undo step
 
 
 def test_a_lane_moved_while_a_learn_is_armed_lands_a_route_on_it(rig, daw):
@@ -653,6 +654,7 @@ def test_a_lane_moved_while_a_learn_is_armed_lands_a_route_on_it(rig, daw):
         time.sleep(0.01)
     with rig.held() as r:
         assert [b.source for b in r.table.routes() if b.target == "shape.1.bright"] == ["control:daw.x"]
+        assert "control:daw.x" not in json.dumps(r.table.to_json())    # the patch's row, not bindings.json's
 
 
 FLOOD = """
