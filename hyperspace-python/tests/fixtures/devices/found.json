@@ -1,0 +1,12 @@
+[
+ {"found": {"bus": "pad", "vid": "054c", "pid": "0df2"}, "model": "edge", "role": "edge"},
+ {"found": {"bus": "pad", "vid": "054c", "pid": "0ce6"}, "model": "dualsense", "role": "dualsense"},
+ {"found": {"bus": "pad", "vid": "057e", "pid": "2006"}, "model": "joycon-l", "role": "joycon-l"},
+ {"found": {"bus": "pad", "vid": "057e", "pid": "2007"}, "model": "joycon-r", "role": "joycon-r"},
+ {"found": {"bus": "pad", "vid": "057e", "pid": "2009"}, "model": "procon", "role": "procon"},
+ {"found": {"bus": "pad", "traits": ["xinput"]}, "model": "x360", "role": "x360"},
+ {"found": {"bus": "usb", "vid": "045e", "pid": "02ae"}, "model": "kinect-360", "role": "kinect-360"},
+ {"found": {"bus": "midi", "name": "Akai APC40"}, "model": "apc40", "role": "apc40"},
+ {"found": {"bus": "midi", "name": "APC40 mkII"}, "model": "apc40", "role": "apc40"},
+ {"found": {"bus": "midi", "name": "Launch Control XL 2"}, "model": "midi", "role": "launch-control-xl-2"}
+]

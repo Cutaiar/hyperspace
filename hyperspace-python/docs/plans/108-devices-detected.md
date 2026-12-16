@@ -201,7 +201,8 @@ never by a CoreAudio name or a Mac's setup:
 
 ## 5. The catalog (steps 2 and 5)
 
-One module, `hyperspace/catalog.py`: one record per supported device type,
+One module, `hyperspace/devicecatalog.py` (`catalog.py` is the shape
+catalog): one record per supported device type,
 gathering what is scattered today (`pads/models.py`, `apc40.py`'s
 `PORT_MATCH` and profile, the generic MIDI profile, `devicelist.slug` /
 `midi_entry` / `pad_entry`, `devices.kinds()`).
@@ -212,7 +213,7 @@ class Model:
     id: str                 # "apc40", "edge", "scarlett-18i20", "kinect-360", "leap"
     name: str               # what GRAPH shows: "Scarlett 18i20", "Xbox 360 Kinect"
     kind: str               # the device class, as devices.kinds()
-    bus: str                # "midi" | "hid" | "audio" | "leap" | "kinect" | "camera" | "display" | …
+    bus: str                # "midi" | "pad" | "audio" | "usb" | "camera" | "display"
     match: Callable[[Found], bool]   # a CoreAudio name, a port name, a USB id
     role: str               # the first unit's role; the second is "<role>-2"
     inputs: int = 0         # an audio interface's input channels (18 for the 18i20)
@@ -224,8 +225,11 @@ class Model:
   DDJ-FLX4, the Leap, the Scarlett 18i20, the Volt 276, BlackHole 16ch, the
   Xbox 360 Kinect (`kinect-360`), and the Xbox One Kinect (`kinect-one`)
   once its kind is on `main`.
-- **Each bus has a generic model,** so any MIDI port, pad, audio input,
-  camera or display shows up, with its role the slug of its name. A model
+- **Each bus but USB has a generic model,** so any MIDI port, pad, audio
+  input, camera or display shows up, with its role the slug of its name (a
+  pad with no name, `pad-vvvv-pppp`). Pads are one bus (`pad`) whichever
+  road reads them (GLFW, HID, libusb); the Leap and the Kinects are on the
+  `usb` bus, matched by USB id. A model
   adds a name, a profile, its inputs or defaults.
 - **Supporting a device is a PR.** CI checks that roles are unique, no two
   models match one found device (a fixture of real names and USB ids), and
@@ -371,7 +375,7 @@ end.
 | WP | what | size |
 |---|---|---|
 | A | `meta` namespace: the state, the self-saving worker, launch from it; the install removed | 3–4 d |
-| B | `catalog.py`: models, generic models per bus, inputs, defaults, CI fixture | 2–3 d |
+| B | `devicecatalog.py`: models, generic models per bus, inputs, defaults, CI fixture | 2–3 d |
 | C | Detection feeding `DeviceRegistry`; roles from the catalog; seats; the tray as assignment only | 3–4 d |
 | D | Groups with meta members: spawn into `meta`, replace on respawn, delete as one undo step, Update patch from `meta`; `group_check.py` | 3–4 d |
 | E | `devices` namespace: defaults plus overrides; the Leap's box and displays moved onto it | 2 d |
@@ -408,7 +412,7 @@ The owner's answers (2026-12-16):
   and its output becomes the fixture. A cloud session can't see the
   hardware.
 - **One integration branch, one migration.** Every work package lands on
-  `plan108/integration`, and only that merges to `main`, so each Mac runs
+  `claude/beautiful-keller-xwnr5a`, and only that merges to `main`, so each Mac runs
   `tools/migrate_library.py --apply` once. Both Macs move to the new build
   together: an older build left running writes old roles back into
   patches it saves.
