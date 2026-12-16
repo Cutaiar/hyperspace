@@ -2480,7 +2480,7 @@ def main(argv: list[str] | None = None) -> None:
     device_list = DeviceList.open(cfg, home)
     # which display shows what, likewise. --laptop leaves the rows alone: not read,
     # not written, not seeded (config.laptop's one plain window, as ever)
-    # --no-window shows nothing, so no row is read either: no output has a display
+    # --no-window opens no window to see, so no row is read either: no output has a display
     display_list = (None if args.laptop or windowless else
                     DisplayList.open(cfg, home, placement.screens(glfw), (RENDER_SIZE, CONTROL_SIZE)))
     want = (Wanted() if windowless else
@@ -3120,7 +3120,7 @@ def main(argv: list[str] | None = None) -> None:
     _restore_quit_signals(quitting)
     fronting.restore()
     if held is not None:
-        held.release()          # the last thing: a new engine may start from here
+        held.release(keep_log=unserved)     # the last thing: a new engine may start from here
     if unserved:
         raise SystemExit(1)
 

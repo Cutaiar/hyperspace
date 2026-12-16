@@ -23,13 +23,14 @@ uv run hyperspace --laptop   # no projector: the render output stays a plain win
 
 One engine per user can run with no one at the panel: started from a
 terminal, it serves the control API (Telephone, the command line) and goes
-away when told. Its files are in `~/.hyperspace` (the lock, `engine.log`, and
-`control/`, which clients read).
+away when told. Its runtime files (the lock, `engine.log`, `control.json` and
+`owner.json`) are in `~/.hyperspace/control`: written when it starts, removed
+when it stops, never edited.
 
 ```bash
 uv run hyperspace engine start --no-window   # no window shown; output 1 is drawn all the same
 uv run hyperspace engine status              # its pid, its endpoint, who is connected
-uv run hyperspace load kinetic/kinetic-tunnel
+uv run hyperspace load --air kinetic/kinetic-tunnel   # on air; with no --air, onto the deck off air
 uv run hyperspace set kaleido.1.zoom 40%     # 40% a norm, a number its own units, a word a choice
 uv run hyperspace record --format hd --for 30s
 uv run hyperspace publish syphon on          # output 1 as a Syphon server, this run

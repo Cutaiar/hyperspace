@@ -100,8 +100,12 @@ def test_an_engine_starts_takes_the_verbs_and_stops_leaving_nothing(rig):
     assert f"pid {pid}" in st.stdout and found["cmd"] in st.stdout
     assert "  panel (panel) on deck 1" in st.stdout          # the engine's own panel, unseen
 
-    got = hs("load", "kinetic/kinetic-tunnel")
-    assert got.returncode == cli.OK and got.stdout.strip() == "loaded kinetic/kinetic-tunnel", got.stderr
+    got = hs("load", "kinetic/kinetic-tunnel")                  # as a pad loads it: off air
+    assert got.returncode == cli.OK, got.stderr
+    assert got.stdout.strip() == "loaded kinetic/kinetic-tunnel off air"
+    got = hs("load", "--air", "kinetic/kinetic-tunnel")
+    assert got.returncode == cli.OK, got.stderr
+    assert got.stdout.strip() == "loaded kinetic/kinetic-tunnel on air"
     got = hs("load", "kinetic/no-such-patch")
     assert got.returncode == cli.REFUSED
     assert got.stderr.strip() == "refused (nothing): no patch 'kinetic/no-such-patch' in loadable"
@@ -126,8 +130,7 @@ def test_an_engine_starts_takes_the_verbs_and_stops_leaving_nothing(rig):
     assert got.returncode == cli.OK and got.stdout.strip() == f"the engine (pid {pid}) has stopped"
     assert _gone(pid)
     assert daemon.holder(base) is None and not (base / daemon.LOCK).exists()
-    assert sorted(p.name for p in ctl.iterdir()) == []                 # no discovery, no socket
-    assert "Traceback" not in (base / daemon.LOG).read_text()
+    assert sorted(p.name for p in ctl.iterdir()) == []      # no lock, log, discovery or socket
     assert hs("engine", "status").returncode == cli.NO_ENGINE
 
 

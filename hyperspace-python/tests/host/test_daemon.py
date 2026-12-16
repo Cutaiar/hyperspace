@@ -32,13 +32,14 @@ def base():
 
 
 def test_one_engine_holds_the_lock_and_a_second_is_refused_in_words(base):
+    (base / daemon.LOG).write_text("this run's words\n")
     held = daemon.hold(base)
     assert isinstance(held, daemon.Held)
     assert daemon.holder(base) == os.getpid()
     again = daemon.hold(base)
     assert again == daemon.TAKEN_WORDS.format(pid=os.getpid())
     held.release()
-    assert daemon.holder(base) is None and not (base / daemon.LOCK).exists()
+    assert daemon.holder(base) is None and list(base.iterdir()) == []      # the log goes too
     held.release()                                   # once is all it does
     second = daemon.hold(base)
     assert isinstance(second, daemon.Held)
@@ -73,7 +74,6 @@ def test_a_crashed_engines_lock_file_holds_nothing(base):
 
 def test_what_a_dead_engine_left_is_removed_and_another_engines_is_not(base):
     ctl = daemon.control_dir(base)
-    ctl.mkdir(mode=0o700)
     sock = ctl / "cmd.sock"
     sock.write_text("")
     (ctl / daemon.DISCOVERY).write_text(json.dumps({"pid": 4242, "cmd": f"ipc://{sock}"}))
@@ -82,19 +82,18 @@ def test_what_a_dead_engine_left_is_removed_and_another_engines_is_not(base):
     assert daemon.leftovers(9999, base) == []                          # not its files
     gone = daemon.leftovers(4242, base)
     assert {p.name for p in gone} == {"cmd.sock", daemon.DISCOVERY, daemon.OWNER, daemon.LOCK}
-    assert list(ctl.iterdir()) == [] and not (base / daemon.LOCK).exists()
+    assert list(ctl.iterdir()) == []
 
 
-def test_the_engines_folder_is_the_environments_else_the_users(monkeypatch, tmp_path):
+def test_the_engines_folder_is_the_variables_else_the_users(monkeypatch, tmp_path):
     monkeypatch.setenv(daemon.ENV, str(tmp_path))
-    assert daemon.folder() == tmp_path and daemon.control_dir() == tmp_path / "control"
+    assert daemon.folder() == daemon.control_dir() == tmp_path       # one runtime folder
     monkeypatch.delenv(daemon.ENV)
-    assert daemon.folder() == Path("~/.hyperspace").expanduser()
+    assert daemon.folder() == Path("~/.hyperspace/control").expanduser()
 
 
 def test_owner_reads_none_when_there_is_none_or_it_will_not_read(base):
     assert daemon.owner(base) is None
-    daemon.control_dir(base).mkdir()
     (daemon.control_dir(base) / daemon.OWNER).write_text("{half")
     assert daemon.owner(base) is None
 
@@ -110,7 +109,7 @@ def test_the_engines_control_entry_is_added_on_and_owned(base):
     got = daemon.pin([MIDI, PAD], base)
     assert got[:2] == [MIDI, PAD]
     assert got[2] == {"role": "control", "kind": "control", "enabled": True,
-                      "dir": str(base / "control"), "owner": True}
+                      "dir": str(base), "owner": True}
 
 
 def test_the_users_control_entry_is_replaced_in_place_keeping_its_transport_and_roles(base):
@@ -119,7 +118,7 @@ def test_the_users_control_entry_is_replaced_in_place_keeping_its_transport_and_
     other = {"role": "api2", "kind": "control", "enabled": True}
     got = daemon.pin([MIDI, mine, PAD, other], base)
     assert [e["role"] for e in got] == ["desk", "api", "pad"]
-    assert got[1] == {"role": "api", "kind": "control", "enabled": True, "dir": str(base / "control"),
+    assert got[1] == {"role": "api", "kind": "control", "enabled": True, "dir": str(base),
                       "owner": True, "transport": "tcp", "roles": ["performer"]}
 
 
@@ -311,3 +310,10 @@ def test_an_earlier_recordings_file_finishing_is_not_this_ones(capsys):
     assert cli.do_record(eng, None, None, 60.0) == cli.OK
     assert capsys.readouterr().out.splitlines()[-1] == "saved /m/b.mp4 (00:10)"
     assert not eng.events                        # it waited for b's own event
+
+
+def test_an_engine_that_did_not_run_keeps_its_log_to_say_why(base):
+    (base / daemon.LOG).write_text("engine: the control server did not open\n")
+    held = daemon.hold(base)
+    held.release(keep_log=True)
+    assert [p.name for p in base.iterdir()] == [daemon.LOG]

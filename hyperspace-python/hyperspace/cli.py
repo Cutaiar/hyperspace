@@ -295,13 +295,15 @@ def do_set(eng: Any, pid: str, raw: str, form: str | None) -> int:
     return OK
 
 
-def do_load(eng: Any, name: str, off_air: bool) -> int:
+def do_load(eng: Any, name: str, air: bool) -> int:
+    """`name` loaded onto the deck off air, as a pad loads it; with `air`, onto the
+    deck on air, the look the room sees."""
     w = wire()
-    where = {"off_air": True} if off_air else {"air": True}
+    where = {"air": True} if air else {"off_air": True}
     r = _batch(eng, [w.command("load", LOADABLE, name=name, **where)], f"load {name}")
     if not r.ok:
         return REFUSED
-    _say(f"loaded {name}{' off air' if off_air else ''}")
+    _say(f"loaded {name} {'on air' if air else 'off air'}")
     return OK
 
 
@@ -422,7 +424,7 @@ def parser() -> argparse.ArgumentParser:
     ev = e.add_subparsers(dest="what", required=True)
     s = ev.add_parser("start", help="start the engine in the background, one per user")
     s.add_argument("--no-window", action="store_true",
-                   help="show no window: output 1 is drawn all the same, for a recording or "
+                   help="open no window to see: output 1 is drawn all the same, for a recording or "
                         "a publisher")
     s.add_argument("--wait", type=float, default=START_S, metavar="S",
                    help=f"how long to wait for it to serve (default {START_S:.0f} s)")
@@ -430,8 +432,9 @@ def parser() -> argparse.ArgumentParser:
     ev.add_parser("status", help="whether an engine runs: its pid, its endpoint, its clients")
     lo = verbs.add_parser("load", help="load a loadable patch, by its library name")
     lo.add_argument("name", help="its name in the library, folders and all: kinetic/kinetic-tunnel")
-    lo.add_argument("--off-air", action="store_true",
-                    help="onto the deck off air, as a pad loads it (default: the one on air)")
+    lo.add_argument("--air", action="store_true",
+                    help="onto the deck on air, replacing the look the room sees (default: the "
+                         "deck off air, as a pad loads it)")
     st = verbs.add_parser("set", help="set a param: 40%% a norm, on/off a toggle, a number its "
                                       "own units, a word a choice")
     st.add_argument("id", help="the param's id: kaleido.1.zoom")
@@ -468,7 +471,7 @@ def main(argv: list[str]) -> int:
         if args.verb == "set":
             return do_set(eng, args.id, args.value, args.form)
         if args.verb == "load":
-            return do_load(eng, args.name, args.off_air)
+            return do_load(eng, args.name, args.air)
         if args.verb == "publish":
             return do_publish(eng, args.kind, args.state == "on", args.output)
         return do_record(eng, args.preset, args.sound, args.length)

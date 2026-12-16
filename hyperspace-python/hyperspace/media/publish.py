@@ -445,7 +445,7 @@ def ask_ndi(slot, on: bool, home=None, slots=None) -> str:
 
 
 SYPHON_LIB = "syphon"
-NO_SYPHON = "Syphon is not installed here: it runs on macOS, with the syphon-python package"
+NO_SYPHON = "Syphon is missing here: it runs on macOS, with the syphon-python package"
 
 
 def syphon_missing() -> str:

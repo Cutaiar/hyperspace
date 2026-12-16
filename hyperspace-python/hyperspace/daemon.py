@@ -2,20 +2,24 @@
 ``hyperspace engine start`` and stopped by ``hyperspace engine stop``
 (`cli`), serving the control API for every client that attaches.
 
-Its files are in one folder per user, `folder()`: ``~/.hyperspace``, or
-``$HYPERSPACE_ENGINE``.
+Its files are runtime files, all in one folder per user, `folder()`:
+``~/.hyperspace/control`` (the control server's own default folder), or
+``$HYPERSPACE_ENGINE``. Each is written when the engine starts and removed
+when it stops; none holds a choice, and none is for editing.
 
 - ``engine.lock``: `flock`ed by the running engine for its whole life, its
   pid written in it. The kernel lets the lock go when the process ends,
   however it ends, so a lock file left by a crash holds nothing and the next
   start takes it. A pid alone is not trusted: a pid is reused.
-- ``engine.log``: the engine's stdout and stderr, one run's.
-- ``control/``: the control server's folder (`surface.wire.server`):
-  ``control.json`` for every client, and ``owner.json`` (mode 0600) with the
-  owner's token, which the command line reads.
+- ``engine.log``: the engine's stdout and stderr, this run's. A clean stop
+  removes it; one left by a crash or an engine that would not start stays
+  until the next start writes it afresh.
+- ``control.json`` for every client, ``owner.json`` (mode 0600) with the
+  owner's token, which the command line reads, and the sockets: the control
+  server's (`surface.wire.server`).
 
 `pin` is the engine's own ``control`` entry over whatever the device list
-says: the server on, in `control_dir`, with an owner token. The user's own
+says: the server on, in `folder`, with an owner token. The user's own
 ``control`` entry gives it its role, transport and admitted roles.
 
 A leaf: the standard library only, so the command line imports it without
@@ -32,10 +36,9 @@ import time
 from pathlib import Path
 
 ENV = "HYPERSPACE_ENGINE"
-HOME = "~/.hyperspace"
+HOME = "~/.hyperspace/control"
 LOCK = "engine.lock"
 LOG = "engine.log"
-CONTROL = "control"
 OWNER = "owner.json"
 DISCOVERY = "control.json"
 ROLE = "control"
@@ -49,13 +52,15 @@ NO_DISPLAY_WORDS = ("{what}. On a Mac an engine needs someone logged in at the M
 
 
 def folder() -> Path:
-    """The engine's folder: ``$HYPERSPACE_ENGINE``, else ``~/.hyperspace``. Not created."""
+    """The engine's runtime folder: ``$HYPERSPACE_ENGINE``, else ``~/.hyperspace/control``.
+    Not created."""
     raw = os.environ.get(ENV)
     return Path(raw).expanduser() if raw else Path(HOME).expanduser()
 
 
 def control_dir(base: Path | None = None) -> Path:
-    return (folder() if base is None else Path(base)) / CONTROL
+    """The control server's folder: the engine's runtime folder itself."""
+    return folder() if base is None else Path(base)
 
 
 def log_path(base: Path | None = None) -> Path:
@@ -82,7 +87,8 @@ def alive(pid: object) -> bool:
 
 def _made(base: Path) -> Path:
     if not base.exists():
-        base.mkdir(parents=True, mode=0o700)
+        base.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+        base.mkdir(mode=0o700)
     return base
 
 
@@ -100,11 +106,15 @@ class Held:
     def __init__(self, path: Path, fd: int):
         self.path, self.fd = path, fd
 
-    def release(self) -> None:
-        """The lock file removed while it is still held, then let go."""
+    def release(self, keep_log: bool = False) -> None:
+        """The log removed (unless `keep_log`: it says why the engine did not
+        run) and the lock file, while the lock is still held; then let go."""
         fd, self.fd = self.fd, -1
         if fd < 0:
             return
+        if not keep_log:
+            with contextlib.suppress(OSError):
+                (self.path.parent / LOG).unlink()
         with contextlib.suppress(OSError):
             if os.fstat(fd).st_ino == os.stat(self.path).st_ino:
                 self.path.unlink()
@@ -203,7 +213,7 @@ def leftovers(pid: int, base: Path | None = None) -> list[Path]:
 
 def pin(entries: list[dict], base: Path | None = None) -> list[dict]:
     """`entries` with the engine's ``control`` entry in place of every entry of
-    kind ``control``: on, in `control_dir`, with an owner token; the first such
+    kind ``control``: on, in `folder`, with an owner token; the first such
     entry's role, transport and roles kept, and it stays where it was listed.
     Another kind's entry under that role gives it up. A list it made comes
     back as it is."""

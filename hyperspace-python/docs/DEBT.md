@@ -87,7 +87,7 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/media/publish.py:ask_syphon`
 - **What it does now:** `send_syphon` (`hyperspace publish syphon on`) turns an output's Syphon server on or off for this run alone; a restart publishes what config.toml's `syphon` says.
-- **The proper fix:** this Mac's choice kept beside its NDI choice in `publish.here.json`, standing over config.toml's at the next launch. That is a file-format change: a backup before the first rewrite, a mapping that reads an old file, and a test that opens an old file end to end.
+- **The proper fix:** this Mac's choice kept as a key in a `machine.json` namespace through `machinestore` (a new owner in `machinestore.OWNERS`, `publish`, for the owner to name), standing over config.toml's at the next launch; NDI's choice moves there from `publish.here.json` with it. Moving NDI's is a file-format change: a backup before the first rewrite, a mapping that reads the old file, and a test that opens an old file end to end.
 - **Cost while it stays:** a Syphon server turned on from the command line is gone after a restart.
 
 ### cli-publish-unconfirmed
@@ -96,6 +96,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** `hyperspace publish` reports that the ask landed and the name the output will publish under. The publisher is made at the next frame; if it fails there (Syphon's server, an NDI sender), the failure is said only on the engine's log, its SYSTEM page and the publisher's line, not to the command line.
 - **The proper fix:** an event when an output's publishers change or fail, which the command line waits for as `record` waits for `recorder`.
 - **Cost while it stays:** a publish that fails at the frame reads as done from the command line.
+
+### engine-control-is-a-device
+
+- **Where:** `hyperspace/daemon.py:pin`, `hyperspace/devices.py:DeviceRegistry.pin`, `hyperspace/app.py:_open_devices`, `hyperspace/surface/wire/server.py:ControlDevice`
+- **What it does now:** the engine's control server is a `[[devices]] kind = "control"` entry: `daemon.pin` puts the engine's own over whatever the device list says, and every list the registry takes passes through `DeviceRegistry.pin` so a relist keeps it.
+- **The proper fix:** the control server is the app's own, not a device: the app opens it itself, after the device registry and beside the `ClientsDevice`, from a setting of its own; `pin`, `DeviceRegistry.pin` and the `control` kind go, and with them the engine's dependence on `[[devices]]`.
+- **Cost while it stays:** the engine depends on the device list it means to replace: a control entry in that list gives the engine its role, transport and admitted roles, and the SYSTEM page lists the server as a device.
 
 ### control-token-names-no-role
 
