@@ -33,29 +33,15 @@ everything, each kind is a headed section of
 its best few rows, the section holding the best row first; in one scope
 its rows are one list.
 
-**Under the top sheet the canvas follows the selection.** Once a word is
-typed or an arrow pressed, a node row that has been selected for `PEEK_S`
-is centred in the canvas the sheet leaves under it and ringed, nothing
-selected (`ui_graph.frame_on`, `spot`). Esc puts the view back where it
-was when the palette opened; Enter keeps it. The floating palette lies
-over the middle of the canvas, where a node would be centred, so it moves
-nothing until Enter.
-
-**The patches, with no words, are the recent ones as cards** in the
-floating palette: the start screen's own card (`ui_patch_browser._card`: a
+**The patches, with no words, are the recent ones as cards**:
+the start screen's own card (`ui_patch_browser._card`: a
 head with the patch's name over its thumbnail), `CARDS` of them, `CARD_COLS`
 a row, the four arrows moving the selection (`ui_patch_browser.stepped`).
 A word typed puts the list back, over every patch. So "Open patch…", ⌘P
 and a launch's start screen show the same thing.
 
-**Two layouts** (`STYLES`), the same rows in each, switched by the
-palette's own two commands and kept for this Mac (the panel's settings,
-``graph.command_style``):
-
-- ``float``: a modal in the upper middle of the window over a dimmed
-  panel, tall rows;
-- ``top``: a narrower sheet hung from the window's top edge, compact rows,
-  nothing dimmed, so the canvas it moves shows beside it.
+It is a modal in the upper middle of the window over a dimmed panel, and
+the canvas moves only on Enter.
 
 Ids: the field ``##command.query``, a scope's chip ``##command.scope.<scope>``,
 a row ``##command.<kind>.<key>``, a recent patch's card ``##command.card.<name>``.
@@ -95,41 +81,27 @@ PREFIX = {"@": NODE, "#": PATCH, ">": COMMAND}      # typed first in the field: 
 PREFIX_OF = {v: k for k, v in PREFIX.items()}
 HEADS = {NODE: "Nodes", PATCH: "Patches", COMMAND: "Commands"}
 HINT = "Search"
-FLOAT, TOP = "float", "top"
-STYLES = (FLOAT, TOP)
-STYLE_KEY = "command_style"     # ``graph.command_style`` in the panel's settings on this Mac
 
 # how many rows of each kind the everything scope shows: with words, and with none
 CAP = {NODE: 7, PATCH: 5, COMMAND: 4}
 CAP_IDLE = {NODE: 6, PATCH: 4, COMMAND: 5}
-PEEK_S = 0.14            # seconds a node row is selected before the canvas goes to it
-PEEK_GAP = 12.0          # px between the palette's bottom edge and the room a peek centres in
 OPEN_S = 0.12            # seconds the palette takes to fade and settle in
 OPEN_RISE = 8.0          # px it settles over
 
-# each layout's measures, in px
-@dataclass(frozen=True)
-class Look:
-    width: float         # the palette's
-    field_h: float       # the field's row
-    field_px: float      # …and its type
-    row_h: float         # a row
-    label_px: float      # a row's label
-    thumb_w: float       # a patch's thumbnail (16:9)
-    rows: float          # the rows the list shows before it scrolls
-    round: float         # the palette's corners
-    peek: bool           # the canvas follows the selection
-    cards: bool          # the patches with no words are cards
-
-
-LOOKS = {FLOAT: Look(680.0, 56.0, 20.0, 40.0, 16.0, 53.0, 9.5, 16.0, False, True),
-         TOP: Look(560.0, 40.0, 16.0, 28.0, 15.0, 36.0, 8.5, 8.0, True, False)}
+WIDTH = 680.0            # the palette's, px
+FIELD_H = 56.0           # the field's row
+FIELD_PX = 20.0          # …and its type
+ROW_H = 40.0             # a row
+LABEL_PX = 16.0          # a row's label
+THUMB_W = 53.0           # a patch's thumbnail (16:9)
+ROWS = 9.5               # the rows the list shows before it scrolls
+ROUND = 16.0             # the palette's corners
 CARDS = 6                # the recent patches shown as cards
 CARD_COLS = 3            # …this many a row
 CARD_TIP = "click: it loads on the deck off air"
 MORE = "type to search all {n} patches"
 DIM = imgui.ImVec4(0.0, 0.0, 0.0, 0.5)      # the panel under the floating palette
-FLOAT_AT = 0.16          # the floating palette's top, of the window's height
+FLOAT_AT = 0.16          # the palette's top, of the window's height
 EDGE = 24.0              # px the palette keeps from the window's sides
 PAD = 20.0               # px from the palette's edge to a row's content
 INSET = 8.0              # px from the palette's edge to a row's highlight
@@ -170,9 +142,8 @@ class Entry:
 
 def _state(panel) -> dict:
     st = panel.__dict__.setdefault(STATE, {})
-    for k, v in (("open", False), ("text", ""), ("scope", ALL), ("query", ""), ("sel", 0), ("style", None),
-                 ("focus", 0), ("seek", False), ("engaged", False), ("sel_at", 0.0),
-                 ("peeked", None), ("origin", None), ("opened_at", 0.0), ("recent", None),
+    for k, v in (("open", False), ("text", ""), ("scope", ALL), ("query", ""), ("sel", 0),
+                 ("focus", 0), ("seek", False), ("opened_at", 0.0), ("recent", None),
                  ("rows", None), ("put", None), ("ask", None), ("shut", False)):
         st.setdefault(k, v)
     return st
@@ -186,32 +157,6 @@ def is_open(panel) -> bool:
 def asked(panel) -> bool:
     """Has its key asked for the palette, which the next `draw` puts up?"""
     return panel.__dict__.get(STATE, {}).get("ask") is not None
-
-
-def style(panel) -> str:
-    """The palette's layout: this Mac's (`STYLE_KEY`), `FLOAT` at first."""
-    st = _state(panel)
-    if st["style"] is None:
-        machine = ui_graph.machine_of(panel)
-        kept = None
-        if machine is not None:
-            try:
-                kept = ui_pane.read_doc(machine)["graph"][STYLE_KEY]
-            except (KeyError, TypeError):
-                kept = None
-        if machine is None and kept is None:
-            return FLOAT                # no library yet: asked again
-        st["style"] = kept if kept in STYLES else FLOAT
-    return st["style"]
-
-
-def set_style(panel, to: str) -> None:
-    """Lay the palette out as `to` (`STYLES`), and keep that for this Mac."""
-    st = _state(panel)
-    st["style"] = to
-    machine = ui_graph.machine_of(panel)
-    if machine is not None:
-        ui_graph._keep(machine, STYLE_KEY, to)
 
 
 def toggle(panel, scope: str = ALL) -> None:
@@ -231,24 +176,16 @@ def _open(panel, scope: str) -> None:
     alone and the keyboard."""
     st = _state(panel)
     client = ui_client.of(panel)
-    st.update(open=True, text="", scope=ALL, query="", focus=2, engaged=False,
-              peeked=None, origin=ui_graph.view_box(panel), opened_at=imgui.get_time(),
+    st.update(open=True, text="", scope=ALL, query="", focus=2, opened_at=imgui.get_time(),
               recent=client.recent() if client is not None else None, rows=None, put=None,
               shut=False)
     _scope(st, scope)
     imgui.open_popup(POPUP)
 
 
-def close(panel, acted: bool = False) -> None:
-    """Take the palette down. The canvas goes back to where it was when the
-    palette opened, unless a row was run (`acted`)."""
-    st = _state(panel)
-    st["open"] = False
-    if not acted:
-        ui_graph.spot(panel, None)
-        if st["peeked"] is not None and st["origin"] is not None:
-            ui_graph.restore_view(panel, st["origin"])
-    st["peeked"] = None
+def close(panel) -> None:
+    """Take the palette down."""
+    _state(panel)["open"] = False
 
 
 # ---------------------------------------------------------------- the rows
@@ -328,7 +265,6 @@ def command_entries(panel) -> list[Entry]:
             ui_pane.show(p, key)
         return run
 
-    now = style(panel)
     out = [
         Entry(COMMAND, "go.node", "Go to node…", hint="@", icon="search", stay=True,
               run=scope(NODE), words=("find", "search", "jump")),
@@ -349,12 +285,6 @@ def command_entries(panel) -> list[Entry]:
         *(Entry(COMMAND, f"section.{key}", f"Show {title} in the side pane", icon="layers",
                 run=section(key), words=("section", "page", "view"))
           for key, title, _g, _d in ui_pane.SECTIONS),
-        Entry(COMMAND, "palette.float", "Palette: float in the middle", icon="square_function",
-              hint="now" if now == FLOAT else "", stay=True,
-              run=lambda p: set_style(p, FLOAT), words=("layout", "modal", "style", "command")),
-        Entry(COMMAND, "palette.top", "Palette: drop from the top", icon="square_function",
-              hint="now" if now == TOP else "", stay=True,
-              run=lambda p: set_style(p, TOP), words=("layout", "bar", "style", "command")),
     ]
     return out
 
@@ -447,7 +377,7 @@ def rows_of(panel) -> list[Entry | str]:
     view = ui_graph.view_of(panel)
     gst = ui_graph._state(panel)
     names = ui_loadable.names(panel, LOADABLE)
-    key = (st["query"], st["scope"], style(panel),
+    key = (st["query"], st["scope"],
            None if view is None else (view.epoch, len(view.nodes), len(view.groups)),
            gst.get("hide"), len(gst.get("revealed", ())), id(names), len(names),
            ui_pane.showing(panel))
@@ -473,8 +403,7 @@ def _step(st: dict, rows: list[Entry | str], by: int) -> None:
     n = sum(1 for r in rows if isinstance(r, Entry))
     if n:
         st["sel"] = (st["sel"] + by) % n
-        st["seek"] = st["engaged"] = True
-        st["sel_at"] = imgui.get_time()
+        st["seek"] = True
 
 
 # ---------------------------------------------------------------- drawing
@@ -521,11 +450,11 @@ def _label(dl, x: float, y: float, s: str, px: float, query: str, room: float,
     return w
 
 
-def _row(panel, e: Entry, look: Look, selected: bool, wants: list[str]) -> bool:
+def _row(panel, e: Entry, selected: bool, wants: list[str]) -> bool:
     """One row at the cursor, the list's full width (the module docstring
     says how each kind is drawn). True when clicked."""
     w = imgui.get_content_region_avail().x
-    hit = imgui.invisible_button(f"##command.{e.kind}.{e.key}", imgui.ImVec2(w, look.row_h))
+    hit = imgui.invisible_button(f"##command.{e.kind}.{e.key}", imgui.ImVec2(w, ROW_H))
     a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     dl = imgui.get_window_draw_list()
     if selected:
@@ -533,7 +462,7 @@ def _row(panel, e: Entry, look: Look, selected: bool, wants: list[str]) -> bool:
                            ui.u32(SELECTED), 8.0)
     mid = (a.y + b.y) / 2
     x, right = a.x + PAD, b.x - PAD
-    lead = look.thumb_w                         # every kind's mark is centred in the same room
+    lead = THUMB_W                         # every kind's mark is centred in the same room
     if e.kind == NODE:
         hue = e.hue or (ui.DIM.x, ui.DIM.y, ui.DIM.z)
         c = imgui.ImVec4(hue[0], hue[1], hue[2], 0.35 if e.quiet else 1.0)
@@ -559,22 +488,22 @@ def _row(panel, e: Entry, look: Look, selected: bool, wants: list[str]) -> bool:
               ui.RED if e.lit else ui.FAINT)
         right -= GAP
     query = _state(panel)["query"]
-    y = mid - look.label_px / 2 - 1
-    x += _label(dl, x, y, e.label, look.label_px, query, right - x, e.quiet)
+    y = mid - LABEL_PX / 2 - 1
+    x += _label(dl, x, y, e.label, LABEL_PX, query, right - x, e.quiet)
     if e.detail and right - x > 40.0:
-        x += look.label_px * 0.3
-        _text(dl, x, y, _fit(f"· {e.detail}", look.label_px, right - x), look.label_px, ui.FAINT)
+        x += LABEL_PX * 0.3
+        _text(dl, x, y, _fit(f"· {e.detail}", LABEL_PX, right - x), LABEL_PX, ui.FAINT)
     if imgui.is_item_hovered():
         imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
     return hit
 
 
-def _field(panel, st: dict, look: Look, x: float, y: float, w: float) -> None:
+def _field(panel, st: dict, x: float, y: float, w: float) -> None:
     """The field's row: the field itself, whose text is the scope's prefix
     and the words (`split`), and the close button at its right end
     (`CLOSE_ID`: Lucide's x)."""
     dl = imgui.get_window_draw_list()
-    mid = y + look.field_h / 2
+    mid = y + FIELD_H / 2
     at = x + PAD
     right = x + w - PAD - CLOSE - GAP
     imgui.set_cursor_screen_pos(imgui.ImVec2(right + GAP, mid - CLOSE / 2))
@@ -604,7 +533,7 @@ def _field(panel, st: dict, look: Look, x: float, y: float, w: float) -> None:
     if st["focus"] > 0:
         st["focus"] -= 1
         imgui.set_keyboard_focus_here()
-    imgui.push_font(ui._FONTS["ui"], look.field_px)
+    imgui.push_font(ui._FONTS["ui"], FIELD_PX)
     clear = imgui.ImVec4(0, 0, 0, 0)
     for col in (imgui.Col_.frame_bg, imgui.Col_.frame_bg_hovered, imgui.Col_.frame_bg_active,
                 imgui.Col_.nav_cursor):
@@ -623,7 +552,6 @@ def _field(panel, st: dict, look: Look, x: float, y: float, w: float) -> None:
     # field still gives back its own)
     if not waiting and text != st["text"]:
         _take(st, text)
-        st.update(engaged=True, sel_at=imgui.get_time())
 
 
 def _scopes(st: dict, x: float, y: float, w: float) -> None:
@@ -647,26 +575,26 @@ def _scopes(st: dict, x: float, y: float, w: float) -> None:
         at += cw + 2.0
 
 
-def _list_height(rows: list[Entry | str], look: Look) -> float:
-    return sum(HEAD_H if isinstance(r, str) else look.row_h for r in rows)
+def _list_height(rows: list[Entry | str]) -> float:
+    return sum(HEAD_H if isinstance(r, str) else ROW_H for r in rows)
 
 
-def as_cards(st: dict, look: Look) -> bool:
+def as_cards(st: dict) -> bool:
     """Are the rows drawn as cards: the patches, no words, a layout that has them."""
-    return look.cards and st["scope"] == PATCH and not st["query"].strip()
+    return st["scope"] == PATCH and not st["query"].strip()
 
 
 def _card_w(w: float) -> float:
     return (w - 2 * PAD - (CARD_COLS - 1) * ui_patch_browser.CARD_GAP) / CARD_COLS
 
 
-def _cards_height(n: int, w: float, look: Look) -> float:
+def _cards_height(n: int, w: float) -> float:
     lines = -(-n // CARD_COLS)
     gap = ui_patch_browser.CARD_GAP
-    return HEAD_H + lines * (ui_patch_browser.card_h(_card_w(w)) + gap) + look.row_h * 0.7
+    return HEAD_H + lines * (ui_patch_browser.card_h(_card_w(w)) + gap) + ROW_H * 0.7
 
 
-def _cards(panel, st: dict, entries: list[Entry], total: int, w: float, look: Look,
+def _cards(panel, st: dict, entries: list[Entry], total: int, w: float,
            wants: list[str], moved: bool) -> Entry | None:
     """The recent patches as the start screen's cards, then how many more a
     word would search. The card clicked, or None."""
@@ -689,7 +617,7 @@ def _cards(panel, st: dict, entries: list[Entry], total: int, w: float, look: Lo
     y = c.y + HEAD_H + lines * (ch + gap)
     _text(dl, c.x + PAD, y + 2.0, MORE.format(n=total), ui.FONT_MICRO, ui.FAINT)
     imgui.set_cursor_screen_pos(imgui.ImVec2(c.x, y))
-    imgui.dummy(imgui.ImVec2(w, look.row_h * 0.7))
+    imgui.dummy(imgui.ImVec2(w, ROW_H * 0.7))
     return picked
 
 
@@ -712,35 +640,29 @@ def draw(panel) -> None:
         _open(panel, ask)
     if not st["open"]:
         return
-    now_style = style(panel)
-    look = LOOKS[now_style]
     rows = rows_of(panel)
     entries = [r for r in rows if isinstance(r, Entry)]
     total = len(entries)
-    cards = as_cards(st, look) and bool(entries)
+    cards = as_cards(st) and bool(entries)
     if cards:
         entries = entries[:CARDS]
     st["sel"] = min(st["sel"], max(len(entries) - 1, 0))
     sel = entries[st["sel"]] if entries else None
 
     vp = imgui.get_main_viewport()
-    w = min(look.width, vp.size.x - 2 * EDGE)
-    content = _list_height(rows, look) if rows else look.row_h
+    w = min(WIDTH, vp.size.x - 2 * EDGE)
+    content = _list_height(rows) if rows else ROW_H
     if cards:
-        content = _cards_height(len(entries), w, look)
-    most = max(look.row_h * 3, min(look.rows * look.row_h, vp.size.y * 0.6))
+        content = _cards_height(len(entries), w)
+    most = max(ROW_H * 3, min(ROWS * ROW_H, vp.size.y * 0.6))
     if cards:
         most = content
     list_h = min(content, most) + INSET
-    top_pad = look.round if now_style == TOP else 0.0   # its top corners are past the window's edge
-    h = top_pad + look.field_h + SCOPE_H + 1.0 + list_h
+    h = FIELD_H + SCOPE_H + 1.0 + list_h
     ease = min(1.0, (imgui.get_time() - st["opened_at"]) / OPEN_S)
     ease = 1.0 - (1.0 - ease) ** 3
     rise = (1.0 - ease) * OPEN_RISE
-    if now_style == TOP:
-        pos = imgui.ImVec2(vp.pos.x + (vp.size.x - w) / 2, vp.pos.y - top_pad - rise)
-    else:
-        pos = imgui.ImVec2(vp.pos.x + (vp.size.x - w) / 2, vp.pos.y + vp.size.y * FLOAT_AT - rise)
+    pos = imgui.ImVec2(vp.pos.x + (vp.size.x - w) / 2, vp.pos.y + vp.size.y * FLOAT_AT - rise)
     imgui.set_next_window_pos(pos, imgui.Cond_.always)
     imgui.set_next_window_size(imgui.ImVec2(w, h))
     F = imgui.WindowFlags_
@@ -748,25 +670,22 @@ def draw(panel) -> None:
              | F.no_scroll_with_mouse)
     imgui.push_style_var(imgui.StyleVar_.alpha, imgui.get_style().alpha * (0.4 + 0.6 * ease))
     imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(0.0, 0.0))
-    imgui.push_style_var(imgui.StyleVar_.window_rounding, look.round)
-    imgui.push_style_var(imgui.StyleVar_.popup_rounding, look.round)
+    imgui.push_style_var(imgui.StyleVar_.window_rounding, ROUND)
+    imgui.push_style_var(imgui.StyleVar_.popup_rounding, ROUND)
     imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(0.0, 0.0))
-    if now_style == FLOAT:
-        imgui.push_style_color(imgui.Col_.modal_window_dim_bg, DIM)
-        opened, _ = imgui.begin_popup_modal(POPUP, None, flags)
-        imgui.pop_style_color()
-    else:
-        opened = imgui.begin_popup(POPUP, flags)
+    imgui.push_style_color(imgui.Col_.modal_window_dim_bg, DIM)
+    opened, _ = imgui.begin_popup_modal(POPUP, None, flags)
+    imgui.pop_style_color()
     if not opened:                      # closed, by itself (a click beside it) or by another popup
         imgui.pop_style_var(5)
         close(panel)
         return
-    acted = shut = False
-    x, y = pos.x, pos.y + top_pad
-    _field(panel, st, look, x, y, w)
-    _scopes(st, x, y + look.field_h, w)
+    shut = False
+    x, y = pos.x, pos.y
+    _field(panel, st, x, y, w)
+    _scopes(st, x, y + FIELD_H, w)
     dl = imgui.get_window_draw_list()
-    rule = y + look.field_h + SCOPE_H
+    rule = y + FIELD_H + SCOPE_H
     dl.add_line(imgui.ImVec2(x, rule), imgui.ImVec2(x + w, rule), ui.u32(ui.LINE))
 
     io = imgui.get_io()
@@ -801,10 +720,10 @@ def draw(panel) -> None:
         ldl = imgui.get_window_draw_list()
         if not rows:
             c = imgui.get_cursor_screen_pos()
-            _text(ldl, c.x + PAD, c.y + (look.row_h - ui.FONT_BASE) / 2,
+            _text(ldl, c.x + PAD, c.y + (ROW_H - ui.FONT_BASE) / 2,
                   f"nothing answers “{st['query']}”", ui.FONT_BASE, ui.FAINT)
         if cards:
-            picked = _cards(panel, st, entries, total, w, look, wants, moved)
+            picked = _cards(panel, st, entries, total, w, wants, moved)
         for r in () if cards else rows:
             if isinstance(r, str):
                 c = imgui.get_cursor_screen_pos()
@@ -812,10 +731,10 @@ def draw(panel) -> None:
                       ui.FONT_MICRO, ui.FAINT)
                 imgui.dummy(imgui.ImVec2(w, HEAD_H))
                 continue
-            if _row(panel, r, look, k == st["sel"], wants):
+            if _row(panel, r, k == st["sel"], wants):
                 picked = r
             if imgui.is_item_hovered() and moved and k != st["sel"]:
-                st["sel"], st["sel_at"] = k, imgui.get_time()
+                st["sel"] = k
             if k == st["sel"] and st["seek"]:
                 if k:
                     imgui.set_scroll_here_y(0.5)
@@ -831,39 +750,16 @@ def draw(panel) -> None:
         if picked.stay:
             st["rows"] = None
         else:
-            acted = shut = True
-    beside = (now_style == FLOAT and imgui.is_mouse_clicked(0) and not imgui.is_window_hovered(
+            shut = True
+    beside = (imgui.is_mouse_clicked(0) and not imgui.is_window_hovered(
         imgui.HoveredFlags_.root_and_child_windows
         | imgui.HoveredFlags_.allow_when_blocked_by_active_item))
     if shut or beside:
         imgui.close_current_popup()
-        close(panel, acted)
+        close(panel)
     imgui.end_popup()
     imgui.pop_style_var(5)
     if wants:
         client = ui_client.of(panel)
         if client is not None:
             client.ask_pictures("patch", wants)
-    if st["open"] and look.peek:
-        _peek(panel, st, sel, pos.y + h)
-
-
-def _peek(panel, st: dict, sel: Entry | None, foot: float) -> None:
-    """The canvas follows the selection: a node row selected for `PEEK_S`,
-    once a word is typed or an arrow pressed, is centred under the palette,
-    whose bottom edge is at `foot` on screen, and ringed."""
-    if not st["engaged"]:
-        return
-    if sel is None or sel.kind != NODE or sel.quiet:
-        if st["peeked"] is not None:
-            ui_graph.spot(panel, None)
-        return
-    if imgui.get_time() - st["sel_at"] < PEEK_S:
-        return
-    px = getattr(panel, "canvas_px", None)
-    above = max(0.0, foot + PEEK_GAP - px[0][1]) if px else 0.0
-    if st["peeked"] == (sel.key, above):
-        return
-    if ui_graph.frame_on(panel, sel.key, above=above):
-        ui_graph.spot(panel, sel.key)
-        st["peeked"] = (sel.key, above)

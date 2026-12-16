@@ -57,15 +57,6 @@ def test_lit_says_which_letters_of_a_label_the_words_light(label, query, want):
     assert ui_command.lit(label, query) == want
 
 
-def test_fit_box_centres_the_content_under_what_hangs_above():
-    canvas, content = (1500.0, 900.0), (100.0, 100.0, 300.0, 200.0)
-    x0, y0, x1, y1 = ui_graph.fit_box(content, canvas, ("beside", 300.0), 1.0, above=400.0)
-    k = canvas[0] / (x1 - x0)
-    assert k == pytest.approx(canvas[1] / (y1 - y0)) and k == pytest.approx(1.0)
-    mid = ((200.0 - x0) * k, (150.0 - y0) * k)
-    assert mid == pytest.approx((600.0, 650.0))         # the middle of what the pane and the sheet leave
-
-
 def test_inside_margin_is_the_box_the_editor_grows_back_to_the_one_asked():
     box = (0.0, 0.0, 1500.0, 900.0)
     x0, y0, x1, y1 = ui_graph.inside_margin(box)
@@ -164,7 +155,7 @@ def test_enter_on_a_node_selects_it_frames_it_and_closes(palette):
     d.run(d.key(imgui.Key.enter))
     st = ui_graph._state(r.panel)
     assert not ui_command.is_open(r.panel)
-    assert st["spot"]["id"] == SHAPE and st["spot"]["t0"] is not None     # ringed, fading
+    assert st["spot"]["id"] == SHAPE                    # ringed
     d.run(d.wait(4))
     assert r.panel.graph_selected == SHAPE
 
@@ -233,38 +224,8 @@ def test_the_patches_key_opens_on_the_patches_prefix(palette):
     assert (st["text"], st["scope"]) == ("#al", PATCH)
 
 
-def test_under_the_top_sheet_the_canvas_follows_the_selection_and_esc_puts_it_back(palette):
+def test_the_canvas_moves_only_on_enter(palette):
     r, d = palette
-    ui_command._state(r.panel)["style"] = ui_command.TOP
-    asked: list[dict] = []
-    real = ui_graph._fit_when_asked
-
-    def noted(panel, st, view, lay, size):
-        if st.get("fit") and st["fit"] not in asked:
-            asked.append(dict(st["fit"]))
-        return real(panel, st, view, lay, size)
-
-    ui_graph._fit_when_asked, restore = noted, real
-    try:
-        d.run(d.wait(8))
-        asked.clear()
-        ui_nav.fire(r.panel, "ui.command")
-        d.run(d.wait(2))
-        assert not asked                                # nothing moves until a word or an arrow
-        d.run(d.type("shape"), d.wait(14))
-        only = [a for a in asked if a.get("only")]
-        assert only and only[-1]["only"] == ["n:" + SHAPE] and only[-1]["above"] > 0
-        assert ui_graph._state(r.panel)["spot"] == {"id": SHAPE, "t0": None}     # ringed, steadily
-        d.run(d.key(imgui.Key.escape), d.wait(3))
-        assert asked[-1].get("box") is not None         # back to the view it opened on
-        assert ui_graph._state(r.panel)["spot"] is None
-    finally:
-        ui_graph._fit_when_asked = restore
-
-
-def test_the_floating_palette_moves_nothing_until_enter(palette):
-    r, d = palette
-    ui_command._state(r.panel)["style"] = ui_command.FLOAT
     d.run(d.wait(8))
     ui_nav.fire(r.panel, "ui.command")
     d.run(d.wait(2), d.type("shape"), d.wait(14))
@@ -280,7 +241,6 @@ def test_the_patches_with_no_words_are_the_recent_ones_as_cards_walked_by_the_ar
         r.lib.loaded_patch.save_as(n)
     loads: list[str] = []
     monkeypatch.setattr(ui_browse, "load_named", lambda panel, name: loads.append(name))
-    ui_command._state(r.panel)["style"] = ui_command.FLOAT
     ui_nav.fire(r.panel, "ui.command.patches")
     d.run(d.wait(3))
     cards = [k for k in d.rects if k.startswith("command.card.")]
@@ -291,19 +251,12 @@ def test_the_patches_with_no_words_are_the_recent_ones_as_cards_walked_by_the_ar
     assert loads == [shown[ui_patch_browser.stepped(1, len(shown), ui_command.CARD_COLS, 0, 1)]]
 
 
-def test_a_word_puts_the_list_back_over_every_patch_and_the_top_sheet_has_no_cards(palette):
+def test_a_word_puts_the_list_back_over_every_patch(palette):
     r, d = palette
     for n in ("ALPHA", "BETA"):
         r.lib.loaded_patch.save_as(n)
-    st = ui_command._state(r.panel)
-    st["style"] = ui_command.FLOAT
     ui_nav.fire(r.panel, "ui.command.patches")
     d.run(d.wait(3), d.type("alp"), d.wait(3))
-    assert "command.patch.ALPHA" in d.rects and "command.card.ALPHA" not in d.rects
-    d.run(d.key(imgui.Key.escape), d.wait(2))
-    st["style"] = ui_command.TOP
-    ui_nav.fire(r.panel, "ui.command.patches")
-    d.run(d.wait(3))
     assert "command.patch.ALPHA" in d.rects and "command.card.ALPHA" not in d.rects
 
 

@@ -3265,10 +3265,9 @@ def stand_in(st: dict, view: graphmodel.View, nid: str) -> str | None:
     return "n:" + n.id if drawn_node(st, n) else None
 
 
-def frame_on(panel, nid: str, instant: bool = False, above: float = 0.0) -> bool:
-    """Ask the canvas to centre node or group `nid` in what the pane leaves
-    of it — and what a sheet hung `above` px down from the canvas's top
-    leaves — the selection left as it is. The zoom stays where it is while a
+def frame_on(panel, nid: str, instant: bool = False) -> bool:
+    """Ask the canvas to centre node or group `nid` in what the rail and the
+    pane leave of it, the selection left as it is. The zoom stays where it is while a
     node's words can be read (`GO_LEGIBLE`); from further out it comes in
     to the canvas's opening zoom. False where nothing is drawn for `nid`."""
     st, view = _state(panel), view_of(panel)
@@ -3278,7 +3277,7 @@ def frame_on(panel, nid: str, instant: bool = False, above: float = 0.0) -> bool
     scale = 1.0 / max(st.get("zoom") or 1.0, 1e-3)
     start = float(getattr(panel, "graph_start_zoom", 1.0) or 1.0)
     st["fit"] = {"wait": FIT_WAIT, "tries": FIT_TRIES, "instant": instant, "only": [name],
-                 "zoom": scale if scale >= GO_LEGIBLE else start, "above": above, "exact": True}
+                 "zoom": scale if scale >= GO_LEGIBLE else start, "exact": True}
     return True
 
 
@@ -3301,41 +3300,21 @@ def go_to(panel, nid: str) -> bool:
             st["hide"] = hidden_ids(st, view)
         st["select_node"] = nid
     frame_on(panel, nid)
-    spot(panel, nid, fade=True)
+    st["spot"] = {"id": nid, "t0": imgui.get_time()}
     return True
 
 
-def spot(panel, nid: str | None, fade: bool = False) -> None:
-    """Ring node or group `nid` on the canvas: steadily, or fading over
-    `SPOT_S` when `fade`. None takes the ring off."""
-    st = _state(panel)
-    st["spot"] = None if nid is None else {"id": nid, "t0": imgui.get_time() if fade else None}
-
-
-def view_box(panel) -> tuple[float, float, float, float] | None:
-    """The canvas rect on screen as of the last frame drawn (x0, y0, x1, y1,
-    canvas units), for `restore_view`. None before the canvas has drawn."""
-    seen = _state(panel).get("seen_rect")
-    return None if seen is None else (*seen[0], *seen[1])
-
-
-def restore_view(panel, box: tuple[float, float, float, float]) -> None:
-    """Ask the canvas back to the view `view_box` gave."""
-    _state(panel)["fit"] = {"wait": 0, "tries": 1, "instant": False, "box": box, "exact": True}
-
-
 def _spot(st: dict, view: graphmodel.View) -> None:
-    """Inside the editor, the nodes drawn: the ring `spot` asked for, round
-    what stands for its node, in the one red with a soft halo."""
+    """Inside the editor, the nodes drawn: the ring a go-to asked for
+    (`go_to`), round what stands for its node, in the one red with a soft
+    halo, fading over `SPOT_S`."""
     ask = st.get("spot")
     if not ask:
         return
-    a = 1.0
-    if ask["t0"] is not None:
-        a = 1.0 - (imgui.get_time() - ask["t0"]) / SPOT_S
-        if a <= 0.0:
-            st["spot"] = None
-            return
+    a = 1.0 - (imgui.get_time() - ask["t0"]) / SPOT_S
+    if a <= 0.0:
+        st["spot"] = None
+        return
     name = stand_in(st, view, ask["id"])
     if name is None:
         return
@@ -3355,25 +3334,21 @@ def _spot(st: dict, view: graphmodel.View) -> None:
 
 def fit_box(content: tuple[float, float, float, float], canvas: tuple[float, float],
             pane: tuple[str, float], most_zoom: float, left: float = 0.0,
-            above: float = 0.0) -> tuple[float, float, float, float]:
+            ) -> tuple[float, float, float, float]:
     """The canvas box (x0, y0, x1, y1, canvas units) the editor is to frame
     so `content` sits centred in the part of the canvas the pane leaves —
     `pane` is ("beside", its width) or ("below", its height), in screen px —
-    `left` is the rail's width over its left edge, and `above` what
-    something hung from the canvas's top covers, in px down —
+    and `left` is the rail's width over its left edge —
     never larger on screen than `most_zoom` px a unit. The box has the
     canvas's own aspect, so the editor's fit maps it onto the canvas
     whole: the content's box grown to the visible part's aspect (and to
-    that part's size at `most_zoom`), then out under the pane, the rail
-    and what hangs above. Pure."""
+    that part's size at `most_zoom`), then out under the pane and the rail. Pure."""
     x0, y0, x1, y1 = content
     cw, ch = max(canvas[0], 1.0), max(canvas[1], 1.0)
     side, cut = pane
     cw_free = max(cw - left, 1.0)
     vw, vh = ((max(cw_free - cut, 1.0), ch) if side == "beside"
               else (cw_free, max(ch - cut, 1.0)))
-    above = min(max(above, 0.0), vh - 1.0)
-    vh -= above
     w, h = max(x1 - x0, 1.0), max(y1 - y0, 1.0)
     z = max(most_zoom, 1e-3)
     w, h = max(w, vw / z), max(h, vh / z)
@@ -3382,10 +3357,10 @@ def fit_box(content: tuple[float, float, float, float], canvas: tuple[float, flo
     else:
         w = h * vw / vh
     mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    bx0, by0 = mx - w / 2, my - h / 2
     unit = w / vw                       # canvas units a screen px
-    bx0, by0 = mx - w / 2, my - h / 2 - above * unit
     bx1 = bx0 + (w * cw_free / vw if side == "beside" else w)
-    return (bx0 - left * unit, by0, bx1, by0 + h * ch / vh)
+    return (bx0 - left * unit, by0, bx1, by0 + (h if side == "beside" else h * ch / vh))
 
 
 def inside_margin(box: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
@@ -3421,23 +3396,20 @@ def _fit_when_asked(panel, st: dict, view: graphmodel.View, lay, size: imgui.ImV
     if ask["wait"] > 0:
         ask["wait"] -= 1
         return
-    box = ask.get("box")
-    ids = []
-    if box is None:
-        ids = [ed.NodeId(_id(st, k)) for k in ask.get("only") or _content_ids(st, view, lay)]
-        every = [(ed.get_node_position(k), ed.get_node_size(k)) for k in ids]
-        boxes = [(p, z) for p, z in every if z.x > 0 and z.y > 0]
-        if len(boxes) < len(every) or not boxes:    # a node not measured yet: next frame
-            ask["tries"] -= 1
-            if ask["tries"] > 0 or not boxes:
-                if ask["tries"] <= 0:
-                    st.pop("fit", None)
-                return
-        content = (min(p.x for p, _ in boxes), min(p.y for p, _ in boxes),
-                   max(p.x + z.x for p, z in boxes), max(p.y + z.y for p, z in boxes))
-        box = fit_box(content, (size.x, size.y), st.get("pane_takes") or ("beside", 0.0),
-                      ask.get("zoom") or float(getattr(panel, "graph_start_zoom", 1.0) or 1.0),
-                      float(st.get("rail_takes") or 0.0), ask.get("above", 0.0))
+    ids = [ed.NodeId(_id(st, k)) for k in ask.get("only") or _content_ids(st, view, lay)]
+    every = [(ed.get_node_position(k), ed.get_node_size(k)) for k in ids]
+    boxes = [(p, z) for p, z in every if z.x > 0 and z.y > 0]
+    if len(boxes) < len(every) or not boxes:    # a node not measured yet: next frame
+        ask["tries"] -= 1
+        if ask["tries"] > 0 or not boxes:
+            if ask["tries"] <= 0:
+                st.pop("fit", None)
+            return
+    content = (min(p.x for p, _ in boxes), min(p.y for p, _ in boxes),
+               max(p.x + z.x for p, z in boxes), max(p.y + z.y for p, z in boxes))
+    box = fit_box(content, (size.x, size.y), st.get("pane_takes") or ("beside", 0.0),
+                  ask.get("zoom") or float(getattr(panel, "graph_start_zoom", 1.0) or 1.0),
+                  float(st.get("rail_takes") or 0.0))
     if ask.get("exact"):
         box = inside_margin(box)
     st.pop("fit", None)
