@@ -126,6 +126,28 @@ def test_fit_box_centres_the_content_beside_the_pane_or_under_the_band(
         assert k == pytest.approx(zoom)                    # three nodes: not blown up
 
 
+def test_fit_box_centres_the_content_between_the_rail_and_the_pane():
+    content, canvas = (0, 0, 2000, 400), (1500.0, 800.0)
+    box = ui_graph.fit_box(content, canvas, ("beside", 300.0), 10.0, left=200.0)
+    _k, at = _visible(box, canvas)
+    (a, b), (c, d) = at(content[0], content[1]), at(content[2], content[3])
+    assert a == pytest.approx(200.0) and c == pytest.approx(1200.0)   # rail's edge to pane's
+    assert (b + d) / 2 == pytest.approx(400.0)
+
+
+def test_a_surface_slides_fast_first_never_past_its_end_and_bends_round_a_change_of_mind():
+    st: dict = {}
+    assert ui_graph._slide(st, "t", True, 1 / 60) == 1.0             # first seen: there
+    shut = [ui_graph._slide(st, "t", False, 1 / 60) for _ in range(4)]
+    assert 1.0 > shut[0] > shut[1] > shut[2] > shut[3] > 0.0
+    assert shut[3] < 0.5                                             # most of the way in four frames
+    back = [ui_graph._slide(st, "t", True, 1 / 60) for _ in range(3)]
+    assert shut[3] < back[0] < back[1] < back[2]
+    assert back[0] - shut[3] < back[1] - back[0]    # turned back: it spends its speed first
+    rest = [ui_graph._slide(st, "t", True, 1 / 60) for _ in range(30)]
+    assert max(rest) == 1.0 == rest[-1] and st["t_v"] == 0.0         # at rest, never past it
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("width", [1600, 1100, 820, 540, 480])
 def test_the_head_and_the_footers_notes_stay_inside_the_page_and_move_no_node(

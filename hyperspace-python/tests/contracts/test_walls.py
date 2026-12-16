@@ -71,7 +71,7 @@ def _mods(*names: str) -> set[str]:
 PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
-    "field", "geometry", "catalog", "glyphs", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
+    "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "fractal", "fractal_gl", "ladder", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
     "segment", "dream", "dreamhook", "flowhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
     "modspec", "routespec")
 # what is set for a performance or an install
@@ -108,6 +108,8 @@ SURFACE = {
                          "the value, its quaternions and the pair's turns")),
     ("shapeframe", "world"): ({"aligned"},
                               "a shape is drawn at its world pose: the world's offset on it"),
+    ("sandbox", "world"): ({"aligned"},
+                           "a camera's sandbox bounds an object where it is drawn: its offset"),
     ("graph", "world"): ({"aligned"},
                          "a point cloud is drawn at its world pose: the world's offset on it"),
     ("ghost", "world"): ({"Pose", "quat_of"}, "the hands' calibration is their world pose"),

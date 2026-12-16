@@ -19,6 +19,7 @@ from hyperspace import devices
 from hyperspace.pads import gesture as ge
 from hyperspace.pads import models, sony
 from hyperspace.pads.models import MODELS
+from hyperspace.params import Registry
 from hyperspace.routing import Sources
 
 DT = 1 / 60
@@ -168,7 +169,7 @@ def test_the_pad_device_offers_only_its_models_sources_and_ports(monkeypatch):
     assert router.gates["touch"] == [(2, "touch down"), (5, "second touch down")]
     assert len(router.fed["touch"]) == 9 and len(router.fed["motion"]) == 8
     dev.ctx.table = NS(sinks=lambda role: [])
-    dev.send(NS(), None)
+    dev.send(Registry(), None)
     e = r.sent[-1]
     assert e.light == (255, 0, 128) and e.players == sony.player_bits(2)
     assert e.rumble_low == 0 and e.right.mode == "off"
