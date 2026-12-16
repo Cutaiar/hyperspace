@@ -112,6 +112,8 @@ import numpy as np
 
 from . import fractal as _fractal
 from . import fractal_gl, poi, shapeframe
+from .fractal_gl import FACE_UNITS, bind_face_units
+from .nodespec import FACE_TABLE_MAX
 from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     LAYOUT_GRID,
     LAYOUT_HEX,
@@ -140,6 +142,7 @@ from .graph import (
     CANVAS,
     EMPTY,
     FACE_PIC,
+    FACE_PORTS,
     FIELD,
     IMAGE,
     MEDIA_CHANNELS,
@@ -160,6 +163,7 @@ from .graph import (
     bus_cuts_of,
     channel_into,
     effect_of,
+    face_pic_key,
     generators_of,
     graph_key,
     mask_flip,
@@ -533,8 +537,14 @@ in float v_weight;           // what the face covers when opaque
 in vec3 v_world;
 out vec4 f_color;
 """ + FACE_UNIFORMS + """
-uniform sampler2D u_pic;     // the faces' effects' picture (Renderer._face_picture)
-uniform int u_pic_on;        // 0 none: pattern and bitmap; 1 the picture per face; 2 in screen space
+uniform sampler2D u_pic;     // face input 1's picture (Renderer._face_picture)
+uniform sampler2D u_pic2;    // face inputs 2 … 4's (graph.Shape: faces2 … faces4)
+uniform sampler2D u_pic3;
+uniform sampler2D u_pic4;
+uniform int u_pic_on;        // 0 none: pattern and bitmap; 1 the pictures per face; 2 in screen space
+uniform ivec4 u_pic_has;     // which of inputs 1 … 4 has a picture this frame
+uniform int u_face_n;        // the face table's length (0: every face input 1)
+uniform ivec4 u_face_tab[""" + str(FACE_TABLE_MAX // 4) + """];  // the table, four entries a vector
 uniform vec2 u_pic_fb;       // the scene pass's framebuffer size, px
 uniform float u_depth_alpha; // < 0 the colour pass; else the depth pass's threshold
 uniform int u_fading;        // 1: only the fragments that cover less than SOLID_ALPHA
@@ -579,19 +589,36 @@ void face_px(vec2 uv, float fid, out vec3 rgb, out float shade) {
 """
 
 FACE_FS_TAIL = FACE_PX + """
+// the input this fragment's face shows (nodespec.face_input): the table's
+// entry at the face's id modulo its length, 1 with no table; 0 the pattern
+int face_input() {
+    if (u_face_n <= 0)
+        return 1;
+    int f = int(v_fid + 0.5);
+    int i = f - (f / u_face_n) * u_face_n;
+    return u_face_tab[i / 4][i - (i / 4) * 4];
+}
+
 void main() {
     vec3 rgb;
     float shade;
-    if (u_pic_on != 0) {
-        // the picture the faces' effects made, premultiplied by its
-        // intensity: per face at the face's own uv (it turns with the
-        // shape); in screen space at the fragment's place in the window,
-        // the square picture centred and scaled to cover the longer side
-        // (the faces are windows onto it)
-        vec2 q = v_uv;
-        if (u_pic_on == 2)
-            q = (gl_FragCoord.xy - 0.5 * u_pic_fb) / max(u_pic_fb.x, u_pic_fb.y) + 0.5;
-        vec4 t = texture(u_pic, q);
+    // a picture wired into the faces, premultiplied by its intensity: per
+    // face at the face's own uv (it turns with the shape); in screen space
+    // at the fragment's place in the window, the square picture centred and
+    // scaled to cover the longer side (the faces are windows onto it)
+    vec2 q = v_uv;
+    if (u_pic_on == 2)
+        q = (gl_FragCoord.xy - 0.5 * u_pic_fb) / max(u_pic_fb.x, u_pic_fb.y) + 0.5;
+    // the gradients taken outside the branch on the face's input: a quad
+    // straddling two faces still mips each picture as its own face would
+    vec2 gx = dFdx(q), gy = dFdy(q);
+    int pk = u_pic_on != 0 ? face_input() : 0;
+    if (pk >= 1 && pk <= 4 && u_pic_has[pk - 1] != 0) {
+        vec4 t;
+        if (pk == 1) t = textureGrad(u_pic, q, gx, gy);
+        else if (pk == 2) t = textureGrad(u_pic2, q, gx, gy);
+        else if (pk == 3) t = textureGrad(u_pic3, q, gx, gy);
+        else t = textureGrad(u_pic4, q, gx, gy);
         shade = 2.8 * t.a;
         rgb = t.a > 1e-4 ? t.rgb / t.a : vec3(0.0);
     } else {
@@ -925,7 +952,8 @@ class ScenePass:
     faces' `CoverTarget`; what each shape's draw leaves for the cover
     (`covers`: one draw of its faces each, its own vertices, copies and
     camera; `face_verts` and `copies`, their totals; `mats`, the camera the
-    last drew in); what the shape being drawn hands the pass (`pic`,
+    last drew in); what the shape being drawn hands the pass (`pic`, its
+    face input 1's picture, `pics_more` inputs 2 to 4's, `face_table`,
     `face_layer`, `face_plain`, `face_pattern`: `graph.Shape.prepare`, each
     shape its own); its `ground` (the
     `scene_ground`, 0 laid over another picture) and its `camera` (the
@@ -949,6 +977,10 @@ class ScenePass:
         # make no cycle and go when the last reference does)
         self.covers: tuple[Callable[[Any], None], ...] = ()
         self.pic: moderngl.Texture | None = None
+        # face inputs 2 … 4's pictures (each None: none this frame), and the
+        # shape's face table (`nodespec.face_input`; empty: every face input 1)
+        self.pics_more: tuple = ()
+        self.face_table: tuple[int, ...] = ()
         self.face_layer: Any = False
         self.face_plain = False
         self.face_pattern: Any = False
@@ -976,7 +1008,7 @@ def _on_pass(name: str, doc: str) -> property:
 
 # a fresh pass's face state, what a field deleted reads as (`_on_pass`)
 _PASS_FRESH = {"face_verts": 0, "copies": 0, "mats": (b"", b""), "covers": (),
-               "pic": None, "face_layer": False, "face_plain": False,
+               "pic": None, "pics_more": (), "face_table": (), "face_layer": False, "face_plain": False,
                "face_pattern": False, "ground": None, "camera": None}
 
 
@@ -1534,6 +1566,8 @@ class Renderer:
     _scene_mats = _on_pass("mats", "The camera the current scene's faces were drawn in.")
     _covers = _on_pass("covers", "Each shape's faces' cover draw, the current scene's.")
     _pic = _on_pass("pic", "The faces' picture handed to the current scene's pass.")
+    _pics_more = _on_pass("pics_more", "Face inputs 2 … 4's pictures handed to that pass.")
+    _face_table = _on_pass("face_table", "The face table of the shape drawn now.")
     _face_layer = _on_pass("face_layer", "The pattern's layer the current scene's pass reads.")
     _face_plain = _on_pass("face_plain", "The faces plain in the current scene's pass.")
     _face_pattern = _on_pass("face_pattern", "The pattern node the faces drawn now read.")
@@ -2051,7 +2085,7 @@ class Renderer:
                 res.release()
         self._face_prog, self._fvao, self._seed_prog, self._seed_vao = prog, fvao, seed, svao
         self._face_fs = face_fs          # (a fractal's cells draw their faces with it too)
-        prog["u_pic"].value = 1          # its own unit: the bitmap has 0
+        bind_face_units(prog)            # its own units: the bitmap has 0
         self.pattern_error = ""
 
     def now(self, t_now: float | None = None) -> float:
@@ -2443,7 +2477,8 @@ class Renderer:
                                     if isinstance(n, Scene)})
             # a shape or a pattern node the new graph does not hold lets its
             # picture (and the pattern its clock) go
-            self.face_pics.keep(n.name for n in graph.nodes.values() if isinstance(n, Shape))
+            self.face_pics.keep(face_pic_key(n.name, port) for n in graph.nodes.values()
+                                if isinstance(n, Shape) for port in FACE_PORTS)
             pats = {n.name for n in graph.nodes.values() if isinstance(n, PatternNode)}
             self.pattern_pics.keep(pats)
             self._ptime = {k: v for k, v in self._ptime.items() if k in pats or k is None}
@@ -3665,11 +3700,12 @@ class Renderer:
         ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
 
     def _face_picture(self, s: ViewState, t: float, paint=None,
-                      name: str = SHAPE) -> moderngl.Texture | None:
+                      name: str = SHAPE, key: str | None = None) -> moderngl.Texture | None:
         """The picture shape `name`'s faces show this frame, in a target of
-        its own (`face_pics`), or None for "as ever" (the pattern per
-        face). `paint` paints what the graph
-        wires into `<name>.faces` at FACE_PIC² into a framebuffer
+        its own (`face_pics`, by `key`: none, the shape's id, its face input
+        1's; another input's `graph.face_pic_key`), or None for "as ever"
+        (the pattern per face). `paint` paints what the graph
+        wires into `<name>.faces` (or the input `key` names) at FACE_PIC² into a framebuffer
         (`graph.Shape.prepare`) — from the pattern through effects, the
         faces' chain as it always ran: the seed (what face 0 shows: pattern
         and bitmap, premultiplied by its intensity) into the first texture,
@@ -3686,9 +3722,10 @@ class Renderer:
         seed, vao = getattr(self, "_seed_prog", None), getattr(self, "_seed_vao", None)
         if (paint is None or pics is None or seed is None or vao is None
                 or self._face_prog is None or not shape_of(s, name).faces):
-            self.face_error = ""     # no pass asked for: nothing is wrong with it
+            if key is None:
+                self.face_error = ""     # no pass asked for: nothing is wrong with it
             return None
-        pic = pics[name]
+        pic = pics[name if key is None else key]
         ctx = self.ctx
         try:
             pic.ensure()
@@ -3699,8 +3736,37 @@ class Renderer:
             return None
         finally:
             ctx.enable(moderngl.BLEND)
-        self.face_error = ""
+        if key is None:
+            self.face_error = ""
         return pic.tex
+
+    def _face_pictures_into(self, prog, sh) -> None:
+        """Hand face program `prog` the pictures the shape being drawn
+        (state `sh`) prepared for this pass (`_pic`, `_pics_more`), each on
+        its own unit (`FACE_UNITS`), its face table (`_face_table`) and how
+        they sit (`face_map`); with none, `u_pic_on` 0 — the pattern."""
+        put = fractal_gl.put
+        pics = (getattr(self, "_pic", None), *(getattr(self, "_pics_more", ()) or ()))
+        pics = (*pics, None, None, None)[:len(FACE_UNITS)]
+        if all(p is None for p in pics):
+            put(prog, "u_pic_on", 0)
+            return
+        for tex, unit in zip(pics, FACE_UNITS):
+            if tex is not None:
+                tex.use(location=unit)
+        put(prog, "u_pic_has", tuple(int(p is not None) for p in pics))
+        table = tuple(getattr(self, "_face_table", ()) or ())[:FACE_TABLE_MAX]
+        put(prog, "u_face_n", len(table))
+        if table:
+            padded = [*table, *([0] * (-len(table) % 4))]
+            rows = [tuple(padded[i:i + 4]) for i in range(0, len(padded), 4)]
+            try:
+                prog["u_face_tab"].write(np.asarray(
+                    rows + [(0, 0, 0, 0)] * (FACE_TABLE_MAX // 4 - len(rows)), dtype="i4").tobytes())
+            except KeyError:
+                pass
+        put(prog, "u_pic_on", 2 if int(sh.face_map) == SCREEN else 1)
+        put(prog, "u_pic_fb", tuple(float(x) for x in self.scene.size))
 
     def _pattern_into(self, dst: moderngl.Framebuffer, s: ViewState, t: float,
                       media, name: str = PATTERN) -> None:
@@ -4471,17 +4537,10 @@ class Renderer:
                         p["u_bmp_on"].value = 0
                     except KeyError:
                         pass
-                # the faces' effects' picture, when _draw_frame made one for
-                # this pass: on its own unit, per face or in screen space.
-                # Set every frame — a program keeps its uniforms
-                pic = getattr(self, "_pic", None)
-                if pic is None:
-                    p["u_pic_on"].value = 0
-                else:
-                    pic.use(location=1)
-                    screen = int(sh.face_map) == SCREEN
-                    p["u_pic_on"].value = 2 if screen else 1
-                    p["u_pic_fb"].value = tuple(float(x) for x in self.scene.size)
+                # the faces' pictures, when the shape's prepare made any for
+                # this pass: each on its own unit, per face or in screen
+                # space. Set every frame — a program keeps its uniforms
+                self._face_pictures_into(p, sh)
                 vao, n = self._fvao, len(fverts)
 
                 def faces() -> None:
@@ -4561,14 +4620,7 @@ class Renderer:
                     if getattr(self, "_face_plain", False):
                         put(fp, "u_mode", 0)
                         put(fp, "u_bmp_on", 0)
-                    pic = getattr(self, "_pic", None)
-                    if pic is None:
-                        put(fp, "u_pic_on", 0)
-                    else:
-                        pic.use(location=1)
-                        screen = int(sh.face_map) == SCREEN
-                        put(fp, "u_pic_on", 2 if screen else 1)
-                        put(fp, "u_pic_fb", tuple(float(x) for x in self.scene.size))
+                    self._face_pictures_into(fp, sh)
                     nfaces = int(spec.tri_face.max()) + 1
                     fdens = min(1.0, 24.0 / max(nfaces, 1))
                     k = _faces_opacity(sh)
