@@ -9,7 +9,10 @@ patches (``loadable/<SET>/``) goes into its own folder there,
 ``<library>/loadable/<SET>/``, never loose into ``loadable/``,
 and lists as ``<SET>/<name>``. A set of module presets (``patches/<GROUP>/``: ``band``,
 the analyzer's presets) goes where the library keeps that group's,
-``<library>/patches/<GROUP>/`` (`library.group_folder`).
+``<library>/patches/<GROUP>/`` (`library.group_folder`). A set of spawnable
+patches (``spawnable/<SET>/``: ``mosh``) goes into ``<library>/patches/`` itself,
+the one folder the library lists spawnable patches from (one level, no folders),
+so each file's name says its set (``mosh-melt``).
 
 It refuses, writing nothing, when no ``[library] path`` is set (no library),
 when the folder it names is not there (a missing shared folder is never created: a
@@ -33,6 +36,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 SETS = HERE / "loadable"
 GROUP_SETS = HERE / "patches"          # module presets, a folder per group
+SPAWN_SETS = HERE / "spawnable"        # spawnable patches, a folder per set
 
 
 def _app():
@@ -45,9 +49,9 @@ def _app():
 
 
 def sets() -> list[str]:
-    """The patch sets this repo has: each folder of ``loadable/`` and of ``patches/``
-    with a patch in it."""
-    return sorted(d.name for top in (SETS, GROUP_SETS) if top.is_dir()
+    """The patch sets this repo has: each folder of ``loadable/``, ``patches/`` and
+    ``spawnable/`` with a patch in it."""
+    return sorted(d.name for top in (SETS, GROUP_SETS, SPAWN_SETS) if top.is_dir()
                   for d in top.iterdir() if d.is_dir() and any(d.glob("*.json")))
 
 
@@ -77,10 +81,14 @@ def destination() -> Path:
 def source_and_target(name: str) -> tuple[Path, Path]:
     """Where set `name` is in this repo and where it goes in the library: a module
     presets' set (``patches/<group>/``) into ``<library>/patches/<group>/``, a loadable
-    patches' set into ``<library>/loadable/<name>/``."""
+    patches' set into ``<library>/loadable/<name>/``, a spawnable patches' set
+    (``spawnable/<name>/``) into ``<library>/patches/``."""
     if (GROUP_SETS / name).is_dir():
         _config, library = _app()
         return GROUP_SETS / name, library_root() / library.group_folder(name)
+    if (SPAWN_SETS / name).is_dir():
+        _config, library = _app()
+        return SPAWN_SETS / name, library_root() / library.PATCHES
     return SETS / name, destination() / name
 
 

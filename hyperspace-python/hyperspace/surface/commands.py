@@ -115,7 +115,9 @@ The verbs and their arguments (`VERBS`):
   loaded patch, folded, named ``name`` (absent: "group <n>"); what a group
   may not hold is left out, said in the result's ``refused``, and the new
   group's id is its ``group``. ``ungroup``: group `id`'s entry taken out,
-  every node and cable where it was; ``rename_group``: it is named
+  every node and cable where it was; ``delete_group``: group `id`'s
+  member nodes deleted as ``drop`` deletes one (a chain closed over each),
+  the entry with them, one undo step; ``rename_group``: it is named
   ``name``; ``open_group``: it is open (``on`` true) or folded; ``leave``,
   named by no id: each of ``moves`` (``[group, node]``) taken out of its
   group, a group its last member leaves gone with it; ``wire_saved``: each
@@ -161,11 +163,12 @@ The verbs and their arguments (`VERBS`):
   library's verbs on the group `id` names, each a batch of its own; those
   that load take ``air``, and ``load`` takes ``off_air``, the deck off air by
   the meta controller's road (`library`, which says what each does).
-- ``rename_patch`` (``name``, ``to``), ``trash`` (``name``), ``move``
+- ``rename_patch`` (``name``, ``to``), ``trash`` (``name``), ``move_patch``
   (``name``, ``folder``) and ``save_new`` (``name``, ``folder``) on the group
   `id` names; ``restore``, the trashed file `id` names; ``empty_trash``,
   named by no id; ``retake`` on the loadable patches, a new thumbnail of the
-  client's deck's patch: the files' own verbs, each a batch of its own and no
+  client's deck's patch; ``launch_opens`` (``opens``) on the loadable
+  patches, what a launch opens on this Mac: the files' own verbs, each a batch of its own and no
   undo step. ``install_open`` (``name``), ``install_save`` (``name``) and
   ``install_new`` on the id ``installs``: the install's, each its own step.
   Library verbs, the ``panel`` role's alone (`library`).
@@ -280,6 +283,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "move_patch": ((), ("name", "folder")),
     "save_new": ((), ("name", "folder")),
     "retake": ((), ()),
+    "launch_opens": ((), ("opens",)),
     "install_open": ((), ("name",)),
     "install_save": ((), ("name",)),
     "install_new": ((), ()),
@@ -355,6 +359,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "play_file": (("file",), ()),
     "group": ((), ("nodes", "name")),
     "ungroup": ((), ()),
+    "delete_group": ((), ()),
     "rename_group": (("name",), ()),
     "open_group": (("on",), ()),
     "leave": ((), ("moves",)),
@@ -399,14 +404,14 @@ ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
-GROUP_VERBS = ("group", "ungroup", "rename_group", "open_group", "leave", "wire_saved", "take_over")
+GROUP_VERBS = ("group", "ungroup", "delete_group", "rename_group", "open_group", "leave", "wire_saved", "take_over")
 GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture", "cloud_device",
                "switch_channels", *NODE_VERBS, *GROUP_VERBS)
 # a cable on GRAPH, named by its pins or its id (`cables`)
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
 # the files' own verbs, no undo step, and the install's (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new",
-              "retake")
+              "retake", "launch_opens")
 INSTALL_VERBS = ("install_open", "install_save", "install_new")
 LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
@@ -423,7 +428,7 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
                                      "move_patch": ("name", "folder"), "save_new": ("name",),
-                                     "install_open": ("name",),
+                                     "install_open": ("name",), "launch_opens": ("opens",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),

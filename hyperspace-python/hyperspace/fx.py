@@ -104,7 +104,7 @@ from __future__ import annotations
 import functools
 import math
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, cast
@@ -112,7 +112,7 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import dreamhook, mandel, tapers, writes
+from . import dreamhook, flowhook, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
 from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
 
@@ -151,10 +151,11 @@ FIELD_UNIT = 3                  # its texture unit (0 the input, 1 the aux, 2 a 
 # `// @hook <name>` — an effect with a Python half. The module runs
 # the pass (`run(chain, name, prog, vao, src, dst)`, every uniform of the
 # file set) and the effect's drives (`advance(spec, values, dt)`, while it
-# is live). One so far: the Mandelbrot, whose reference orbit, render size
-# and tile pre-passes a fragment shader alone cannot hold.
-# The dream (`dreamhook`), whose worker runs on its own thread.
-HOOKS = {"mandel": mandel, "dream": dreamhook}
+# is live). The Mandelbrot, whose reference orbit, render size and tile
+# pre-passes a fragment shader alone cannot hold; the dream (`dreamhook`),
+# whose worker runs on its own thread; the Flow (`flowhook`), which keeps
+# the last frame and runs its estimate's passes.
+HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook}
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _DIRECTIVE = re.compile(
@@ -1078,6 +1079,22 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
                          lo=p.lo, hi=p.hi, log=p.log, wrap=p.wrap, integer=p.integer,
                          fmt=_fmt(p), group=g, tip=p.tip,
                          widget="knob" if getattr(p, "knob", False) else "slider")
+        # what a Python half adds over those: verbs and pickers that write them
+        more = getattr(HOOKS.get(spec.hook), "declare", None)
+        if more is not None:
+            more(r, name, lb, g)
+
+
+def extras(spec: EffectSpec) -> tuple[str, ...]:
+    """The keys of the params the file's Python half adds (`EXTRAS`, declared
+    by its `declare`): never saved, they write the file's own."""
+    return tuple(getattr(HOOKS.get(spec.hook), "EXTRAS", ()))
+
+
+def extras_above(spec: EffectSpec) -> str:
+    """The key of the param whose row `extras` are drawn right above
+    (the Python half's `EXTRAS_ABOVE`); "" puts them above every param."""
+    return getattr(HOOKS.get(spec.hook), "EXTRAS_ABOVE", "")
 
 
 _key = writes.key
@@ -1156,6 +1173,18 @@ def retaper_of(pid: str, files: dict[str, EffectSpec]
 
 # ---- GL ----
 
+FRAME_S = 1.0 / 60.0       # the frame interval a pass is told when there is no last frame
+MAX_DT = 0.25               # the longest frame interval a pass is told (a stall's)
+
+
+def frame_interval(t: float, last: float | None) -> float:
+    """The interval from the frame time `last` to `t`, in seconds: FRAME_S
+    with no last frame or none before `t`, at most MAX_DT."""
+    if last is None or not t > last:
+        return FRAME_S
+    return min(t - last, MAX_DT)
+
+
 # every effect is compiled inside this: the shared helpers (string 1,
 # shaders/_common.glsl), the lib (string 2) and the effect file (string 3)
 # — #line makes a compile error name the file's own line
@@ -1164,6 +1193,8 @@ uniform sampler2D u_src;   // the frame so far
 uniform vec2 u_res;        // its size, px
 uniform float u_phase;     // the effect's clock: seconds × its speed
 uniform float u_time;      // seconds, wall clock
+uniform float u_dt;        // seconds since the chain's last frame (FRAME_S on its first)
+uniform int u_frame;       // the chain's frame count (`FxChain._frame`)
 uniform float u_mix;       // its mix (wet/dry)
 uniform int u_blend;       // index into BLENDS
 uniform int u_opaque;      // 1 on an opaque ground (window, fullscreen): alpha stays 1
@@ -1355,6 +1386,9 @@ class FxChain:
         self._tried: dict[str, str] = {}        # name → source of the last attempt
         self.errors: dict[str, str] = {}
         self._frame = 0
+        self.dt = FRAME_S       # this chain frame's interval (`u_dt`, `_clock`)
+        self._clocked: tuple[int, float] | None = None  # (frame, t) of the last frame clocked
+        self.fed_by = None      # the node that fed this pass's input (`run_one`'s `source`)
         self.opaque = False     # the ground is opaque: every pass writes alpha 1 (Renderer.draw)
         self.mandel = None      # `mandel.Gl`, the hook's GL objects, made on first use
         # the dream's — its GL objects (`dreamhook.Gl`), the worker
@@ -1362,6 +1396,7 @@ class FxChain:
         # hooked instance last said (its node shows it)
         self.dream = None
         self.dream_source = None
+        self.flow = None        # `flowhook.Gl`: the Flow's pyramids and programs
         self.said: dict[str, str] = {}
         self._build_copy()
 
@@ -1379,6 +1414,7 @@ class FxChain:
             gl.release()
             self.mandel = None
         dreamhook.release(self)
+        flowhook.release(self)
         self._copy_vao.release()
         self._copy.release()
         self._build_copy()
@@ -1392,6 +1428,7 @@ class FxChain:
             self.state.poll()
         mandel.tick(self)       # the hook's objects for gone instances, or a reload
         dreamhook.tick(self)    # a holder that stopped lets the worker go
+        flowhook.tick(self)     # the Flow's objects for gone instances, or a reload
 
     def pool(self, size: tuple[int, int], n: int = 2
              ) -> list[tuple[moderngl.Texture, moderngl.Framebuffer]]:
@@ -1436,6 +1473,7 @@ class FxChain:
             gl.release()
             self.mandel = None
         dreamhook.release(self)                 # the dream's
+        flowhook.release(self)                  # the Flow's
         shown = getattr(self, "_show_field", None)
         if shown is not None:
             shown[2].release()
@@ -1468,6 +1506,8 @@ class FxChain:
         self._set(prog, "u_res", (float(w), float(h)))
         self._set(prog, "u_phase", float(st.phase.get(name, 0.0)))
         self._set(prog, "u_time", float(t))
+        self._set(prog, "u_dt", float(getattr(self, "dt", FRAME_S)))
+        self._set(prog, "u_frame", int(self._frame))
         self._set(prog, "u_mix", float(v["mix"]))
         self._set(prog, "u_blend", int(v["blend"]))
         self._set(prog, "u_opaque", opaque)
@@ -1485,6 +1525,15 @@ class FxChain:
         for c in getattr(spec, "clocks", None) or ():
             self._set(prog, c.uniform, float(clocks.get(name, {}).get(c.uniform, 0.0)))
 
+    def _clock(self, t: float) -> None:
+        """The frame interval `dt` (`u_dt`): at the first pass of a chain
+        frame, the time from the first pass of the last chain frame that ran
+        one to `t` (`frame_interval`). Every later pass of the frame keeps it."""
+        at = getattr(self, "_clocked", None)
+        if at is None or at[0] != self._frame:
+            self.dt = frame_interval(t, None if at is None else at[1])
+            self._clocked = (self._frame, t)
+
     def ready(self, name: str) -> bool:
         """Whether effect `name` has a program to run (built now if it has
         not been tried): False for a file that never compiled."""
@@ -1496,7 +1545,7 @@ class FxChain:
                 res: tuple[int, int] | None = None,
                 field: moderngl.Texture | None = None,
                 knobs: dict[str, tuple[moderngl.Texture, float]] | None = None,
-                stack: dict | None = None) -> None:
+                stack: dict | None = None, source: Hashable | None = None) -> None:
         """One effect's pass (a `graph.Effect` node's): its
         program over `src` into `dst`'s viewport, every uniform set, the
         clocks moved first (once per frame time,
@@ -1522,7 +1571,14 @@ class FxChain:
         refused in words before it got here. `stack`: a delay's
         kept frames on the effect's `stack` port (`stack.DelayStack.read`: the
         array, each frame's layer and age newest first), bound on
-        unit 2; None, and the file's `stack_at` reads transparent black."""
+        unit 2; None, and the file's `stack_at` reads transparent black.
+        `source`: what names `src`'s picture within this chain frame (the
+        graph's node that fed it, `graph.FieldEffect.image`), so a hook may
+        share work between two passes over one picture (`flowhook`); None:
+        nothing does, and the texture alone is no such name (the pool hands
+        one texture to several pictures in a frame)."""
+        self._clock(t)
+        self.fed_by = source
         self.state.advance_to(t)
         spec = self.state.specs.get(name)
         given = knobs or {}
@@ -1593,7 +1649,10 @@ class FxChain:
         FxChain._set(prog, "u_stack_size", (float(size[0]), float(size[1])))
         for name, arr in (("u_stack_layer", layers), ("u_stack_age", ages)):
             if name in prog:
-                cast(moderngl.Uniform, prog[name]).write(arr.tobytes())
+                # the driver keeps only as much of an array as the shader can
+                # index: a file that reads entry 0 alone has an array of one
+                u = cast(moderngl.Uniform, prog[name])
+                u.write(arr[: max(1, int(u.array_length))].tobytes())
 
     def show_field(self, tex: moderngl.Texture, dst: moderngl.Framebuffer,
                    gain: float = 1.0, raw: bool = False) -> None:

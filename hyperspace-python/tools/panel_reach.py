@@ -9,8 +9,11 @@ The panel is `PANEL`: the `ui*.py` modules and `hands/panel.py`.
 `graphview.py` is the engine's edit layer, so a call into it is an engine
 site. The panel's own libraries (`LIBS`: `dkit`, `imgui_gl`,
 `fonts`, and `pinch` and `multitouch`, the trackpad's input to the panel's
-windows) and the
-control API (`API`: `surface`) are neither side. Every
+windows), the
+control API (`API`: `surface`) and the leaves both sides call (`SHARED`:
+`machinestore`, this Mac's one preference file, which the library reads
+before a panel exists and the panel reads for its own settings; the standard
+library alone, no engine object) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
 models, lanes, layout and gesture words in `pads`; a player's duty, `duty`; a band's
@@ -67,8 +70,8 @@ The output is deterministic for a given tree.
 
 **The wall** (`check`, `wall`; `tests/panel/test_import_walls.py`). The
 panel reaches the engine only through the control API. No panel module
-imports an engine module but `surface`, the panel's own libraries (`LIBS`)
-and the pure leaves (`PURE`): `engine_imports` is empty. No panel module
+imports an engine module but `surface`, the panel's own libraries (`LIBS`),
+the shared leaves (`SHARED`) and the pure leaves (`PURE`): `engine_imports` is empty. No panel module
 pushes an undo step. And the panel's sites into the engine, every direct
 site whose class is not ``static`` (a call into a panel helper that writes
 is counted inside the helper), are exactly `EXCEPTIONS`: each a function by
@@ -92,6 +95,9 @@ PKG = ROOT / "hyperspace"
 SCHEMA = "hyperspace.panel-reach/2"
 
 LIBS = ("dkit", "imgui_gl", "fonts", "pinch", "multitouch")
+# Leaves the engine and the panel both call, holding no engine object: neither side.
+# Each is held to the standard library (tests/contracts/test_panel_reach.py).
+SHARED = ("machinestore",)
 # the control API: what the panel is meant to call, so a call into it is no reach
 API = ("surface",)
 # The panel's reaches into the engine the wall allows: (module, function) → (the DEBT
@@ -106,7 +112,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
         "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
         "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
-        "learnspec", "undospec", "routespec")
+        "learnspec", "undospec", "routespec", "frametimes")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
@@ -124,8 +130,8 @@ def is_panel(mod: str) -> bool:
 
 
 def is_lib(mod: str) -> bool:
-    """The panel's own libraries and the control API: neither side."""
-    return mod.split(".")[0] in LIBS + API
+    """The panel's own libraries, the control API and the shared leaves: neither side."""
+    return mod.split(".")[0] in LIBS + API + SHARED
 
 
 # What a handle the app sets on the panel holds, by the engine area it stands for.
@@ -801,7 +807,7 @@ def _imported_module(name: str, mods: set[str]) -> str:
 
 def allowed_import(mod: str) -> bool:
     """May a panel module import `mod`: another panel module, a panel library, the
-    control API or a pure leaf."""
+    control API, a shared leaf or a pure leaf."""
     return is_panel(mod) or is_lib(mod) or mod in PURE
 
 

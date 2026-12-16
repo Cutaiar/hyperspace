@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -196,6 +197,22 @@ def test_the_band_presets_are_copied_where_the_library_lists_band_module_presets
     assert [f.read_bytes() for f in files] == [(landed / f.name).read_bytes() for f in files]
     assert len(library.Library(drive, machine=machine, period=0.0).list("band")) == 11
     assert not (drive / library.LOADABLE / "band").exists()
+
+
+def test_a_spawnable_set_is_copied_loose_into_the_folder_the_library_spawns_from(tmp_path):
+    """``copy_patches.py mosh``: each spawnable patch into ``<library>/patches/``
+    itself, one level, where the library lists the patches GRAPH spawns."""
+    drive, machine = _library(tmp_path)
+    mosh = readme_copy.ROOT / "spawnable" / "mosh"
+    done = readme_copy.run(mosh / "README.md", machine, drive)
+    assert done.returncode == 0, done.stderr
+    files = sorted(mosh.glob("*.json"))
+    assert files
+    landed = drive / library.PATCHES
+    assert [f.read_bytes() for f in files] == [(landed / f.name).read_bytes() for f in files]
+    listed = library.Library(drive, machine=machine, period=0.0).list(library.PATCHES)
+    assert sorted(listed) == sorted(json.loads(f.read_text())["name"] for f in files)
+    assert not (landed / "mosh").exists() and not (drive / library.LOADABLE / "mosh").exists()
 
 
 # ---------------------------------------------------------------- the leapc build

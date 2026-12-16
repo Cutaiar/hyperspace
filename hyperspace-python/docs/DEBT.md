@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### system-status-lines-unread
+
+- **Where:** `hyperspace/surface/status.py:read` (``gpu``, ``devices``, ``wanted``, ``publish``)
+- **What it does now:** the status read builds each of these twice a frame while SYSTEM is drawn: once as the joined lines the old page printed, once as the rows `ui_system` draws its cards from (``gpu_decks``, ``device_rows``, ``wanted_rows``, ``publish_rows``). Nothing in the app reads the line forms any more; the control API still returns them, and `tests/surface/test_status_lines.py` holds their words.
+- **The proper fix:** drop the line forms from `read` (and `gpu_lines`, `device_lines`, `devices.wanted_lines`, `publish.lines` where nothing else calls them), or make them a separate read for a text-only client, and move their tests onto the rows.
+- **Cost while it stays:** a few string joins per device and output each frame SYSTEM is open, and two forms of one fact for a reader of the API to choose between.
+
 ### bumble-libusb-pin
 
 - **Where:** `pyproject.toml` `[tool.uv] override-dependencies`
@@ -153,10 +160,10 @@ fix deletes the entry and its pointers.
 - **Cost while it stays:** the words a pad row prints are worked out in the panel's process, over a stand-in registry, so a change to how `surface.desks.says` reads a param has two callers to keep right.
 ### panel-copies-of-pure-helpers
 
-- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/ui_pane.py:write_doc` (a whole write through a temporary file, as `library._write_text` and `sharedfile.put` make one), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`), `hyperspace/ui.py:Panel.player_learns` (a player's controller's want, `learn.ONLY` and its role, a copy of `learn.only_want`)
-- **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's; nothing holds the write to the library's.
-- **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py`'s `PURE`, which the import wall allows, move `player_leds` and a whole-file write into such leaves, and have both sides call them.
-- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights, to how a file is written whole, to which grab a clutch defaults to or to how a want names one controller has to be made twice.
+- **Where:** `hyperspace/ui_pad_lab.py:joycon_lights` (a copy of `pads.nintendo.player_leds`), `hyperspace/hands/panel.py:grip` (the clutches' hints, the holding and the other hand's grab, a copy of `grip.GripState.default_clutch` and `default_shape_clutch`), `hyperspace/ui.py:Panel.player_learns` (a player's controller's want, `learn.ONLY` and its role, a copy of `learn.only_want`)
+- **What it does now:** the panel computes these itself rather than import an engine module, so that its reach into the engine falls. `tests/panel/test_on_screen_pad.py::test_the_lab_lights_a_joycon_as_its_driver_does_for_every_mask` holds the lights to the driver's.
+- **The proper fix:** name the pure leaves the panel may import (no state, no import from the package) in `tools/panel_reach.py`'s `PURE`, which the import wall allows, move `player_leds` into such a leaf, and have both sides call them.
+- **Cost while it stays:** two spellings of one rule each: a change to the Joy-Con's lights, to which grab a clutch defaults to or to how a want names one controller has to be made twice.
 
 ### panel-nav-learn
 
@@ -209,10 +216,10 @@ fix deletes the entry and its pointers.
 
 ### noise-drift-precision
 
-- **Where:** `hyperspace/shaders/fx/noise.glsl` and `octaves.glsl` (their `@clock u_drift_t drift*scale`); `hyperspace/shaders/fx/_lib.glsl:perlin`
+- **Where:** `hyperspace/shaders/fx/noise.glsl`, `octaves.glsl` and `swirl.glsl` (their `@clock u_drift_t drift*scale`); `hyperspace/shaders/fx/_lib.glsl:perlin`
 - **What it does now:** the drift clock has no period, so the noise's sampling coordinate grows without bound in a float32. Octaves multiplies it by up to 128 for its finest octave. Past about 2^16 cells, sampling moves in 1/128-cell steps. Past 2^23 it has no fraction left and `perlin` returns 0 there, while that octave still counts in Octaves' normalisation. At Scale 2, Drift 1 and 5 octaves this takes about 5.7 h; at Scale 64, Drift 8 and 8 octaves the finest octaves coarsen within seconds.
 - **The proper fix:** a lattice hash that repeats every P cells, and the drift clock wrapped to P cells (`@clock … period`). Every octave's coordinate is 2^k × the coarsest one's, so each wraps at a multiple of P with no seam. P must be large enough that octave k's repeat (P / 2^k coarse cells) doesn't show, yet small enough to keep the coordinate's fraction. Splitting each octave's drift into whole and fractional cells before the hash is the alternative.
-- **Cost while it stays:** at high Scale × Drift, a long set loses Octaves' finest detail, then Noise's.
+- **Cost while it stays:** at high Scale × Drift, a long set loses Octaves' finest detail, then Noise's and Swirl's.
 
 ### value-port-unbuilt
 

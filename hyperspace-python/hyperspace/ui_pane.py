@@ -44,10 +44,7 @@ section and the history holds the section, not the node.
 Each section's body is a child of its own (``pane.<key>/##body``), so it
 scrolls by itself and imgui keeps each one's scroll: back to a section is
 back to where it was. Which view is up is not kept between launches: the
-app opens on the selection, as `Panel.page` starts on GRAPH's slot. (The
-folds in ``<machine>/ui.json``, ``pane.open`` and
-``pane.below``, are no longer read or written; a file holding them keeps
-them.)
+app opens on the selection, as `Panel.page` starts on GRAPH's slot.
 
 **Ids.** A widget in a section carries the label it carries on its page
 — `##<param id>` for every param widget — so the panel driver
@@ -78,19 +75,12 @@ One body draws a frame, so the pane costs one section, never all of them.
 
 from __future__ import annotations
 
-import itertools
-import json
-import os
-import sys
 import time
 from collections.abc import Callable
-from pathlib import Path
 
 from imgui_bundle import imgui
 
-from . import ui, ui_kit, ui_loadable, ui_nav, ui_players
-
-UI_FILE = "ui.json"      # <machine>/ui.json: this Mac's panel settings
+from . import machinestore, ui, ui_kit, ui_loadable, ui_nav, ui_players
 
 
 # each body looked up as it is called, so a hot reload of its page lands; the
@@ -130,60 +120,28 @@ CHIP_MAX = 220.0         # px: the most a chip's words take
 # trigger (`ui_switcher`): what the menu holds, for a tooltip and for the
 # chip's words. Lower case with the rest of the interface.
 SECTIONS_WORD = "sections"
-WRITE_AFTER_S = 0.5      # a setting in ui.json is written this long after the last change
+WRITE_AFTER_S = 0.5      # a setting of this Mac's is written this long after the last change
 COST_KEEP = 0.9          # a body's running mean: this much the last mean, the rest the newest
 VIEW_TIP = "Show this in the pane (1–9 and 0 pick a section, - / = the one before and after)"
 MENU_TIP = "The sections that do not fit the row: show one in the pane"
 BACK_TIP = "Back to what is selected on the canvas"
 
 
-# ---------------------------------------------------------------- ui.json
-
-# each write's own temporary file; kept across a hot reload, so no name comes round again
-_tmp_ids = globals().get("_tmp_ids") or itertools.count(1)
-
+# ---------------------------------------------------------------- this Mac's settings
 
 def read_doc(machine) -> dict:
-    """``<machine>/ui.json`` as a dict; {} for no file, an unreadable one or
-    one that is not an object. Never raises."""
-    try:
-        doc = json.loads((Path(machine) / UI_FILE).read_text())
-    except (OSError, ValueError, TypeError):
-        return {}
-    return doc if isinstance(doc, dict) else {}
+    """The panel's settings on this Mac: its namespace of the machine store
+    (`machinestore.PANEL` in ``<machine>/machine.json``) as a dict of its
+    keys; {} where it holds none. Never raises."""
+    return machinestore.read(machine, machinestore.PANEL)
 
 
-def write_doc(machine, doc: dict, who: str = "panel") -> None:  # DEBT: panel-copies-of-pure-helpers
-    """Write `doc` as ``<machine>/ui.json``, whole: the text goes to a
-    dot-named temporary file beside it, which then takes the file's place,
-    so a synced folder never carries half of it. A failed write says so on
-    stderr (as `who`) and costs only the memory."""
-    tmp = None
-    try:
-        path = Path(machine) / UI_FILE
-        tmp = path.parent / f".{path.name}.{os.getpid()}-{next(_tmp_ids)}.tmp"
-        text = json.dumps(doc, indent=1) + "\n"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(tmp, "x", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(tmp, path)
-    except (OSError, TypeError, ValueError) as e:
-        try:
-            if tmp is not None:
-                tmp.unlink(missing_ok=True)
-        except OSError:
-            pass
-        print(f"{who}: {UI_FILE} not written ({e})", file=sys.stderr)
-
-
-def write_key(machine, key: str, value, who: str = "panel") -> None:
-    """Keep `value` as ui.json's top-level `key`, the rest of the file as
-    it was — for another module's own key (the loadable patches' folds,
-    ``loadable``), deferred by its caller `WRITE_AFTER_S`
-    after its last change."""
-    doc = read_doc(machine)
-    doc[key] = value
-    write_doc(machine, doc, who)
+def write_key(machine, key: str, value) -> None:
+    """Keep `value` as the panel's setting `key` on this Mac, its other
+    settings as they were: a top-level key for each module of the panel that
+    keeps any (GRAPH's is ``graph``). A write that fails is said on stderr and
+    costs only the memory."""
+    machinestore.keep(machine, machinestore.PANEL, {key: value})
 
 
 # ---------------------------------------------------------------- the view

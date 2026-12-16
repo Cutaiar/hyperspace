@@ -31,13 +31,16 @@ runs at (`ParamView.value`), and it writes by the client's commands.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_fields, ui_kit, ui_palette
+from .paramspec import Kind
 from .surface.effects import FACES, UNFED, UNREACHED
 
+# the words on the rows a Python half adds, by key
+EXTRA_WORDS = {"dive_at": "dive point", "dive_snap": "snap"}
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
@@ -122,7 +125,12 @@ def strip(panel, sel: str) -> None:
                      mode, pads)
     if pads:
         shown = knob_runs(shown, lambda k: ui_fields.is_knob(panel, f"{pre}.{k}"))
+    shown = with_extras(shown, spec["extras"], spec["extras_above"])
     for label, keys in shown:
+        if label == EXTRAS:
+            for pid in _extras(panel, pre, keys):
+                drawn(pid)
+            continue
         if label == KNOBS:                  # knob params, side by side
             rects.update(knob_rows(panel, pre, keys, labels))
             continue
@@ -178,6 +186,40 @@ def strip(panel, sel: str) -> None:
         _relearn_frame(panel, rects)
 
 
+def with_extras(rows: list[tuple[str, list[str]]], extras: list[str], above: str
+                ) -> list[tuple[str, list[str]]]:
+    """`rows` with the row of `extras`, labelled `EXTRAS`, right above the row
+    that holds `above`; first when none does, and `rows` as it is without extras."""
+    if not extras:
+        return rows
+    at = next((i for i, (_, keys) in enumerate(rows) if above in keys), 0)
+    return [*rows[:at], (EXTRAS, extras), *rows[at:]]
+
+
+def _extras(panel, pre: str, keys: list[str]) -> Iterator[str]:
+    """The params `keys` an effect's Python half adds, on one row named for the
+    first: a picker for an enum, a button for a trigger, the pickers sharing
+    the room the buttons leave. Yields each one's id once it is drawn."""
+    pids = [f"{pre}.{k}" for k in keys]
+    if not pids:
+        return
+    words = [EXTRA_WORDS.get(k, k) for k in keys]
+    picks = [panel._view(pid).kind is Kind.ENUM for pid in pids]
+    panel._label_cell(words[0])
+    panel._ctx_label(panel._view(pids[0]))
+    gap = imgui.get_style().item_spacing.x
+    buttons = [ui.button_w(w) for w, pick in zip(words, picks, strict=True) if not pick]
+    room = imgui.get_content_region_avail().x - sum(buttons) - gap * (len(pids) - 1)
+    for i, (pid, word, pick) in enumerate(zip(pids, words, picks, strict=True)):
+        if i:
+            imgui.same_line()
+        if pick:
+            panel._combo(pid, room / sum(picks))
+        else:
+            panel._button(pid, word)
+        yield pid
+
+
 # an effect with many params would scroll the page, so the rows
 # are packed by a convention in the uniform names: consecutive params that
 # share a stem and end _lo/_hi, or _hue/_sat/_val, share one row (sat_lo +
@@ -188,6 +230,7 @@ def strip(panel, sel: str) -> None:
 ROW_SUFFIXES = (("_lo", "_hi"), ("_from", "_to", "_turn"), ("_from", "_to"),
                 ("_hue", "_sat", "_val"))
 ARROW = "→"
+EXTRAS = "\0extras"    # the label of the Python half's own row (`with_extras`)
 KNOBS = "\0knobs"      # the label of a merged run of knob params (`knob_runs`)
 KNOB_WORDS_MIN = 36.0   # px: the least room a knob field leaves its words ("360°", a short label)
 TURN_W = 64         # px: the hue row's turn slider, after from → to
