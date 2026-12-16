@@ -337,7 +337,7 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     lst.live = True
     rig.router.table.bindings.append(HAND_ROW)
     frame(p, "graph")
-    assert "2 devices missing##wants" in seen
+    assert "·  2 devices missing" in texts               # the footer's standing warnings
     tiles: list[tuple[str, object]] = []
     monkeypatch.setattr(ui_system, "said", lambda text, col: tiles.append((text, col)))
     frame(p, "system")
@@ -363,11 +363,16 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     want = [graphview.WINDOW_WANTED.format(n=n) for n in (5, 6)]
     assert ui_graph.window_wants(p) == want
     texts.clear()
-    frame(p, "output")             # the head, always drawn, and the focused section
-    assert [t for t in texts if t in want] == [*want, *want]
+    said = [f"·  {w}" for w in want]        # the footer's standing warnings, on every view
+    frame(p, "output")             # the focused section says them; the footer has them too
+    assert [t for t in texts if t in want] == want
+    standing = [text for text, _tip, _click in p._standing()]
+    assert standing[-2:] == said
+    count = f"·  {len(standing)} warnings"  # too long for one line together: their count
+    assert count in texts
     texts.clear()
     frame(p, "graph")
-    assert [t for t in texts if t in want] == want
+    assert not [t for t in texts if t in want] and count in texts
 
 
 @contextmanager

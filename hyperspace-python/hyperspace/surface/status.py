@@ -22,7 +22,7 @@
   ``desk_rows`` the same as data (`desk_log_rows`).
 
 `wants(surface, deck)` is what the loaded patch wants that this environment
-lacks, as GRAPH's head, the PRESET strip and OUTPUT say it: ``chip``, "2
+lacks, as the footer, the PRESET strip and OUTPUT say it: ``chip``, "2
 devices missing" (`devices.missing_chip`; None while every wanted device is
 there), ``lines``, one per device lacking (`devices.want_lines`), and
 ``windows``, one per output window the patch wires or cuts that nothing

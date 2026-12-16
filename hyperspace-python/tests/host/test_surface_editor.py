@@ -42,7 +42,7 @@ def ed(tmp_path, monkeypatch):
     home.mkdir()
     with build_rig(tmp_path) as r:
         r.panel.desk = False
-        imgui.get_io().display_size = imgui.ImVec2(1600, 1400)
+        imgui.get_io().display_size = imgui.ImVec2(1600, 1388)
         store = DisplayList(root, home, seed={"Built-in": row(CONTROL), "TV": row("output.1")})
         store.sync()
         r.surfaces = SurfaceList(root, home)
