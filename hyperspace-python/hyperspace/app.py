@@ -93,6 +93,7 @@ from . import (
     playlist,
     poi,
     replay,
+    sandbox,
     shapeframe,
     sharedfile,
     surfaces,
@@ -2027,6 +2028,25 @@ def _fly(h: Host, reg) -> None:
         fractal.fold_flight(sh, reg, shape[1].offset.model3(), shape[1].epoch, sid)
 
 
+def _fit_sandboxes(h: Host) -> None:
+    """Each flying camera's sandbox goal (`CameraState.aim_sandbox`): the
+    sphere round what the scenes wired to it draw (`sandbox.fit`, the point
+    clouds' frames from the renderer's source), in the graph the renderer
+    last built. A fit that finds nothing to bound, or no
+    graph built yet, leaves the goal where it was."""
+    # DEBT: flight-sandbox-on-air-only
+    flying = [sid for sid, st in h.view.nodes.items()
+              if isinstance(st, CameraState) and st.flight is not None]
+    graph = getattr(h.renderer, "_graph", None) if flying else None
+    if graph is None:
+        return
+    clouds = getattr(h.renderer, "cloud_source", None)      # cloud:<role> → its frame
+    for sid in flying:
+        got = sandbox.fit(graph, h.view, h.world, sid, clouds=clouds)
+        if got is not None:
+            h.view.nodes[sid].aim_sandbox(got)
+
+
 def on_air_crops(h) -> dict:
     """The crop quads of the on-air deck's patch, by the device they crop
     (`graph.cloud_crops` of its graph section); a patch on a deck off air
@@ -2221,6 +2241,12 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
                 ok, reloader.runtime_error = False, devs.error
     except Exception as e:  # noqa: BLE001
         ok, reloader.runtime_error = False, _err("step", e)
+    # each flying camera's sandbox goal from what its scenes draw, before
+    # the integrator flies it
+    try:
+        _fit_sandboxes(h)
+    except Exception as e:  # noqa: BLE001
+        ok, reloader.runtime_error = False, _err("camera.sandbox", e)
     # the integrator on its own: the turn, the field's motion
     # and the media path keep moving through a step that raised every frame
     try:
