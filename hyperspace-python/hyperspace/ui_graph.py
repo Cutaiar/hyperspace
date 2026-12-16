@@ -1117,7 +1117,6 @@ def page(panel, dt: float) -> None:
         if st.get("side_read") and now != kept and (now or kept is not None):
             write_open(st["machine"], now, key)   # shut or opened since: this Mac's, as the width is
             st[f"{key}_kept"] = now
-    _top_bar(panel, wide, up, rail_up)
     cards = head_cards(panel, st, view, True, page_size.x)
     if wide:
         # down the rail, what is played by hand first: the meta controller's cards
@@ -1127,11 +1126,13 @@ def page(panel, dt: float) -> None:
         rail_w = rail_width(cards, False)
         rail_w = float(round(rail_w + (rail_open_w - rail_w) * rail_t))   # (whole px: sharp text)
         st["rail_takes"] = rail_width(cards, rail_up) + TEMPO_GAP
+        _top_bar(panel, wide, up, rail_up, rail_w + TEMPO_GAP)
     else:
         st.pop("rail_t", None)
         st.pop("side_t", None)
         rail_t, side_t, rail_w, rail_open_w = 0.0, 1.0 if up else 0.0, 0.0, 0.0
         st["rail_takes"] = 0.0
+        _top_bar(panel, wide, up, rail_up, 0.0)
         with _dimmed(panel):
             _head(panel, st, cards)
     avail = imgui.get_content_region_avail()
@@ -2083,11 +2084,12 @@ def _rail(panel, st: dict, cards: list[Card], pos: tuple[float, float],
     imgui.pop_style_var()
 
 
-def _top_bar(panel, wide: bool, up: bool, rail_up: bool) -> None:
+def _top_bar(panel, wide: bool, up: bool, rail_up: bool, graph_x: float) -> None:
     """The page's top bar, `TOP_H` tall and the page's whole width: the
     rail's shut / open button at its left (a wide page: a narrow one has no
-    rail), the loaded patch's name beside it — red with its dot while the
-    deck has moved off it — and the side pane's button at its right, the
+    rail), the loaded patch's name — its left edge the canvas surface's,
+    `graph_x` from the bar's left, so it rides the rail's slide; a red dot
+    after it while the deck has moved off it — and the side pane's button at its right, the
     two the same but for the side their icon marks. A click flips
     ``ui.rail`` / ``ui.side``, as their keys do. Lucide's panel icons on the
     kit; arrows off it. The cursor is left under the bar."""
@@ -2117,6 +2119,7 @@ def _top_bar(panel, wide: bool, up: bool, rail_up: bool) -> None:
         toggle(RAIL_ID, x, RAIL_ICON, rail_up, RAIL_TIP, "ui.rail",
                (imgui.Dir.left, imgui.Dir.right))
         x += TOGGLE + pad
+    x = max(x, at.x + graph_x)
     right = at.x + width - pad - TOGGLE
     toggle(TOGGLE_ID, right, TOGGLE_ICON, up, TOGGLE_TIP, "ui.side",
            (imgui.Dir.right, imgui.Dir.left))
@@ -2125,7 +2128,7 @@ def _top_bar(panel, wide: bool, up: bool, rail_up: bool) -> None:
     edited = bool(name) and ui_loadable.deck_edited(panel)
     room = right - pad - x - (2 * ui.DOT_R + pad if edited else 0.0)
     if room > 0.0:
-        ink = ui.RED if edited else ui.TEXT if name else ui.DIM
+        ink = ui.TEXT if name else ui.DIM
         if kit:
             with ui_kit.mod("uictx").chrome(k):
                 w = ui_kit.mod("draw").label(
