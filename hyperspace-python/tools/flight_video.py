@@ -56,12 +56,16 @@ def _tone(r: float) -> tuple[int, int, int]:
 
 
 def _disc(d: ImageDraw.ImageDraw, cx: int, cy: int, rad: int, rows: list[dict], ax: int, ay: int,
-          flip: bool, label: str, small) -> None:
+          flip: bool, label: str, small, cube: bool = False) -> None:
     """One view of the sandbox: the wall, the free zone's edge, the trail and the aircraft.
-    `ax`, `ay` the sandbox axes drawn right and up."""
-    d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=WALL, width=2)
-    s = int(rad * SOFT_START)
-    d.ellipse([cx - s, cy - s, cx + s, cy + s], outline=(70, 90, 110), width=1)
+    `ax`, `ay` the sandbox axes drawn right and up. `cube`: the sandbox is a tiled cell, drawn
+    as a square whose edges the aircraft wraps through, with its neighbours' edges beyond."""
+    if cube:
+        d.rectangle([cx - rad, cy - rad, cx + rad, cy + rad], outline=BAND, width=2)
+    else:
+        d.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], outline=WALL, width=2)
+        s = int(rad * SOFT_START)
+        d.ellipse([cx - s, cy - s, cx + s, cy + s], outline=(70, 90, 110), width=1)
     d.line([cx - rad, cy, cx + rad, cy], fill=(40, 52, 68))
     d.line([cx, cy - rad, cx, cy + rad], fill=(40, 52, 68))
     pts = []
@@ -70,12 +74,14 @@ def _disc(d: ImageDraw.ImageDraw, cx: int, cy: int, rad: int, rows: list[dict], 
         pts.append((cx + p[ax] * rad, cy - p[ay] * rad * (1 if not flip else -1), row["dist"]))
     for i in range(1, len(pts)):
         k = i / len(pts)
-        c = _tone(pts[i][2])
+        c = FREE if cube else _tone(pts[i][2])
+        if abs(pts[i][0] - pts[i - 1][0]) > rad or abs(pts[i][1] - pts[i - 1][1]) > rad:
+            continue                                   # a wrap across the cell: no line over it
         d.line([pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]],
                fill=tuple(int(40 + (c[j] - 40) * k) for j in range(3)), width=2)
     if pts:
         x, y, r = pts[-1]
-        d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=_tone(r), outline=INK)
+        d.ellipse([x - 5, y - 5, x + 5, y + 5], fill=FREE if cube else _tone(r), outline=INK)
     d.text((cx - rad, cy - rad - 16), label, fill=DIM, font=small)
 
 
@@ -110,8 +116,9 @@ def overlay(img: Image.Image, row: dict, trail: list[dict]) -> Image.Image:
     ph = 2 * rad + 2 * pad + int(30 * k)
     d.rounded_rectangle([pad, H - pad - ph, pad + pw, H - pad], radius=int(10 * k), fill=PANEL)
     cy = H - pad - pad - rad
-    _disc(d, pad + pad + rad, cy, rad, trail, 0, 2, True, "from above", small)
-    _disc(d, pad + 2 * pad + 3 * rad, cy, rad, trail, 0, 1, False, "from the side", small)
+    cube = bool(row.get("cube"))
+    _disc(d, pad + pad + rad, cy, rad, trail, 0, 2, True, "from above", small, cube)
+    _disc(d, pad + 2 * pad + 3 * rad, cy, rad, trail, 0, 1, False, "from the side", small, cube)
 
     # how far from the centre, the speed, the lever
     gx = W - pad - int(480 * k)
@@ -134,6 +141,23 @@ def overlay(img: Image.Image, row: dict, trail: list[dict]) -> Image.Image:
     _stick(d, sx + int(94 * k), H - pad - gh + int(110 * k), half, ctl["yaw"], 0.0, "yaw", small)
     if ctl.get("recall"):
         d.text((gx + pad, H - pad - gh - int(26 * k)), "RECALL", fill=BAND, font=mid)
+
+    # the tier's numbers
+    perf = row.get("perf")
+    if perf:
+        lines = [f"tier  {perf.get('tier', '')}",
+                 f"portals drawn  {perf.get('portals', 0)}" + (f"  at {perf['size'][0]}x{perf['size'][1]}" if perf.get("size") else "")]
+        if perf.get("ms") is not None:
+            lines.append(f"frame  {perf['ms']:.0f} ms (software GL)")
+        if perf.get("edges") is not None and perf.get("main_edges"):
+            lines.append(f"edges  main {perf['main_edges']:,}  +portals {perf['edges']:,}")
+        for w in perf.get("weights", []):
+            lines.append("weight  " + "#" * round(w * 12) + "." * (12 - round(w * 12)) + f" {w:.2f}")
+        pw = int(max(d.textlength(t, font=mid) for t in lines)) + 2 * pad
+        ph = int(len(lines) * 26 * k) + pad
+        d.rounded_rectangle([W - pad - pw, pad, W - pad, pad + ph], radius=int(10 * k), fill=PANEL)
+        for i, t in enumerate(lines):
+            d.text((W - pad - pw + pad, pad + int(i * 26 * k) + int(pad * 0.4)), t, fill=INK if i else BAND, font=mid)
 
     # the caption
     cap = row.get("caption", "")
