@@ -136,7 +136,7 @@ def _transport(panel, s: dict[str, Any]) -> None:
         _send(panel, "play_at_launch", {"on": not at_launch},
               "start at launch" if not at_launch else "start nothing at launch")
     if imgui.is_item_hovered():
-        ui.tooltip("A cart: when the app opens, this list plays by itself. Kept in the install file.")
+        ui.tooltip("A cart: when the app opens, this list plays by itself. Kept by this Mac's meta controller.")
 
 
 def _room(rows: int) -> float:

@@ -1,5 +1,5 @@
 """A group's meta members: the analyzers a spawnable patch carries, landed in
-the meta controller (`library.Install.analyzers`), never in a deck's patch.
+the meta controller (`library.MetaState.analyzers`), never in a deck's patch.
 
 **The group's form** (``analyzers`` in a patch file, beside its look members)::
 
@@ -19,7 +19,7 @@ would not land.
 **Spawning** (`land`) puts each analyzer in the meta controller under its id,
 its tuning landed as its values (held until its device opens:
 `MetaRegistry.hold`), and records the group by its patch name
-(`Install.meta_groups`: ``{"patch", "members", "name"}``). **Ids are the contract
+(`MetaState.meta_groups`: ``{"patch", "members", "name"}``). **Ids are the contract
 with patches**: a group always lands the same ids, so every patch whose rows
 name them (``lane@kick:2``) is live again. **An id the meta controller has is
 replaced** by the group's definition and tuning, and said; the group spawned
@@ -30,7 +30,7 @@ controller; the rows on their lanes rest. **Update patch** writes the
 members as they run now, tuning included (`members_doc`).
 
 The caller makes the undo step (`undo.push_meta`): the meta controller's
-mark carries the analyzers and the groups (`Install.mark`).
+mark carries the analyzers and the groups (`MetaState.mark`).
 """
 
 from __future__ import annotations
@@ -140,7 +140,7 @@ def land(lib: Any, patch: str, analyzers: Mapping, name: Any = None) -> list[str
     """Group `patch`'s analyzers into the meta controller (the module's words),
     the group called `name` (the patch's, else its slug). Returns the ids it
     replaced, in the group's order."""
-    meta = lib.install
+    meta = lib.meta_state
     replaced = [aid for aid in analyzers if aid in meta.analyzers]
     for other in meta.meta_groups.values():
         other["members"] = [m for m in other.get("members", ()) if m not in analyzers]
@@ -158,7 +158,7 @@ def land(lib: Any, patch: str, analyzers: Mapping, name: Any = None) -> list[str
 
 def remove(lib: Any, patch: str) -> list[str]:
     """Group `patch`'s members out of the meta controller; the ids that left."""
-    meta = lib.install
+    meta = lib.meta_state
     g = meta.meta_groups.pop(patch, None)
     if g is None:
         return []
@@ -171,7 +171,7 @@ def remove(lib: Any, patch: str) -> list[str]:
 def members_doc(lib: Any, patch: str) -> dict[str, dict]:
     """Group `patch`'s members as a group file holds them, as they run now:
     each definition and its tuning, the values the meta controller holds for it."""
-    meta = lib.install
+    meta = lib.meta_state
     g = meta.meta_groups.get(patch)
     if g is None:
         return {}

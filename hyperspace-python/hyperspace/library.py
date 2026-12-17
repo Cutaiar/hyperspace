@@ -22,10 +22,10 @@ the meta controller beside it:
                   module presets: the band strip's scene and layout), and the
                   **bank**: twenty-four pointers to loadable patch files
                   (``SLOTS``; loadable.py), the desk's pads — the APC40's clip
-                  rows 1, 4 and 5 load one each (``Install.load_slot``), F1–F8
+                  rows 1, 4 and 5 load one each (``MetaState.load_slot``), F1–F8
                   the first eight (``F_KEYS``), ⇧F1–F8 save the live state *as*
                   it (``save_slot``); ``startup`` is the loadable patch Home
-                  brings up (``Install.home``) and a launch opens with, and
+                  brings up (``MetaState.home``) and a launch opens with, and
                   ``plays`` the playlist a launch starts. A module the meta
                   controller names by a loadable patch that carries a
                   ``layout`` gets that layout back at a launch, the same road a
@@ -88,7 +88,7 @@ Which loadable patch a launch opens is this Mac's choice, `Library.launch`,
 one of `LAUNCH_OPENS`, the store's ``launch_opens`` (written
 by `set_launch`; no key, or words it does not know, is the startup patch):
 the meta controller's startup patch, or the patch loaded or saved last here
-(`Install.load_launch`). Those are the store's
+(`MetaState.load_launch`). Those are the store's
 ``recent_patches``, a list of listed names, the newest first, the
 last `RECENT_KEPT` (`Library.recent`, `note_recent`): every load of a
 loadable patch by name and every save of one writes it, a rename or a move
@@ -134,7 +134,7 @@ from . import patches as patchdoc
 from . import schema as schemawords
 from .graphmodel import LayoutMap
 from .groupwords import group_word
-from .hot_slots import DeckInstallSlots, DeckLibrarySlots
+from .hot_slots import DeckLibrarySlots, DeckMetaStateSlots
 from .libraryspec import LibraryError
 from .params import (
     F_KEYS,
@@ -216,9 +216,9 @@ LAUNCH = "launch_opens"             # what a launch opens: one of them
 PROJECT_KIND = "hyperspace.project"       # a show, the file before the install file: refused
 UNTITLED = "untitled"
 META_NAME = "the meta controller"   # what the meta controller is called in what the library says
-# the tail of save-as's note on a full bank (`Install.save_new`)
+# the tail of save-as's note on a full bank (`MetaState.save_new`)
 BANK_FULL = "the bank is full: it is in the patch list"
-# what `Install.home` says when the show names no startup loadable patch
+# what `MetaState.home` says when the show names no startup loadable patch
 HOME_UNSET = "home: the meta controller names no startup patch"
 # where the GRAPH page's nodes sit, ``{"<node id>": [x, y]}`` —
 # a show's own key for the meta controller's nodes (devices, the analyzer, the LFOs,
@@ -295,13 +295,13 @@ def installs(root: Path) -> list[Path]:
 # A panel's own positions are the panel's (`ui_client.Layout`); a save writes
 # the layout of the client saving (`saving`: GRAPH's save as patch carries it
 # in its batch, `carried`), else the host's panel's
-# (`install_saver`), else the engine's map.
+# (`host_saver`), else the engine's map.
 
 # [the host's panel's layout, the panel saving now]: anything with `placed(map)`
 _savers: list[Any] = globals().get("_savers", [None, None])
 
 
-def install_saver(layout: Any) -> None:
+def host_saver(layout: Any) -> None:
     """`layout` is the host's panel's: a save no panel asked for (the desk's,
     a key's, the bank's autosave) writes it. DEBT: layout-saver-by-host"""
     _savers[0] = layout
@@ -389,7 +389,7 @@ _serials: list[int] = globals().get("_serials", [0])
 def gave_layout(owner: Any) -> None:
     """A load gave `owner` its map: every panel takes it as it is, its own
     positions over the map before put by (an undo of the load puts the
-    serial, and so them, back: `Marks`, `Install.mark`)."""
+    serial, and so them, back: `Marks`, `MetaState.mark`)."""
     _serials[0] += 1
     owner.layout_serial = _serials[0]
 
@@ -586,7 +586,7 @@ def _json_text(doc: dict) -> str:
 
 
 def show_text(doc: dict) -> str:
-    """A show (or any library document) as `Install.write` spells it."""
+    """A show (or any library document) as `MetaState.write` spells it."""
     return _json_text(doc)
 
 
@@ -805,14 +805,14 @@ def forward_group(doc: dict, where: str = "") -> dict:
 
 def _module_values(group: str, doc: dict) -> dict[str, Any]:
     """A group patch's values as they land — every road a group's values
-    take (a strip load, an install's module list, a file re-applied, the
+    take (a strip load, the meta controller's module list, a file re-applied, the
     group's default under `defaults`/`resolved`)."""
     return dict(doc.get("values") or {})
 
 
 # ---------------------------------------------------------------- project
 
-class Install:  # DEBT: meta-controller-named-install
+class MetaState:  # DEBT: meta-state-in-an-install-files-shape
     """The meta controller as the library holds it: its values, the shared meta
     groups' module labels, and the loadable patch bank, the desk's pads. It is
     this Mac's and saves itself (`metastore`): `to_meta` is its state now,
@@ -854,7 +854,7 @@ class Install:  # DEBT: meta-controller-named-install
 
     # ---- documents ----
 
-    def _take(self, doc: dict, path: Path | None, where: str = "the install") -> None:
+    def _take(self, doc: dict, path: Path | None, where: str = "the meta controller") -> None:
         refused = install_refusal(doc, where)
         if refused:
             raise LibraryError(refused)
@@ -1160,7 +1160,7 @@ class Install:  # DEBT: meta-controller-named-install
 
     @property
     def lit(self) -> int:
-        """The slot a bank pad shows lit: `active`. `DeckInstall`'s is the deck
+        """The slot a bank pad shows lit: `active`. `DeckMetaState`'s is the deck
         off air's, the deck a press would load."""
         return self.active
 
@@ -1572,7 +1572,7 @@ class Marks(_Landings):
         """Which show this is, and the GRAPH page's positions of its fixture nodes:
         a tidy on a deck moves them, and undoing it puts them back
         while the show is the same one."""
-        pr = self.lib.install
+        pr = self.lib.meta_state
         return (pr.ident(), copy.deepcopy(getattr(pr, "layout", {})))
 
     def take(self) -> tuple:
@@ -1632,7 +1632,7 @@ class Marks(_Landings):
         panel, and the bank's lit slot. While the show is the same one its GRAPH
         page positions go back too (the undo of a tidy; they are not in its file
         until it is saved). The rest of the show is `MetaMarks`'."""
-        lib, pr = self.lib, self.lib.install
+        lib, pr = self.lib, self.lib.meta_state
         (show, landed, note, _graph, layout, bins, groups, group_high, bus) = mark[:9]
         # (a step from before a hot reload has no node mode and no unsaved flag)
         mode = mark[9] if len(mark) > 9 else None
@@ -1677,7 +1677,7 @@ class MetaMarks(_Landings):
         """(the show's mark, {group: landed}, {group: its `extra` hook's dict —
         the band layout})."""
         lib = self.lib
-        return (lib.install.mark(), self.lands(),
+        return (lib.meta_state.mark(), self.lands(),
                 {g: copy.deepcopy(hook()) for g, hook in lib._extra_hooks.items()})
 
     def before(self, mark: tuple) -> None:
@@ -1695,12 +1695,12 @@ class MetaMarks(_Landings):
 
     def put(self, mark: tuple) -> None:
         """Last in a restore: the shared meta groups' names, references and re-apply
-        roads as they were. The show's own fields go back (`Install.remark`) only
+        roads as they were. The show's own fields go back (`MetaState.remark`) only
         when the show itself differs. Otherwise the bank and startup are left as
         they are: the meta controller keeps them the moment they change."""
-        pr = self.lib.install
+        pr = self.lib.meta_state
         show, landed, _extras = mark
-        if Install.ident_of(show) != pr.ident():
+        if MetaState.ident_of(show) != pr.ident():
             pr.remark(show)
         pr.remembers(show)
         self._reland(landed)
@@ -1772,8 +1772,8 @@ class Library:
         self._mtimes: dict[Path, float] = {}
         self._next = 0.0
         self.loaded_patch = None        # loadable.LoadedPatch, set by its constructor (`presets`, below)
-        self.launch = self._read_launch()   # what a launch opens here (`Install.load_launch`)
-        self.install = Install(self)
+        self.launch = self._read_launch()   # what a launch opens here (`MetaState.load_launch`)
+        self.meta_state = MetaState(self)
         self.meta_saver = metastore.Saver(self._machine())
         if self.missing is not None:
             text = missing_text(self.missing)
@@ -1825,10 +1825,10 @@ class Library:
         self.reg = reg
         self._fresh = reg.snapshot()
         # what a group's `extra` hook says now — the analyzer's layout as the
-        # app started — is the fresh layout `Install.new` goes back to
+        # app started — is the fresh layout `MetaState.new` goes back to
         self._fresh_extra = {g: hook() for g, hook in self._extra_hooks.items()}
         self._defaults.clear()
-        pr = self.install
+        pr = self.meta_state
         try:                       # the remembered show, read before its hooks were here
             pr.check({"modules": pr.modules, TUNING: pr.session},
                      pr.path.name if pr.path else pr.name)
@@ -1846,14 +1846,14 @@ class Library:
         snapshot of the shared meta params, compared."""
         saver = self.__dict__.get("meta_saver")     # (a Library from before a hot reload)
         if saver is not None and self.reg is not None:
-            saver.offer(self.install.to_meta(), now)
+            saver.offer(self.meta_state.to_meta(), now)
 
     def close_meta(self) -> None:
         """At quit: the meta controller's state now, written before the app goes."""
         saver = self.__dict__.get("meta_saver")
         if saver is not None:
             if self.reg is not None:
-                saver.offer(self.install.to_meta())
+                saver.offer(self.meta_state.to_meta())
             saver.flush()
 
     def _fresh_layouts(self) -> None:
@@ -2018,7 +2018,7 @@ class Library:
     def _open_default(self) -> None:
         """The meta controller as this Mac's store keeps it (`metastore.read`):
         a fresh Mac's is empty, and starts on the defaults."""
-        self.install._take_meta(metastore.read(self._machine()))
+        self.meta_state._take_meta(metastore.read(self._machine()))
 
     # ---- the tree ----
 
@@ -2369,7 +2369,7 @@ class Library:
         """What in the open show still names the loadable patch `name` (or, given,
         the file at `path`): its slots (``F6``, ``slot 12``) and its
         ``startup``."""
-        pr, key = self.install, self._fold(LOADABLE, name)
+        pr, key = self.meta_state, self._fold(LOADABLE, name)
         snap = self._lookup(LOADABLE)                   # one look for every slot
         # (the name asked about is not followed to another folder: a bare
         # ``C`` is a top-level patch, never ``party/deep/C``)
@@ -2729,7 +2729,7 @@ class Library:
         """Apply `doc` as the group's current loadable patch `name` that no file
         holds (`LoadedPatch.new`): the one road in (`_apply_doc`,
         no path), then nothing to be clean against — dirty until it is saved,
-        the Install's own rule for a show never saved. Returns the unknown
+        the MetaState's own rule for a show never saved. Returns the unknown
         ids."""
         missing = self._apply_doc(group, name, doc)
         self._landed(group, name, ())
@@ -2930,7 +2930,7 @@ class Library:
            name, so an unsaved edit stays one, and the load hook is told;
         5. the meta controller's bank and startup take the new name where
            they named the old one, and it saves itself;
-        6. `Install.follow()`.
+        6. `MetaState.follow()`.
 
         A loadable patch's thumbnail takes the new stem with it, after step 3
         (`_move_thumb`)."""
@@ -3017,7 +3017,7 @@ class Library:
         def moved(n):
             return to(n) if hit(n) else n
 
-        pr = self.install
+        pr = self.meta_state
         if not (any(hit(n) for n in pr.bank) or hit(pr.startup)):
             return 0, []
         pr.bank = [moved(n) for n in pr.bank]
@@ -3065,7 +3065,7 @@ class Library:
         told); then, for the loadable patches, every show's slots and startup
         (`_repoint_by`: a slot naming a file by any spelling that found it
         before — its name, its file key, a loose read) and
-        `Install.follow()`. The status says how many shows (a patch: none
+        `MetaState.follow()`. The status says how many shows (a patch: none
         names one)."""
         byfold: dict[str, str] = {}
         for p, now in moves.items():
@@ -3097,7 +3097,7 @@ class Library:
         done, left = self._repoint_by(to)
         held = self.recent_held()
         self.keep_recent([to(n) or n for n in held])
-        self.install.follow()
+        self.meta_state.follow()
         self.say(f"{verb} {what}" + (" (the bank follows)" if done else ""))
         return done, left
 
@@ -3803,7 +3803,7 @@ class Library:
 
 # ------------------------------------------------- one deck's view
 
-class DeckInstall(DeckInstallSlots, Install):
+class DeckMetaState(DeckMetaStateSlots, MetaState):
     """The one show as one deck sees it: every field is the show's (it shares
     the show's `__dict__`), but `lib` is that deck's `DeckLibrary`, so a bank
     verb this object does (a pad on that deck's table) loads, saves and lights
@@ -3816,19 +3816,19 @@ class DeckInstall(DeckInstallSlots, Install):
     `MetaController`) says where (`row_load`), or why not. No patch can press any
     `preset.*`: `routing.meta_refusal` refuses a patch's row on one at every door. A
     person's save does not change the picture, so it stays on its own deck, as does the panel's load,
-    which is the plain `Install`'s and the intentional one. `meta` None (no second
+    which is the plain `MetaState`'s and the intentional one. `meta` None (no second
     deck): a load lands on this deck. Its own two fields can't be in the shared `__dict__`,
-    so they are slots, held on a cold base: `DeckInstallSlots` says why."""
+    so they are slots, held on a cold base: `DeckMetaStateSlots` says why."""
 
     lib: DeckLibrary
     meta: Any
 
-    def __init__(self, lib: DeckLibrary):        # never `Install.__init__`: nothing is new
-        self.__dict__ = lib.base.install.__dict__
+    def __init__(self, lib: DeckLibrary):        # never `MetaState.__init__`: nothing is new
+        self.__dict__ = lib.base.meta_state.__dict__
         self.lib = lib
         self.meta = None
 
-    def _landing(self, what: str) -> Install | None:
+    def _landing(self, what: str) -> MetaState | None:
         """The view a row's load lands on; None when it may not, and that is said."""
         if self.meta is None:
             return self
@@ -3840,7 +3840,7 @@ class DeckInstall(DeckInstallSlots, Install):
             return None
         return where
 
-    def _say_loaded(self, where: Install) -> None:
+    def _say_loaded(self, where: MetaState) -> None:
         name = getattr(where._loader(), "current", None)    # the look's own name
         if self.meta is not None and name:
             where.lib.say(status=self.meta.loaded_words(name))
@@ -3853,11 +3853,11 @@ class DeckInstall(DeckInstallSlots, Install):
 
     def load_slot(self, k: int) -> bool | None:
         if not (0 <= k < len(self.bank) and self.bank[k] is not None):
-            return Install.load_slot(self, k)   # loads nothing: it says how to fill it
+            return MetaState.load_slot(self, k)   # loads nothing: it says how to fill it
         where = self._landing(slot_key(k))
         if where is None:
             return None
-        done = Install.load_slot(where, k)
+        done = MetaState.load_slot(where, k)
         if done:
             self._say_loaded(where)
         return done
@@ -3865,7 +3865,7 @@ class DeckInstall(DeckInstallSlots, Install):
     def cycle(self, step: int = 1) -> None:
         where = self._landing("the pads")
         if where is not None:
-            Install.cycle(where, step)        # (its `load_slot` says what loaded)
+            MetaState.cycle(where, step)        # (its `load_slot` says what loaded)
 
     def load_named(self, name: str) -> str | None:
         """The loadable patch `name`, by the meta controller's road (a pad's): onto
@@ -3890,18 +3890,18 @@ class DeckInstall(DeckInstallSlots, Install):
         where = self._landing("the patch list")
         if where is None:
             return None
-        name = Install.walk(where, step)
+        name = MetaState.walk(where, step)
         if name:
             self._say_loaded(where)
         return name
 
     def home(self) -> bool | None:
         if not self.startup:
-            return Install.home(self)           # loads nothing: it says so
+            return MetaState.home(self)           # loads nothing: it says so
         where = self._landing("home")
         if where is None:
             return None
-        done = Install.home(where)
+        done = MetaState.home(where)
         if done:
             self._say_loaded(where)
         return done
@@ -3914,16 +3914,16 @@ class DeckLibrary(DeckLibrarySlots, Library):
     so its load, save, new and marks cannot reach another deck, whichever the
     panel is on; the plain `Library` is the panel's view of the same state
     (`Library.pointer`). The loadable patches kind's and load hooks are this deck's too.
-    Its own three fields are slots on a cold base, as `DeckInstall`'s are."""
+    Its own three fields are slots on a cold base, as `DeckMetaState`'s are."""
 
-    _project: DeckInstall
+    _project: DeckMetaState
     base: Library
     own: Any
 
     def __init__(self, base: Library, loaded_patch=None):   # never `Library.__init__`: nothing is new
         self.__dict__ = base.__dict__
         self.base, self.own = base, loaded_patch
-        self._project = DeckInstall(self)
+        self._project = DeckMetaState(self)
 
     def on_deck(self, loaded_patch=None) -> DeckLibrary:
         """This view, for its first `LoadedPatch` (`Deck.build` makes it before them,
@@ -3944,7 +3944,7 @@ class DeckLibrary(DeckLibrarySlots, Library):
         return self.own.reg if self.own is not None else self.base.reg
 
     @property
-    def install(self) -> DeckInstall:
+    def meta_state(self) -> DeckMetaState:
         return self._project
 
     @property

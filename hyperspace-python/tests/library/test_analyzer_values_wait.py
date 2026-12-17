@@ -45,7 +45,7 @@ def test_a_meta_controllers_analyzer_waits_unreported_and_is_saved_back(tmp_path
     eng = AudioEngine()
     control = Control(eng)
     lib = Library(tmp_path, period=0.0)
-    reg = build_registry(ViewState(), control, eng, lib.install)
+    reg = build_registry(ViewState(), control, eng, lib.meta_state)
     lib.attach(reg)
     values = {f"band.{DEFAULT}.gain": 3.0, f"band.{DEFAULT}.0.dec": 0.5}
     assert lib.restore(values) == []

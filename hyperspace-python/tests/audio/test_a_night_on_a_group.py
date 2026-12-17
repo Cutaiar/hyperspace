@@ -70,11 +70,11 @@ class Night:
     def __init__(self, home):
         self.eng = AudioEngine()
         self.lib = Library(home, period=0.0)
-        self.reg = build_registry(ViewState(), Control(self.eng), self.eng, self.lib.install)
+        self.reg = build_registry(ViewState(), Control(self.eng), self.eng, self.lib.meta_state)
         self.lib.attach(self.reg)
         self.sources = Sources()
         self.store = DeviceSet(_Rest(), Detector(None, usb=None, start=False),
-                               analyzers=lambda: self.lib.install.analyzers)
+                               analyzers=lambda: self.lib.meta_state.analyzers)
         self.devices = devices.DeviceRegistry(self.store.checked()[0],
                                               devices.Context(audio=self.eng), store=self.store)
         self.devices.open_all()
@@ -152,7 +152,7 @@ def test_two_macs_on_one_library_spawn_the_same_analyzers(catalog, tmp_path):
     one, two = Night(tmp_path / "one"), Night(tmp_path / "two")
     one.spawn()
     two.spawn()
-    assert one.lib.install.analyzers == two.lib.install.analyzers
+    assert one.lib.meta_state.analyzers == two.lib.meta_state.analyzers
     assert {d.role for d in one.devices} == {d.role for d in two.devices}
     one.lib.close_meta()
     held = json.loads((tmp_path / "one" / "machine.json").read_text())["meta"]["analyzers"]
@@ -191,7 +191,7 @@ def test_the_group_is_on_graph_after_any_patch_and_deleted_and_spawned_again_the
     _write(rig, look=False)
     rig.loaded_patch.save_as("plain")                   # a patch that never holds the group
     assert spawned(rig, "full-band") is None
-    meta = rig.lib.install
+    meta = rig.lib.meta_state
     assert set(meta.analyzers) == set(BAND)
     gid = graphmodel.meta_group_id("full-band")
     for _ in range(3):                                  # patch changes, the group never in them
@@ -227,20 +227,20 @@ def test_deleting_a_group_with_look_and_meta_members_is_one_step_on_both_stacks(
     lp = r.loaded_patch
     (g,) = [x for x in lp.groups if x.get("patch") == "full-band"]
     look = list(g["nodes"])
-    assert look and set(r.lib.install.analyzers) == set(BAND)
+    assert look and set(r.lib.meta_state.analyzers) == set(BAND)
     assert _edit(r).delete_group(graphmodel.meta_group_id("full-band")) is None
     frames(r, SETTLE)
-    assert r.lib.install.analyzers == {}
+    assert r.lib.meta_state.analyzers == {}
     assert not any(x.get("patch") == "full-band" for x in lp.groups)
     assert r.meta_undo.stack[-1].link is r.undo.stack[-1].link is not None
     assert r.meta_undo.undo()                          # either stack: both come back
     frames(r, SETTLE)
-    assert set(r.lib.install.analyzers) == set(BAND)
+    assert set(r.lib.meta_state.analyzers) == set(BAND)
     (back,) = [x for x in lp.groups if x.get("patch") == "full-band"]
     assert back["nodes"] == look
     assert r.undo.redo()                               # and both go again
     frames(r, SETTLE)
-    assert r.lib.install.analyzers == {}
+    assert r.lib.meta_state.analyzers == {}
     assert not any(x.get("patch") == "full-band" for x in lp.groups)
 
 
@@ -250,7 +250,7 @@ def test_update_patch_on_the_meta_controllers_group_writes_its_analyzers_alone(g
     rig.loaded_patch.save_as("plain")
     assert spawned(rig, "full-band") is None
     assert rig.loaded_patch.load("plain") == []
-    rig.lib.install.analyzers["vox"]["taps"] = [[11, 1.0]]
+    rig.lib.meta_state.analyzers["vox"]["taps"] = [[11, 1.0]]
     gid = graphmodel.meta_group_id("full-band")
     assert ui_graph.save_patch(rig.panel, gid, "full band")
     for _ in range(2):                                  # sent, then landed in a frame's slot

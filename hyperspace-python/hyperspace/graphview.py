@@ -3217,7 +3217,7 @@ class Edit:
         self.placed: tuple[str, ...] = ()
         self.made: tuple[str, ...] = ()     # the canvas ids the last `add_picked` made
         self.slots = ()         # the meta controller's outputs (a window's name in the words)
-        # the open show (`library.Install`); the bus cables cut are the loaded
+        # the open show (`library.MetaState`); the bus cables cut are the loaded
         # patch's (`loadable.LoadedPatch.bus`, a `graph.BusCuts`)
         self.show = None
         # the loaded `loadable.LoadedPatch`, whose `groups` and
@@ -4115,7 +4115,7 @@ class Edit:
         a step on the meta controller's stack that is one with the deck's
         (`undo.link_newest`); the ids that left. A dry run takes none."""
         lib = getattr(self.loaded_patch, "lib", None)
-        meta = getattr(lib, "install", None)
+        meta = getattr(lib, "meta_state", None)
         patch = g.get("patch")
         if self.dry or meta is None or patch not in getattr(meta, "meta_groups", {}):
             return []
@@ -4126,7 +4126,7 @@ class Edit:
     def _meta_held(self, slug: str) -> tuple[Any, dict | None]:
         """(the library, the meta controller's group of patch `slug`, or None)."""
         lib = getattr(self.loaded_patch, "lib", None)
-        groups = getattr(getattr(lib, "install", None), "meta_groups", None) or {}
+        groups = getattr(getattr(lib, "meta_state", None), "meta_groups", None) or {}
         return lib, groups.get(slug)
 
     def _look_of(self, slug: str) -> dict | None:
@@ -4649,7 +4649,7 @@ class Edit:
             return SAVE_REFUSED.format(name=g["name"], why="; ".join(refused))
         media = getattr(self.loaded_patch, "media", None)
         bins = media.to_json()["channels"] if media is not None else None
-        meta = getattr(lib, "install", None)
+        meta = getattr(lib, "meta_state", None)
         members = (groupmeta.members_doc(lib, g["patch"])
                    if meta is not None and g.get("patch") in getattr(meta, "meta_groups", {}) else {})
         devices, missing = self._group_devices(g, lib, skip=set(members))
@@ -6255,7 +6255,7 @@ def land_spawn_meta(edit: Edit, landing) -> str:
     if not landing.analyzers:
         return ""
     lib = getattr(edit.loaded_patch, "lib", None)
-    if getattr(lib, "install", None) is None:
+    if getattr(lib, "meta_state", None) is None:
         return NO_META_FOR.format(ids=", ".join(landing.analyzers))
     patch = str(landing.group.get("patch") or "")
     undo.push_meta(f"spawn {landing.group.get('name') or patch}'s analyzers", load=True)

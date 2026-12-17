@@ -51,7 +51,7 @@ def rig(shell_rig, catalog):  # noqa: F811
 
 
 def _held(rig) -> dict:
-    return rig.lib.install.waiting()
+    return rig.lib.meta_state.waiting()
 
 
 def test_a_group_with_analyzers_is_a_patch_and_its_spawn_wants_nothing_they_feed():
@@ -63,7 +63,7 @@ def test_a_group_with_analyzers_is_a_patch_and_its_spawn_wants_nothing_they_feed
 
 def test_a_spawn_lands_the_analyzers_in_the_meta_controller_by_their_ids(rig):
     assert spawned(rig, "full-band") is None
-    meta = rig.lib.install
+    meta = rig.lib.meta_state
     assert meta.analyzers == {"kick": {"source": "test-18", "taps": [[1, 1.0]], "name": "kick"},
                               "vox": {"source": "test-18", "taps": [[9, 0.5], [10, 0.5]],
                                       "name": "vocals"}}
@@ -77,7 +77,7 @@ def test_a_spawn_lands_the_analyzers_in_the_meta_controller_by_their_ids(rig):
 
 def test_spawning_over_what_is_there_replaces_it_with_the_groups_definition_and_tuning(rig):
     assert spawned(rig, "full-band") is None
-    meta = rig.lib.install
+    meta = rig.lib.meta_state
     meta.analyzers["kick"]["taps"] = [[3, 1.0]]
     _held(rig)["band.kick.gain"] = 0.2                  # tuned during the night
     assert spawned(rig, "full-band") is None
@@ -89,9 +89,9 @@ def test_the_group_spawned_last_owns_an_id(catalog, tmp_path):
     r = boot(tmp_path / "home")
     groupmeta.land(r.lib, "a", {"kick": BAND["kick"], "vox": BAND["vox"]})
     groupmeta.land(r.lib, "b", {"kick": {"source": "test-18", "taps": [[2, 1.0]]}})
-    assert r.lib.install.meta_groups == {"a": {"patch": "a", "members": ["vox"]},
+    assert r.lib.meta_state.meta_groups == {"a": {"patch": "a", "members": ["vox"]},
                                          "b": {"patch": "b", "members": ["kick"]}}
-    assert groupmeta.remove(r.lib, "a") == ["vox"] and set(r.lib.install.analyzers) == {"kick"}
+    assert groupmeta.remove(r.lib, "a") == ["vox"] and set(r.lib.meta_state.analyzers) == {"kick"}
 
 
 def test_deleting_the_group_takes_its_analyzers_out(rig):
@@ -99,7 +99,7 @@ def test_deleting_the_group_takes_its_analyzers_out(rig):
     g = rig.panel.library.loaded_patch.groups[-1]
     e = panel_edit(rig.panel, step=False)
     assert e.delete_group(g["id"]) is None
-    assert rig.lib.install.analyzers == {} and rig.lib.install.meta_groups == {}
+    assert rig.lib.meta_state.analyzers == {} and rig.lib.meta_state.meta_groups == {}
     assert "kick, vox left the meta controller" in e.said
 
 
@@ -112,16 +112,16 @@ def test_an_undo_of_a_delete_gives_the_analyzers_back(catalog, tmp_path):
     undo.push_meta("delete full band's analyzers", load=True)
     groupmeta.remove(r.lib, "full-band")
     frames(r, SETTLE)
-    assert r.lib.install.analyzers == {}
+    assert r.lib.meta_state.analyzers == {}
     assert r.meta_undo.undo()
-    assert set(r.lib.install.analyzers) == {"kick", "vox"}
-    assert r.lib.install.meta_groups["full-band"]["members"] == ["kick", "vox"]
+    assert set(r.lib.meta_state.analyzers) == {"kick", "vox"}
+    assert r.lib.meta_state.meta_groups["full-band"]["members"] == ["kick", "vox"]
 
 
 def test_update_patch_writes_the_members_as_they_run_tuning_included(rig):
     assert spawned(rig, "full-band") is None
     _held(rig)["band.kick.gain"] = 0.4
-    rig.lib.install.analyzers["vox"]["taps"] = [[11, 1.0]]
+    rig.lib.meta_state.analyzers["vox"]["taps"] = [[11, 1.0]]
     g = rig.panel.library.loaded_patch.groups[-1]
     e = panel_edit(rig.panel, step=False)
     assert e.save_patch(g["id"], "full band") is None
@@ -137,7 +137,7 @@ def test_a_group_naming_no_catalog_role_is_refused_and_nothing_lands(rig):
     (rig.lib.home / PATCHES / "bad.json").write_text(json.dumps(doc))
     why = ui_graph.spawn(rig.panel, "bad", (0.0, 0.0))
     assert why is not None and "no device the catalog knows" in why
-    assert rig.lib.install.analyzers == {}
+    assert rig.lib.meta_state.analyzers == {}
 
 
 # ---------------------------------------------------------------- listed, waiting, listening
@@ -184,5 +184,5 @@ def test_two_macs_on_one_library_land_the_same_analyzers(catalog, tmp_path):
     one, two = boot(tmp_path / "one"), boot(tmp_path / "two")
     for r in (one, two):
         groupmeta.land(r.lib, "full-band", BAND)
-    assert one.lib.install.analyzers == two.lib.install.analyzers
-    assert set(one.lib.install.analyzers) == {"kick", "vox"}
+    assert one.lib.meta_state.analyzers == two.lib.meta_state.analyzers
+    assert set(one.lib.meta_state.analyzers) == {"kick", "vox"}

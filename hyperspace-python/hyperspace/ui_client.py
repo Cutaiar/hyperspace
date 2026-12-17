@@ -30,7 +30,7 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The library** (`library`, `files`, `listing`, `folders`, `recent`, `trash`,
   `lines`): a group as its strip shows it, its files as a dialog opens on
   them, its patches by name, this Mac's recent ones, the trash, and the
-  library's lines and install.
+  library's lines and the meta controller's.
 - **The device list** (`interface`, `editable`, `band_patch`): an
   interface's analyzers on the shared device list, whether this Mac may edit
   it, and the band patch each is on, read at once.
@@ -388,8 +388,8 @@ class PanelClient:
 
     def lines(self, *, dirty: bool = True) -> dict[str, Any] | None:
         """The library's warning, error and status lines, how many times each
-        was said, and its install (`Surface.lines`), whether it moved off its
-        file only with `dirty`; None: refused."""
+        was said, and the meta controller's (`Surface.lines`), with `dirty`
+        whether it has changes not yet saved; None: refused."""
         got = self.api.lines(self.me, dirty=dirty)
         return got if isinstance(got, dict) else None
 

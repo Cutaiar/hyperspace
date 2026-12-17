@@ -50,7 +50,7 @@ def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     control = Control(audio)
     lib = Library(home, period=0.0) if machine == home else Library(
         home, machine=machine, period=0.0)
-    reg = build_registry(ViewState(), control, audio, lib.install,
+    reg = build_registry(ViewState(), control, audio, lib.meta_state,
                          fx=FxState())
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)

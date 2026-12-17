@@ -106,9 +106,9 @@ def test_create_makes_and_opens_a_list_and_never_empties_another(rig):
 def test_play_at_launch_keeps_the_open_list_in_the_meta_controller(rig):
     assert _send(rig, _do("choose", name="cart")).ok
     assert _send(rig, _do("play_at_launch", on=True)).ok
-    assert rig.lib.install.plays == "cart" and rig.api.playlist(rig.panel)["at_launch"]
+    assert rig.lib.meta_state.plays == "cart" and rig.api.playlist(rig.panel)["at_launch"]
     assert _send(rig, _do("play_at_launch", on=False)).ok
-    assert rig.lib.install.plays is None
+    assert rig.lib.meta_state.plays is None
 
 
 @pytest.mark.parametrize("cmd, code", [

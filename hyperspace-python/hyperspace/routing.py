@@ -1001,7 +1001,7 @@ def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
     lane order, the stars expanded — becomes the row on ``<role>:<k>``. A
     star is one row, on its first channel, and takes `lanes` channels (the
     default band layout's count when None) before the next entry, as the
-    old list did on an install with that many bands (`sink_values`: a row on a
+    old list did on a meta controller with that many bands (`sink_values`: a row on a
     channel a star also fills wins it)."""
     n = len(BANDS) if lanes is None else int(lanes)
     rows: list[Binding] = []

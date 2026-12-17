@@ -124,7 +124,7 @@ def build(tmp_path, monkeypatch):
         audio, _ = engine()
         control = Control(audio)
         lib = Library(tmp_path)
-        reg = build_registry(ViewState(), control, audio, lib.install)
+        reg = build_registry(ViewState(), control, audio, lib.meta_state)
         declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
         lib.attach(reg)
         Output(None, None).register(reg)

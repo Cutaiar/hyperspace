@@ -21,7 +21,7 @@ controllers ever collide on a name, whatever is registered.
 **Who holds what, unless told otherwise:** a role ``p2``, ``p3``, ``p4`` is
 that player's, every other role player 1's, and a repeatable kind's primary
 (`primaries`, told by the device registry) is player 1's whatever its role, so
-an install whose first pad is called ``p2`` reads the bare rows as it always did.
+a meta controller whose first pad is called ``p2`` reads the bare rows as it always did.
 
 **Persistence.** The meta controller's, on this Mac: ``<home>/players.json``
 beside ``bindings.json`` (`library_home()`, never the shared library, never a

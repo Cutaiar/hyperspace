@@ -459,7 +459,7 @@ TINT_TIP = ("Lit: each picture cable's red leans by the colour of the picture it
             "carries — toward orange for yellow-green pictures, toward rose for "
             "blue-violet ones; red, cyan and grey pictures leave it red — read from its "
             "maker's thumbnail once a second. Off: plain red. A view setting: not saved "
-            "with the patch or the install")
+            "with the patch or the meta controller")
 # the head's menu. `canvas_words` reads the
 # toggles' words off this table, in the menu's order
 CANVAS_POPUP = "##graph.canvas_menu"

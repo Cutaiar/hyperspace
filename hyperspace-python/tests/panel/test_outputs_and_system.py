@@ -414,7 +414,7 @@ def test_the_video_sound_line_shows_only_while_true(tmp_path, monkeypatch, on, m
 
 def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  # noqa: F811
     panel, lib, reg = rig.panel, rig.lib, rig.reg
-    proj = lib.install
+    proj = lib.meta_state
     clock = [1000.0]
     monkeypatch.setattr(ui.time, "monotonic", lambda: clock[0])
     page_frame(panel, SHAPE_BODY)                                      # the first look only remembers

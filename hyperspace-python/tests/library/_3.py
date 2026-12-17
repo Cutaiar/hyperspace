@@ -28,7 +28,7 @@ def make(home):
     control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, control, audio, lib.install)
+    reg = build_registry(view, control, audio, lib.meta_state)
     control.library = lib
     lib.attach(reg)
     loaded_patch = LoadedPatch(lib, reg, Router(reg, Bindings()))

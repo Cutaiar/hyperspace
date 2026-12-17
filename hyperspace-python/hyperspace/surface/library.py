@@ -30,7 +30,7 @@ their net, ARCHITECTURE §3.10):
 - ``move_patch``: the loadable patch ``name`` moved into ``folder`` (``""``: the
   top) (`Library.move`);
 - ``save_new``: the client's deck saved as a new loadable patch ``name``,
-  never over a file, taking the next empty pad (`Install.save_named`); with
+  never over a file, taking the next empty pad (`MetaState.save_named`); with
   ``folder`` the name is one leaf, a ``/`` in it part of the name
   (`harmless`), saved in that folder;
 - ``retake``, on the loadable patches: a new thumbnail of the client's deck's
@@ -48,7 +48,7 @@ the client is: its strip steps a module's patches on the deck that shows them.
 
 ``load`` with ``off_air`` loads a loadable patch onto the deck **off air**,
 whichever deck the client is on, by the meta controller's road
-(`DeckInstall.load_named`, a pad's): refused while the crossfader is between
+(`DeckMetaState.load_named`, a pad's): refused while the crossfader is between
 its ends or fading, and where there is no deck off air; the library says what
 loaded on its status line. With no meta controller it loads onto the
 client's one deck, as a pick always could.
@@ -288,7 +288,7 @@ def files(surface: Any, by: Any, group: str, *, off_air: bool = False,
     none): ``home``, the group's folder; ``folder``, the folder its current
     patch's file is in, else ``home``; ``current``; ``items``, its patches by
     name; for the loadable patches ``save_name``, the name a one-press save of
-    the client's deck would give (`Install.next_save_name`); and with `at`, a
+    the client's deck would give (`MetaState.next_save_name`); and with `at`, a
     file's path, ``at``: the name that file is listed by (`Library.name_at`),
     None for a file that is no patch of the group."""
     if (why := bad_group(group)) is not None:
@@ -321,7 +321,7 @@ def files(surface: Any, by: Any, group: str, *, off_air: bool = False,
         "items": lib.list(group),
     }
     if group == LOADABLE:
-        out["save_name"] = own.install.next_save_name()
+        out["save_name"] = own.meta_state.next_save_name()
     if at is not None:
         out["at"] = lib.name_at(Path(at), group)
     return out
@@ -433,8 +433,8 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
             name = f"{folder}/{name}" if folder else name
 
         def save() -> dict[str, Any]:
-            if not lib.install.save_named(name):    # said on the library's own lines
-                raise RuntimeError(lib.install.bank_error or f"{name}: not saved")
+            if not lib.meta_state.save_named(name):    # said on the library's own lines
+                raise RuntimeError(lib.meta_state.bank_error or f"{name}: not saved")
             return {"name": lib.current(LOADABLE)}
         return _landing(lib, verb, group, save, warn=True)
     if verb == "launch_opens":
@@ -483,7 +483,7 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
 
 def _off_air(surface: Any, name: str) -> Landing | Refusal:
     """Loadable patch `name` loaded onto the deck off air by the meta
-    controller's road (`DeckInstall.load_named`), or why not."""
+    controller's road (`DeckMetaState.load_named`), or why not."""
     meta = surface.meta
     if (why := meta.bars_load()) is not None:
         return Refusal(REFUSED, f"{name}: {why}")

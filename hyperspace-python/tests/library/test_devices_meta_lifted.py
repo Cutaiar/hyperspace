@@ -169,7 +169,7 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
 
     # the app launches on it
     app = headless.make_app(lib, machine=one)
-    assert set(app.lib.install.analyzers) == {"ac-drums", "analyzer"} and app.lib.install.bank[0] == "cloud-test"
+    assert set(app.lib.meta_state.analyzers) == {"ac-drums", "analyzer"} and app.lib.meta_state.bank[0] == "cloud-test"
 
 
 def test_a_role_is_rewritten_wherever_a_patch_names_it():

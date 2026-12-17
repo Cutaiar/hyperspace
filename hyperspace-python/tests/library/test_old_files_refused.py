@@ -130,11 +130,11 @@ def test_an_install_or_show_in_the_library_is_never_read_and_left_untouched(tmp_
     audio, _lst = engine()
     control = Control(audio)
     launch = Library(tmp_path, period=0.0)
-    reg = build_registry(ViewState(), control, audio, launch.install)
+    reg = build_registry(ViewState(), control, audio, launch.meta_state)
     control.library = launch
     launch.attach(reg)
     launch.close_meta()
-    assert launch.install.bank[0] is None and launch.error == ""
+    assert launch.meta_state.bank[0] is None and launch.error == ""
     assert _as_it_was(path, was)
 
 

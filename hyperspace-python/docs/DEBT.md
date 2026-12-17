@@ -48,12 +48,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the meta controller's entries (analyzers, bridge, OSC, MIDI-out) from its own state, the device list and its files deleted, the tray, `adopt` and `here` deleted with their tests, and `DeviceSet` answering the registry alone.
 - **Cost while it stays:** a reader meets two lists; the tray's code and its tests are kept for a list that holds no hardware.
 
-### meta-controller-named-install
+### meta-state-in-an-install-files-shape
 
-- **Where:** `hyperspace/library.py:Install`, `DeckInstall`, `hot_slots.DeckInstallSlots`, `Library.install` and every `lib.install` / `INSTALL_SCHEMA` reader in the app and the tests
-- **What it does now:** the meta controller has no install file and saves itself (`metastore`), but the class that holds it in the library is still `Install`, reached as `lib.install`, and it keeps the install's in-memory fields a launch never sets now (`name`, `note`, `path`, `stem`, `ident`, the mark's head), so an undo mark keeps its shape. The install file's constants (`INSTALL_SCHEMA`, `INSTALLS`, `install_refusal`, `install_stem`, `installs`) stay in `library.py` for `tools/migration`.
-- **The proper fix:** rename `Install` to the meta controller's word (`Meta`, `lib.meta`) across the app, the tests and `hotreload`'s targets, drop the fields no launch sets and the mark's head that carries them, and move the install file's constants into `tools/migration/shows.py`.
-- **Cost while it stays:** a reader meets "install" in code that holds no install; the dead fields cost a few bytes in every undo mark.
+- **Where:** `hyperspace/library.py:MetaState` (`_take`, `write`, `mark`), the install file's constants beside it (`INSTALL_SCHEMA`, `INSTALLS`, `install_refusal`, `install_stem`, `installs`)
+- **What it does now:** the meta controller's state is `MetaState` (`lib.meta_state`), saved in the machine store (`metastore`), but it still takes that state as a document in the old install file's shape (`_take` over an `INSTALL_SCHEMA` dict, which `tools/migrate_library.py` also feeds it), and keeps that file's in-memory fields a launch never sets now (`name`, `note`, `path`, `stem`, `ident`, the mark's head), so an undo mark keeps its shape.
+- **The proper fix:** `MetaState` takes the store's namespace directly; drop the fields no launch sets and the mark's head that carries them; move the install file's constants and its reader into `tools/migration/shows.py`.
+- **Cost while it stays:** a reader of `MetaState` meets the old file's schema and fields; the dead fields cost a few bytes in every undo mark.
 
 ### system-status-lines-unread
 
@@ -155,8 +155,8 @@ fix deletes the entry and its pointers.
 ### layout-saver-by-host
 
 - **Where:** `hyperspace/library.py:install_saver`, `saving`
-- **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `install_saver`, read in process through the object itself.
-- **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `install_saver` goes.
+- **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `host_saver`, read in process through the object itself.
+- **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `host_saver` goes.
 - **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved by those roads.
 
 ### panel-local-client

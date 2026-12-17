@@ -25,7 +25,7 @@ def boot(home):
     control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, control, audio, lib.install, fx=FxState())
+    reg = build_registry(view, control, audio, lib.meta_state, fx=FxState())
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
@@ -40,7 +40,7 @@ def boot(home):
     lib.attach(reg)
     router = Router(reg, table)
     loaded_patch = LoadedPatch(lib, reg, router)
-    lib.install.load_startup()
+    lib.meta_state.load_startup()
     return SimpleNamespace(lib=lib, reg=reg, view=view, control=control, chain=chain,
                            router=router, loaded_patch=loaded_patch, clock=clock, home=home)
 

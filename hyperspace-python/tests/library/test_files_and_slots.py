@@ -126,7 +126,7 @@ def test_a_patch_moved_into_a_folder_by_hand_is_followed_by_the_show(tmp_path):
 
 def test_the_bank_is_pointed_stepped_walked_and_brought_home(tmp_path):
     r = app(tmp_path, "A", "B", "C", bank=["A", None, "C"], startup="C")
-    inst = r.lib.install
+    inst = r.lib.meta_state
     assert r.lib.current(LOADABLE) == "C"                  # the startup, at launch
     inst.put_slot(1, "B")
     assert bank_of(r)[:3] == ["A", "B", "C"]
@@ -146,7 +146,7 @@ def test_the_bank_is_pointed_stepped_walked_and_brought_home(tmp_path):
 
 def test_a_save_into_an_empty_slot_makes_a_patch_and_points_the_slot_at_it(tmp_path):
     r = app(tmp_path, "A", bank=["A"])
-    inst = r.lib.install
+    inst = r.lib.meta_state
     inst.load_slot(0)
     inst.save_slot(4)
     name = bank_of(r)[4]

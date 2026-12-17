@@ -416,7 +416,7 @@ def test_a_startup_patch_still_in_the_old_folder_is_kept(tmp_path, monkeypatch):
     assert doc["startup"] == "Intro" and doc["bank"][0] == "Intro"
     assert (lib / "loadable" / "intro.json").is_file() and not (lib / "presets").exists()
     app = headless.make_app(lib, machine=tmp_path / "machine")
-    assert (app.lib.install.startup, app.lib.install.bank[0]) == ("Intro", "Intro")
+    assert (app.lib.meta_state.startup, app.lib.meta_state.bank[0]) == ("Intro", "Intro")
     assert app.lib.path_of("loadable", "Intro", loose=True) is not None
 
 

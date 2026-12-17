@@ -43,7 +43,7 @@ def test_save_new_never_writes_over_a_file(tmp_path, monkeypatch):
     # a Mac's disk folds case: `moo-2.JSON` is the file `moo-2.json` would be, and the list
     # (`*.json`) misses it. Simulated: the list sees nothing, the file is there.
     with build_rig(tmp_path) as r:
-        lib, bank = r.panel.library, r.panel.library.install
+        lib, bank = r.panel.library, r.panel.library.meta_state
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
         there = lib.home / "loadable" / FOLDER / "unseen.json"
         there.write_text("not a patch the list knows")
@@ -54,7 +54,7 @@ def test_save_new_never_writes_over_a_file(tmp_path, monkeypatch):
 
 
 def test_save_new_takes_the_next_empty_slot_and_becomes_the_loaded_patch(rig):
-    lib, bank, home = rig.lib, rig.lib.install, rig.home
+    lib, bank, home = rig.lib, rig.lib.meta_state, rig.home
     source = put(home, "TRIP")
     body = source.read_bytes()
     lib.poll()
@@ -81,7 +81,7 @@ def test_save_new_takes_the_next_empty_slot_and_becomes_the_loaded_patch(rig):
     assert source.read_bytes() == body
 
     # a short bank: the first slot is the first empty one
-    first = rig.lib.install
+    first = rig.lib.meta_state
     first.bank[:] = [None] * SLOTS
     save.fire()
     assert first.bank[0] == "TRIP 4" and lib.current(LOADABLE) == "TRIP 4"
@@ -91,10 +91,10 @@ def test_a_patch_that_cannot_be_written_leaves_the_bank_as_it_was(rig, monkeypat
     def full(*a, **k):
         raise LibraryError("disk full")
     monkeypatch.setattr(rig.lib, "save_as", full)
-    was = list(rig.lib.install.bank)
-    rig.lib.install.save_slot(0)
-    assert "disk full" in rig.lib.install.bank_error
-    assert rig.lib.install.bank == was
+    was = list(rig.lib.meta_state.bank)
+    rig.lib.meta_state.save_slot(0)
+    assert "disk full" in rig.lib.meta_state.bank_error
+    assert rig.lib.meta_state.bank == was
 
 
 def _stored_bank(home) -> list:

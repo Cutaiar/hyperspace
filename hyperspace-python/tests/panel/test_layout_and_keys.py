@@ -71,7 +71,7 @@ def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
     r = boot(tmp_path / "home")
     settle(r)
     r.undo.clear()
-    lib, loaded_patch, pr = r.lib, r.loaded_patch, r.lib.install
+    lib, loaded_patch, pr = r.lib, r.loaded_patch, r.lib.meta_state
     loaded_patch.save_as("plain")
     loaded_patch.layout["render:shape.1"] = [40, 80]
     loaded_patch.save_as("laid")
@@ -107,7 +107,7 @@ def test_a_meta_nodes_position_kept_by_the_meta_controller_lands_where_it_was(sh
     pre, show = graphview.split(view, {node.id: (123, 456)})
     assert pre == {} and show == {node.id: [123, 456]}
 
-    meta = rig.lib.install
+    meta = rig.lib.meta_state
     meta.layout.update(show)
     stored = meta.to_meta()
     assert stored["layout"][node.id] == [123, 456]

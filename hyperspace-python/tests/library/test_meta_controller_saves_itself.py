@@ -25,7 +25,7 @@ def _launch(home):
     audio, lst = engine()
     control = Control(audio)
     lib = Library(home, period=0.0)
-    reg = build_registry(ViewState(), control, audio, lib.install)
+    reg = build_registry(ViewState(), control, audio, lib.meta_state)
     control.library = lib
     lib.attach(reg)
     return lib, reg, lst.chain
@@ -102,7 +102,7 @@ def test_a_namespace_that_does_not_read_is_the_empty_meta_controller(tmp_path):
 def test_the_meta_controller_comes_back_at_the_next_launch_with_no_save(tmp_path):
     rig = make(tmp_path)
     lib, reg = rig.lib, rig.reg
-    pr = lib.install
+    pr = lib.meta_state
     pr.bank[0], pr.bank[3] = "TRIP", "gone"
     pr.startup, pr.plays = "TRIP", "cart"
     reg["band.analyzer.gain"].set_value(1.5)
@@ -118,7 +118,7 @@ def test_the_meta_controller_comes_back_at_the_next_launch_with_no_save(tmp_path
     assert not (tmp_path / "installs").exists()
 
     again, reg2, _chain = _launch(tmp_path)
-    pr2 = again.install
+    pr2 = again.meta_state
     assert pr2.bank[:4] == ["TRIP", None, None, "gone"] and len(pr2.bank) == library.SLOTS
     assert (pr2.startup, pr2.plays) == ("TRIP", "cart")
     assert reg2["band.analyzer.gain"].value == reg["band.analyzer.gain"].value and reg2["hands.mirror"].value == reg["hands.mirror"].value
@@ -129,8 +129,8 @@ def test_a_bank_change_is_offered_at_once_and_a_poll_writes_it_off_the_frame(tmp
     lib = rig.lib
     saver = lib.meta_saver
     assert not saver.pending                        # a launch writes nothing
-    lib.install.bank[2] = "moo"
-    lib.install.write()
+    lib.meta_state.bank[2] = "moo"
+    lib.meta_state.write()
     assert saver.pending and _stored(tmp_path) == {}
     lib.poll(now=10**9)                             # long after: handed to the worker
     saver.flush()
@@ -167,7 +167,7 @@ def test_a_meta_controller_whose_analyzer_layout_wont_read_launches_on_the_defau
 
     lib, _reg, chain = _launch(tmp_path)
     assert "layout" in lib.error and chain.n == 6
-    assert lib.install.bank == [None] * library.SLOTS
+    assert lib.meta_state.bank == [None] * library.SLOTS
 
 
 def test_the_bank_is_written_to_its_last_filled_slot_and_never_fewer_than_eight():
@@ -210,9 +210,9 @@ def test_the_launch_playlist_is_kept_by_the_meta_controller(tmp_path):
 
     # kept at once, and clearing removes it
     rig = make(tmp_path)
-    rig.lib.install.play_at_launch("cart")
+    rig.lib.meta_state.play_at_launch("cart")
     rig.lib.close_meta()
     assert _stored(tmp_path)["plays"] == "cart"
-    rig.lib.install.play_at_launch(None)
+    rig.lib.meta_state.play_at_launch(None)
     rig.lib.close_meta()
     assert _stored(tmp_path)["plays"] is None

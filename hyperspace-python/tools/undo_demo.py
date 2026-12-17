@@ -135,7 +135,7 @@ def boot() -> SimpleNamespace:
     control = Control(audio)
     view = ViewState()
     lib = Library(HOME, period=0.0)
-    reg = build_registry(view, control, audio, lib.install, fx=FxState())
+    reg = build_registry(view, control, audio, lib.meta_state, fx=FxState())
     control.library = lib
     settings = hands.HandSettings.from_config({})
     hands.register(reg, settings)
@@ -152,7 +152,7 @@ def boot() -> SimpleNamespace:
     midi = MidiIO(reg, router.table, inp=ports, out=ports, learner=learn)
     tracker = Tracker(lambda: r.t)
     hands_io = hands.HandsIO(settings, {"out": ""}, source=tracker, clock=lambda: r.t)
-    lib.install.load_startup()
+    lib.meta_state.load_startup()
     u = undo.Undo(reg, router.table, marks=Marks(lib), on_restore=router.sync_macros)
     undo.install(u)
     r.__dict__.update(lib=lib, reg=reg, view=view, router=router, loaded_patch=loaded_patch,
@@ -211,7 +211,7 @@ def main() -> None:
     watched = [p for p in reg if undo.watched(p)]
     say("Hyperspace — undo and the trash, headless (tools/undo_demo.py)")
     say(f"home: {HOME}  (a temp folder made by this script)")
-    say(f"show: {lib.install.name}   preset: {lib.current(LOADABLE)}   "
+    say(f"show: {lib.meta_state.name}   preset: {lib.current(LOADABLE)}   "
         f"registry: {len(reg)} params, {len(watched)} watched   "
         f"table: {len(r.router.table.routes())} routes, {len(r.router.table.desk())} desk rows")
     frames(r, 30)

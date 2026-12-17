@@ -51,7 +51,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
     if kind == "install":
         lib = Library(tmp_path, period=0.0)
         with pytest.raises(LibraryError, match="git pull and uv sync"):
-            lib.install._take({"schema": "hyperspace.install/3"}, None, "room.json")
+            lib.meta_state._take({"schema": "hyperspace.install/3"}, None, "room.json")
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
@@ -491,7 +491,7 @@ def _bare(home):
     pad's feel among them (routing._register_pad_feel, through the Router)."""
     audio, _ = engine()
     lib = Library(home, period=0.0)
-    reg = build_registry(ViewState(), Control(audio), audio, lib.install)
+    reg = build_registry(ViewState(), Control(audio), audio, lib.meta_state)
     table = _Bindings()
     _Router(reg, table)
     lib.attach(reg)
@@ -504,7 +504,7 @@ def test_the_tool_renames_an_old_stick_spring_and_the_meta_controller_lands_it(t
     (`shows.install_tidy`, a fixed point after), and the meta controller then
     lands them with no unknown ids and the same spring."""
     lib, table = _bare(tmp_path)
-    pr = lib.install
+    pr = lib.meta_state
     tuning = dict(pr.to_meta()["values"])
     for k in ("desk.pad.duration", "desk.pad.bounce"):
         tuning.pop(k)

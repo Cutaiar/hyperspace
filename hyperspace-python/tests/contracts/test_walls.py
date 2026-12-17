@@ -120,7 +120,7 @@ SURFACE = {
 }
 # The meta controller's names inside `BOTH_LAYERS`, and who may import them
 META_NAMES = ("SHARED_META_", "PER_DECK_", "META_", "MetaRegistry", "MetaTable", "MetaMarks",
-              "DeckInstall", "is_shared_meta_", "is_meta_", "is_per_deck_", "meta_", "push_meta",
+              "DeckMetaState", "is_shared_meta_", "is_meta_", "is_per_deck_", "meta_", "push_meta",
               "install_meta")
 SURFACE_NAMES = {
     "loadable": {"SHARED_META_GROUPS": "which groups a file's values may not hold",

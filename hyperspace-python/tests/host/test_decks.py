@@ -159,8 +159,8 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     assert r.control.library is r.lib
     hooks = (dict(r.lib._layout_hooks), dict(r.lib._extra_hooks))
     startups: list = []
-    real_startup = type(r.lib.install).load_startup
-    monkeypatch.setattr(type(r.lib.install), "load_startup",
+    real_startup = type(r.lib.meta_state).load_startup
+    monkeypatch.setattr(type(r.lib.meta_state), "load_startup",
                         lambda self: (startups.append(1), real_startup(self))[1])
     loaded = r.lib.current(LOADABLE)
     # a second deck leaves the process's one-of-a-kind steps alone

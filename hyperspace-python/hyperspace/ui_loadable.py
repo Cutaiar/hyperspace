@@ -472,7 +472,7 @@ def _saved(panel, was: str | None):
 
 
 def duplicate(panel) -> bool:
-    """Press `preset.save_new` on the panel's deck (`Install.save_new`: the live state
+    """Press `preset.save_new` on the panel's deck (`MetaState.save_new`: the live state
     as a new loadable patch beside the loaded one, never over a file); once it has
     landed, the new name is kept for the chip. False with nothing to press (why a
     save made nothing is on the footer and under the bank)."""
@@ -487,7 +487,7 @@ def duplicate(panel) -> bool:
 def save_named(panel, name: str, folder: str | None = None, *,
                reopen: bool = False) -> str | None:
     """Save the panel's deck as a new patch called `name` (`save_new`:
-    `Install.save_named`, never over a file); `name` is folder-qualified, or with
+    `MetaState.save_named`, never over a file); `name` is folder-qualified, or with
     `folder` one leaf in it. Once it has landed the chip shows it, as `duplicate`
     does; refused (why is on the footer), the deck row's field opens again on the
     name with `reopen`, to type another. The name sent, or None with nothing sent."""
@@ -845,7 +845,7 @@ def _list_row(panel, group: str, name: str, cur: str | None, drawn: dict, rect) 
             hit = ui.chip(f"{chip}##{chip}.{name}")
         rect(f"{chip}.{name}")
         if imgui.is_item_hovered():
-            ui.tooltip("Give it another name: the file, and every install that names it"
+            ui.tooltip("Give it another name: the file, and the bank that names it"
                        if chip == "rename" else
                        "To the trash — restore it from there (the patches section's trash)")
         if not hit:

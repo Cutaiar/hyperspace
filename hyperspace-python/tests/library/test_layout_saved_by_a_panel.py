@@ -44,7 +44,7 @@ def test_a_files_layout_round_trips_through_a_load_and_a_panels_save(rig):
 
 
 def test_the_meta_controllers_layout_is_kept_from_the_saving_panel(rig):
-    meta = rig.lib.install
+    meta = rig.lib.meta_state
     meta.layout.update({"device:pad": [10, 20]})
     assert meta.to_meta()["layout"] == {"device:pad": [10, 20]}
     mine = ui_client.Layout()

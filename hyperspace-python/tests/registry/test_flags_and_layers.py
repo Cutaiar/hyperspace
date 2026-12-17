@@ -133,7 +133,7 @@ def _deck(which):
 def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
     """Every param, every persisted one included, is in exactly one of patch,
     shared meta and per-deck meta; each persisted id's first segment is its
-    group (`Install._is_session` splits an unattached file by it); a deck's dial
+    group (`MetaState._is_session` splits an unattached file by it); a deck's dial
     readings are its own."""
     if which == "panel":
         with build_rig(tmp_path) as r:

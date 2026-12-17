@@ -110,7 +110,7 @@ def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_p
     assert rig.lib.home == lib_root and rig.lib.machine == a and rig.lib.missing is None
     path = rig.loaded_patch.save_as("HI FREK")
     assert path == lib_root / LOADABLE / "hi-frek.json" and path.is_file()
-    rig.lib.install.put_slot(0, "HI FREK")
+    rig.lib.meta_state.put_slot(0, "HI FREK")
     rig.lib.close_meta()
     assert not (lib_root / "installs").exists()
     assert sorted(set(files(a)) - set(before)) == [machinestore.FILE]
@@ -129,13 +129,13 @@ def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_p
         assert rig.lib.missing == lib_root
         assert "shared library not found at" in rig.lib.warning
         # the meta controller is this Mac's: its bank is as it was, and nothing lists
-        assert rig.lib.install.bank[0] == "HI FREK"
+        assert rig.lib.meta_state.bank[0] == "HI FREK"
         assert rig.lib.list(LOADABLE) == []
         with pytest.raises(LibraryError, match="not saved; fix library.path"):
             rig.loaded_patch.save_as("HI FREK 2")
         assert not lib_root.exists()
         # the bank's slot save reports on the footer, as a full disk does
-        rig.lib.install.save_slot(0)
+        rig.lib.meta_state.save_slot(0)
         assert "shared library not found" in (rig.lib.error + rig.lib.warning)
         assert not lib_root.exists()
     finally:

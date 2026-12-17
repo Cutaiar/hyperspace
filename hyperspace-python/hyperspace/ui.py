@@ -1132,7 +1132,7 @@ class Panel:
         self.graph_selected: str | None = None
         self.graph_selected_at: int = 0
         self.library = library      # library.Library, or None: no strips, no project row
-        # the F1–F8 loadable patch bank: the open project's (library.Install), the host's to hand
+        # the F1–F8 loadable patch bank: the open project's (library.MetaState), the host's to hand
         self.bank = bank
         if registry is None:
             raise ValueError("a panel draws its deck's registry: its host builds it "

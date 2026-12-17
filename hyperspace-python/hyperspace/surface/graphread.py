@@ -64,7 +64,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     gs = getattr(lp, "graph", None)
     spec = getattr(gs, "spec", None)
     groups = getattr(lp, "groups", None)
-    meta_groups = getattr(getattr(getattr(lp, "lib", None), "install", None), "meta_groups", None) or {}
+    meta_groups = getattr(getattr(getattr(lp, "lib", None), "meta_state", None), "meta_groups", None) or {}
     opened = frozenset(opened)
     open_ids = graphview.interfaces(devices, opened)
     key = (graphview.key(table, reg, router, devices, render, spec), graphview.groups_key(groups), open_ids,
@@ -91,7 +91,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         graphview.refresh(held[1], reg, router, lambda nid: nid not in opened)
         graphview.refresh_values(held[2], held[1])
     held[2].epoch = surface.epoch_of(deck)
-    held[2].layouts = (layout_map(lp), layout_map(getattr(getattr(lp, "lib", None), "install", None)))
+    held[2].layouts = (layout_map(lp), layout_map(getattr(getattr(lp, "lib", None), "meta_state", None)))
     held[2].landing = (_deck_no(surface, by, deck), (getattr(lp, "landing", None) or (None,))[0])
     return held[2]
 

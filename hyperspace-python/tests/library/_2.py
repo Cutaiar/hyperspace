@@ -23,7 +23,7 @@ def make(home):
     control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, control, audio, lib.install)
+    reg = build_registry(view, control, audio, lib.meta_state)
     lib.attach(reg)
     loaded_patch = LoadedPatch(lib, reg, Router(reg, Bindings()))
     return SimpleNamespace(lib=lib, reg=reg, view=view, control=control, chain=chain,
@@ -37,7 +37,7 @@ def make_shared(root, machine=None):
     control = Control(audio)
     view = ViewState()
     lib = Library(root, machine=machine, period=0.0)
-    reg = build_registry(view, control, audio, lib.install)
+    reg = build_registry(view, control, audio, lib.meta_state)
     lib.attach(reg)
     loaded_patch = LoadedPatch(lib, reg, Router(reg, Bindings()))
     return SimpleNamespace(lib=lib, reg=reg, loaded_patch=loaded_patch, chain=chain)

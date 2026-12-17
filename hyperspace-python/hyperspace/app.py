@@ -128,7 +128,7 @@ from .imgui_gl import ControlRenderer
 from .learn import Learn
 from .library import LAUNCH_SCREEN, NO_LIBRARY, Library
 from .library import home as library_home
-from .library import install_saver as library_saver
+from .library import host_saver as library_saver
 from .media import pool as media_pool
 from .media import proxy as media_proxy
 from .media import publish, record
@@ -2443,7 +2443,7 @@ def main(argv: list[str] | None = None) -> None:
     if not cfg.get("no_midi_look"):
         scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(device_list.raw))
     device_set = detected.DeviceSet(device_list, detected.Detector(home, scans=scans),
-                                    analyzers=lambda: library.install.analyzers, own=detected.OWN)
+                                    analyzers=lambda: library.meta_state.analyzers, own=detected.OWN)
     # which display shows what, likewise. --laptop leaves the rows alone: not read,
     # not written, not seeded (config.laptop's one plain window, as ever)
     display_list = (None if args.laptop else
@@ -2605,7 +2605,7 @@ def main(argv: list[str] | None = None) -> None:
         # after attach, before the router; `output` is what the outputs hook returned
         if output is None:
             raise RuntimeError("Deck.build: the panel hook needs the outputs hook's Output")
-        panel = Panel(control, audio, library.install, registry=reg, library=library)
+        panel = Panel(control, audio, library.meta_state, registry=reg, library=library)
         panels.append(panel)
         panel.graph_start_zoom = placement.window_zoom(glfw, ctrl_win)
         panel.clock = clock                    # the head's tempo controls
@@ -2730,7 +2730,7 @@ def main(argv: list[str] | None = None) -> None:
     # the playlist: ticked by the meta controller, said in its pane section
     meta.playing = panel.playing = playlist.Playing(meta, library, fade)
     playlist.register(deck.reg, meta.playing)
-    playlist.at_launch(meta.playing, library.install)     # `plays` in the meta controller
+    playlist.at_launch(meta.playing, library.meta_state)     # `plays` in the meta controller
     # what ⌘Z goes by; read off the class each time, as a reloaded
     # `ui.py` re-classes the panel and a bound method would keep the old function
     undos.where(lambda: panel.in_meta_section())
@@ -2809,7 +2809,7 @@ def main(argv: list[str] | None = None) -> None:
         (root.pacer, "pacing", "Pacer"),
         (root.pacer.floor, "pacing", "Floor"),
         (library, "library", "Library"),
-        (library.install, "library", "Install"),
+        (library.meta_state, "library", "MetaState"),
         *([(hand_settings, "hands.core", "HandSettings")] if hand_settings else []),
         *([(dream_io, "dream", "DreamWorker")] if dream_io else []),
         # the devices' adapters, the shims and the registry (devices.py):

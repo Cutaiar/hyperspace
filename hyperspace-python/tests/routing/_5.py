@@ -42,7 +42,7 @@ class ScriptedPad(gp.Pad):
 def motion_rig(tmp_path):
     audio, _ = engine()
     lib = Library(tmp_path)
-    reg = build_registry(ViewState(), Control(audio), audio, lib.install)
+    reg = build_registry(ViewState(), Control(audio), audio, lib.meta_state)
     declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
     table = Bindings.load(tmp_path / "bindings.json")
     return NS(reg=reg, table=table, router=Router(reg, table))
