@@ -5049,18 +5049,30 @@ def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
 def patch_picker(panel, st: dict) -> str | None:
     """The patch picker (`ui_patch_picker`) while it is asked for: a pick
     spawns the patch where the menu opened (in hand when that was the add
-    menu's). Returns the slug picked this frame."""
+    menu's), or, opened on a cable, splices it in — the picker then lists
+    only the patches that can be (`graphmodel.splice_refusal`). Returns the
+    slug picked this frame."""
     s = patchpick.state(st)
     if s is None:
         return None
     at = s.get("at")
+    view = st.get("view")
+    cable = next((c for c in view.cables if c.id == s["cable"]), None) \
+        if s.get("cable") and view is not None else None
+    rows = patch_list(panel)
+    if s.get("cable"):
+        rows = [r for r in rows
+                if graphmodel.splice_refusal(r["name"], r["ports"], graphmodel.IMAGE) is None]
 
     def land(slug: str) -> None:
         px, py = panned(st)
+        if cable is not None:
+            spawn(panel, slug, None if not at else (at[0] - px, at[1] - py), splice=cable)
+            return
         spawn(panel, slug, None if not at else (at[0] - px, at[1] - py),
               hand=isinstance(at, InHand))
 
-    return patchpick.draw(st, panel, patch_list(panel), land)
+    return patchpick.draw(st, panel, rows, land)
 
 
 def _drop_target(panel, st: dict, view: graphmodel.View) -> None:
@@ -8958,6 +8970,9 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
             # the effect picker, spliced into this cable
             m.item(fxpick.MENU_LABEL,
                    lambda: fxpick.open_picker(_state(panel), "insert", at, c.id))
+            m.item(patchpick.INSERT_LABEL,
+                   lambda: patchpick.open_picker(_state(panel), at, c.id),
+                   id="graph.insert.patches")
             for kind, label in graphmodel.INSERT_MENU:
                 m.item(label, lambda kind=kind: insert_node(panel, c, kind, None, None, at))
         with m.sub("starters"):                 # laid on this cable's picture

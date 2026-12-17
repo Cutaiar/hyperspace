@@ -32,6 +32,9 @@ did (`ui_graph` hands the action in: the point the menu opened, in hand
 when that was the add menu's). Enter takes the first tile the search
 leaves; Esc or a click outside closes it.
 
+Opened from a picture cable's **insert ▸ patches…** it lists only the patches
+that splice (one picture in, one out) and a click puts the patch on that cable.
+
 It is an ImGui popup, so the canvas under it is swallowed by GRAPH's own
 guard (`ui_graph._menu_up`).
 
@@ -56,9 +59,11 @@ TILE = "spawn.pick.{}"             # a tile's id, by the patch's slug
 GROUP = "spawn.group.{}"           # a group chip's id
 LAYOUT = "spawn.layout.{}"         # a layout chip's id
 MENU_LABEL = "spawn…"              # the menu row that opens it
+INSERT_LABEL = "patches…"          # a cable's insert ▸ row that opens it on that cable
 SEARCH_HINT = "search patches"
 ALL = "all"
 LAYOUTS = ("gallery", "list")
+FOOT_SPLICE = "Hover a patch to read it · click to put it on the cable · Esc closes"
 FOOT_IDLE = "Hover a patch to read it · click to spawn · Enter takes the first · Esc closes"
 NO_MATCH = "No patch matches"
 
@@ -96,12 +101,13 @@ WANT_CHIP = ((0.46, 0.34, 0.12, 0.95), (1.00, 0.92, 0.75, 1.0))
 
 # ---------------------------------------------------------------- state
 
-def open_picker(st: dict, at=None) -> None:
+def open_picker(st: dict, at=None, cable: str | None = None) -> None:
     """Ask for the picker next frame: patches spawn where the menu opened
-    (`at`, whatever the menu was given). The search starts empty; the layout
+    (`at`, whatever the menu was given), or, with `cable` (a picture cable's
+    id), are spliced into it, and only those that can be are listed. The search starts empty; the layout
     is the last open's."""
     was = st.get(KEY) or {}
-    st[KEY] = {"open": True, "at": at, "query": "", "hover": None, "focus": True,
+    st[KEY] = {"open": True, "at": at, "cable": cable, "query": "", "hover": None, "focus": True,
                "layout": was.get("layout", LAYOUTS[0]), "group": ALL}
     st["patch_picker_layout"] = st[KEY]["layout"]
 
@@ -329,7 +335,7 @@ def _body(s: dict, panel, client, rows: list[dict], h: float) -> str | None:
                 picked = row["slug"]
     imgui.end_child()
     s["hover"] = hover
-    _foot(shown, hover)
+    _foot(shown, hover, s.get("cable"))
     if picked is not None:
         imgui.close_current_popup()
     return picked
@@ -514,7 +520,7 @@ def _pill(dl, text: str, x: float, y: float, fill, ink, measure_only: bool = Fal
     return w
 
 
-def _foot(shown: list[dict], hover: str | None) -> None:
+def _foot(shown: list[dict], hover: str | None, cable: str | None = None) -> None:
     """The foot: the hovered patch's name and group in a line, else what to
     do. Its note is the hover's tooltip, not drawn here."""
     row = next((x for x in shown if x["slug"] == hover), None) if hover else None
@@ -524,5 +530,5 @@ def _foot(shown: list[dict], hover: str | None) -> None:
         imgui.same_line()
         imgui.text_colored(ui.DIM, group_of(row))
     else:
-        imgui.text_colored(ui.FAINT, FOOT_IDLE)
+        imgui.text_colored(ui.FAINT, FOOT_SPLICE if cable else FOOT_IDLE)
     imgui.pop_font()
