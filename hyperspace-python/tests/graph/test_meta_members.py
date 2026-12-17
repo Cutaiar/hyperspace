@@ -67,7 +67,8 @@ def test_a_spawn_lands_the_analyzers_in_the_meta_controller_by_their_ids(rig):
     assert meta.analyzers == {"kick": {"source": "test-18", "taps": [[1, 1.0]], "name": "kick"},
                               "vox": {"source": "test-18", "taps": [[9, 0.5], [10, 0.5]],
                                       "name": "vocals"}}
-    assert meta.meta_groups == {"full-band": {"patch": "full-band", "members": ["kick", "vox"]}}
+    assert meta.meta_groups == {"full-band": {"patch": "full-band", "members": ["kick", "vox"],
+                                              "name": "full band"}}
     assert _held(rig)["band.kick.gain"] == 0.9, "its tuning waits for its device"
     assert json.loads(_held(rig)["band.kick.layout"]) == TWO
     assert "kick, vox in the meta controller" in ui_graph._state(rig.panel)["said"]

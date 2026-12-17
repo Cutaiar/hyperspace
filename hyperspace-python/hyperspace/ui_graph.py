@@ -3717,6 +3717,12 @@ def region_id(gid: str) -> str:
     return f"{REGION}{gid}"
 
 
+META_GROUP_UPDATE_TIP = ("Write its analyzers into its patch as they run now, tuning "
+                         "included; with the patch's group on this canvas, that too")
+META_GROUP_DELETE_TIP = ("Take its analyzers out of the meta controller; with the patch's "
+                         "group on this canvas, its nodes too, one undo step")
+
+
 def group_at(view: graphmodel.View, name: str):
     """The group a canvas node name stands for — a folded group's node
     (``group.1``) or an open one's title (``region:group.1``) — or None."""
@@ -4478,6 +4484,7 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
     """**Save** on the side pane's form: the control API's ``save_patch``,
     landed in the next frame's slot, carrying this panel's positions of the
     group's nodes (`_saved_layout`): the patch's file written and nothing else.
+    A meta controller's group (`graphmodel.META_GROUP`) carries its patch's group's.
     Once landed, its words on the head's line and the form closed; a refusal
     on the head, nothing written, the form open. False when it was not sent."""
     from . import ui_loadable
@@ -4509,7 +4516,9 @@ def _saved_layout(panel, view: graphmodel.View | None, gid: str) -> dict:
     it out); every node of the loaded patch's map where the view has no such
     group."""
     placed = _layouts(panel)[0] or {}
-    g = next((x for x in getattr(view, "groups", None) or () if x.id == gid), None)
+    slug = graphmodel.meta_group_patch(gid)
+    g = next((x for x in getattr(view, "groups", None) or ()
+              if x.id == gid or (slug is not None and x.patch == slug)), None)
     if g is None:
         return {k: list(v) for k, v in placed.items()}
     return {nid: (list(placed[nid]) if nid in placed else None) for nid in g.nodes}
@@ -8573,6 +8582,11 @@ def _node_menu(panel, view: graphmodel.View, n: graphmodel.VNode, m: ui_menu.Men
                enabled=why is None, variant="destructive", tip=why or "")
     if n.kind in graphmodel.FRAME_VKINDS:
         render_node_menu(panel, n, m, menu)
+    if n.kind == graphmodel.META_GROUP:           # the meta controller's group of a patch
+        m.item("update patch", lambda: save_patch(panel, n.id, n.label),
+               tip=META_GROUP_UPDATE_TIP)
+        m.item("delete group", lambda: delete_group(panel, n.id), variant="destructive",
+               tip=META_GROUP_DELETE_TIP)
 
 
 def picker(panel, view: graphmodel.View, at, m: ui_menu.Menu) -> None:

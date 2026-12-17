@@ -19,7 +19,7 @@ would not land.
 **Spawning** (`land`) puts each analyzer in the meta controller under its id,
 its tuning landed as its values (held until its device opens:
 `MetaRegistry.hold`), and records the group by its patch name
-(`Install.meta_groups`: ``{"patch", "members"}``). **Ids are the contract
+(`Install.meta_groups`: ``{"patch", "members", "name"}``). **Ids are the contract
 with patches**: a group always lands the same ids, so every patch whose rows
 name them (``lane@kick:2``) is live again. **An id the meta controller has is
 replaced** by the group's definition and tuning, and said; the group spawned
@@ -136,9 +136,10 @@ def tuning_values(aid: str, tuning: Mapping) -> dict[str, Any]:
             for k, v in tuning.items()}
 
 
-def land(lib: Any, patch: str, analyzers: Mapping) -> list[str]:
-    """Group `patch`'s analyzers into the meta controller (the module's words).
-    Returns the ids it replaced, in the group's order."""
+def land(lib: Any, patch: str, analyzers: Mapping, name: Any = None) -> list[str]:
+    """Group `patch`'s analyzers into the meta controller (the module's words),
+    the group called `name` (the patch's, else its slug). Returns the ids it
+    replaced, in the group's order."""
     meta = lib.install
     replaced = [aid for aid in analyzers if aid in meta.analyzers]
     for other in meta.meta_groups.values():
@@ -148,7 +149,8 @@ def land(lib: Any, patch: str, analyzers: Mapping) -> list[str]:
     for aid, entry in analyzers.items():
         meta.analyzers[aid] = definition(entry)
         values.update(tuning_values(aid, entry.get("tuning") or {}))
-    meta.meta_groups[patch] = {"patch": patch, "members": list(analyzers)}
+    meta.meta_groups[patch] = {"patch": patch, "members": list(analyzers),
+                               **({"name": str(name)} if name else {})}
     if values and getattr(lib, "reg", None) is not None:
         lib.restore(values)
     return replaced

@@ -20,13 +20,6 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
-### meta-groups-on-the-canvas
-
-- **Where:** `hyperspace/graphview.py:Edit.delete_group` (`_meta_members_leave`), `hyperspace/groupmeta.py`, the GRAPH page's group drawing
-- **What it does now:** a group's meta members are drawn as one group on GRAPH through the record a spawn leaves in the deck's patch (its `devices` names the ids). Once that patch is changed, the analyzers run on in the meta controller and `Install.meta_groups` still holds the group, but GRAPH draws no group for it, so it can't be selected, deleted or updated there. Deleting a group that has both look and meta members is two undo steps, the deck's and the meta controller's.
-- **The proper fix:** GRAPH draws the meta controller's groups from `Install.meta_groups` in its meta section whatever patch is loaded, with delete and Update patch on them, and a delete of a mixed group one step across both stacks.
-- **Cost while it stays:** after a patch change, a group's analyzers are deleted or updated only by spawning the group again (which replaces them) or from the control API.
-
 ### config-toml-reader
 
 - **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, the template in its docstring; the tests that build a config from TOML text (`config.read_toml`)

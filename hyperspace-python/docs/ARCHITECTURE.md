@@ -2056,12 +2056,17 @@ band layout object). `groupmeta.refusals` checks it at a spawn, and
 analyzer in `Install.analyzers` under its id, its tuning as its values (held
 until its device opens), and records the group by its patch name in
 `Install.meta_groups`; **an id the meta controller has is replaced** by the
-group's definition and tuning, said, and the group spawned last owns it. The
-group's record on the canvas names the ids under `devices`, so it stays one
-group there. **Deleting the group** takes its members out of the meta
-controller (`groupmeta.remove`, a step on the meta stack beside the deck's);
-**Update patch** writes them as they run, tuning included
-(`groupmeta.members_doc`). The registry lists the analyzers and, for each
+group's definition and tuning, said, and the group spawned last owns it.
+**GRAPH draws each of the meta controller's groups** as a node of the meta
+section (`graphmodel.META_GROUP`, ``metagroup:<patch>``), whatever patch is
+loaded; its menu has **Delete group** and **Update patch**. **Deleting the
+group** takes its members out of the meta controller (`groupmeta.remove`), and
+with the loaded patch's group of that patch, its look members too: a step on
+each stack, one step across both (`undo.link_newest`: undoing or redoing either
+takes the other). A spawn's two steps are linked the same way. **Update patch**
+writes the members as they run, tuning included (`groupmeta.members_doc`), with
+the loaded patch's group of that patch if there is one, else into the file's
+``analyzers`` alone, the rest of the file as it was. The registry lists the analyzers and, for each
 source no device is listed as, an `audio-in` by its catalog role
 (`groupmeta.entries`, through `detected.DeviceSet`), which opens the input
 whose role it is (`devices.find_role`) and waits ("waiting for <role>")

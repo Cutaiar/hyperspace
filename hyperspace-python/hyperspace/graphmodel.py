@@ -43,7 +43,10 @@ TYPES = (VALUE, TRIGGER, IMAGE, GEOMETRY, MASK, FIELD)
 RENDER_TYPES = (IMAGE, GEOMETRY, MASK, FIELD, STACK, CAMERA)
 
 KINDS = ("device", "source", "lfo", "env", "seq", "modifier", "macro", "group",
-         "render", "output", "channel")
+         "render", "output", "channel", "metagroup")
+# the meta controller's group of a patch's meta members: a node of the meta section,
+# ``metagroup:<patch>``, drawn whatever patch is loaded (`graphview.build`)
+META_GROUP = "metagroup"
 # the kinds a wired frame's node is drawn as (its render-side ones)
 FRAME_VKINDS = ("render", "output", "channel")
 # ``lane`` is a sequencer lane's envelope binding (``seq.<l>.env``,
@@ -625,6 +628,19 @@ def stub_pin(view: View, pin: str) -> str:
     outs = [q for port in (n.ports if n is not None else ()) if port.direction == OUT
             for q in port.pins]
     return outs[0] if len(outs) == 1 else pin
+
+
+def meta_group_id(patch: str) -> str:
+    """The canvas id of the meta controller's group of patch `patch`."""
+    return f"{META_GROUP}:{patch}"
+
+
+def meta_group_patch(gid: Any) -> str | None:
+    """The patch a meta controller's group's id names; None for any other id."""
+    if not isinstance(gid, str):
+        return None
+    head, colon, slug = gid.partition(":")
+    return slug if head == META_GROUP and colon and slug else None
 
 
 def group_pin(gid: str, direction: str, key: str) -> str:

@@ -115,6 +115,11 @@ Each state holds every bank's ids beside the modifiers, and a restore
 puts the membership back before the bases — a voice that returns is
 declared afresh, then its knobs land.
 
+**One gesture on two stacks** (`link_newest`): a delete of a group with members
+in a deck's patch and in the meta controller makes a step on each, the same
+`Link` on both. Undoing or redoing either takes the other with it, when it is
+the newest on its own stack; one with newer steps over it stays, as any step does.
+
 Imports nothing from the package but its words (`undospec`, a leaf of the
 standard library): the registry and the table arrive as arguments and are
 used duck-typed (the rule lfo.py and tempo.py keep), so any module may
@@ -307,6 +312,15 @@ class Step:
     # as of the last quiet frame before it (`marks.lands()`), for `mend`
     lands: Any = None
     then: Any = None          # `Undo.moves.then()` as the step began
+    link: Any = None          # the `Link` it shares with another stack's step (`link_newest`)
+
+
+class Link:
+    """One gesture's steps on more than one stack (`link_newest`): `stacks`, weak."""
+
+    def __init__(self) -> None:
+        self.stacks: list = []
+        self.busy = False
 
 
 class Undo:
@@ -942,7 +956,7 @@ class Undo:
                 self._say(f"not {'undone' if verb == 'undid' else 'redone'}: {why}")
                 return False
             dst.append(Step(step.label, now, load=step.load, action=step.action,
-                            lands=self._read_lands(), then=self._then()))
+                            lands=self._read_lands(), then=self._then(), link=step.link))
             del dst[:-LIMIT]
             _moved()
             left = self._restore(step.before, load=step.load, lands=step.lands, then=then)
@@ -955,6 +969,8 @@ class Undo:
             self._lands = self._read_lands()
             self._quiet = self._quiet_take()
             self._absorb = ABSORB_FRAMES
+            if step.link is not None:
+                _follow(step.link, self, verb)
             return True
         self._say(none)
         return False
@@ -1524,6 +1540,42 @@ def push(label: str, *, load: bool = False, own: bool = False) -> None:
     Call it before a replacing action changes anything."""
     if _installed is not None:
         _guarded("push", lambda u: u.push(label, load=load, own=own))
+
+
+def _follow(link: Link, by: Undo, verb: str) -> None:
+    """`by` has just undone (`verb` "undid") or redone a step of `link`: each other
+    stack whose newest step of that kind is `link`'s does the same."""
+    if link.busy:
+        return
+    link.busy = True
+    try:
+        for r in link.stacks:
+            u = r()
+            if u is None or u is by:
+                continue
+            src, dst = (u.stack, u.redos) if verb == "undid" else (u.redos, u.stack)
+            if src and src[-1].link is link:
+                u._swap(src, dst, verb, "")
+    finally:
+        link.busy = False
+
+
+def link_newest(*stacks: Undo | None) -> None:
+    """The newest step of each of `stacks` (an open one, else the top of its undo
+    stack) made one step across them: undoing or redoing one takes the others."""
+    link = Link()
+    for u in stacks:
+        if u is None:
+            continue
+        step = u._open if u._open is not None else (u.stack[-1] if u.stack else None)
+        if step is not None:
+            step.link = link
+            link.stacks.append(ref(u))
+
+
+def meta_stack() -> Undo | None:
+    """The meta controller's stack (`install_meta`); None with none."""
+    return _meta
 
 
 def push_on(reg, label: str, *, load: bool = False, own: bool = False) -> None:
