@@ -145,3 +145,18 @@ def test_a_second_scene_through_a_delay_reaches_its_faces_a_frame_later(ctx):
     assert r.face_error == "", r.face_error
     plain_later = _draw(ctx, wired_renderer(ctx, None, pairs[:2]), _faces(), frames=2)[0]
     assert not np.array_equal(later, plain_later)
+
+
+def test_the_face_cameras_patch_feeds_three_cameras_into_its_cubes_faces():
+    import json
+    from pathlib import Path
+
+    doc = json.loads((Path(__file__).parents[2] / "loadable/faces/face-cameras.json").read_text())
+    spec = G.read_graph(doc["graph"])
+    assert not spec.notes, spec.notes
+    into = {w.dst: w.src for w in spec.wires}
+    assert [into[f"shape.1.{p}"] for p in FACE_PORTS[:3]] == ["delay.1", "delay.2", "delay.3"]
+    assert [into[f"delay.{m}.image"] for m in (1, 2, 3)] == ["scene.2", "scene.3", "scene.4"]
+    assert [into[f"scene.{n}.camera"] for n in (2, 3, 4)] == ["camera.2", "camera.3", "camera.4"]
+    assert doc["values"]["shape.1.face_inputs"] == CYCLE
+    assert face_table(CYCLE, [1, 2, 3]) == (1, 2, 3)
