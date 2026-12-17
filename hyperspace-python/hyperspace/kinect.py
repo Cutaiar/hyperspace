@@ -61,14 +61,8 @@ tries on a 1414 under macOS 26, in libfreenect's own example too. Stopping
 and starting the silent stream brings it up, so `Sensor` does that every
 `QUIET_S` until it speaks.
 
-**People.** Beside the body fit, a `peopletrack.PeopleTracker` finds
-everyone in the sensor's picture while asked (`people`,
-`DeviceRegistry.people`): on the 360 that is the video picture shown, colour
-(the depth is registered to it) or infrared (the depth is its camera's own),
-and with video off there is none (`people_picture`). `body_from`, this
-run's, says whether `body` (`DeviceRegistry.body`, what a body mask reads)
-is the fitted skeleton ("fit", the default) or the first person found
-("people").
+**People.** The 360 finds none: the frame loop's `_find_people` does
+nothing here, and the Kinect v2 (`kinect2`) gives it its own.
 
 libfreenect is not a Python package (``brew install libfreenect``); it is
 loaded inside the thread, so importing the app needs none of it."""
@@ -90,7 +84,7 @@ from typing import Any
 
 import numpy as np
 
-from . import bodytrack, crops, devices, peopletrack, skeleton
+from . import bodytrack, crops, devices, skeleton
 from .kinectspec import (
     EXPOSURE_MAX,
     EXPOSURE_MIN,
@@ -109,7 +103,6 @@ from .kinectspec import (
 )
 from .media.frame import MediaFrame
 from .media.live import SharedSource
-from .people import Person
 
 RETRY_S = 2.0        # a sensor that would not open, or stopped, is tried again after this long
 STALL_S = 5.0        # no depth frame for this long: closed and opened again
@@ -135,9 +128,6 @@ TILT_STATUS = {0: "stopped", 1: "limit", 4: "moving"}
 _FAR_GREY, _NEAR_GREY = 40, 255     # the depth picture's shades at `far` and at `near`
 
 
-# what a Kinect's `body` is: the body fitted to its cloud, or the first person found in its picture
-BODY_FROM = ("fit", "people")
-PEOPLE_NEED_VIDEO = "no picture to find people on: show the colour or the infrared (video)"
 
 
 class Fault(Exception):
@@ -780,8 +770,6 @@ class KinectDevice(devices.Base):
         self._crop: tuple[crops.CropQuad, ...] = ()   # the on-air patch's (`set_crop`)
         self._tele = Telemetry()
         self.tracker: bodytrack.BodyTracker | None = None
-        self.people_tracker: peopletrack.PeopleTracker | None = None
-        self.body_from = BODY_FROM[0]     # this run's: what `body` is, the fit or the first person
         self._reset_counts()
 
     def _reset_counts(self) -> None:
@@ -811,8 +799,7 @@ class KinectDevice(devices.Base):
         self._fault, self._live, self.cloud, self._fresh, self._fps = "", False, None, None, 0.0
         self._reset_counts()
         self._tele = Telemetry(focal=self.focal_guess, size=self.size)
-        self.tracker = devices._new_tracker(self.tracker, f"{self.kind}-{self.role}")
-        self.people_tracker = peopletrack.new_tracker(self.people_tracker, f"{self.kind}-{self.role}")
+        self._new_trackers()
         prev, self._stop = self._thread, threading.Event()
         q = self._requests = queue.SimpleQueue()
         self._thread = threading.Thread(target=self._run, args=(o, self._stop, prev, q),
@@ -889,22 +876,19 @@ class KinectDevice(devices.Base):
         """The newest body fitted to this Kinect's cloud (`bodytrack`), or None."""
         return None if self.tracker is None else self.tracker.body
 
-    @property
-    def people(self) -> tuple[Person, ...]:
-        """Everyone found in this Kinect's picture (`peopletrack`), by id."""
-        return () if self.people_tracker is None else self.people_tracker.people
+    def _new_trackers(self) -> None:
+        """The trackers that read this sensor's frames, made again before its
+        thread starts (each keeps its settings): the body fit's."""
+        self.tracker = devices._new_tracker(self.tracker, f"{self.kind}-{self.role}")
 
-    def people_picture(self, s, rgb: np.ndarray | None, want: bool) -> tuple[np.ndarray | None, str]:
-        """The picture the people are found on, aligned with the depth just
-        read, or None and why: the video picture shown. Colour is aligned
-        because the depth is registered to it while colour is on; the
-        infrared because the depth is the infrared camera's own (its picture
-        is `IR_H` rows, the depth's `H` the first of them)."""
-        if not want:
-            return None, ""
-        if rgb is None:
-            return None, PEOPLE_NEED_VIDEO
-        return (rgb[:H] if rgb.ndim == 2 else rgb), ""     # DEBT: people-360-infrared-rows
+    def _close_trackers(self) -> None:
+        if self.tracker is not None:
+            self.tracker.close()
+
+    def _find_people(self, s, rgb: np.ndarray | None, depth: np.ndarray, t: float, n: int,
+                     view: skeleton.View, o: Options) -> None:
+        """Offer a frame to the people tracker, on the device's thread. The
+        360 finds no people: nothing."""
 
     @property
     def telemetry(self) -> Telemetry:
@@ -971,10 +955,7 @@ class KinectDevice(devices.Base):
         self._drop(self._requests)
         self._live, self.cloud, self._fresh, self._pictures = False, None, None, {}
         self._tele = replace(self._tele, live=False, depth_fps=0.0, video_fps=0.0, can={})
-        if self.tracker is not None:
-            self.tracker.close()
-        if self.people_tracker is not None:
-            self.people_tracker.close()
+        self._close_trackers()
         super().close()
 
     # -- the thread ----------------------------------------------------------
@@ -1157,15 +1138,7 @@ class KinectDevice(devices.Base):
             depth.flags.writeable = False
             tr.offer(pts, t, n, depth=depth, view=view,
                      up=skeleton.up_from_accel(self._tele.accel, o.mirror))
-        pt = self.people_tracker
-        want = pt is not None and pt.wanted
-        pic, why = self.people_picture(s, rgb, want)
-        if pt is not None and want:
-            if pic is None:
-                pt.unoffered(why)
-            else:
-                depth.flags.writeable = False
-                pt.offer(pic, depth, t, n, look=view, near=o.near, far=o.far)
+        self._find_people(s, rgb, depth, t, n, view, o)
         if t - self._measured >= STATS_S and t - self._watched < WATCH_S:
             self._measured = t
             self._measure(raw, s.focal, depth)     # as the sensor gave it, and cropped

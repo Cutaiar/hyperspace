@@ -37,11 +37,15 @@ the sensor). Hidden, the colour picture is decoded (a JPEG every colour frame)
 but not registered onto the depth; shown, it is registered every frame. So a
 change of video is instant; a restart and a reconnect still close and open.
 
-**People.** While its people are asked for (`peopletrack`), the sensor
-reads the infrared with every depth picture, shown or not
-(`Sensor.ir_wanted`): it comes out of the same undistortion and resample as
-the depth, so it is the depth's own frame pixel for pixel, and it is the
-picture the people are found on (`people_picture`).
+**People.** Beside the body fit, a `peopletrack.PeopleTracker` finds
+everyone in the sensor's infrared picture while asked (`people`,
+`DeviceRegistry.people`). While they are asked for, the sensor reads the
+infrared with every depth picture, shown or not (`Sensor.ir_wanted`): it
+comes out of the same undistortion and resample as the depth, so it is the
+depth's own frame pixel for pixel (`people_picture`). `body_from`, this
+run's, says whether `body` (`DeviceRegistry.body`, what a body mask reads)
+is the fitted skeleton ("fit", the default) or the first person found
+("people").
 
 **What it has and has not.** No motor, no tilt and no accelerometer: the body
 fit finds up from the floor alone. The colour camera's exposure (automatic
@@ -60,6 +64,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import peopletrack, skeleton
 from .kinect import Fault, KinectDevice
 from .kinect2spec import (
     COMPENSATION,
@@ -77,6 +82,7 @@ from .kinect2spec import (
     check,
     placed,
 )
+from .people import Person
 
 PUMP_MS = 50         # one wait for a depth frame: how soon a close is seen
 JOIN_S = 6.0         # closing waits this long for the thread: libfreenect2's close takes 4.1–4.3 s on macOS
@@ -87,6 +93,8 @@ SHIM_NAMES = ("libhs_freenect2.dylib", "libhs_freenect2.so")
 BUILD_HINT = "hs_freenect2 is not built (tools/build_freenect2.sh)"
 BLINK_MS = 500       # the LED's blink, on and off
 PEOPLE_IR_STARTING = "the infrared starts with the next frame"
+# what a Kinect v2's `body` is: the body fitted to its cloud, or the first person found in its picture
+BODY_FROM = ("fit", "people")
 
 
 # ---------------------------------------------------------------- the picture
@@ -438,7 +446,40 @@ class Kinect2Device(KinectDevice):
     options_type = Options
 
     def __init__(self, role: str, entry: dict | None = None, ctx=None, *, io=None, sensor=Sensor):
+        self.people_tracker: peopletrack.PeopleTracker | None = None
+        self.body_from = BODY_FROM[0]     # this run's: what `body` is, the fit or the first person
         super().__init__(role, entry, ctx, io=io, sensor=sensor)
+
+    def _new_trackers(self) -> None:
+        """The body fit's tracker and the people tracker, made again before
+        the thread starts (each keeps its settings)."""
+        super()._new_trackers()
+        self.people_tracker = peopletrack.new_tracker(self.people_tracker, f"{self.kind}-{self.role}")
+
+    def _close_trackers(self) -> None:
+        super()._close_trackers()
+        if self.people_tracker is not None:
+            self.people_tracker.close()
+
+    @property
+    def people(self) -> tuple[Person, ...]:
+        """Everyone found in this Kinect's infrared picture (`peopletrack`), by id."""
+        return () if self.people_tracker is None else self.people_tracker.people
+
+    def _find_people(self, s, rgb: np.ndarray | None, depth: np.ndarray, t: float, n: int,
+                     view: skeleton.View, o) -> None:
+        """Offer the people tracker this frame's infrared with its depth while
+        it is asked for, or say why there is no picture yet."""
+        pt = self.people_tracker
+        want = pt is not None and pt.wanted
+        pic, why = self.people_picture(s, rgb, want)
+        if pt is None or not want:
+            return
+        if pic is None:
+            pt.unoffered(why)
+            return
+        depth.flags.writeable = False
+        pt.offer(pic, depth, t, n, look=view, near=o.near, far=o.far)
 
     def people_picture(self, s, rgb: np.ndarray | None, want: bool) -> tuple[np.ndarray | None, str]:
         """The infrared picture the people are found on, whatever video is

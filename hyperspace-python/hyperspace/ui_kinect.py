@@ -34,22 +34,15 @@ touches libfreenect and never waits):
   (`DeviceRegistry.crop`), so an edit on a deck off air shows on the sensor
   when that deck goes on air.
 
-**Body** (a device with a `tracker`, `bodytrack.BodyTracker`): *fit a body*
-asks the tracker for the body while the pane is open (a body mask asks too);
+**Body** (a device with a `tracker`, `bodytrack.BodyTracker`), a fold at the
+very end of the pane, closed until opened (`_fold`), so opening it moves
+nothing above: *fit a body* asks the tracker for the body while the pane is
+open, the fold open or closed (a body mask asks too);
 the fit's state, confidence, residual, height and cost; the skeleton seen
 from the front, mirrored as the cloud; each term's weight (0 is off) beside
 its share of the cost after the last settle; the settle's budget; the
 person's height (0: measured); **re-seed** (forget the person). The weights
 are the tracker's for this run and are not saved.
-
-**People** (a device with a `people_tracker`, `peopletrack.PeopleTracker`):
-*find people* asks for everyone in the sensor's picture while the pane is
-open (a body mask asks too, when the body is the first person); whether this
-Kinect's body (`body_from`, what a body mask reads) is the fitted skeleton or
-the first person found; how many were seen and kept, what the pose model runs
-on and costs; each person's number, state, confidence, joints and place;
-everyone seen from the front; the most kept; **forget** (everyone gets new
-numbers). The body's choice and the most kept are this run's and not saved.
 
 A control the device cannot use now is drawn disabled, with the word why
 beside it (`Telemetry.can`). **Telemetry**: the model, the status, the
@@ -75,7 +68,6 @@ import math
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
-import numpy as np
 from imgui_bundle import imgui
 
 from . import cropquads, ui, ui_client, ui_fields, ui_kit
@@ -124,22 +116,6 @@ BODY_TIP = ("The fitted skeleton seen from the sensor, mirrored as the cloud: br
             "fit is sure of a joint, dim where it is not; the person's left hand ringed.")
 BODY_NOT_SAVED = "the weights are this run's: they are not saved"
 
-PEOPLE_ID = "kinect.people"
-PEOPLE_MAX = 12                     # the most-kept slider's top
-CROWD_SPAN = 5.0                    # metres the crowd view spans across
-CROWD_FLOOR = 1.2                   # metres below the sensor's axis the crowd view's bottom is
-PEOPLE_TIP = ("Finds everyone in the sensor's picture with Apple Vision's body pose (the Kinect v2's "
-              "infrared; the 360's colour or infrared, whichever is shown), each joint placed by "
-              "the depth under it, and keeps each person's number while they stay in view.")
-# (the device's `body_from` value, its label): what a body mask and anything else reading the body sees
-BODY_FROM = (("fit", "body: the fitted skeleton"), ("people", "body: the first person found"))
-BODY_FROM_TIP = ("What this Kinect's body is, for a body mask and anything else that reads it: the "
-                 "skeleton fitted to the cloud, or the person found here first (the lowest number "
-                 "in view)")
-CROWD_TIP = ("Everyone found, seen from the sensor and mirrored as the cloud: bright while in view, "
-             "faint while they coast; each with their number and their left hand ringed.")
-PEOPLE_NOT_SAVED = "the body's choice and the most kept are this run's: they are not saved"
-
 VIDEO_LABELS = (("off", "off"), ("color", "colour"), ("ir", "infrared"))
 
 CROP_VIEW_ID = "kinect.crop.view"
@@ -175,7 +151,7 @@ def is_kinect_node(n) -> bool:
 def _state(panel, role: str) -> dict:
     all_ = panel.__dict__.setdefault(KEY, {})
     return all_.setdefault(role, {"tilt": None, "ir": None, "exposure": None, "held": set(),
-                                  "body": False, "people": False, "crop": 0, "crop_drag": None})
+                                  "body": False, "crop": 0, "crop_drag": None})
 
 
 def _heard(st: dict, key: str):
@@ -191,6 +167,13 @@ def _heard(st: dict, key: str):
 
 def _gap(n: float = 2) -> None:
     imgui.dummy(imgui.ImVec2(0, SPACE[n]))
+
+
+def _fold(title: str, key: str) -> bool:
+    """A section folded closed until opened, `title` shown on its bar (it may
+    change: the fold is known by `kinect.<key>.fold`). True while open."""
+    _gap(2)
+    return imgui.collapsing_header(f"{title}###kinect.{key}.fold")
 
 
 def _head(text: str) -> None:
@@ -270,12 +253,6 @@ def body(panel, dev) -> None:
     cloud, quads = _crop_target(panel, str(getattr(dev, "role", "")))
     shown = st["crop_drag"] if st["crop_drag"] is not None and cloud else quads
     _radar(dev, t, shown)
-    tracker = getattr(dev, "tracker", None)
-    if tracker is not None:
-        _body(panel, dev, tracker, st)
-    people = getattr(dev, "people_tracker", None)
-    if people is not None:
-        _people(panel, dev, people, st)
     _tilt(panel, dev, t, st, why("tilt"))
     _led(panel, dev, t, why("led"))
     _infrared(panel, dev, t, st, why("ir"))
@@ -284,6 +261,9 @@ def body(panel, dev) -> None:
     _placement(panel, dev, st)
     _crop(panel, dev, t, st, cloud, quads)
     _telemetry(t)
+    tracker = getattr(dev, "tracker", None)
+    if tracker is not None:
+        _body(panel, dev, tracker, st)
 
 
 @dataclass(frozen=True)
@@ -484,16 +464,21 @@ frustum and the crop quads `quads`, no readings. `spec` is the sensor's working 
 
 
 def _body(panel, dev, tracker, st: dict) -> None:
-    """The body fit: on or off for the pane, what it found, the front view,
-    the terms' weights and shares, the budget, the height and a re-seed."""
-    _head("body")
-    changed, on = ui.checkbox("fit a body##kinect.body.on", bool(st["body"]))
-    if changed:
-        st["body"] = on
-    _tip("Fits one person's skeleton to the cloud while this is on (a body mask fits one too).")
+    """The body fit, folded: on or off for the pane (asked while on, the fold
+    open or not), what it found, the front view, the terms' weights and
+    shares, the budget, the height and a re-seed."""
     if st["body"]:
         tracker.want()
     b = tracker.body
+    if not _fold("body fit" + (f" · {b.state if b is not None else 'fitting'}" if st["body"] else ""),
+                 "body"):
+        return
+    changed, on = ui.checkbox("fit a body##kinect.body.on", bool(st["body"]))
+    if changed:
+        st["body"] = on
+        if on:
+            tracker.want()
+    _tip("Fits one person's skeleton to the cloud while this is on (a body mask fits one too).")
     if not tracker.wanted:
         _why("not fitting: nothing asks for the body")
     elif b is None:
@@ -531,94 +516,6 @@ def _body(panel, dev, tracker, st: dict) -> None:
         tracker.reset()
     _tip("Forget the person: the next frame places the skeleton afresh")
     _why(BODY_NOT_SAVED)
-
-
-def _people(panel, dev, pt, st: dict) -> None:
-    """Everyone the pose model finds in the sensor's picture: on or off for
-    the pane, what the body is (the fit or the first person), how many and
-    what it costs, each person, all of them from the front, and the most
-    kept."""
-    _head("people")
-    changed, on = ui.checkbox("find people##kinect.people.on", bool(st["people"]))
-    if changed:
-        st["people"] = on
-    _tip(PEOPLE_TIP)
-    if st["people"]:
-        pt.want()
-    names = [label for _, label in BODY_FROM]
-    keys = [k for k, _ in BODY_FROM]
-    now = str(getattr(dev, "body_from", keys[0]))
-    i = _choice(panel, "people.body", names, keys.index(now) if now in keys else 0, BODY_FROM_TIP)
-    if i is not None and keys[i] != now:
-        dev.body_from = keys[i]
-    ps = tuple(pt.people)
-    if not pt.wanted:
-        _why("not finding: nothing asks for the people")
-    elif pt.said:
-        _why(pt.said)
-    else:
-        _kv("found", f"{len(ps)} kept · {pt.found} seen · {pt.device or '—'}")
-        _kv("cost", f"{pt.ms:.1f} ms · {pt.rate:.0f} /s · {pt.drops} dropped")
-    if pt.error:
-        _why(pt.error)
-    for p in ps:
-        n = int(np.isfinite(p.joints).all(axis=1).sum())
-        _kv(f"#{p.id}", f"{p.state} · {p.confidence:.0%} · {n} joints · {_where(p)}")
-    _crowd(ps)
-    got = _field(panel, "people.max", "most kept", pt.settings.max_people, 1, PEOPLE_MAX,
-                 "%d people", "The most people kept at once: the surest first", whole=True)
-    if got.changed:
-        pt.settings.max_people = int(got.value)
-    if ui.chip("forget##kinect.people.reset"):
-        pt.reset()
-    _tip("Forget everyone: the next frame's people get new numbers")
-    _why(PEOPLE_NOT_SAVED)
-
-
-def _where(p) -> str:
-    """A person's pelvis (or the mean of their joints) as metres across and away."""
-    j = p.joints
-    at = j[J["pelvis"]]
-    if not np.isfinite(at).all():
-        seen = j[np.isfinite(j).all(axis=1)]
-        if not len(seen):
-            return "—"
-        at = seen.mean(axis=0)
-    return f"{float(at[0]):+.1f} m across, {float(at[2]):+.1f} m deep"
-
-
-def _crowd(ps) -> None:
-    """Everyone from the front: x across (mirrored as the cloud is drawn), y
-    up, `CROWD_SPAN` metres wide, each person's skeleton and number."""
-    w = max(imgui.get_content_region_avail().x, 40.0)
-    imgui.invisible_button(f"##{PEOPLE_ID}", imgui.ImVec2(w, BODY_H))
-    hovered = imgui.is_item_hovered()
-    r0, r1 = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-    dl = imgui.get_window_draw_list()
-    dl.add_rect(r0, r1, ui.u32(ui.LINE))
-    k = (r1.x - r0.x) / CROWD_SPAN
-    cx, base = (r0.x + r1.x) / 2, r1.y - 6.0
-
-    def at(q) -> imgui.ImVec2 | None:
-        if not np.isfinite(q).all():
-            return None
-        x, y = cx + float(q[0]) * k, base - (float(q[1]) + CROWD_FLOOR) * k
-        return imgui.ImVec2(min(max(x, r0.x), r1.x), min(max(y, r0.y), r1.y))
-
-    for p in ps:
-        col = ui.u32(ui.TEXT if p.state == "tracking" else ui.FAINT)
-        for _, a, c, _ in TUBES:
-            pa, pc = at(p.joints[J[a]]), at(p.joints[J[c]])
-            if pa is not None and pc is not None:
-                dl.add_line(pa, pc, col, 1.5)
-        head = at(p.joints[J["head"]])
-        if head is not None:
-            dl.add_text(imgui.ImVec2(head.x + 4, head.y - 14), col, f"#{p.id}")
-        hand = at(p.joints[J["l_wrist"]])
-        if hand is not None:
-            dl.add_circle(hand, 5.0, ui.u32(ui.RED), 12, 1.5)
-    if hovered:
-        ui.tooltip(CROWD_TIP)
 
 
 def _front(b) -> None:

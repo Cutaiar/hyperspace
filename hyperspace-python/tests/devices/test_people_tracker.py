@@ -1,6 +1,6 @@
 """The people tracker on its own thread (`peopletrack.py`) over a stand-in
-pose model, the Kinect that offers it pictures, and what the device's body
-is. Apple Vision itself runs only in the live tests at the end, on a Mac."""
+pose model, and the Kinect v2 that offers it pictures. Apple Vision itself
+runs only in the live tests at the end, on a Mac."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from devices._12 import FakeSensor, until
-from hyperspace import kinect, people, peopletrack, skeleton
+from hyperspace import kinect, kinect2, kinect2spec, people, peopletrack, skeleton
 
 W, H, F = 640, 480, 575.0
 LOOK = skeleton.View(F, W, H, 2.0, True, 2)
@@ -145,23 +145,46 @@ def test_a_device_reopening_keeps_the_settings_and_the_model_maker():
     assert new is not old and new.settings.max_people == 2 and new._make() is model
 
 
-# ---------------------------------------------------------------- the Kinect
+# ---------------------------------------------------------------- the Kinect v2
 
-def _kinect(frames, entry=None):
-    """A 360 Kinect over a sensor replaying `frames`, its people found by a
+class FakeV2Sensor(FakeSensor):
+    """A Kinect v2 sensor replaying (depth, infrared) pairs: the infrared is
+    read with a depth only while `ir_wanted` (as `kinect2.Sensor`), and no
+    video is shown."""
+
+    def __init__(self, frames):
+        super().__init__(frames)
+        self.ir_wanted = False
+        self.ir: np.ndarray | None = None
+
+    def read(self):
+        got = super().read()
+        if got is None:
+            return None
+        depth, ir = got
+        self.ir = ir if self.ir_wanted else None
+        return depth, None
+
+
+V2 = (kinect2spec.W, kinect2spec.H)
+
+
+def _kinect2(frames, entry=None):
+    """A Kinect v2 over a sensor replaying `frames`, its people found by a
     stand-in model answering with one person standing."""
-    pose, _ = person_at()
+    pose, _ = person_at(size=V2)
     model = FakePose([pose])
-    sensor = FakeSensor(frames)
-    dev = kinect.KinectDevice("room", entry or {}, sensor=lambda o: sensor)
+    sensor = FakeV2Sensor(frames)
+    dev = kinect2.Kinect2Device("room", entry or {}, sensor=lambda o: sensor)
     dev.people_tracker = peopletrack.PeopleTracker("room", backend=lambda: model, start=False)
     return dev, sensor, model
 
 
-def test_a_kinect_offers_the_infrared_picture_aligned_with_its_depth_only_while_asked():
-    _, d = person_at()
-    ir = np.arange(kinect.IR_H * W, dtype=np.uint32).astype(np.uint8).reshape(kinect.IR_H, W)
-    dev, sensor, _ = _kinect([(d, ir)] * 3)
+def test_a_kinect2_offers_its_infrared_with_its_depth_only_while_asked():
+    _, d = person_at(size=V2)
+    w, h = V2
+    ir = np.arange(h * w, dtype=np.uint32).astype(np.uint8).reshape(h, w)
+    dev, sensor, _ = _kinect2([(d, ir)] * 3)
     offered: list[tuple] = []
     dev.open()
     try:
@@ -169,50 +192,43 @@ def test_a_kinect_offers_the_infrared_picture_aligned_with_its_depth_only_while_
         assert dev.body_from == "fit"
         pt.offer = lambda *a, **k: offered.append((a, k))
         assert until(lambda: dev._made_n >= 1)
-        assert offered == []                                  # nobody asked
+        assert offered == [] and sensor.ir_wanted is False        # nobody asked: no infrared read
         pt.want()
-        sensor.frames += [(d, ir)] * 2
+        sensor.frames += [(d, ir)] * 4
         assert until(lambda: len(offered) >= 1)
+        assert sensor.ir_wanted is True
         (pic, depth, _t, _n), kw = offered[0]
-        assert pic.shape == (H, W) and np.array_equal(pic, ir[:H])
-        assert depth.shape == (H, W) and depth.flags.writeable is False
-        assert kw["look"].mirror is True and kw["look"].focal == F
-        assert (kw["near"], kw["far"]) == (0.5, 4.5)
+        assert pic is ir
+        assert depth.shape == (h, w) and depth.flags.writeable is False
+        assert kw["look"].focal == F
+        assert (kw["near"], kw["far"]) == (kinect2spec.Options().near, kinect2spec.Options().far)
     finally:
         dev.close()
 
 
-def test_a_kinect_with_no_video_says_it_has_no_picture_to_find_people_on():
-    _, d = person_at()
-    dev, sensor, _ = _kinect([(d, None)] * 3)
-    dev.open()
-    try:
-        dev.people_tracker.want()
-        sensor.frames += [(d, None)] * 2
-        assert until(lambda: dev.people_tracker.said == kinect.PEOPLE_NEED_VIDEO)
-        assert dev.people_tracker._pending is None
-    finally:
-        dev.close()
-
-
-def test_a_kinects_people_are_found_from_its_frames():
-    _, d = person_at()
-    rgb = np.zeros((H, W, 3), np.uint8)
-    dev, sensor, model = _kinect([(d, rgb)] * 2)
+def test_a_kinect2_s_people_are_found_from_its_frames_and_the_fit_is_not_asked():
+    _, d = person_at(size=V2)
+    ir = np.zeros(d.shape, np.uint8)
+    dev, sensor, model = _kinect2([(d, ir)] * 2)
     dev.open()
     pt = dev.people_tracker
     try:
         def found() -> bool:
             pt.want()
-            sensor.frames.append((d, rgb))
+            sensor.frames.append((d, ir))
             return bool(dev.people)
 
         assert until(found)
-        assert dev.people[0].id == 1 and model.seen[0].shape == (H, W, 3)
+        assert dev.people[0].id == 1 and model.seen[0].shape == d.shape
         assert dev.body is None                               # the fit was never asked
     finally:
         dev.close()
     assert dev.people == ()
+
+
+def test_the_360_finds_no_people():
+    dev = kinect.KinectDevice("room", {})
+    assert not hasattr(dev, "people_tracker") and not hasattr(dev, "body_from")
 
 
 # ---------------------------------------------------------------- Apple Vision, on a Mac
