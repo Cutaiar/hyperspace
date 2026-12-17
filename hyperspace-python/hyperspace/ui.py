@@ -954,6 +954,7 @@ CHEATSHEET = [
     ("1–9  0", "panel sections 1–10, in the tab row's order"),
     ("-  =", "previous / next panel section"),
     ("Tab", "this panel to the other deck: on air ↔ off air"),
+    ("Cmd+K", "command palette: find a node, a patch, a command · Cmd+P the patches"),
     ("↑ ↓", "4D depth · hold accelerates"),
     (", .", "speed"),
     ("M", "mic on/off"),
@@ -980,6 +981,7 @@ CHEATSHEET = [
     ("pad S N · E W", "faces · lines · points · screen strokes"),
     ("pad BACK", "freeze what the pad is pushing · tap, or hold"),
     ("Edge back / Fn", "freeze, as BACK"),
+    ("DualSense CREATE", "record: hold to start, tap to stop · the light bar blinks red"),
     ("LB / RB", "previous / next shape"),
     ("d-pad ↑ / ↓", "brightness"),
     ("sticks", "turn · zoom ↕ 4D spin ↔ — click resets each"),
@@ -2483,6 +2485,8 @@ class Panel:
         from . import ui_patch_browser
         ui_patch_browser.start(self)    # the start screen, once, at a launch that asks for it
         ui_loadable.keys(self)  # ⌘S, ⌘⇧S, ⌘N
+        from . import ui_command
+        ui_command.draw(self)   # ⌘K, ⌘P: the command palette, its own popup while it is up
         self.canvas_px = None   # the GRAPH page sets it when it draws (replay.grab reads it)
         ui_desk.tick(self)      # a picked control lets go by itself (ui_desk.PICK_S)
         ui_graph.settle(self)   # a loadable patch landed without the published node: let it go

@@ -25,7 +25,7 @@ CAMERA_KIND = "camera"
 INSTANCES_KIND = "instances"
 # an instances node's params' keys, `instances.<n>.<key>`, in the panel's order
 INSTANCES_KEYS = ("count", "layout", "fit", "spacing", "perspective", "motion", "amplitude",
-                  "rate", "phase")
+                  "rate", "phase", "levels", "ratio", "dive", "depth")
 
 # the kinds a mover may hold, never a camera: the grip any geometry node (it
 # moves the world object itself); the movers that write a node's pose params

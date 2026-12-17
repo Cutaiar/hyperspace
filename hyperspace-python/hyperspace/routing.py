@@ -353,7 +353,8 @@ def whole_circle(source: str) -> bool:
 
 
 # `hold` is a button row's op: the target fires
-# once the button has been down HOLD_S, and a shorter press does nothing —
+# once the button has been down HOLD_S, and a shorter press does nothing
+# (a pad's row on a toggle: held it goes on, and on, a press takes it off) —
 # the adapter times it (midi.py a note, `Router.pad` a pad button or the
 # D-pad); `act` ignores it, so a key row with it does nothing
 HOLD_S = 0.6       # midi.HOLD_S is the note's; tests hold the two equal
@@ -1105,7 +1106,8 @@ def padmap() -> list[Binding]:
     """Xbox-layout gamepad buttons and the d-pad. A / Y the faces and lines,
     B / X the points and screen strokes, ↑ / ↓ the brightness; the
     left-stick click resets the camera, the right-stick click the 4D spin;
-    BACK (``pad:VIEW``), tapped or held, chases the base (`deck.chase`).
+    BACK (``pad:VIEW``), tapped or held, chases the base (`deck.chase`) — but
+    on a Sony pad, whose own layout has Create held as Record.
     The rows every controller shares: no row swaps a loadable patch, taps the tempo
     or saves, and ← / → and START are free."""
     rows = [
@@ -3310,7 +3312,8 @@ class Router:
         press completed a learn). A press acts as a note-on does
         (`act`); a `momentary` row lets its toggle go on the release; a
         `hold` row fires once its button has been down HOLD_S (`now`, a
-        monotonic clock; a shorter press does nothing). The axes' names,
+        monotonic clock; a shorter press does nothing). On a toggle the
+        hold turns it on, and once it is on a press turns it off at once. The axes' names,
         labels and rests are the pad's to publish (`pad.publish`: gamepad.publish), not this table's.
 
         `role` is the pad's qualifier: "" for the primary pad
@@ -3327,8 +3330,8 @@ class Router:
         its row going, or by the pad going away (`pad_lost`), whose release
         would never come.
 
-        A pad model with a layout of its own (`layout_of`: a Joy-Con's, the
-        Edge's hold-to-save) hears those rows in place of the table's on the
+        A pad model with a layout of its own (`layout_of`: a Joy-Con's, a
+        DualSense's hold-to-record, the Edge's hold-to-save) hears those rows in place of the table's on the
         same controls.
 
         `quiet`: the `axis` lanes that read NaN this frame, so their routes
@@ -3391,14 +3394,19 @@ class Router:
             if b.op == "hold":
                 key = (b.source, b.target)
                 if pressed and buttons:
-                    holds[key] = now
+                    p = self.reg.get(b.target)
+                    if p is not None and p.kind is Kind.TOGGLE and p.base:
+                        p.set(False)             # on: the press itself turns it off
+                        holds.pop(key, None)
+                    else:
+                        holds[key] = now
                 elif not down:
                     holds.pop(key, None)
                 elif holds.get(key) is not None and now - holds[key] >= HOLD_S:
                     holds[key] = None            # once per press
                     p = self.reg.get(b.target)
                     if p is not None:
-                        p.fire()
+                        p.toggle() if p.kind is Kind.TOGGLE else p.fire()
                 continue
             if b.op == "momentary":
                 p = self.reg.get(b.target)

@@ -25,6 +25,7 @@ import numpy as np
 
 from . import flight as flights
 from . import fractal, writes
+from .field import LEVELS_MOST, RATIO_LEAST, RATIO_MOST  # noqa: F401 — a nest's ends
 from .fractal import Dive
 from .geometry import (
     EYE_DISTANCE,
@@ -709,6 +710,7 @@ class CloudState(Placed):
         return True
 
 
+
 @dataclass
 class InstancesState:
     """An instancing node's values (`instances.<n>.*`: `params.declare_nodes`),
@@ -723,8 +725,12 @@ class InstancesState:
     1 circle, 2 wave, 3 ripple) `amplitude` of a cell at `rate` rad/s.
     `phase` is the motion's phase, `rate` integrated by the host
     (`ViewState.integrate`), so a step on the rate changes how fast the
-    field moves and never where it is. A fresh one is one copy, still: the
-    geometry as it is. A value, never a rebuild."""
+    field moves and never where it is. `levels` above 1 nests the field in
+    itself (`field.nested`): that many of it about its centre, each `ratio`
+    the size of the one outside it, diving `dive` levels a second; `depth`
+    is where the dive is, in levels, integrated like `phase` and wrapped at
+    one level, where the picture repeats. A fresh one is one copy, still:
+    the geometry as it is. A value, never a rebuild."""
 
     count: int = 1
     layout: int = 0
@@ -735,6 +741,10 @@ class InstancesState:
     amplitude: float = 0.25
     rate: float = 1.0
     phase: float = 0.0
+    levels: int = 1
+    ratio: float = 0.5
+    dive: float = 0.0
+    depth: float = 0.0
 
 
 # one copy, still: what a geometry wired into no instancing node draws
@@ -937,6 +947,12 @@ class ShapeState(Placed, writes.Observed):
     # every face, 1 the first two on alternate faces, 2 every one in turn
     # (`nodespec.FACE_SPREADS`)
     face_inputs: int = 0
+    # how each face's picture is turned (`paramspec.FACE_TURNS`): fixed to the face;
+    # upright on screen every pose (`render.upright_uv`); or held while the
+    # face is seen and turned toward the seen faces' while it is hidden
+    # (`render.FaceTurns`), over `face_settle` seconds
+    face_turn: int = 0
+    face_settle: float = 0.15
     three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
     playing: bool = True         # the spin's own play switch (`shape.1.rotate`)
     planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])
@@ -1250,6 +1266,7 @@ class ViewState(writes.Observed):
         for c in self.nodes.values():
             if isinstance(c, InstancesState):    # each instancing node's motion
                 c.phase = (t * c.rate) % INST_PERIOD
+                c.depth = (t * c.dive) % 1.0
             elif isinstance(c, PatternState):  # the pattern's media path
                 c.media_phase = (t * c.media_rate) % MEDIA_PERIOD
 
@@ -1274,6 +1291,7 @@ class ViewState(writes.Observed):
         for c in getattr(self, "nodes", {}).values():
             if isinstance(c, InstancesState):        # each instancing node's motion
                 c.phase = (c.phase + dt * c.rate) % INST_PERIOD
+                c.depth = (c.depth + dt * c.dive) % 1.0
             elif isinstance(c, PatternState):        # the pattern's media path
                 c.media_phase = (c.media_phase + dt * c.media_rate) % MEDIA_PERIOD
             elif isinstance(c, ShapeState):

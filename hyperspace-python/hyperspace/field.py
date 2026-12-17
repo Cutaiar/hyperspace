@@ -51,6 +51,10 @@ SHAPE_EXTENT = 0.94    # the widest any shape's projection gets, in cells (any p
 PAD_PX = 5.0           # what a copy draws past its vertices at scale 1: a point's radius, half a line
 EDGE_PX = 1.5          # and at any scale: a line or point is never drawn under a pixel
 MAX_INSTANCES = 4096   # the copies' count's top (tapers.T_INSTANCES)
+# a nested field (`nested`): the most levels, and the ratio's ends — a level
+# is never the size of the one outside it, nor vanishingly small
+LEVELS_MOST = 32
+RATIO_LEAST, RATIO_MOST = 0.1, 0.97
 
 (LAYOUT_GRID, LAYOUT_HEX, LAYOUT_RING,
  LAYOUT_CUBIC, LAYOUT_BCC, LAYOUT_FCC, LAYOUT_HCP, LAYOUT_HEXPRISM, LAYOUT_DIAMOND) = range(9)
@@ -365,7 +369,8 @@ def field(c, w: float, h: float, place, *, extent: float = SHAPE_EXTENT,
           radius_px: float | None = None, pad_px: float = PAD_PX) -> np.ndarray:
     """Where copies `c` (an instancing node's `view.InstancesState`:
     `count`, `layout`, `fit`, `spacing`, `perspective`, `motion`,
-    `amplitude`, its motion's `phase`) go in a (w, h) viewport, about `place`
+    `amplitude`, its motion's `phase`, and its nest: `levels`, `ratio`,
+    `depth`) go in a (w, h) viewport, about `place`
     — the geometry they are copies of: its `zoom`, `pan` (px, y down) and
     its `turn()` (a 3D lattice's turn, 3×3):
     (m, 4) float32 rows of (cx, cy, k, alpha) — each drawn copy's centre
@@ -376,7 +381,9 @@ def field(c, w: float, h: float, place, *, extent: float = SHAPE_EXTENT,
     the widest being `extent` cells at zoom 1 (a point cloud's own size;
     by default any shape's, `SHAPE_EXTENT`). No copies is (0, 4).
 
-    One copy with fit off is the placement alone: centre + pan, scale zoom."""
+    One copy with fit off is the placement alone: centre + pan, scale zoom.
+    More than one level draws the whole field again inside itself about the
+    placement's centre (`nested`), whatever the layout."""
     n = max(0, int(c.count))
     if n == 0:
         return np.zeros((0, 4), dtype=np.float32)
@@ -392,9 +399,12 @@ def field(c, w: float, h: float, place, *, extent: float = SHAPE_EXTENT,
     size = max(1.0, (float(extent) * cell0 + 2.0 * max(pad_px, 0.0)) / cell0)
     ph = float(c.phase)
     mode, amp = int(c.motion), float(c.amplitude)
+    levels = min(max(1, int(getattr(c, "levels", 1))), LEVELS_MOST)
     if n == 1 and not fit:
-        return np.array([[w / 2 + pan[0], h / 2 + pan[1], zoom, 1.0]], dtype=np.float32)
-    if is_3d(layout):
+        out = np.array([[w / 2 + pan[0], h / 2 + pan[1], zoom, 1.0]], dtype=np.float64)
+        if levels == 1:
+            return out.astype(np.float32)
+    elif is_3d(layout):
         out = _field_3d(n, layout, fit, spacing, persp, zoom, pan, w, h, cell0, size,
                         _turn_of(place), mode, amp, ph)
     elif fit and layout in SNAPS:
@@ -416,9 +426,52 @@ def field(c, w: float, h: float, place, *, extent: float = SHAPE_EXTENT,
         out[:, 1] = h / 2 + pan[1] + offs[:, 1].astype(np.float64)
         out[:, 2] = zoom
         out[:, 3] = 1.0
+    if levels > 1:
+        seen = (lambda r: cull(r, w, h, radius_px)) if radius_px is not None else None
+        return nested(out, levels, float(c.ratio), float(c.depth),
+                      (w / 2 + pan[0], h / 2 + pan[1]), seen).astype(np.float32)
     if radius_px is not None:
         out = cull(out, w, h, radius_px)
     return out.astype(np.float32)
+
+
+def nested(rows: np.ndarray, levels: int, ratio: float, depth: float,
+           centre: tuple[float, float], seen=None) -> np.ndarray:
+    """The field `rows` drawn again inside itself: `levels` of it about
+    `centre` (px), each `ratio` the size of the one outside it, `depth`
+    levels into the dive.
+
+    A level sits at x = j − fract(depth) for whole j, and is the field
+    scaled about `centre` by ratio^x: x = 0 is the field as it is. Levels
+    are drawn for −1 < x < `levels`; the one past the outside fades out as
+    it grows from the field's size to 1/ratio of it and the innermost fades
+    in over its first level, so `depth` and `depth + 1` are one picture and
+    a dive never jumps. Outside in, each level in the field's own order.
+    `seen` keeps a level's rows that reach the screen (`cull`); the levels
+    stop at the last that fits in `MAX_INSTANCES` rows."""
+    if not len(rows):
+        return rows
+    ratio = min(max(ratio, RATIO_LEAST), RATIO_MOST)
+    f = depth - np.floor(depth)
+    out, room = [], MAX_INSTANCES
+    for j in range(levels + 1):
+        x = j - f
+        a = min(1.0, x + 1.0) * min(1.0, levels - x)
+        if a <= 0.0:
+            continue
+        s = ratio ** x
+        lv = rows.copy()
+        lv[:, 0] = centre[0] + (rows[:, 0] - centre[0]) * s
+        lv[:, 1] = centre[1] + (rows[:, 1] - centre[1]) * s
+        lv[:, 2] *= s
+        lv[:, 3] *= a
+        if seen is not None:
+            lv = seen(lv)
+        if len(lv) > room:
+            break
+        room -= len(lv)
+        out.append(lv)
+    return np.concatenate(out) if out else rows[:0]
 
 
 def _field_snapped(n, layout, spacing, zoom, pan, w, h, cell0, size, mode, amp,
