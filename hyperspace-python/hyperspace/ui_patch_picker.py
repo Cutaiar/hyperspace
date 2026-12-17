@@ -64,7 +64,7 @@ NO_MATCH = "No patch matches"
 
 TILE_W = 232.0                     # a gallery tile: the picture, 16:9
 TILE_H = TILE_W * 9 / 16
-ROW_PIC_W = 144.0                  # a list row's picture
+ROW_PIC_W = 128.0                  # a list row's picture
 ROW_H = ROW_PIC_W * 9 / 16 + 2 * SPACE[2]
 REVEAL_W = 28.0                    # a list row's reveal arrow's hit width
 GAP = SPACE[3]
@@ -74,6 +74,8 @@ SEARCH_H = SPACE[10]
 FOOT_H = SPACE[12]
 MIN_H = 6 * SPACE[10]
 MAX_COLS = 5
+ROW_W = 420.0                      # a list row's width: the list runs in as many columns as fit
+ROW_COLS = 3
 TITLE_PX = 18.0                    # a name's face
 BODY_PX = 15.0                     # a note's and the foot's
 CHIP_PX = 13.0                     # the boundary chips
@@ -107,6 +109,11 @@ def open_picker(st: dict, at=None) -> None:
 def state(st: dict) -> dict | None:
     """The picker's state while it is asked for or open, else None."""
     return st.get(KEY)
+
+
+def row_columns(width: float) -> int:
+    """How many list rows fit across `width` px of body (1 … ROW_COLS)."""
+    return max(1, min(ROW_COLS, int((width + GAP) // (ROW_W + GAP))))
 
 
 def columns(width: float) -> int:
@@ -226,7 +233,8 @@ def draw(st: dict, panel, rows: list[dict], on_pick: Callable[[str], object],
     now = time.monotonic() if now is None else now
     vp = imgui.get_main_viewport()
     if s["layout"] == "list":
-        w = min(vp.work_size.x - 2 * EDGE, 2 * ROW_PIC_W + 2 * PAD + 560.0)
+        cols = row_columns(vp.work_size.x - 2 * EDGE - 2 * PAD)
+        w = cols * ROW_W + (cols - 1) * GAP + 2 * PAD + imgui.get_style().scrollbar_size
     else:
         cols = columns(vp.work_size.x - 2 * EDGE - 2 * PAD)
         w = cols * TILE_W + (cols - 1) * GAP + 2 * PAD + imgui.get_style().scrollbar_size
@@ -300,7 +308,9 @@ def _body(s: dict, panel, client, rows: list[dict], h: float) -> str | None:
             imgui.text_colored(ui.FAINT, NO_MATCH)
             imgui.pop_font()
         gallery = s["layout"] != "list"
-        cols = columns(imgui.get_content_region_avail().x) if gallery else 1
+        avail = imgui.get_content_region_avail().x
+        cols = columns(avail) if gallery else row_columns(avail)
+        row_w = (avail - (cols - 1) * GAP) / cols
         at, last = 0, None
         for row in shown:
             g = group_of(row)
@@ -309,9 +319,9 @@ def _body(s: dict, panel, client, rows: list[dict], h: float) -> str | None:
                     imgui.dummy(imgui.ImVec2(0, SPACE[2]))
                 _heading(g, sum(1 for r in shown if group_of(r) == g))
                 last, at = g, 0
-            if gallery and at % cols:
+            if at % cols:
                 imgui.same_line(0, GAP)
-            got, over = _tile(row) if gallery else _row(row, s.setdefault("revealed", set()))
+            got, over = _tile(row) if gallery else _row(row, row_w, s.setdefault("revealed", set()))
             at += 1
             if over:
                 hover = row["slug"]
@@ -417,12 +427,11 @@ def _tile(row: dict) -> tuple[bool, bool]:
     return clicked, over
 
 
-def _row(row: dict, shown: set) -> tuple[bool, bool]:
+def _row(row: dict, w: float, shown: set) -> tuple[bool, bool]:
     """A list row: the diagram at the left, the name large, the boundary as
     chips under it, and at the right a reveal arrow: its note is behind the
     arrow (opened in place) and the row's hover, never drawn unasked.
     (clicked, hovered)."""
-    w = imgui.get_content_region_avail().x
     slug = row["slug"]
     open_ = slug in shown
     lines: list[str] = []
