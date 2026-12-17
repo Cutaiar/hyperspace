@@ -274,6 +274,25 @@ drawing. Each passes or fails as written.
 | 12 | The crop | a crop quad placed over one person: that person drops out (or keeps fewer joints), the other stays | the hidden person is still kept whole |
 | 13 | SYSTEM's Apple Vision cards | with a Kinect v2 listed, SYSTEM shows the three cards; with *find people* on and one person in view, Vision says "Neural Engine", a cost ≤ 10 ms and about 30 /s, and the Neural Engine's power is above 0 W; with it off, Vision says "not asked" and the power falls to about 0 W | no cards with a v2 listed, or the Neural Engine's power does not move |
 
+### Results (2026-12-17, the owner alone at the Mac with the v2)
+
+| # | Result |
+|---|---|
+| 1 | one person at 2–3 m: kept, tracking, 15 joints, a place shown; not yet held against a tape measure |
+| 7 | the pane says "Neural Engine"; the segment-node part not yet run |
+| 8 | the live tests pass (Vision on the Neural Engine; 1,000 runs grow the process < 3 MB); the hour in the app not yet run |
+| 9 | frame cost "looks fine" to the owner; not measured against the pass line |
+| 2, 10, 12, 13 | pending, with the test patches below |
+
+**Test patches** (in the library's `loadable/kinect/`, not in the repository):
+`kinect2-people-test` and `kinect2-people-test-crop`: a cloud on `room2`,
+its body mask (hands and shoulders) cutting the scene, added back over the
+dimmed scene so the person inside the mask is bright from across the room;
+looks 2 and 3 the whole cloud and the raw depth. The crop one adds a 2 × 3 m
+quad 1.5 m out on the sensor's right. Each says what to do in its note. The
+body must be set to "the first person found" on the pane each run (D3 is
+not built).
+
 ## 7. Left as debt
 
 `people-depth-from-a-window`, `people-identity-by-nearest-centroid`,
