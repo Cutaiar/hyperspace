@@ -48,9 +48,11 @@ from . import machinestore
 SAVE_S = 2.0            # a change is written this long after the last one
 JOIN_S = 2.0            # how long a flush waits for a write under way
 WORDS = {machinestore.META: "the meta controller", machinestore.DEVICES: "this Mac's device settings"}
-KEYS = ("values", "modules", "bank", "startup", "plays", "layout", "analyzers", "groups")
+KEYS = ("values", "modules", "bank", "startup", "plays", "layout", "analyzers", "groups",
+        "bridge", "osc", "midi_out")
 _EMPTY: dict[str, Any] = {"values": {}, "modules": {}, "bank": [], "startup": None,
-                          "plays": None, "layout": {}, "analyzers": {}, "groups": {}}
+                          "plays": None, "layout": {}, "analyzers": {}, "groups": {},
+                          "bridge": {}, "osc": {}, "midi_out": {}}
 
 
 def read(machine: Path) -> dict[str, Any]:

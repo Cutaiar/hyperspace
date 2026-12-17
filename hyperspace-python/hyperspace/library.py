@@ -844,6 +844,10 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         # the analyzers by id, and each spawned group's meta members (`groupmeta`)
         self.analyzers: dict[str, dict] = {}
         self.meta_groups: dict[str, dict] = {}
+        # its own outputs: the bridge's fields, and the OSC and MIDI-out entries by role
+        self.bridge: dict[str, Any] = {}
+        self.osc: dict[str, dict] = {}
+        self.midi_out: dict[str, dict] = {}
         self.active = -1          # the slot last loaded, -1 until one is
         self.bank_error = ""
         self._saved: tuple = ([None] * SLOTS, None)   # bank and startup as on disk
@@ -888,6 +892,22 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                           if isinstance(v, dict)}
         self.meta_groups = {str(k): dict(v) for k, v in (meta.get("groups") or {}).items()
                             if isinstance(v, dict)}
+        self.bridge = dict(meta.get("bridge") or {})
+        self.osc = {str(k): dict(v) for k, v in (meta.get("osc") or {}).items() if isinstance(v, dict)}
+        self.midi_out = {str(k): dict(v) for k, v in (meta.get("midi_out") or {}).items()
+                         if isinstance(v, dict)}
+
+    def device_entries(self) -> list[dict[str, Any]]:
+        """The meta controller's own outputs as the registry's entries: the bridge
+        (role ``bridge``), then each OSC and each MIDI-out entry by its role."""
+        out: list[dict[str, Any]] = []
+        bridge = getattr(self, "bridge", None) or {}
+        if bridge:
+            out.append({**copy.deepcopy(bridge), "role": "bridge", "kind": "bridge"})
+        for kind, held in (("osc", getattr(self, "osc", None) or {}),
+                           ("midi-out", getattr(self, "midi_out", None) or {})):
+            out += [{**copy.deepcopy(v), "role": role, "kind": kind} for role, v in held.items()]
+        return out
 
     def live(self) -> tuple[dict[str, Any], dict[str, Any]]:
         """(the meta controller's values, its modules) as they are now: the
@@ -916,7 +936,10 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                 "startup": self.startup, "plays": getattr(self, "plays", None),
                 "layout": {k: list(layout[k]) for k in sorted(layout)},
                 "analyzers": copy.deepcopy(getattr(self, "analyzers", {})),
-                "groups": copy.deepcopy(getattr(self, "meta_groups", {}))}
+                "groups": copy.deepcopy(getattr(self, "meta_groups", {})),
+                "bridge": copy.deepcopy(getattr(self, "bridge", {})),
+                "osc": copy.deepcopy(getattr(self, "osc", {})),
+                "midi_out": copy.deepcopy(getattr(self, "midi_out", {}))}
 
     @property
     def stem(self) -> str:

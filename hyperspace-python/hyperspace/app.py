@@ -2443,7 +2443,8 @@ def main(argv: list[str] | None = None) -> None:
     if not cfg.get("no_midi_look"):
         scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(device_list.raw))
     device_set = detected.DeviceSet(device_list, detected.Detector(home, scans=scans),
-                                    analyzers=lambda: library.meta_state.analyzers, own=detected.OWN)
+                                    analyzers=lambda: library.meta_state.analyzers, own=detected.OWN,
+                                    outputs=lambda: library.meta_state.device_entries())
     # which display shows what, likewise. --laptop leaves the rows alone: not read,
     # not written, not seeded (config.laptop's one plain window, as ever)
     display_list = (None if args.laptop else

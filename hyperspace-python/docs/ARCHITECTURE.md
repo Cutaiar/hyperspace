@@ -110,8 +110,12 @@ library.
 **The meta controller saves itself** (`metastore.py`, plan 108). It is this
 Mac's, the store's `meta` namespace: its values (the shared meta params'
 bases: tempo, the hands, the analyzers' tuning, output), the shared meta
-groups' modules, the desk's bank, the startup patch, the launch playlist and
-GRAPH's positions of its nodes (`metastore.KEYS`). `Library` holds it as
+groups' modules, the desk's bank, the startup patch, the launch playlist,
+GRAPH's positions of its nodes, its analyzers and the groups that landed them,
+and its own outputs: the bridge, the OSC and the MIDI-out entries
+(`metastore.KEYS`; `MetaState.device_entries` lists the outputs for the
+registry, `detected.DeviceSet`'s `outputs`, and a device list's entry of those
+kinds is not read). `Library` holds it as
 `MetaState` (`to_meta`, its state now; `_take_meta`, what the store says) and
 lands it at `attach`. Every change is offered to a `metastore.Saver`
 (`Library.offer_meta`: at each library poll, and at once from

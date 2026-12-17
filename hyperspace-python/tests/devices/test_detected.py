@@ -165,3 +165,20 @@ def test_a_listed_device_takes_this_macs_options_for_its_role_but_never_a_docume
     assert problems == [] and leap["mode"] == "screentop" and leap["kind"] == "hands"
     assert "calibration" not in leap or leap["calibration"] != {"schema": "x"}
     assert devicesettings.over(None, {"role": "leap", "mode": "desktop"})["mode"] == "desktop"
+
+
+def test_the_meta_controllers_own_outputs_are_listed_from_it_and_the_lists_are_not_read():
+    rest = Rest([{"role": "bridge", "kind": "bridge", "enabled": False, "out": "Old"},
+                 {"role": "phone", "kind": "osc", "port": 9000},
+                 {"role": "leap", "kind": "hands", "enabled": False}])
+    mine = [{"role": "bridge", "kind": "bridge", "enabled": True, "out": "IAC Bridge"},
+            {"role": "daw", "kind": "midi-out", "port": "IAC Out"}]
+    entries, problems, _notes = DeviceSet(rest, _detector(), outputs=lambda: mine).checked()
+    got = _roles(entries)
+    assert problems == [] and set(got) == {"bridge", "daw", "leap"}
+    assert got["bridge"]["out"] == "IAC Bridge" and got["bridge"]["enabled"] is True
+    assert got["daw"]["kind"] == "midi-out"
+    s = DeviceSet(rest, _detector(), outputs=lambda: mine)
+    s.checked()
+    mine.append({"role": "phone2", "kind": "osc", "port": 9001})
+    assert s.look() is True, "a change to them is a change to the list"

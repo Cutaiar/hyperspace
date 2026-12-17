@@ -27,6 +27,9 @@ what changed:
 
 5. The device list's analyzers in the meta controller, as the group of step 3
    landed them (a meta controller that has an analyzer of the id keeps its).
+   Its bridge, OSC and MIDI-out entries are the meta controller's own outputs
+   (``bridge``, ``osc``, ``midi_out``), each on or off as this Mac had it
+   (``devices.here.json``), where the meta controller holds none of them.
 6. ``devices``: the Leap's ``hands.json`` (``hyperspace.hands/3``) as
    ``devices.leap.calibration``, and the display rows of ``displays.json`` as
    ``devices.displays``, where the store holds none yet; each old file backed
@@ -64,6 +67,8 @@ ROLE_RENAMES = {"room": "kinect-360", "room2": "kinect-one"}
 DEVICE_LIST = "devices.json"
 DISPLAYS = "displays.json"
 HANDS = "hands.json"
+HERE = "devices.here.json"        # this Mac's on and off for the device list's entries
+OUTPUT_KINDS = {"bridge": "bridge", "osc": "osc", "midi-out": "midi_out"}
 RECORD_HERE = "record.here.json"
 HANDS_SCHEMA = "hyperspace.hands/3"
 INSTALLS = "installs"
@@ -170,6 +175,29 @@ class LibraryPlan:
 
     def __bool__(self) -> bool:
         return bool(self.writes or self.moves)
+
+
+def meta_outputs(device_list: Any, here: Any) -> dict[str, dict]:
+    """The device list's bridge, OSC and MIDI-out entries as the meta controller
+    holds them (``bridge``: the bridge's fields; ``osc``, ``midi_out``: each
+    entry's fields by role), each ``enabled`` as `here` (``devices.here.json``)
+    says for this Mac, else as the entry says; {} with none."""
+    entries = device_list.get("devices") if isinstance(device_list, dict) else None
+    on = here.get("on") if isinstance(here, dict) and isinstance(here.get("on"), dict) else {}
+    out: dict[str, dict] = {}
+    for e in entries if isinstance(entries, list) else []:
+        key = OUTPUT_KINDS.get(e.get("kind")) if isinstance(e, dict) else None
+        role = e.get("role") if key is not None else None
+        if not isinstance(role, str):
+            continue
+        fields = {k: v for k, v in e.items() if k not in ("role", "kind")}
+        if isinstance(on.get(role), bool):
+            fields["enabled"] = on[role]
+        if key == "bridge":
+            out["bridge"] = fields
+        else:
+            out.setdefault(key, {})[role] = fields
+    return out
 
 
 def _read(path: Path) -> Any:
@@ -311,6 +339,12 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
             out.meta = {"analyzers": {**have, **add},
                         "groups": {**groups, FROM_LIST: {"patch": FROM_LIST, "members": list(add)}}}
             out.said.append(f"the meta controller's analyzers: {', '.join(add)}")
+    outputs = meta_outputs(_read(library / DEVICE_LIST) if library is not None else None,
+                           _read(home / HERE))
+    if outputs and not any(meta.get(k) for k in OUTPUT_KINDS.values()):
+        out.meta = {**out.meta, **{k: outputs.get(k, {}) for k in OUTPUT_KINDS.values()}}
+        out.said.append("the meta controller's own outputs: "
+                        + ", ".join(k for k, v in outputs.items() if v))
     devices = machinestore.read(home, machinestore.DEVICES)
     cal = home / HANDS
     if cal.is_file():

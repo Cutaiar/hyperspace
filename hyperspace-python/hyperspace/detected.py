@@ -42,6 +42,8 @@ from . import devicesettings
 
 # the device kinds this module lists: an entry of one of these in `rest` is not read
 DETECTED = ("midi", "gamepad", "kinect")
+# the meta controller's own outputs (`MetaState.device_entries`): a list's entry of these is not read
+META_KINDS = ("bridge", "osc", "midi-out")
 # the app's own: (role, kind), always listed (`DeviceSet`'s `own`)
 OWN = (("ndi", "ndi"), ("syphon", "syphon"), ("camera", "camera"), ("control", "control"))
 LOOK_S = 1.0             # the main thread's buses are looked at this often
@@ -254,15 +256,17 @@ class DeviceSet:  # DEBT: deviceset-over-device-list
 
     def __init__(self, rest: Any, detector: Detector,
                  analyzers: Callable[[], dict] | None = None,
-                 own: tuple[tuple[str, str], ...] = ()):
+                 own: tuple[tuple[str, str], ...] = (),
+                 outputs: Callable[[], list] | None = None):
         self.rest = rest
         self.detector = detector
         self.analyzers = analyzers if analyzers is not None else dict
         self.own = own
-        self._had: dict | None = None
+        self.outputs = outputs
+        self._had: Any = None
 
     def __getattr__(self, name: str) -> Any:
-        if name in ("rest", "detector", "analyzers", "own", "_had"):
+        if name in ("rest", "detector", "analyzers", "own", "outputs", "_had"):
             raise AttributeError(name)
         return getattr(self.rest, name)
 
@@ -272,9 +276,18 @@ class DeviceSet:  # DEBT: deviceset-over-device-list
         except Exception:  # noqa: BLE001 — no meta controller yet: none of its analyzers
             return {}
 
+    def _outputs(self) -> list[dict]:
+        """The meta controller's own outputs (`outputs`), as entries; none with none."""
+        if self.outputs is None:
+            return []
+        try:
+            return [dict(e) for e in self.outputs()]
+        except Exception:  # noqa: BLE001 — no meta controller yet: none of its outputs
+            return []
+
     def look(self) -> bool:
         changed = bool(self.rest.look()) if self.rest is not None else False
-        now = self._meta()
+        now = (self._meta(), self._outputs())
         moved, self._had = now != self._had, now
         return self.detector.look() or changed or moved
 
@@ -283,19 +296,23 @@ class DeviceSet:  # DEBT: deviceset-over-device-list
         (`config.listed_devices`)."""
         from . import config, groupmeta
         entries, problems, notes = self.rest.checked() if self.rest is not None else ([], [], [])
-        meta = self._meta()
-        self._had = meta
+        meta, outputs = self._meta(), self._outputs()
+        self._had = (meta, outputs)
         home = self.detector.home
         own = {kind for _role, kind in self.own}
+        skip = (*DETECTED, *own, *(META_KINDS if self.outputs is not None else ()))
         kept = [devicesettings.over(home, e) for e in entries
-                if e.get("kind") not in (*DETECTED, *own) and e.get("role") not in meta]
+                if e.get("kind") not in skip and e.get("role") not in meta]
         roles = {str(e.get("role")) for e in kept}
+        raw_outputs = [e for e in outputs if str(e.get("role")) not in roles]
+        roles |= {str(e.get("role")) for e in raw_outputs}
         raw = [devicesettings.over(home, {"role": role, "kind": kind, "enabled": True})
                for role, kind in self.own if role not in roles]
         roles |= {e["role"] for e in raw}
         raw += [e for e in self.detector.entries if e["role"] not in roles]
         roles |= {e["role"] for e in raw}
         raw += groupmeta.entries(meta, roles)
+        raw = raw_outputs + raw
         base = self.detector.home if self.detector.home is not None else Path(".")
         added, why, said = config.listed_devices(raw, base)
         return kept + added, [*problems, *why], [*notes, *said, *self.detector.notes]

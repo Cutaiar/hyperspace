@@ -137,6 +137,7 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
     assert meta["analyzers"] == listed[patches.ANALYZERS]
     assert meta["groups"] == {dm.FROM_LIST: {"patch": dm.FROM_LIST,
                                              "members": ["ac-drums", "analyzer"]}}
+    assert meta["bridge"] == {"enabled": False} and meta["osc"] == {} == meta["midi_out"]
     devices = machinestore.read(one, machinestore.DEVICES)
     assert devices["leap"]["calibration"] == CAL and devices["displays"] == ROWS
     assert devices["leap"]["mode"] == "screentop"
@@ -185,3 +186,16 @@ def test_a_role_is_rewritten_wherever_a_patch_names_it():
     assert new["routes"][1]["source"] == "cc@kinect-360:1"
     assert new["note"] == "the room is dark" and len(said) == 5
     assert dm.rewrite_roles(new)[1] == []
+
+
+def test_the_lists_outputs_are_each_macs_own_on_or_off_as_it_had_them():
+    listed = {"schema": "devices/1", "devices": [
+        {"role": "bridge", "kind": "bridge", "enabled": False, "out": "IAC"},
+        {"role": "phone", "kind": "osc", "port": 9000},
+        {"role": "daw", "kind": "midi-out", "port": "IAC Out"},
+        {"role": "leap", "kind": "hands"}]}
+    here = {"schema": "devices.here/1", "on": {"bridge": True}}
+    assert dm.meta_outputs(listed, here) == {
+        "bridge": {"enabled": True, "out": "IAC"}, "osc": {"phone": {"port": 9000}},
+        "midi_out": {"daw": {"port": "IAC Out"}}}
+    assert dm.meta_outputs(None, None) == {} == dm.meta_outputs({"devices": "x"}, [])
