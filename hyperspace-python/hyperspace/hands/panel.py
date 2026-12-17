@@ -14,7 +14,7 @@ Top to bottom:
                            watch when setting the threshold
   the box, from above      each palm as a dot (left white, right red),
                            its size the hand's height; the camera at the
-                           centre. The interaction box (hands.json, set
+                           centre. The interaction box (the Leap's calibration, set
                            by the sweep) is the inner rectangle; a hand
                            tracked but outside it is a hollow, dim ring —
                            it reads absent. Beside it a height gauge: a
@@ -952,7 +952,7 @@ def _calibrate(client, h, k: int | None) -> None:
         if imgui.is_item_hovered():
             ui.tooltip("For the next 20 s, move each hand through everything it "
                               "should reach. Each axis's range becomes what you covered "
-                              "(2nd–98th percentile), saved to hands.json for this box, "
+                              "(2nd–98th percentile), saved as this Mac's Leap calibration for this box, "
                               "and the box becomes what your palms covered plus "
                               f"{BOX_MARGIN:.0f} mm; a hand outside it reads absent.")
         imgui.same_line()
@@ -989,7 +989,7 @@ def _level(client, h) -> None:
     if imgui.is_item_hovered():
         ui.tooltip("Only one hand in view: hold it flat with the fingers pointing where forward is, "
                    "press, and keep still for a second. That palm becomes the room's "
-                   "axes for the room lanes (hand:<side>.room.*), saved to hands.json "
+                   "axes for the room lanes (hand:<side>.room.*), saved with this Mac's Leap calibration "
                    "for this box: the answer to a sensor mounted at an angle.")
     imgui.same_line()
     if t["levelled"]:

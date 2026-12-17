@@ -283,7 +283,8 @@ and the file is left as it is (`older_form`).
     presence = true         # note on/off to the DAW as a hand enters / leaves
     note = 120              # left hand's presence note, right is note+1
     min_confidence = 0.1
-    calibration = "hands.json"   # the box's ranges, relative to the library home
+    calibration = ""        # a calibration file instead of this Mac's own (machine.json
+                            # devices.leap), relative to this file; "" = this Mac's
     tape = ""               # a hand tape (tools/hands_tape.py record) to play instead
                             # of the camera, relative to this file; "" = the camera
 
@@ -323,7 +324,7 @@ and the file is left as it is (`older_form`).
                             # It holds the library: presets/, projects/, the module
                             # groups (fx/, dream/, band/…) and trash/.
                             # Machine files stay in the home: this config.toml,
-                            # bindings.json, hands.json, machine.json,
+                            # bindings.json, machine.json,
                             # logs and weights/. `~` is expanded; a relative path is
                             # relative to this file's folder. If the folder is
                             # missing at launch it is never created: a warning says

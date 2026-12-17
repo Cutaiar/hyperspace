@@ -274,6 +274,11 @@ class Model:
 }
 ```
 
+- **The Leap's whole calibration** (decided 2026-12-17): everything
+  `hands.json` held — the box, the ranges, the units, and the room's mode and
+  level — goes under `devices.leap.calibration`, as the same
+  `hyperspace.hands/3` document. It all describes how the Leap is physically
+  set up on that Mac; the room's levelling belongs to its tracking mode.
 - **A unit's settings are the catalog's `defaults` with this Mac's entry laid
   over them, key by key.** Only what differs from the default is written.
 - **Displays:** which output a display shows is the display's setting.

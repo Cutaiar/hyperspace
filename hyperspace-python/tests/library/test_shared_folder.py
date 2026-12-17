@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import readme_copy
 
-from hyperspace import config, displays, headless, library, machinestore, sharedfile
+from hyperspace import config, devicelist, headless, library, machinestore, sharedfile
 from hyperspace.library import LOADABLE, RECENT, LibraryError
 
 from ._2 import files, make_shared
@@ -180,7 +180,7 @@ def test_a_config_that_will_not_parse_keeps_the_library_where_it_last_was(tmp_pa
     home, drive = tmp_path / "home", tmp_path / "Drive"
     home.mkdir()
     cfg_path = home / "config.toml"
-    copy_path = home / displays.COPY
+    copy_path = home / devicelist.COPY
     cfg_path.write_text("[library\npath = 'x'\n")
     cfg = config.load(cfg_path)
     hold = bool(cfg.get("error"))
@@ -189,24 +189,24 @@ def test_a_config_that_will_not_parse_keeps_the_library_where_it_last_was(tmp_pa
 
     # this Mac's copy says where the library last was: there, never the home
     copy_path.write_text(json.dumps({"library": str(drive)}))
-    assert sharedfile.library_root(lp, hold, copy_path, home, displays.FILE) == (drive, False)
+    assert sharedfile.library_root(lp, hold, copy_path, home, devicelist.FILE) == (drive, False)
     # a copy that will not read says nothing, as does one with no library in it
     for junk in ("{not json", json.dumps({"other": 1}), json.dumps({"library": ""}),
                  json.dumps([1])):
         copy_path.write_text(junk)
-        _root, unknown = sharedfile.library_root(lp, hold, copy_path, home, displays.FILE)
+        _root, unknown = sharedfile.library_root(lp, hold, copy_path, home, devicelist.FILE)
         assert unknown, junk
     # no copy at all: the launch has no library, the home no stand-in
     copy_path.unlink()
-    assert sharedfile.library_root(lp, hold, copy_path, home, displays.FILE)[1] is True
+    assert sharedfile.library_root(lp, hold, copy_path, home, devicelist.FILE)[1] is True
     # the shared file in the home shows that the library is the home
-    (home / displays.FILE).write_text("{}")
-    assert sharedfile.library_root(lp, hold, copy_path, home, displays.FILE) == (home, False)
+    (home / devicelist.FILE).write_text("{}")
+    assert sharedfile.library_root(lp, hold, copy_path, home, devicelist.FILE) == (home, False)
 
     # a config that reads says what it says, whatever the copy holds
     copy_path.write_text(json.dumps({"library": str(drive)}))
     assert sharedfile.library_root(str(tmp_path / "Other"), False, copy_path, home,
-                                   displays.FILE) == (tmp_path / "Other", False)
+                                   devicelist.FILE) == (tmp_path / "Other", False)
 
 
 def test_a_stat_of_a_file_changed_within_the_racy_window_never_reads_as_unchanged(tmp_path):

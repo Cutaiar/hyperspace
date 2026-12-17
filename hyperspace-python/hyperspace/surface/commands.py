@@ -60,8 +60,7 @@ The verbs and their arguments (`VERBS`):
   batch of its own, in the ``panel`` role alone.
 - ``display_target``: display `id` shows ``target`` (words: ``""`` for
   nothing, ``control``, ``output.N``); ``display_tick``: its ``tick``
-  (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``; ``display_take``,
-  named by no id: what the other Mac chose for displays here acted on. The
+  (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``. The
   displays' rows' edits (`displays`), each a batch of its own, in the
   ``panel`` role alone.
 - ``surface``: display `id`'s surface is ``surface`` (a row as
@@ -328,7 +327,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "band_patch": (("patch",), ()),
     "display_target": (("target",), ()),
     "display_tick": ((), ("tick", "on")),
-    "display_take": ((), ()),
     "surface": (("surface",), ("held",)),
     "surface_editor": ((), ("open", "testcard", "solo", "slice", "marks")),
     "bin_add": (("source", "file"), ("at",)),
@@ -377,7 +375,7 @@ ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
 # an interface's analyzers on the shared device list, and an analyzer's bands (`analyzers`)
 DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the displays' rows (`displays`)
-DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
+DISPLAY_VERBS = ("display_target", "display_tick")
 # a display's surface and its editor (`projection`)
 SURFACE_VERBS = ("surface", "surface_editor")
 # the verbs that may name no id, and those that are a batch of their own
@@ -389,7 +387,7 @@ SOURCE_VERBS = ("play_file",)
 DECK_VERBS = ("crossfade", "copy_on_air", "point")
 # node mode's verbs (`nodemodes`)
 NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
-NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "display_take", "link", "find_ndi", "record_as",
+NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
          *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,

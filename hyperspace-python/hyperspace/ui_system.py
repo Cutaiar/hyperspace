@@ -92,7 +92,7 @@ STALL_TIP = ("a frame took over 2 s, or kill -USR1 asked for a dump: every threa
              "newest at the end")
 LIBRARY_TIP = ("patches as JSON, in the [library] path folder alone; edit a file "
                "and the app follows")
-MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, hands.json, "
+MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, "
                "machine.json (what this Mac remembers, and its meta controller), logs")
 NO_REGISTRY = "no device registry"
 NO_DEVICES = "no devices — drag one from the player board's tray"

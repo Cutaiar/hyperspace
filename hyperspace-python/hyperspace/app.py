@@ -113,9 +113,9 @@ from .bands import CEIL
 from .control import Control
 from .deck import KEYS, MOUSE, Deck, DeckHooksMade, Fade, MetaController, Mix, register_xfade
 from .deck import dreams as deck_dreams
+from .devicelist import COPY as DEVICES_COPY
+from .devicelist import FILE as DEVICES_FILE
 from .devicelist import DeviceList
-from .displays import COPY as DISPLAYS_COPY
-from .displays import FILE as DISPLAYS_FILE
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
 from .frametimes import FrameTimes
 from .geometry import camera_px_per_unit
@@ -2307,7 +2307,7 @@ def palms_in_world(src, mirror: bool = False) -> dict:
     ``.skeleton``, `Renderer.hands_tracker`) has this frame, through the
     calibration every hands node is placed by (`ghost.calibration`: the
     tracking mode, the room's `mirror` — `hands.mirror` —, the box and
-    hands.json's units) — whether or not any hands node is shown. A side
+    the Leap calibration's units) — whether or not any hands node is shown. A side
     not seen is missing; no tracker, {}."""
     skel = (getattr(src, "skeleton", None) or {}) if src is not None else {}
     if not skel:
@@ -2504,8 +2504,8 @@ def main(argv: list[str] | None = None) -> None:
     # A config.toml that doesn't read says nothing of [library]: the library is where this
     # Mac's copy says it last was, not the home, whose saves the next good launch would lose
     lp = cfg.get("library", {}).get("path", "")
-    lib_root, unknown = sharedfile.library_root(lp, bool(cfg.get("error")), home / DISPLAYS_COPY,
-                                                home, DISPLAYS_FILE)
+    lib_root, unknown = sharedfile.library_root(lp, bool(cfg.get("error")), home / DEVICES_COPY,
+                                                home, DEVICES_FILE)
     # No [library] path is no library: the home is never one, so nothing
     # lists and every save is refused in words until config.toml names the Drive folder
     library = (Library(home / CONFIG_UNREAD, machine=home) if unknown

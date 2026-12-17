@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import threading
 from pathlib import Path
 
 import pytest
@@ -12,8 +10,8 @@ from support.app_boundary import _Ctx, _PlaceGlfw, _Pres, _Renderer, _rig_root, 
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import app, config, displays, placement, sharedfile, ui_displays
-from hyperspace.displays import CONTROL, COPY, FILE, SCHEMA, DisplayList, Running, row, wanted
+from hyperspace import app, config, displays, machinestore, metastore, placement, ui_displays
+from hyperspace.displays import CONTROL, DisplayList, Running, row, wanted
 from hyperspace.placement import Screen
 from hyperspace.ui import PAGE_KEYS
 
@@ -23,25 +21,19 @@ TV_RIGHT = Screen("TV", 3648, 0, 1920, 1080, (3648, 0))
 SCREENS = [LAPTOP, TV_RIGHT, TV_LEFT]       # listed out of order, as a plug order may
 
 
-@pytest.fixture
-def macs(tmp_path):
-    """The library, and two homes."""
-    root, one, two = tmp_path / "Drive", tmp_path / "one", tmp_path / "two"
-    for d in (root, one, two):
-        d.mkdir()
-    return root, one, two
+def _home(base: Path) -> Path:
+    """A home under `base`."""
+    base.mkdir(parents=True)
+    return base
 
 
-def _dirs(base: Path):
-    """A library and a home under `base`."""
-    root, home = base / "Drive", base / "home"
-    root.mkdir(parents=True)
-    home.mkdir()
-    return root, home
+def on_disk(home: Path) -> dict:
+    """The rows this Mac's store holds."""
+    return machinestore.read(home, machinestore.DEVICES)[displays.KEY]
 
 
-def on_disk(root: Path) -> dict:
-    return json.loads((root / FILE).read_text())["displays"]
+def put_rows(home: Path, rows: dict) -> None:
+    machinestore.write(home, machinestore.DEVICES, {displays.KEY: rows})
 
 
 class Clock:
@@ -52,8 +44,8 @@ class Clock:
         return self.t
 
 
-def opened(root, home, seed=None, **kw) -> DisplayList:
-    store = DisplayList(root, home, seed=seed, **kw)
+def opened(home, seed=None, **kw) -> DisplayList:
+    store = DisplayList(home, seed=seed, **kw)
     store.sync()
     return store
 
@@ -105,15 +97,13 @@ def _running(store, scr, slots, opened_now):
 def rows(tmp_path, monkeypatch):
     """The real panel over four slots and a real store in a scratch library, over stand-in
     displays: two with one name, and a render on both, each with its own flips."""
-    root = tmp_path / "Drive"
-    root.mkdir()
     (tmp_path / "home").mkdir()
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(1600, 900)
-        r.store = opened(root, tmp_path / "home", seed={
+        r.store = opened(tmp_path / "home", seed={
             "Built-in": row(CONTROL), "TV #1": row("output.1", flip_x=True), "TV #2": row("output.1", flip_y=True)})
-        r.root = root
+        r.root = tmp_path / "home"
         slots = r.panel.outputs
         slots[0].win, slots[0].display = "w1", "TV #1"
         slots[0].switches.flip_x = True
@@ -278,7 +268,7 @@ def test_the_switches_are_registered_from_the_configs_launch_values(monkeypatch,
     assert r.calls[0][1].switches is slots[1].switches and r.calls[0][1].switches.picture
 
 
-def test_names_survive_plug_order_and_twins_come_and_go_as_one_memory(macs, tmp_path, monkeypatch):
+def test_names_survive_plug_order_and_twins_come_and_go_as_one_memory(tmp_path, monkeypatch):
     # a lone display and the first of a pair are one memory
     assert wanted({"TV": row("output.1")}, [LAPTOP, TV_LEFT, TV_RIGHT]).shown["TV #1"] == "output.1"
     assert wanted({"TV #1": row("output.1")}, [LAPTOP, TV_LEFT]).shown["TV"] == "output.1"
@@ -294,14 +284,14 @@ def test_names_survive_plug_order_and_twins_come_and_go_as_one_memory(macs, tmp_
     assert a.renders[2][0].index == 2 and b.renders[2][0].index == 1
 
     # a second TV plugged in and out is one memory
-    root, one, _ = macs
-    store = opened(root, one, seed={"TV": row("output.1")})
+    one = _home(tmp_path / "one")
+    store = opened(one, seed={"TV": row("output.1")})
     pair = [TV_LEFT, TV_RIGHT]
     tag = placement.labels(pair)[0]
     assert tag == "TV #1"
     store.set(tag, flip_x=True)
     store.sync()
-    assert list(store.rows) == ["TV"] and on_disk(root)["TV"]["flip_x"] is True
+    assert list(store.rows) == ["TV"] and on_disk(one)["TV"]["flip_x"] is True
     want = wanted(store.current, pair)
     assert want.away == {} and want.renders[1][0].flip_x is True and want.renders[1][0].display == "TV #1"
     store.set("TV #2", target="output.2")
@@ -313,11 +303,11 @@ def test_names_survive_plug_order_and_twins_come_and_go_as_one_memory(macs, tmp_
     assert placement.memory("TV #2") == "TV #2" and placement.memory("DELL (2)") == "DELL"
 
     # a second of a name plugged in mid-run is the same window
-    mid_root, mid_home = _dirs(tmp_path / "mid")
+    mid_home = _home(tmp_path / "mid")
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(1600, 900)
-        store = opened(mid_root, mid_home, seed={"Built-in": row(CONTROL), "TV": row("output.1")})
+        store = opened(mid_home, seed={"Built-in": row(CONTROL), "TV": row("output.1")})
         slots = r.panel.outputs
         slots[0].win, slots[0].display, slots[0].output = "w1", "TV", r.panel.output
         slots[0].also = []
@@ -337,171 +327,73 @@ def test_names_survive_plug_order_and_twins_come_and_go_as_one_memory(macs, tmp_
         d.run(d.click("display.1.flip_x"), d.park(), d.wait(2))
         assert slots[0].switches.flip_x is True, "the tick reaches it"
         store.sync()
-        assert on_disk(mid_root)["TV"]["flip_x"] is True and "TV #1" not in on_disk(mid_root)
+        assert on_disk(mid_home)["TV"]["flip_x"] is True and "TV #1" not in on_disk(mid_home)
         # unplugged again: one row, one window
         scr.pop()
         d.run(d.wait(2))
         assert run.window_on("TV") == (slots[0], None)
 
 
-def test_a_row_under_an_old_label_is_put_right_once(macs):
-    root, one, _ = macs
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {"TV #1": row("output.1", at=5.0)}}))
-    store = opened(root, one)
-    assert list(on_disk(root)) == ["TV"] and list(store.rows) == ["TV"]
+def test_a_row_under_an_old_label_is_put_right_once(tmp_path):
+    one = _home(tmp_path / "one")
+    put_rows(one, {"TV #1": row("output.1", at=5.0)})
+    store = opened(one)
+    assert list(store.rows) == ["TV"]
+    store.set("TV", flip_x=True)
+    store.sync()
+    assert list(on_disk(one)) == ["TV"]
 
 
-# ---- the file
+# ---- this Mac's store
 
 
-def test_two_macs_converge_with_no_ping_pong(macs, monkeypatch):
-    root, one, two = macs
-    wrote = []
-    real = sharedfile.put
-    monkeypatch.setattr(sharedfile, "put", lambda p, t, n=None: (wrote.append(p.name), real(p, t, n)))
-    wall_a, wall_b = Clock(100.0), Clock(100.0)
-    a = opened(root, one, wall=wall_a)
-    b = opened(root, two, wall=wall_b)
-    a.set("TV", target="output.1")
-    wall_b.t = 101.0
-    b.set("TV", target="output.2")      # the same display, chosen on both, the later wins
-    b.set("DELL", target=CONTROL)
-    for _ in range(3):
-        a.sync()
-        b.sync()
-    assert a.rows == b.rows == on_disk(root)
-    assert read(a, "TV") == "output.2" and read(a, "DELL") == CONTROL
-    wrote.clear()
-    for _ in range(6):
-        a.sync()
-        b.sync()
-    assert FILE not in wrote, "the file says it, so neither writes"
-
-
-def test_an_older_copy_landing_over_ours_loses_but_keeps_its_rows(macs):
-    root, one, _ = macs
-    store = opened(root, one, wall=Clock(500.0))
+def test_an_edit_beats_the_row_it_replaces_whatever_the_clock(tmp_path):
+    one = _home(tmp_path / "one")
+    put_rows(one, {"TV": row("output.1", at=9e9)})
+    store = opened(one, wall=Clock(5.0))
     store.set("TV", target="output.2")
     store.sync()
-    good = (root / FILE).read_text()
-    old = {"TV": row("output.1", at=1.0), "Gone": row("output.3", at=2.0)}
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": old}))
-    store.sync()
-    assert on_disk(root)["TV"] == store.rows["TV"] and read(store, "TV") == "output.2"
-    assert read(store, "Gone") == "output.3", "and what it held that we didn't is kept"
-    assert json.loads(good)["displays"]["TV"] == on_disk(root)["TV"]
+    assert on_disk(one)["TV"]["target"] == "output.2"
 
 
-def test_an_edit_beats_the_row_it_replaces_whatever_the_clock(macs):
-    root, one, _ = macs
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {"TV": row("output.1", at=9e9)}}))
-    store = opened(root, one, wall=Clock(5.0))
-    store.set("TV", target="output.2")
-    store.sync()
-    assert on_disk(root)["TV"]["target"] == "output.2"
-
-
-@pytest.mark.parametrize("junk", ['{"schema": "displ', "not json", '{"schema": "displays/2", "displays": {}}',
-                                  '{"schema": "displays/1", "displays": {"TV": 3}}', "[1]", "\xff"])
-def test_an_unreadable_displays_json_is_never_written_over(macs, junk):
-    root, one, _ = macs
-    (root / FILE).write_text(junk, encoding="latin-1")
-    store = opened(root, one, seed={"TV": row("output.1")})
-    assert (root / FILE).read_text(encoding="latin-1") == junk
-    assert store.current == {"TV": row("output.1")} and "could not be read" in store.said
-    store.set("DELL", target="output.2")
-    store.sync()
-    assert (root / FILE).read_text(encoding="latin-1") == junk
-    # good again: what stood goes in, with no restart
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {"Other": row("output.3")}}))
-    store.sync()
-    assert set(on_disk(root)) == {"TV", "DELL", "Other"} and store.said == ""
-
-
-# ---- the library away
-
-
-def test_the_library_away_runs_on_this_macs_copy_and_catches_up(macs):
-    root, one, _ = macs
-    opened(root, one, seed={"TV": row("output.1")})
-    gone = root.with_name("elsewhere")
-    root.rename(gone)
-    store = opened(root, one)
-    assert store.rows == {"TV": row("output.1")} and "isn't there" in store.said
-    assert not root.exists(), "nothing is made in a folder that isn't there"
-    store.set("TV", target="output.2")
-    store.sync()
-    json_copy = json.loads((one / COPY).read_text())
-    assert json_copy["displays"]["TV"]["target"] == "output.2", "the change waits in the copy"
-    # a restart while it's away: the copy carries the change
-    store = opened(root, one)
-    assert read(store, "TV") == "output.2"
-    # back, with no restart
-    gone.rename(root)
-    store.sync()
-    assert on_disk(root)["TV"]["target"] == "output.2" and store.said == ""
-
-
-def test_a_stalled_drive_holds_up_neither_the_launch_nor_a_frame(macs, monkeypatch):
-    root, one, _ = macs
-    release = threading.Event()
-    real = displays._cycle
-    monkeypatch.setattr(displays, "LAUNCH_S", 0.05)
-    monkeypatch.setattr(displays, "_cycle", lambda *a: (release.wait(displays.SYNC_S), real(*a))[1])
+def test_a_change_is_written_off_the_frame_once_it_has_stood(tmp_path):
+    one = _home(tmp_path / "one")
     clock = Clock(10.0)
-    store = DisplayList(root, one, seed={"TV": row("output.1")}, clock=clock)
-    assert store.rows == {"TV": row("output.1")} and "isn't answering" in store.said
+    store = DisplayList(one, seed={"TV": row("output.1")}, clock=clock)
     store.set("TV", target="output.2")
     store.look()
-    clock.t += displays.STALL_S + 1
+    assert displays.stored(one) is None, "nothing written on the frame"
+    clock.t += metastore.SAVE_S + 1
     store.look()
-    assert "isn't answering" in store.said
-    release.set()
     store.sync()
-    assert on_disk(root)["TV"]["target"] == "output.2" and store.said == ""
+    assert on_disk(one)["TV"]["target"] == "output.2"
+    assert [p.name for p in one.iterdir()] == [machinestore.FILE]
 
 
-def test_a_quit_writes_this_macs_copy_and_says_when_it_cannot(tmp_path, monkeypatch, capsys):
-    root, one = _dirs(tmp_path / "stuck")
-    store = opened(root, one, seed={"TV": row("output.1")})
-    hold, entered = threading.Event(), threading.Event()
-    real = sharedfile.put
-    real_close_s = displays.CLOSE_S
-
-    def stuck(path, text, tmp_name=None, still=None):
-        if tmp_name is None:            # the worker's write, not the quit's
-            entered.set()
-            hold.wait(displays.SYNC_S)
-        real(path, text, tmp_name, still)
-
-    monkeypatch.setattr(sharedfile, "put", stuck)
-    monkeypatch.setattr(displays, "CLOSE_S", 0.0)
+def test_a_quit_writes_what_waits_and_says_when_it_cannot(tmp_path, monkeypatch, capsys):
+    one = _home(tmp_path / "quit")
+    store = opened(one, seed={"TV": row("output.1")})
     store.set("TV", target="output.2")
-    assert entered.wait(displays.SYNC_S)
     store.set("TV", flip_x=True)
     store.close()
-    saved = json.loads((one / COPY).read_text())["displays"]["TV"]
+    saved = on_disk(one)["TV"]
     assert saved["target"] == "output.2" and saved["flip_x"] is True, "the newest, at the quit"
-    hold.set()
-    assert store._local.wait(displays.SYNC_S)
-    assert json.loads((one / COPY).read_text())["displays"]["TV"]["flip_x"] is True, "and it stays"
-    monkeypatch.setattr(sharedfile, "put", real)
-    monkeypatch.setattr(displays, "CLOSE_S", real_close_s)
-    again = opened(root, one)
+    again = opened(one)
     assert displays.read_row(again.current["TV"])["flip_x"] is True
 
-    root, one = _dirs(tmp_path / "full")
+    full = _home(tmp_path / "full")
     notes = []
-    store = opened(root, one, notes=notes)
-    store.set("TV", target="output.2")
-    store.sync()
+    store = opened(full, notes=notes)
 
     def refused(*_a, **_k):
-        raise OSError("disk full")
+        raise machinestore.StoreError("disk full")
 
-    monkeypatch.setattr(sharedfile, "put", refused)
+    monkeypatch.setattr(machinestore, "write", refused)
+    store._saver._write = refused
+    store.set("TV", target="output.2")
     store.close()
-    assert any("not saved at quit" in n for n in notes) and "not saved at quit" in capsys.readouterr().err
+    assert any("a row just chosen is lost" in n for n in notes)
+    assert "disk full" in capsys.readouterr().err and "disk full" in store.said
 
 
 # ---- the seed
@@ -543,156 +435,62 @@ def test_a_name_away_is_seeded_and_an_index_away_is_not():
 
 
 def test_the_seed_is_spent_once_per_mac(tmp_path):
-    root, one = _dirs(tmp_path / "first")
+    one = _home(tmp_path / "first")
+    opened(one, seed={"TV": row("output.1")})
+    assert on_disk(one) == {"TV": row("output.1")}
     notes = []
-    opened(root, one, seed={"TV": row("output.1")}, notes=notes)
-    assert on_disk(root) == {"TV": row("output.1")}
-    assert json.loads((root / FILE).read_text())["schema"] == SCHEMA == "displays/1"
-    assert any("made from" in n for n in notes)
-    notes = []
-    opened(root, one, seed={"TV": row("output.2"), "New": row("output.3")}, config_says=["monitor"], notes=notes)
-    assert on_disk(root) == {"TV": row("output.1")}, "the seed is spent"
+    opened(one, seed={"TV": row("output.2"), "New": row("output.3")}, config_says=["monitor"], notes=notes)
+    assert on_disk(one) == {"TV": row("output.1")}, "the seed is spent"
     assert any("config.toml's monitor isn't read" in n for n in notes)
 
-    # the home as the library spends it too
-    home = tmp_path / "homelib"
-    home.mkdir()
     a, b = Screen("A", 0, 0, 1920, 1080, (0, 0)), Screen("B", 1920, 0, 1920, 1080, (1920, 0))
+    home = _home(tmp_path / "home")
     store = DisplayList.open(_cfg(monitor=-1), home, [a, b])
-    store.sync()
     store.close()
-    assert store.path.parent == home and (home / COPY).exists()
     store = DisplayList.open(_cfg(monitor=-1), home, [b, a])
-    store.sync()
     assert set(store.rows) == {"A"} and list(wanted(store.current, [b, a]).renders[1]) == [
         displays.Opening("A", 1)]
 
     # a launch that saw no displays spends nothing
-    root, home = _dirs(tmp_path / "none")
-    cfg = {**_cfg(monitor=0), "library": {"path": str(root)}}
-    store = DisplayList.open(cfg, home, [])
-    store.sync()
+    home = _home(tmp_path / "none")
+    store = DisplayList.open(_cfg(monitor=0), home, [])
     store.close()
-    assert not store.seeded and not json.loads((home / COPY).read_text())["seeded"]
-    store = DisplayList.open(cfg, home, [LAPTOP])
+    assert displays.stored(home) is None
+    store = DisplayList.open(_cfg(monitor=0), home, [LAPTOP])
     store.sync()
-    assert store.seeded and on_disk(root) == {"Built-in": row("output.1")}
+    assert on_disk(home) == {"Built-in": row("output.1")}
 
 
-def test_a_second_mac_adds_only_what_the_rows_lack(tmp_path):
-    root, one = _dirs(tmp_path / "macs")
-    two = tmp_path / "macs" / "two"
-    two.mkdir()
-    opened(root, one, seed={"TV": row("output.1")})
-    opened(root, two, seed={"TV": row("output.2"), "DELL": row(CONTROL)})
-    assert on_disk(root) == {"TV": row("output.1"), "DELL": row(CONTROL)}
-
-    # a Mac with no say adds no display to rows it finds
-    root, home = _dirs(tmp_path / "nosay")
-    cfg = {**_cfg(), "library": {"path": str(root)}}
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {"Projector": row("output.1", at=5.0)}}))
-    store = DisplayList.open(cfg, home, [LAPTOP])
-    store.sync()
-    assert set(store.rows) == {"Projector"}, "output 1 has a row: nothing added"
-    (root / FILE).unlink()
-    (home / COPY).unlink()
-    store = DisplayList.open(cfg, home, [LAPTOP])
-    store.sync()
-    assert on_disk(root) == {"Built-in": row("output.1")}
-
-    # an existing row keeps its target
-    root, home = _dirs(tmp_path / "keeps")
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {"Built-in": {"target": "output.2"}}}))
-    store = DisplayList.open({**_cfg(), "library": {"path": str(root)}}, home, [LAPTOP])
-    store.sync()
-    assert displays.read_row(store.current["Built-in"])["target"] == "output.2"
+def test_a_window_with_no_say_adds_no_display_where_its_target_has_one():
+    store = DisplayList(None, seed={"Built-in": row("output.1"), "TV": row("output.1")},
+                        no_say={"TV"})
+    assert set(store.rows) == {"Built-in"}, "output 1 has a row: nothing added"
+    store = DisplayList(None, seed={"Built-in": row(CONTROL), "TV": row("output.1")},
+                        no_say={"TV"})
+    assert set(store.rows) == {"Built-in", "TV"}
 
 
 def test_a_config_that_did_not_read_seeds_nothing_and_runs_on_a_default(tmp_path):
-    root, one = _dirs(tmp_path / "held")
-    held = opened(root, one, seed={"TV": row("output.1")}, hold_seed=True)
-    assert not (root / FILE).exists(), "a default nobody chose isn't written"
+    one = _home(tmp_path / "held")
+    held = opened(one, seed={"TV": row("output.1")}, hold_seed=True)
+    assert displays.stored(one) is None, "a default nobody chose isn't written"
     assert held.current == {"TV": row("output.1")} and "didn't read" in held.said
     # a display chosen meanwhile is kept
     held.set("DELL", target="output.2")
     held.sync()
-    assert list(on_disk(root)) == ["DELL"]
-    again = opened(root, one, seed={"TV": row("output.1")})
-    assert set(on_disk(root)) == {"TV", "DELL"} and again.seeded, "the next good launch reads it"
+    assert list(on_disk(one)) == ["DELL"]
 
     # a choice under a held seed keeps the default's other rows
-    store = DisplayList(Path("/nonexistent-sc2"), None, seed={"Built-in": row("output.1"), "B": row("")},
-                        hold_seed=True, local_only=True)
+    store = DisplayList(None, seed={"Built-in": row("output.1"), "B": row("")}, hold_seed=True)
     store.set("B", flip_x=True)
     assert wanted(store.current, [LAPTOP]).renders[1][0].display == "Built-in"
     assert read_flip(store, "B")
 
-    # real rows read under a held seed replace the default
-    root, one = _dirs(tmp_path / "real")
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {"TV": row("output.2", at=5.0)}}))
-    store = opened(root, one, seed={"Built-in": row("output.1")}, hold_seed=True)
+    # rows this Mac holds replace the default
+    real = _home(tmp_path / "real")
+    put_rows(real, {"TV": row("output.2", at=5.0)})
+    store = opened(real, seed={"Built-in": row("output.1")}, hold_seed=True)
     assert set(store.current) == {"TV"}, "a default nobody chose gives way"
-
-    # with the library away the default is unspent
-    root, home = tmp_path / "away" / "Drive", tmp_path / "away" / "home"
-    home.mkdir(parents=True)
-    cfg = {**_cfg(), "library": {"path": str(root)}}
-    store = DisplayList.open(cfg, home, [LAPTOP])
-    assert wanted(store.current, [LAPTOP]).renders[1][0].display == "Built-in" and not store.seeded
-    store.close()
-    root.mkdir()
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {"Projector": row("output.1", at=5.0)}}))
-    store = DisplayList.open(cfg, home, [LAPTOP])
-    store.sync()
-    assert set(store.current) == {"Projector"} and store.seeded
-
-
-def test_the_library_opened_is_the_configs_or_this_macs_last_never_the_home(tmp_path):
-    root, home = _dirs(tmp_path / "cfg")
-    cfg = {**_cfg(monitor=0), "library": {"path": str(root)}}
-    store = DisplayList.open(cfg, home, [LAPTOP])
-    store.sync()
-    assert on_disk(root) == {"Built-in": row("output.1")} and store.path.parent == root
-    assert (home / COPY).exists()
-    bad = {**_cfg(), "library": {"path": str(root)}, "error": "config.toml: bad"}
-    (home / COPY).unlink()
-    store = DisplayList.open(bad, home, [LAPTOP])
-    assert not store.seeded and store.held
-
-    # a config that won't parse finds the library from this Mac's copy
-    root, home = _dirs(tmp_path / "typo")
-    good = {**_cfg(monitor=0), "library": {"path": str(root)}}
-    store = DisplayList.open(good, home, [LAPTOP])
-    store.sync()
-    store.close()
-    typo = {**_cfg(), "library": {"path": ""}, "error": "config: bad"}
-    store = DisplayList.open(typo, home, [LAPTOP])
-    assert store.root == root and displays.read_row(store.current["Built-in"])["target"] == "output.1"
-    store.set("Built-in", flip_x=True)
-    store.sync()
-    assert on_disk(root)["Built-in"]["flip_x"] is True
-    assert not (home / FILE).exists(), "nothing goes astray in the home"
-
-    # with no library known a choice is kept for a good launch
-    root, home = _dirs(tmp_path / "unknown")
-    store = DisplayList.open(typo, home, [LAPTOP])
-    assert store.local_only and store.current == {"Built-in": row("output.1")}
-    store.set("Built-in", flip_y=True)
-    store.sync()
-    store.close()
-    assert not (home / FILE).exists() and not (root / FILE).exists()
-    good = {**_cfg(), "library": {"path": str(root)}}
-    store = DisplayList.open(good, home, [LAPTOP])
-    store.sync()
-    assert on_disk(root)["Built-in"]["flip_y"] is True, "what was chosen reaches the library"
-
-    # a library in the home is still found with no copy
-    bare = tmp_path / "bare"
-    bare.mkdir()
-    (bare / FILE).write_text(json.dumps({"schema": SCHEMA, "displays": {"TV": row("output.2", at=5.0)}}))
-    store = DisplayList.open(typo, bare, [LAPTOP])
-    assert not store.local_only and displays.read_row(store.current["TV"])["target"] == "output.2"
-    assert set(store.current) == {"TV"}
 
 
 # ---- --laptop

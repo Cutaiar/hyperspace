@@ -42,6 +42,7 @@ from . import machinestore
 
 SAVE_S = 2.0            # a change is written this long after the last one
 JOIN_S = 2.0            # how long a flush waits for a write under way
+WORDS = {machinestore.META: "the meta controller", machinestore.DEVICES: "this Mac's device settings"}
 KEYS = ("values", "modules", "bank", "startup", "plays", "layout")
 _EMPTY: dict[str, Any] = {"values": {}, "modules": {}, "bank": [], "startup": None,
                           "plays": None, "layout": {}}
@@ -63,13 +64,15 @@ def read(machine: Path) -> dict[str, Any]:
 
 
 class Saver:
-    """Writes the ``meta`` namespace off the frame thread (the module's words).
-    `clock` is the offers' time; `write` the store's writer, a test's to
-    replace."""
+    """Writes the ``meta`` namespace off the frame thread (the module's words);
+    another owner's keys with `owner` (the display rows, `devices`). `clock` is
+    the offers' time; `write` the store's writer, a test's to replace."""
 
     def __init__(self, machine: Path, *, clock: Callable[[], float] = time.monotonic,
-                 write: Callable[[Path, str, dict], bool] = machinestore.write):
+                 write: Callable[[Path, str, dict], bool] = machinestore.write,
+                 owner: str = machinestore.META):
         self.machine = Path(machine)
+        self.owner = owner
         self.clock = clock
         self._write = write
         self.error = ""
@@ -118,11 +121,11 @@ class Saver:
     def _put(self, state: dict) -> None:
         with self._busy:
             try:
-                if self._write(self.machine, machinestore.META, state):
+                if self._write(self.machine, self.owner, state):
                     self.writes += 1
                 self.error = ""
             except (machinestore.StoreError, OSError) as e:
-                self.error = f"the meta controller was not saved: {e}"
+                self.error = f"{WORDS.get(self.owner, self.owner)} not saved: {e}"
                 self._last = None       # the next offer is a change again
 
     def _run(self) -> None:
