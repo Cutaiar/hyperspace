@@ -631,12 +631,12 @@ def _kinect_radar(tmp_path, monkeypatch, width):
 
 def _players_layout(tmp_path, monkeypatch, width):
     """The board's boxes at one width, across scales and seat counts: cards inside their lanes,
-    cells inside their cards, lanes and tray inside the width."""
+    cells inside their cards, lanes inside the width."""
     for s in (1.0, 1.6, 2.4):
         for n in (0, 1, 5, 9):
             roles = [f"r{k}" for k in range(n)]
             duties = {1: Duty.ON_AIR, 2: Duty.OFF_AIR, 3: Duty.ON_AIR, 4: Duty.ON_AIR}
-            bd = ui_players.lay_out(width, duties, {1: roles, 2: roles}, s, tray=n)
+            bd = ui_players.lay_out(width, duties, {1: roles, 2: roles}, s)
             for c in bd.cards.values():
                 lane = bd.lanes[duties[c.number]]
                 assert lane[0] <= c.rect[0] and c.rect[2] <= lane[2] + 0.01
@@ -644,7 +644,7 @@ def _players_layout(tmp_path, monkeypatch, width):
                 for _role, cell in c.cells:
                     assert c.rect[0] <= cell[0] and cell[2] <= c.rect[2] + 0.01
                     assert c.rect[1] <= cell[1] and cell[3] <= c.rect[3] + 0.01
-            for b in (*bd.lanes.values(), bd.tray, *bd.tray_cells):
+            for b in bd.lanes.values():
                 assert 0 <= b[0] and b[2] <= width + 0.01
                 assert b[3] <= bd.h + 0.01
 

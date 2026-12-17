@@ -597,11 +597,6 @@ class PanelClient:
         got = self.api.pad_feel(self.me)
         return got if isinstance(got, dict) else None
 
-    def loose(self) -> dict[str, Any]:
-        """What the Mac sees that no entry reads (`Surface.loose`), read at once."""
-        got = self.api.loose(self.me)
-        return got if isinstance(got, dict) else {"items": [], "midi_why": ""}
-
     def interface(self, role: str) -> dict[str, Any] | None:
         """Interface `role` and its analyzers on the shared device list
         (`Surface.interface`), read at once; None when refused."""

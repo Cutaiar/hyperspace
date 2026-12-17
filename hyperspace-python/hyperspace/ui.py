@@ -1466,10 +1466,6 @@ class Panel:
                 if self._desk_target(a):
                     m.item("Any desk", lambda: arm(a.id, "desk"))
                 self._learn_pairs(a, p, m)
-                # plugged in, held by nobody (the board's tray): said, so it is found
-                for h in ui_players.tray(self):
-                    m.note(f"{h.name}: nobody holds it — drag it to a player "
-                           "in the PLAYERS section")
             ui_graph.route_from_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return

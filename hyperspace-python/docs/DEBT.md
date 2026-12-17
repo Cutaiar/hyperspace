@@ -43,10 +43,10 @@ fix deletes the entry and its pointers.
 
 ### deviceset-over-device-list
 
-- **Where:** `hyperspace/detected.py:DeviceSet` (`__getattr__`), `hyperspace/devicelist.py`, `hyperspace/surface/players.py` (`loose`, `adopt`, `here`), `hyperspace/ui_players.py` (the tray)
-- **What it does now:** the registry's store is a `DeviceSet`: detected hardware over `<library>/devices.json`, whose entries of detected kinds it drops. Every other question (the board's list read, the tray's adopt and on/off) goes through to the device list, so the tray, the adopt and the `here` verbs still exist, though detection leaves nothing loose to adopt.
-- **The proper fix:** the meta controller's entries (analyzers, bridge, OSC, MIDI-out) from its own state, the device list and its files deleted, the tray, `adopt` and `here` deleted with their tests, and `DeviceSet` answering the registry alone.
-- **Cost while it stays:** a reader meets two lists; the tray's code and its tests are kept for a list that holds no hardware.
+- **Where:** `hyperspace/detected.py:DeviceSet` (`__getattr__`), `hyperspace/devicelist.py`
+- **What it does now:** the registry's store is a `DeviceSet`: detected hardware, the app's own and the meta controller's analyzers over `<library>/devices.json`, whose entries of detected and own kinds it drops. The list still holds what is neither: the Leap (not detected until its USB ids are in the catalog), the bridge, OSC and MIDI-out entries, recorded clouds (DEBT `clouds-in-the-device-list`), and the interfaces a spawn's device members or an interface's edit adds (`DeviceList.adopt`). Its per-Mac on/off (`devices.here.json`) and its last copy (`devices.last.json`) stay with it. The player board's tray and its `adopt` and `here` verbs are gone.
+- **The proper fix:** the Leap detected by its USB ids; the bridge, OSC and MIDI-out entries in the meta controller's state (`meta.bridge`, `meta.osc`, `meta.midi_out`); clouds as a patch's media source; then the device list and its files deleted, and `DeviceSet` answering the registry alone.
+- **Cost while it stays:** a reader meets two lists, and the shared list's file and its worker stay for a handful of entries.
 
 ### meta-state-in-an-install-files-shape
 
@@ -148,7 +148,7 @@ fix deletes the entry and its pointers.
 
 ### player-steps-unlabelled
 
-- **Where:** `hyperspace/surface/players.py` (`move_player`, `register`, `adopt`)
+- **Where:** `hyperspace/surface/players.py` (`move_player`, `register`)
 - **What it does now:** the undo step a player verb lands in is the one `MetaController.move_player` or `register` pushes, labelled as the meta controller labels it ("player 2 to off air"), not with the client that sent it; the surface closes it when the verb lands.
 - **The proper fix:** the meta controller's pushes take a label from their caller, and the control API passes `<client>: <label>`, keeping the words the board's ⌘Z line says.
 - **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.

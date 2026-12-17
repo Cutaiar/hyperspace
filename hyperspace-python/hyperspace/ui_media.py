@@ -258,16 +258,15 @@ def _rows(panel, st: dict, rows_shown: int) -> None:
 # ---- NDI both ways: the other Mac's picture as a live feed ----
 
 def ndi_listening(panel) -> bool:
-    """Does this Mac look for NDI senders (an `ndi` entry, on here)?"""
+    """Does this Mac look for NDI senders (the app's own receiver, on here)?"""
     client = ui_client.of(panel)
     got = client.media_feeds() if client is not None else None
     return bool(got and got["ndi"])
 
 
 def listen_ndi(panel, on: bool) -> None:
-    """Look for NDI senders on this Mac, or stop (`find_ndi`): the shared
-    device list gets an `ndi` entry the first time (both Macs then have it),
-    and it is turned on or off here alone. Said when it lands."""
+    """Look for NDI senders on this Mac, or stop (`find_ndi`): the app's own
+    receiver on or off in this Mac's settings. Said when it lands."""
     st, client = _state(panel), ui_client.of(panel)
     if client is None:
         return

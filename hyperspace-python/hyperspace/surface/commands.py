@@ -54,10 +54,8 @@ The verbs and their arguments (`VERBS`):
   ``centre``, ``step`` or ``mirror`` for this run. A Kinect's verbs
   (`kinects`), each a batch of its own, in the ``panel`` role alone.
 - ``move_player``: player `id` (its number) to ``duty``; ``register``: it
-  holds ``role``; ``adopt``: ``entry``, a controller the Mac sees, onto the
-  shared device list and held by it; ``here``: controller `id` (a role)
-  ``on`` or off on this Mac alone. The players' verbs (`players`), each a
-  batch of its own, in the ``panel`` role alone.
+  holds ``role``. The players' verbs (`players`), each a batch of its own,
+  in the ``panel`` role alone.
 - ``display_target``: display `id` shows ``target`` (words: ``""`` for
   nothing, ``control``, ``output.N``); ``display_tick``: its ``tick``
   (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``. The
@@ -296,8 +294,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "switch_channels": ((), ()),
     "move_player": (("duty",), ()),
     "register": (("role",), ()),
-    "adopt": (("entry",), ()),
-    "here": (("on",), ()),
     "link": (("on",), ()),
     "light": (("velocity",), ()),
     "dismiss": ((), ()),
@@ -369,7 +365,7 @@ LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place")
 # the players' moves and the device list's (`players`)
-PLAYER_VERBS = ("move_player", "register", "adopt", "here")
+PLAYER_VERBS = ("move_player", "register")
 # an analyzer's bands (`analyzers`)
 ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
 # an interface's analyzers on the shared device list, and an analyzer's bands (`analyzers`)

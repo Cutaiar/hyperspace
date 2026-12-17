@@ -816,13 +816,6 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the players")
         return players.players(*self._held(self.deck_of(by)))
 
-    def loose(self, by: Client) -> dict[str, Any] | Refusal:
-        """What the Mac sees that no entry reads (`players.loose`). It looks at the
-        hardware: asked once a second at most. The ``panel`` role's alone."""
-        if by.role != PANEL:
-            return Refusal(ROLE, f"a {by.role} client may not read the devices")
-        return players.loose(self._held(self.deck_of(by))[1])
-
     def status(self, by: Client) -> dict[str, Any] | Refusal:
         """The SYSTEM page's status lines on `by`'s deck: the hot reloader's,
         the stall log's, the frame times, the GPU blocks, the devices, the outputs published

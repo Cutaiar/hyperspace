@@ -8,13 +8,11 @@ desk. A move stays until someone moves it back.
 
 - **A duty:** drag a token to the other lane, or click the token and then the lane.
 - **A controller:** drag it to another token, or click it and then the token.
-- **A new controller:** drag it from the tray to a token, or click it and then the token.
 
 Each is said as it lands: on the line under the lanes and in the
 footer (`PanelClient.note`, or `warn` for a move the file did not keep). The board reads and moves through the panel's client
-(`ui_client`) alone: who holds what is its `players` read, the tray its
-`loose`, and the moves are the control API's ``move_player``, ``register``,
-``adopt`` and ``here`` (`surface.players`), which land through
+(`ui_client`) alone: who holds what is its `players` read, and the moves are the
+control API's ``move_player`` and ``register`` (`surface.players`), which land through
 `MetaController.move_player` and `register` and nothing else: where a player's deck is,
 and what a row does when it gets there, is the meta controller's, not the board's. They
 land in the scene-setter slot, after every device has acted, since `register` can close
@@ -27,17 +25,12 @@ stays where it is, and that is said too.
 PLAYERS), and nowhere else: no window of its own, and no key opens it. Every
 size is `lay_out`, a plain function of the width, tested at 240, 320 and large.
 
-**The tray** is what nobody holds. Every listed controller has a
-holder (player 1, unless told), so what can be in it is what the Mac sees and the
-device list doesn't: a pad or a MIDI port (`loose`, looked for every `LOOSE_S`, and
-for MIDI not at all if ``[midi] enabled = false``). **It waits there until it is dragged
-to a player:** that adopts it (`adopt`, `devicelist`), on both
-Macs, under a role that rows can name from then on. Nothing is adopted by plugging in.
-A token may hold nothing: a player with no controller is drawn dim, as an empty seat,
+**Every listed controller has a holder:** what is plugged in is listed
+(`detected`), and one no player holds is player 1's until it is moved. A token may hold nothing: a player with no controller is drawn dim, as an empty seat,
 and takes a controller like any other.
 
 **Ids** for `tests/ui_driver.py`: ``players.lane.on_air``, ``players.lane.off_air``,
-``players.p<n>``, ``players.ctl.<role>``, ``players.tray.<k>``, ``players.here``.
+``players.p<n>``, ``players.ctl.<role>``.
 
 Drawn with imgui's draw list, as the desk is, so it draws in a headless test.
 """
@@ -45,7 +38,6 @@ Drawn with imgui's draw list, as the desk is, so it draws in a headless test.
 from __future__ import annotations
 
 import math
-import time
 from dataclasses import dataclass, field
 from functools import partial
 
@@ -58,7 +50,7 @@ from .surface import Command
 from .surface import players as players_api
 
 STATE = "_players_ui"     # on the panel: {"sel", "drag", "said", …}
-SEL_PLAYER, SEL_CTL, SEL_TRAY = "player", "ctl", "tray"
+SEL_PLAYER, SEL_CTL = "player", "ctl"
 LANES = (Duty.ON_AIR, Duty.OFF_AIR)
 WORDS = {Duty.ON_AIR: "on air", Duty.OFF_AIR: "off air"}
 
@@ -69,20 +61,12 @@ BADGE = 30.0
 CELL_W, CELL_H = 42.0, 42.0
 BESIDE = 440.0           # this wide, the lanes side by side; narrower, one over the other
 DRAG_PX = 4.0            # past this a press on a token is a drag
-LOOSE_S = 1.0            # how often the tray looks for a controller nobody lists
 STAYS = " Stays until moved."
-HINT = "Drag a player across to change duty. Drag a controller to another player, or a new one from the tray."
-TRAY_NONE = "nothing loose"
+HINT = "Drag a player across to change duty. Drag a controller to another player."
 # The board's own words. Lower case with the rest of the interface;
 # named because each is measured for its room as well as
 # drawn, and a width probe that says something else is a silent cut.
 PLAYER_WORD = "player"
-NOBODY = "nobody holds"
-ADOPT_TIP = ("Seen on this Mac, and nobody holds it. Drag it to a player: it joins the list "
-             "both Macs share, as {role}, and rows can name it. Nothing joins by plugging in.")
-TWINS_TIP = " Two desks with one name show as one here: MIDI can't tell them apart."
-HERE_TIP = "On this Mac only. The other Mac says for itself, as it may not have this one."
-TRAY_TIP = "Seen on this Mac, and nobody can hold it here: this panel has no device list."
 STATE_WORDS = {"on": "connected", "lost": "lost", "off": "off on this Mac",
                "error": "error", "gone": "not listed now"}
 
@@ -102,9 +86,7 @@ class Held:
     glyph: str               # `GLYPHS`' key
     name: str                # in words: "DualSense Edge"
     state: str               # `STATE_WORDS`' key
-    entry: dict | None = None    # a loose one's: what adopting it lists (`devicelist`)
     kind: str = field(default="", compare=False)    # the device's kind: "gamepad", "midi" …
-    adopt_as: str | None = field(default=None, compare=False)   # a loose one's role, adopted now
 
 
 @dataclass
@@ -121,8 +103,6 @@ class Board:
     s: float
     lanes: dict[Duty, Rect]
     cards: dict[int, Card]
-    tray: Rect
-    tray_cells: list[Rect]
 
 
 def _wrap(items: int, per_row: int) -> int:
@@ -134,7 +114,7 @@ def _per_row(w: float, cell: float, gap: float) -> int:
 
 
 def lay_out(w: float, duties: dict[int, Duty], holds: dict[int, list[str]], s: float = 1.0,
-            tray: int = 0, x: float = 0.0, y: float = 0.0) -> Board:
+            x: float = 0.0, y: float = 0.0) -> Board:
     """Every rectangle of the board, `w` wide from (`x`, `y`), at scale `s`: nothing
     passes `w`, whatever anyone holds. Lanes side by side from `BESIDE`, else one
     over the other; a lane with nobody in it keeps a token's room to drop into."""
@@ -180,15 +160,7 @@ def lay_out(w: float, duties: dict[int, Duty], holds: dict[int, list[str]], s: f
         low = max(bottoms.values())
         lanes = {d: (r[0], r[1], r[2], low) for d, r in lanes.items()}
         cursor = low + gap
-    tray_cell = min(CELL_W * s, w - 2 * pad)
-    per_tray = _per_row(w - 2 * pad, tray_cell, 0.0)
-    tray_h = head + (_wrap(tray, per_tray) * cell_h if tray else 0.0) + pad
-    cells = [(x + pad + (k % per_tray) * tray_cell, cursor + head + (k // per_tray) * cell_h,
-              x + pad + (k % per_tray + 1) * tray_cell,
-              cursor + head + (k // per_tray + 1) * cell_h)
-             for k in range(tray)]
-    return Board(w, cursor + tray_h - y, s, lanes, cards,
-                 (x, cursor, x + w, cursor + tray_h), cells)
+    return Board(w, cursor - y, s, lanes, cards)
 
 
 # ---------------------------------------------------------------- what is there
@@ -286,42 +258,6 @@ def words_of(item: dict) -> str:
     return _glyph_key(item)[1]
 
 
-def _loose_held(item: dict) -> Held:
-    """A controller the tray shows, from the read (`surface.players.loose`)."""
-    if item["kind"] == "midi":
-        glyph = "apc40" if item["apc"] else "midi"
-    else:
-        m = item["model"]
-        glyph = "xbox" if m is None else _glyph_of(m["id"], m["family"])
-    return Held(item["name"], glyph, item["name"], "on", item["entry"], kind=item["kind"],
-                adopt_as=item.get("adopt_as"))
-
-
-def loose(panel, st: dict | None = None) -> list[Held]:
-    """What the Mac sees that no entry reads (the module's tray), through the panel's
-    client. Why MIDI could not be looked at, when it was looked for, is `st["midi_why"]`."""
-    c = ui_client.of(panel)
-    if c is None:
-        return []
-    got = c.loose()
-    if st is not None and got["midi_why"] is not None:
-        st["midi_why"] = got["midi_why"]
-    return [_loose_held(item) for item in got["items"]]
-
-
-def _tray(panel, st: dict, now: float | None = None) -> list[Held]:
-    now = time.monotonic() if now is None else now
-    if now - st.get("loose_at", -LOOSE_S) >= LOOSE_S:
-        st["loose_at"], st["loose"] = now, loose(panel, st)
-    return st.get("loose", [])
-
-
-def tray(panel) -> list[Held]:
-    """The tray as the board last looked (at most every LOOSE_S): what the Mac
-    sees and nobody holds — the param menu's Learn says each one is waiting."""
-    return _tray(panel, _state(panel))
-
-
 def summary(panel) -> str:
     """Who is where, in a line, for a folded header and the footer's chip: the
     players holding a controller, "—" for a lane with none of them."""
@@ -356,13 +292,6 @@ def give_words(role: str, number: int, deck: int, reopened: bool, address: str |
     if no_first_pad:
         words += " No pad is player 1's: the bare pad rows wait for one."
     return words
-
-
-def adopt_words(name: str, role: str, number: int, deck: int) -> str:
-    """What adopting a controller does, said as it happens. Not that the other Mac has it:
-    that's for the library to deliver, and `DeviceList.said` warns if it can't."""
-    return (f"{name} adopted as {role}: player {number} holds it here, on deck {deck}. "
-            "It goes on the list both Macs share.")
 
 
 def _say(panel, st: dict, words: str, error: str = "", *, takes_back: bool = False) -> None:
@@ -430,30 +359,6 @@ def give(panel, role: str, number: int) -> None:
            label=f"{role} to player {number}", heard=partial(_told, panel, said, "Not given:"))
 
 
-def adopt(panel, h: Held, number: int) -> None:
-    """A controller from the tray to player `number` (``adopt``): into the list both Macs
-    share, then held and pointed as any other; said when it lands. Who holds it is a step
-    on the meta stack like any move, so an earlier move's undo can't take it from them. ⌘Z
-    gives it back to player 1 and leaves it on the list, shared as that is, so ⌘Z isn't
-    promised."""
-    view, c = _view(panel), ui_client.of(panel)
-    if view is None or c is None or view["list"] is None or h.entry is None:
-        return
-    # gone from the tray now, and looked for again next frame, where its entry speaks for it:
-    # the cell still drawn this second can't adopt a second seat
-    st = _state(panel)
-    shown = list(st.get("loose", ()))
-    if h in shown:
-        shown.remove(h)
-    st["loose"], st["loose_at"] = shown, -LOOSE_S
-
-    def said(st: dict, got: dict) -> None:
-        _say(panel, st, adopt_words(h.name, got["role"], number, got["deck"]),
-             got["error"] or got["said"])
-    c.send(Command("adopt", str(number), {"entry": h.entry}),
-           label=f"{h.name} to player {number}", heard=partial(_told, panel, said, "Not adopted:"))
-
-
 def _clicked_lane(panel, st: dict, duty: Duty) -> None:
     sel = st["sel"]
     if sel is not None and sel[0] == SEL_PLAYER:
@@ -463,18 +368,11 @@ def _clicked_lane(panel, st: dict, duty: Duty) -> None:
         st["said"], st["said_warn"] = "Click a player first, then the lane.", False
 
 
-def _clicked_tray(st: dict, h: Held) -> None:
-    st["sel"] = None if st["sel"] == (SEL_TRAY, h) else (SEL_TRAY, h)
-
-
 def _clicked_card(panel, st: dict, number: int) -> None:
     sel = st["sel"]
     if sel is not None and sel[0] == SEL_CTL:
         give(panel, sel[1], number)
         st["sel"] = None
-    elif sel is not None and sel[0] == SEL_TRAY:
-        st["sel"] = None
-        adopt(panel, sel[1], number)
     else:
         st["sel"] = None if sel == (SEL_PLAYER, number) else (SEL_PLAYER, number)
 
@@ -485,11 +383,6 @@ def _clicked_ctl(panel, st: dict, role: str) -> None:
     sel = st["sel"]
     view = _view(panel)
     number = _holder(view, role) if view is not None else None
-    if sel is not None and sel[0] == SEL_TRAY:
-        st["sel"] = None
-        if number is not None:
-            adopt(panel, sel[1], number)
-        return
     if (sel is not None and sel[0] == SEL_CTL and sel[1] != role and view is not None
             and number is not None and _holder(view, sel[1]) != number):
         give(panel, sel[1], number)
@@ -785,8 +678,7 @@ def _draw_carried(hold: dict, drag: tuple, mouse, s: float) -> None:
         dl.add_rect(_v(x0, y0), _v(x1, y1), ui.u32(_accent(n)), 6 * s, 2.5 * s)
         _badge(dl, n, x0 + PAD * s, y0 + PAD * s, s)
         return
-    h = drag[1] if drag[0] == SEL_TRAY else next(
-        (x for hs in hold.values() for x in hs if x.role == drag[1]), None)
+    h = next((x for hs in hold.values() for x in hs if x.role == drag[1]), None)
     if h is not None:
         w, tall = CELL_W * s, CELL_H * s
         r = (mouse.x - w / 2, mouse.y - tall / 2, mouse.x + w / 2, mouse.y + tall / 2)
@@ -807,11 +699,10 @@ def _board(panel, view: dict, s: float = 1.0) -> None:
     hold = {p["number"]: held(panel, p["number"], view) for p in view["players"]}
     duties = {p["number"]: Duty(p["duty"]) for p in view["players"]}
     listed = view["list"]
-    tray = _tray(panel, st)
     origin = imgui.get_cursor_screen_pos()
     room = max(imgui.get_content_region_avail().x, CARD_MIN + 2 * PAD)
     bd = lay_out(room, duties, {n: [h.role for h in hs] for n, hs in hold.items()}, s,
-                 len(tray), origin.x, origin.y)
+                 origin.x, origin.y)
     dl = imgui.get_window_draw_list()
 
     mouse = imgui.get_mouse_pos()
@@ -828,13 +719,6 @@ def _board(panel, view: dict, s: float = 1.0) -> None:
         _draw_token(dl, card, hold[n], s, st["sel"],
                     ghost=drag is not None and drag[0] == SEL_PLAYER and drag[1] == n,
                     target=aim == n)
-    x0, y0, x1, _y1 = bd.tray
-    imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO * min(s, 1.6))
-    title = NOBODY if tray else f"{NOBODY}  ·  {TRAY_NONE}"
-    dl.add_text(_v(x0 + PAD * s + 2, y0 + 6 * s), ui.u32(ui.FAINT), ui.fit_text(title, x1 - x0 - 8))
-    imgui.pop_font()
-    for h, r in zip(tray, bd.tray_cells, strict=False):
-        _draw_held(dl, h, r, s, lit=st["sel"] == (SEL_TRAY, h))
 
     # the buttons, on what was drawn: lane, then token, then controller. A move runs
     # below, past the last of them: `register` can close and open a device
@@ -854,18 +738,7 @@ def _board(panel, view: dict, s: float = 1.0) -> None:
             if imgui.is_item_hovered() and st["drag"] is None:
                 ui.tooltip(f"{role}  ·  {h.name}  ·  {STATE_WORDS[h.state]}  ·  "
                            f"{_on_deck(view, role)}.\nDrag to another player, or click it "
-                           "to pick it: its on / off on this Mac chip shows under the board.")
-    for k, (h, rect) in enumerate(zip(tray, bd.tray_cells, strict=False)):
-        hit = _button(f"##players.tray.{k}", rect, over=False)
-        if listed is not None and h.entry is not None:
-            if hit and free:
-                act = partial(_clicked_tray, st, h)
-            _dragging(st, (SEL_TRAY, h))
-        if imgui.is_item_hovered() and st["drag"] is None:
-            ui.tooltip(f"{h.name}. " + (
-                ADOPT_TIP.format(role=h.adopt_as)
-                + (TWINS_TIP if h.entry.get("kind") == "midi" else "")
-                if listed is not None and h.entry is not None else TRAY_TIP))
+                           "to pick it.")
     # the room the drawing took, as an item the window scrolls by
     imgui.set_cursor_screen_pos(origin)
     imgui.dummy(_v(room, bd.h))
@@ -881,8 +754,6 @@ def _board(panel, view: dict, s: float = 1.0) -> None:
             aim = _drop_on(bd, drag[0], mouse.x, mouse.y) if inside else None
             if isinstance(aim, Duty):
                 move(panel, drag[1], aim)
-            elif aim is not None and drag[0] == SEL_TRAY:
-                adopt(panel, drag[1], aim)
             elif aim is not None:
                 give(panel, drag[1], aim)
     if act is not None:
@@ -891,29 +762,10 @@ def _board(panel, view: dict, s: float = 1.0) -> None:
     imgui.push_text_wrap_pos(0.0)
     imgui.text_colored(ui.WARN if st.get("said_warn") else ui.TEXT if st["said"] else ui.FAINT,
                        st["said"] or HINT)
-    if (listed is not None and st["sel"] is not None and st["sel"][0] == SEL_CTL
-            and st["sel"][1] in listed["roles"]):
-        _here_chip(panel, st, listed)
-    # what stands whatever was last done: the library not there; no MIDI to look at
-    for words in (listed["said"] if listed is not None else "", st.get("midi_why", "")):
-        if words:
-            imgui.text_colored(ui.WARN, words)
+    # what stands whatever was last done: the library not there
+    if listed is not None and listed["said"]:
+        imgui.text_colored(ui.WARN, listed["said"])
     imgui.pop_text_wrap_pos()
-
-
-def _here_chip(panel, st: dict, listed: dict) -> None:
-    """The controller picked: on or off on this Mac, which is the door for what a Mac's
-    own config once said (a Mac with no Leap, or one that has it), sent as ``here``."""
-    role = st["sel"][1]
-    on = bool(listed["on"].get(role, True))
-    c = ui_client.of(panel)
-    if ui.lit_chip(f"{role}: {'on' if on else 'off'} on this Mac##players.here", on) and c is not None:
-        def said(st: dict, got: dict) -> None:
-            _say(panel, st, f"{role} {'off' if on else 'on'}, on this Mac only.", got["error"])
-        c.send(Command("here", role, {"on": not on}), label=f"{role} {'off' if on else 'on'} here",
-               heard=partial(_told, panel, said, f"Not turned {'off' if on else 'on'}:"))
-    if imgui.is_item_hovered():
-        ui.tooltip(HERE_TIP)
 
 
 def section(panel, dt: float = 0.0) -> None:
