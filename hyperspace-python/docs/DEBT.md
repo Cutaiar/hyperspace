@@ -41,6 +41,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a recorded cloud is a media source of the patch that plays it (a cloud node naming its file), so the device list need not hold it and goes when the meta controller holds the bridge, OSC and MIDI-out.
 - **Cost while it stays:** a cloud is set up in a file the rest of the devices no longer use.
 
+### desk-rows-in-bindings-json
+
+- **Where:** `hyperspace/routing.py:MetaTable` (`write`), `Bindings.load`, `bindings_path`; `<home>/bindings.json`
+- **What it does now:** the meta controller's rows (the keys, the pad, the invariant and global-layer MIDI rows, the sinks) live in `<home>/bindings.json`, written whole at each edit, while the rest of the meta controller's state is the store's `meta` namespace (`metastore`, `meta.players`).
+- **The proper fix:** the rows as `meta.desk` in this Mac's store, read at a launch and written through `machinestore.write` at an edit (the refusal of an older table and the waiting old MIDI map kept, as words over the store's key), `tools/migrate_library.py` lifting `bindings.json` into it, and the tests that write or read `bindings.json` (93 files) moved onto the store.
+- **Cost while it stays:** one more file of this Mac's beside `machine.json`, so a backup or a move of the meta controller is two files, not one.
+
 ### deviceset-over-device-list
 
 - **Where:** `hyperspace/detected.py:DeviceSet` (`__getattr__`), `hyperspace/devicelist.py`
