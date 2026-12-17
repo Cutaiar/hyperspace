@@ -280,6 +280,7 @@ from . import (
     ui_instances,
     ui_interface,
     ui_kinect,
+    ui_kinect2,
     ui_kit,
     ui_lfo,
     ui_loadable,
@@ -6570,9 +6571,10 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
             ui._micro("dials")
             panel._dials()
         return                                  # — the picture says what the port lines would
-    kinect = _kinect_of(panel, n)
-    if kinect is not None:                      # the Kinect's controls and telemetry
-        ui_kinect.body(panel, kinect)
+    found = _kinect_of(panel, n)
+    if found is not None:                       # a Kinect's controls and telemetry
+        pane, kinect = found
+        pane.body(panel, kinect)
         return
     if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
         ui_analyzers.body(panel, n.ref)
@@ -7341,16 +7343,21 @@ REFUSED_RGB = (1.0, 0.45, 0.35, 1.0)       # ui.WARN: a drag the table would ref
 
 
 def _kinect_of(panel, n: graphmodel.VNode):
-    """The Kinect device node `n` stands for, as its pane drives it: the
-    panel's device list's entry of the node's role, when it has a sensor's
-    controls (`ui_kinect.is_kinect_node`; a disabled entry has none); else None.
+    """The Kinect device node `n` stands for, as its pane drives it, and the
+    pane that draws it: (`ui_kinect` or `ui_kinect2`, the panel's device
+    list's entry of the node's role), when it has a sensor's controls
+    (`ui_kinect.is_kinect_node`, `ui_kinect2.is_kinect2_node`; a disabled
+    entry has none); else None.
     DEBT: kinect-pane-device-object"""
-    if n.kind != "device" or getattr(n.ref, "kind", "") != "kinect":
+    panes = {"kinect": (ui_kinect, ui_kinect.is_kinect_node),
+             "kinect2": (ui_kinect2, ui_kinect2.is_kinect2_node)}
+    if n.kind != "device" or getattr(n.ref, "kind", "") not in panes:
         return None
+    pane, has_controls = panes[n.ref.kind]
     role = getattr(n.ref, "role", "")
     dev = next((d for d in getattr(panel, "devices", None) or ()
                 if getattr(d, "role", None) == role), None)
-    return dev if ui_kinect.is_kinect_node(SimpleNamespace(kind="device", ref=dev)) else None
+    return (pane, dev) if has_controls(SimpleNamespace(kind="device", ref=dev)) else None
 
 
 

@@ -32,7 +32,7 @@ from hyperspace import geometry as G
 from hyperspace.fx import FxChain, FxState
 from hyperspace.patterns import NAMES as PATTERN_NAMES
 from hyperspace.render import Renderer
-from hyperspace.view import SHAPE, ShapeState, ViewState, orientation_of
+from hyperspace.view import PATTERN, SHAPE, PatternState, ShapeState, ViewState
 from tools.migration.graphmigrate import wired_wiring
 from tools.migration.oldsection import OldWiring
 
@@ -98,7 +98,7 @@ def segments() -> list[Segment]:
           "wave", "swell", amount=0.12, waves=7.0, along=2, push=0, drift=0.5),
         S("Wave · square, 0 Steps → saw", "a waveform with an edge cuts the picture into "
           "slabs · then a saw", "wave", "", amount=0.06, waves=6.0, shape=2, drift=0.3,
-          each=lambda v, u: v["wave"].update(shape=2 if u < 0.5 else 3)),
+          each=lambda v, u: v["wave.1"].update(shape=2 if u < 0.5 else 3)),
         S("Wave · sine in 2 Steps", "a smooth wave flattened into levels: slabs that hold "
           "their picture", "wave", "swell", amount=0.1, waves=4.0, steps=2, drift=0.4),
         S("Wave · noise", "a new random level each wave, eased between · on the kick",
@@ -213,13 +213,11 @@ def caption(im: Image.Image, seg: Segment, k: int, n: int, level: float) -> Imag
 
 
 def view() -> ViewState:
-    v = ViewState(pattern=PATTERN_NAMES.index("plaid"),
-                  nodes={SHAPE: ShapeState(form=G.shape_index("Celestial tesseract"), faces=True,
-                                           bright=1.35, speed=0.3)})
-    v.ang = [0.3, 0.2, 0.1, 0.0, 0.0, 0.0]
-    v.orientation = orientation_of(0.0, 0.18)
-    v.zoom = 1.5                    # fill the frame: a field shows where there is picture
-    return v
+    shape = ShapeState.at(form=G.shape_index("Celestial tesseract"), faces=True, bright=1.35,
+                          speed=0.3, ang=[0.3, 0.2, 0.1, 0.0, 0.0, 0.0], pitch=0.18,
+                          zoom=1.5)     # fill the frame: a field shows where there is picture
+    return ViewState(nodes={SHAPE: shape,
+                            PATTERN: PatternState(mode=PATTERN_NAMES.index("plaid"))})
 
 
 def run(out: Path, video: bool, only: set[int]) -> None:
@@ -238,9 +236,9 @@ def run(out: Path, video: bool, only: set[int]) -> None:
         if only and k not in only:
             continue
         st = FxState()
-        names = [name for name, _ in seg.fx]
+        names = [f"{kind}.1" for kind, _ in seg.fx]
         base = {}
-        for name, values in seg.fx:
+        for name, (_, values) in zip(names, seg.fx):
             unknown = set(values) - {p.key for p in st.specs[name].params}
             assert not unknown, f"{name}: no such knob {unknown}"
             st.values[name].update(on=True, **values)
