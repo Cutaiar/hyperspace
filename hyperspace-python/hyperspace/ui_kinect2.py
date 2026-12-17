@@ -4,7 +4,7 @@ control and telemetry, and nothing else: nothing here drives the sensor by
 itself.
 
 It is the 360's pane (`ui_kinect`) where the two sensors are alike — the
-status, the radar, the body fit, the streams, the placement for this run,
+status, the radar, the body fit, the people, the streams, the placement for this run,
 the patch's crop quads and the telemetry — with this sensor's own controls
 in place of the motor, the LED colours and the infrared brightness:
 
@@ -80,6 +80,9 @@ def body(panel, dev) -> None:
     tracker = getattr(dev, "tracker", None)
     if tracker is not None:
         K._body(panel, dev, tracker, st)
+    people = getattr(dev, "people_tracker", None)
+    if people is not None:
+        K._people(panel, dev, people, st)
     _led(panel, dev, t, why("led"))
     _video(panel, dev, t, st, why)
     K._streams(panel, dev, why("restart"), why("reconnect"))

@@ -454,3 +454,53 @@ def test_a_cloud_s_side_pane_picks_its_device(rig, monkeypatch):
     assert pane.shown.words.device == Dev.role
     d.run(d.pick(ui_graph.CLOUD_DEVICE_KEY, 1))
     assert graphview.cloud_device(panel_edit(rig.panel), name) == ""
+
+
+def _with_people(dev):
+    """`dev` with a people tracker that has found two people (no thread runs)."""
+    import numpy as np
+
+    from hyperspace import people, peopletrack, skeleton
+
+    pt = peopletrack.PeopleTracker("room", backend=lambda: "unused", start=False)
+    joints = skeleton.figure(1.75, (0.0, -1.0, -0.5), mirror=True).astype(np.float32)
+    pix = np.zeros((people.NP, 2), np.float32)
+    pt.people = (people.Person(1, joints, np.full(skeleton.NJ, 0.8, np.float32), 0.8, "tracking",
+                               7, 1.0, 30, pix, True),
+                 people.Person(4, joints + np.float32(1.0), np.zeros(skeleton.NJ, np.float32), 0.3,
+                               "coasting", 7, 1.0, 12, pix, True))
+    pt.found, pt.ms, pt.device = 2, 6.4, "Neural Engine"
+    dev.people_tracker = pt
+    dev.body_from = "fit"
+    return dev
+
+
+def test_the_people_section_asks_only_while_on_chooses_the_body_and_keeps_its_settings(
+        rig, monkeypatch):
+    """Find people: on, the pane asks the tracker each frame; off, it asks
+    nothing. Each person is listed by number; the body's choice is the
+    device's for this run (the device's own two words); the most kept is
+    the tracker's, and forget starts the numbers again. Nothing is asked
+    of the sensor."""
+    said = _said_words(monkeypatch)
+    shown = []
+    real = imgui.text_colored
+    monkeypatch.setattr(imgui, "text_colored", lambda c, s: (shown.append(s), real(c, s))[1])
+    dev = _with_people(Dev())
+    pt = dev.people_tracker
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W, height=2600)
+    d = p.d
+    assert not pt.wanted and "not finding: nothing asks for the people" in said
+    d.run(d.click("kinect.people.on"), d.park(), d.wait(2))
+    assert pt.wanted
+    text = "\n".join(shown)
+    assert "#1" in text and "#4" in text and "coasting" in text and "Neural Engine" in text
+    assert [k for k, _ in ui_kinect.BODY_FROM] == list(kinect.BODY_FROM)
+    d.run(d.pick("kinect.people.body", 1))
+    assert dev.body_from == "people"
+    d.run(d.enter("kinect.people.max", 3))
+    assert pt.settings.max_people == 3
+    d.run(d.click("kinect.people.reset"), d.park())
+    assert pt._forget
+    assert dev.asked == [] and dev.placed == []
+    assert ui_kinect.PEOPLE_NOT_SAVED in said

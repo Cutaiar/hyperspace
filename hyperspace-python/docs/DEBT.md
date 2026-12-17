@@ -176,8 +176,8 @@ fix deletes the entry and its pointers.
 ### kinect-pane-device-object
 
 - **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body`
-- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device list, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
-- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
+- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`; the people tracker's `want()`, `reset()` and `settings.max_people`, and the device's `body_from`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device list, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
+- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
 ### desk-words-for-the-pad
@@ -346,8 +346,29 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/skeleton.py` (`JUMP`, `JUMP_Z2`, the flying-pixel ramp, `FLOOR_*`), reached from `hyperspace/kinect2.py` through `KinectDevice._made`
 - **What it does now:** the Kinect v2's cloud is fitted with the thresholds measured on the 360's structured-light depth: its depth step grows with distance squared (`JUMP_Z2`), and its flying pixels are ramps. A time-of-flight sensor's noise is another shape (flying pixels along every edge, multipath on shiny surfaces, a near limit of 0.5 m), and it has no accelerometer, so `skeleton.up_from_accel` gives the fit no up and it finds up from the floor alone.
-- **The proper fix:** give the fit an up for a sensor with no accelerometer (the floor's normal found once and held, or a placement), then fit the v2's recordings (`tools/kinect2_probe.py record`, then `tools/body_replay.py`) and give the fit's thresholds per sensor, carried on the cloud's view, as the focal length already is. Several people would need another tracker: plan 109's study of Apple Vision's body pose on the IR picture.
+- **The proper fix:** give the fit an up for a sensor with no accelerometer (the floor's normal found once and held, or a placement), then fit the v2's recordings (`tools/kinect2_probe.py record`, then `tools/body_replay.py`) and give the fit's thresholds per sensor, carried on the cloud's view, as the focal length already is. Several people are found by another tracker beside the fit (`peopletrack`), which is not this.
 - **Cost while it stays:** measured, the body fit does not work on a Kinect v2. On a 30 s take in a furnished room it held a door jamb at the picture's edge as the person (tracking 1.00) and touched the person in one frame of 20; with that strip cropped it found nobody. The take is on the owner's Mac (`~/Hyperspace/kinect2-spike/take.npz`, 329 MB).
+
+### people-depth-from-a-window
+
+- **Where:** `hyperspace/people.py:lift` (`window_depths`, `Settings.window`, `Settings.depth_gate`)
+- **What it does now:** a joint's depth is the median of the readings in a 7 × 7 square of the depth picture round it. A joint at a limb's edge (a wrist, an ankle, a hand against the body) can take its square's median from what is behind or in front of it; only a depth more than `depth_gate` (1 m) off the torso's is dropped.
+- **The proper fix:** take each joint's depth from the person's own pixels: the nearest cluster of the square's readings, or a person mask (Vision's instance mask stops at four people, so a depth segmentation seeded at the torso), then measure on recorded takes of real people against a tape.
+- **Cost while it stays:** a limb's joint can sit up to a metre behind or in front of where it is, on the edge of an arm or a leg; a body mask's polygon and anything reading that joint jump with it. Unmeasured on real people.
+
+### people-identity-by-nearest-centroid
+
+- **Where:** `hyperspace/people.py:Tracks.step`
+- **What it does now:** each person found is given the number of the nearest track by the centroid of their joints, greedily, nearest pair first, never across 0.6 m; one not matched starts a new number, and a track not seen coasts 0.5 s.
+- **The proper fix:** predict each track forward by its speed before matching, match by an optimal assignment over a cost of the whole pose (not one point), and keep a lost track's number for someone who comes back where it was lost; measured on takes of people crossing.
+- **Cost while it stays:** two people crossing or passing close can swap numbers, and one who leaves and comes back (or is hidden for more than half a second) gets a new number. Nothing reads a number yet but the pane and `people.first`, whose body changes person when its holder is lost.
+
+### people-360-infrared-rows
+
+- **Where:** `hyperspace/kinect.py:KinectDevice.people_picture`
+- **What it does now:** on the 360, the infrared picture (640 × 488) is taken as aligned with the depth (640 × 480) by its first 480 rows. The 360's depth is known to sit a few pixels off its infrared camera's picture; that offset is not measured or applied. The infrared also shows the projector's dot pattern, which the pose model was not shown.
+- **The proper fix:** measure the 360's infrared-to-depth offset on a target (a flat board's edges in both pictures) and shift by it; measure the pose model on the 360's infrared and colour with real people.
+- **Cost while it stays:** a joint's depth square on the 360's infrared sits a few pixels off; the 7 × 7 median absorbs most of it, but not at a limb's edge. Whether the model finds people through the dot pattern at all is unknown until checked.
 
 ### kinect2-opencl-deprecated
 

@@ -37,6 +37,12 @@ the sensor). Hidden, the colour picture is decoded (a JPEG every colour frame)
 but not registered onto the depth; shown, it is registered every frame. So a
 change of video is instant; a restart and a reconnect still close and open.
 
+**People.** While its people are asked for (`peopletrack`), the sensor
+reads the infrared with every depth picture, shown or not
+(`Sensor.ir_wanted`): it comes out of the same undistortion and resample as
+the depth, so it is the depth's own frame pixel for pixel, and it is the
+picture the people are found on (`people_picture`).
+
 **What it has and has not.** No motor, no tilt and no accelerometer: the body
 fit finds up from the floor alone. The colour camera's exposure (automatic
 with a compensation, or a manual integration time and gain) and the LED are
@@ -80,6 +86,7 @@ SHIM_DIR = Path(__file__).resolve().parents[1] / "vendor" / "freenect2-shim" / "
 SHIM_NAMES = ("libhs_freenect2.dylib", "libhs_freenect2.so")
 BUILD_HINT = "hs_freenect2 is not built (tools/build_freenect2.sh)"
 BLINK_MS = 500       # the LED's blink, on and off
+PEOPLE_IR_STARTING = "the infrared starts with the next frame"
 
 
 # ---------------------------------------------------------------- the picture
@@ -218,6 +225,8 @@ class Sensor:
         self._ir = np.zeros(W * H, np.float32)
         self._color = np.zeros(W * H * 4, np.uint8)
         self._rgb: np.ndarray | None = None
+        self.ir_wanted = False         # read the infrared with every depth, shown or not (the people's)
+        self.ir: np.ndarray | None = None       # …the last read's, H×W grey, the depth's own frame
 
     @property
     def lib(self) -> C.CDLL:
@@ -278,10 +287,11 @@ class Sensor:
         if not self._dev:
             raise Fault("the Kinect v2 is closed")
         video = self.o.video
+        take_ir = video == "ir" or self.ir_wanted
         fresh, seq, stamp = C.c_int(), C.c_uint32(), C.c_uint32()
         f32, u8 = C.POINTER(C.c_float), C.POINTER(C.c_uint8)
         r = lib.hs_f2_wait(self._dev, PUMP_MS, self._depth.ctypes.data_as(f32),
-                           self._ir.ctypes.data_as(f32) if video == "ir" else None,
+                           self._ir.ctypes.data_as(f32) if take_ir else None,
                            self._color.ctypes.data_as(u8) if video == "color" else None,
                            None, C.byref(fresh), C.byref(seq), C.byref(stamp))
         if r < 0:
@@ -292,8 +302,10 @@ class Sensor:
         assert idx is not None
         depth = depth_mm(resample(self._depth.reshape(H, W), idx))
         self.frames["depth"] += 1
+        ir = ir_grey(resample(self._ir.reshape(H, W), idx)) if take_ir else None
+        self.ir = ir if self.ir_wanted else None
         if video == "ir":
-            self._rgb = ir_grey(resample(self._ir.reshape(H, W), idx))
+            self._rgb = ir
             self.frames["video"] += 1
         elif video == "color" and fresh.value:
             bgrx = resample(self._color.reshape(H, W, 4), idx)
@@ -427,6 +439,17 @@ class Kinect2Device(KinectDevice):
 
     def __init__(self, role: str, entry: dict | None = None, ctx=None, *, io=None, sensor=Sensor):
         super().__init__(role, entry, ctx, io=io, sensor=sensor)
+
+    def people_picture(self, s, rgb: np.ndarray | None, want: bool) -> tuple[np.ndarray | None, str]:
+        """The infrared picture the people are found on, whatever video is
+        shown: the sensor reads it with the depth, in the depth's own frame,
+        only while the people are asked for (`Sensor.ir_wanted`)."""
+        if hasattr(s, "ir_wanted"):
+            s.ir_wanted = want
+        if not want:
+            return None, ""
+        ir = getattr(s, "ir", None)
+        return (ir, "") if ir is not None else (None, PEOPLE_IR_STARTING)
 
     @staticmethod
     def check_request(kind: str, value) -> tuple[object, str]:

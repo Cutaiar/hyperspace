@@ -346,3 +346,76 @@ def test_a_manual_exposure_never_sends_a_gain_past_its_range(shim):
     s.open()
     assert s.apply("auto_exposure", False) == ""
     assert shim.named("color_manual")[-1][2] == pytest.approx(kinect2spec.GAIN_MAX)
+
+
+# ---------------------------------------------------------------- people
+
+def test_the_infrared_is_read_with_the_depth_only_while_the_people_want_it(shim):
+    c, r = lf2_pixel(300, 200)
+    shim.depth[r, c] = 2000.0
+    shim.ir[r, c] = kinect2spec.IR_WHITE
+    s = kinect2.Sensor(kinect2spec.Options())
+    s.open()
+    waits = []
+    real = shim.hs_f2_wait
+    shim.hs_f2_wait = lambda dev, ms, depth, ir, *a: (waits.append(bool(ir)), real(dev, ms, depth, ir, *a))[1]
+    _, video = s.read()
+    assert waits == [False] and s.ir is None and video is None
+    s.ir_wanted = True
+    depth, video = s.read()
+    assert waits[-1] is True and video is None                 # read, not shown
+    assert s.ir.shape == depth.shape and s.ir[200, 300] == 255 and depth[200, 300] == 2000
+    s.ir_wanted = False
+    s.read()
+    assert waits[-1] is False and s.ir is None
+
+
+def test_the_device_finds_people_on_the_infrared_whatever_video_is_shown():
+    d = kinect2.Kinect2Device("room", {})
+    s = kinect2.Sensor(kinect2spec.Options(colors=True))
+    assert d.people_picture(s, None, False) == (None, "") and s.ir_wanted is False
+    assert d.people_picture(s, None, True) == (None, kinect2.PEOPLE_IR_STARTING)
+    assert s.ir_wanted is True
+    s.ir = np.zeros((H, W), np.uint8)
+    pic, why = d.people_picture(s, np.zeros((H, W, 3), np.uint8), True)
+    assert pic is s.ir and why == ""
+
+
+class _People:
+    """A people tracker's face: asked for or not, and who it has."""
+
+    def __init__(self, ps=()):
+        self.people, self.asked = tuple(ps), 0
+
+    def want(self):
+        self.asked += 1
+
+
+class _Fit:
+    def __init__(self, body):
+        self.body, self.asked = body, 0
+
+    def want(self):
+        self.asked += 1
+
+
+def test_the_body_is_the_fit_unless_this_run_chose_the_first_person(shim):
+    from types import SimpleNamespace as NS
+    d = kinect2.Kinect2Device("room", {})
+    rig = devices.DeviceRegistry(devices=[d])
+    rig.open_all()
+    try:
+        fitted = NS(state="tracking")
+        first = NS(id=2, state="tracking")
+        d.tracker, d.people_tracker = _Fit(fitted), _People([NS(id=3, state="tracking"), first])
+        assert d.body_from == "fit"
+        assert rig.body("room") is fitted
+        assert (d.tracker.asked, d.people_tracker.asked) == (1, 0)   # the people are never asked
+        d.body_from = "people"
+        assert rig.body("room") is first
+        assert (d.tracker.asked, d.people_tracker.asked) == (1, 1)   # nor the fit
+        assert rig.people("room") == d.people_tracker.people and d.people_tracker.asked == 2
+        assert rig.people("nobody") == () and rig.body("nobody") is None
+    finally:
+        d.tracker = d.people_tracker = None
+        rig.close()

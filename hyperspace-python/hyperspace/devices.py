@@ -104,6 +104,8 @@ import numpy as np
 
 from . import bodytrack, crops, skeleton
 from .pads.models import PLAYER_LIGHTS
+from .people import Person
+from .people import first as first_person
 from .players import THERE, UNLISTED, UNPLUGGED
 
 # the open-retry schedule — midi.Ports' (RECONNECT_S, RECONNECT_FAST,
@@ -2463,19 +2465,37 @@ class DeviceRegistry:
             except Exception as e:  # noqa: BLE001 — one device's fault, said on its line
                 d.error = f"crop: {type(e).__name__}: {e}"
 
-    def body(self, role: str) -> skeleton.Body | None:
-        """The newest body fitted to the cloud of device `role`, asking for
-        it (`bodytrack.BodyTracker.want`: a device fits a body only while
-        something has asked lately), or None: no such device open, none with
-        a cloud, or no person found yet."""
+    def body(self, role: str) -> skeleton.Body | Person | None:
+        """The body of device `role`, asking for it, or None: no such device
+        open, none with a cloud, or no person found yet. It is the body fitted
+        to the device's cloud (`bodytrack.BodyTracker.want`: a device fits a
+        body only while something has asked lately), or, on a device whose
+        `body_from` is "people", the first person found in its picture
+        (`people.first` of `people`): either is read by `joint(name)`,
+        `confidence`, `joints`, `joint_confidence` and `state`."""
         if role not in self._opened:
             return None
         d = self.get(role)
+        if getattr(d, "body_from", "fit") == "people":
+            return first_person(self.people(role))
         tr = getattr(d, "tracker", None)
         if tr is None:
             return None
         tr.want()
         return tr.body
+
+    def people(self, role: str) -> tuple[Person, ...]:
+        """Everyone found in device `role`'s picture (`people.Person`s, by
+        id), asking for them (`peopletrack.PeopleTracker.want`: a device
+        runs its pose model only while something has asked lately); () with
+        no such device open or none that finds people."""
+        if role not in self._opened:
+            return ()
+        pt = getattr(self.get(role), "people_tracker", None)
+        if pt is None:
+            return ()
+        pt.want()
+        return pt.people
 
     def media_feeds(self) -> dict:
         """The live media feeds the open devices have found,

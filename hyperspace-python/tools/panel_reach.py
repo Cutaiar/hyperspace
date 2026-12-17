@@ -190,7 +190,7 @@ MODULE_CLASS = {
     "apc40": "device", "poi": "device", "poi_guide": "device", "totem": "device",
     "bridge": "device", "pads": "device", "desk_heard": "device", "node_desk": "device",
     "generic": "device", "multitouch": "device", "displays": "device", "hotplug": "device",
-    "bodytrack": "device", "skeleton": "device", "handmesh": "device", "handmodels": "device",
+    "bodytrack": "device", "skeleton": "device", "people": "device", "peopletrack": "device", "handmesh": "device", "handmodels": "device",
     "pinch": "device", "grip": "device", "segment": "device",
     "bandrig": "device", "idle_lights": "device",
     "learn": "learn",
