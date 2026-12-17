@@ -117,7 +117,6 @@ from .read import (
     decks_of,
     describe,
     described,
-    face_inputs,
     feel,
     key_chords,
     key_fires,
@@ -681,11 +680,6 @@ class Surface:
         deck's patch (`kinects.cloud_crop`): its ``cloud`` and its ``quads``
         as tables; None: no cloud node names it."""
         return kinects.cloud_crop(self.deck_of(by), role)
-
-    def face_inputs(self, by: Client, node: Any) -> dict[str, Any] | None:
-        """Shape `node`'s face table and which of its face inputs are wired
-        in `by`'s deck's patch (`read.face_inputs`); None: no such shape."""
-        return face_inputs(self, by, node) if isinstance(node, str) else None
 
     def subscribe(self, by: Client, ids: Any) -> dict[str, Any] | Refusal:
         """`by`'s fast feed watches `ids`, a list of param and stream ids
@@ -1758,8 +1752,6 @@ class Surface:
         def run(e: Any) -> str | None:
             if cmd.verb == "crop":
                 return graphview.set_cloud_crop(e, cmd.id, quads)
-            if cmd.verb == "face_inputs":
-                return graphview.set_face_inputs(e, cmd.id, cmd.args["table"])
             if cmd.verb == "picture":
                 return graphview.set_picture(e, cmd.id, cmd.args["show"])
             if cmd.verb == "cloud_device":
@@ -1775,8 +1767,7 @@ class Surface:
         why = run(edit(True))
         if why:
             missing = (why.startswith("no node") or why.endswith((NOT_IN_GRAPH, NO_WIRE))
-                       or why == graphview.CLOUD_NO_SUCH.format(cloud=cmd.id)
-                       or why == graphview.FACES_NO_SUCH.format(shape=cmd.id))
+                       or why == graphview.CLOUD_NO_SUCH.format(cloud=cmd.id))
             return Refusal(NO_NODE if missing else REFUSED, why)
 
         def land() -> dict[str, Any]:

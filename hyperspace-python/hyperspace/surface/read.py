@@ -69,7 +69,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .. import catalog, fractal, geometry, graphview, undo, writes
-from ..nodespec import FACE_PORTS
 from ..params import Kind
 from ..routing import Binding, keys_fire
 from . import streams
@@ -361,8 +360,7 @@ def shape(i: Any) -> dict[str, Any] | None:
     form holds it): its ``name``, ``alias``, ``cells`` (0: none counted),
     ``dims`` (3 or 4), ``family``, ``sym``, its ``corners`` and ``edges`` as
     its built geometry counts them (`geometry.geom`: a pentagram's crossings
-    are no corners), its ``faces`` (`geometry.faces`, the face ids a face
-    table counts), and whether it is a ``fractal`` (`fractal.spec_of`).
+    are no corners), and whether it is a ``fractal`` (`fractal.spec_of`).
     None: no shape has that index."""
     if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(geometry.SHAPES):
         return None
@@ -370,7 +368,6 @@ def shape(i: Any) -> dict[str, Any] | None:
     return {"index": i, "name": sh.name, "alias": sh.alias, "cells": sh.cells,
             "dims": sh.dims, "family": sh.family, "sym": sh.sym,
             "corners": int(g.get("corners", g["n"])), "edges": int(g["m"]),
-            "faces": len(geometry.faces(i)),
             "fractal": fractal.spec_of(i) is not None}
 
 
@@ -408,24 +405,6 @@ def wires(surface: Any, by: Any, node: str) -> list[dict[str, str]]:
     if spec is None:
         return []
     return [{"node": w.node, "port": w.port} for w in spec.all_wires() if w.src == node]
-
-
-def face_inputs(surface: Any, by: Any, node: str) -> dict[str, Any] | None:
-    """Shape `node`'s face table in client `by`'s deck's loaded patch
-    (`graph.ShapeAt.table`, [] for none: every face input 1) as its
-    ``table``, and its ``wired`` inputs (1 … 4, `nodespec.FACE_PORTS`, those
-    with a wire in); None where the patch has no such shape."""
-    gs = getattr(getattr(surface.deck_of(by), "loaded_patch", None), "graph", None)
-    spec = getattr(gs, "spec", None)
-    if spec is None:
-        return None
-    wires_in = {w.dst for w in spec.all_wires()}
-    names = {n for w in spec.all_wires() for n in (w.src, w.node)}
-    tables = dict(spec.wiring().face_tables)
-    if node not in names and node not in tables:
-        return None
-    return {"table": list(tables.get(node, ())),
-            "wired": [k for k, p in enumerate(FACE_PORTS, 1) if f"{node}.{p}" in wires_in]}
 
 
 def movers(surface: Any, by: Any, kinds: Iterable[str], held: str = "") -> list[dict[str, str]]:

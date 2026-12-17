@@ -48,58 +48,35 @@ CANVAS = "canvas"
 SWITCH_PORTS = tuple(f"in{i}" for i in range(1, 9))
 # a shape's picture inlets: `faces` is input 1, `faces2` … `faces4` inputs 2 to 4
 FACE_PORTS = ("faces", "faces2", "faces3", "faces4")
-# a shape entry's face table (`"face_inputs": [0, 2, 1 …]`): face f shows
-# input table[f mod len(table)], 0 its pattern (no picture). Empty: every face
-# shows input 1. At most FACE_TABLE_MAX entries
-FACE_TABLE_KEY = "face_inputs"
-FACE_TABLE_MAX = 128
+# how a shape's wired face inputs spread over its faces (`shape.<n>.face_inputs`,
+# `face_table`): the first on every face, the first two on alternate faces,
+# every wired one in turn
+FACE_SPREADS = ["all", "alternate", "cycle"]
+ALL_FACES, ALTERNATE, CYCLE = range(len(FACE_SPREADS))
+# the longest face table: one entry an input
+FACE_TABLE_MAX = len(FACE_PORTS)
 
 
-def face_port(k: int) -> str:
-    """Face input `k`'s port (1 → `faces`, 2 → `faces2`)."""
-    return FACE_PORTS[k - 1]
+def face_table(spread: int, wired) -> tuple[int, ...]:
+    """The face table spread `spread` (`FACE_SPREADS`) makes of the `wired`
+    face inputs (1 … 4): face f shows the table's entry at f mod its length
+    (`face_input`). Empty with nothing wired: every face its pattern."""
+    ins = sorted({int(k) for k in wired})
+    if not ins:
+        return ()
+    if spread == CYCLE:
+        return tuple(ins)
+    if spread == ALTERNATE:
+        return tuple(ins[:2])
+    return (ins[0],)
 
 
 def face_input(table, fid: int) -> int:
-    """The input face `fid` shows: `table`'s entry at `fid` mod its length,
-    the table wrapping over a shape with more faces than it has entries;
+    """The input face `fid` shows: `table`'s entry at `fid` mod its length;
     input 1 when the table is empty."""
     if not table:
         return 1
     return int(table[int(fid) % len(table)])
-
-
-def face_table_refusal(table) -> str | None:
-    """Why `table` is no face table, in words, or None: a list of whole
-    numbers 0 … len(FACE_PORTS), at most FACE_TABLE_MAX of them."""
-    if not isinstance(table, (list, tuple)):
-        return f"face_inputs {table!r}: a list of inputs, one a face"
-    if len(table) > FACE_TABLE_MAX:
-        return f"face_inputs: {len(table)} entries, at most {FACE_TABLE_MAX}"
-    for x in table:
-        if isinstance(x, bool) or not isinstance(x, int) or not 0 <= x <= len(FACE_PORTS):
-            return (f"face_inputs: {x!r} is no input (0 the pattern, 1 … "
-                    f"{len(FACE_PORTS)} a picture)")
-    return None
-
-
-def with_face_input(table, fid: int, k: int, faces: int) -> tuple[int, ...]:
-    """`table` with face `fid` showing input `k`, on a shape of `faces`
-    faces. A face past the table's end grows the table to every face of the
-    shape (and to that face), each new entry what its face already showed by
-    the wrap, so no other face of the shape changes; an empty table starts
-    as every face of the shape showing input 1. A face at FACE_TABLE_MAX or past sets the entry it wraps onto. Never
-    cut: a shape with fewer faces uses the table's start."""
-    out = list(table) if table else [1] * max(1, min(int(faces), FACE_TABLE_MAX))
-    was = tuple(out)
-    fid = int(fid)
-    if fid >= FACE_TABLE_MAX:
-        fid %= len(out)
-    if len(out) <= fid:
-        while len(out) < max(fid + 1, min(int(faces), FACE_TABLE_MAX)):
-            out.append(face_input(was, len(out)))
-    out[fid] = int(k)
-    return tuple(out)
 
 
 # an effect fed by nothing, in the one phrase every place says it in: the

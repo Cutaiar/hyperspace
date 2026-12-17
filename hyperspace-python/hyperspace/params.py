@@ -87,7 +87,7 @@ from .fx import declare as declare_fx
 from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
-from .nodespec import INSTANCES_KEYS
+from .nodespec import FACE_SPREADS, INSTANCES_KEYS
 from .paramspec import GUIDE_KIND, KEY_GROUP, PAN_FLIP, PLANE_NAMES, RAW_STEPS, Kind, Widget
 from .tapers import Taper
 from .tapers import clamp as _clamp
@@ -1933,7 +1933,7 @@ _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLAN
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
                "reset_w", "scale", "position.x", "position.y", "position.z", "orientation.x",
                "orientation.y", "orientation.z", "reset",
-               "face_map")
+               "face_map", "face_inputs")
 
 
 def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
@@ -2110,12 +2110,18 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
 
 
 def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
-    """How the shape's faces show a picture wired into them (`face_map`)."""
+    """How the shape's faces show a picture wired into them (`face_map`), and
+    how several spread over them (`face_inputs`)."""
     r.enum(f"{sid}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view",
            tip="How a picture wired into the faces sits on the shape: per face, every "
                "face carries the whole picture and it turns with the shape; screen, "
                "the faces are windows onto one picture that stays still while the "
                "shape moves across it.")
+    r.enum(f"{sid}.face_inputs", "Face inputs", *_attr(st, "face_inputs"), FACE_SPREADS,
+           group="view",
+           tip="How the pictures wired into faces, faces2, faces3 and faces4 spread over "
+               "the faces: all, the first on every face; alternate, the first two on "
+               "alternate faces; cycle, every wired picture in turn.")
 
 
 def _shape_params(r: Registry, name: str, st: ShapeState) -> None:

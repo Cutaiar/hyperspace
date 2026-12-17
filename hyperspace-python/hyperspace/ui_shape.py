@@ -19,9 +19,8 @@ Its sections, top to bottom (`SECTIONS`):
   header;
 - **look**: brightness, 4D depth, points, lines, faces and the 3D switch,
   the layers' opacities (the faces' only while there are faces), screen
-  strokes, and what the faces show;
-- **faces**: which picture input each face shows, the shape's face table
-  (`ui_faces`);
+  strokes, what the faces show and how several pictures wired into them
+  spread over them;
 - **fractal**, only while the shape is a fractal: how deep the view is and
   whether a grab holds the shape or the space, then the dive, the detail,
   the reach and the near, Additive and To the top;
@@ -42,7 +41,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_faces, ui_fields, ui_kit
+from . import ui, ui_client, ui_fields, ui_kit
 from .paramspec import PAN_FLIP, PLANE_NAMES, Kind
 
 # each section's params by their keys, under the node's id
@@ -54,7 +53,7 @@ TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
              "orientation.y", "orientation.z", "reset")
 SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
 LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
-        "lines_alpha", "faces_opacity", "screen_strokes", "face_map")
+        "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_inputs")
 FRACTAL = tuple(f"frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
@@ -62,13 +61,11 @@ SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("transform", "transform", TRANSFORM),
     ("spin", "rot", SPIN),
     ("look", None, LOOK),
-    ("faces", None, ()),
     ("fractal", None, FRACTAL),
 )
 NAMED = frozenset(k for _, _, keys in SECTIONS for k in keys)   # every key a section names
 OTHER = "other"          # the header over a param of the node no section names
 PLANES_CELL = "planes"   # the spin's joined plane toggles, one cell
-FACES = "faces"          # the face table's section, no params (`ui_faces`)
 
 
 def ids(name: str, keys) -> tuple[str, ...]:
@@ -174,6 +171,7 @@ def look_spec(panel, name: str) -> list:
     out.append([(f"{s}.faces_opacity", fh), (f"{s}.screen_strokes", rh)]
                if value(panel, f"{s}.faces") else [(f"{s}.screen_strokes", rh)])
     out.append([(f"{s}.face_map", ui_fields.labelled_h(panel, f"{s}.face_map"))])
+    out.append([(f"{s}.face_inputs", ui_fields.labelled_h(panel, f"{s}.face_inputs"))])
     return out
 
 
@@ -224,9 +222,6 @@ def draw(panel, name: str, pids, dive=None) -> None:
         if title == "shape":
             hero(panel, name, sh)
             panel._shape_combo(f"{name}.{FORM}")
-            continue
-        if title == FACES:
-            ui_faces.draw(panel, name, sh)
             continue
         if title == "fractal":
             for i, s in enumerate(fractal_lines(panel, name, dive, sh)):

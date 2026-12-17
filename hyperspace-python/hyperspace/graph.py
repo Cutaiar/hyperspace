@@ -138,12 +138,11 @@ from .nodespec import (
     ALL_OUTPUTS,
     CANVAS,
     FACE_PORTS,
-    FACE_TABLE_KEY,
     FED_BY_NOTHING,
     GROUND,
     SWITCH_PORTS,
     WIRE_ITS_INPUT,
-    face_table_refusal,
+    face_table,
 )
 from .outputs import OutputDraw
 from .view import (
@@ -329,8 +328,6 @@ class Wiring:
     # `under` (`_run_of`). A section has no groups: the renderer sets these
     # from the loaded patch's (`Renderer.overlays_of`)
     overlays: frozenset[str] = frozenset()
-    # each shape's face table by its id (`ShapeAt.table`), the shapes with one
-    face_tables: tuple[tuple[str, tuple[int, ...]], ...] = ()
 
     def __post_init__(self) -> None:
         ns = [getattr(h, "n", None) for h in self.hands]
@@ -1557,34 +1554,10 @@ class _NumberedFrameAt(_FrameAt):
 @dataclass(frozen=True)
 class ShapeAt(_NumberedFrameAt):
     """A polytope, `shape.<n>`, its faces the pattern or the pictures wired
-    into `faces` … `faces4`; its state its own (`view.ShapeState` under its
-    id). `table`: which input each face shows (`nodespec.face_input`: face f
-    input table[f mod len], 0 the pattern; empty, every face input 1),
-    written as `"face_inputs"` only when there is one."""
+    into `faces` … `faces4` (spread over them by `shape.<n>.face_inputs`);
+    its state its own (`view.ShapeState` under its id)."""
 
     KIND: ClassVar[str] = SHAPE_KIND
-    table: tuple[int, ...] = ()
-
-    def __post_init__(self) -> None:
-        super().__post_init__()
-        why = face_table_refusal(list(self.table))
-        if why is not None:
-            raise ValueError(f"{self.name}: {why}")
-
-    def to_json(self) -> dict:
-        d = super().to_json()
-        if self.table:
-            d[FACE_TABLE_KEY] = list(self.table)
-        return d
-
-
-def _shape_entry(e: dict) -> ShapeAt:
-    _entry_keys(e, SHAPE_KIND, ("instance", FACE_TABLE_KEY))
-    table = e.get(FACE_TABLE_KEY, [])
-    why = face_table_refusal(table)
-    if why is not None:
-        raise GraphError(f"shape node: {why}")
-    return ShapeAt(_instance(e), tuple(table))
 
 
 def face_pic_key(name: str, port: str) -> str:
@@ -1660,10 +1633,9 @@ def _picture_entry(cls):
     return read
 
 
-for _cls in (GuideAt, SceneAt, PatternAt):
+for _cls in (GuideAt, SceneAt, ShapeAt, PatternAt):
     NODE_KINDS[_cls.KIND] = _picture_entry(_cls)
 del _cls
-NODE_KINDS[SHAPE_KIND] = _shape_entry
 
 # the node kinds a section declares by an entry, one per instance, before a
 # wire may name one (as a composite and a switch), and the frame's kinds —
@@ -2099,9 +2071,7 @@ class GraphSpec:
         """The `Wiring` this section says: its wires as they stand."""
         return Wiring(hands=self.hands, wires=self.wires,
                       composites=self.composites(), slots=self.slots,
-                      keys=self.keys, clouds=self.clouds,
-                      face_tables=tuple((x.name, x.table) for x in self._of(SHAPE_KIND)
-                                        if x.table))
+                      keys=self.keys, clouds=self.clouds)
 
     def composites(self) -> tuple[CompositeAt, ...]:
         """The composite nodes the section adds, by instance."""
@@ -3077,8 +3047,6 @@ class Shape(Node):
     OUTPUT = GEOMETRY
     TIMED = False
     SIZED: ClassVar[frozenset[str]] = frozenset(FACE_PORTS)
-    # which input each face shows (`ShapeAt.table`, set by the builder)
-    table: tuple[int, ...] = ()
 
     def size_for(self, port: str, frame: Frame) -> tuple[int, int]:
         if port in FACE_PORTS:
@@ -3140,7 +3108,7 @@ class Shape(Node):
             self._prepare(frame)
         finally:
             frame.root.data[key] = (r._pic, r._face_layer, r._face_plain, r._face_pattern,
-                                    getattr(r, "_pics_more", ()))
+                                    r._pics_more, r._face_table)
 
     def _hand(self, frame: Frame) -> None:
         """This frame's faces (`prepare`) handed to the scene pass, for this
@@ -3148,8 +3116,8 @@ class Shape(Node):
         got = frame.root.data.get(self.name + "#prepared")
         if got is not None:
             r = frame.r
-            r._pic, r._face_layer, r._face_plain, r._face_pattern, r._pics_more = got
-            r._face_table = self.table
+            (r._pic, r._face_layer, r._face_plain, r._face_pattern, r._pics_more,
+             r._face_table) = got
 
     def _prepare(self, frame: Frame) -> None:
         r = frame.r
@@ -3158,13 +3126,17 @@ class Shape(Node):
         r._face_plain = self.inputs.get(FACE_PORTS[0]) is None
         r._face_pattern = pattern.name if isinstance(pattern, PatternNode) else None
         r._pics_more = ()
+        # the wired inputs spread over the faces (`nodespec.face_table`); an
+        # input the table leaves out is not painted
+        table = face_table(_face_spread(frame.s, self.name),
+                           [k for k, p in enumerate(FACE_PORTS, 1) if self.inputs.get(p) is not None])
+        r._face_table = table
         try:
             # (the layer read only for faces that draw: a channel nothing
             # shows is not read)
             if isinstance(pattern, PatternNode) and _faces_on(frame.s, self.name):
                 r._face_layer = pattern.layer(frame)
-            # inputs 2 … 4 only for a table that shows them
-            ports = [p for k, p in enumerate(FACE_PORTS, 1) if k == 1 or k in self.table]
+            ports = [p for k, p in enumerate(FACE_PORTS, 1) if k == 1 or k in table]
             srcs = {p: self.faces(frame, p) for p in ports}
         except Exception as e:  # noqa: BLE001 — the faces' picture must not take the frame down
             r.face_error = f"faces: {type(e).__name__}: {e}"[:160]
@@ -6272,6 +6244,13 @@ class Effect(Node):
             self.said = said[self.effect]
 
 
+def _face_spread(s, name: str) -> int:
+    """How shape node `name` of view state `s` spreads its wired face inputs
+    over its faces (`<name>.face_inputs`, `nodespec.FACE_SPREADS`); all on
+    every face for a state with no such node."""
+    return int(getattr(getattr(s, "nodes", {}).get(name), "face_inputs", 0))
+
+
 def _faces_on(s, name: str) -> bool:
     """Does shape node `name` of view state `s` draw its faces
     (`<name>.faces`)? A state with no such node (a stand-in's) is asked as
@@ -7175,10 +7154,7 @@ class _Build:
     def _make(self, name: str) -> Node | None:
         kind = _kind(name)
         if kind == SHAPE_KIND:
-            tables = dict(getattr(self.wiring, "face_tables", ()))
-            shape = Shape(name, **{p: self._from(f"{name}.{p}") for p in FACE_PORTS})
-            shape.table = tables.get(name, ())
-            return self._keep(shape)
+            return self._keep(Shape(name, **{p: self._from(f"{name}.{p}") for p in FACE_PORTS}))
         if kind == "hands":
             n = split_instance(name)[1]
             return self._keep(Hands(wired_hands_name(n)))
