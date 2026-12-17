@@ -78,7 +78,7 @@ class Players:
     """The four players, who holds what, and the store that remembers it under
     `machine`. `machine` None: nothing is written (the tests', and a test rig with no home)."""
 
-    def __init__(self, machine: Path | None = None, notes: list[str] | None = None):
+    def __init__(self, machine: Path | str | None = None, notes: list[str] | None = None):
         self.machine = Path(machine) if machine is not None else None
         self.notes = notes if notes is not None else []
         self.players = {n: Player(n) for n in NUMBERS}
