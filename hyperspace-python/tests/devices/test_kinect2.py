@@ -406,8 +406,8 @@ def test_the_body_is_the_fit_unless_this_run_chose_the_first_person(shim):
     rig.open_all()
     try:
         fitted = NS(state="tracking")
-        first = NS(id=2, state="tracking")
-        d.tracker, d.people_tracker = _Fit(fitted), _People([NS(id=3, state="tracking"), first])
+        first = NS(id=2, state="tracking", seen=30)
+        d.tracker, d.people_tracker = _Fit(fitted), _People([NS(id=3, state="tracking", seen=30), first])
         assert d.body_from == "fit"
         assert rig.body("room") is fitted
         assert (d.tracker.asked, d.people_tracker.asked) == (1, 0)   # the people are never asked
