@@ -154,7 +154,8 @@ closed on it.
 
 ## 5. Decisions for the owner
 
-Each is open; the build takes the recommendation where it had to choose.
+The owner's answers of 2026-12-17 are in "The owner's rulings" below; D3 and
+D4 wait for answers. The options as first put:
 
 - **D1. Do Vision's people replace the body fit, or sit beside it?**
   Recommended: **beside**, with the fit the default body (built). Once
@@ -186,6 +187,26 @@ Each is open; the build takes the recommendation where it had to choose.
 - **D8. Other platforms.** Recommended: **Vision only**; the app runs on
   Macs. The seam takes another model (`open`, `run`, `close`) if one is
   ever wanted; off a Mac the pane says Vision is needed.
+
+### The owner's rulings (2026-12-17)
+
+- **D1: beside the body fit.** The fit stays the default body.
+- **The panes:** the body fit's section and the people's section each fold
+  into a collapsible section, closed by default (they are seldom used), and
+  both sit at the very end of the pane's scroll, so opening or resizing them
+  moves nothing above.
+- **D2: up to six people.**
+- **D3, D4: not yet answered.** The owner asked for what each question
+  means and what is proposed.
+- **D5, D6: the Kinects are standalone devices.** The 360 and the v2 will not
+  run together for now. Behaviour truly common to both may be shared; where
+  a sensor is better served by integration code of its own, it gets its own.
+  People on the 360 are not a goal of this plan.
+- **D7: thresholds are tuned by hand,** for now.
+- **D8: Vision only.** SYSTEM gets a card for Apple Vision's hardware: what
+  it runs on (the Neural Engine, the GPU or the CPU), its cost, and, where
+  the Mac can tell without root, how busy that hardware is, so hardware
+  other than the GPU can be watched from SYSTEM. Not urgent.
 
 ## 6. Hand checks (at the Mac, with a sensor)
 
