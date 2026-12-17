@@ -275,7 +275,8 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     # a route on a pad this environment does not list still shows its source
     r.table.add(Binding("axis@p3:RT", "instances.1.amplitude", "position", 1.0))
     assert "axis@p3" in source_schemes(r.router)
-    assert r.path.read_text() == text                    # never rewritten
+    assert json.loads(r.path.read_text()) == json.loads(text)       # the rows as they were…
+    assert r.path.stat().st_mtime_ns == r.written                   # …never rewritten
     assert not r.notes
 
 

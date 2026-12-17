@@ -136,6 +136,7 @@ def build(tmp_path, monkeypatch):
         path = bindings_path(tmp_path)
         if bindings is not None:
             path.write_text(bindings)
+        written = path.stat().st_mtime_ns if path.exists() else None   # what a rewrite moves
         table = Bindings.load(path)
         router = Router(reg, table)
         learn = Learn(reg, table, lane=router.lane)
@@ -147,7 +148,7 @@ def build(tmp_path, monkeypatch):
         rig.open_all()
         loaded_patch = LoadedPatch(lib, reg, router)
         return NS(reg=reg, table=table, router=router, learn=learn, devices=rig, lib=lib,
-                  loaded_patch=loaded_patch, bus=bus, notes=notes, path=path, tracker=tracker)
+                  loaded_patch=loaded_patch, bus=bus, notes=notes, path=path, written=written, tracker=tracker)
     return make
 
 

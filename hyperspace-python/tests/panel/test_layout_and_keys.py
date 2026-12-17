@@ -66,8 +66,9 @@ def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig
 @pytest.mark.slow
 def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
     """The marks carry the GRAPH page's positions: undoing a loadable patch load
-    over a plain loadable patch leaves no positions and no dirt; undoing a show
-    load gives the earlier show's map back, clean."""
+    over a plain loadable patch leaves no positions and no dirt. The meta
+    controller's map is its own: a load and its undo leave it, and it comes back
+    at the next launch with no save."""
     r = boot(tmp_path / "home")
     settle(r)
     r.undo.clear()
@@ -77,25 +78,17 @@ def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
     loaded_patch.save_as("laid")
     lib.load(LOADABLE, "plain")
     settle(r)
+    pr.layout["lfo.1"] = [0, 10]
     lib.load(LOADABLE, "laid")
     settle(r)
     assert loaded_patch.layout == {"render:shape.1": [40, 80]}
     assert r.undo.undo()
     assert lib.current(LOADABLE) == "plain"
     assert loaded_patch.layout == {} and not lib.is_dirty(LOADABLE)
-    # the show
-    pr.save("show-plain")
-    pr.layout["lfo.1"] = [0, 10]
-    pr.save("show-laid")
-    pr.load("show-plain")
-    settle(r)
-    assert pr.layout == {} and not pr.is_dirty()
-    r.meta_undo.clear()
-    pr.load("show-laid")
-    settle(r)
+    # the meta controller's
     assert pr.layout == {"lfo.1": [0, 10]}
-    assert r.meta_undo.undo()                         # a show: the meta controller's
-    assert pr.name == "show-plain" and pr.layout == {} and not pr.is_dirty()
+    lib.close_meta()
+    assert boot(tmp_path / "home").lib.meta_state.layout == {"lfo.1": [0, 10]}
 
 
 def test_a_meta_nodes_position_kept_by_the_meta_controller_lands_where_it_was(shell_rig):  # noqa: F811
