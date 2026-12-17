@@ -741,8 +741,8 @@ class FaceIds:
             self.fbo.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
             ctx.disable(moderngl.BLEND)
             ctx.enable(moderngl.DEPTH_TEST)
-            self.prog["u_vp"].write(mats[0])
-            self.prog["u_model"].write(mats[1])
+            cast(moderngl.Uniform, self.prog["u_vp"]).write(mats[0])
+            cast(moderngl.Uniform, self.prog["u_model"]).write(mats[1])
             self.vao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
             self.fbo.read_into(self.ring[slot], components=1, dtype="f4")
             self.pending.append((whose, faces, slot))
@@ -4481,10 +4481,11 @@ class Renderer:
             r._upload_posed(ps)
             r._rows_into_ibuf(inst)
             prog, vao = (r._relief_prog, r._rvao) if relief else (r._cover_prog, r._cvao)
-            prog["u_vp"].write(mats[0])
-            prog["u_model"].write(mats[1])
+            cast(moderngl.Uniform, prog["u_vp"]).write(mats[0])
+            cast(moderngl.Uniform, prog["u_model"]).write(mats[1])
             if relief:
-                prog["u_radius"].value = float(np.linalg.norm(ps.sf.P, axis=1).max())
+                radius = float(np.linalg.norm(ps.sf.P, axis=1).max())
+                cast(moderngl.Uniform, prog["u_radius"]).value = radius
             vao.render(moderngl.TRIANGLES, vertices=verts, instances=copies)
         return draw
 
