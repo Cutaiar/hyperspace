@@ -1,0 +1,13 @@
+diff --git a/src/logging.cpp b/src/logging.cpp
+index 71a1135..53bebcb 100644
+--- a/src/logging.cpp
++++ b/src/logging.cpp
+@@ -198,7 +198,7 @@ class Timer
+ 
+   Timer()
+   {
+-#if defined(LIBFREENECT2_WITH_OPENGL_SUPPORT)
++#if defined(LIBFREENECT2_WITH_OPENGL_SUPPORT) && !defined(LIBFREENECT2_WITH_CXX11_SUPPORT)
+     glfwInit();
+ #endif
+     reset();

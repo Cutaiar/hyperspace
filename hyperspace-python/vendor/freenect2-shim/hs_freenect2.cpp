@@ -9,8 +9,13 @@
 #include <libfreenect2/packet_pipeline.h>
 #include <libfreenect2/registration.h>
 
+#ifdef HS_F2_GLFW
+#include <GLFW/glfw3.h>
+#endif
+
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -46,7 +51,23 @@ Keeper *keeper() {
   return k;
 }
 
+// libfreenect2's OpenGL pipeline calls glfwInit. On macOS that init moves the
+// process's working directory into the app bundle's Resources unless told not
+// to, before the first init.
+void keep_working_directory() {
+#ifdef HS_F2_GLFW
+  static bool done = [] {
+#ifdef GLFW_COCOA_CHDIR_RESOURCES
+    glfwInitHint(GLFW_COCOA_CHDIR_RESOURCES, GLFW_FALSE);
+#endif
+    return true;
+  }();
+  (void)done;
+#endif
+}
+
 libfreenect2::Freenect2 &context() {
+  keep_working_directory();
   keeper();
   static libfreenect2::Freenect2 *ctx = new libfreenect2::Freenect2();
   return *ctx;
@@ -92,8 +113,10 @@ libfreenect2::PacketPipeline *make_pipeline(const std::string &name) {
 
 struct hs_f2 {
   libfreenect2::Freenect2Device *dev = nullptr;
-  libfreenect2::SyncMultiFrameListener depth_ir{Frame::Ir | Frame::Depth};
-  libfreenect2::SyncMultiFrameListener colour{Frame::Color};
+  std::unique_ptr<libfreenect2::SyncMultiFrameListener> depth_ir{
+      new libfreenect2::SyncMultiFrameListener(Frame::Ir | Frame::Depth)};
+  std::unique_ptr<libfreenect2::SyncMultiFrameListener> colour{
+      new libfreenect2::SyncMultiFrameListener(Frame::Color)};
   libfreenect2::Registration *reg = nullptr;
   std::string pipeline;
   bool with_colour = false;
@@ -107,6 +130,12 @@ struct hs_f2 {
     if (dev) {
       dev->stop();
       dev->close();
+      // a frame still pending in a listener is freed through the pipeline that
+      // made it (OpenCL's buffers), and deleting the device deletes the pipeline
+      dev->setIrAndDepthFrameListener(nullptr);
+      dev->setColorFrameListener(nullptr);
+      depth_ir.reset();
+      colour.reset();
       delete dev;
     }
     delete reg;
@@ -157,7 +186,7 @@ hs_f2 *hs_f2_open(const char *serial, int index, const char *pipeline, int color
     want = ctx.getDeviceSerialNumber(index);
   }
   std::string asked = pipeline ? pipeline : "auto";
-  const char *order[] = {"opencl", "opengl", "cpu"};
+  const char *order[] = {"opencl", "cpu"};
   hs_f2 *d = new hs_f2();
   for (const char *name : order) {
     std::string tried = asked == "auto" ? name : asked;
@@ -184,9 +213,9 @@ hs_f2 *hs_f2_open(const char *serial, int index, const char *pipeline, int color
   cfg.EnableBilateralFilter = bilateral != 0;
   cfg.EnableEdgeAwareFilter = edge_aware != 0;
   d->dev->setConfiguration(cfg);
-  d->dev->setIrAndDepthFrameListener(&d->depth_ir);
+  d->dev->setIrAndDepthFrameListener(d->depth_ir.get());
   d->with_colour = color != 0;
-  if (d->with_colour) d->dev->setColorFrameListener(&d->colour);
+  if (d->with_colour) d->dev->setColorFrameListener(d->colour.get());
   if (!d->dev->startStreams(d->with_colour, true)) {
     say("the Kinect v2 " + want + " would not start");
     delete d;
@@ -230,24 +259,24 @@ int hs_f2_wait(hs_f2 *d, int timeout_ms, float *depth, float *ir, uint8_t *color
   if (color_fresh) *color_fresh = 0;
   // the colour runs at its own rate (15 fps in a dim room): its newest picture
   // is kept, and never waited for
-  if (d->with_colour && d->colour.hasNewFrame()) {
+  if (d->with_colour && d->colour->hasNewFrame()) {
     FrameMap c;
-    if (d->colour.waitForNewFrame(c, 0)) {
+    if (d->colour->waitForNewFrame(c, 0)) {
       Frame *f = c[Frame::Color];
       if (f && f->status == 0 && f->width == HS_F2_COLOR_W && f->height == HS_F2_COLOR_H) {
         std::memcpy(d->colour_buf, f->data, HS_F2_COLOR_W * HS_F2_COLOR_H * 4);
         d->have_colour = true;
         if (color_fresh) *color_fresh = 1;
       }
-      d->colour.release(c);
+      d->colour->release(c);
     }
   }
   FrameMap m;
-  if (!d->depth_ir.waitForNewFrame(m, timeout_ms)) return 0;
+  if (!d->depth_ir->waitForNewFrame(m, timeout_ms)) return 0;
   Frame *dep = m[Frame::Depth];
   Frame *irf = m[Frame::Ir];
   if (!dep || !irf) {
-    d->depth_ir.release(m);
+    d->depth_ir->release(m);
     return -2;
   }
   if (seq) *seq = dep->sequence;
@@ -276,7 +305,7 @@ int hs_f2_wait(hs_f2 *d, int timeout_ms, float *depth, float *ir, uint8_t *color
   if (color_full && d->have_colour) {
     std::memcpy(color_full, d->colour_buf, HS_F2_COLOR_W * HS_F2_COLOR_H * 4);
   }
-  d->depth_ir.release(m);
+  d->depth_ir->release(m);
   return 1;
 }
 

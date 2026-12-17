@@ -116,20 +116,22 @@ def temporal_noise(frames: list[np.ndarray]) -> dict:
 
 def usb_entries(tree, path: str = "") -> list[dict]:
     """The Kinect v2's USB devices in macOS's `system_profiler SPUSBDataType
-    -json` tree: name, ids, speed and where it hangs."""
+    -json` tree, or `SPUSBHostDataType`'s (macOS 26, `USBDeviceKey*` and
+    `USBKey*` names): name, ids, speed and where it hangs."""
     out = []
     items = tree if isinstance(tree, list) else tree.get("_items", []) if isinstance(tree, dict) else []
     for it in items:
         if not isinstance(it, dict):
             continue
         name = it.get("_name", "")
-        vid = _hex(it.get("vendor_id", ""))
-        pid = _hex(it.get("product_id", ""))
+        vid = _hex(it.get("vendor_id", it.get("USBDeviceKeyVendorID", "")))
+        pid = _hex(it.get("product_id", it.get("USBDeviceKeyProductID", "")))
         here = f"{path} / {name}" if path else name
         if vid == USB_VENDOR and pid in USB_PRODUCTS:
             out.append({"name": name, "vendor": f"{vid:04x}", "product": f"{pid:04x}",
-                        "what": USB_PRODUCTS[pid], "speed": it.get("device_speed", ""),
-                        "location": it.get("location_id", ""), "path": here})
+                        "what": USB_PRODUCTS[pid],
+                        "speed": it.get("device_speed", it.get("USBDeviceKeyLinkSpeed", "")),
+                        "location": it.get("location_id", it.get("USBKeyLocationID", "")), "path": here})
         out += usb_entries(it.get("_items", []), here)
     return out
 
@@ -218,13 +220,17 @@ def cpu_s() -> float:
 
 def step_usb(a) -> dict:
     if platform.system() == "Darwin":
-        raw = subprocess.run(["system_profiler", "SPUSBDataType", "-json"], capture_output=True, check=False,
-                             text=True, timeout=60).stdout
-        try:
-            tree = json.loads(raw).get("SPUSBDataType", [])
-        except json.JSONDecodeError:
-            tree = []
-        found = usb_entries(tree)
+        found = []
+        for kind in ("SPUSBHostDataType", "SPUSBDataType"):
+            raw = subprocess.run(["system_profiler", kind, "-json"], capture_output=True, check=False,
+                                 text=True, timeout=60).stdout
+            try:
+                tree = json.loads(raw).get(kind, [])
+            except json.JSONDecodeError:
+                tree = []
+            found = usb_entries(tree)
+            if found:
+                break
         return {"system": "macOS " + platform.mac_ver()[0], "machine": platform.machine(),
                 "kinect2": found, "seen": bool(found),
                 "superspeed": any("5 Gb" in e["speed"] or "Super" in e["speed"] for e in found)}

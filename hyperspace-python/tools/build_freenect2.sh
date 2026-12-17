@@ -54,6 +54,16 @@ if [[ "$(git -C "$SRC" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$REV
   git -C "$SRC" fetch -q --depth 1 origin "$REV"
   git -C "$SRC" checkout -q --detach FETCH_HEAD
 fi
+# our patches to libfreenect2, each applied once onto the pinned commit
+for patch in "$SHIM"/*.patch; do
+  [[ -e "$patch" ]] || continue
+  if git -C "$SRC" apply --check "$patch" 2>/dev/null; then
+    git -C "$SRC" apply "$patch"
+  elif ! git -C "$SRC" apply --reverse --check "$patch" 2>/dev/null; then
+    echo "$(basename "$patch") applies neither way to libfreenect2 $REV" >&2
+    exit 1
+  fi
+done
 
 # CMAKE_POLICY_VERSION_MINIMUM: libfreenect2 asks for CMake 2.8, which CMake 4 refuses without it
 cmake -S "$SRC" -B "$WORK/lf2" \
@@ -61,6 +71,7 @@ cmake -S "$SRC" -B "$WORK/lf2" \
   -DCMAKE_INSTALL_PREFIX="$OUT" \
   -DCMAKE_PREFIX_PATH="$PREFIXES" \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+  -DENABLE_CXX11=ON \
   -DENABLE_OPENCL="$OPENCL" -DENABLE_OPENGL="$OPENGL" \
   -DENABLE_CUDA=OFF -DENABLE_VAAPI=OFF -DENABLE_TEGRAJPEG=OFF \
   -DBUILD_OPENNI2_DRIVER=OFF -DBUILD_EXAMPLES=ON

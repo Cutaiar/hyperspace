@@ -14,10 +14,10 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 W, H = 512, 424      # the depth and infrared pictures, pixels (the colour one is registered onto them)
-FOCAL = 365.0        # the depth camera's focal length, pixels, until the sensor says (its factory intrinsics)
+FOCAL = 366.8        # the depth camera's focal length, pixels, until the sensor says (its factory intrinsics)
 SPEC_RANGE = (0.5, 4.5)      # metres: Microsoft's working range for the Kinect v2
 FLIPPED = True       # libfreenect2's pictures are mirror images: the device turns them round
-IR_WHITE = 4000.0    # the infrared reading drawn white (0..65535; a lit room reads well under this)
+IR_WHITE = 8600.0    # the infrared reading drawn white (0..65535): a lit room's 99th percentile
 EXPOSURE_MIN, EXPOSURE_MAX = 0.1, 66.0       # ms: the colour camera's integration time, manual
 GAIN_MIN, GAIN_MAX = 1.0, 4.0                # its analog gain, manual
 COMPENSATION = 2.0                           # ± EV: its automatic exposure's compensation
@@ -32,7 +32,8 @@ PLACEMENT = ("near", "far", "centre", "step", "mirror")     # what `place` chang
 class Options:
     """An entry's settings, checked. `serial` picks the sensor by its serial
     number ("": the one at `index`); `pipeline` is libfreenect2's depth
-    decoder ("auto": the first that opens of OpenCL, OpenGL and the CPU);
+    decoder ("auto": the first that opens of OpenCL and the CPU; OpenGL only
+    by name, and on macOS only from the main thread);
     `filters` turns on its bilateral and edge-aware filters, which drop most
     of the flying pixels at a body's edge."""
 
