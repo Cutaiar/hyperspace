@@ -624,7 +624,7 @@ and nowhere else. Four new wire ends turn the old params and the stack
 into wires: `frame` (a pipeline's picture before its effects), `fx.image`
 (the pipeline end's input), `pattern` (the face pattern and its media
 layer as a picture; `media` in) and `backdrop` (`image` in), plus
-`shape.faces`, the faces' one input. A loadable patch's **run** is
+`shape.faces` … `shape.faces4`, the faces' inputs. A loadable patch's **run** is
 `frame → acid.image`, `acid → wobble.image`, `wobble → fx.image`
 (`graph.run_of`, held in `Wiring.run`); every pipeline draws the same run
 on its own picture, and an empty run is the bare `frame → fx.image`. Any
@@ -641,7 +641,15 @@ face with no extra pass; through effects from a pattern, or from anything
 else, the picture is painted into that shape's own 1024² target
 (`Renderer.face_pics`, by node id) and is `u_pic`. A source that reads
 nothing makes the faces show their pattern (none reached: the un-driven
-pattern) for that frame. A channel wired straight into a pattern's `media`
+pattern) for that frame. `faces2` … `faces4` are the same again, each in
+a target of its own (`graph.face_pic_key`: `<shape>.faces2`) on
+`u_pic2` … `u_pic4`, painted only when the shape's face table names them:
+`shape.<n>.face_inputs` (all, alternate, cycle) over the inputs wired
+makes it each frame (`nodespec.face_table`), and the face shader
+picks each fragment's input by its face id (`face_input()`: the table's
+entry at the id modulo its length), and
+a face whose input has no picture draws the pattern. A camera's picture
+reaches faces through a delay, `scene.<n> → delay.<m> → shape.faces<i>`. A channel wired straight into a pattern's `media`
 is read raw. A **switch** (`graph.SwitchNode`, eight `IMAGE` inputs,
 `switch.<n>.select` declared by `params.declare_nodes`) passes its
 picked input through as a cut; `Graph.pulled(frame)` follows only the

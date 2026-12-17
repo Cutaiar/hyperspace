@@ -19,7 +19,8 @@ Its sections, top to bottom (`SECTIONS`):
   header;
 - **look**: brightness, 4D depth, points, lines, faces and the 3D switch,
   the layers' opacities (the faces' only while there are faces), screen
-  strokes, and what the faces show;
+  strokes, what the faces show and how several pictures wired into them
+  spread over them;
 - **fractal**, only while the shape is a fractal: how deep the view is and
   whether a grab holds the shape or the space, then the dive, the detail,
   the reach and the near, Additive and To the top;
@@ -52,7 +53,8 @@ TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
              "orientation.y", "orientation.z", "reset")
 SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
 LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
-        "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_turn", "face_settle")
+        "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_inputs",
+        "face_turn", "face_settle")
 FRACTAL = tuple(f"frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
@@ -170,6 +172,7 @@ def look_spec(panel, name: str) -> list:
     out.append([(f"{s}.faces_opacity", fh), (f"{s}.screen_strokes", rh)]
                if value(panel, f"{s}.faces") else [(f"{s}.screen_strokes", rh)])
     out.append([(f"{s}.face_map", ui_fields.labelled_h(panel, f"{s}.face_map"))])
+    out.append([(f"{s}.face_inputs", ui_fields.labelled_h(panel, f"{s}.face_inputs"))])
     out.append([(f"{s}.face_turn", ui_fields.labelled_h(panel, f"{s}.face_turn"))])
     if value(panel, f"{s}.face_turn") == HANDOFF_TURN:
         out.append([(f"{s}.face_settle", fh)])

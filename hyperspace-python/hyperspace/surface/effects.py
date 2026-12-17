@@ -33,6 +33,7 @@ from typing import Any
 from ..fx import extras, extras_above
 from ..graph import (
     _PICTURE_PORTS,
+    FACE_PORTS,
     FED_BY_NOTHING,
     FIELD_PORT,
     effect_of,
@@ -55,7 +56,7 @@ UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`gra
 # a picture port's sink → the group it ends in (an output, an aux: by name;
 # any shape's faces and any pattern's media by their port, `_end_of`)
 _ENDS = {"fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
-_PORT_ENDS = {(SHAPE_KIND, "faces"): FACES, (PATTERN_KIND, "media"): PATTERN}
+_PORT_ENDS = {**{(SHAPE_KIND, p): FACES for p in FACE_PORTS}, (PATTERN_KIND, "media"): PATTERN}
 
 
 def groups(spec, overlays: frozenset[str] = frozenset()) -> list[tuple[str, list[str]]]:
