@@ -8,7 +8,7 @@ import pytest
 
 from hyperspace import detected, devices, devicesettings, kinectspec
 from hyperspace import devicecatalog as cat
-from hyperspace.detected import DeviceSet, Detector
+from hyperspace.detected import Detector, DeviceSet
 
 
 def _edge():
