@@ -85,6 +85,11 @@ class Segment:
 
 def segments() -> list[Segment]:
     melt, fall, well = doc("mosh-melt"), doc("force-mosh-fall"), doc("force-well")
+    gravity = doc("force-mosh-gravity")
+
+    def drops(vals: dict, t: float) -> None:
+        # Mode empty for one frame every 3.5 s: the fall starts again from rest
+        vals["accumulate.1"]["mode"] = 2 if t % 3.5 < 1.5 / FPS else 0
 
     def sweep(vals: dict, t: float) -> None:
         vals["line.1"]["angle"] = (t / 6.0 * math.tau) % math.tau
@@ -95,12 +100,15 @@ def segments() -> list[Segment]:
     return [
         Segment("mosh melt, no force", "the picture dragged by its own motion: the baseline",
                 melt, {}),
-        Segment("force-mosh-fall: gravity", "Line Angle 4.712 (down), Scale × 0.004: "
+        Segment("force-mosh-fall: a steady fall", "Line Angle 4.712 (down), Scale × 0.004: "
                 "everything slides down as it moves", fall, {"scale.1.mul": 0.004}),
         Segment("force-mosh-fall: wind", "Line Angle 0 (right), Scale × 0.006",
                 fall, {"line.1.angle": 0.0, "scale.1.mul": 0.006}),
         Segment("force-mosh-fall: a current that turns", "Line Angle swept a full turn in 6 s",
                 fall, {"scale.1.mul": 0.005}, sweep),
+        Segment("force-mosh-gravity: a fall that builds up", "an Accumulate after the push: "
+                "slow, then faster; emptied every 3.5 s to fall again", gravity,
+                {"scale.1.mul": 0.0003, "accumulate.1.keep": 0.98}, drops),
         Segment("force-well on mosh-melt's field wire", "a pull toward a Point circling the "
                 "middle, fading to nothing 0.4 frame heights out",
                 splice(melt, well, "mosh.1.slot.1.field"), {"scale.2.mul": -0.012}, orbit),
