@@ -7,6 +7,7 @@
 // @tip Slice 0 is the Mandelbrot set (c across the screen), 1 a Julia set (z₀ across
 // @tip the screen), between them a tilt through both. Pan, Dive and the drives move
 // @tip by the view, so a hand moves the picture as far at any depth.
+// @tip Dive point and Snap put the centre where a dive keeps its detail.
 // @tip It paints the whole frame from nothing: it needs no wire in, and at mix 1 a picture
 // @tip wired into it is not seen.
 // @pair u_z0_x u_z0_y "z₀"

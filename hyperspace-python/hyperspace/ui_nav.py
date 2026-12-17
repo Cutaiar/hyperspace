@@ -8,13 +8,21 @@ of it is a param of the engine's registry, and the engine's binding table
 holds no row on it: the panel keeps its own rows and acts on them itself.
 
 - **Targets** (`TARGETS`): what a row can move, by id (``ui.panel`` …
-  ``ui.tab.next``). A ``set`` on ``ui.page`` names a slot of `ui.PAGE_KEYS`
+  ``ui.tab.next``, ``ui.deck.other`` / ``on_air`` / ``off_air``). A ``set`` on ``ui.page`` names a slot of `ui.PAGE_KEYS`
   by index, which is why that list is append-only.
-- **The table** (`Table`): the panel's rows, in ``<home>/navigation.json``
-  (`SCHEMA`). With no file the panel has the factory's (`factory`); a file
-  this build does not read is refused in words and left as it is, and the
-  factory's stand in. The panel never writes it; `tools/migrate_library.py`
-  makes it from an older ``bindings.json``'s rows.
+- **The table** (`Table`): the panel's rows, the factory's (`factory`) under the
+  differences ``<home>/navigation.json`` holds (`SCHEMA`, `merged`). A row of
+  the file stands in place of each factory row on its source (`on_source`:
+  the same key and modifiers, or the same desk or pad control on a layer
+  both hear), every other factory row loads beside the file's, and a row
+  with ``enabled`` false switches the factory's on its source off: it acts
+  on nothing, lights and claims nothing, and holds its chord as an engine's
+  disabled row does. So no file, an empty one and one that repeats the
+  factory's rows are the same table, and a factory row this build adds
+  reaches a machine whose file was written before it. A file this build does
+  not read is refused in words and left as it is, and the factory's stand
+  in. The panel never writes it; `tools/migrate_library.py` writes the
+  differences (`differences`) an older ``bindings.json``'s rows make.
 - **Keys** (`keys`): the panel's key rows, each frame, from the edges the
   loop reads (`app.frame`). A chord is settled over the panel's rows and the
   engine's on the same key together, as one table would: ``key:B`` and
@@ -40,7 +48,7 @@ import json
 import math
 import sys
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +64,9 @@ FILE = "navigation.json"
 TAB_KEYS = 10
 OPS = ("fire", "toggle", "step", "set")
 MODIFIERS = ("SHIFT", "SUPER", "CONTROL")
+RAIL_KEY = "LEFT_BRACKET"    # the factory's key on the controls rail, at the left: [
+SIDE_KEY = "RIGHT_BRACKET"   # …and on the side pane, at the right: ]
+COMMAND_KEY, PATCHES_KEY = "K", "P"     # …and, with ⌘, on the command palette and its patches
 # the APC40's buttons the factory gives the panel: DEVICE ON/OFF, DETAIL VIEW
 DEVICE_ON, DETAIL = 0x3B, 0x3E
 REFUSED_WORDS = ("{file}: {why} — this build reads " + SCHEMA + " only; the panel's factory "
@@ -85,6 +96,12 @@ def _targets() -> dict[str, Target]:
                "The gamepad drawn over the desk, top-left: every control it sends, lit where a "
                "row maps it and named with what it does. A grey label is the app's own hand on "
                "a free axis (turn, zoom, the 4D spin)."),
+        Target("ui.side", "Side pane", "toggle",
+               "The graph's side pane, beside the canvas: shut, the canvas has the whole page "
+               "and the pane's button stays in its top right corner (])."),
+        Target("ui.rail", "Controls rail", "toggle",
+               "The graph's controls, down the page's left edge: shut, each card is a bar "
+               "that opens it, and the canvas has the room ([)."),
         Target("ui.pad_view", "Pad view", "enum"),    # its tip is the pad views' (`tip`)
         Target("ui.page", "Side pane view", "enum",
                "What the graph's side pane shows, at its full height: a section, or graph for "
@@ -96,6 +113,18 @@ def _targets() -> dict[str, Target]:
                  f"Show the section {'before' if by < 0 else 'after'} this one in the side "
                  f"pane's tab row, round the end (the {key} key).")
           for word, by, key in (("prev", -1, "-"), ("next", 1, "="))),
+        Target("ui.command", "Command palette", "trigger",
+               "The command palette, over the panel: one field that finds a node of the "
+               "canvas, a patch or a command (⌘K). Again, and it closes."),
+        Target("ui.command.patches", "Command palette on the patches", "trigger",
+               "The command palette showing the patches alone, the recent ones first (⌘P)."),
+        Target("ui.deck.other", "Panel to the other deck", "trigger",
+               "This panel shows and edits the other deck: from the one on air to the one "
+               "off air, or back (the Tab key). Nothing on air moves."),
+        Target("ui.deck.on_air", "Panel to the deck on air", "trigger",
+               "This panel shows and edits the deck on air. Nothing on air moves."),
+        Target("ui.deck.off_air", "Panel to the deck off air", "trigger",
+               "This panel shows and edits the deck off air. Nothing on air moves."),
     ]
     return {t.id: t for t in out}
 
@@ -109,7 +138,8 @@ def tip(t: Target) -> str:
 
 # a toggle target → the panel attribute that holds it
 _FLAGS = {"ui.panel": "open", "ui.cheatsheet": "cheatsheet", "ui.desk": "desk",
-          "ui.pad_diagram": "pad_diagram"}
+          "ui.pad_diagram": "pad_diagram", "ui.side": "side_open", "ui.rail": "rail_open"}
+_UP = ("ui.side", "ui.rail")       # …and the ones up on a panel that holds no such attribute
 
 
 def names(nid: str) -> tuple[str, ...]:
@@ -124,7 +154,7 @@ def names(nid: str) -> tuple[str, ...]:
 def value(panel: Any, nid: str) -> Any:
     """Where target `nid` stands on `panel`: a switch's bool, a choice's index."""
     if nid in _FLAGS:
-        return bool(getattr(panel, _FLAGS[nid], False))
+        return bool(getattr(panel, _FLAGS[nid], nid in _UP))
     if nid == "ui.pad_view":
         return int(panel.__dict__.get("pad_view", 0) or 0)
     if nid == "ui.page":
@@ -157,8 +187,22 @@ def go(panel: Any, k: int) -> None:
 
 
 def fire(panel: Any, nid: str) -> None:
-    """A trigger target: a section of the tab row by its place, or a step along it."""
+    """A trigger target: a section of the tab row by its place, a step along
+    it, the command palette (``ui.command``, ``ui.command.patches``:
+    `ui_command.toggle`), or the panel to another deck (``ui.deck.<which>``, `ui_decks.deck_for`;
+    nothing with no meta controller, or on that deck already)."""
     from . import ui_switcher  # (late: it imports the pane, which imports the panel)
+    if nid.startswith("ui.deck."):
+        from . import ui_decks, ui_graph  # (late, as above)
+        decks = ui_decks.now(panel)
+        to = None if decks is None else ui_decks.deck_for(decks, nid.rpartition(".")[2])
+        if to is not None:
+            ui_graph.go_deck(panel, to)
+        return
+    if nid.startswith("ui.command"):
+        from . import ui_command  # (late, as above)
+        ui_command.toggle(panel, ui_command.PATCH if nid.endswith(".patches") else ui_command.ALL)
+        return
     tail = nid.rpartition(".")[2]
     if tail.isdigit():
         ui_switcher.pick(panel, int(tail))
@@ -233,17 +277,58 @@ class Row:
 
 
 def factory(profile: str = "apc40") -> list[Row]:
-    """The panel's rows on a machine with no ``navigation.json``: H the
-    panel, the number row the tab row's sections, - and = a step along it;
+    """The panel's rows under whatever ``navigation.json`` holds (`merged`): H the
+    panel, [ the controls rail and ] the side pane, the number row the tab row's sections,
+    - and = a step along it,
+    Tab the panel to the other deck, ⌘K the command palette and ⌘P the palette on the patches;
     on an APC40, DEVICE ON/OFF the panel and DETAIL VIEW the cheat sheet,
     each lit while it is up."""
-    rows = [Row("key:H", "ui.panel", "toggle"),
+    rows = [Row("key:H", "ui.panel", "toggle"), Row(f"key:{SIDE_KEY}", "ui.side", "toggle"),
+            Row(f"key:{RAIL_KEY}", "ui.rail", "toggle"),
             *(Row(f"key:{(n + 1) % 10}", f"ui.tab.{n}", "fire") for n in range(TAB_KEYS)),
-            Row("key:MINUS", "ui.tab.prev", "fire"), Row("key:EQUAL", "ui.tab.next", "fire")]
+            Row("key:MINUS", "ui.tab.prev", "fire"), Row("key:EQUAL", "ui.tab.next", "fire"),
+            Row("key:TAB", "ui.deck.other", "fire"),
+            Row(f"key:SUPER+{COMMAND_KEY}", "ui.command", "fire"),
+            Row(f"key:SUPER+{PATCHES_KEY}", "ui.command.patches", "fire")]
     if profile == "apc40":
         rows += [Row(f"note:0:{DEVICE_ON}", "ui.panel", "toggle", feedback="led"),
                  Row(f"note:0:{DETAIL}", "ui.cheatsheet", "toggle", feedback="led")]
     return rows
+
+
+def on_source(row: Row, other: Row) -> bool:
+    """Is `other` on `row`'s source: the same key with the same modifiers,
+    or the same desk or pad control on a layer both hear (a row on no layer
+    hears on each, and a note row on channel ``*`` on every channel)?"""
+    if row.scheme == "key" or other.scheme == "key":
+        return row.key is not None and row.key == other.key
+    if None not in (row.layer, other.layer) and row.layer != other.layer:
+        return False
+    if row.scheme != "note" or other.scheme != "note":
+        return row.source == other.source
+    ch, _, number = row.tail.partition(":")
+    other_ch, _, other_number = other.tail.partition(":")
+    return row.head == other.head and number == other_number and (
+        ch == other_ch or "*" in (ch, other_ch))
+
+
+def merged(rows: Iterable[Row], profile: str = "apc40") -> list[Row]:
+    """The panel's table from a file's `rows`: those, in the file's order,
+    then each factory row none of them is on the source of (`on_source`)."""
+    rows = list(rows)
+    return [*rows, *(f for f in factory(profile) if not any(on_source(r, f) for r in rows))]
+
+
+def differences(rows: Iterable[Row], profile: str = "apc40") -> list[Row]:
+    """What a file holds for `merged` to give the table `rows`: each row
+    that is no factory row's equal (and a factory row's equal where another
+    row of the table shares its source, which would else replace it), then,
+    switched off, each factory row the table has no row on the source of."""
+    rows, base = list(rows), factory(profile)
+    own = [r for r in rows if r not in base]
+    kept = [r for r in rows if r not in base or any(on_source(o, r) for o in own)]
+    off = [replace(f, enabled=False) for f in base if not any(on_source(r, f) for r in rows)]
+    return [*kept, *off]
 
 
 def refusal(data: object) -> str | None:
@@ -296,8 +381,9 @@ def dumps(rows: Iterable[Row]) -> str:
 
 @dataclass
 class Table:
-    """The panel's rows and where they came from; `said` is why a file
-    was not read ("" when it was, or there was none)."""
+    """The panel's rows, the factory's under its file's (`merged`), and the
+    file's path; `said` is why a file was not read ("" when it was, or
+    there was none)."""
 
     rows: list[Row]
     path: Path | None = None
@@ -305,8 +391,9 @@ class Table:
 
     @classmethod
     def load(cls, path: Path | None, profile: str = "apc40") -> Table:
-        """The file at `path`, else the factory's rows; a file this build does
-        not read leaves the factory's standing and says why."""
+        """The factory's rows for `profile` under the differences the file at
+        `path` holds (`merged`); with no file, the factory's. A file this
+        build does not read leaves the factory's standing and says why."""
         if path is None or not path.exists():
             return cls(factory(profile), path)
         try:
@@ -318,7 +405,7 @@ class Table:
             said = REFUSED_WORDS.format(file=path.name, why=why)
             print(said, file=sys.stderr)
             return cls(factory(profile), path, said)
-        return cls([Row.from_json(d) for d in data["bindings"]], path)
+        return cls(merged((Row.from_json(d) for d in data["bindings"]), profile), path)
 
 
 def table_of(panel: Any) -> Table:
@@ -437,7 +524,11 @@ def frame(panel: Any) -> None:
 DOES = {"ui.panel": "shows and hides the panel", "ui.cheatsheet": "shows and hides the cheat sheet",
         "ui.desk": "shows and hides the desk diagram",
         "ui.pad_diagram": "shows and hides the pad diagram",
-        "ui.pad_view": "steps the pad diagram's view", "ui.page": "shows a section of the side pane"}
+        "ui.side": "shuts and opens the side pane",
+        "ui.rail": "shuts and opens the controls rail",
+        "ui.pad_view": "steps the pad diagram's view", "ui.page": "shows a section of the side pane",
+        "ui.command": "opens the command palette",
+        "ui.command.patches": "opens the command palette on the patches"}
 
 
 def does(row: Row) -> str:

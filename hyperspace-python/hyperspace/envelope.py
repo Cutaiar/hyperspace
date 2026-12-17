@@ -71,7 +71,7 @@ the cap of 16, come and go by stable id like the LFOs. Its loadable patch key,
 ``"envs"``, is written only when there are extras (`loadable.LoadedPatch.document`
 compares with `DEFAULT`), so a file saved without any is the file it was.
 
-Nothing here imports from the host but the leaves `adsr` and `modbank`: the clock and
+Nothing here imports from the host but the leaves `adsr`, `modbank` and `modspec`: the clock and
 the registry are duck-typed arguments (tests/modulators/test_boundary.py).
 """
 
@@ -82,20 +82,32 @@ from typing import ClassVar
 
 from .adsr import shape
 from .modbank import Bank
+from .modspec import (
+    ATTACK,
+    DECAY,
+    ENV_GROUP,
+    ENV_MODES,
+    GATE,
+    HOLD,
+    IDLE,
+    LANE_ENVS,
+    ONE_SHOT,
+    RELEASE,
+    STAGES,
+    SUSTAIN,
+    T_HI,
+    T_LO,
+)
 from .writes import Observed
 from .writes import cell as cell_of
 
-MODES = ["gate", "one-shot"]
+MODES = ENV_MODES
 SYNCS = ["s", "beats"]
 RETRIGS = ["legato", "reset"]
-GATE, ONE_SHOT = 0, 1
 SECONDS, BEATS = 0, 1
 LEGATO, RESET = 0, 1
-STAGES = ("idle", "attack", "hold", "decay", "sustain", "release")
-IDLE, ATTACK, HOLD, DECAY, SUSTAIN, RELEASE = range(6)
-T_LO, T_HI = 0.001, 8.0      # every stage time's log range, s (or beats)
 REST = 0.0
-GROUP = "env"                # the registry group and the id prefix ``env.<n>``
+GROUP = ENV_GROUP            # the registry group and the id prefix ``env.<n>``
 KNOBS = ("mode", "attack", "hold", "decay", "sustain", "release", "curve", "sync",
          "retrig", "amount", "velocity")
 # a knob's attribute on the voice, where it differs from its param key
@@ -360,9 +372,6 @@ def declare(reg, n: int, env: Envelope) -> None:
                group=GROUP, persist=False,
                tip="High fires with the gate open, low releases: hold a pad, or let "
                    "a performer own it.")
-
-
-LANE_ENVS = (1, 2, 3, 4, 5)   # the sequencer's lane envelopes: always there
 
 
 class Envelopes(Bank):

@@ -83,7 +83,6 @@ REOPEN_S = 5.0      # a window that wouldn't open is tried again after this: eac
 
 TWINS = ("{} numbered by what each showed this run, not by where it sits. A restart numbers them "
          "left to right, and their jobs can swap.")
-OTHER_MAC = "The other Mac chose: "
 
 
 @dataclass
@@ -177,7 +176,7 @@ class Hotplug:
         return [g.win for g in self.held]
 
     def away_spots(self) -> dict[str, tuple]:
-        """Where each window with none open now was, by its display's memory: for windows.json,
+        """Where each window with none open now was, by its display's memory: for this Mac's kept places (`placement.save`),
         as a display unplugged at a quit keeps its spot."""
         out = dict(self.gone_spots)
         for g in self.held:

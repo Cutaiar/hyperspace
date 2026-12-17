@@ -87,7 +87,20 @@ def test_keys_fire_on_the_edge_from_either_window_with_their_modifiers_unless_im
     keys.typing = True
     assert not keys.pressed(g.KEY_B)
     keys.typing = False
+    assert not keys.pressed(g.KEY_B)            # the field's press is no edge once it lets go
+    fake.keys.clear()
+    assert not keys.pressed(g.KEY_B)
+    fake.keys.add(("ctrl", g.KEY_B))
     assert keys.pressed(g.KEY_B)
+    # Tab is read while a text field is typed into, though not in a menu's search
+    fake.keys.add(("ctrl", g.KEY_TAB))
+    keys.typing = keys.menu = True
+    assert not keys.pressed(g.KEY_TAB)
+    fake.keys.clear()
+    keys.menu = False
+    assert not keys.pressed(g.KEY_TAB)
+    fake.keys.add(("ctrl", g.KEY_TAB))
+    assert keys.pressed(g.KEY_TAB)
 
     # the modifiers the table spells, read from either window
     fake.keys.clear()

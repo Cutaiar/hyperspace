@@ -412,6 +412,7 @@ class Kinect2Device(KinectDevice):
 
     # DEBT: kinect2-body-fit-tuned-on-the-360
     kind = "kinect2"
+    kind_words = "Kinect v2"
     media = "kinect2"
     size = (W, H)
     focal_guess = FOCAL

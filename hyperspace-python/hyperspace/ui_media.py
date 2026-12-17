@@ -21,9 +21,9 @@ error) — of the shared folder, this Mac's own folder with the files added
 by hand, or the device registry's live feeds, Find NDI under the Live
 list. A row clicked goes into the cell the picker is for.
 
-Elsewhere: GRAPH's head says how many channels name a source this Mac
-lacks (`missing_chip`, asked once a second), OUTPUT sends an output over
-NDI (`ndi_send_row`) and records output 1 to a file (`record_row`), SYSTEM says the mixer's line (`mixer_line`), and a
+Elsewhere: the footer says how many channels name a source this Mac
+lacks (`missing_words`, asked once a second), OUTPUT sends an output over
+NDI (`ndi_send_row`), SYSTEM says the mixer's line (`mixer_line`), and a
 file dropped on a window or pasted goes into the channel last selected
 (`intake`).
 
@@ -32,12 +32,11 @@ solid red, a missing source in the warning colour. No desk binding is
 made here (the desk is the operator's); Learn on any param reaches it.
 
 This module reaches the engine through the panel's client alone
-(`ui_client.PanelClient`): the channels, the folder, the live feeds, NDI
-out and the recorder are its reads (`media`, `media_files`, `media_feeds`,
-`media_outputs`, `recorder`), and every edit is a command — a bin cell
+(`ui_client.PanelClient`): the channels, the folder, the live feeds and NDI
+out are its reads (`media`, `media_files`, `media_feeds`,
+`media_outputs`), and every edit is a command — a bin cell
 filled or emptied (`bin_add`, `bin_remove`), a file put on the folder's
-books or copied to the shared folder, NDI looked for or sent, the next
-recording's preset and sound, and the params a person sets like every
+books or copied to the shared folder, NDI looked for or sent, and the params a person sets like every
 page's (so Learn, undo and the routing see them). It never opens, reads or
 polls a source: the frame thread's `Channels.poll` opens what a slot names.
 The live picture and the thumbnails are pictures by name: the pane asks
@@ -54,18 +53,15 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Callable
 from concurrent.futures import Future
 from dataclasses import dataclass
 
 from imgui_bundle import imgui
 
 from . import ui, ui_client
-from .media.adapters import VIDEO_EXT
-from .media.channels import BIN, EMPTY
-from .media.live import HOLD_S
-from .media.panel import OFF_PAGE
-from .media.source import FETCHING, MISSING, READY
-from .media.still import STILL_EXT
+from .media.spec import BIN, EMPTY, FETCHING, MISSING, OFF_PAGE, READY, STILL_EXT, VIDEO_EXT
+from .media.spec import LIVE_HOLD_S as HOLD_S
 from .surface import Command
 
 STATE = "_media_page"      # the panel's attribute: survives a reload of this module
@@ -336,65 +332,16 @@ def ndi_send_row(panel) -> None:
                        "for the other Mac (Find NDI there). This Mac remembers it.")
 
 
-def record_row(panel) -> None:
-    """OUTPUT's Record: a chip lit while output 1 is recorded (``record.on``,
-    so Learn reaches it), the preset and the sound for the next recording,
-    and a line — the time, the frame rate, what was dropped or filled, the
-    crop — or, stopped, where the last file went."""
-    client = ui_client.of(panel)
-    rec = client.recorder() if client is not None else None
-    if client is None or rec is None:
-        return
-    on = rec["recording"]
-    if ui.lit_chip(f"{'Stop' if on else 'Record'}##record.on", on):
-        client.send(Command("set", "record.on", {"on": not on}),
-                    label="Stop" if on else "Record")
-    p = rec["preset"]
-    if imgui.is_item_hovered():
-        ui.tooltip(f"Record output 1 to {rec['folder']} at {p['label']}, "
-                   f"{p['size'][0]}×{p['size'][1]}, {p['fps']} fps, "
-                   "H.264 with the chosen sound. A key or a desk can learn record.on.")
-    imgui.begin_disabled(on)
-    imgui.same_line()
-    imgui.set_next_item_width(110)
-    if imgui.begin_combo("##record.preset", p["label"]):
-        for q in rec["presets"]:
-            hit, _ = imgui.selectable(
-                f"{q['label']}  {q['size'][0]}×{q['size'][1]} {q['fps']}##{q['key']}",
-                q["key"] == p["key"])
-            if hit:
-                client.send(Command("record_as", "", {"preset": q["key"]}), label=q["label"])
-        imgui.end_combo()
-    imgui.same_line()
-    imgui.set_next_item_width(-1)
-    if imgui.begin_combo("##record.audio", rec["audio_label"]):
-        for key, text in rec["audio_choices"]:
-            hit, _ = imgui.selectable(f"{text}##record.audio.{key}", key == rec["audio"])
-            if hit:
-                client.send(Command("record_as", "", {"audio": key}), label=text)
-        imgui.end_combo()
-    if imgui.is_item_hovered():
-        ui.tooltip("The sound a recording takes: AUDIO's pick, a source the device list has, "
-                   "or any input device (BlackHole for what this Mac plays). More than two "
-                   "channels: the first two.")
-    imgui.end_disabled()
-    line, crop = rec["line"], rec["crop"]
-    if line:
-        imgui.text_colored(ui.WARN if line.startswith("error") else
-                           ui.RED if rec["on"] else ui.DIM, line)
-    if crop:
-        imgui.text_disabled(crop)
+# ---- the footer: the channels that name a source this Mac lacks ----
 
-
-# ---- GRAPH's head: the channels that name a source this Mac lacks ----
-
-MISSING_EVERY_S = 1.0      # how often the head asks the engine again
+MISSING_EVERY_S = 1.0      # how often the footer asks the engine again
 MISSING_CHIP = "{n} channel{s} missing media"
+MISSING_ID = "media.missing"       # its imgui id on the footer
 
 
 def missing_now(panel, now: float) -> dict[str, list[str]]:
     """The channels whose bins name ids this Mac lacks, by channel, asked at
-    most once a `MISSING_EVERY_S` (GRAPH draws every frame) and held between."""
+    most once a `MISSING_EVERY_S` (the footer draws every frame) and held between."""
     st = _state(panel)
     at, got = st.get("missing", (None, {}))
     if at is None or now - at >= MISSING_EVERY_S or now < at:
@@ -405,23 +352,24 @@ def missing_now(panel, now: float) -> dict[str, list[str]]:
     return got
 
 
-def missing_chip(panel, now: float, beside: bool = True) -> None:
-    """**N channels missing media** on GRAPH's head while any is, its hover
-    one line per channel and id; a click selects the first such channel."""
+def missing_words(panel, now: float) -> tuple[str, str, Callable[[], None]] | None:
+    """**N channels missing media** for the footer's standing warnings
+    while any is (`ui.Panel._standing`): the words, their hover — one line
+    per channel and id — and a click's doing, which selects the first such
+    channel. None while nothing is missing."""
     gone = missing_now(panel, now)
     if not gone:
-        return
+        return None
     text = MISSING_CHIP.format(n=len(gone), s="" if len(gone) == 1 else "s")
-    if beside:
-        imgui.same_line()
-    if ui.chip(f"{text}##media.missing"):
+    tip = "\n".join([f"{c.upper()}: {sid} — not on this Mac, shows black"
+                     for c, sids in gone.items() for sid in sids]
+                    + ["", "click: select the first"])
+
+    def select() -> None:
         from . import ui_graph  # (GRAPH's selection; imported late: a cycle)
         first = next(iter(gone))
         ui_graph.select_node(panel, _state(panel).get("missing_nodes", {}).get(first, first))
-    if imgui.is_item_hovered():
-        ui.tooltip("\n".join([f"{c.upper()}: {sid} — not on this Mac, shows black"
-                               for c, sids in gone.items() for sid in sids]
-                              + ["", "click: select the first"]))
+    return text, tip, select
 
 
 def _fit_note(title: str, text: str) -> str:
@@ -531,6 +479,24 @@ def _image(dl, tex: dict, p0, p1) -> None:
                  imgui.ImVec2(*tex["uv1"]))
 
 
+def _image_cover(dl, tex: dict, p0, p1, rounding: float = 0.0, alpha: float = 1.0,
+                 corners: int = 0) -> None:
+    """Picture `tex` filling the box p0–p1 (aspect kept, centred, what
+    passes the box's edges cropped), its corners rounded by `rounding`
+    (`corners`: which of them, as `imgui.ImDrawFlags_`; 0 is all four), at
+    `alpha` of its own opacity."""
+    bw, bh = p1.x - p0.x, p1.y - p0.y
+    sw, sh = max(tex["size"][0], 1), max(tex["size"][1], 1)
+    k = max(bw / sw, bh / sh)
+    cx, cy = (1 - bw / (sw * k)) / 2, (1 - bh / (sh * k)) / 2    # the share cropped, each side
+    (u0, v0), (u1, v1) = tex["uv0"], tex["uv1"]
+    dl.add_image_rounded(imgui.ImTextureRef(tex["glo"]), p0, p1,
+                         imgui.ImVec2(u0 + (u1 - u0) * cx, v0 + (v1 - v0) * cy),
+                         imgui.ImVec2(u1 - (u1 - u0) * cx, v1 - (v1 - v0) * cy),
+                         imgui.color_convert_float4_to_u32(imgui.ImVec4(1, 1, 1, alpha)),
+                         rounding, corners)
+
+
 # ---- Add file… and Copy to shared ----
 
 def _poll_jobs(panel, st: dict) -> None:
@@ -623,7 +589,7 @@ def intake(panel, paths) -> str:
     chans = channels(panel)
     if not chans:
         from . import ui_graph  # (GRAPH's edit; imported late: a cycle)
-        why = ui_graph.add_render(panel, ui_graph.render_edit(panel), "channel")
+        why = ui_graph.add_render(panel, "channel")
         chans = channels(panel)
         if why is not None or not chans:
             st["said"] = why or "no channel to put it in"
@@ -992,14 +958,14 @@ def keyed(panel, c: str) -> bool:
 
 
 def set_keyed(panel, c: str, on: bool) -> str | None:
-    """Black is clear on channel `c`, or off: GRAPH's edit on its node
-    (`graphview.Edit.set_key`), one undo step. The refusal, or None."""
+    """Black is clear on channel `c`, or off: GRAPH's node verb on its node
+    (``set_node`` with ``key``), one undo step, said on the footer. The
+    refusal, or None."""
     from . import ui_graph  # (the page's edits are GRAPH's; imported late: a cycle)
     ch = channels(panel).get(c)
     if ch is None:
         return f"channel {c.upper()} is not this patch's"
-    return ui_graph._render_said(panel, ui_graph.render_edit(panel),
-                                 lambda e: e.set_key(ch["node"], on))
+    return ui_graph.set_node(panel, ch["node"], "key", on)
 
 
 def _key(panel, c: str, ch: dict) -> None:

@@ -729,6 +729,7 @@ class KinectDevice(devices.Base):
     model by these alone."""
 
     kind = "kinect"
+    kind_words = "Kinect"
     media = "kinect"                    # its pictures' media kind: ``<media>:<role>/depth``
     size = (W, H)                       # the full depth picture, pixels
     focal_guess = FOCAL                 # until the sensor says

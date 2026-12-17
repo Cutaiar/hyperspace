@@ -26,7 +26,7 @@ import math
 from imgui_bundle import imgui
 
 from . import ui_fields, ui_kit
-from .params import Kind
+from .paramspec import Kind
 
 OTHER = "other"          # the header over a param of the node no section names
 GROUP = "camera"

@@ -47,7 +47,7 @@ VERBS_OF: dict[str, frozenset[str] | None] = {
 # frames held in GPU memory, resolution, the dream's layer. DEBT: cost-knobs-by-pattern
 COST_KNOBS = re.compile(r"""^(?:
       (?:bloom|prism|zoomblur)\.\d+\.taps
-    | mandel\.\d+\.(?:iters|size|interior|tier|skip)
+    | mandel\.\d+\.(?:iters|size|interior|tier|skip|dive_at|dive_snap)
     | instances\.\d+\.count
     | doublevision\.\d+\.copies
     | octaves\.\d+\.octaves
@@ -56,6 +56,7 @@ COST_KNOBS = re.compile(r"""^(?:
     | resize\.\d+\.size
     | segment\.\d+\.quality
     | dream\.\d+\.(?:layer|steps|octaves)
+    | flow\.\d+\.(?:size|levels|window|steps|spread)
 )$""", re.VERBOSE)
 
 META_WORDS = "{pid} is the meta controller's, set by a person at the desk or before the show; a {role}'s command may not write it"

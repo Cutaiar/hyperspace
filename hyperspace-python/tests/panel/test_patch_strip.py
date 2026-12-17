@@ -1,5 +1,5 @@
 """The patch strip: the loaded name and its dirty dot, save lit solid while there is something to
-write, New, and the patches fold. An edit changes the live table and params (the dot lights) and
+write, New, and the saved groups' list. An edit changes the live table and params (the dot lights) and
 writes no patch file until a save."""
 
 from __future__ import annotations
@@ -76,7 +76,7 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         assert not lib.is_dirty(LOADABLE) and reg["shape.1.bright"].value == pytest.approx(0.37)
 
     with build_rig(tmp_path / "install") as r:             # the footer's dot, over the bank
-        lib, p = r.panel.library, r.panel.reg["output.alpha"]
+        lib, p = r.panel.library, r.reg["output.alpha"]
         lib.install.save("a")
         assert not lib.install.is_dirty()
         was = p.base
@@ -251,13 +251,51 @@ def test_the_launch_default_never_writes_over_a_saved_patch_of_its_name(tmp_path
         assert ui_loadable._state(panel)["naming"] is None
 
 
-def _open_patches(monkeypatch):
-    real = imgui.collapsing_header
-    monkeypatch.setattr(imgui, "collapsing_header", lambda label, *a, **k: (
-        label == "patches##presets.patches" or real(label, *a, **k)))
+def _chord(panel, key, *mods) -> None:
+    """A chord pressed on the whole panel, and the frames what it sent takes to land."""
+    io = imgui.get_io()
+    for k in (*mods, key):
+        io.add_key_event(k, True)
+    frame(panel)
+    for k in (key, *mods):
+        io.add_key_event(k, False)
+    frame(panel)
+    frame(panel)
 
 
-def test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing(tmp_path,
+def test_the_patchs_keys_save_save_as_and_make_a_new_one(tmp_path):
+    with build_rig(tmp_path) as rig:
+        panel, lib = rig.panel, rig.lib
+        lib.loaded_patch.save_as("moo")
+        frame(panel, "graph")
+        st = ui_loadable._state(panel)
+        path = lib.path_of(LOADABLE, "moo")
+        lib.reg["shape.1.bright"].set(0.31)
+        was = path.read_bytes()
+        _chord(panel, imgui.Key.s, imgui.Key.mod_ctrl)              # save: over its file
+        assert path.read_bytes() != was and st["naming"] is None
+        _chord(panel, imgui.Key.s, imgui.Key.mod_ctrl, imgui.Key.mod_shift)
+        assert st["naming"] == LOADABLE and st["buf"] == "moo"      # save as: the name field,
+        assert ui.PAGE_KEYS[panel.page] == "loadable"               # in the patches section
+        st["naming"] = None
+        frame(panel)
+        frame(panel)                                                # the field let go of the keys
+        _chord(panel, imgui.Key.n, imgui.Key.mod_ctrl)              # new: a patch with no file
+        assert lib.loaded_patch.unsaved
+        _chord(panel, imgui.Key.s, imgui.Key.mod_ctrl)              # its save asks for a name
+        assert st["naming"] == LOADABLE and st["buf"] == ""
+        assert lib.loaded_patch.unsaved
+
+
+def _open_groups(panel) -> None:
+    """The spawnable patches' list, opened by a click on its chip."""
+    page_frame(panel, "loadable")
+    page_frame(panel)
+    _click(panel, ui_loadable._state(panel)["page"]["rects"]["groups"])
+    page_frame(panel)
+
+
+def test_the_saved_groups_list_trashes_and_renames_and_a_pick_loads_nothing(tmp_path,
                                                                            monkeypatch):
     with build_rig(tmp_path) as rig:
         panel, lib = rig.panel, rig.lib
@@ -266,13 +304,12 @@ def test_the_patches_fold_lists_trashes_and_renames_and_a_pick_loads_nothing(tmp
         mine = json.loads(ACID_WASH.read_text())
         mine["name"] = "my wash"
         (lib.home / PATCHES / "my-wash.json").write_text(json.dumps(mine))
-        _open_patches(monkeypatch)
         real_chip, real_selectable = ui.chip, imgui.selectable
         loads = []
         monkeypatch.setattr(lib, "load", lambda *a, **k: loads.append(a))
         monkeypatch.setattr(imgui, "selectable", lambda label, *a, **k: (
             (True, True) if label == "my wash##pick" else real_selectable(label, *a, **k)))
-        page_frame(panel, "loadable")
+        _open_groups(panel)
         drawn = ui_loadable._state(panel)["patches"]
         assert drawn["group"] == PATCHES and drawn["foot"] == []
         assert drawn["rows"] == [("acid wash", ("rename", "×")), ("my wash", ("rename", "×"))]

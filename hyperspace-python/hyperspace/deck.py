@@ -279,8 +279,8 @@ class Deck:
         where `main` builds that meta controller object, each returning what it made:
         `hands(reg)` the hands' setup, `outputs(reg)` the outputs' params
         and switches, `panel(reg, view, clock=, lfos=, envs=, seq=,
-        output=)` the panel (its `ui.*` params, and its handles on what
-        exists by then; `output` is what `outputs` returned), and
+        output=)` the panel (its handles on what exists by then; it declares
+        no param; `output` is what `outputs` returned), and
         `devices(reg, router, learn, panel=, hand_settings=)` the devices —
         before the startup loadable patch lands (`panel` and `hand_settings` are
         what those hooks returned). A hook left out passes None on; `made`
@@ -362,7 +362,7 @@ class Deck:
             # …and a media channel at a new channel's
             library.fresh_from("channel", media_channels.fresh_values)
         if panel is not None:
-            # the panel's own ui.* params, and its handles on what exists now
+            # the panel, and its handles on what exists now
             made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,
                                output=made.outputs)
         # the router: this deck's evaluator over the sources every source
@@ -390,13 +390,14 @@ class Deck:
         if devices is not None:
             made.devices = devices(reg, router, learn, panel=made.panel,
                                    hand_settings=made.hands)
-        # the project's startup loadable patch, once, now that everything it lands
+        # what the launch opens (`Install.load_launch`: the project's startup
+        # loadable patch, or this Mac's latest), once, now that everything it lands
         # on exists; a missing one is said on the panel and the app runs on.
         # A show that names none — a launch with no library, or one whose
         # startup patch is gone — lands the default patch instead
         # (`LoadedPatch.default`: a tesseract turning in the scene), so the
         # app never comes up on an empty frame
-        if startup and not library.install.load_startup():
+        if startup and not library.install.load_launch():
             loaded_patch.default()
         if warm:
             # every shape's faces, triangles and UVs built now, off the frame, the
@@ -703,6 +704,7 @@ def _carry(src: Deck, dst: Deck) -> None:
             c.take_spin(got)
         elif isinstance(c, InstancesState) and isinstance(got, InstancesState):
             c.phase = got.phase               # an instancing node's motion
+            c.depth = got.depth               # and where its dive is
         elif isinstance(c, PatternState) and isinstance(got, PatternState):
             c.media_phase = got.media_phase   # the pattern's media path
     dst.reg.take_running(src.reg)
@@ -1126,9 +1128,10 @@ class MetaController:
 
     # ---- copy on air to off air: the second verb ----
 
-    def copy_on_air(self) -> list[str]:
+    def copy_on_air(self, label: str | None = None) -> list[str]:
         """The deck on air's look onto the deck off air, so the two run as one
-        until someone touches either. One step on the off-air deck's stack; onto an
+        until someone touches either. One step on the off-air deck's stack, named
+        `label` (by default "copy <look> from on air"); onto an
         empty deck, none, since there is nothing to go back to. What it does to the
         deck on air: nothing. Returns the ids the document names that the deck
         lacks. See `_carry` for what a document does not hold."""
@@ -1136,7 +1139,7 @@ class MetaController:
         name, loaded_patch = src.loaded_patch.current, dst.loaded_patch
         empty = loaded_patch.current is None and dst.graph.spec is None and not dst.undo.stack
         doc = src.loaded_patch.document(name or "untitled")
-        undos.push_on(dst.reg, f"copy {name or 'untitled'} from on air", load=True)
+        undos.push_on(dst.reg, label or f"copy {name or 'untitled'} from on air", load=True)
         missing = loaded_patch.load_doc(doc)
         _carry(src, dst)
         loaded_patch.landing = (*copy.deepcopy(src.loaded_patch.landing[:2]), None)
@@ -1301,6 +1304,7 @@ class Fade:
         self.resting = REST_FRAMES         # frames at 0 since it last did
         self.warm_deck: Deck | None = None   # the deck to draw once (`ask_warm`)
         self.warm_error = ""               # what its last warm draw said, until the next
+        self.shot_target = None            # what `snapshot` draws the deck off air into
         self.said: Callable[[str], Any] | None = None   # told when a warm draw fails
         # each deck's graph as last told (`ask_warm`): a save lands no new one
         self.specs = {id(d): _spec_of(d) for d in self.decks}
@@ -1451,6 +1455,35 @@ class Fade:
         panel_view.publish(r.canvas_tex if own else tap.tex, 0.0)
         return True
 
+    # DEBT: thumbnail-off-air-cold-frame
+    def snapshot(self, w: int, h: int, dpr: float, full: tuple[int, int], switches) -> bool:
+        """The deck off air drawn once for a snapshot its renderer was asked
+        for (`Renderer.want_shot`: a patch's thumbnail), on a frame neither a
+        fade nor the panel's backdrop draws it: one draw at
+        `draw_size(full, cap, False)`, as `preview`'s, into a target of its
+        own, so its renderer reaches its frame's end and begins the snapshot
+        there. On a frame that did draw it, nothing: that frame's end began
+        it. A raise is said on `error`. True when it drew."""
+        if self.drew or self.previewed:
+            return False
+        r = self.off_air.renderer
+        self.resting = 0                   # its frame-sized targets rest as a fade's do
+        try:
+            if self.shot_target is None:
+                self.shot_target = self.make_target(self.ctx)
+            hand_over(self.on_air.renderer, r)
+            size = draw_size(full, r.max_frame, False)
+            view = OutputDraw(replace(switches, dim=1.0), size,
+                              target=self.shot_target.fit(size), viewport=(0, 0, *size))
+            r.draw_outputs(self.off_air.view, w, h, dpr, [view])
+        except Exception as e:  # noqa: BLE001 — the deck off air must not cost the on-air deck
+            self.error = f"{type(e).__name__}: {e}"[:160]
+            return False
+        if view.error:
+            self.error = view.error
+            return False
+        return True
+
     def draw(self, views: list[OutputDraw], w: int, h: int, dpr: float,
              samples: int | None = None) -> bool:
         """Deck 2 onto a frame texture per view, at that view's size and
@@ -1491,6 +1524,9 @@ class Fade:
         for tgt in self.targets:
             tgt.release()
         self.targets = []
+        tgt, self.shot_target = getattr(self, "shot_target", None), None
+        if tgt is not None:
+            tgt.release()
         self._forget_shown()
 
     def _forget_shown(self) -> None:

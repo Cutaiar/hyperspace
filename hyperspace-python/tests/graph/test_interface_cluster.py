@@ -7,7 +7,7 @@ import pytest
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import devices as D
-from hyperspace import graphview
+from hyperspace import graphview, ui_graph_layout
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.routing import Binding
 
@@ -140,12 +140,12 @@ def test_the_interface_node_says_its_channels_and_its_analyzers(rig):
 
 def test_a_folded_cluster_is_one_node_to_the_layout_and_an_open_one_lays_its_analyzers_after_it(rig):
     folded = _build(rig, _kit(), routes=ROUTES)
-    at = graphview.layout(folded).nodes
+    at = ui_graph_layout.layout(folded).nodes
     assert HEAD in at and "device:scar-1" not in at and "device:scar-2" not in at
     opened = _build(rig, _kit(), open_ids={HEAD}, routes=ROUTES)
-    lay = graphview.layout(opened)
+    lay = ui_graph_layout.layout(opened)
     assert lay.cols[HEAD] < lay.cols["device:scar-1"] and lay.cols[HEAD] < lay.cols["device:scar-2"]
-    kept = graphview.layout(opened, {"device:scar-1": (500.0, 40.0)})
+    kept = ui_graph_layout.layout(opened, {"device:scar-1": (500.0, 40.0)})
     assert "device:scar-1" not in kept.nodes and "device:scar-2" in kept.nodes
 
 
@@ -153,7 +153,7 @@ def test_the_interface_node_is_as_tall_as_its_lines_and_outlets(rig):
     bare = _build(rig, _kit())
     wired = _build(rig, _kit(), routes=ROUTES)
     one, three = bare.node(HEAD), wired.node(HEAD)
-    assert graphview.height(three) - graphview.height(one) == 3 * graphview.ROW_H
+    assert ui_graph_layout.height(three) - ui_graph_layout.height(one) == 3 * graphview.ROW_H
 
 
 def test_a_source_changed_on_an_analyzer_rebuilds_the_view(rig):
@@ -187,7 +187,7 @@ def test_the_key_asks_only_an_analyzer_for_its_source(rig):
 
 def test_unfolded_analyzers_land_in_a_column_beside_a_placed_interface_without_overlapping(rig):
     view = _build(rig, _kit(), open_ids={HEAD}, routes=ROUTES)
-    lay = graphview.layout(view, {HEAD: (1000.0, 500.0)}, collapsed=lambda nid: True)
+    lay = ui_graph_layout.layout(view, {HEAD: (1000.0, 500.0)}, collapsed=lambda nid: True)
     a, b = (lay.nodes[f"device:scar-{i}"] for i in (1, 2))
     assert a[0] == b[0] == 1000.0 + graphview.COL_W and a[1] == 500.0
-    assert b[1] >= a[1] + graphview.height(view.node("device:scar-1"), collapsed=True)
+    assert b[1] >= a[1] + ui_graph_layout.height(view.node("device:scar-1"), collapsed=True)

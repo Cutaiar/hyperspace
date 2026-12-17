@@ -9,9 +9,10 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
+from support.graph_edit import panel_edit
 from support.loadable import have_channels
 from support.media_library import FakeFolder, FakeStore, attach, entry, open_picker, select_channel
-from support.ui_shell import _click, _mouse, frame
+from support.ui_shell import _click, _mouse, deck_of, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
 from ui_driver import Driver
@@ -159,14 +160,14 @@ def test_the_pane_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
     # the live picture is the renderer's, never the pane's
     attach(rig, FakeFolder())
     seen: list[str] = []
-    panel.renderer = NS(media_watch=set(),
+    deck_of(panel).renderer = NS(media_watch=set(),
                         media_shown=lambda c: seen.append(c) or None,
                         ui_texture=lambda key: None, ui_upload=lambda *a: None)
     select_channel(rig, "e")
     seen.clear()
-    panel.renderer.media_watch = set()               # the renderer lets it go at its frame's end
+    deck_of(panel).renderer.media_watch = set()               # the renderer lets it go at its frame's end
     frame(panel)
-    assert set(seen) == {"e"} and panel.renderer.media_watch == {"e"}
+    assert set(seen) == {"e"} and deck_of(panel).renderer.media_watch == {"e"}
 
 
 # ---- NDI ----
@@ -223,7 +224,7 @@ def test_find_ndi_and_send_ask_only_when_clicked(rig, monkeypatch):
 
 def test_a_click_on_missing_media_selects_a_folded_channels_group(rig, monkeypatch):
     state = attach(rig, FakeFolder())
-    e = ui_graph.render_edit(rig.panel)
+    e = panel_edit(rig.panel)
     entry, _ = e.group(["render:channel.c"])
     assert entry is not None
     state.assign("c", 0, "local:gone.mp4")
@@ -270,7 +271,7 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
     real = surface_media.decode
     monkeypatch.setattr(surface_media, "decode", lambda p: (decodes.append(p), real(p))[1])
     uploads: dict = {}
-    rig.panel.renderer = NS(media_watch=set(), media_shown=lambda c: None,
+    rig.deck.renderer = NS(media_watch=set(), media_shown=lambda c: None,
                             ui_texture=lambda key: uploads.get(key),
                             ui_upload=lambda key, size, data: uploads.setdefault(
                                 key, NS(glo=1, size=size)))
@@ -303,7 +304,7 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
 
     ut = UiTextures(Ctx())
     handed: list[int] = []
-    rig.panel.renderer = NS(media_watch=set(), media_shown=lambda c: None,
+    rig.deck.renderer = NS(media_watch=set(), media_shown=lambda c: None,
                             ui_texture=ut.get,
                             ui_upload=lambda key, size, data: (handed.__setitem__(
                                 -1, handed[-1] + 1), ut.put(key, size, data)))

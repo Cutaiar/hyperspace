@@ -4,6 +4,8 @@ and where every effect's paths end on the loaded graph.
 - **An effect** (`effect`) is one effect node of a client's deck as its
   file declares it and as it runs now: its node id, its file's name and
   its label, its tip, its annotated params (key, label, a choice's names),
+  the keys its Python half adds (``extras``: `fx.extras`)
+  and the key they are drawn above (``extras_above``: `fx.extras_above`),
   its pads (`@pair`, `@volume`: their keys and label), why its file does
   not load or compile (``error``, "" when it does) and whether the faces
   draw (``faces``: some shape node's faces are on, or there is no shape
@@ -17,7 +19,10 @@ and where every effect's paths end on the loaded graph.
   behind a switch ends where the switch's destination does; one that ends
   in two places is in each group.
 
-Both are reads: every role may ask, in process (the wire's ops do not
+- **The errors** (`errors`): every effect node whose file does not load
+  or compile, by its name, and why.
+
+All are reads: every role may ask, in process (the wire's ops do not
 carry them). Imports `graph`'s word functions and
 `view`'s node kinds; the deck is duck-typed."""
 
@@ -25,8 +30,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..fx import extras, extras_above
 from ..graph import (
     _PICTURE_PORTS,
+    FACE_PORTS,
     FED_BY_NOTHING,
     FIELD_PORT,
     effect_of,
@@ -49,7 +56,7 @@ UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`gra
 # a picture port's sink → the group it ends in (an output, an aux: by name;
 # any shape's faces and any pattern's media by their port, `_end_of`)
 _ENDS = {"fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
-_PORT_ENDS = {(SHAPE_KIND, "faces"): FACES, (PATTERN_KIND, "media"): PATTERN}
+_PORT_ENDS = {**{(SHAPE_KIND, p): FACES for p in FACE_PORTS}, (PATTERN_KIND, "media"): PATTERN}
 
 
 def groups(spec, overlays: frozenset[str] = frozenset()) -> list[tuple[str, list[str]]]:
@@ -192,6 +199,8 @@ def effect(deck: Any, name: Any) -> dict[str, Any] | Refusal:
         "name": name, "file": spec.name, "label": spec.label, "tip": spec.tip,
         "params": [{"key": p.key, "label": p.label, "choices": list(p.choices)}
                    for p in spec.params],
+        "extras": list(extras(spec)),
+        "extras_above": extras_above(spec),
         "pads": [{"keys": list(p.keys), "label": p.label} for p in getattr(spec, "pads", ())],
         "error": _error(chain, fx, name),
         "faces": not shapes or any(st.faces for st in shapes),
@@ -203,3 +212,22 @@ def _error(chain: Any, fx: Any, name: str) -> str:
     the state's own parse error; "" for none."""
     err = getattr(chain, "error", None)
     return err(name) if err is not None else fx.errors.get(name, "")
+
+
+def errors(deck: Any) -> dict[str, str]:
+    """Each effect node of `deck` whose file does not load or compile, by its
+    name (`acid.2`), and why (`_error`); {} with no renderer. A chain that
+    cannot say for one says nothing of it."""
+    chain = getattr(getattr(deck, "renderer", None), "fx", None)
+    fx = getattr(chain, "state", None)
+    if fx is None:
+        return {}
+    out = {}
+    for name in fx.specs:
+        try:
+            err = _error(chain, fx, name)
+        except Exception:  # noqa: BLE001 — a chain that cannot say draws no error
+            err = ""
+        if err:
+            out[name] = err
+    return out

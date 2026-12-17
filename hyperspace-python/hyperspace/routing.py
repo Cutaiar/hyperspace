@@ -291,6 +291,8 @@ from .params import (
     part_of,
     part_of_id,
 )
+from .patterns import PATTERN_DEPTH  # noqa: F401 — read as routing.PATTERN_DEPTH
+from .routespec import MOD_OPS, TURN_OP
 from .routing_sources import (  # noqa: F401
     _NO_LANES,
     BUILTIN_LANES,
@@ -337,8 +339,6 @@ BANKS: dict[str, type] = {lfo.LFOs.SCHEME: lfo.LFOs,
 # `QUALIFIER`, `base_scheme`, `qualified`, `is_continuous` — is the shared
 # sources' (routing_sources.py), imported above and re-exported
 # from here so no importer changes
-TURN_OP = "turn"                               # writes the base, not an offset
-MOD_OPS = ("push", "position", TURN_OP)        # the performer ops: the Router's rows
 # a closure's undo step outlives its rows by this long: a tracker dropout and the
 # grab's debounce coming back (GRAB_HOLD_S) are the same closure, and a person
 # opening and closing a fist takes longer than this
@@ -353,7 +353,8 @@ def whole_circle(source: str) -> bool:
 
 
 # `hold` is a button row's op: the target fires
-# once the button has been down HOLD_S, and a shorter press does nothing —
+# once the button has been down HOLD_S, and a shorter press does nothing
+# (a pad's row on a toggle: held it goes on, and on, a press takes it off) —
 # the adapter times it (midi.py a note, `Router.pad` a pad button or the
 # D-pad); `act` ignores it, so a key row with it does nothing
 HOLD_S = 0.6       # midi.HOLD_S is the note's; tests hold the two equal
@@ -476,16 +477,6 @@ KEY_NEW_ROWS = (
 # stop when depth · (CEIL · 8 / CEIL) · 2 · ROT_RATE_MAX = CEIL · DRIVE · 8
 # →  depth = DRIVE · CEIL / (2 · ROT_RATE_MAX) = 1/16
 ROT_DEPTH = DRIVE * CEIL / (2 * ROT_RATE_MAX)
-# the factory's depth on lane i → pattern.1.mod.i. A push moves
-# the input by depth · u of its 0–2.6 range, and u = out / CEIL with CEIL
-# also 2.6, so on the input's own scale the offset is depth · out: a band at
-# nominal (out 1) lifts its input by 0.35, a hard transient near the
-# asymptote (out ≈ 2.5) by ≈ 0.87 — to ≈ 1.9 on the base of 1, short of the
-# 2.6 end with room for a macro to double it. At depth 1 (the reference's
-# u_bands = out) a nominal band already put an input at 2.0 and anything
-# loud pinned every input at 2.6 on every pattern. The pattern panel's
-# "+ SUB" offer routes at this depth too (ui_pattern)
-PATTERN_DEPTH = 0.35
 
 
 class Owned(Exception):
@@ -633,6 +624,20 @@ class Binding(writes.Observed):
         param it fills, and a mapping that keeps a param from filling
         only if it is not this. The one rule: `Bindings.node_holds` and `NodeDesk._kept`."""
         return self.op in MOD_OPS and self.scheme in MODULATOR_SCHEMES
+
+    @property
+    def is_played(self) -> bool:
+        """Is this performer row one a person plays: its source a controller's
+        (a pad's sticks, triggers, dial lanes, pairs, touchpad and sensors, a
+        hand, any device's lanes: every scheme but `MODULATOR_SCHEMES`), or a
+        modulator's let through by a controller's switch (its `when` a pad
+        button or a pinch). The base chase commits these rows' offsets and
+        no other."""
+        if self.scheme not in MODULATOR_SCHEMES:
+            return True
+        if self.when is None:
+            return False
+        return base_scheme(self.when.partition(":")[0]) not in MODULATOR_SCHEMES
 
     @property
     def is_sink(self) -> bool:
@@ -1088,7 +1093,6 @@ def keymap() -> list[Binding]:
         ("RIGHT", "shape.1.form", "step", 1), ("LEFT", "shape.1.form", "step", -1),
         ("SPACE", "shape.1.rotate", "toggle"), ("P", "shape.1.points", "toggle"),
         ("L", "shape.1.lines", "toggle"), ("F", "shape.1.faces", "toggle"),
-        ("LEFT_BRACKET", "shape.1.bright", "step", -3), ("RIGHT_BRACKET", "shape.1.bright", "step", 3),
         ("COMMA", "shape.1.speed", "step", -4), ("PERIOD", "shape.1.speed", "step", 4),
         ("M", "audio.mic", "toggle"), ("K", "audio.play", "toggle"),
         ("G", "output.passthrough", "toggle"),
@@ -1102,7 +1106,8 @@ def padmap() -> list[Binding]:
     """Xbox-layout gamepad buttons and the d-pad. A / Y the faces and lines,
     B / X the points and screen strokes, ↑ / ↓ the brightness; the
     left-stick click resets the camera, the right-stick click the 4D spin;
-    BACK (``pad:VIEW``), while held, chases the base (`deck.chase`).
+    BACK (``pad:VIEW``), tapped or held, chases the base (`deck.chase`) — but
+    on a Sony pad, whose own layout has Create held as Record.
     The rows every controller shares: no row swaps a loadable patch, taps the tempo
     or saves, and ← / → and START are free."""
     rows = [
@@ -1114,6 +1119,22 @@ def padmap() -> list[Binding]:
         ("hat:N", "shape.1.bright", "step", 3), ("hat:S", "shape.1.bright", "step", -3),
     ]
     return [Binding(src, pid, op, *arg) for src, pid, op, *arg in rows]
+
+
+def flight_rows(camera: str, role: str = "") -> list[Binding]:
+    """The twin-stick rows that fly camera node `camera` (`camera.1`:
+    `params._flight_params`) from a pad (`role` its qualifier, "" the
+    primary): the right stick rolls (X) and pitches (Y, pulled back lifts
+    the nose), the left stick's X yaws, the right trigger opens the throttle
+    past its lever (half the range at full squeeze: the default lever's 0.5
+    to full) and the left trigger brakes. Every row a push
+    about the axis's rest, so a centred stick and released triggers leave
+    the bases; each takes its axis off the sticks' steering job
+    (`gamepad.steer`)."""
+    axis = qualified("axis", role)
+    rows = (("RX", "roll", 1.0), ("RY", "pitch", -1.0), ("LX", "yaw", 1.0),
+            ("RT", "throttle", 0.5), ("LT", "brake", 1.0))
+    return [Binding(f"{axis}:{a}", f"{camera}.fly.{key}", "push", depth) for a, key, depth in rows]
 
 
 def press_momentary(p: Param, source: str, down: bool) -> None:
@@ -3291,7 +3312,8 @@ class Router:
         press completed a learn). A press acts as a note-on does
         (`act`); a `momentary` row lets its toggle go on the release; a
         `hold` row fires once its button has been down HOLD_S (`now`, a
-        monotonic clock; a shorter press does nothing). The axes' names,
+        monotonic clock; a shorter press does nothing). On a toggle the
+        hold turns it on, and once it is on a press turns it off at once. The axes' names,
         labels and rests are the pad's to publish (`pad.publish`: gamepad.publish), not this table's.
 
         `role` is the pad's qualifier: "" for the primary pad
@@ -3308,8 +3330,8 @@ class Router:
         its row going, or by the pad going away (`pad_lost`), whose release
         would never come.
 
-        A pad model with a layout of its own (`layout_of`: a Joy-Con's, the
-        Edge's hold-to-save) hears those rows in place of the table's on the
+        A pad model with a layout of its own (`layout_of`: a Joy-Con's, a
+        DualSense's hold-to-record, the Edge's hold-to-save) hears those rows in place of the table's on the
         same controls.
 
         `quiet`: the `axis` lanes that read NaN this frame, so their routes
@@ -3372,14 +3394,19 @@ class Router:
             if b.op == "hold":
                 key = (b.source, b.target)
                 if pressed and buttons:
-                    holds[key] = now
+                    p = self.reg.get(b.target)
+                    if p is not None and p.kind is Kind.TOGGLE and p.base:
+                        p.set(False)             # on: the press itself turns it off
+                        holds.pop(key, None)
+                    else:
+                        holds[key] = now
                 elif not down:
                     holds.pop(key, None)
                 elif holds.get(key) is not None and now - holds[key] >= HOLD_S:
                     holds[key] = None            # once per press
                     p = self.reg.get(b.target)
                     if p is not None:
-                        p.fire()
+                        p.toggle() if p.kind is Kind.TOGGLE else p.fire()
                 continue
             if b.op == "momentary":
                 p = self.reg.get(b.target)
@@ -4133,8 +4160,9 @@ class Router:
                     if p.kind is Kind.TEXT:
                         continue
                     x = min(1.0, max(0.0, depth * u)) - p.norm
-                # (a position row's share: the base chase's ledger leaves it out)
-                p.modulate(x, position=b.op != "push")
+                # (a position row's share: the base chase's ledger leaves it out;
+                # a played row's: the only share the chase commits)
+                p.modulate(x, position=b.op != "push", played=b.is_played)
             if step[3]:              # something later in the pass reads it: land it now
                 q = reg.get(step[1])
                 if q is not None and q._base is not None:

@@ -64,8 +64,10 @@ class Pane:
 
     def __init__(self, r, monkeypatch, dev):
         self.r, self.dev = r, dev
-        r.api.devices = devices.DeviceRegistry(devices=[dev])
-        self.shown = graphview.VNode(f"device:{dev.role}", "device", dev.role, ref=dev)
+        r.api.devices = devices.DeviceRegistry(devices=[dev])     # what a request reaches it through
+        r.panel.devices = r.api.devices                            # one list, as the app's
+        # the node as the graph read hands it: its `ref` the device's words
+        self.shown = graphview.VNode(f"device:{dev.role}", "device", dev.role, ref=graphview.node_ref(dev))
         imgui.get_io().display_size = imgui.ImVec2(ui_graph.SIDE_W + 40, 1840)
         self.d = Driver(step=self.frame)
         self.d.record(monkeypatch.setattr)

@@ -27,9 +27,10 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   setting), in the scene-setter slot after the panel's frame: the write shows
   in the next frame's picture. Until it lands, what the frame wrote is what
   `base` and `entry` read, so a handle follows the hand.
-- **The library** (`library`, `files`, `listing`, `trash`, `lines`): a
-  group as its strip shows it, its files as a dialog opens on them, its
-  patches by name, the trash, and the library's lines and install.
+- **The library** (`library`, `files`, `listing`, `folders`, `recent`, `trash`,
+  `lines`): a group as its strip shows it, its files as a dialog opens on
+  them, its patches by name, this Mac's recent ones, the trash, and the
+  library's lines and install.
 - **The device list** (`interface`, `editable`, `band_patch`): an
   interface's analyzers on the shared device list, whether this Mac may edit
   it, and the band patch each is on, read at once.
@@ -42,6 +43,15 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   or answered is up, or gone, on the frame of the click, and what the
   answer landed is said there. `questions` are the engine's open questions,
   which the panel's modal draws.
+- **GRAPH's pictures and costs** (`picture`, `ask_pictures`, `thumbnails`,
+  `costs`, `effect_errors`, `wants`, `holds`, `graph_epoch`, `node_lines`): a node's
+  thumbnail, the canvas's backdrop and inset by name, what each render node
+  costs on the GPU, the effects that do not compile, what the patch wants
+  that is not here, whether it holds a node and its graph's epoch, read at
+  once (`wants` once a frame).
+- **The decks** (`decks`): which is on air, which is the panel's, whether a
+  fade runs and why a copy may not, read once a frame; the crossfader's verbs
+  are sent as any command (`crossfade`, `copy_on_air`, `point`).
 - **The players** (`players`, `loose`): who holds what and where each is,
   read at once, and what the Mac sees that no entry reads, which looks at
   the hardware.
@@ -57,6 +67,10 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   diagram draws it and the picked control, read once a frame; what a click
   on another control would do and what a picked control is offered, read
   at once.
+- **The render watch and the meters** (`alerts`, `dream_rate`,
+  `lane_planes`): the red banner's lines and whether a ``dismiss`` lets any
+  go, the dream worker's rate, and the planes an analyzer's lane drives,
+  read at once.
 - **Dragging** (`drag`): a gesture. The first write of a drag begins it,
   each later one performs it (latest-wins: at most one lands a frame), and
   it ends once no button is down and `linger` seconds have passed with no
@@ -87,7 +101,7 @@ colour, as it shows the library's; a page's own news (a player moved) is
 `note`'s, which the footer shows as it shows the library's status.
 
 Imports the control API (`surface`) and, of the rest of
-the engine, only `params`' static words (`Kind`, `Widget`, `RAW_STEPS`)."""
+the engine, only the pure leaf `paramspec`'s words (`Kind`, `Widget`, `RAW_STEPS`)."""
 
 from __future__ import annotations
 
@@ -99,8 +113,8 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from .params import RAW_STEPS, Kind, Widget
-from .surface import PANEL, Batch, ClientsDevice, Command, Reply, Surface
+from .paramspec import RAW_STEPS, Kind, Widget
+from .surface import PANEL, Batch, ClientsDevice, Command, Refusal, Reply, Surface
 
 # the events after which a description read before may be out of date
 STALE = ("graph", "params", "patch", "gap")
@@ -116,63 +130,62 @@ KEPT_LAYOUTS = 64
 
 
 class Layout:
-    """One panel's own GRAPH layout, over the engine's maps. A map's owner
-    (a loaded patch, the show) holds `layout` ({node id: [x, y]}) and
-    `layout_serial`, which a load moves and an undo of the load moves back.
-    Per owner and serial this keeps, for each node this panel placed, where
-    it put it ([x, y]) or that it forgot it (None: the tidy, laid out by the
-    flow layout) — with the engine's position it was placed over. When the
-    engine gives that node another position (a spawn making the id again),
-    the engine's is taken."""
+    """One panel's own GRAPH layout, over the engine's maps. A map
+    (`graphmodel.LayoutMap`, as the graph read carries it: `View.layouts`)
+    is named by its owner's `token` and the `serial` of the load that gave
+    it its places; a load moves the serial and an undo of the load moves it
+    back. Per token and serial this keeps, for each node this panel placed,
+    where it put it ([x, y]) or that it forgot it (None: the tidy, laid out
+    by the flow layout) — with the engine's position it was placed over.
+    When the engine gives that node another position (a spawn making the id
+    again), the engine's is taken."""
 
     def __init__(self) -> None:
-        self._own: dict[tuple[int, int], tuple[Any, dict[str, tuple[Spot | None, Any]]]] = {}
+        self._own: dict[tuple[int, int], dict[str, tuple[Spot | None, Any]]] = {}
 
-    def _entries(self, owner: Any) -> dict[str, tuple[Spot | None, Any]]:
-        key = (id(owner), getattr(owner, "layout_serial", 0))
+    def _entries(self, m: Any) -> dict[str, tuple[Spot | None, Any]]:
+        key = (m.token, m.serial)
         got = self._own.get(key)
-        if got is None or got[0] is not owner:
-            got = self._own[key] = (owner, {})
+        if got is None:
+            got = self._own[key] = {}
             while len(self._own) > KEPT_LAYOUTS:
                 del self._own[next(iter(self._own))]
-        return got[1]
+        return got
 
-    def mine(self, owner: Any) -> dict[str, Spot | None]:
-        """This panel's entries over `owner`'s map as it stands: none from
+    def mine(self, m: Any) -> dict[str, Spot | None]:
+        """This panel's entries over map `m` as it stands: none from
         another load, none the engine has placed anew since."""
-        base = getattr(owner, "layout", None) or {}
-        got = self._entries(owner)
-        for k in [k for k, (_xy, over) in got.items() if base.get(k) != over]:
+        got = self._entries(m)
+        for k in [k for k, (_xy, over) in got.items() if m.places.get(k) != over]:
             del got[k]
         return {k: xy for k, (xy, _over) in got.items()}
 
-    def placed(self, owner: Any) -> dict[str, Spot]:
-        """`owner`'s map as this panel has it: the engine's positions with
-        this panel's over them, a forgotten node in neither. What a save
-        from this panel writes."""
-        if owner is None:
+    def placed(self, m: Any) -> dict[str, Spot]:
+        """Map `m` as this panel has it: the engine's positions with this
+        panel's over them, a forgotten node in neither. What a save from
+        this panel writes."""
+        if m is None:
             return {}
-        base = getattr(owner, "layout", None) or {}
-        own = self.mine(owner)
-        out = {k: list(v) for k, v in base.items() if k not in own}
+        own = self.mine(m)
+        out = {k: list(v) for k, v in m.places.items() if k not in own}
         out.update({k: list(v) for k, v in own.items() if v is not None})
         return out
 
-    def _set(self, owner: Any, nid: str, xy: Spot | None) -> None:
-        over = (getattr(owner, "layout", None) or {}).get(nid)
-        self._entries(owner)[nid] = (xy, None if over is None else list(over))
+    def _set(self, m: Any, nid: str, xy: Spot | None) -> None:
+        over = m.places.get(nid)
+        self._entries(m)[nid] = (xy, None if over is None else list(over))
 
-    def put(self, owner: Any, nid: str, xy: Any) -> None:
-        """Node `nid` put at `xy` (layout units) on this panel."""
-        self._set(owner, nid, [round(float(xy[0])), round(float(xy[1]))])
+    def put(self, m: Any, nid: str, xy: Any) -> None:
+        """Node `nid` put at `xy` (layout units) on this panel, over map `m`."""
+        self._set(m, nid, [round(float(xy[0])), round(float(xy[1]))])
 
-    def forget(self, owner: Any, ids: Any) -> bool:
-        """Every position of `ids` forgotten on this panel, the engine's
-        among them; True when one was held."""
-        own, base = self.mine(owner), getattr(owner, "layout", None) or {}
-        held = [k for k in ids if own.get(k) is not None or (k in base and k not in own)]
+    def forget(self, m: Any, ids: Any) -> bool:
+        """Every position of `ids` forgotten on this panel over map `m`, the
+        engine's among them; True when one was held."""
+        own = self.mine(m)
+        held = [k for k in ids if own.get(k) is not None or (k in m.places and k not in own)]
         for k in held:
-            self._set(owner, k, None)
+            self._set(m, k, None)
         return bool(held)
 
 
@@ -200,7 +213,11 @@ class PanelClient:
     _picked: tuple[dict[str, Any] | None, ...]
     _pad: tuple[dict[str, Any] | None, ...]
     _routing: tuple[dict[str, Any], ...]
+    _graph: tuple[tuple[frozenset[str], Any], ...]
     _status: tuple[dict[str, Any] | None, ...]
+    _decks: tuple[dict[str, Any] | None, ...]
+    _wants: tuple[dict[str, Any], ...]
+    _groups: dict[tuple[str, str], dict[str, Any] | None]
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
@@ -246,6 +263,10 @@ class PanelClient:
         d.setdefault("_picked", ())             # (the picked desk control,) …
         d.setdefault("_pad", ())                # (the pad window's read,) once read this frame
         d.setdefault("_status", ())             # (the SYSTEM page's status lines,) once read this frame
+        d.setdefault("_graph", ())              # ((what it was asked with, GRAPH's view),) …
+        d.setdefault("_decks", ())              # (the decks as this client sees them,) …
+        d.setdefault("_wants", ())              # (what the loaded patch wants and lacks,) …
+        d.setdefault("_groups", {})             # (read, group id) → a group read, this frame
 
     # ---- the frame ----
 
@@ -267,6 +288,9 @@ class PanelClient:
         self._pad = ()
         self._routing = ()
         self._status = ()
+        self._graph = ()
+        self._decks = self._wants = ()
+        self._groups = {}
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
@@ -343,6 +367,19 @@ class PanelClient:
         got = self.api.listing(self.me, group)
         return got if isinstance(got, list) else None
 
+    def folders(self) -> list[str] | None:
+        """Every folder under the loadable patches', empty ones too
+        (`Surface.folders`). It walks the folders: asked on a poll. None: refused."""
+        got = self.api.folders(self.me)
+        return got if isinstance(got, list) else None
+
+    def recent(self) -> list[str] | None:
+        """This Mac's recent loadable patches, the newest first
+        (`Surface.recent`). It reads the disk: asked when a start screen
+        opens. None: refused."""
+        got = self.api.recent(self.me)
+        return got if isinstance(got, list) else None
+
     def trash(self) -> list[dict[str, str]] | None:
         """The files the trash holds, newest first (`Surface.trash`). It lists a
         folder: asked on a poll. None: refused."""
@@ -381,15 +418,75 @@ class PanelClient:
         got = self.api.effects(self.me, query)
         return got if isinstance(got, dict) else None
 
+    def picker(self) -> list[dict[str, Any]]:
+        """The right-click picker's render items, in their groups' order
+        (`Surface.picker`), read at once; none when refused."""
+        got = self.api.picker(self.me)
+        return got if isinstance(got, list) else []
+
+    def patches(self) -> list[dict[str, Any]] | None:
+        """The library's patches as GRAPH's browser lists them (`Surface.patches`),
+        read at once: it reads their folder, so a page asks it on a poll. None:
+        refused."""
+        got = self.api.patches(self.me)
+        return got if isinstance(got, list) else None
+
     def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
         """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
         None while it is not made, or refused."""
         got = self.api.picture(self.me, kind, pid, at)
         return got if isinstance(got, dict) else None
 
-    def ask_pictures(self, kind: str, ids: list[str], play: str | None = None) -> None:
-        """These pictures are shown this frame, and `play`'s loop plays (`Surface.ask_pictures`)."""
+    def ask_pictures(self, kind: str, ids: list[str] | dict[str, str], play: str | None = None) -> None:
+        """These pictures are shown this frame, and `play`'s loop plays
+        (`Surface.ask_pictures`); a ``node`` ask may map each to how it is found."""
         self.api.ask_pictures(self.me, kind, ids, play)
+
+    def thumbnails(self) -> dict[str, int] | None:
+        """What GRAPH's thumbnails cost the last frame (`Surface.thumbnails`); None: none."""
+        got = self.api.thumbnails(self.me)
+        return got if isinstance(got, dict) else None
+
+    def costs(self, watch: bool = False) -> dict[str, Any] | None:
+        """Each render node's GPU time as the last frame left it, and with
+        `watch` what each made on the next (`Surface.costs`); None: no renderer."""
+        got = self.api.costs(self.me, watch)
+        return got if isinstance(got, dict) else None
+
+    def effect_errors(self) -> dict[str, str]:
+        """Each effect node whose file does not load or compile, and why (`Surface.effect_errors`)."""
+        got = self.api.effect_errors(self.me)
+        return got if isinstance(got, dict) else {}
+
+    def decks(self) -> dict[str, Any] | None:
+        """The two decks as this panel sees them (`Surface.decks`), read once a
+        frame; None with no meta controller."""
+        if not self._decks:
+            got = self.api.decks(self.me)
+            self._decks = (got if isinstance(got, dict) else None,)
+        return self._decks[0]
+
+    def wants(self, fresh: bool = False) -> dict[str, Any]:
+        """What the loaded patch wants that this environment lacks (`Surface.wants`),
+        read once a frame; `fresh`: read now."""
+        if not self._wants or fresh:
+            got = self.api.wants(self.me)
+            self._wants = (got if isinstance(got, dict) else {"chip": None, "lines": [], "windows": []},)
+        return self._wants[0]
+
+    def holds(self, nid: str) -> bool:
+        """Does the loadable patch hold canvas node `nid` (`Surface.holds`), read at once."""
+        return self.api.holds(self.me, nid) is True
+
+    def node_lines(self, nid: str) -> list[str]:
+        """The lines canvas node `nid` shows under its title, collapsed
+        (`Surface.node_lines`), read at once; [] for none."""
+        got = self.api.node_lines(self.me, nid)
+        return got if isinstance(got, list) else []
+
+    def graph_epoch(self) -> int:
+        """The deck's graph epoch (`Surface.graph_epoch`), read at once: it moves with every landing."""
+        return int(self.api.graph_epoch(self.me))
 
     def owner(self, pid: str) -> str | None:
         """Who performs `pid` now, in `Router.describe`'s words (None: no
@@ -463,6 +560,14 @@ class PanelClient:
         """The crop of the patch's first cloud node naming device `role`
         (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
         return self.api.cloud_crop(self.me, role)
+
+    def node_mode(self, node: str) -> dict[str, Any] | None:
+        """Node mode on `node` of the deck's patch (`Surface.node_mode`): the
+        controllers that can point at it, where each is, why it may not
+        enter and its map there; read at once. None on a deck with no node
+        desk."""
+        got = self.api.node_mode(self.me, node)
+        return got if isinstance(got, dict) else None
 
     def players(self) -> dict[str, Any] | None:
         """Who holds what and where each is (`Surface.players`), read at once;
@@ -617,6 +722,19 @@ class PanelClient:
         read at once. None: no table."""
         got = self.api.desk_offer(self.me)
         return got if isinstance(got, dict) else None
+
+    def desk_lines(self) -> dict[str, Any] | None:
+        """The table's MIDI rows as ROUTING lists them, a line each, the picked
+        control's marked (`Surface.desk_lines`), read at once. None: no table."""
+        got = self.api.desk_lines(self.me)
+        return got if isinstance(got, dict) else None
+
+    def params(self, rule: str, **args: Any) -> list[dict[str, Any]]:
+        """The params picker rule `rule` keeps, each as a picker draws it
+        (`Surface.params`: ``ids`` narrows them, ``but`` leaves one out), read
+        at once; none when refused."""
+        got = self.api.params(self.me, rule, **args)
+        return got if isinstance(got, list) else []
     def routing(self, fresh: bool = False) -> dict[str, Any]:
         """The deck's routes, macros, modifiers and sinks as ROUTING draws
         them (`Surface.routing`), read once a frame and again after a write
@@ -624,6 +742,84 @@ class PanelClient:
         if fresh or not self.__dict__.get("_routing"):   # (the read,) once read this frame
             self._routing = (self.api.routing(self.me),)
         return self._routing[0]
+
+    def graph(self, opened: frozenset[str] = frozenset()) -> Any:
+        """The deck's graph as GRAPH draws it, as values (`Surface.graph`: a
+        `graphmodel.View`, its `epoch` the graph epoch its ids are good for),
+        its nodes `opened` expanded; read once a frame for the same `opened`,
+        and again after a write this client lands at once (`ask`). None: no
+        router, or refused. The view is the engine's copy: read it, never
+        write into it."""
+        asked = frozenset(opened)
+        held = self.__dict__.get("_graph")
+        if not held or held[0][0] != asked:
+            got = self.api.graph(self.me, sorted(asked))
+            self._graph = ((asked, None if isinstance(got, Refusal) else got),)
+        return self._graph[0][1]
+
+    def node_menu(self, nid: str) -> dict[str, Any] | None:
+        """What node `nid`'s menu offers (`Surface.node_menu`), read at once;
+        None when refused."""
+        got = self.api.node_menu(self.me, nid)
+        return got if isinstance(got, dict) else None
+
+    def modulators(self, pid: str | None = None) -> dict[str, Any] | None:
+        """The banks' voices and the macros as a picker lists them, marked
+        where they land on `pid` (`Surface.modulators`), read at once; None
+        when refused."""
+        got = self.api.modulators(self.me, pid)
+        return got if isinstance(got, dict) else None
+
+    def lfo(self, nid: str, samples: int) -> dict[str, Any] | None:
+        """LFO node `nid` as its scope draws it (`Surface.lfo`), its shape at
+        `samples` points of a cycle, read at once; None for no LFO there."""
+        got = self.api.lfo(self.me, nid, samples)
+        return got if isinstance(got, dict) else None
+
+    def onto_refusals(self) -> dict[str, str]:
+        """Why no node may go onto each picture cable of the graph, by cable
+        id (`Surface.onto_refusals`), read at once; none when refused."""
+        got = self.api.onto_refusals(self.me)
+        return got if isinstance(got, dict) else {}
+
+    def inlets(self, kind: str) -> list[str]:
+        """The inlets a node of `kind` takes a cable's picture into (`Surface.inlets`)."""
+        return list(self.api.inlets(kind))
+
+    def group(self, gid: str) -> dict[str, Any] | None:
+        """Group `gid` of the deck's graph as values (`Surface.group`: what it
+        waits for, its boundary in words, a spawn's renames and open pins),
+        read once a frame; None: no such group, or refused."""
+        return self._group_read("group", gid)
+
+    def take_over(self, gid: str) -> dict[str, Any] | None:
+        """What group `gid`'s take-over chip would do (`Surface.take_over`),
+        read once a frame; None: no chip."""
+        return self._group_read("take_over", gid)
+
+    def _group_read(self, read: str, gid: str) -> dict[str, Any] | None:
+        key = (read, gid)
+        if key not in self._groups:
+            got = getattr(self.api, read)(self.me, gid)
+            self._groups[key] = None if isinstance(got, Refusal) else got
+        return self._groups[key]
+
+    def deck_number(self) -> int:
+        """Which deck the panel is on (`Surface.deck_number`), from 1."""
+        return self.api.deck_number(self.me)
+
+    def dive(self, name: str) -> dict[str, Any] | None:
+        """Where the view of shape node `name` is inside its fractal
+        (`Surface.dive`: its ``path`` and whether it is ``inside``), read at
+        once; None for none, or refused."""
+        got = self.api.dive(self.me, name)
+        return got if isinstance(got, dict) else None
+
+    def forget_graph(self) -> None:
+        """Read the graph again at the next `graph`: the deck moved by a write
+        that did not come through this client, in place."""
+        self._graph = ()
+        self._groups = {}
 
     def _stale(self, events: list[dict[str, Any]]) -> None:
         """Forget the descriptions this frame's events may have changed, or
@@ -663,6 +859,24 @@ class PanelClient:
         and name (`Surface.gates`); none when refused."""
         got = self.api.gates(self.me, scheme)
         return got if isinstance(got, list) else []
+
+    def lane_planes(self, scheme: str, index: int) -> list[str]:
+        """The rotation planes lane `index` of `scheme` drives (`Surface.lane_planes`),
+        read at once: a meter's tooltip, asked on hover. Empty when refused."""
+        got = self.api.lane_planes(self.me, scheme, index)
+        return got if isinstance(got, list) else []
+
+    def alerts(self) -> dict[str, Any]:
+        """The red banner's lines and whether a ``dismiss`` lets any go
+        (`Surface.alerts`), read at once; nothing when refused."""
+        got = self.api.alerts(self.me)
+        return got if isinstance(got, dict) else {"lines": [], "dismissible": False}
+
+    def dream_rate(self) -> float:
+        """The dream worker's steps a second (`Surface.dream_rate`), read at
+        once; 0.0 with none, or refused."""
+        got = self.api.dream_rate(self.me)
+        return float(got) if isinstance(got, (int, float)) else 0.0
 
     def hands(self, axis: int | None = None) -> dict[str, Any] | None:
         """The hands setup and what the tracker sees now, with axis `axis`'s
@@ -750,7 +964,7 @@ class PanelClient:
         return got if isinstance(got, list) else []
 
     def recorder(self) -> dict[str, Any] | None:
-        """The recorder as OUTPUT shows it (`Surface.recorder_read`); None: none."""
+        """The recorder as the head's block shows it (`Surface.recorder_read`); None: none."""
         got = self.api.recorder_read(self.me)
         return got if isinstance(got, dict) else None
 
@@ -805,14 +1019,30 @@ class PanelClient:
             if "text" in c.args:
                 self.pending[c.id] = {"value": c.args["text"], "text": c.args["text"]}
 
-    def ask(self, *commands: Command, label: str = "") -> Reply:
+    def ask(self, *commands: Command, label: str = "", epoch: int | None = None) -> Reply:
         """`commands` as one batch landed now, its reply returned: a question
-        asked, or answered."""
+        asked, or answered, or a graph verb whose nodes the page places.
+        `epoch`: the graph epoch its ids were read under (refused when the
+        graph has moved since)."""
         # DEBT: panel-asks-at-once
-        reply = self.api.land(Batch(self.me.id, tuple(commands), label), self.me)
+        reply = self.api.land(Batch(self.me.id, tuple(commands), label, epoch), self.me)
         self._heard(reply)
         self._routing = ()
+        self._graph = ()
+        self._groups = {}
         return reply
+
+    def would(self, *commands: Command, epoch: int | None = None) -> str | None:
+        """Why `commands` as one batch would be refused, asked ``dry``: nothing
+        is written. None when it would land (or ask)."""
+        reply = self.api.land(Batch(self.me.id, tuple(commands), epoch=epoch, dry=True), self.me)
+        return None if reply.ok else (reply.refusal.words if reply.refusal is not None else "")
+
+    def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
+        """The pins of `node` a drag from pin `fixed` could land on, each
+        with why it would be refused (`Surface.land_choices`)."""
+        got = self.api.land_choices(self.me, fixed, node)
+        return [tuple(x) for x in got] if isinstance(got, list) else []
 
     def questions(self) -> list[dict[str, Any]]:
         """The engine's open questions (`Surface.open_questions`), oldest first."""
@@ -917,6 +1147,11 @@ class ParamView:
         return self.rec["persist"]
 
     @property
+    def watched(self) -> bool:
+        """Does the undo history keep this param's base (`undo.watched`)?"""
+        return bool(self.rec.get("watched", False))
+
+    @property
     def modulatable(self) -> bool:
         return self.rec["modulatable"]
 
@@ -972,6 +1207,12 @@ class ParamView:
     def ends(self) -> list[str | None]:
         """Its readouts at the ends it was declared with."""
         return self.rec.get("ends") or [None, None]
+
+    @property
+    def widest(self) -> str | None:
+        """Its longest readout anywhere in its range (over every detent of a
+        tapered one), or None where the engine said none."""
+        return self.rec.get("widest")
 
     # ---- what it holds ----
 
@@ -1086,15 +1327,18 @@ def _buttons_down() -> bool:
 
 
 class _PanelDeck:
-    """The deck a panel's own client lands on: its registry, the Learn, the
-    playlist, the clock, the sequencer and the envelopes, the meta controller,
-    the device list (`HeldDevices` when it holds none), the band patches'
-    control, the displays' rows, the pad, renderer, view and loaded patch the
-    panel holds and its router's lanes, and the hot reloader, stall log, fade
-    and desk the SYSTEM page reads; no table, so no performer. The media verbs
+    """The deck a panel's own client lands on: the registry the panel was
+    built with (`Panel.reg`); the router (its lanes), Learn, renderer, view,
+    sequencer and envelopes its host set on the panel as plain attributes,
+    which `ui.Panel` declares none of; and the playlist, the clock, the meta
+    controller, the device list (`HeldDevices` when it holds none), the band
+    patches' control, the displays' rows, the pad and the loaded patch the
+    panel holds, the hot reloader, stall log, fade
+    and desk the SYSTEM page reads, and the render watch the banner reads; no table, so no performer. The media verbs
     and reads reach the panel's media folder and channels, device list,
     outputs, recorder, audio engine and home; the OUTPUT page's read, its
-    render window's overlay."""
+    render window's overlay; GRAPH's canvas pictures, the panel's two
+    `Preview`s."""
 
     table = None
 
@@ -1125,6 +1369,11 @@ class _PanelDeck:
     def devices(self) -> Any:
         got = getattr(self.panel, "devices", None)
         return got if got is not None else HeldDevices(self.panel)
+
+    @property
+    def device_list(self) -> Any:
+        """The device list the panel holds, None for none: what GRAPH draws a node per device of."""
+        return getattr(self.panel, "devices", None)
 
     @property
     def control(self) -> Any:
@@ -1167,6 +1416,14 @@ class _PanelDeck:
         return getattr(self.panel, "recorder", None)
 
     @property
+    def preview(self) -> Any:
+        return getattr(self.panel, "preview", None)
+
+    @property
+    def monitor(self) -> Any:
+        return getattr(self.panel, "monitor", None)
+
+    @property
     def output(self) -> Any:
         return getattr(self.panel, "output", None)
 
@@ -1193,6 +1450,10 @@ class _PanelDeck:
     @property
     def watchdog(self) -> Any:
         return getattr(self.panel, "watchdog", None)
+
+    @property
+    def render_watch(self) -> Any:
+        return getattr(self.panel, "render_watch", None)
 
     @property
     def fade(self) -> Any:

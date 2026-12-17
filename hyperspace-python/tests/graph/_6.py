@@ -13,7 +13,7 @@ from support.graphview import FakeDevice
 from support.modulator_wiring import rig as wiring_rig
 from support.ui_shell import frame
 
-from hyperspace import devices, graphview, learn, ui_graph, ui_menu, ui_routing, undo
+from hyperspace import devices, graphview, learn, ui_client, ui_graph, ui_menu, ui_routing, undo
 from hyperspace.devices import Port
 
 from ._5 import node_box, to_screen
@@ -92,6 +92,7 @@ def banks():
         for _ in range(3):
             t[0] += 1.0
             u.tick(t[0])
+            ui_client.frame(panel)
 
     panel = SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None,
                             learn=None)
@@ -114,6 +115,7 @@ def page():
         for _ in range(3):
             t[0] += 1.0
             u.tick(t[0])
+            ui_client.frame(panel)
 
     panel = SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None)
     settle()

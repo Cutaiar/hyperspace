@@ -151,11 +151,11 @@ def test_an_effect_knob_has_the_menu_and_the_learn_frame_and_shows_a_lane(tmp_pa
         d.run(d.click(ANGLE, button=1), d.wait(1))
         assert f"##ctx.{ANGLE}" in opened
         d.run(d.key(imgui.Key.escape), d.park(), d.wait(1))
-        r.panel.learn = Learn(r.reg, r.router.table, lane=r.router.lane)
-        r.panel.learn.arm(ANGLE)
+        r.deck.learn = Learn(r.reg, r.router.table, lane=r.router.lane)
+        r.deck.learn.arm(ANGLE)
         d.run(d.wait(1))
         assert framed and framed[-1] == pytest.approx(d.rect(ANGLE))
-        r.panel.learn = None
+        r.deck.learn = None
         said: list[str] = []
         real_text = ui_fx.ui_fields.text
         monkeypatch.setattr(ui_fx.ui_fields, "text",

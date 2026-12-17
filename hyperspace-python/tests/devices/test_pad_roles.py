@@ -398,7 +398,8 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
     press(router, pad, "LB")
     assert reg["shape.1.form"].base != start                  # the factory's row
     press(router, pad, "LP")
-    assert reg["shape.1.lines"].value != lines
+    assert reg["shape.1.lines"].value == lines                # its back buttons are its layout's
+    assert not models.control_free(EDGE, "LP") and models.control_free(EDGE, "LB")
     assert totem.skip_of(pad) == totem.SKIP
     dev = PadDevice("edge", {}, Context(reg=reg), io=pad)
     dev._dt = DT
@@ -438,11 +439,14 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
             dev.act(router)
         assert (reg["shape.1.depth4"].base != pytest.approx(depth, abs=1e-6)) is rides, model.id
 
-    # a learn leaves the Edge's save alone and takes every other button
+    # a learn leaves the Edge's record, its save and its four chase buttons alone and takes
+    # every other
+    own = {"VIEW", "MENU", "LP", "RP", "LFN", "RFN"}
     reg, _, _, pad = layout_rig(EDGE)
+    assert own < set(pad.buttons_named)
     dev = PadDevice("edge", {}, Context(reg=reg), io=pad)
     for button in pad.buttons_named:
-        lands = button != "MENU"
+        lands = button not in own
         pad.frame()
         pad.frame(hold=(button,))
         learn = ArmedLearn()

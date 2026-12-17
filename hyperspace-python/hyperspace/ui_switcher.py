@@ -102,14 +102,15 @@ def height() -> float:
     return HEAD_H + ui_kit.mod("tokens").SPACE[2] + TAB_H
 
 
-def bar(panel, key: str, said: str = "") -> None:
+def bar(panel, key: str, said: str = "", corner: float = 0.0) -> None:
     """The switcher at the cursor, `key` the view up; the window's flow told
-    its size after (`ui_kit.end_block`)."""
+    its size after (`ui_kit.end_block`). The title stops `corner` px short
+    of the right edge."""
     k = ui_kit.begin(panel)
     x, y, w, _ = ui_kit.block(0.0)
     h = height()
     with ui_kit.mod("uictx").chrome(k):
-        _title(k, key, x, y, w)
+        _title(k, key, x, y, w - corner)
         _tabs(panel, k, key, said, x, y + HEAD_H + ui_kit.mod("tokens").SPACE[2], w)
     ui_kit.end_block((x, y, w, h))
 

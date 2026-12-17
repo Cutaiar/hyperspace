@@ -53,15 +53,19 @@ targets move with hysteresis so a noisy lane cannot flap them; a trigger
 fires on a rising edge.
 
 The base chase is the one way a performer reaches a base: while
-`Registry.base_chase` is on, each landing also writes what the param shows
-into its base. `_trim` is the ledger that keeps that from counting twice:
-how much of the pushes' offset the base already holds. The offset rides on
-top less the trim, and once the verb is let go the trim only falls, with the
-offset on its way home (`_came_home`), so the look stays where the performer
-left it. A source flickering out leaves it, since the offset coming back is
-the one the base holds. A base replaced replaces it too: a load's holds no
-commit, and an undo's holds what it held then (`Registry.restore`). The table
-is not touched: a route's depth is the depth it was.
+`Registry.base_chase` is on, each landing also writes into the param's base
+what the **played** rows are adding to it: the rows a person plays (a pad, a
+hand), which the Router marks as it calls (`modulate(played=True)`). A
+modulator's offset (an LFO, an envelope, a band) is never committed: it goes
+on riding the new base. `_trim` is the ledger that keeps a commit from
+counting twice: how much of the played pushes' offset the base already holds.
+That offset rides on top less the trim, and once the verb is let go the trim
+only falls, with the played offset on its way home (`_came_home`), so the
+look stays where the performer left it. A played source flickering out leaves
+it, since the offset coming back is the one the base holds. A base replaced
+replaces it too: a load's holds no commit, and an undo's holds what it held
+then (`Registry.restore`). The table is not touched: a route's depth is the
+depth it was.
 """
 
 from __future__ import annotations
@@ -72,7 +76,6 @@ import re
 import warnings
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from enum import Enum
 from typing import Any, NamedTuple
 
 from . import fractal, groupwords, patterns, tapers, undo, writes
@@ -81,9 +84,20 @@ from .bands import CEIL, NORMS, SHAPERS
 from .bandshape import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .fx import FACE_MAPS, FxState
 from .fx import declare as declare_fx
-from .geometry import EYE_DISTANCE, EYE_FOV, PLANE_NAMES, SHAPES
+from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
+from .nodespec import FACE_SPREADS, INSTANCES_KEYS
+from .paramspec import (
+    FACE_TURNS,
+    GUIDE_KIND,
+    KEY_GROUP,
+    PAN_FLIP,
+    PLANE_NAMES,
+    RAW_STEPS,
+    Kind,
+    Widget,
+)
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
@@ -103,10 +117,13 @@ from .view import (
     KEY_KNOBS,
     KEY_MEASURES,
     KEY_RAMPS,
+    LEVELS_MOST,
     MATTE_FEATHER,
     MATTE_FROM,
     N_MOD,
     PATTERN_KIND,
+    RATIO_LEAST,
+    RATIO_MOST,
     RESIZE_ASPECTS,
     RESIZE_FILTERS,
     RESIZE_FITS,
@@ -144,7 +161,6 @@ INST_MOTION = ["still", "circle", "wave", "ripple"]
 MEDIA_PATHS = ["STILL", "CIRCLE", "FIG-8", "SWAY"]   # the faces' media path (pattern.1.media_path)
 PLANES = PLANE_NAMES   # the rotation planes' names, in geometry.PLANES's order
 
-RAW_STEPS = 100  # detents across an untapered continuous range
 N_MACROS = 8     # macro.1–8: knobs that act through their subscribers and may be owned
 # the bank slots a function key reaches (F1–F8): each has a `preset.load.k`
 # and a `preset.save.k` trigger. The bank itself is longer (library.SLOTS);
@@ -198,11 +214,13 @@ SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
                   "overlay", "ui", "desk", "playlist", "world", "analyzer")
 
 # the shared meta params whose group is not their id's first segment
-# (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`). The app's
-# verbs and the desk's page latch: no part of a look. Asked first by `part_of_id`,
+# (`edit.undo`, `app.restart`: group `ui`; `seq.page`: group `desk`;
+# `record.on`: group `output`). The app's verbs and the desk's page latch: no
+# part of a look. Asked first by `part_of_id`,
 # so a table with no registry (`routing.meta_refusal`) and `part_of` cannot
 # disagree (tests/registry/test_flags_and_layers.py walks the registry)
-SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select", "seq.cols")
+SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.select", "seq.cols",
+                   "record.on")
 # the spin's phases — where each plane is in its turn. The spin's orientation
 # they turn is saved by every loadable patch in the shape's state (its
 # `spin`, loadable.SPIN_KEY, beside `values`) and set by its load. The params
@@ -263,24 +281,6 @@ CHASE_LABEL = "base chase"     # the undo step's name
 CHASE_REFUSED_GROUPS = ("macro",)
 
 
-class Kind(Enum):
-    CONTINUOUS = "continuous"
-    ENUM = "enum"
-    TOGGLE = "toggle"
-    TRIGGER = "trigger"
-    TEXT = "text"
-
-
-class Widget(Enum):
-    """How the panel draws a CONTINUOUS param where the place it is drawn
-    can take either (`ui_fields.any_param`): a slider field, or a knob.
-    Presentation only — no file stores it, no write reads it."""
-
-    SLIDER = "slider"
-    KNOB = "knob"
-
-
-
 @dataclass(eq=False)
 class Param:
     id: str
@@ -335,9 +335,13 @@ class Param:
     # param something in the pass reads and `Registry.apply` skip it
     _mark: int | None = field(default=None, repr=False)
     # the base chase: position rows' share of `_mod` this frame
-    # (None: no position row called); the verb is held on this param; how
-    # much of the pushes' offset the base already holds
+    # (None: no position row called); the played rows' share, their pushes
+    # and their position rows apart (None: none called); the verb is held on
+    # this param; how much of the played pushes' offset the base already holds
     _pos: float | None = field(default=None, repr=False)
+    _played: float | None = field(default=None, repr=False)
+    _played_pos: float | None = field(default=None, repr=False)
+    _played_on: bool = field(default=False, repr=False)    # a played push landed last frame
     _chase: bool = field(default=False, repr=False)
     _trim: float = field(default=0.0, repr=False)
     # how far `follow` has moved the base, normalized, all told:
@@ -721,7 +725,7 @@ class Param:
 
     # ---- modulation: any source, one rule ----
 
-    def modulate(self, u: float, *, position: bool = False) -> None:
+    def modulate(self, u: float, *, position: bool = False, played: bool = False) -> None:
         """Add a source's offset for this frame, in normalized units.
 
         A source calls this every frame it is routed here, even with 0 —
@@ -729,6 +733,8 @@ class Param:
         the frame nothing calls, `apply()` writes the base back. `position`:
         the offset is a position row's, which lands an absolute value
         whatever the base is, so the base chase's ledger leaves it out.
+        `played`: the row is one a person plays, the only offsets the base
+        chase commits.
         """
         if not self.modulatable:
             return
@@ -743,6 +749,10 @@ class Param:
             self._mod += u
             if position:
                 self._pos = (self._pos or 0.0) + u
+            if played and position:
+                self._played_pos = (self._played_pos or 0.0) + u
+            elif played:
+                self._played = (self._played or 0.0) + u
         else:                   # a NaN or an inf never reaches the base
             self._bad = True
         self._held = True
@@ -763,7 +773,9 @@ class Param:
         if self._base is None:
             return
         held, mod, pos = self._held, self._mod, self._pos
+        played, played_pos = self._played, self._played_pos
         self._held, self._mod, self._pos = False, 0.0, None
+        self._played = self._played_pos = None
         k = self.kind
         if not held:                          # last source left: restore base
             if k is not Kind.TRIGGER:
@@ -771,6 +783,7 @@ class Param:
             # (the trim stays: a source back next frame, after a gate's or a
             # lane's flicker, brings the offset the base already holds)
             self._base = self._last = self._disc = None
+            self._played_on = False
             writes.mark()
             return
         if k is not Kind.TRIGGER:
@@ -786,12 +799,18 @@ class Param:
                     writes.mark()
         target = self._base + mod
         if k is Kind.CONTINUOUS:
-            push = mod if pos is None else mod - pos
-            if self._trim and not self._chase:
-                self._trim = _came_home(self._trim, push)
-            if pos is None:                   # a position row lands absolutely: no trim on it
-                target -= self._trim
-            raw = target
+            # the trim is the played pushes' alone: with none calling it waits,
+            # and a position row lands absolutely, so none comes off under one.
+            # Under the verb a commit rewrites it each frame; a played row back
+            # after a gap (its gate shut meanwhile) first comes home as far as it
+            # went unseen, so a press with the source at rest takes nothing back
+            back = played is not None and not self._played_on
+            self._played_on = played is not None
+            if played is not None:
+                if self._trim and (back or not self._chase):
+                    self._trim = _came_home(self._trim, played)
+                if pos is None:
+                    target -= self._trim
             target = target % 1.0 if self.wrap else _clamp(target, 0.0, 1.0)
             if self.integer and self.taper is not None:
                 self.put(self.taper.map(self._snap(target * self.steps)))
@@ -799,8 +818,8 @@ class Param:
                 self.put(self._raw_value(self._snap(target * self.steps) / self.steps))
             else:
                 self.put(self._value_of_norm(target))
-            if self._chase:
-                self._commit(raw, target, push)
+            if self._chase and (played is not None or played_pos is not None):
+                self._commit(played or 0.0, played_pos)
         elif k is Kind.ENUM:
             self.put(int(self._snap(target * self.steps)))
         elif k is Kind.TOGGLE:
@@ -817,15 +836,31 @@ class Param:
             return
         self._last = self._norm_of(self.get())
 
-    def _commit(self, raw: float, target: float, push: float) -> None:
-        """The base chase's landing: what the param shows now
-        becomes its base, and the trim says how much of the pushes' offset
-        that holds. The part a range's end cut off (`raw` past `target`) is
+    def _commit(self, played: float, played_pos: float | None) -> None:
+        """The base chase's landing: what the played rows add to the
+        base this frame becomes part of it, and the trim says how much of
+        their pushes' offset that holds. `played` is their pushes' offset,
+        `played_pos` their position rows' (None: none called). A modulator's
+        offset is no part of it, so the look is the same the frame after and the
+        modulator rides the new base. The part a range's end cuts off is
         not in the base, so it stays on the offset's side of the ledger: the
-        next frame lands where it would have with no verb held."""
-        shown = self._norm_of(self.get()) if self.integer else target
-        self._trim = push - (0.0 if self.wrap else raw - shown)
-        self._base = shown
+        next frame lands where it would have with no verb held. A
+        whole-number param's base is the detent it shows while the played
+        rows alone account for it, else the one nearest."""
+        at = self._base or 0.0               # (a param landing is modulated: it has a base)
+        if played_pos is not None:           # the fader's own place, whatever the base held
+            raw = at + played_pos + played
+        else:
+            raw = at + played - self._trim
+        base = raw % 1.0 if self.wrap else _clamp(raw, 0.0, 1.0)
+        if self.integer and self.steps:
+            shown = self._norm_of(self.get())
+            if abs(base - shown) * self.steps <= 0.5 + MOD_DEADBAND:
+                base = shown
+            else:
+                base = round(base * self.steps) / self.steps
+        self._trim = played - (0.0 if self.wrap else raw - base)
+        self._base = base
         writes.mark()
 
     def _snap(self, x: float) -> float:
@@ -838,7 +873,7 @@ class Param:
 
 
 def _came_home(trim: float, push: float) -> float:
-    """The trim after this frame's push: it only falls, following
+    """The trim after this frame's played push: it only falls, following
     an offset on its way to zero and never past it. So a source going home
     moves nothing (offset less trim stays 0), one pushing further than it
     was moves the look on from where it stands, and one past zero rides in
@@ -1259,7 +1294,7 @@ class Registry:
             q = src._p.get(p.id)
             if q is None or q is p or part_of(p) != "patch":
                 continue
-            p._trim = q._trim
+            p._trim, p._played_on = q._trim, q._played_on
             if p.kind is not Kind.TRIGGER and p.get() != q.get():
                 p.put(q.get())                 # what it shows, as `_last` says it does
             p._base, p._last, p._disc, p._armed = q._base, q._last, q._disc, q._armed
@@ -1506,7 +1541,6 @@ UNITS_KEY = "units"
 DEPTH_UNIT, DEPTH_TAPER = "fx.depth", "taper"
 UNITS = {DEPTH_UNIT: DEPTH_TAPER}
 PAN_IDS = (f"{SHAPE}.position.x", f"{SHAPE}.position.y")
-PAN_FLIP = "y"           # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)
 
 
 _attr = writes.cell
@@ -1820,8 +1854,6 @@ def _turn_put(obj, i: int, v) -> None:
 
 
 INSTANCES_GROUP = INSTANCES_KIND
-INSTANCES_KEYS = ("count", "layout", "fit", "spacing", "perspective", "motion", "amplitude",
-                  "rate", "phase")
 
 
 def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
@@ -1876,6 +1908,27 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                  hi=float(INST_PERIOD), wrap=True, widget="knob",
                  fmt=lambda v: f"phase {v:.2f}", group=g,
                  persist=False, tip="Where the motion is in its turn right now.")
+    r.continuous(f"{name}.levels", label("Levels"), *_attr(st, "levels"), lo=1,
+                 hi=LEVELS_MOST, integer=True,
+                 fmt=lambda v: "1 level · not nested" if int(v) <= 1 else f"{int(v)} levels",
+                 group=g,
+                 tip="Nest the field in itself: this many of it about its centre, each "
+                     "smaller than the one outside it by Ratio. One copy nests a shape "
+                     "inside itself; a grid or a lattice nests the whole field. 1 is the "
+                     "field alone.")
+    r.continuous(f"{name}.ratio", label("Ratio"), *_attr(st, "ratio"),
+                 lo=RATIO_LEAST, hi=RATIO_MOST,
+                 fmt=lambda v: f"ratio {v:.3f}", group=g,
+                 tip="Each level's size against the one outside it.")
+    r.continuous(f"{name}.dive", label("Dive"), *_attr(st, "dive"), lo=-4.0, hi=4.0,
+                 fmt=lambda v: f"dive {v:+.2f} levels/s", group=g, widget="knob",
+                 tip="How fast the view falls into the nest, in levels a second: each "
+                     "level grows into the place of the one outside it, without end. "
+                     "Negative climbs out.")
+    # where the dive is: integrated by the host like `phase`
+    r.continuous(f"{name}.depth", label("Depth"), *_attr(st, "depth"), lo=0.0, hi=1.0,
+                 wrap=True, widget="knob", fmt=lambda v: f"depth {v:.2f}", group=g,
+                 persist=False, tip="Where the dive is between one level and the next.")
 
 
 # ---- the point clouds' values ----
@@ -1911,11 +1964,12 @@ NODE_PADS: dict[str, tuple[NodePad, ...]] = {
 _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLANE_NAMES),
                "points", "lines", "points_alpha", "lines_alpha", "screen_strokes",
                "frac_detail", "frac_far", "frac_near", "frac_dive", "frac_top",
-               "frac_additive", "faces", "faces_opacity", "three_d", "rotate",
+               "frac_additive",
+               "faces", "faces_opacity", "three_d", "rotate",
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
                "reset_w", "scale", "position.x", "position.y", "position.z", "orientation.x",
                "orientation.y", "orientation.z", "reset",
-               "face_map")
+               "face_map", "face_inputs", "face_turn", "face_settle")
 
 
 def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
@@ -2092,12 +2146,30 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
 
 
 def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
-    """How the shape's faces show a picture wired into them (`face_map`)."""
+    """How the shape's faces show a picture wired into them (`face_map`), and
+    how several spread over them (`face_inputs`)."""
     r.enum(f"{sid}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view",
            tip="How a picture wired into the faces sits on the shape: per face, every "
                "face carries the whole picture and it turns with the shape; screen, "
                "the faces are windows onto one picture that stays still while the "
                "shape moves across it.")
+    r.enum(f"{sid}.face_inputs", "Face inputs", *_attr(st, "face_inputs"), FACE_SPREADS,
+           group="view",
+           tip="How the pictures wired into faces, faces2, faces3 and faces4 spread over "
+               "the faces: all, the first on every face; alternate, the first two on "
+               "alternate faces; cycle, every wired picture in turn.")
+    r.enum(f"{sid}.face_turn", "Face turn", *_attr(st, "face_turn"), FACE_TURNS,
+           group="view",
+           tip="Fixed: each face's picture is fixed to the face and turns with it. "
+               "Upright: every face's picture reads upright on screen, so faces that "
+               "trade places show it the same way up, but it turns on a face as the "
+               "shape spins. Hand-off: a face that is seen keeps its picture fixed; "
+               "a dim or inner face turns, unseen, to match the faces that are seen, "
+               "so it arrives lined up when it comes to the front.")
+    r.continuous(f"{sid}.face_settle", "Hand-off settle", *_attr(st, "face_settle"),
+                 lo=0.05, hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group="view",
+                 tip="How long a hidden face takes to turn most of the way to match "
+                     "the seen faces (hand-off only).")
 
 
 def _shape_params(r: Registry, name: str, st: ShapeState) -> None:
@@ -2193,8 +2265,10 @@ def declare_channels(r: Registry, letters: Iterable[str]) -> list[str]:
 # ---- the cameras: each `camera.<n>` a world object a scene sees through ----
 CAMERA_GROUP = CAMERA_KIND
 # its params, `camera.<n>.<key>` (`_camera_params`), in order: its projection,
-# then the orbit that writes its pose
-CAMERA_KEYS = ("fov", "distance", "yaw", "pitch", "target.x", "target.y", "target.z")
+# the orbit that writes its pose, then flight, the other strategy that writes it
+CAMERA_KEYS = ("fov", "distance", "yaw", "pitch", "target.x", "target.y", "target.z",
+               "fly", "fly.roll", "fly.pitch", "fly.yaw", "fly.throttle", "fly.brake",
+               "fly.level", "fly.recall")
 # the orbit's pitch stops short of straight up or down: it orbits with y up
 CAMERA_PITCH_MOST = 1.55
 # the orbit's target's reach, world units (the shape's position's)
@@ -2220,8 +2294,9 @@ def _target_cell(st: CameraState, i: int):
 
 def _camera_params(r: Registry, name: str, st: CameraState) -> None:
     """Camera node `name`'s params over its state `st` (`<name>.<key>`):
-    its field of view, and the orbit that places it — how far from its
-    target it stands, its yaw and pitch about it, and the target. Group
+    its field of view, the orbit that places it — how far from its
+    target it stands, its yaw and pitch about it, and the target — and its
+    flight (`_flight_params`). Group
     `camera`, the loadable patch's, modulatable: a lane on the field of view
     breathes the framing. The fov's taper is linear, the distance's log."""
     g = CAMERA_GROUP
@@ -2259,6 +2334,50 @@ def _camera_params(r: Registry, name: str, st: CameraState) -> None:
                      tip="The point the camera orbits and looks at, in world units (shape "
                          "radii): x right, y up, z toward the default camera. 0 is the "
                          "world's centre.")
+    _flight_params(r, name, st)
+
+
+def _control_cell(st: CameraState, key: str, cast):
+    """A param's cell over camera `st`'s flight controls' `key`."""
+    return (lambda: getattr(st.controls, key)), (lambda v: setattr(st.controls, key, cast(v)))
+
+
+# the flight stick's three turns: (key, word, what +1 does)
+_FLY_TURNS = (("roll", "roll", "rolls right"), ("pitch", "pitch", "lifts the nose"),
+              ("yaw", "yaw", "swings the nose right"))
+
+
+def _flight_params(r: Registry, name: str, st: CameraState) -> None:
+    """Camera node `name`'s flight (`view.CameraState.fly_mode`): the mode,
+    the stick's roll, pitch and yaw (−1…1, momentary: never saved), the
+    throttle lever (saved) and the brake (never saved), and the two assists,
+    wings level (saved) and the recall (never saved). Every one an ordinary
+    param, so any controller flies it by a route."""
+    g = CAMERA_GROUP
+    n = name.rpartition(".")[2]
+    r.toggle(f"{name}.fly", f"Camera {n} fly", lambda: st.fly, st.fly_mode, group=g,
+             tip="Fly the camera through the world, roll, pitch and yaw and a throttle, "
+                 "inside a sphere round what its scenes draw that it cannot leave. Off: "
+                 "the orbit places it.")
+    for key, word, does in _FLY_TURNS:
+        r.continuous(f"{name}.fly.{key}", f"Camera {n} fly {word}",
+                     *_control_cell(st, key, float), lo=-1.0, hi=1.0,
+                     fmt=lambda v: f"{v:+.2f}", group=g, persist=False,
+                     tip=f"The flight stick's {word}, −1 to 1: +1 {does} at full rate, 0 holds. "
+                         "A stick or a tilt routed here flies it.")
+    r.continuous(f"{name}.fly.throttle", f"Camera {n} fly throttle",
+                 *_control_cell(st, "throttle", float), lo=0.0, hi=1.0, group=g,
+                 tip="The speed asked for: 0 the slowest the camera flies (it never stops), "
+                     "1 the fastest.")
+    r.continuous(f"{name}.fly.brake", f"Camera {n} fly brake",
+                 *_control_cell(st, "brake", float), lo=0.0, hi=1.0, group=g, persist=False,
+                 tip="Takes the speed back toward the slowest: 1 all the way.")
+    r.toggle(f"{name}.fly.level", f"Camera {n} fly level", *_control_cell(st, "level", bool),
+             group=g, tip="The wings level themselves whenever the roll is centred.")
+    r.toggle(f"{name}.fly.recall", f"Camera {n} fly recall", *_control_cell(st, "recall", bool),
+             group=g, persist=False,
+             tip="Turns the camera back toward the middle of its sphere and levels it, "
+                 "until it is near the middle.")
 
 
 # ---- the mattes' values ----
@@ -2391,9 +2510,6 @@ def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
 
 
 # ---- black is clear, on any picture node ----
-KEY_GROUP = "key"
-# a hands guide node's kind (`hands.<n>.guide`, its params `hands.<n>.guide.*`)
-GUIDE_KIND = "guide"
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
 # `<node>.key.<k>`: the knobs of a node the loadable patch's graph keys
 # (`"keys"`), in the panel's order
@@ -2624,8 +2740,7 @@ def build_registry(view, control, audio, bank=None, fx=None,
     (library.Install), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to
     restart the process (``app.restart``; app.py polls a flag) — a no-op
-    without a host. Only the panel's own state (``ui.*``) is added by the
-    panel once it exists.
+    without a host. The panel adds nothing: its own state is no param.
     """
     if meta_reg is None:
         meta_reg = build_meta(control, audio, restart, media=media)
@@ -2951,13 +3066,14 @@ def build_patch(view, bank=None, fx=None, media=None, *,
             pass
     r.node_state = store
     # The base chase, held. The deck's meta control, so every deck has
-    # its own: a pad's BACK (the factory row) or a learned button presses it, and it is `Deck.chase`'s
+    # its own: a pad's BACK (the factory row), a pad model's own button or a learned one presses it, and it is `Deck.chase`'s
     # road: `base_chase` with this deck's undo (`chase_undo`)
     r.toggle(CHASE_PARAM, "Base chase", lambda: r.chasing, lambda v: r.base_chase(bool(v)),
              group="deck", persist=False, modulatable=False,
-             tip="While held, whatever the performers are doing to the look is written "
-                 "into its values; let go and the look stays where they left it. One undo "
-                 "step per hold.")
+             tip="While held, whatever a controller or a hand is pushing on the look is "
+                 "written into its values; let go and the look stays where they left it. "
+                 "An LFO, an envelope or a band goes on riding it. A tap keeps it once. "
+                 "One undo step per tap or hold.")
     # ---- the shape node: its state in the store, its params in the
     # registry's order, its sections between the copies' and the channels'
     # (`declare_nodes` then finds them all there)

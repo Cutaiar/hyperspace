@@ -4,11 +4,20 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
-from support.graph_edit import free_rig
+from support.graph_edit import free_rig, panel_edit
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import envelope, graphview, ui_client, ui_graph, ui_menu, ui_seq, undo
+from hyperspace import (
+    envelope,
+    graphview,
+    ui_client,
+    ui_graph,
+    ui_graph_layout,
+    ui_menu,
+    ui_seq,
+    undo,
+)
 from hyperspace.routing import Bindings, Router
 
 from ._2 import bank_rig, bank_undo  # noqa: F401
@@ -32,9 +41,9 @@ def test_a_node_dropped_on_a_cable_is_spliced_into_it(tmp_path):
             ("acid.1.slot.2", "output.2.image")} <= wires
     assert len(pushed) == 1
 
-    assert graphview.drop_reach() == graphview.NEAR
-    assert graphview.drop_reach(0.5) == graphview.NEAR
-    assert graphview.drop_reach(4.0) == 4 * graphview.NEAR
+    assert ui_graph_layout.drop_reach() == ui_graph_layout.NEAR
+    assert ui_graph_layout.drop_reach(0.5) == ui_graph_layout.NEAR
+    assert ui_graph_layout.drop_reach(4.0) == 4 * ui_graph_layout.NEAR
 
 
 def test_a_node_with_several_inlets_asks_which_on_release_and_a_source_takes_over(tmp_path):
@@ -218,7 +227,7 @@ def test_the_picker_offers_the_ground_while_no_wire_names_it(shell_rig):  # noqa
     assert ui_graph.drawn_node(st, st["view"].node(graphview.GROUND_ID))
     assert _node_at(st, graphview.GROUND_ID) == (400.0, 300.0) and not offered()
     # wired, it is on the canvas by its wire; deleted, it is the picker's again
-    assert ui_graph.render_edit(panel).wire("ground", "output.all.image") is None
+    assert panel_edit(panel).wire("ground", "output.all.image") is None
     frame(panel, "graph")
     assert not st["view"].node(graphview.GROUND_ID).idle
     _press_delete(st, graphview.GROUND_ID)

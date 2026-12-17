@@ -142,8 +142,8 @@ def _learn_frames_the_knob(r, d, clock, monkeypatch):
         framed.append((lo.x, lo.y, hi.x, hi.y))
         return real()
     monkeypatch.setattr(Panel, "_frame_item", staticmethod(note))
-    r.panel.learn = Learn(r.reg, r.router.table, lane=r.router.lane)
-    r.panel.learn.arm(PHASE)
+    r.deck.learn = Learn(r.reg, r.router.table, lane=r.router.lane)
+    r.deck.learn.arm(PHASE)
     d.run(d.wait(1))
     assert framed and framed[-1] == pytest.approx(d.rect(PHASE))
 

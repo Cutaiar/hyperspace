@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import pytest
 from imgui_bundle import imgui
+from support.graph_edit import panel_edit
 from support.ui_pane import WIDE, _focus_rig, _spills, _st
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import ui_fields, ui_graph, undo
+from hyperspace import ui_fields, undo
 from hyperspace.params import NODE_PADS, PAN_IDS
 from panel._1 import shift
 
@@ -28,7 +29,7 @@ CASES = [pytest.param(CAMERA, id="camera target"), pytest.param(SHAPE, id="shape
 def select(r, d, node: str) -> None:
     """Node `node` selected, its pane drawn."""
     if node in ADDED:
-        assert ui_graph.render_edit(r.panel).add_node(ADDED[node]) is None
+        assert panel_edit(r.panel).add_node(ADDED[node]) is None
     r.panel.select_graph_node(node)
     d.run(d.wait(6))
 
@@ -133,7 +134,7 @@ def test_a_knob_turns_its_axis_alone_and_goes_home_on_a_double_click(tmp_path, m
 
 def test_the_node_pad_table_names_params_the_registry_holds(tmp_path):
     with build_rig(tmp_path) as r:
-        assert ui_graph.render_edit(r.panel).add_node("cloud") is None
+        assert panel_edit(r.panel).add_node("cloud") is None
         for kind, pads in NODE_PADS.items():
             assert pads
             for pad in pads:
@@ -166,7 +167,7 @@ def test_a_plain_drag_near_the_centre_cross_lands_each_axis_exactly_on_its_deten
         d = tall_rig(r, monkeypatch, "default")
         select(r, d, node)
         ps = [r.reg[pid] for pid in pids[:2]]
-        shapes = [ui_fields.marks_of(r.panel, p) for p in ps]
+        shapes = [ui_fields.marks_of(r.panel, pid) for pid in pids[:2]]
         if any(s.detent is None for s in shapes):
             pytest.skip("an axis without a detent")
         drag(d, pids, 0.8, 0.2)

@@ -1478,9 +1478,7 @@ root and `Library.machine` the home.
 | `config.toml` | The meta controller's settings (§5). Optional. | TOML |
 | `bindings.json` | The meta controller's controls only: keys, gamepad, and the APC40's invariant and global-layer rows. Delete it to get `hyperspace/bindings.default.json` back. | `hyperspace.bindings/3` |
 | `hands.json` | The hands' calibrated ranges and the interaction box (§12). | `hyperspace.hands/3` |
-| `windows.json` | Where the control window and each render output were at the last quit (§14). Machine-specific; safe to delete. | `hyperspace.windows/1` |
-| `ui.json` | This Mac's panel settings: the GRAPH page's side-pane width (`graph.side_w`, PR #266), written when its grip is let go. Safe to delete. | plain JSON |
-| `last_install` | One line: the file name of the install opened last on this machine (an older build's `last_show` is the tool's to move). | text |
+| `machine.json` | What this Mac remembers and prefers, a namespace per owner (`machinestore.py`): `library` (the install opened last, the recent patches, what a launch opens), `panel` (the panel's settings: GRAPH's side-pane width and whether it is open), `windows` (where the control window and each render output were at the last quit, §14). Machine-specific; safe to delete, whole or a key. An older build's `last_install` / `last_show`, `recent_patches`, `launch_opens`, `ui.json` and `windows.json` are the tool's to lift into it. | `hyperspace.machine/1` |
 | `trash/<group>/[<folder>/]<slug>.<YYYYMMDD-HHMMSS>.json` | This Mac's trash (plan 48): copies of library files taken before an overwrite, delete or rename, under the folder each came from (`trash/loadable/party/…`; the tool moves an older build's `trash/presets/` there). Never in the shared folder, never watched. | as the original |
 | `stall.log` | The watchdog's log (§15). | text |
 | `weights/` | The dream's pretrained network weights, downloaded on first use. | binary |
@@ -1503,7 +1501,7 @@ folder of old routing loadable patches is no longer read.
 | `hands.json` | A calibration sweep or "reset ranges". A file of another schema is not read and never written over (`tools/migrate_library.py` lifts an older one). | Nothing to keep: only a `hyperspace.hands/3` file is rewritten. |
 | `<group>/…` | Restore from the trash. | Nothing to keep: a restore never writes over a file — a taken name restores as the next free name. |
 | this Mac's `trash/**` | **Empty trash.** | **Nothing. Emptying the trash is the one action in the app that keeps no copy.** It deletes exactly the files its popup lists as this Mac's, after a second click. |
-| `windows.json`, `last_install` | Every quit and Cmd+R / every install load and save as. | Nothing (machine state). |
+| `machine.json` | Every quit and Cmd+R (the windows) / every install load and save as, every patch load and save (the library) / a panel setting changed. | Nothing (machine state). |
 
 Every library write is atomic: the text goes to a dot-named temp file
 beside the target (never `*.json`) and replaces it in one step, so a cloud
@@ -2028,7 +2026,7 @@ retired (plan 28 N7, the owner's decision of 2026-10-20).
   a node: expand / collapse and **learn ▸** its params, by group.
 
 - **The layout.** The auto layout lays the canvas out by its cables
-  alone (`graphview.flow`): a node one column past the deepest node
+  alone (`ui_graph_layout.flow`): a node one column past the deepest node
   feeding it, so every wire runs left to right but a loop's closing one.
   The canvas has no areas and draws no titles; a node's title band is
   coloured by what kind of node it is (`ui_graph.node_hue`). A node with nothing in
@@ -2280,7 +2278,7 @@ the key names is ignored.
 **Gamepad** (Xbox layout, Bluetooth or USB; `gamepad.py` keeps its own
 button map; the factory rows in `bindings.default.json`): A faces · Y
 lines · B points · X screen strokes · d-pad ↑↓ brightness, ← / → free ·
-BACK, held, the base chase (`deck.chase`, plan 52) · LB / RB previous / next shape · left stick turn, its click
+BACK, tapped or held, the base chase (`deck.chase`, plan 52: a freeze of what the pad is pushing; an Edge's back and Fn buttons too) · LB / RB previous / next shape · left stick turn, its click
 resets the camera · right stick ↕ zoom, ↔ the spin of the W planes, its
 click resets the 4D spin · LT / RT 4D depth out / in. START and Share, on a
 pad that has one, are free; Learn pad puts anything on them. Hold-to-save
@@ -3260,12 +3258,12 @@ still works. A name becomes an index once, at the launch
 stay indices at runtime until SC3b.
 
 **Where windows open** (`placement.py`): a configured `monitor` /
-`control_monitor` first, then `windows.json` (the last quit's
+`control_monitor` first, then `machine.json`'s `windows` (the last quit's
 rects — always the plain window's, never a fullscreen cover), else the
 render window top-left of the primary screen and the controls flush
 right; two later outputs with no memory open 40 px apart. A remembered
 rect is used only when enough of it is on a connected screen; otherwise
-the default spot, with a note. `windows.json` is written on quit and
+the default spot, with a note. It is written on quit and
 Cmd+R only.
 
 ## 15. Hot reload and the watchdog

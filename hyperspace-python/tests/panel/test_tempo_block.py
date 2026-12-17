@@ -9,7 +9,7 @@ from hyperspace import idle_lights, linkfollow, ui_graph, ui_tempo
 from hyperspace.surface.tempo import reading
 from hyperspace.tempo import GAP, METERS, Clock
 
-from ._3 import pane  # noqa: F401
+from ._3 import _st, pane  # noqa: F401
 
 
 def test_the_pad_taps_on_the_press_not_the_release(pane):  # noqa: F811
@@ -52,26 +52,24 @@ def test_one_on_the_rail_puts_the_downbeat_now(pane):  # noqa: F811
     assert r.clock.epoch == epoch + 1
 
 
-def test_the_block_is_beside_the_heads_rows_and_under_them_when_narrow(pane):  # noqa: F811
-    _r, d = pane
+def test_the_block_is_a_card_of_the_rail_over_the_canvas_card(pane):  # noqa: F811
+    r, d = pane
     pad, chip = d.rects[ui_tempo.TAP], d.rects["graph.canvas"]
-    assert pad[0] > chip[2] and pad[1] <= chip[1]          # at the right, from the head's top
+    assert pad[3] < chip[1]
     assert pad[2] == pytest.approx(d.rects[ui_tempo.TRIGGER][0] - ui_tempo.RAIL_GAP)
-    assert not ui_graph.tempo_beside(3 * (ui_tempo.BLOCK_W + ui_graph.TEMPO_GAP) - 1)
-    assert ui_graph.tempo_beside(3 * (ui_tempo.BLOCK_W + ui_graph.TEMPO_GAP))
+    # the rail lies over the canvas's left edge
+    (cx, _cy), _size = r.panel.canvas_px[:2]
+    assert cx < d.rects[ui_tempo.TRIGGER][2] < cx + _st(r)["rail_takes"]
 
 
-def test_the_details_chip_measures_the_page_not_the_rows_beside_the_block(pane,  # noqa: F811
-                                                                         monkeypatch):
+def test_the_details_chip_measures_the_page_not_the_canvas_card(pane, monkeypatch):  # noqa: F811
     _r, d = pane
-    page: list[float] = []
     chip: list[float] = []
-    beside, real = ui_graph.tempo_beside, ui_graph.beside_chip
-    monkeypatch.setattr(ui_graph, "tempo_beside", lambda w: page.append(w) or beside(w))
+    real = ui_graph.beside_chip
     monkeypatch.setattr(ui_graph, "beside_chip",
                         lambda selected, width, on: chip.append(width) or real(selected, width, on))
     d.run(d.wait(1))
-    assert beside(page[-1]) and chip[-1] == page[-1]
+    assert chip[-1] > ui_graph.WIDE > ui_graph.CANVAS_W
 
 
 @pytest.mark.parametrize("n, accents, width", [(4, (0,), 156.0), (7, (0, 2, 4), 156.0),
@@ -185,3 +183,18 @@ def test_linked_the_pad_says_link_where_it_said_tap():
                                                   (0, -1, 0.0)])
 def test_a_nudge_step_asks_for_one_detent_held_to_the_ends(position, sign, norm):
     assert ui_tempo.nudge_norm(position, 100, sign) == pytest.approx(norm)
+
+
+def test_the_canvas_card_says_its_counts_on_the_row_under_its_menu(pane, monkeypatch):  # noqa: F811
+    _r, d = pane
+    seen: list[float] = []
+    real = imgui.text_colored
+
+    def spy(col, s):
+        if " nodes" in s and " wires" in s:
+            seen.append(imgui.get_cursor_screen_pos().y)
+        return real(col, s)
+
+    monkeypatch.setattr(imgui, "text_colored", spy)
+    d.run(d.wait(1))
+    assert seen and seen[-1] >= d.rects["graph.canvas"][3]

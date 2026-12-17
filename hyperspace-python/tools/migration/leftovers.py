@@ -6,7 +6,6 @@ reads now, for `tools/migrate_library.py`.
   (`shows.install_tidy`): the stick spring's old ids renamed, the ids no
   save writes dropped (``ghost.<n>.mirror`` among them), the retired module
   groups and the camera node left out;
-- the Mac's ``last_show`` as its ``last_install``;
 - the Mac's trash under its old folder names: ``trash/presets/`` into
   ``trash/loadable/`` (never over a file), and each old show in
   ``trash/projects/`` written as an install file into ``trash/installs/``
@@ -30,7 +29,6 @@ from pathlib import Path
 from hyperspace.library import (
     _TRASHED,
     INSTALLS,
-    LAST_INSTALL,
     LOADABLE,
     TRASH,
     LibraryError,
@@ -41,7 +39,6 @@ from . import NOTHING_FILES, analyzerids
 from .loadables import bitmap_ids, is_current
 from .shows import RETIRED_GROUPS, install_doc, install_tidy
 
-LAST_SHOW = "last_show"           # <home>/last_show: the install opened last, as it was named
 OLD_TRASH = {"presets": LOADABLE}  # a trash folder's old name → its group now
 OLD_SHOWS_TRASH = "projects"
 TRASH_BACKUP = "trash-backup"     # <home>/trash-backup/: a trashed file as it was before a rewrite
@@ -109,20 +106,6 @@ def install_steps(library: Path, home: Path | None = None) -> list[Step]:
                             (lambda p=path, d=data: _write(p, d)) if keep is None
                             else (lambda p=path, d=data, k=keep: _kept_write(p, d, k))))
     return out
-
-
-def last_install_steps(home: Path) -> list[Step]:
-    """``<home>/last_show`` as ``<home>/last_install`` (one there already wins),
-    then removed."""
-    old, new = home / LAST_SHOW, home / LAST_INSTALL
-    if not old.is_file():
-        return []
-
-    def move() -> None:
-        if not new.exists():
-            new.write_text(old.read_text())
-        old.unlink()
-    return [Step(f"{LAST_SHOW} → {LAST_INSTALL} in {home}", move)]
 
 
 def trash_steps(home: Path) -> list[Step]:
@@ -223,8 +206,7 @@ def retired_steps(library: Path) -> list[Step]:
 
 def plan(library: Path, home: Path) -> list[Step]:
     """Every step, in the order `apply` runs them."""
-    return [*retired_steps(library), *install_steps(library, home), *trash_steps(home),
-            *last_install_steps(home)]
+    return [*retired_steps(library), *install_steps(library, home), *trash_steps(home)]
 
 
 def apply(steps: list[Step]) -> list[str]:

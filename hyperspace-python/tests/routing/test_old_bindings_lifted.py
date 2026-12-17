@@ -516,7 +516,23 @@ def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the
     t = Bindings.load(path)
     got = {b.source: b.target for b in t.of("key") if b.source in tabs}
     assert got == {"key:7": "shape.1.plane.XY"}
-    # the sections take the other keys, in the panel's own table
-    assert {r.source: r.target for r in nav} == {k: v for k, v in tabs.items() if k != "key:7"}
+    # the sections take the other keys, in the panel's own table, beside its factory [, ], Tab
+    # and the command palette's two chords
+    assert {r.source: r.target for r in nav} == {
+        **{k: v for k, v in tabs.items() if k != "key:7"}, f"key:{ui_nav.SIDE_KEY}": "ui.side",
+        f"key:{ui_nav.RAIL_KEY}": "ui.rail", "key:TAB": "ui.deck.other",
+        f"key:SUPER+{ui_nav.COMMAND_KEY}": "ui.command",
+        f"key:SUPER+{ui_nav.PATCHES_KEY}": "ui.command.patches"}
     said = " ".join(notes)
-    assert "added key:7" not in said and "added key:0 → ui.tab.9 to navigation.json" in said
+    assert "the panel has key:7" not in said and "the panel has key:0 → ui.tab.9" in said
+
+
+def test_the_tool_drops_the_brackets_old_brightness_rows_and_keeps_one_on_another_key():
+    old = [Binding(s, t, op, v) for s, t, op, v in sorted(M.BRACKET_KEY_ROWS)]
+    assert [b.source for b in old] == ["key:LEFT_BRACKET", "key:RIGHT_BRACKET"]
+    mine = Binding("key:J", "shape.1.bright", "step", -3)
+    rows, notes = M.freed_keys([*old, mine])
+    assert rows == [mine]
+    assert notes == [
+        "removed key:LEFT_BRACKET → shape.1.bright ([ shuts and opens the controls rail)",
+        "removed key:RIGHT_BRACKET → shape.1.bright (] shuts and opens the side pane)"]

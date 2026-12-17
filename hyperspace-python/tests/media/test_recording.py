@@ -2,13 +2,15 @@
 the frames' slots on the file's 60 fps grid, the picture as NV12 in BT.709
 limited range drawn on the GPU, a recording that never makes the frame
 wait, the file a player reads back at the preset's size, rate and colour
-tags with its sound, the sound choices, and this Mac's choice kept."""
+tags with its sound, the sound choices, this Mac's choice kept, and the
+folder a whole file is moved into."""
 
 from __future__ import annotations
 
 import threading
 import time
 from itertools import pairwise
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -344,3 +346,84 @@ def test_record_on_asks_and_is_never_saved():
 def test_every_preset_is_even_sized_at_60fps():
     for p in PRESETS:
         assert p.fps == 60 and p.size[0] % 2 == 0 and p.size[1] % 2 == 0
+
+
+# ---- where the file goes
+
+
+def test_the_folder_is_the_configs_else_the_librarys_else_this_macs(tmp_path):
+    home, lib = tmp_path / "home", tmp_path / "drive"
+    assert record.record_folder({"record": {"folder": "/x/clips"}}, home, lib) == Path("/x/clips")
+    assert record.record_folder({"record": {"folder": "clips"}}, home, lib) == home / "clips"
+    assert record.record_folder({"record": {"folder": ""}}, home, lib) == lib / record.SHARED
+    assert record.record_folder({}, home, None) is None
+
+
+def _written(tmp_path, folder: Path) -> record._Writer:
+    """A writer whose file was written whole in `tmp_path/work`, bound for `folder`."""
+    w = record._Writer(folder / "a.mp4", PRESETS[0], False, None, work=tmp_path / "work")
+    w.jobs.put(("end",))
+    w.thread.join(5)
+    w.work.mkdir()
+    w.part.write_bytes(b"whole")
+    w.frames = 1
+    w._finish(True)
+    return w
+
+
+def test_with_no_folder_a_recording_stays_where_it_was_made(ctx, tmp_path, capsys):
+    rec = Recorder(ctx, None, codecs=("libx264",), work=tmp_path / "made")
+    rec.ask(True)
+    rec.take(ctx)
+    assert rec.on and rec._writer.path.parent == rec._writer.work == tmp_path / "made"
+    rec.ask(False)
+    rec.take(ctx)
+    none = Recorder(ctx, None)
+    none.ask(True)
+    none.take(ctx)
+    assert not none.on and "no folder" in none.last and "no folder" in capsys.readouterr().err
+
+
+def test_a_whole_file_is_moved_from_this_macs_disk_into_the_folder(tmp_path):
+    w = _written(tmp_path, tmp_path / "drive" / "recordings")
+    assert w.saved == w.path and w.path.read_bytes() == b"whole" and not w.kept
+    assert list(w.work.iterdir()) == [] and [p.name for p in w.path.parent.iterdir()] == ["a.mp4"]
+
+
+def test_a_folder_that_cannot_be_reached_leaves_the_file_where_it_was_written(tmp_path, capsys):
+    (tmp_path / "gone").write_text("a file where the folder's parent should be")
+    w = _written(tmp_path, tmp_path / "gone" / "recordings")
+    assert w.saved == w.work / "a.mp4" and w.saved.read_bytes() == b"whole" and not w.error
+    assert "could not reach" in w.kept
+    rec = Recorder(folder=w.path.parent, work=w.work)
+    rec.notes = []
+    rec._finishing.append(w)
+    rec._reap()
+    assert rec.last.startswith(f"saved {w.saved}") and "could not reach" in rec.last
+    assert rec.notes and "a.mp4" in rec.notes[0] and "could not reach" in capsys.readouterr().err
+
+
+@pytest.mark.slow
+def test_the_folder_holds_nothing_of_a_recording_until_the_file_is_whole(ctx, tmp_path, roomy):
+    pytest.importorskip("av")
+    clock = _Clock()
+    rec = Recorder(ctx, tmp_path / "drive", clock=clock, codecs=("libx264",), work=tmp_path / "work")
+    rec.preset = preset_of("hd")
+    rec.ask(True)
+    rec.take(ctx)
+    tex = _texture(ctx, _blocks(64, 36))
+    for _ in range(30):
+        rec.publish(tex, clock.t)
+        clock.t += 1.0 / 60.0
+    w = rec._writer
+    deadline = time.time() + 20
+    while not w.part.exists() and time.time() < deadline:
+        time.sleep(0.01)
+    assert w.part.parent == tmp_path / "work" and not (tmp_path / "drive").exists()
+    rec.ask(False)
+    rec.take(ctx)
+    w.thread.join(20)
+    rec._reap()
+    assert not w.error, w.error
+    assert w.saved == w.path and w.path.parent == tmp_path / "drive"
+    assert list((tmp_path / "work").iterdir()) == [] and str(w.path) in rec.last

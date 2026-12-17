@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Protocol
 
 from .frame import MediaFrame
-
-READY, FETCHING, MISSING, LOST = "ready", "fetching", "missing", "lost"
+from .spec import FETCHING, LOST, MISSING, READY  # noqa: F401 — read as source.READY
 
 
 def error(why: str) -> str:

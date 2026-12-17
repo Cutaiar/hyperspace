@@ -29,7 +29,7 @@ as for one screen: the render output opens as a plain window, never
 fullscreen or floated as the overlay at launch (the panel and T still
 can), later `[[output.screens]]` outputs are not opened, the controls
 come to the front, and the rig's remembered window spots
-(`windows.json`) are neither used nor overwritten.
+(`machine.json`'s `windows`) are neither used nor overwritten.
 
 `uv sync` also fetches Ultraleap's `leap` wrapper from GitHub (pinned to
 one commit in `pyproject.toml`) and compiles its `leapc_cffi` module from
@@ -435,12 +435,26 @@ What is shared, in the library folder: `presets/`, `projects/` (shows),
 spawned into any preset), the module preset folders (`band/`, `dream/`,
 `view/` …; an old `fx/` is ignored, the fx module presets being retired)
 and `trash/`. What stays on each Mac, in its home:
-`config.toml`, `bindings.json`, `hands.json`, `windows.json`, `ui.json`
-(this Mac's panel settings: the GRAPH side pane's width), `last_show`,
+`config.toml`, `bindings.json`, `hands.json`, `machine.json`
+(what this Mac remembers and prefers, one file: under `library` the install
+opened last, the patches loaded or saved last and what a launch opens; under
+`panel` the panel's settings, such as the GRAPH side pane's width; under
+`windows` where the windows were. Delete a key, or the file, to forget it.
+An older build kept these as `last_install`, `recent_patches`,
+`launch_opens`, `ui.json` and `windows.json`: `tools/migrate_library.py`
+lifts them into `machine.json`),
 `stall.log`, `weights/`, `media/` (this Mac's own files; shared media go in
 the library's `media/`) and `media-cache/`. Both Macs run the
 same build: a preset with a GRAPH group is a newer file version (`/8`)
 that an older build refuses.
+
+What a launch opens is each Mac's choice: SYSTEM → Setup & files → **a
+launch opens** (kept in the home's `machine.json`; it takes hold at the next
+launch). **The startup patch** opens the show's startup patch. **The latest
+patch** opens the patch loaded or saved last on this Mac. **The start
+screen** opens the startup patch and shows a start
+screen over the panel: the recent patches with their thumbnails, a click
+opens one on air, Esc or a click beside it closes it.
 
 1. Make a folder in your cloud drive, shared with each other (for
    example `Dropbox/Hyperspace`). On iCloud, mark it "Keep Downloaded";

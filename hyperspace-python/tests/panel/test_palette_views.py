@@ -17,14 +17,14 @@ from hyperspace import fx, pinch, ui_palette
 from hyperspace.fx import FxState
 from panel._1 import hold, show_strip, strip
 
-C, G = ui_palette.COMPRESS_PID, ui_palette.GRADIENT_PID
+C, G = ui_palette.COMPRESS_KEY, ui_palette.GRADIENT_KEY
 P = "palette.1."
 
 
 def _show(r, d, mode: int, v: str) -> None:
     r.reg[P + "mode"].set(mode)
     views = ui_palette.GRADIENT_VIEWS if mode else ui_palette.COMPRESS_VIEWS
-    r.reg[G if mode else C].set(views.index(v))
+    r.panel.__dict__[G if mode else C] = views.index(v)
     d.run(d.wait(3))
 
 
@@ -161,11 +161,11 @@ def test_a_modulated_hue_end_shows_a_ghost(tmp_path, monkeypatch):
         assert r.panel.ghosts > 0
 
 
-def test_the_view_settings_are_not_saved_with_a_patch(tmp_path):
+def test_the_view_settings_are_the_panels_own_and_no_param(tmp_path):
     with build_rig(tmp_path) as r:
-        for pid in (C, G):
-            assert pid in r.reg
-            assert pid not in r.reg.snapshot(part="patch")
+        assert not [p.id for p in r.reg if "palette_" in p.id and "view" in p.id]
+        assert ui_palette.view(r.panel, 0) == ui_palette.COMPRESS_VIEWS[0]
+        assert ui_palette.view(r.panel, 1) == ui_palette.GRADIENT_VIEWS[0]
 
 
 @pytest.mark.parametrize("mode, v", list(HANDLES), ids=[v for _, v in HANDLES])
@@ -179,7 +179,7 @@ def test_each_view_fits_the_pane_at_its_narrowest(tmp_path, monkeypatch, mode, v
         show_strip(monkeypatch, r.panel, "palette.1")
         r.reg[P + "mode"].set(mode)
         views = ui_palette.GRADIENT_VIEWS if mode else ui_palette.COMPRESS_VIEWS
-        r.reg[G if mode else C].set(views.index(v))
+        r.panel.__dict__[G if mode else C] = views.index(v)
         d.run(d.wait(4))
         first = HANDLES[(mode, v)][0]
         d.rect(P + first)

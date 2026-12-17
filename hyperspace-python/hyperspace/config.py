@@ -36,8 +36,9 @@ dream.py, too, is imported only when its gate is open.
                             # the primary screen)
     control_monitor = -1    # which screen the CONTROL window opens on: a name, an
                             # index, or -1 = where it was last time (else the primary).
-                            # "Last time" is <home>/windows.json (placement.py),
-                            # written on quit and on restart; delete it to forget.
+                            # "Last time" is the "windows" key of <home>/machine.json
+                            # (placement.py), written on quit and on restart; delete
+                            # the key to forget.
                             # An index with no such screen is treated as -1, with
                             # a note
     fullscreen = false      # launch fullscreen on that screen
@@ -309,10 +310,17 @@ and the file is left as it is (`older_form`).
                             # pinch exactly as they have always been
                             # (docs/DEBT.md: private-multitouch)
 
-    [record]                # OUTPUT's Record and record.on: output 1 to a video
+    [record]                # the head's Record and record.on: output 1 to a video
                             # file (media/record.py)
-    folder = "~/Movies/Hyperspace"   # where the files go; `~` is expanded, a
-                            # relative path is relative to the home. The preset
+    folder = ""             # where the files go. "" is recordings/ in the
+                            # [library] path's folder (the cloud-synced one, so a
+                            # recording reaches every device). A path names
+                            # another folder: `~` is expanded, a relative path is
+                            # relative to the home. A file is made in
+                            # <home>/recording/ and moved into the folder once it
+                            # is whole; with no folder (no library either), or one
+                            # that cannot be reached, it stays there, and OUTPUT
+                            # says so. The preset
                             # (Reel 9:16 or HD 16:9, both 60 fps) and the sound are
                             # chosen on the OUTPUT page, and kept per Mac in
                             # <home>/record.here.json
@@ -325,7 +333,7 @@ and the file is left as it is (`older_form`).
                             # It holds the library: presets/, projects/, the module
                             # groups (fx/, dream/, band/…) and trash/.
                             # Machine files stay in the home: this config.toml,
-                            # bindings.json, hands.json, windows.json, last_show,
+                            # bindings.json, hands.json, machine.json,
                             # logs and weights/. `~` is expanded; a relative path is
                             # relative to this file's folder. If the folder is
                             # missing at launch it is never created: a warning says
@@ -376,8 +384,8 @@ DEFAULTS: dict = {
     # GRAPH canvas pans and zooms from one gesture — off, and the public
     # scroll and pinch stand
     "trackpad": {"multitouch": False},
-    # media/record.py: where a recording of output 1 is saved
-    "record": {"folder": "~/Movies/Hyperspace"},
+    # media/record.py: where a recording of output 1 is saved ("": the library's)
+    "record": {"folder": ""},
     # library.py: [library] path, the library root; "" = no library (never the home).
     # load() resolves it to an absolute path
     "library": {"path": ""},
@@ -997,12 +1005,11 @@ def loads(text: str | None, path: Path, *, error: str = "") -> dict:
     if not isinstance(v, bool):
         cfg["trackpad"]["multitouch"] = False
         _note(cfg, f"config: [trackpad] multitouch = {v!r} is not true or false — false")
-    # [record] folder is a path: anything else is the default, said
-    v = cfg["record"].get("folder", DEFAULTS["record"]["folder"])
-    if not isinstance(v, str) or not v.strip():
-        cfg["record"]["folder"] = DEFAULTS["record"]["folder"]
-        _note(cfg, f"config: [record] folder = {v!r} is not a path — "
-                   f"{DEFAULTS['record']['folder']}")
+    # [record] folder is a path or "": anything else is the default, said
+    v = cfg["record"].get("folder", "")
+    if not isinstance(v, str):
+        cfg["record"]["folder"] = ""
+        _note(cfg, f"config: [record] folder = {v!r} is not a path — the default folder")
     # [output] syphon / ndi / window (the one-output form):
     # output 1's publishing, checked as an entry's would be. With a list
     # the entries say (`_screens` noted these were ignored)

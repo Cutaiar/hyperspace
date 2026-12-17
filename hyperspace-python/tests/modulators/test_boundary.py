@@ -10,12 +10,12 @@ PKG = Path(__file__).resolve().parents[2] / "hyperspace"
 # the leaves each module may import beside its own split files
 LEAVES = {
     "modbank": set(),
-    "tempo": set(),
+    "tempo": {"modspec"},
     "linkfollow": set(),
-    "lfo": {"modbank", "writes"},
+    "lfo": {"modbank", "modspec", "writes"},
     "adsr": set(),
-    "envelope": {"adsr", "modbank", "writes"},
-    "sequencer": {"writes"},
+    "envelope": {"adsr", "modbank", "modspec", "writes"},
+    "sequencer": {"modspec", "writes"},
 }
 
 

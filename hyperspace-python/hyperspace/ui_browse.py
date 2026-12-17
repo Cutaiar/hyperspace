@@ -1,6 +1,6 @@
 """Choosing a patch to load — a meta controller verb, so it lives on GRAPH's
-deck row (ui_graph._deck_row: **open** · new · duplicate ▾ · playlist, then the
-crossfade line), not in the side pane.
+patch card (ui_graph._patch_block: **open** · new · duplicate ▾ · playlist), not in
+the side pane.
 
 **open** brings up the Mac's own file dialog (portable_file_dialogs, as MEDIA's
 and AUDIO's) on the folder the off-air deck's patch sits in. A pick loads that
@@ -39,18 +39,24 @@ written over that patch and its old text goes to the trash (``save_as``,
 ⌘O (or Ctrl+O, as undo is on both) opens the load dialog from anywhere in
 the panel — the same ask as the chip, which stays the verb you can see.
 
+The pane's **patches** section holds a browser of the same patches as
+pictures (`ui_patch_browser`): a click on a tile sends the load a pick here
+sends (`load_named`).
+
 `draw` runs every frame from `Panel._draw`: the dialog answers on a later
 frame, and its answer must be taken whatever GRAPH shows.
 """
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 
 from imgui_bundle import imgui
 
 from . import ui_client, ui_nav
-from .library import LOADABLE
+from .libraryspec import LOADABLE
 from .surface import Command
 from .surface.refusal import FAILED
 
@@ -138,6 +144,28 @@ def open_patches(panel) -> None:
         _warn(panel, f"browse: no file dialog ({e})")
 
 
+OPENERS = {"darwin": "open", "win32": "explorer"}     # what shows a folder; else xdg-open
+
+
+def reveal(panel, folder: str = "") -> None:
+    """Show the loadable patches' folder `folder` (``party/deep``; "": the
+    top) in the Mac's Finder, or the system's own file browser elsewhere.
+    A folder that is not under the library's own home (one of a shared
+    library's) shows the top. Nothing with no library; a failure is the
+    panel's warning."""
+    said = _files(panel)
+    if said is None:
+        return
+    home = Path(said["home"])
+    path = home / folder if folder else home
+    if not path.is_dir():
+        path = home
+    try:
+        subprocess.Popen([OPENERS.get(sys.platform, "xdg-open"), str(path)])
+    except OSError as e:
+        _warn(panel, f"could not show {path}: {e}")
+
+
 def open_save(panel) -> None:
     """Open the dialog in save mode (see the module docstring): on the folder
     of the patch the panel's deck holds, else the patches' folder; the name the
@@ -173,20 +201,34 @@ def held_now() -> frozenset[str]:
                                      ("CONTROL", ctrl)) if on)
 
 
-def _row_on_key(panel) -> bool:
-    """Would the live table fire on this press of O — by its own rule, so
-    a row on ⌘O takes ⌘O and leaves Ctrl+O, and a row on bare O takes both
-    (`PanelClient.key_fires`)? Asked only when the chord is pressed: a row the
-    owner learns onto the key is the owner's, and the panel stands down for
-    it, as GRAPH's keys do — and for a row of the panel's own (`ui_nav.fires`),
-    the chord settled over both."""
+def _row_on_key(panel, name: str = KEY) -> bool:
+    """Would the live table fire on this press of the key called `name` — by
+    its own rule, so a row on ⌘O takes ⌘O and leaves Ctrl+O, and a row on
+    bare O takes both (`PanelClient.key_fires`)? Asked only when the chord
+    is pressed: a row the owner learns onto the key is the owner's, and the
+    panel stands down for it, as GRAPH's keys do — and for a row of the
+    panel's own (`ui_nav.fires`), the chord settled over both."""
     client = ui_client.of(panel)
     if client is None:
         return False
     held = held_now()
-    mine = [m for n, m in ui_nav.key_chords(panel) if n == KEY]
-    return (client.key_fires(KEY, held, frozenset().union(*mine))
-            or ui_nav.fires(panel, KEY, held, client.key_chords()))
+    mine = [m for n, m in ui_nav.key_chords(panel) if n == name]
+    return (client.key_fires(name, held, frozenset().union(*mine))
+            or ui_nav.fires(panel, name, held, client.key_chords()))
+
+
+def chord(panel, key, name: str, shift: bool = False) -> bool:
+    """⌘ or Ctrl with `key` (the key called `name`; with SHIFT too when
+    `shift`) pressed this frame, and nothing else wants it: what
+    `key_pressed` asks of ⌘O."""
+    io = imgui.get_io()
+    return (imgui.is_key_pressed(key, False)
+            and (io.key_super or io.key_ctrl)
+            and not io.key_alt and bool(io.key_shift) == shift
+            and not io.want_text_input
+            and not imgui.is_any_item_active()
+            and not imgui.is_popup_open("", imgui.PopupFlags_.any_popup_id)
+            and not _row_on_key(panel, name))
 
 
 def key_pressed(panel) -> bool:
@@ -239,8 +281,16 @@ def take(panel, path: Path) -> str | None:
         _warn(panel, f"{path.name}: not a patch in this library — "
                      f"its patches are under {said['home']}")
         return None
-    _send(panel, Command("load", LOADABLE, {"name": name, "off_air": True}), f"load {name}")
+    load_named(panel, name)
     return name
+
+
+def load_named(panel, name: str) -> None:
+    """Send the load of the patch listed as `name` onto the deck off air
+    (``load`` with ``off_air``, landed or refused in the next frame, a refusal
+    said on the footer): what a pick in the dialog sends, and a click on a
+    tile of the pane's browser (`ui_patch_browser`)."""
+    _send(panel, Command("load", LOADABLE, {"name": name, "off_air": True}), f"load {name}")
 
 
 def save_name(home: Path, path: Path) -> str | None:
@@ -297,7 +347,7 @@ def save_at(panel, path: Path) -> str | None:
 
 
 def chip(panel) -> bool:
-    """The **open** chip on GRAPH's deck row; True when pressed (the dialog
+    """The **open** chip on GRAPH's patch card; True when pressed (the dialog
     is then open). Lit while the dialog is up. ⌘O asks the same, from
     anywhere in the panel (`key_pressed`)."""
     from . import ui

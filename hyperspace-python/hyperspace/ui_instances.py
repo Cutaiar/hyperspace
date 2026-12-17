@@ -20,12 +20,13 @@ from __future__ import annotations
 from imgui_bundle import imgui
 
 from . import field, ui, ui_client, ui_fields, ui_kit
-from .params import INSTANCES_GROUP, INSTANCES_KEYS, Kind
+from .nodespec import INSTANCES_KEYS, INSTANCES_KIND
+from .paramspec import Kind
 
 COPIES = "copies"
 OTHER = "other"          # the header over a param of the node no section names
 # (title, the registry group whose preset strip heads it)
-SECTIONS: tuple[tuple[str, str | None], ...] = ((COPIES, INSTANCES_GROUP),)
+SECTIONS: tuple[tuple[str, str | None], ...] = ((COPIES, INSTANCES_KIND),)
 
 
 def ids(node: str) -> dict[str, tuple[str, ...]]:
@@ -58,7 +59,8 @@ def of_line(into: str | None) -> str:
 def spec(panel, node: str) -> list:
     """The copies' form, as `ui_fields.rows` takes it: their rows past the
     count only with more than one, the motion's amplitude and rate only
-    while they move, a lattice's perspective only for a lattice."""
+    while they move, a lattice's perspective only for a lattice, the nest's
+    ratio and dive only with more than one level."""
     fh = ui_fields.slider_h()
     pid = lambda k: f"{node}.{k}"
     out: list[list] = [[(pid("count"), fh, 2.0), (pid("fit"), fh, 1.0)]]
@@ -73,6 +75,12 @@ def spec(panel, node: str) -> list:
             out.append([(pid("spacing"), fh), (pid("perspective"), fh)])
         else:
             out.append([(pid("spacing"), fh)])
+    if value(panel, pid("count")) >= 1 and has(panel, pid("levels")):
+        if value(panel, pid("levels")) > 1:
+            out.append([(pid("levels"), fh), (pid("ratio"), fh)])
+            out.append([(pid("dive"), fh), (pid("depth"), fh)])
+        else:
+            out.append([(pid("levels"), fh)])
     return out
 
 
@@ -123,7 +131,7 @@ def _cell(panel, k, node: str, key: str, rect) -> None:
         x, y, w, h = rect
         sh = ui.FIELD_ROW_H
         ui_fields.switch(panel, k, key, (x, y + h - sh - (ui.FIELD_SLIDER_H - sh) / 2, w, sh))
-    elif key in (f"{node}.amplitude", f"{node}.rate"):    # two to a row
+    elif key in (f"{node}.amplitude", f"{node}.rate", f"{node}.dive", f"{node}.depth"):
         ui_fields.knob_field(panel, k, key, rect)
     else:
         ui_fields.labelled(panel, k, key, rect)

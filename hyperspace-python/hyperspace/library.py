@@ -64,6 +64,11 @@ the app starts on a blank loadable patch in an unsaved show.
                                  any: listed every folder down,
                                  less hidden ones, by folder-qualified name
                                  (``party/TRIP``; ``_index``, `path_slug`)
+  $HYPERSPACE_HOME/loadable/[<folder>/…/]<slug>.png
+                                 that patch's thumbnail (`thumb_path`): a
+                                 picture beside it, never listed, watched or
+                                 loaded; it follows its patch through a
+                                 rename, a move, a delete and a restore
   $HYPERSPACE_HOME/patches/<slug>.json       patches
   $HYPERSPACE_HOME/installs/<slug>.json      install files
   $HYPERSPACE_HOME/config.toml, bindings.json
@@ -80,11 +85,29 @@ the app starts on a blank loadable patch in an unsaved show.
 ``home()`` is the one resolver for that folder (config.py and the binding
 table path go through it).
 
+This Mac's own memory is the ``library`` namespace of the machine home's
+store (`machinestore`, ``<machine>/machine.json``): `LAST_INSTALL`, `RECENT`
+and `LAUNCH` are its keys, read by `Library._kept` and written through
+`machinestore`.
+
 Which install opens: the one opened last, its
-name in ``<home>/last_install`` (one line, written by every load and save
+name the store's ``last_install`` (written by every load and save
 as). None, or one that is gone or will not read (the reason in `error`),
 and the app starts on an unsaved show called ``untitled`` with an empty
 bank (``_open_default``).
+
+Which loadable patch a launch opens is this Mac's choice, `Library.launch`,
+one of `LAUNCH_OPENS`, the store's ``launch_opens`` (written
+by `set_launch`; no key, or words it does not know, is the startup patch):
+the install's startup patch, or the patch loaded or saved last here
+(`Install.load_launch`). Those are the store's
+``recent_patches``, a list of listed names, the newest first, the
+last `RECENT_KEPT` (`Library.recent`, `note_recent`): every load of a
+loadable patch by name and every save of one writes it, a rename or a move
+carries its name along, and what a launch itself opens does not count. A
+start screen reads them filled out with the rest of the library, the file
+written last first (`recent(fill=True)`), so it has patches to show on a Mac
+that has loaded none; a launch that opens the latest never takes a filled one.
 
 Loading a module preset fills ids it doesn't name (in its values, or
 through its layout: `on_layout`) from the group's *default* module preset (one called "default", `DEFAULT_NAME`, else the
@@ -118,11 +141,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import libraryspec, machinestore, undo
 from . import patches as patchdoc
 from . import schema as schemawords
-from . import undo
+from .graphmodel import LayoutMap
 from .groupwords import group_word
 from .hot_slots import DeckInstallSlots, DeckLibrarySlots
+from .libraryspec import LibraryError
 from .params import (
     F_KEYS,
     PATCH_GROUPS,
@@ -137,7 +162,7 @@ SLOTS = 24                # the bank: F1–F8, then the desk's clip rows 4 and 5
 # never shorter. It is imported from params, where the F-keys' load / save
 # triggers are declared (params may not import library); `library.F_KEYS`
 # is the name the rest of the app reads.
-LOADABLE = "loadable"       # the loadable patches' group and folder, a document kind (loadable.py)
+LOADABLE = libraryspec.LOADABLE   # the loadable patches' group and folder, a document kind (loadable.py)
 # the new loadable patch's name (`LoadedPatch.new`), until it is saved
 UNTITLED_PATCH = "untitled"
 # <root>/patches/<slug>.json: the patches — a group of nodes
@@ -153,7 +178,7 @@ UNTITLED_PATCH = "untitled"
 # ``<root>/patches/<group>/<slug>.json`` (`group_dir`) — never listed among
 # the spawnable patches (`_files` reads ``patches/`` one level), opened from
 # its group's strip (`load`: a spawn that replaces the group's values)
-PATCHES = "patches"
+PATCHES = libraryspec.PATCHES
 PATCH_SCHEMA = patchdoc.SCHEMA          # "hyperspace.patch/6"
 PATCH_SPAWNED = "a patch is spawned, not loaded"
 # what `read_patch` says of a patch of one group asked for by name
@@ -165,7 +190,7 @@ NOT_GROUP_WORDS = "{file} is {what}, not a patch of the {group} group"
 RENAMABLE = (LOADABLE, PATCHES)
 # a playlist (playlist.py), a kind of its own in ``<root>/playlists/``,
 # read and written here and never landed: it names loadable patches, and holds no look
-PLAYLISTS = "playlists"
+PLAYLISTS = libraryspec.PLAYLISTS
 PLAYLIST_KIND, PLAYLIST_VERSION = "hyperspace.playlist", 1
 PLAYLIST_LANDED = "a playlist is played, not loaded"
 # <home>/trash/<group>/: a loadable patch file as it was, copied there before a
@@ -176,6 +201,11 @@ PLAYLIST_LANDED = "a playlist is played, not loaded"
 TRASH = "trash"
 # the trash's file names: <stem>.<YYYYMMDD-HHMMSS>[-n]<suffix> (`to_trash`)
 _TRASHED = re.compile(r"(?P<stem>.+)\.(?P<stamp>\d{8}-\d{6})(?:-(?P<n>\d+))?(?P<suffix>\.[^.]+)")
+# a loadable patch's thumbnail: a PNG beside its file, same folder and stem
+# (`thumb_path`). The library lists, watches and loads ``*.json`` alone, so
+# the picture is never a patch, never a reload and never a trash row
+THUMB_SUFFIX = ".png"
+THUMB_WANTS = 8             # thumbnails asked for and not yet taken, at most
 HOME_ENV = "HYPERSPACE_HOME"
 DEFAULT_HOME = Path("~/Hyperspace")
 
@@ -184,11 +214,18 @@ DEFAULT_HOME = Path("~/Hyperspace")
 INSTALL_KIND = "hyperspace.install"
 INSTALL_VERSION = 2
 INSTALL_SCHEMA = f"{INSTALL_KIND}/{INSTALL_VERSION}"
-INSTALLS = "installs"
+INSTALLS = libraryspec.INSTALLS
 INSTALL_SUFFIX = ".json"
 TUNING = "tuning"                   # an install file's key for the meta controller's values
 PLAYS = "plays"                     # the playlist a launch starts by itself
-LAST_INSTALL = "last_install"       # <home>/last_install: the install opened last
+# this Mac's memory: keys of the machine store's `machinestore.LIBRARY` namespace
+LAST_INSTALL = "last_install"       # the install opened last: its file name less .json
+RECENT = "recent_patches"           # the patches loaded or saved last: listed names, newest first
+RECENT_KEPT = 24                    # how many of them it holds
+# what a launch opens on this Mac (`Library.launch`, `libraryspec`)
+LAUNCH_STARTUP, LAUNCH_LATEST = libraryspec.LAUNCH_STARTUP, libraryspec.LAUNCH_LATEST
+LAUNCH_SCREEN, LAUNCH_OPENS = libraryspec.LAUNCH_SCREEN, libraryspec.LAUNCH_OPENS
+LAUNCH = "launch_opens"             # what a launch opens: one of them
 PROJECT_KIND = "hyperspace.project"       # a show, the file before the install file: refused
 UNTITLED = "untitled"
 # the tail of save-as's note on a full bank (`Install.save_new`)
@@ -239,11 +276,7 @@ DEFAULT_NAME = "default"
 # is the fresh values. Their params are untouched: the effects are the graph's
 # (the FX page stays). `fx`: not a useful representation of shaders. `hands`:
 # the feel keeps its defaults, and a patch that wants other ones says so itself
-NO_PRESETS = ("fx", "hands")
-
-
-class LibraryError(Exception):
-    pass
+NO_PRESETS = libraryspec.NO_PRESETS
 
 
 def _meta_of(reg):
@@ -272,10 +305,11 @@ def installs(root: Path) -> list[Path]:
 # and the ones the engine suggests for a node a client adds, and
 # `layout_serial`, which a load moves: every panel then takes the map as it is.
 # A panel's own positions are the panel's (`ui_client.Layout`); a save writes
-# the layout of the panel saving (`saving`), else the host's panel's
+# the layout of the client saving (`saving`: GRAPH's save as patch carries it
+# in its batch, `carried`), else the host's panel's
 # (`install_saver`), else the engine's map.
 
-# [the host's panel's layout, the panel saving now]: anything with `placed(owner)`
+# [the host's panel's layout, the panel saving now]: anything with `placed(map)`
 _savers: list[Any] = globals().get("_savers", [None, None])
 
 
@@ -302,12 +336,60 @@ class saving:
 _NONE = object()           # `saving(None)`: no panel's layout, even the host's
 
 
+class carried:
+    """A layout a client's batch carries for `owner`'s map, for ``with
+    saving(carried(owner, given)):``: `given` maps node ids to [x, y], or to
+    None for a node the client has no position for; every other node keeps
+    the map's, and any other owner its own map."""
+
+    def __init__(self, owner: Any, given: dict[str, Any]) -> None:
+        self.token, self.given = layout_token(owner), dict(given)
+
+    def placed(self, m: LayoutMap) -> dict[str, list[float]]:
+        if m.token != self.token:
+            return {k: list(v) for k, v in m.places.items()}
+        out = {k: list(v) for k, v in m.places.items() if k not in self.given}
+        out.update({k: list(v) for k, v in self.given.items() if v is not None})
+        return out
+
+
+# the last token handed to a layout map's owner: one owner's for as long as it lives
+_tokens: list[int] = globals().get("_tokens", [0])
+
+
+def layout_token(owner: Any) -> int:
+    """The token that names `owner`'s layout map to a client (`LayoutMap`),
+    given on first asking and kept on the owner."""
+    got = owner.__dict__.get("layout_token")
+    if got is None:
+        _tokens[0] += 1
+        got = owner.__dict__["layout_token"] = _tokens[0]
+    return got
+
+
+def layout_map(owner: Any) -> LayoutMap | None:
+    """`owner`'s layout map as a client reads it (`graphmodel.LayoutMap`: its
+    token, its serial and a copy of its places); None for no owner. The copy
+    is kept on the owner and made again only when its serial or its places
+    move, so a read every frame copies nothing while nothing moves."""
+    if owner is None:
+        return None
+    serial = getattr(owner, "layout_serial", 0)
+    places = getattr(owner, "layout", None) or {}
+    held = owner.__dict__.get("_layout_map")
+    if held is None or held.serial != serial or held.places != places:
+        held = owner.__dict__["_layout_map"] = LayoutMap(
+            layout_token(owner), serial, {k: list(v) for k, v in places.items()})
+    return held
+
+
 def written_layout(owner: Any) -> dict[str, list[float]]:
-    """`owner`'s layout as a save writes it: the saving panel's (`saving`),
-    else the host's panel's, else the engine's map."""
+    """`owner`'s layout as a save writes it: the saving panel's (`saving`,
+    handed the map as a client reads it, `layout_map`), else the host's
+    panel's, else the engine's map."""
     saver = _savers[1] if _savers[1] is not None else _savers[0]
     if saver is not None and saver is not _NONE:
-        return saver.placed(owner)
+        return saver.placed(layout_map(owner))
     return {k: list(v) for k, v in (getattr(owner, "layout", None) or {}).items()}
 
 
@@ -601,6 +683,12 @@ def to_trash(path: Path, root: Path, origin: str | None = None) -> Path | None:
     except OSError as e:
         print(f"library: {path.name} not copied to the trash ({e})", file=sys.stderr)
         return None
+
+
+def thumb_path(path: Path) -> Path:
+    """Where the thumbnail of the loadable patch file `path` sits: beside it,
+    its stem with ``.png`` (``party/trip.json`` → ``party/trip.png``)."""
+    return path.with_name(path.name.removesuffix(".json") + THUMB_SUFFIX)
 
 
 def _move_file(src: Path, dst: Path) -> None:
@@ -1157,7 +1245,7 @@ class Install:
 
     def save_named(self, name: str) -> bool:
         """`save_new` under a name the person gave (**save as** and
-        **save to** on GRAPH's deck row): `name` is folder-qualified
+        **save to** on GRAPH's patch card): `name` is folder-qualified
         (``4-install-nov/distort/moo final``), its folder made when it is new. The
         same save as `save_new` in every other way — the new patch becomes the loaded
         one, takes the next empty pad, the show is written — and it never writes over
@@ -1351,6 +1439,28 @@ class Install:
             lib.error = f"library: {e}"
             return None
         return True
+
+    def load_launch(self) -> bool | None:
+        """What a launch opens: with `Library.launch` at `LAUNCH_LATEST`, the
+        newest of this Mac's recent loadable patches that loads; else, and
+        where none does, the startup loadable patch (`load_startup`). The
+        recent patches are left as they were: a launch's own load is not one
+        a person made. True when one loaded."""
+        lib, loaded_patch = self.lib, self._loader()
+        held = lib.recent_held()
+        try:
+            if loaded_patch is not None and getattr(lib, "launch", None) == LAUNCH_LATEST:
+                for name in lib.recent():
+                    try:
+                        loaded_patch.load(name)
+                    except LibraryError as e:
+                        lib.error = f"library: {e}"
+                        continue
+                    lib.error = ""
+                    return True
+            return self.load_startup()
+        finally:
+            lib.keep_recent(held)
 
     def home(self) -> bool | None:
         """Home: load the show's startup loadable patch
@@ -1751,8 +1861,8 @@ class Library:
     def __init__(self, home_dir: Path | None = None, *, machine: Path | None = None,
                  period: float = 0.5):
         # `home` is the library root — loadable patches, installs, patches, the
-        # trash; `machine` the home for this machine's own files (last_install
-        # here; config, bindings, windows, logs in app.py). The same folder
+        # trash; `machine` the home for this machine's own files (the machine
+        # store here; config, bindings, logs in app.py). The same folder
         # unless [library] path points elsewhere
         self.home = ensure_home(home_dir) if home_dir is None else Path(home_dir)
         self.machine = self.home if machine is None else Path(machine)
@@ -1794,6 +1904,7 @@ class Library:
         self._mtimes: dict[Path, float] = {}
         self._next = 0.0
         self.loaded_patch = None        # loadable.LoadedPatch, set by its constructor (`presets`, below)
+        self.launch = self._read_launch()   # what a launch opens here (`Install.load_launch`)
         self.install = Install(self)
         if self.missing is not None:
             text = missing_text(self.missing)
@@ -1950,28 +2061,85 @@ class Library:
         """Register who is told the name a load of this group landed."""
         self._load_hooks[group] = hook
 
+    def _kept(self) -> dict:
+        """This Mac's memory as the machine store holds it: the keys
+        `LAST_INSTALL`, `RECENT` and `LAUNCH`, those it has."""
+        return machinestore.read(self._machine(), machinestore.LIBRARY)
+
     def last_install(self) -> str | None:
-        """The install opened last (`<machine>/last_install`), or None — a machine
-        file: two machines sharing a library each open their own."""
-        try:
-            name = (self._machine() / LAST_INSTALL).read_text().strip()
-        except OSError:
-            return None
-        return name or None
+        """The install opened last (the machine store's `LAST_INSTALL`), or
+        None: two machines sharing a library each open their own."""
+        name = self._kept().get(LAST_INSTALL)
+        return name.strip() or None if isinstance(name, str) else None
 
     def remember(self, name: str) -> None:
         """Note `name` — an install's file name less ``.json``
         (`Install.stem`) — as the install a launch opens; a
         write that fails costs only the memory."""
-        if name == self.last_install():
-            return
-        try:
-            (self._machine() / LAST_INSTALL).write_text(f"{name}\n")
-        except OSError as e:
-            print(f"library: {LAST_INSTALL} not written ({e})", file=sys.stderr)
+        machinestore.keep(self._machine(), machinestore.LIBRARY, {LAST_INSTALL: name})
 
     def _machine(self) -> Path:
         return self.__dict__.get("machine") or self.home   # (one from before a hot reload)
+
+    def _read_launch(self) -> str:
+        """What the machine store's `LAUNCH` says a launch opens; the startup
+        patch for no key or words that are none of `LAUNCH_OPENS`."""
+        said = self._kept().get(LAUNCH)
+        return said if isinstance(said, str) and said in LAUNCH_OPENS else LAUNCH_STARTUP
+
+    def set_launch(self, opens: str) -> str:
+        """Keep `opens`, one of `LAUNCH_OPENS`, as what a launch opens on
+        this Mac, from the next launch on. LibraryError, nothing changed, for
+        other words or a store that cannot be written."""
+        if opens not in LAUNCH_OPENS:
+            raise LibraryError(f"a launch opens one of {', '.join(LAUNCH_OPENS)}, not {opens!r}")
+        try:
+            machinestore.write(self._machine(), machinestore.LIBRARY, {LAUNCH: opens})
+        except machinestore.StoreError as e:
+            raise LibraryError(str(e)) from e
+        self.launch = opens
+        return opens
+
+    def recent_held(self) -> list[str]:
+        """The names the machine store's `RECENT` holds, the newest first,
+        whether or not each is still a loadable patch; [] for none."""
+        names = self._kept().get(RECENT)
+        if not isinstance(names, list):
+            return []
+        return [n for n in dict.fromkeys(names) if isinstance(n, str) and n][:RECENT_KEPT]
+
+    def keep_recent(self, names: list[str]) -> None:
+        """Write `names` as the recent loadable patches, the newest first; a
+        write that fails costs only the memory."""
+        names = list(dict.fromkeys(names))[:RECENT_KEPT]
+        machinestore.keep(self._machine(), machinestore.LIBRARY, {RECENT: names})
+
+    def note_recent(self, name: str | None) -> None:
+        """Loadable patch `name` was loaded or saved now: the newest of the recent ones."""
+        if name:
+            self.keep_recent([name, *self.recent_held()])
+
+    def recent(self, *, fill: bool = False) -> list[str]:
+        """This Mac's recent loadable patches by listed name, the newest
+        first: those of `recent_held` the library lists now. With `fill`,
+        where they are fewer than `RECENT_KEPT` (a Mac that has loaded
+        nothing yet, a library another Mac filled), the rest of the library
+        follows them, the file written last first, up to that many."""
+        held = self.recent_held()
+        if not held and not fill:
+            return []
+        index = self._index(LOADABLE)
+        out = [n for n in held if n in index]
+        if not fill or len(out) >= RECENT_KEPT:
+            return out
+
+        def written(name: str) -> float:
+            try:
+                return index[name].stat().st_mtime
+            except OSError:
+                return 0.0
+        rest = sorted((n for n in listed(index) if n not in out), key=written, reverse=True)
+        return [*out, *rest][:RECENT_KEPT]
 
     def _open_default(self) -> None:
         """The install a launch opens: the one opened last
@@ -2630,7 +2798,10 @@ class Library:
         if group not in self._kinds:
             self._need_reg()
         doc = self.read(group, name)
-        return self._apply_doc(group, name, doc, path=self.path_of(group, name, loose=True))
+        missing = self._apply_doc(group, name, doc, path=self.path_of(group, name, loose=True))
+        if group == LOADABLE:
+            self.note_recent(self.current(group))
+        return missing
 
     def _apply_doc(self, group: str, name: str, doc: dict, *, path: Path | None = None,
                    quiet: bool = False) -> list[str]:
@@ -2778,6 +2949,9 @@ class Library:
         hook = self._load_hooks.get(group)
         if kind is not None and hook is not None:   # a kind's current moved: say so
             hook(name)                               # (the bank's light, loadable.py)
+        if group == LOADABLE:
+            self.want_thumb(path)
+            self.note_recent(self.current(group))
         return path
 
     def save_band(self, name: str, values: dict[str, Any], layout: dict) -> Path:
@@ -2832,7 +3006,8 @@ class Library:
         """Remove a loadable patch. The file is copied to the trash first
         (`to_trash`), and a copy that fails **refuses the delete**
         (`LibraryError`): a full disk cannot make a delete unrecoverable.
-        False when there is no such loadable patch."""
+        A loadable patch's thumbnail goes to the trash beside the copy
+        (`_move_thumb`). False when there is no such loadable patch."""
         self.writable()
         path = self.path_of(group, name)
         if path is None:
@@ -2844,13 +3019,16 @@ class Library:
         shown = (name if self._index(group).get(name) == path
                  else self._prefix(group, path) + self._leaf(group, path))
         still = self.still_named(shown, path) if group == LOADABLE else []
-        if self._to_trash(path) is None:
+        kept = self._to_trash(path)
+        if kept is None:
             raise LibraryError(f"{path.name}: not deleted — it could not be kept in the "
                                f"trash ({self._trash_dir()})")
         try:
             path.unlink()
         except OSError as e:
             raise LibraryError(f"{path.name}: {e}") from e
+        if group == LOADABLE:
+            self._move_thumb(thumb_path(path), thumb_path(kept))
         self._sync(path)
         if self.current(group) in (name, shown) and self.path_of(group, shown) is None:
             self._landed(group, None, None)
@@ -2898,7 +3076,10 @@ class Library:
            alone; both are named in the warning. *Stopped mid-way: the
            shows done name the new name and their old files are in the
            trash; the rest name the old one*;
-        6. `Install.follow()`; the status says how many shows changed."""
+        6. `Install.follow()`; the status says how many shows changed.
+
+        A loadable patch's thumbnail takes the new stem with it, after step 3
+        (`_move_thumb`)."""
         self.writable()
         # a patch renames the same way, less step 5 (no show
         # names a patch; a group's provenance slug is the loadable patch's to keep)
@@ -2962,6 +3143,8 @@ class Library:
             except OSError as e:
                 dst.unlink(missing_ok=True)
                 raise LibraryError(f"{path.name}: not renamed ({e})") from e
+            if group == LOADABLE:
+                self._move_thumb(thumb_path(path), thumb_path(dst))
         self._sync(path, dst)                              # 4.
         self._follow_many({path: new}, snap, "renamed", f"{old} → {new}",  # 4–6.
                           group=group)
@@ -3101,6 +3284,8 @@ class Library:
             self.say(f"{verb} {what}")
             return 0, []
         done, left = self._repoint_by(to)
+        held = self.recent_held()
+        self.keep_recent([to(n) or n for n in held])
         self.install.follow()
         self.say(f"{verb} {what} ({done} install{'' if done == 1 else 's'} updated)")
         if left:
@@ -3142,7 +3327,8 @@ class Library:
         """Move the loadable patch `name` into `folder` (``""``: the top; else a
         folder on disk). The file moves whole, its bytes
         as they were (`_move_file`), its stem and inner ``name`` kept, so it
-        is listed as ``<folder>/<leaf>``. Then, as a rename does
+        is listed as ``<folder>/<leaf>``, and its thumbnail with it
+        (`_move_thumb`). Then, as a rename does
         (`_follow_many`): the loaded patch's name follows if it is the one
         moved, and every show in the home that names it — the open show's
         bank and startup too, written as a rename writes it — names it by
@@ -3169,6 +3355,7 @@ class Library:
             raise LibraryError(f"{leaf}: {folder or 'the top level'} already has a patch "
                                "by that name — rename one first")
         _move_file(path, dst)
+        self._move_thumb(thumb_path(path), thumb_path(dst))
         self._sync(path, dst)
         self._follow_many({path: new}, snap, "moved",
                           f"{self._shown_name(path, snap)} → {new}")
@@ -3286,6 +3473,95 @@ class Library:
         self._sync()
         self.say(f"removed the folder {folder}")
 
+    # ---- thumbnails: the picture beside a loadable patch ----
+
+    def thumb_of(self, name: str) -> Path | None:
+        """Where loadable patch `name`'s thumbnail sits (`thumb_path`), whether
+        or not one is there; None for no such patch."""
+        path = self.path_of(LOADABLE, name)
+        return None if path is None else thumb_path(path)
+
+    def thumbs(self) -> dict[str, Path]:
+        """Where every loadable patch's thumbnail sits (`thumb_path`), by the
+        name the patch is listed by, whether or not one is there: the whole
+        listing for one look at the folder, where `thumb_of` looks once a name."""
+        return {name: thumb_path(path) for name, path in self._index(LOADABLE).items()}
+
+    def want_thumb(self, path: Path) -> None:
+        """Ask for a thumbnail of this view's deck's picture, for the loadable
+        patch file `path`: every save of a loadable patch asks (`save_as`), and
+        `retake`. The library makes no picture: the asks wait here, the newest
+        `THUMB_WANTS` of them, for whoever draws the decks
+        (`take_thumb_wants`). Never raises."""
+        wants = self.__dict__.setdefault("_thumb_wants", {})
+        wants.pop(path, None)
+        wants[path] = getattr(self, "loaded_patch", None)
+        while len(wants) > THUMB_WANTS:
+            wants.pop(next(iter(wants)))
+
+    def take_thumb_wants(self) -> list[tuple[Path, Any]]:
+        """The thumbnails asked for since the last take, oldest first: each the
+        patch's file and the `LoadedPatch` of the deck whose picture it is."""
+        wants = self.__dict__.get("_thumb_wants")
+        if not wants:
+            return []
+        out = list(wants.items())
+        wants.clear()
+        return out
+
+    def retake(self) -> Path:
+        """Ask for a new thumbnail of this view's deck's loaded patch, the file
+        as it is: nothing is saved. Refused when the patch has no file. Returns
+        the patch's file."""
+        self.writable()
+        cur = self.current(LOADABLE)
+        path = (None if cur is None or self.unsaved(LOADABLE)
+                else self.path_of(LOADABLE, cur))
+        if path is None:
+            raise LibraryError("no thumbnail taken: this patch has no file yet — save it first")
+        self.want_thumb(path)
+        self.say(f"{cur}: thumbnail retaken")
+        return path
+
+    # DEBT: thumbnail-not-trashed-on-overwrite
+    def write_thumb(self, path: Path, png: bytes) -> bool:
+        """Write `png` as the thumbnail of the loadable patch file `path`,
+        atomically (a dot-named temp file beside it, then `os.replace`). Called
+        off the frame thread and touches nothing of the library's state. False,
+        nothing written, when the patch's file is no longer there (deleted,
+        renamed or moved since the picture was taken), the library is missing,
+        or the disk refuses; never raises."""
+        dst = thumb_path(path)
+        tmp = dst.parent / f".{dst.name}.{os.getpid()}-{next(_tmp_ids)}.tmp"
+        try:
+            self.writable()
+            if not path.is_file():
+                return False
+            with open(tmp, "xb") as f:
+                f.write(png)
+            os.replace(tmp, dst)
+        except (LibraryError, OSError) as e:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            print(f"library: {dst.name} not written ({e})", file=sys.stderr)
+            return False
+        return True
+
+    @staticmethod
+    def _move_thumb(src: Path, dst: Path) -> None:
+        """A patch's thumbnail goes where its patch went: `src` moved to `dst`,
+        never over a file. A thumbnail that is not there, a place already
+        taken or a disk that refuses changes nothing and is not said: the
+        patch's own move has been made, and a thumbnail left behind is a
+        picture nothing lists."""
+        try:
+            if src != dst and src.is_file() and not os.path.lexists(dst):
+                _move_file(src, dst)
+        except (LibraryError, OSError):
+            pass
+
     # ---- the trash: a view of it, restore, empty ----
 
     def _trash_dir(self) -> Path:
@@ -3341,7 +3617,8 @@ class Library:
         """Every file under this Mac's ``<machine>/trash/<group>/…`` (a
         loadable patch from a folder one folder down per folder), newest
         first — what "empty" removes, and nothing else: what you see is
-        what goes."""
+        what goes. A loadable patch's thumbnail lies beside its copy and is
+        no row: it is restored and emptied with it."""
         out = []
         roots = self._trash_roots()
         for root, _resolved in roots:
@@ -3357,6 +3634,8 @@ class Library:
                     m = _TRASHED.fullmatch(path.name)
                     if (m is None or path.name.startswith(".")
                             or not (path.is_file() or path.is_symlink())):
+                        continue
+                    if m["suffix"] == THUMB_SUFFIX:     # a patch's thumbnail: no row of its own
                         continue
                     stem = m["stem"]
                     shown_group = group.name
@@ -3383,7 +3662,8 @@ class Library:
         restored under the next free name (`next_name`) with that name
         written inside, and the status says so. Only after the write
         succeeds is the trash copy removed. A restored show is listed, not
-        opened; a restore loads nothing. Returns the name it now has."""
+        opened; a restore loads nothing. A loadable patch's thumbnail comes
+        back beside it, under the stem it now has. Returns the name it now has."""
         self.writable()
         path = item.path
         where = self._trash_of(path) if path.is_file() else None
@@ -3455,6 +3735,8 @@ class Library:
             dst.unlink(missing_ok=True)
             raise LibraryError(f"{dst.name}: not restored ({e})") from e
         self._sync(dst)
+        if group == LOADABLE:
+            self._move_thumb(thumb_path(path), thumb_path(dst))
         if group == LOADABLE and self.warning.startswith(f"{pre}{self._shown(group, name)} is in the trash"):
             self.warning = ""                              # what × said is no longer so
         now = pre + self._shown(group, str(doc["name"]) if renamed else name)
@@ -3474,7 +3756,7 @@ class Library:
         left empty — the one delete in the app that keeps no copy (the
         panel asks twice). A path that does not resolve under ``<machine>/trash/`` (a
         symlink out, a ``..``) is refused and left, and said. Returns how
-        many files went."""
+        many files went, less the thumbnails that went with their patches."""
         self.writable()
         gone, refused, roots = 0, [], self._trash_roots()
         for item in self.trash():
@@ -3490,6 +3772,15 @@ class Library:
                 refused.append(f"{path.name} ({e})")
         root = self._trash_dir()
         if root.is_dir():
+            # a thumbnail whose patch has gone from the trash goes too
+            for png in _walk(root, f"*{THUMB_SUFFIX}"):
+                if (_TRASHED.fullmatch(png.name) and not png.is_symlink()
+                        and self._under(png, roots) is not None
+                        and not png.with_suffix(".json").exists()):
+                    try:
+                        png.unlink()
+                    except OSError:
+                        pass
             # the folders left empty, deepest first (`os.walk` bottom-up
             # never goes through a link)
             for here, dirs, _files in os.walk(root, topdown=False, followlinks=False):
@@ -3608,7 +3899,8 @@ class Library:
         Finder move leaves it; else none — the loose read still finds a
         patch with a name of its own, `_resolve`). Returns where the moved
         files are now whose mtime did not move: `poll` re-applies none of
-        those, and does re-apply one edited as well as moved."""
+        those, and does re-apply one edited as well as moved. A thumbnail the
+        hand left in the old folder goes after its patch (`_move_thumb`)."""
         base = self.home / LOADABLE
         gone = [p for p in was if p not in seen and p.is_relative_to(base)]
         if not gone:
@@ -3630,6 +3922,8 @@ class Library:
                 pairs[old] = cands[0]
         if not pairs:
             return set()
+        for old, dst in pairs.items():      # a thumbnail left behind goes after its patch
+            self._move_thumb(thumb_path(old), thumb_path(dst))
         # the library as it was before: what is listed now, each moved file
         # back at its old path under its old folder
         idx, files, _byfold, folders = self._lookup(LOADABLE)

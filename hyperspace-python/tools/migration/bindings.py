@@ -1,5 +1,6 @@
 """A machine's older ``bindings.json`` to ``hyperspace.bindings/18``, and
-the rows on the panel's navigation into the panel's own ``navigation.json``.
+the rows on the panel's navigation into the panel's own ``navigation.json``
+where they differ from the panel's factory rows.
 
 The app reads ``hyperspace.bindings/18`` only (`routing.Bindings.load`) and
 refuses anything else in words naming `tools/migrate_library.py`, leaving the
@@ -35,9 +36,11 @@ file as it is (`routing.refusal`). What lifts an older table lives here:
   controller's rows only.
 - `lift` and `navigation`: every row of an older table on the panel's
   navigation (``ui.panel`` … ``ui.tab.next``, `ui_nav.TARGETS`) out of it and
-  into the panel's own ``navigation.json``, with the tab row's factory keys
-  each load gave the old table, and the factory key row it dropped at each
-  load (`RETIRED_KEY`) dropped.
+  into the panel's table, with the panel's factory keys no older table held
+  as rows where their chord is free, and the factory key row it dropped at
+  each load (`RETIRED_KEY`) dropped. The panel's ``navigation.json`` holds
+  that table's differences from the factory's (`ui_nav.differences`), and is
+  not written where there are none.
 - `from_midi_map`: a machine with no ``bindings.json`` but midi.py's
   ``midi_map.json``: the factory table with the old map's rows in place of
   its MIDI part, then `migrate`.
@@ -214,6 +217,14 @@ PLANE_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
     (f"key:{p + 1}", f"shape.1.plane.{n}", "toggle", 1.0): "the number row shows the side "
     "pane's sections" for p, n in enumerate(PLANES)}
 RETIRED_KEY_ROWS.update(PLANE_KEY_ROWS)
+# [ and ] stepped the shape's brightness before the panel's two side surfaces took them
+BRACKET_KEY_ROWS: dict[tuple[str, str, str, float], str] = {
+    ("key:LEFT_BRACKET", "shape.1.bright", "step", -3.0): "[ shuts and opens the controls rail",
+    ("key:RIGHT_BRACKET", "shape.1.bright", "step", 3.0): "] shuts and opens the side pane"}
+RETIRED_KEY_ROWS.update(BRACKET_KEY_ROWS)
+# the old factory key rows dropped from a table of any older schema, a table
+# the app read as it was among them (`freed_keys`)
+FREED_KEY_ROWS = {**PLANE_KEY_ROWS, **BRACKET_KEY_ROWS}
 # the theme bank is the loadable patch bank: any row on a theme param moves
 # to the patch param of the same slot
 THEME_TO_BANK = {
@@ -590,13 +601,14 @@ def pose_ids(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
     return out, notes
 
 
-def plane_keys(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
-    """The rows less the number row's old plane rows (`PLANE_KEY_ROWS`), each
-    with a note. Returns (rows, the notes)."""
+def freed_keys(rows: list[Binding]) -> tuple[list[Binding], list[str]]:
+    """The rows less the old factory rows on keys the panel has since taken
+    (`FREED_KEY_ROWS`: the number row's plane rows, the brackets' brightness
+    rows), each with a note. Returns (rows, the notes)."""
     out, notes = [], []
     for b in rows:
-        if _key(b) in PLANE_KEY_ROWS:
-            notes.append(f"removed {b.source} → {b.target} ({PLANE_KEY_ROWS[_key(b)]})")
+        if _key(b) in FREED_KEY_ROWS:
+            notes.append(f"removed {b.source} → {b.target} ({FREED_KEY_ROWS[_key(b)]})")
         else:
             out.append(b)
     return out, notes
@@ -774,7 +786,7 @@ def migrate(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
 def lift(data: dict, bands: list[str] | None = None, *, fresh: bool = False
          ) -> tuple[dict, list[ui_nav.Row], list[str]]:
     """`migrate`, and the panel's own rows the older table held
-    (`navigation`): (the ``/18`` document, the rows for ``navigation.json``,
+    (`navigation`): (the ``/18`` document, the panel's whole table,
     a note per change). `fresh`: the table is the factory's under an old
     MIDI map's rows, and the panel's factory keys are its keys. A current
     table holds no navigation row and gives none."""
@@ -794,6 +806,11 @@ def _lift(data: dict, bands: list[str] | None = None, *, fresh: bool = False
     return {**out, "bindings": [b.to_json() for b in kept]}, nav, [*notes, *more], seeded
 
 
+# the panel's factory keys an older table held as rows of its own: a table
+# without one had it taken out, and the panel's table is left without it
+OLD_PANEL_KEYS = frozenset({"key:H"})
+
+
 def navigation(rows: list[Binding], *, fresh: bool = False
                ) -> tuple[list[Binding], list[ui_nav.Row], list[str], list[str]]:
     """An older table's rows split: the engine's, and the panel's own — every
@@ -801,10 +818,11 @@ def navigation(rows: list[Binding], *, fresh: bool = False
     had as params, so a ``set`` on ``ui.page`` keeps its index) with an op
     the panel acts on (`ui_nav.OPS`; any other is dropped and said). The
     factory key row the app dropped at each load (`RETIRED_KEY`) is dropped
-    too, and the panel is given the factory's tab-row keys where no row of
-    either table holds their chord, as each load gave the old table
-    (`fresh`: every factory key of the panel's). Returns (the engine's rows,
-    the panel's, a note per row moved or dropped, a note per key given)."""
+    too. The panel's table has, beside the rows moved, each factory key of
+    the panel's that no older table held as a row (any but `OLD_PANEL_KEYS`;
+    `fresh`: every one) where no row of either table holds its chord.
+    Returns (the engine's rows, the panel's whole table, a note per row
+    moved or dropped, a note per factory key the panel has)."""
     (retired, why) = RETIRED_KEY
     kept: list[Binding] = []
     nav: list[ui_nav.Row] = []
@@ -821,20 +839,20 @@ def navigation(rows: list[Binding], *, fresh: bool = False
             nav.append(ui_nav.Row(b.source, b.target, b.op, b.value,
                                   "led" if b.feedback == "led" else None, b.layer, b.enabled,
                                   b.on, b.off))
-            notes.append(f"moved {b.source} → {b.target} to {ui_nav.FILE}")
+            notes.append(f"moved {b.source} → {b.target} to the panel's table")
     chords = {(b.key_name.upper(), b.modifiers) for b in kept if b.scheme == "key"}
     chords |= {k for r in nav if (k := r.key) is not None}
     used = {b.source for b in kept} | {r.source for r in nav}
     seeded: list[str] = []
     for r in ui_nav.factory():
         k = r.key
-        if k is None or not (fresh or r.target.startswith("ui.tab.")):
+        if k is None or (r.source in OLD_PANEL_KEYS and not fresh):
             continue
         if r.source in used or k in chords:
             continue
         nav.append(r)
         chords.add(k)
-        seeded.append(f"added {r.source} → {r.target} to {ui_nav.FILE} (the factory keys)")
+        seeded.append(f"the panel has {r.source} → {r.target} (its factory keys)")
     return kept, nav, notes, seeded
 
 
@@ -870,7 +888,7 @@ def _lifted(data: dict, bands: list[str] | None = None) -> tuple[dict, list[str]
         notes += more
         rows, more = analyzer_ids(rows)
         notes += more
-        rows, more = plane_keys(rows)
+        rows, more = freed_keys(rows)
         notes += more
         rows, more = slot_ids(rows)
         notes += more
@@ -1004,7 +1022,8 @@ class Move:
     old: str                   # the schema read, for the backup's name
     text: str                  # what is written
     notes: list[str]
-    nav_text: str | None = None     # the panel's file, written first; None: left as it is
+    # the panel's file, written first; None: left as it is, or not made
+    nav_text: str | None = None
 
 
 def _version(schema: Any) -> str:
@@ -1033,23 +1052,32 @@ def plan(home: Path, library: Path | None = None,
         if not owed(data):
             return None
         doc, nav, notes = lift(data, band_presets(library, moves))
-        nav_text, more = _nav_text(home, nav)
+        nav_text, more = _nav_text(home, nav, _profile(doc))
         return Move(path, path, _version(data.get("schema")), _text(doc), [*notes, *more],
                     nav_text)
     old, profile = midi_map_of(home)
     if old.is_file():
         doc, nav, notes = from_midi_map(json.loads(old.read_text()), profile,
                                         band_presets(library, moves))
-        nav_text, more = _nav_text(home, nav)
+        nav_text, more = _nav_text(home, nav, _profile(doc))
         return Move(path, old, "midi", _text(doc), [*notes, *more], nav_text)
     return None
 
 
-def _nav_text(home: Path, rows: list[ui_nav.Row]) -> tuple[str, list[str]]:
-    """The panel's ``navigation.json`` holding `rows`, written as the app reads
-    it and checked to be a fixed point of its reader; where the machine has
-    one already, its own rows first and a lifted row only on a source it
-    leaves free. Raises ValueError for a file there the app would not read."""
+def _profile(doc: dict) -> str:
+    return str(doc.get("profile") or "apc40")
+
+
+def _nav_text(home: Path, rows: list[ui_nav.Row], profile: str = "apc40"
+              ) -> tuple[str | None, list[str]]:
+    """The panel's ``navigation.json`` for its table to be `rows`: that
+    table's differences from the factory's for `profile`
+    (`ui_nav.differences`), a factory row the table is without switched
+    off, written as the app reads it and checked to be a fixed point of its
+    reader. None where there are no differences and the machine has no
+    file: none is made. Where the machine has one already, its own rows
+    stand first and a row of `rows` only on a source they leave free.
+    Raises ValueError for a file there the app would not read."""
     have: list[ui_nav.Row] = []
     notes: list[str] = []
     there = home / ui_nav.FILE
@@ -1059,16 +1087,26 @@ def _nav_text(home: Path, rows: list[ui_nav.Row]) -> tuple[str, list[str]]:
         if why is not None:
             raise ValueError(f"{there}: {why}")
         have = [ui_nav.Row.from_json(d) for d in data["bindings"]]
-        taken = {r.source for r in have}
         for r in rows:
-            if r.source in taken:
+            mine = [h for h in have if ui_nav.on_source(h, r)]
+            if mine and r not in mine:
                 notes.append(f"kept {there.name}'s own row on {r.source} over {r.target}")
-        rows = [r for r in rows if r.source not in taken]
-    text = ui_nav.dumps([*have, *rows])
+        rows = [r for r in rows if not any(ui_nav.on_source(h, r) for h in have)]
+    table = [*have, *rows]
+    out = ui_nav.differences(table, profile)
+    notes += [f"switched off the panel's factory {r.source} → {r.target} in {ui_nav.FILE}: "
+              "the older table had no such row, or holds the key"
+              for r in out if r not in table]
+    if not out and not have:
+        return None, notes
+    text = ui_nav.dumps(out)
     data = json.loads(text)
     if ui_nav.refusal(data) is not None or ui_nav.dumps(
             ui_nav.Row.from_json(d) for d in data["bindings"]) != text:
         raise ValueError(f"the panel's {ui_nav.FILE} is not a fixed point of the app's reader")
+    if ui_nav.differences(ui_nav.merged(out, profile), profile) != out:
+        raise ValueError(f"the panel's {ui_nav.FILE} does not read back as the table it was "
+                         "written for")
     return text, notes
 
 

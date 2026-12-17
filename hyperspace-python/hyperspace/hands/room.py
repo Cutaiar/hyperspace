@@ -21,8 +21,8 @@ import weakref
 from typing import Any
 
 from .signal import OneEuro, dot
+from .spec import GROUP, MIRROR, MODES, ROOM, Mat, Vec
 
-ROOM = ("roll", "pitch", "yaw")     # each hand's lanes, in this order
 ROOM_REST = 0.5                     # a level palm
 # fingers this near vertical: yaw and roll are one turn, so yaw holds. It lets
 # go only past POLE_EXIT_DEG, so a hand hovering on the edge does not flicker
@@ -43,20 +43,7 @@ POLE_SWING_DEG = 20.0
 _POLE_NEAR = math.sin(math.radians(POLE_NEAR_DEG))
 _EPS = 1e-6
 
-Vec = tuple[float, float, float]
-Mat = tuple[Vec, Vec, Vec]          # rows
 
-# tracking mode → Leap axes in stage axes: stage = M · leap, rows are the
-# stage's x (right), y (up), z (toward the performer) — the one table, the
-# ghost's too (`ghost.basis`). Desktop is measured. Screentop and HMD are
-# not: screentop is the desktop camera turned over about its z axis (it
-# hangs above the hands, looking down); HMD follows the Ultraleap Unity
-# plugin's default head mount (+y out of the face, +z down)
-MODES: dict[str, Mat] = {
-    "desktop": ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
-    "screentop": ((-1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, 1.0)),
-    "hmd": ((-1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, -1.0, 0.0)),
-}
 
 
 def _cross(a, b) -> Vec:
@@ -229,12 +216,6 @@ class Palm:
 
 # ---------------------------------------------------------------- the room's mirror
 
-# the tracker's room setting every hands node's drawn hands follow: the
-# tracker's own group, `hands`, the meta controller's
-MIRROR = "hands.mirror"
-MIRROR_GROUP = "hands"
-
-
 class RoomSetting:
     """The room's one mirror (one for every hands
     node): the value is held here, on `hands.mirror`, and written to every
@@ -288,7 +269,7 @@ def declare_mirror(reg) -> RoomSetting:
         # hands state, held weakly so a deck rebuilt lets its old state go
         room = RoomSetting()
         mirror = reg.toggle(
-            MIRROR, "Hands mirror", lambda: room.value, room.set, group=MIRROR_GROUP,
+            MIRROR, "Hands mirror", lambda: room.value, room.set, group=GROUP,
             modulatable=False,
             tip="Flip the ghost hands left for right, the hands only and every hands "
                 "node — for a real mirror in front of the performer's hands. For a "
