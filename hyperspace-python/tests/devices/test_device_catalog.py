@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -132,3 +133,36 @@ def test_the_probe_prints_each_unit_in_the_fixtures_format_and_a_bus_that_fails_
 
 def test_player_names_are_the_players_own():
     assert cat.PLAYER_NAMES == PLAYER_NAMES
+
+
+# ---------------------------------------------------------------- the repository's patches
+
+PATCH_FOLDERS = ("loadable", "spawnable", "patches", "tests/fixtures/patches")
+# a row's device by role: `cc@apc40:48`, `note@ddj-flx4:1`; an analyzer's lanes and a
+# player's pad name no device
+ROW_ROLE = re.compile(r'"(?:cc|note|pitch|pad|axis|hat|pair|hand|hands)@([a-z0-9-]+)[:"]')
+KINECT_ROLE = re.compile(r'"(?:kinect|cloud):([a-z0-9-]+)[/"]')
+
+
+def _named_roles(text: str) -> set[str]:
+    return ({r for r in ROW_ROLE.findall(text) if r not in PLAYER_NAMES}
+            | set(KINECT_ROLE.findall(text)))
+
+
+def test_every_device_role_a_patch_in_the_repository_names_is_in_the_catalog():
+    named: dict[str, set[str]] = {}
+    for folder in PATCH_FOLDERS:
+        for path in sorted((ROOT / folder).rglob("*.json")):
+            for role in _named_roles(path.read_text()):
+                base, dash, n = role.rpartition("-")
+                if dash and n.isdecimal() and base in cat.ROLES:
+                    role = base                          # a seat: its model's
+                named.setdefault(role, set()).add(str(path.relative_to(ROOT)))
+    assert named, "the repository's Kinect patches name the Kinect"
+    unknown = {r: sorted(p) for r, p in named.items() if r not in cat.ROLES}
+    assert not unknown, unknown
+
+
+def test_the_role_finder_reads_rows_and_kinect_sources():
+    text = '{"source": "cc@apc40:48", "x": "pad@p2:A", "y": "lane@vox:3", "z": "kinect:kinect-360/depth"}'
+    assert _named_roles(text) == {"apc40", "kinect-360"}

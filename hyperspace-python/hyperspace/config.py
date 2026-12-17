@@ -197,7 +197,7 @@ and the file is left as it is (`older_form`).
                             # not running): its live points are cloud:<role>, its
                             # pictures kinect:<role>/depth and …/color. Metres;
                             # kinect.py has what each key does:
-                            #   [[devices]]  role = "room"  kind = "kinect"
+                            #   [[devices]]  role = "kinect-360"  kind = "kinect"
                             #                near = 0.5  far = 4.5  centre = 2.0
                             #                step = 2  mirror = true  colors = false
                             #                motor = true  (false leaves the tilt, LED and

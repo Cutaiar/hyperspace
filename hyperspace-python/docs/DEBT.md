@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### deviceset-over-device-list
+
+- **Where:** `hyperspace/detected.py:DeviceSet` (`__getattr__`), `hyperspace/devicelist.py`, `hyperspace/surface/players.py` (`loose`, `adopt`, `here`), `hyperspace/ui_players.py` (the tray)
+- **What it does now:** the registry's store is a `DeviceSet`: detected hardware over `<library>/devices.json`, whose entries of detected kinds it drops. Every other question (the board's list read, the tray's adopt and on/off) goes through to the device list, so the tray, the adopt and the `here` verbs still exist, though detection leaves nothing loose to adopt.
+- **The proper fix:** the meta controller's entries (analyzers, bridge, OSC, MIDI-out) from its own state, the device list and its files deleted, the tray, `adopt` and `here` deleted with their tests, and `DeviceSet` answering the registry alone.
+- **Cost while it stays:** a reader meets two lists; the tray's code and its tests are kept for a list that holds no hardware.
+
 ### meta-controller-named-install
 
 - **Where:** `hyperspace/library.py:Install`, `DeckInstall`, `hot_slots.DeckInstallSlots`, `Library.install` and every `lib.install` / `INSTALL_SCHEMA` reader in the app and the tests

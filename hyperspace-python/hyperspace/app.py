@@ -83,6 +83,7 @@ from imgui_bundle import imgui
 
 from . import (
     config,
+    detected,
     devices,
     fractal,
     gamepad,
@@ -1358,19 +1359,27 @@ def _hand_settings(reg: Registry, cfg: dict):
 
 
 def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
-                  clock=time.monotonic, store: DeviceList | None = None) -> devices.DeviceRegistry:
+                  clock=time.monotonic,
+                  store: DeviceList | detected.DeviceSet | None = None) -> devices.DeviceRegistry:
     """The device registry (devices.py) over the config's
     `[[devices]]` list — the default list when there is none — every device opened
     behind its own entry. One that would not open (no `leap` package, a
     hands device's `tape` that is missing) is said on stderr and in
     `cfg["notes"]`, which the SYSTEM page lists and the HANDS page shows
     in place of "tracker off", and is tried again on
-    the Ports schedule. With a `store` (`devicelist.DeviceList`, `main`'s) the
-    registry watches that for the other Mac's changes, and the tray can adopt;
-    with none, `<home>/config.toml` for edits to the list. The first look for
-    MIDI ports is made here, before any frame, as it takes up to a second."""
+    the Ports schedule. With a `store` (`detected.DeviceSet`, `main`'s) the
+    registry lists what is plugged in from the first frame and watches the
+    store for units arriving; with none, `<home>/config.toml` for edits to the
+    list. The first look for MIDI ports is made here, before any frame, as it
+    takes up to a second."""
     path = (home / config.FILE) if home is not None and store is None else None
-    reg = devices.DeviceRegistry(config.devices(cfg), ctx, path=path, clock=clock,
+    entries = config.devices(cfg)
+    if isinstance(store, detected.DeviceSet):     # what is plugged in now, from the first frame
+        store.detector.scan_usb()
+        store.detector.look()
+        entries, problems, said = store.checked()
+        cfg.setdefault("notes", []).extend([*problems, *said])
+    reg = devices.DeviceRegistry(entries, ctx, path=path, clock=clock,
                                  notes=cfg.setdefault("notes", []), store=store)
     reg.open_all()
     if not cfg.get("no_midi_look"):
@@ -2426,6 +2435,11 @@ def main(argv: list[str] | None = None) -> None:
     # the controllers both Macs share, from the library's configured path: before anything
     # reads `cfg`'s device tables, and whether or not that folder is mounted
     device_list = DeviceList.open(cfg, home)
+    # what is plugged in is listed (`detected.py`); the list keeps what is not hardware
+    scans = {"pads": detected.glfw_scan}
+    if not cfg.get("no_midi_look"):
+        scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(device_list.raw))
+    device_set = detected.DeviceSet(device_list, detected.Detector(home, scans=scans))
     # which display shows what, likewise. --laptop leaves the rows alone: not read,
     # not written, not seeded (config.laptop's one plain window, as ever)
     display_list = (None if args.laptop else
@@ -2620,7 +2634,7 @@ def main(argv: list[str] | None = None) -> None:
                                                  audio=audio, hand_settings=hand_settings,
                                                  notes=cfg.setdefault("notes", []), home=home,
                                                  players=players),
-                            home, store=device_list)
+                            home, store=device_set)
 
         def point_at_devices() -> None:
             panel.midi = device_reg.adapter("midi")         # the first desk listed: the APC40's page
