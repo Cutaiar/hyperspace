@@ -233,9 +233,11 @@ class Person:
 
 
 def first(people) -> Person | None:
-    """The person tracked longest that is in view now (the lowest id
-    tracking), else the lowest id coasting, else None."""
-    ps = sorted(people, key=lambda p: (p.state != "tracking", p.id))
+    """The person in view now found in the most frames (a false person the
+    model finds now and then keeps losing its number and never gathers
+    them), the lower id on a tie; else the same among those coasting; else
+    None."""
+    ps = sorted(people, key=lambda p: (p.state != "tracking", -int(p.seen), p.id))
     return ps[0] if ps else None
 
 

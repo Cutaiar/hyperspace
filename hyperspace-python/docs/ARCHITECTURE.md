@@ -947,8 +947,9 @@ compiled once, each into its own `_frame_target`, never reading what it writes).
   body is `DeviceRegistry.body(role)` read through `Renderer.cloud_source`,
   duck-typed; asking for it is what makes the device fit one. A Kinect v2 whose
   `body_from` is "people" (this run's, set on its pane) answers with the
-  first person found in its picture (`people.first`) instead, read the same
-  way. No body, no
+  person in view found in the most frames (`people.first`) instead, read
+  the same way; the polygon is made of the quad's joints that were found,
+  at least three (a person's may lack some). No body, no
   points or the cloud off screen: a mask that passes nothing, said on the
   node.
 - **`segment.<n>`**: `image` in; pins `segment.<n>.fg`, `.bg` (pictures, each a

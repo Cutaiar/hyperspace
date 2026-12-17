@@ -4781,12 +4781,14 @@ BODYMASK_NO_BODY = "no body found in {role}'s points — no mask passes"
 BODYMASK_NO_CLOUD = "{cloud} has no points — no mask passes"
 BODYMASK_OFF_SCREEN = "{cloud} is drawn nowhere on screen — no mask passes"
 BODYMASK_BEHIND = "a joint behind the eye — no mask passes"
+BODYMASK_TOO_FEW = "fewer than three of its joints found — no mask passes"
 
 
 def body_polygon(body: Any, quad: int, vp: np.ndarray, turn: np.ndarray, copy,
                  size: tuple[int, int]) -> tuple[np.ndarray | None, float, str]:
     """The body mask's polygon: ``(points, strength, why)`` — `points` the
-    joints of quad `quad` (`BODYMASK_QUADS`) of `body` as (k, 2) pixels of a
+    joints of quad `quad` (`BODYMASK_QUADS`) of `body` that were found (a
+    person's may lack some: NaN), at least three, as (k, 2) pixels of a
     frame `size`, first row at the bottom (GL's), in order round their
     centre; `strength` the body's confidence (the mask fades as the fit
     does); `why` empty, or why there is none. Each joint goes through the
@@ -4794,6 +4796,9 @@ def body_polygon(body: Any, quad: int, vp: np.ndarray, turn: np.ndarray, copy,
     eye's view-projection `vp`."""
     _, names = BODYMASK_QUADS[_pick(range(len(BODYMASK_QUADS)), quad)]
     q = np.array([body.joint(n) for n in names], dtype=np.float64)
+    q = q[np.isfinite(q).all(axis=1)]
+    if len(q) < 3:
+        return None, 0.0, BODYMASK_TOO_FEW
     cx, cy, k = float(copy[0]), float(copy[1]), float(copy[2])
     world = (q @ turn.T) * k + np.array([cx, cy, 0.0])
     clip = np.c_[world, np.ones(len(world))] @ np.asarray(vp, dtype=np.float64).T

@@ -247,11 +247,14 @@ def test_a_joint_the_model_missed_holds_where_it_was_with_no_confidence():
     assert not now.joints.flags.writeable
 
 
-def test_the_first_person_is_the_longest_tracked_in_view():
-    a = NS(id=1, state="coasting")
-    b = NS(id=2, state="tracking")
-    c = NS(id=3, state="tracking")
-    assert people.first([c, a, b]) is b
+def test_the_first_person_is_the_one_in_view_found_in_the_most_frames():
+    a = NS(id=1, state="coasting", seen=900)
+    b = NS(id=2, state="tracking", seen=40)
+    c = NS(id=3, state="tracking", seen=40)
+    flicker = NS(id=4, state="tracking", seen=2)       # found now and then: a chair
+    stood = NS(id=9, state="tracking", seen=300)        # a person standing there, numbered later
+    assert people.first([c, a, b]) is b                 # in view first, then the lower id on a tie
+    assert people.first([flicker, stood, b]) is stood
     assert people.first([a]) is a
     assert people.first(()) is None
 

@@ -64,8 +64,8 @@ PEOPLE_TIP = ("Finds everyone in the sensor's infrared picture with Apple Vision
 # (the device's `body_from` value, its label): what a body mask and anything else reading the body sees
 BODY_FROM = (("fit", "body: the fitted skeleton"), ("people", "body: the first person found"))
 BODY_FROM_TIP = ("What this Kinect's body is, for a body mask and anything else that reads it: the "
-                 "skeleton fitted to the cloud, or the person found here first (the lowest number "
-                 "in view)")
+                 "skeleton fitted to the cloud, or the person in view found in the most frames (a "
+                 "chair the pose model finds now and then never gathers them)")
 CROWD_TIP = ("Everyone found, seen from the sensor and mirrored as the cloud: bright while in view, "
              "faint while they coast; each with their number and their left hand ringed.")
 PEOPLE_NOT_SAVED = "the body's choice and the most kept are this run's: they are not saved"

@@ -190,3 +190,24 @@ def test_a_body_mask_round_trips_and_takes_only_a_cloud():
     took = G.BODYMASK_TAKES_CLOUD.format(dst="bodymask.1.cloud")
     assert bad.notes == (f"wire hands.1 → bodymask.1.cloud — {took}",)
     assert not G._PLACE_EFFECT.fullmatch("bodymask")
+
+
+def test_a_body_missing_some_joints_makes_its_polygon_of_those_found_and_none_under_three():
+    """A person from the pose model may lack a joint (a wrist over the
+    background): the polygon is made of the joints found, if three are."""
+    body = _body()
+
+    class Missing:
+        confidence = body.confidence
+
+        def __init__(self, gone):
+            self.gone = gone
+
+        def joint(self, name):
+            return np.full(3, np.nan) if name in self.gone else body.joint(name)
+
+    whole = G.body_polygon(body, 0, FLAT, np.eye(3), (0, 0, 1, 1), (200, 100))[0]
+    one = G.body_polygon(Missing({"l_wrist"}), 0, FLAT, np.eye(3), (0, 0, 1, 1), (200, 100))
+    assert one[0] is not None and len(one[0]) == len(whole) - 1 and one[2] == ""
+    two = G.body_polygon(Missing({"l_wrist", "r_wrist"}), 0, FLAT, np.eye(3), (0, 0, 1, 1), (200, 100))
+    assert two == (None, 0.0, G.BODYMASK_TOO_FEW)
