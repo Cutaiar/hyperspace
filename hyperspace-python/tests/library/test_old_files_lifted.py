@@ -167,7 +167,7 @@ def test_the_tool_lifts_an_old_library_that_the_app_then_opens(tmp_path, monkeyp
     assert doc["values"]["camera.1.fov"] == 30.0 and doc["values"]["shape.1.position.x"] == 0.5
     assert doc["routes"] == [{"source": "lfo:0", "target": "shape.1.speed", "op": "push",
                               "value": 0.25}]
-    install = json.loads((lib / "installs" / "rig.json").read_text())
+    install = json.loads((lib / ".migrated" / "installs" / "rig.json").read_text())
     assert install["schema"] == "hyperspace.install/2" and "eye.fov" not in install["tuning"]
     assert machinestore.read(machine, machinestore.META)["values"] == install["tuning"]
     app = headless.make_app(lib, machine=machine)
@@ -218,7 +218,7 @@ def test_a_library_of_shows_alone_is_lifted(tmp_path, monkeypatch):
     assert not (lib / "installs").exists()
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    doc = json.loads((lib / "installs" / "room.json").read_text())
+    doc = json.loads((lib / ".migrated" / "installs" / "room.json").read_text())
     assert doc["schema"] == "hyperspace.install/2" and doc["tuning"]["tempo.bpm"] == 128.0
     # and the run after (its emptied `projects/` gone) has nothing to do
     backups = sorted((tmp_path / "machine").iterdir())
@@ -374,7 +374,7 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     assert (machine / "last_show").exists() and (lib / "patches" / "dream").exists()
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    rig = json.loads((lib / "installs" / "rig.json").read_text())
+    rig = json.loads((lib / ".migrated" / "installs" / "rig.json").read_text())
     assert rig["schema"] == "hyperspace.install/2" and rig["tuning"] == {"tempo.bpm": 120.0}
     assert not (lib / "patches" / "dream").exists()
     trip = machine / "trash" / "loadable" / "party" / "trip.20261101-010101.json"
@@ -412,7 +412,7 @@ def test_a_startup_patch_still_in_the_old_folder_is_kept(tmp_path, monkeypatch):
     monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    doc = json.loads((lib / "installs" / "room.json").read_text())
+    doc = json.loads((lib / ".migrated" / "installs" / "room.json").read_text())
     assert doc["startup"] == "Intro" and doc["bank"][0] == "Intro"
     assert (lib / "loadable" / "intro.json").is_file() and not (lib / "presets").exists()
     app = headless.make_app(lib, machine=tmp_path / "machine")
@@ -461,7 +461,7 @@ def test_a_bare_name_of_a_patch_in_an_old_folder_takes_its_folder_or_is_left(tmp
     assert any("'Twin' could be any of a/Twin, b/Twin" in w for w in move.said)
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    doc = json.loads((lib / "installs" / "room.json").read_text())
+    doc = json.loads((lib / ".migrated" / "installs" / "room.json").read_text())
     assert doc["startup"] == "party/Intro" and doc["bank"][:2] == ["party/Intro", "Twin"]
     from hyperspace import headless
     app = headless.make_app(lib, machine=tmp_path / "other")
@@ -552,7 +552,7 @@ def test_a_show_whose_patch_cannot_move_waits_for_the_next_run(tmp_path, monkeyp
     (lib / "loadable" / "party" / "intro.json").rename(lib / "loadable" / "party" / "other.json")
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    doc = json.loads((lib / "installs" / "room.json").read_text())
+    doc = json.loads((lib / ".migrated" / "installs" / "room.json").read_text())
     assert doc["startup"] == "party/Intro" and doc["bank"][0] == "party/Intro"
     from hyperspace import headless
     app = headless.make_app(lib, machine=tmp_path / "other")

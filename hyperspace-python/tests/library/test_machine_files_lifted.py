@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import config, surfacelist
+from hyperspace import config, machinestore, surfacelist
 from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands import core as hc
 from hyperspace.surfaces import WHOLE, Slice
@@ -218,7 +218,9 @@ def test_the_tool_lifts_this_macs_files_and_backs_them_up(tmp_path, monkeypatch,
         f"lib/{surfacelist.FILE}"][0]
     cfg = config.load(home / "config.toml")
     assert "error" not in cfg and cfg["library"]["path"] == str(lib.resolve())
-    assert json.loads((home / "hands.json").read_text())["schema"] == hc.CAL_SCHEMA
+    assert not (home / "hands.json").exists(), "this Mac's calibration is its device setting"
+    leap = machinestore.read(home, machinestore.DEVICES)["leap"]
+    assert leap["calibration"]["schema"] == hc.CAL_SCHEMA
     for path in (home / surfacelist.COPY, lib / surfacelist.FILE):
         assert json.loads(path.read_text())["schema"] == surfacelist.SCHEMA
     # a second run finds nothing to do, and makes no second backup
@@ -229,7 +231,8 @@ def test_the_tool_lifts_this_macs_files_and_backs_them_up(tmp_path, monkeypatch,
 
 def test_every_hands_calibration_is_lifted_and_kept_apart(tmp_path, monkeypatch):
     """The home's hands.json, one the config names elsewhere in the home, and one only the
-    shared device list names: each lifted, each backed up under its own path."""
+    shared device list names: each lifted, each backed up under its own path; the home's
+    then this Mac's device setting."""
     tool = _tool()
     home, lib = tmp_path / "machine", tmp_path / "Drive"
     (lib / "loadable").mkdir(parents=True)
@@ -248,9 +251,12 @@ def test_every_hands_calibration_is_lifted_and_kept_apart(tmp_path, monkeypatch)
         p.write_text(text)
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     (backup,) = [p for p in home.iterdir() if p.name.startswith(machine.BACKUP_PREFIX)]
+    stored = machinestore.read(home, machinestore.DEVICES)["leap"]["calibration"]
     for p, text in old.items():
-        assert json.loads(p.read_text())["schema"] == hc.CAL_SCHEMA
+        doc = json.loads(p.read_text()) if p.exists() else stored
+        assert doc["schema"] == hc.CAL_SCHEMA
         assert (backup / "home" / p.relative_to(home)).read_text() == text
+    assert not (home / "hands.json").exists()
 
 
 def test_this_macs_files_are_lifted_with_the_library_away(tmp_path, monkeypatch):

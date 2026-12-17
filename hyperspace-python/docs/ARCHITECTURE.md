@@ -145,7 +145,11 @@ effect tapers), `leftovers` (what an older build left in a library and a
 Mac's home), `machinestore` (the one-purpose files an older build kept in the
 home — `last_install` or `last_show`, `recent_patches`, `launch_opens`,
 `ui.json`, `windows.json` — into this Mac's store, each backed up and then
-removed; then the install this Mac opened last as its `meta`, `meta_plan`), `machine` (this Mac's
+removed; then the install this Mac opened last as its `meta`, `meta_plan`), `devicesmeta`
+(device roles by the catalog in every patch, a group's devices as its `analyzers`, the
+device list's analyzers as a group and in each Mac's meta controller, `installs/` and
+`displays.json` moved into the library's hidden `.migrated/` for the other Mac's run, and a
+Mac's `hands.json` and display rows as its device settings), `machine` (this Mac's
 `config.toml`, rewritten as text with its comments kept — on a Mac that has
 not seeded the shared device list, the tool seeds it with what the old
 device tables changed and writes `devices.here.json` — and `hands.json`

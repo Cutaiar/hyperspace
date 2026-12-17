@@ -338,8 +338,13 @@ class Model:
    entry named.
 3. `devices.json`'s analyzers written as one group,
    `patches/from-device-list.json`, so they can be spawned on either Mac.
-4. `<library>/installs/`, `devices.json` and `displays.json` backed up and
-   removed. Every patch an install's bank named is still in the library.
+4. `<library>/installs/` and `displays.json` moved into `<library>/.migrated/`,
+   a hidden folder the app never reads (the run's backup holds them too):
+   step 5 and 6 on the *other* Mac read its last install and the display
+   rows from there, so they can't simply be removed by the first Mac's run.
+   `devices.json` stays while it holds what is not hardware and not yet the
+   meta controller's (the bridge, OSC, MIDI-out, the Leap's entry). Every
+   patch an install's bank named is still in the library.
 
 **On each Mac, on its home:**
 

@@ -202,6 +202,8 @@ def write(lift: Lift, kept: Path | None = None) -> tuple[Path, list[str]]:
 def _install(library: Path, name: str) -> tuple[dict | None, str]:
     """(install `name` of `library`, or None; why not)."""
     path = library / libraryspec.INSTALLS / f"{name}.json"
+    if not path.exists():           # the other Mac's run moved it (`devicesmeta.MOVED`)
+        path = library / ".migrated" / libraryspec.INSTALLS / f"{name}.json"
     doc = _object(path)
     if doc is None:
         return None, f"{path}: not there, or not read"
@@ -218,8 +220,9 @@ def meta_plan(home: Path, library: Path) -> tuple[dict | None, list[str]]:
         return None, []
     name = last_install(home)
     if not name:
-        stems = sorted(p.stem for p in (library / libraryspec.INSTALLS).glob("*.json")
-                       if not p.name.startswith("."))
+        folder = library / libraryspec.INSTALLS
+        folder = folder if folder.is_dir() else library / ".migrated" / libraryspec.INSTALLS
+        stems = sorted(p.stem for p in folder.glob("*.json") if not p.name.startswith("."))
         if len(stems) != 1:
             return None, []
         name = stems[0]
