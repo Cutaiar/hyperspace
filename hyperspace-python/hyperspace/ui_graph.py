@@ -4804,14 +4804,11 @@ def _settle_take_over(st: dict) -> None:
 # canvas's **spawn ▸**; the PRESETS page lists the same, for × and rename
 # only (ui_loadable). The control window's only: nothing on the desk.
 
-PATCH_DRAG = "PATCH"                 # a browser line's drag payload: the patch's slug
-PATCHES_POPUP = "##graph.patches"
 DROP_COLOUR = imgui.ImVec4(1.0, 0.86, 0.35, 1.0)    # the cable a dragged patch would splice into
 DROP_WIRE = 6.0
 SPOT_ALPHA = 0.15       # every other cable while a hot node is dragged (refused, its own)
-PATCHES_TIP = ("The patches: a click spawns one at the canvas's centre, its pins open — "
-               "nothing wired to this loadable patch. Drag one onto a picture cable to splice it in")
-NO_PATCHES = "no patches yet — a group's menu: save as patch…"
+PATCHES_TIP = ("The patches, by what they take in and give out: a click spawns one at the "
+               "canvas's centre, its pins open — nothing wired to this loadable patch")
 WIRE_AS_SAVED_TIP = ("Wire each open pin as the patch was saved, where this loadable patch has that "
                      "node and the port is free — the rest said, nothing else touched")
 SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows and the cables "
@@ -5012,44 +5009,17 @@ def _patch_form(panel, g, form: list) -> None:
 
 
 def _patches_chip(panel) -> bool:
-    """**patches** on the head: the browser's popup — False
-    with no library (a panel from a test without one: no library lines)."""
+    """**patches** on the head: opens the patch picker (`ui_patch_picker`),
+    a pick spawning at the canvas's centre — False with no library (a panel
+    from a test without one: no library lines)."""
     client = ui_client.of(panel)
     if client is None or client.lines(dirty=False) is None:
         return False
     if ui.chip("patches##graph"):
-        imgui.open_popup(PATCHES_POPUP)
+        patchpick.open_picker(_state(panel), None)
     if imgui.is_item_hovered():
         ui.tooltip(PATCHES_TIP)
-    if imgui.begin_popup(PATCHES_POPUP):
-        _patch_rows(panel)
-        imgui.end_popup()
     return True
-
-
-def _patch_rows(panel) -> None:
-    """The browser's lines: each patch's name (a click spawns it at the
-    canvas's centre; a drag carries it to a cable), its note and its
-    boundary in words."""
-    st = _state(panel)
-    rows = patch_list(panel)
-    ui._micro("patches")
-    if not rows:
-        imgui.text_disabled(NO_PATCHES)
-        return
-    for k, row in enumerate(rows):
-        picked, _ = imgui.selectable(f"{row['name']}##patch.{row['slug']}", False)
-        if imgui.begin_drag_drop_source():
-            st["patch_drag"] = row["slug"]
-            imgui.set_drag_drop_payload_py_id(PATCH_DRAG, k)
-            imgui.text(row["name"])
-            imgui.end_drag_drop_source()
-        elif picked:
-            spawn(panel, row["slug"])
-        if row["note"]:
-            imgui.text_disabled(row["note"])
-        if row["words"]:
-            imgui.text_disabled(row["words"])
 
 
 def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
