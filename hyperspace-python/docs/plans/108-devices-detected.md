@@ -301,15 +301,23 @@ class Model:
 |---|---|
 | `[library] path` | `library.path` |
 | `[record]` | `record` (with `record.here.json`'s preset and sound) |
-| `[dream]` | `dream` |
-| `[trackpad]` | `trackpad` |
-| `[output]`, `[[output.screens]]` | `devices.displays` (they were seeds for display rows) |
-| `[[devices]]` | gone: the catalog's defaults, `devices` overrides, and the meta controller's bridge / OSC / MIDI-out |
+| `[dream]`, `[trackpad]`, `[totem]`, `[segment]`, `[poi]` | the namespace of that name |
+| `[output]`'s app-wide keys (overlay, keep_awake, render, bg, alpha, passthrough, on_start, unplug_hold_s) | `output` |
+| `[[output.screens]]` (each output's picture, dim, Syphon and NDI names) | `output.screens`, keyed by output number |
+| `[output]` monitor / control_monitor / fullscreen | seeds of `devices.displays`, as before; kept in `output` |
+| `[[devices]]` | gone: detected hardware, the app's own (NDI, Syphon, cameras, the control server: always on, the control server off by `devices.control.enabled`), `devices.<role>` laid over a listed entry (the Leap's mode, dofs, MIDI out in `devices.leap`), recorded clouds as each patch's media source, and the meta controller's bridge / OSC / MIDI-out |
 
-- **Editing:** the SYSTEM page edits these keys, which `machine.json` saves.
+(The owner chose the `output` namespace and the app's own entries,
+2026-12-17. `[totem]`, `[segment]` and `[poi]` were config sections this
+plan had not listed. Recorded clouds as a patch's media source are not
+built: DEBT `clouds-in-the-device-list`.)
+
+- **Editing:** the SYSTEM page edits these keys, which `machine.json` saves
+  (not built: DEBT `config-keys-not-on-the-system-page`).
   A hand edit of `machine.json` while the app runs may be overwritten by the
   app's next write, so hand edits are for when it is closed. `config.toml`'s
-  re-read while running (`hotreload.py`) goes.
+  re-read while running goes: it was the device registry's watch of the
+  file (`DeviceRegistry.watch`), not `hotreload.py`.
 - `config.py`'s template and its checks move to the owners' keys; the
   checking of values (a bad one is a note and its default stands) stays.
 

@@ -443,7 +443,7 @@ class OffDevice(Base):
 
 class UnknownDevice(Base):
     """An entry whose kind the registry does not know: an error line, so
-    a typo in config.toml is seen, not silently ignored."""
+    a typo in an entry is seen, not silently ignored."""
 
     def __init__(self, role: str, kind: str, entry: dict | None = None,
                  ctx: Context | None = None):
@@ -2156,9 +2156,8 @@ class DeviceRegistry:
     own entry (`open_all`), polled in order each frame, closed in one
     list (reverse order). `entries` are checked entries (config.devices);
     `devices` may be given ready-made (tests, the frame-order stubs).
-    `store` is the list both Macs share (`devicelist.DeviceList`), which it
-    watches and `relist`s from; `path`, with no store, a config.toml to
-    watch instead. `clock` is the retry clock
+    `store` is the list it watches and `relist`s from (`detected.DeviceSet`,
+    `devicelist.DeviceList`); with none, the list is the one given. `clock` is the retry clock
     (monotonic, as midi.Ports'). `listeners` are called after any open
     or close, so the host can re-point what holds an adapter (the panel,
     the ghost renderer).
@@ -2189,11 +2188,10 @@ class DeviceRegistry:
             players.rename(old, new)
 
     def __init__(self, entries: list[dict] | None = None, ctx: Context | None = None, *,
-                 devices: list | None = None, path: Path | None = None,
+                 devices: list | None = None,
                  clock=time.monotonic, notes: list[str] | None = None, store=None):
         self.ctx = ctx if ctx is not None else Context()
         self.notes = notes if notes is not None else self.ctx.notes
-        self.path = Path(path) if path is not None else None
         self.store = store
         self.clock = clock
         self.entries: list[dict] = [dict(e) for e in (entries or [])]
@@ -2210,7 +2208,6 @@ class DeviceRegistry:
         self._opened: set[str] = {d.role for d in self.devices if getattr(d, "io", None) is not None}
         self._retry: dict[str, tuple[int, float]] = {}   # role → (misses, next try)
         self._frames = 0
-        self._mtime: float | None = self._stat()
         # role → the status last seen (`_statuses`); a role first
         # seen is stored without a word — the launch says nothing
         self._status: dict[str, str] = {}
@@ -2785,14 +2782,6 @@ class DeviceRegistry:
 
     # ---- the list, watched ----
 
-    def _stat(self) -> float | None:
-        if self.path is None:
-            return None
-        try:
-            return self.path.stat().st_mtime
-        except OSError:
-            return None
-
     def relist(self) -> bool:
         """The list as the store has it, applied (an adopt, here on this Mac: an entry
         that won't check is left out, and the rest stand). True when anything changed."""
@@ -2807,11 +2796,10 @@ class DeviceRegistry:
         return self.apply(entries)
 
     def watch(self) -> bool:
-        """Re-read the list when its file moved; True when the list changed. A file
-        that will not parse, or a list with a bad entry, is a note and the old list
-        stands, with every device still running. The store's list when there is one
-        (`DeviceList.look`: the other Mac's change lands here, and no local adopt is
-        lost to it); else `path`'s `[[devices]]`."""
+        """Re-read the store's list when it moved; True when the list changed. A
+        list with a bad entry is a note and the old list stands, with every device
+        still running (`DeviceList.look`: the other Mac's change lands here, and no
+        local adopt is lost to it). With no store, nothing is watched."""
         store = self.__dict__.get("store")
         if store is not None:
             try:
@@ -2830,18 +2818,7 @@ class DeviceRegistry:
             except Exception as e:  # noqa: BLE001 — what's in a shared file never stops a frame
                 self._note(_err("devices: the list not applied, and the old one stands", e))
                 return False
-        if self.path is None:
-            return False
-        mtime = self._stat()
-        if mtime == self._mtime:
-            return False
-        self._mtime = mtime
-        from . import config
-        entries, problems = config.read_devices(self.path)
-        if problems:
-            self._note(f"config: [[devices]] not applied — {problems[0]} — the old list stands")
-            return False
-        return self.apply(entries)
+        return False
 
     def apply(self, entries: list[dict]) -> bool:
         """A new device list: what left is closed, what arrived is opened,
@@ -3140,7 +3117,7 @@ def wanted_lines(ws) -> list[str]:
 def said_words(role: str, before: str | None, after: str, ws=()) -> str:
     """The footer's line when `role`'s status moved from `before` to
     `after` (`before` None: a device just added to
-    config.toml), counted from the wants `ws`:
+    the list), counted from the wants `ws`:
 
       lost → connected   "apc40 connected — 6 controls live"
       off → connected    "leap on — 3 rows live"

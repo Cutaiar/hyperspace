@@ -42,6 +42,8 @@ from . import devicesettings
 
 # the device kinds this module lists: an entry of one of these in `rest` is not read
 DETECTED = ("midi", "gamepad", "kinect")
+# the app's own: (role, kind), always listed (`DeviceSet`'s `own`)
+OWN = (("ndi", "ndi"), ("syphon", "syphon"), ("camera", "camera"), ("control", "control"))
 LOOK_S = 1.0             # the main thread's buses are looked at this often
 USB_S = 2.0              # the USB bus is scanned this often, on its worker
 OURS = "hyperspace"      # a virtual port of our own is listed as an input too: never a desk
@@ -244,21 +246,23 @@ class Detector:
 
 class DeviceSet:  # DEBT: deviceset-over-device-list
     """What the device registry watches (the module's words): `rest`'s entries
-    of kinds not detected, the detected ones, then the meta controller's
+    of kinds not detected, the app's own (`own`, `OWN` in the app), the detected ones, then the meta controller's
     analyzers (`analyzers`, a call: id → its definition, `groupmeta`) and the
     audio interfaces they listen to, an analyzer's replacing a list's entry of
     its id. It answers the registry as its `store` does (`look`, `checked`,
     `take_renames`, `close`) and hands every other question to `rest`."""
 
     def __init__(self, rest: Any, detector: Detector,
-                 analyzers: Callable[[], dict] | None = None):
+                 analyzers: Callable[[], dict] | None = None,
+                 own: tuple[tuple[str, str], ...] = ()):
         self.rest = rest
         self.detector = detector
         self.analyzers = analyzers if analyzers is not None else dict
+        self.own = own
         self._had: dict | None = None
 
     def __getattr__(self, name: str) -> Any:
-        if name in ("rest", "detector", "analyzers", "_had"):
+        if name in ("rest", "detector", "analyzers", "own", "_had"):
             raise AttributeError(name)
         return getattr(self.rest, name)
 
@@ -281,9 +285,15 @@ class DeviceSet:  # DEBT: deviceset-over-device-list
         entries, problems, notes = self.rest.checked() if self.rest is not None else ([], [], [])
         meta = self._meta()
         self._had = meta
-        kept = [e for e in entries if e.get("kind") not in DETECTED and e.get("role") not in meta]
+        home = self.detector.home
+        own = {kind for _role, kind in self.own}
+        kept = [devicesettings.over(home, e) for e in entries
+                if e.get("kind") not in (*DETECTED, *own) and e.get("role") not in meta]
         roles = {str(e.get("role")) for e in kept}
-        raw = [e for e in self.detector.entries if e["role"] not in roles]
+        raw = [devicesettings.over(home, {"role": role, "kind": kind, "enabled": True})
+               for role, kind in self.own if role not in roles]
+        roles |= {e["role"] for e in raw}
+        raw += [e for e in self.detector.entries if e["role"] not in roles]
         roles |= {e["role"] for e in raw}
         raw += groupmeta.entries(meta, roles)
         base = self.detector.home if self.detector.home is not None else Path(".")

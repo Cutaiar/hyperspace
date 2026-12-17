@@ -2,7 +2,8 @@
 (the effect file is `shaders/fx/dream.glsl`, its Python half
 `dreamhook.py`).
 
-Off by default; ``[dream] enabled = true`` in config.toml opens it and
+Off by default; ``"enabled": true`` in the store's ``dream`` namespace
+(``<home>/machine.json``, config.py) opens it and
 app.py hangs it on ``renderer.fx.dream_source``. Nothing in the core
 imports this module — like midi.py and bridge.py it depends on the core,
 never the reverse — and without torch it is never touched: the dream

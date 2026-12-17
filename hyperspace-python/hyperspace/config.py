@@ -1,9 +1,16 @@
-"""Meta controller configuration — an optional config.toml in the library home.
+"""This Mac's configuration: sections of its store, ``<home>/machine.json``.
 
-The home is ``$HYPERSPACE_HOME`` (default ``~/Hyperspace``, library.py);
-a config.toml still sitting in the working directory is copied there on
-the first run. Everything has a default, so the file is only for what
-differs on this machine. Adapters are enabled here, not in code
+The home is ``$HYPERSPACE_HOME`` (default ``~/Hyperspace``, library.py).
+Each section below (`SECTIONS`: ``library``, ``output``, ``record``,
+``dream``, ``trackpad``, ``totem``, ``segment``, ``poi``) is the store's
+namespace of that name (`machinestore`), read at a launch (`load`) and
+checked here: a value that is not one is a note, and its default stands.
+Everything has a default, so a namespace holds only what differs on this
+Mac. A hand edit of ``machine.json`` is for when the app is closed: its next
+write of a namespace may go over one made while it runs. There is no
+``config.toml``: an older build's is read by `tools/migrate_library.py`
+alone (`read_toml`, `loads`), which writes its sections here. The keys are
+written below in the file's older form, a table a section. Adapters are enabled here, not in code
 (BLUEPRINT §3.6). Three are on by default: the MIDI adapter (it is the one
 that also holds Learn) and the gamepad cost nothing when the device is
 absent, and the dream worker is part of the show (torch is a
@@ -313,8 +320,8 @@ and the file is left as it is (`older_form`).
                             # that cannot be reached, it stays there, and OUTPUT
                             # says so. The preset
                             # (Reel 9:16 or HD 16:9, both 60 fps) and the sound are
-                            # chosen on the OUTPUT page, and kept per Mac in
-                            # <home>/record.here.json
+                            # chosen on the OUTPUT page, and kept here as
+                            # preset and audio
 
     [library]               # where the loadable patches live
     path = ""               # the one place patches live: a folder, typically the
@@ -343,7 +350,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import library, placement
+from . import library, machinestore, placement
 
 FILE = Path("config.toml")
 
@@ -853,28 +860,6 @@ def devices(cfg: dict) -> list[dict]:
     return [dict(e) for e in lst if isinstance(e, dict)] if isinstance(lst, list) else []
 
 
-def read_devices(path: Path) -> tuple[list[dict], list[str]]:
-    """The device list of `path` as it is now, for the registry's watch:
-    (entries, problems) — a file that will not parse, or an entry that
-    had to be dropped, is a problem, and the registry keeps its old list.
-    An error elsewhere in the file (a scalar where a table should be) is
-    not the list's problem and does not block it. Nothing is printed: the
-    notes `load` would make are its own."""
-    import contextlib
-    import io
-
-    try:
-        data = tomllib.loads(path.read_text())
-    except (OSError, ValueError) as e:
-        return [], [f"config: {e}"]
-    what = older_form(data)
-    if what:
-        return [], [MIGRATE_WORDS.format(path=path, what=what)]
-    with contextlib.redirect_stderr(io.StringIO()):
-        cfg = load(path)
-    return devices(cfg), list(cfg.get("problems", []))
-
-
 def older_form(data: dict) -> str:
     """What makes parsed config `data` an older form than this build reads, in
     words naming its sections (`OLDER_SECTIONS`) and keys (`OLDER_KEYS`,
@@ -895,10 +880,49 @@ def _screen_entries(data: dict) -> list:
     return got if isinstance(got, list) else []
 
 
-def load(path: Path | None = None) -> dict:
-    """The config, defaults filled in; `path` defaults to the library home's."""
-    if path is None:
-        path = library.ensure_home() / FILE
+# the store's namespaces that are config sections (`load`)
+SECTIONS = ("library", "output", "record", "dream", "trackpad", "totem", "segment", "poi")
+LIBRARY_KEYS = ("path",)        # the `library` namespace's keys that are config's
+
+
+def numbered(screens: dict) -> list:
+    """The output namespace's ``screens`` (output number → its keys) as the
+    list `_screens` checks, in output order: a key that is not a number from 1
+    up is left out, and a gap in the numbers ends the list there."""
+    got = {}
+    for k, v in screens.items():
+        try:
+            n = int(k)
+        except (TypeError, ValueError):
+            continue
+        if n >= 1:
+            got[n] = v
+    out = []
+    while len(out) + 1 in got:
+        out.append(got[len(out) + 1])
+    return out
+
+
+def load(home: Path | None = None) -> dict:
+    """This Mac's config, defaults filled in: each of `SECTIONS` its store's
+    namespace (the module's words). `home` defaults to the library home; a
+    relative path in a section is relative to it."""
+    home = library.ensure_home() if home is None else Path(home)
+    data: dict = {}
+    for section in SECTIONS:
+        got = machinestore.read(home, section)
+        if section == "library":
+            got = {k: v for k, v in got.items() if k in LIBRARY_KEYS}
+        if section == "output" and isinstance(got.get("screens"), dict):
+            got["screens"] = numbered(got["screens"])
+        if got:
+            data[section] = got
+    return from_sections(data, home / machinestore.FILE)
+
+
+def read_toml(path: Path) -> dict:  # DEBT: config-toml-reader
+    """An older build's ``config.toml`` at `path`, read and checked as `load`
+    reads the store: for `tools/migrate_library.py`, which lifts it."""
     text = None
     if path.exists():
         try:
@@ -908,26 +932,35 @@ def load(path: Path | None = None) -> dict:
     return loads(text, path)
 
 
-def loads(text: str | None, path: Path, *, error: str = "") -> dict:
-    """The config `text` says, defaults filled in, as if it were the file at
-    `path` (a relative path in it is relative to that file's folder); None
+def loads(text: str | None, path: Path, *, error: str = "") -> dict:  # DEBT: config-toml-reader
+    """The config TOML `text` says, defaults filled in, as if it were the file
+    at `path` (a relative path in it is relative to that file's folder); None
     is no file. An older form (`older_form`) is refused whole: the defaults
     stand and ``cfg["error"]`` says why."""
-    cfg = copy.deepcopy(DEFAULTS)                 # a file may append to a list
-    if error:
-        cfg["error"] = error
     data: dict = {}
     if text is not None:
         try:
             data = tomllib.loads(text)
         except ValueError as e:
-            cfg["error"] = f"config: {e}"
+            error = error or f"config: {e}"
             data = {}
         what = older_form(data)
         if what:
-            cfg["error"] = MIGRATE_WORDS.format(path=path, what=what)
-            print(cfg["error"], file=sys.stderr)
+            error = MIGRATE_WORDS.format(path=path, what=what)
+            print(error, file=sys.stderr)
             data = {}
+    return from_sections(data, path, error=error)
+
+
+def from_sections(data: dict, path: Path, *, error: str = "") -> dict:
+    """The config `data` (section → its keys) says, each key checked and the
+    defaults filled in; `path` is where it was read (a relative path in it is
+    relative to that folder). ``cfg["error"]`` is `error`, or why a section is
+    not a table."""
+    cfg = copy.deepcopy(DEFAULTS)                 # a section may append to a list
+    if error:
+        cfg["error"] = error
+    if data:
         bad = []
         for section, values in data.items():
             if section == "devices":

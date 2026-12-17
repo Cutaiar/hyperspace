@@ -4,7 +4,7 @@ attention, read at a glance from across a room.
 Top to bottom (`page`):
 
 - **the loud lines**: a failed hot reload, a restart needed, a shared library
-  missing, config.toml unread, the dream worker off — one amber card, large,
+  missing, the config unread, the dream worker off — one amber card, large,
   never folded away (`loud`);
 - **performance**: the frame-time card (the mean and its jitter as large
   numbers, the last seconds as a trace against a dashed 60 fps line, its
@@ -92,7 +92,7 @@ STALL_TIP = ("a frame took over 2 s, or kill -USR1 asked for a dump: every threa
              "newest at the end")
 LIBRARY_TIP = ("patches as JSON, in the [library] path folder alone; edit a file "
                "and the app follows")
-MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, "
+MACHINE_TIP = ("this machine's own files: bindings.json, "
                "machine.json (what this Mac remembers, and its meta controller), logs")
 NO_REGISTRY = "no device registry"
 NO_DEVICES = "no devices — drag one from the player board's tray"
@@ -265,7 +265,7 @@ def _status(panel) -> dict:
 
 def loud_lines(panel, st: dict) -> list[str]:
     """What must not hide in a fold, in this order: the hot reload's error and
-    its restart, a shared library missing, config.toml's error, why the
+    its restart, a shared library missing, the config's error, why the
     dream worker is off."""
     out: list[str] = []
     rel = st.get("reload")

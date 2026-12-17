@@ -902,8 +902,8 @@ def _board(panel, view: dict, s: float = 1.0) -> None:
 
 
 def _here_chip(panel, st: dict, listed: dict) -> None:
-    """The controller picked: on or off on this Mac, which is the door for what config.toml
-    used to say (a Mac with no Leap, or one that has it), sent as ``here``."""
+    """The controller picked: on or off on this Mac, which is the door for what a Mac's
+    own config once said (a Mac with no Leap, or one that has it), sent as ``here``."""
     role = st["sel"][1]
     on = bool(listed["on"].get(role, True))
     c = ui_client.of(panel)

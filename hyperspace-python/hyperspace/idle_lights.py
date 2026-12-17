@@ -368,7 +368,7 @@ def from_entry(idle, *, default_set: str | None = None, start_watch: bool = True
     if isinstance(idle, str):
         idle = {"lights": idle}
     if not isinstance(idle, dict):
-        # a config.toml mistake, read as the entry's error line like every other
+        # a device entry's mistake, read as the entry's error line like every other
         raise ValueError(f"idle: {idle!r} is not a table, a light set's name or true")  # noqa: TRY004
     name = idle.get("lights", default_set)
     if name not in SETS:

@@ -24,15 +24,15 @@ and bus cuts use, so a row names an output and N never renumbers.
 what should be open, and it opens nothing. A launch (`app._windows`) acts on it, and so does a
 running app (`hotplug.py`), when a display comes or goes or a row is chosen.
 
-**What's in charge.** `[output] monitor`, `control_monitor`, `fullscreen` and
-`[[output.screens]]` are a seed, read once per Mac (`seed_rows`): where each window would
+**What's in charge.** The output namespace's `monitor`, `control_monitor`, `fullscreen` and
+`screens` are a seed, read once per Mac (`seed_rows`): where each window would
 have opened goes on that display's row, the first launch whose store holds no rows. From then
-on config.toml is not read for this, and a note says so. Two outputs asking for one display:
-the first has it, and a note says the other has none. A window config.toml has no say on
+on the config is not read for this, and a note says so. Two outputs asking for one display:
+the first has it, and a note says the other has none. A window the config has no say on
 (`monitor = -1`) goes in only if no row has its target yet. A control window on a display a
-render has gets no row of its own, and floats there as it always did: config.toml naming that
+render has gets no row of its own, and floats there as it always did: the config naming that
 display leaves `floats_control` on the row, which says where it opens while no row has it.
-**A config.toml that didn't read seeds nothing and spends nothing:** this launch runs on a
+**A config that didn't read seeds nothing and spends nothing:** this launch runs on a
 default in memory, never written, that gives way to any row chosen.
 
 **`--laptop` leaves all this alone:** no read, no write, no seed. One plain output on the
@@ -184,7 +184,7 @@ def seed_rows(cfg: dict, scr: list[Screen], seen: dict, notes: list[str],
     """The rows `cfg`'s `[output]` says, once: where each window would have opened, by
     `placement`, as that display's row. An output asking for a display another has gets
     none, and a note. `seen`: `placement.load`'s. The sizes are the windows' defaults.
-    `no_say` gets the rows config.toml has no say on: where a window merely was."""
+    `no_say` gets the rows the config has no say on: where a window merely was."""
     if not scr:
         return {}
     tags = placement.labels(scr)
@@ -239,7 +239,7 @@ def seed_rows(cfg: dict, scr: list[Screen], seen: dict, notes: list[str],
 
 
 def _config_says(cfg: dict) -> list[str]:
-    """What config.toml says of this that it no longer decides."""
+    """What the config says of this that it no longer decides."""
     oc = cfg.get("output", {}) if isinstance(cfg, dict) else {}
     oc = oc if isinstance(oc, dict) else {}
     says = [k for k in ("monitor", "control_monitor") if oc.get(k, -1) != -1]
@@ -265,7 +265,7 @@ def stored(home: Path) -> Rows | None:
 class DisplayList:
     """The rows, on this Mac (the module's words). `home` this Mac's folder (None: tests,
     nothing kept). `said` is what the panel shows, "" when all's well. `seed` is what this Mac's
-    config.toml says, spent once; `hold_seed`: this launch could not read it, and `seed` is
+    the config says, spent once; `hold_seed`: this launch could not read it, and `seed` is
     only a default to run on. `chosen`: the rows chosen on this Mac since a running app last
     looked (`set`), which it acts on at once."""
 
@@ -315,14 +315,14 @@ class DisplayList:
         if self._saver is not None:
             self._saver.seed({KEY: self.rows})
         if hold:
-            self.held = ("config.toml didn't read, so the displays it names weren't either: fix it "
+            self.held = ("the config didn't read, so the displays it names weren't either: fix it "
                          "and relaunch. A display you choose here is kept.")
             self._note(f"displays: {self.held}")
             if not self.rows:
                 self.fallback = {t: dict(e) for t, e in normal(seed).items()}
             return
         if had is None:
-            # this Mac's one read of its config.toml's output keys
+            # this Mac's one read of its config's output keys
             seed = normal(seed)
             self.rows = {t: e for t, e in seed.items() if t not in no_say}
             taken = {read_row(e)["target"] for e in self.rows.values()}
@@ -331,7 +331,7 @@ class DisplayList:
             if seed:
                 self._keep()
         elif config_says:
-            self._note(f"displays: config.toml's {', '.join(config_says)} isn't read: this Mac's "
+            self._note(f"displays: the config's {', '.join(config_says)} isn't read: this Mac's "
                        "display rows say, and they're set on the output section")
 
     # ---- keeping ----

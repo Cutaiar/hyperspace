@@ -140,3 +140,28 @@ def test_every_detected_kind_is_one_the_set_takes_from_detection(found, kind):
     d = _detector()
     d.take([found])
     assert d.entries[0]["kind"] == kind
+
+
+def test_the_apps_own_are_always_listed_and_this_macs_settings_turn_one_off(tmp_path):
+    rest = Rest([{"role": "cam", "kind": "camera", "enabled": False},
+                 {"role": "bridge", "kind": "bridge", "enabled": False}])
+    entries, problems, _notes = DeviceSet(rest, _detector(tmp_path), own=detected.OWN).checked()
+    got = _roles(entries)
+    assert problems == [] and "cam" not in got, "a list's entry of an own kind is not read"
+    assert {role: (got[role]["kind"], got[role]["enabled"]) for role, _ in detected.OWN} == {
+        "ndi": ("ndi", True), "syphon": ("syphon", True), "camera": ("camera", True),
+        "control": ("control", True)}
+    devicesettings.keep(tmp_path, "control", {"enabled": False})
+    entries, _p, _n = DeviceSet(rest, _detector(tmp_path), own=detected.OWN).checked()
+    assert _roles(entries)["control"]["enabled"] is False
+
+
+def test_a_listed_device_takes_this_macs_options_for_its_role_but_never_a_document(tmp_path):
+    devicesettings.keep(tmp_path, devicesettings.LEAP,
+                        {"mode": "screentop", "calibration": {"schema": "x"}})
+    rest = Rest([{"role": "leap", "kind": "hands", "enabled": False, "mode": "desktop"}])
+    entries, problems, _notes = DeviceSet(rest, _detector(tmp_path)).checked()
+    (leap,) = entries
+    assert problems == [] and leap["mode"] == "screentop" and leap["kind"] == "hands"
+    assert "calibration" not in leap or leap["calibration"] != {"schema": "x"}
+    assert devicesettings.over(None, {"role": "leap", "mode": "desktop"})["mode"] == "desktop"

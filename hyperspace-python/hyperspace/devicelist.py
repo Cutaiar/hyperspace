@@ -28,22 +28,22 @@ it (`surface.players.loose`), and dragging it to a player calls `adopt`.
   with a name of its own (``APC40 mkII`` beside ``Akai APC40``, ``Launch Control XL 2``)
   is its own controller, with a ``port`` naming it exactly. The tray's tip says so.
 
-**What's in charge.** `[[devices]]` in config.toml is a seed, read once per Mac: the Mac
+**What's in charge.** The config's `[[devices]]` is a seed, read once per Mac: the Mac
 that finds no list writes one from it; a Mac that finds a list adds what its config names
 and the list lacks, the first time, and the shared entry stands where a role is in both.
 From then on the file is not read for the list, and a note says so. With no
-`[[devices]]`, the seed is `DEFAULTS` (`config.DEFAULT_DEVICES`). **A config.toml that didn't
+`[[devices]]`, the seed is `DEFAULTS` (`config.DEFAULT_DEVICES`). **A config that didn't
 read seeds nothing and spends nothing:** the read waits for a launch that can do it, and
 the board says so. With no list yet, nothing is made, as that would be the defaults: an adopt
 waits in this Mac's copy, which marks its own list as only those.
 
-**A config.toml that won't parse names no library either,** so the list is looked for where
+**A config that won't read names no library either,** so the list is looked for where
 this Mac's copy says the library last was (`sharedfile.library_root`), and with no copy that
 says, the launch stays on its copy: an adopt waits there for a good launch.
 
 **On or off is each Mac's.** One Mac may have no Leap, so `enabled` in the file is only
 what a Mac that has never said goes by. `<home>/devices.here.json` holds what this Mac
-said: seeded once from its config.toml, and set from the player board.
+said: seeded once from its config, and set from the player board.
 
 **The library not there.** The Drive may be unmounted at launch: the show still starts, on
 `<home>/devices.last.json`, the list as this Mac last saw it, else this Mac's seed. `said`
@@ -116,7 +116,7 @@ STALL_S = 5.0                   # a look unanswered this long is said on the boa
 LAUNCH_S = 3.0                  # how long a launch waits for the first read
 CLOSE_S = 0.5                   # how long a quit waits for a write already under way, then writes anyway
 SYNC_S = 60.0                   # `sync`'s ceiling: past it, an error, not a guess
-# nothing listed and nothing in config.toml: the devices that are there with no config
+# nothing listed and nothing in the config: the devices that are there with no config
 DEFAULTS = config.DEFAULT_DEVICES
 
 _OK, _ABSENT, _GONE, _BAD, _SAME = (sharedfile.OK, sharedfile.ABSENT, sharedfile.GONE, sharedfile.BAD,
@@ -362,8 +362,8 @@ class DeviceList:
     """The list, on this Mac. `raw` is as the file holds it; `checked` is what the
     registry opens. `root` the library, `home` this Mac's folder (None: tests, no files of
     its own). `said` is what the board shows, "" when all's well. `hold_seed`: this launch
-    could not read its config.toml. `here` is what this Mac has said of on and off;
-    `said_here`, what its config.toml says of it now."""
+    could not read its config. `here` is what this Mac has said of on and off;
+    `said_here`, what its config says of it now."""
 
     def __init__(self, root: Path, home: Path | None = None, *, seed=DEFAULTS, listed: bool = False,
                  said_here: dict[str, bool] | None = None, no_midi_look: bool = False,
@@ -472,7 +472,7 @@ class DeviceList:
         return [e for e in raw if isinstance(e, dict)], kept
 
     def _read_here(self) -> dict[str, bool] | None:
-        """What this Mac has said of on and off; None: it has never been read from config.toml."""
+        """What this Mac has said of on and off; None: it has never been read from the config."""
         doc = self._read_local(self.here_path)
         if doc is None or doc.get("schema") != HERE_SCHEMA or not isinstance(doc.get("on"), dict):
             return None
@@ -481,10 +481,10 @@ class DeviceList:
     def _open(self, seed: list[dict], listed: bool, said_here: dict[str, bool], hold: bool) -> None:
         last = self._read_copy()
         here = self._read_here()
-        self._from = "this Mac's last list" if last is not None else "this Mac's config.toml"
+        self._from = "this Mac's last list" if last is not None else "this Mac's config"
         for e, adopted in last[1] if last is not None else ():
             self.waiting[str(e["role"])] = _Waiting(e, adopted=adopted)
-        # a copy from a launch that read neither config.toml nor a list is only defaults
+        # a copy from a launch that read neither the config nor a list is only defaults
         usable = last is not None and not self._copy_was_held
         self.raw = [dict(e) for e in (last[0] if usable and last is not None else seed)]
         self._held_list = hold and not usable
@@ -492,12 +492,12 @@ class DeviceList:
                      if not any(str(e.get("role", "")) == role for e in self.raw)]
         if hold:
             # no seed to read: a later launch reads it, so nothing here counts as that
-            self.held = ("config.toml didn't read, so the controllers it lists weren't either: "
+            self.held = ("the config didn't read, so the controllers it lists weren't either: "
                          "fix it and relaunch. With no list yet, a new one is kept on this Mac until then.")
             self._note(f"devices: {self.held}")
             self.here = here or {}
         elif here is None and self.has_home:
-            # this Mac's one read of its config.toml: what it says of on and off, and what
+            # this Mac's one read of its config: what it says of on and off, and what
             # it adds. A role the list has keeps the list's. (The default list adds
             # nothing: a Mac that said nothing has nothing to add.)
             self.here = dict(said_here)
@@ -508,11 +508,11 @@ class DeviceList:
         else:
             self.here = here or {}
             if listed and self.has_home:
-                self._note(f"devices: config.toml's [[devices]] is not read: {FILE} in the "
+                self._note(f"devices: the config's [[devices]] is not read: {FILE} in the "
                            "library says, and it's set from the player board")
             for role, on in said_here.items():
                 if self.here.get(role, on) != on:
-                    self._note(f"devices: config.toml says {role} is {'on' if on else 'off'}, and this "
+                    self._note(f"devices: the config says {role} is {'on' if on else 'off'}, and this "
                                "Mac has it otherwise: it's set from the player board")
         self._give()
         if self._shared.wait(LAUNCH_S):
@@ -599,7 +599,7 @@ class DeviceList:
         for role in r.differs:
             if role not in self._told:
                 self._told.add(role)
-                self._note(f"devices: config.toml says otherwise of {role}: {FILE} in the library stands")
+                self._note(f"devices: the config says otherwise of {role}: {FILE} in the library stands")
         if r.state == _ABSENT:
             # just made here. The other Mac's may land on it, so held
             for e in r.merged:
@@ -633,7 +633,7 @@ class DeviceList:
                      for w in self.waiting.values() if w.until is None]
         more: dict = {"held": True} if self._held_list else {}
         if not self.local_only:
-            more["library"] = str(self.root)    # (for a launch whose config.toml doesn't say)
+            more["library"] = str(self.root)    # (for a launch whose config doesn't say)
         return _text(self.raw, unwritten=unwritten, **more)
 
     def _keep_copy(self) -> None:
@@ -646,7 +646,7 @@ class DeviceList:
         self._local.give(lambda path=self.copy, text=text: self._put_local(path, text))
 
     def _save_here(self) -> None:
-        # (not on a launch that didn't read config.toml: the file is the mark of that read)
+        # (not on a launch that didn't read the config: the file is the mark of that read)
         if self.here_path is not None and not self._hold:
             text = json.dumps({"schema": HERE_SCHEMA, "on": self.here}, indent=2) + "\n"
             self._here_text = text

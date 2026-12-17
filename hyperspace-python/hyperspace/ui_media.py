@@ -80,7 +80,7 @@ MEDIA_FILTER = ["Media", " ".join(f"*{e}" for e in sorted(STILL_EXT | VIDEO_EXT)
 DEAD = imgui.ImVec4(0.10, 0.10, 0.11, 1.0)       # a picture box with nothing in it
 FULL = imgui.ImVec4(0.42, 0.42, 0.45, 1.0)       # a bin cell holding a source
 JOG_HINT = "Learn the cue knob to channel.{c}.jog"
-NO_SHARED = "no shared folder: set [library] path in config.toml"
+NO_SHARED = "no shared folder: set library.path in machine.json"
 
 
 @dataclass(frozen=True)

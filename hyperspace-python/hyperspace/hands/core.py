@@ -66,7 +66,8 @@ ranges belong to the box, not to a setup: they are this Mac's device
 settings, ``devices.leap.calibration`` in ``<home>/machine.json``
 (`devicesettings.Place`; the HANDS page's calibrate button, or
 tools/hands_probe.py --calibrate), kept as the document below. Meta controller choices — tracking mode, which
-features, the MIDI port — are a hands entry in config.toml's ``[[devices]]``.
+features, the MIDI port — are this Mac's ``devices.leap`` over the device list's hands
+entry (`devicesettings.over`).
 
 The same document holds the interaction box: bounds on the palm's
 x, y and z in the Leap's millimetres, one box for both hands, any
@@ -251,7 +252,7 @@ BIPOLAR = {"x", "z", "roll", "pitch", "yaw"}
 DEFAULT_DOFS = ["x", "y", "z", "roll", "pitch", "yaw"]
 DEADZONE_CENTRED = 0.04  # a level hand reads exactly neutral; a height axis starts at 0
 
-# a hands entry's keys in config.toml — the meta controller, not the performance. The one table:
+# a hands entry's keys — the meta controller, not the performance. The one table:
 # config.DEFAULTS["hands"] is this dict, HandSettings.from_config and
 # HandsIO fill from it, so a key exists exactly here.
 DEFAULTS: dict = {

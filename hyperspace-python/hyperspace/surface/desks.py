@@ -57,7 +57,7 @@ FINE_ROW = Binding(f"note:{apc40.FINE[1]}:{apc40.FINE[0]}", FINE_PARAM, "momenta
                    feedback="led")
 # What a few targets do, where their label alone does not say it on the
 # desk: MASTER select and PAN only matter in overlay mode, which
-# config.toml's [output] overlay must allow; STOP ALL reloads the current
+# the output namespace's overlay must allow; STOP ALL reloads the current
 # analyzer patch; QUANT walks the bank, not the preset list
 DESK_WORDS = {
     "output.overlay": "Overlay (if config allows)",

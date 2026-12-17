@@ -68,7 +68,7 @@ def test_a_write_is_atomic_and_a_failed_write_leaves_the_old_file_and_no_temp(
     drive, machine = tmp_path / "drive", tmp_path / "machine"
     (drive / library.LOADABLE).mkdir(parents=True)
     machine.mkdir()
-    (machine / "config.toml").write_text(f'[library]\npath = "{drive}"\n')
+    machinestore.write(machine, machinestore.LIBRARY, {"path": str(drive)})
     monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
     tool = _tool()
     if via == "tool-cloud-no-links":
@@ -131,7 +131,7 @@ def test_a_missing_shared_library_refuses_every_write_and_is_never_created(tmp_p
         # the meta controller is this Mac's: its bank is as it was, and nothing lists
         assert rig.lib.install.bank[0] == "HI FREK"
         assert rig.lib.list(LOADABLE) == []
-        with pytest.raises(LibraryError, match="not saved; fix \\[library\\] path"):
+        with pytest.raises(LibraryError, match="not saved; fix library.path"):
             rig.loaded_patch.save_as("HI FREK 2")
         assert not lib_root.exists()
         # the bank's slot save reports on the footer, as a full disk does
@@ -147,7 +147,7 @@ def test_no_library_path_is_no_library_and_every_save_says_how_to_set_it(tmp_pat
     home.mkdir()
     rig = make_shared(home / library.NO_LIBRARY, machine=home)
     assert rig.lib.missing == home / library.NO_LIBRARY
-    assert "no library set" in rig.lib.warning and str(home / "config.toml") in rig.lib.warning
+    assert "no library set" in rig.lib.warning and str(home / "machine.json") in rig.lib.warning
     assert rig.lib.list(LOADABLE) == []
     with pytest.raises(LibraryError, match="no library set — not saved"):
         rig.loaded_patch.save_as("HI FREK")
@@ -170,7 +170,7 @@ def test_the_readme_copy_lands_in_the_library_config_names(tmp_path):
     landed = drive / library.LOADABLE / "distort"
     assert sorted(q.name for q in landed.glob("*.json")) == [q.name for q in files_]
     assert not (machine / library.LOADABLE).exists()     # never ~/Hyperspace
-    # opened as desktop startup opens it: the library at `[library] path`
+    # opened as desktop startup opens it: the library at its `library.path`
     app = headless.make_app(drive, machine=machine)
     assert app.loaded_patch.load(f"distort/{files_[0].stem}") == []
     assert not app.lib.warning
@@ -182,7 +182,7 @@ def test_a_config_that_will_not_parse_keeps_the_library_where_it_last_was(tmp_pa
     cfg_path = home / "config.toml"
     copy_path = home / devicelist.COPY
     cfg_path.write_text("[library\npath = 'x'\n")
-    cfg = config.load(cfg_path)
+    cfg = config.read_toml(cfg_path)
     hold = bool(cfg.get("error"))
     assert hold and cfg["library"]["path"] == ""
     lp = cfg["library"]["path"]

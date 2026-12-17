@@ -31,6 +31,15 @@ what changed:
    ``devices.leap.calibration``, and the display rows of ``displays.json`` as
    ``devices.displays``, where the store holds none yet; each old file backed
    up into ``<home>/machine-backup-<stamp>/`` and removed.
+7. ``config.toml`` (as an earlier step leaves it, the current form) into the
+   store (`config_sections`): each of its sections `config.SECTIONS` the
+   namespace of that name (the library's ``path`` alone), the list of
+   ``[[output.screens]]`` keyed by output number, and a hands entry's options
+   in ``[[devices]]`` this Mac's settings for its role (``devices.leap``; a
+   calibration file is step 6's); a
+   key the store holds already is kept. Its ``[[devices]]`` list is the
+   library's device list now, which it seeded. Backed up and removed, as is
+   ``record.here.json``, whose preset and sound are keys of ``record``.
 
 A second run finds nothing to do. Nothing here is imported under `hyperspace/`.
 """
@@ -41,17 +50,21 @@ import json
 import re
 import shutil
 import time
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from hyperspace import config, devicesettings, machinestore, patches
 from hyperspace import devicecatalog as cat
-from hyperspace import machinestore, patches
+
+from . import machine as machine_files
 
 ROLE_RENAMES = {"room": "kinect-360", "room2": "kinect-one"}
 DEVICE_LIST = "devices.json"
 DISPLAYS = "displays.json"
 HANDS = "hands.json"
+RECORD_HERE = "record.here.json"
 HANDS_SCHEMA = "hyperspace.hands/3"
 INSTALLS = "installs"
 FROM_LIST = "from-device-list"
@@ -242,15 +255,51 @@ class HomePlan:
 
     meta: dict = field(default_factory=dict)        # the `meta` keys to set
     devices: dict = field(default_factory=dict)     # the `devices` keys to set
+    sections: dict = field(default_factory=dict)    # config namespace → the keys to set
     files: list[Path] = field(default_factory=list)
     said: list[str] = field(default_factory=list)
 
     def __bool__(self) -> bool:
-        return bool(self.meta or self.devices or self.files)
+        return bool(self.meta or self.devices or self.sections or self.files)
+
+
+def config_sections(path: Path) -> tuple[dict[str, dict], dict[str, dict], str]:
+    """The config.toml at `path`, in the current form, as the store's
+    namespaces: (config namespace → its keys, device role → this Mac's options
+    for it, why it was not read: "" when it was). One in an older form is the
+    earlier step's to lift first (its device seed with it), so it is not read."""
+    try:
+        text = path.read_text()
+        if machine_files.config_text(text)[0] != text:
+            return {}, {}, "the earlier step has not lifted it yet: run the tool again"
+        data = tomllib.loads(text)
+    except (OSError, UnicodeError, ValueError) as e:
+        return {}, {}, str(e)
+    sections: dict[str, dict] = {}
+    for section in config.SECTIONS:
+        values = data.get(section)
+        if not isinstance(values, dict):
+            continue
+        values = dict(values)
+        if section == "library":
+            values = {k: v for k, v in values.items() if k in config.LIBRARY_KEYS}
+        if section == "output" and isinstance(values.get("screens"), list):
+            values["screens"] = {str(n): e for n, e in enumerate(values["screens"], 1)}
+        if values:
+            sections[section] = values
+    options: dict[str, dict] = {}
+    listed = data.get("devices")
+    for e in listed if isinstance(listed, list) else []:
+        if isinstance(e, dict) and e.get("kind") == "hands" and isinstance(e.get("role"), str):
+            got = {k: v for k, v in e.items()
+                   if k not in ("role", "kind", "enabled", *devicesettings.DOCUMENTS)}
+            if got:
+                options[e["role"]] = got
+    return sections, options, ""
 
 
 def home_plan(home: Path, library: Path | None) -> HomePlan:
-    """Steps 5 and 6 on this Mac's `home`, planned: nothing is written."""
+    """Steps 5 to 7 on this Mac's `home`, planned: nothing is written."""
     out = HomePlan()
     meta = machinestore.read(home, machinestore.META)
     group = device_list_group(_read(library / DEVICE_LIST)) if library is not None else None
@@ -279,6 +328,38 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
         if isinstance(rows, dict):
             out.devices["displays"] = rows
             out.said.append(f"the display rows: {', '.join(rows) or 'none'} → devices.displays")
+    cfg = home / config.FILE
+    if cfg.is_file():
+        sections, options, why = config_sections(cfg)
+        if why:
+            out.said.append(f"{cfg}: not lifted ({why}); left as it is")
+            return out
+        for name, values in sections.items():
+            have = machinestore.read(home, name)
+            add = {k: v for k, v in values.items() if k not in have}
+            if add:
+                out.sections[name] = add
+        for role, values in options.items():
+            have = {**(devices.get(role) if isinstance(devices.get(role), dict) else {}),
+                    **out.devices.get(role, {})}
+            add = {k: v for k, v in values.items() if k not in have}
+            if add:
+                out.devices[role] = {**have, **add}
+        out.files.append(cfg)
+        moved = [*out.sections, *(f"devices.{r}" for r in options)]
+        out.said.append(f"config.toml → {', '.join(moved) or 'nothing it held'} in "
+                        f"{machinestore.FILE}")
+    chosen = home / RECORD_HERE
+    if chosen.is_file():
+        doc = _read(chosen)
+        doc = {k: v for k, v in doc.items() if k in ("preset", "audio") and isinstance(v, str)
+               } if isinstance(doc, dict) else {}
+        have = {**machinestore.read(home, machinestore.RECORD), **out.sections.get("record", {})}
+        add = {k: v for k, v in doc.items() if k not in have}
+        if add:
+            out.sections["record"] = {**out.sections.get("record", {}), **add}
+        out.files.append(chosen)
+        out.said.append(f"{RECORD_HERE} → record in {machinestore.FILE}")
     return out
 
 
@@ -302,6 +383,8 @@ def home_write(plan: HomePlan, home: Path, kept: Path | None = None) -> list[str
             machinestore.write(home, machinestore.META, plan.meta)
         if plan.devices:
             machinestore.write(home, machinestore.DEVICES, plan.devices)
+        for name, values in plan.sections.items():
+            machinestore.write(home, name, values)
     except OSError as e:
         return [f"{home / machinestore.FILE}: not written ({e}); the old files left as they are"]
     problems = []

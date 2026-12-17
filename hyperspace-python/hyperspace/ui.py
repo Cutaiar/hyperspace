@@ -1164,8 +1164,8 @@ class Panel:
         self.ghosts = 0             # ghost markers drawn this frame (tests read it)
         self._file_dialog = None
         self.reloader = None  # set by app.py; panel only reads status off it
-        self.config_error = ""  # set by app.py: config.toml failed to parse (SYSTEM page)
-        self.config_notes: list[str] = []  # set by app.py: config.toml wants a rename
+        self.config_error = ""  # set by app.py: a config section is not a table (SYSTEM page)
+        self.config_notes: list[str] = []  # set by app.py: what the config's checks said
         self.graph_start_zoom = 1.0  # set by app.py: GRAPH's first zoom, off the display
         # GRAPH frames every node in what the pane leaves of the canvas when it opens
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom

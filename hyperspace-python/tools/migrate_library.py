@@ -159,11 +159,15 @@ def machine_home() -> Path:
 
 
 def configured_library(home: Path) -> Path:
-    """The config's ``[library] path`` (home/config.toml, an older form read as it is
+    """The library the store names (``library.path`` in home/machine.json), else
+    the config's ``[library] path`` (home/config.toml, an older form read as it is
     lifted), else `home`. A config.toml that won't parse raises LookupError: the run
     never falls back to the home then."""
     from hyperspace import config
     from tools.migration import machine
+    stored = config.load(home)["library"]["path"]
+    if stored:
+        return Path(stored)
     cfg_path = home / config.FILE
     if cfg_path.is_file():
         cfg = machine.read_config(cfg_path)

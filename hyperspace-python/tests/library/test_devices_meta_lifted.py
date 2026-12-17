@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from hyperspace import headless, machinestore, patches
+from hyperspace import config, headless, machinestore, patches
 from tools.migration import devicesmeta as dm
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,10 +68,36 @@ def _library(lib: Path) -> None:
     (lib / "displays.json").write_text(json.dumps({"schema": "displays/1", "displays": ROWS}))
 
 
+CONFIG = """[library]
+path = "{lib}"
+
+[output]
+render = "720p"
+keep_awake = false
+
+[[output.screens]]
+picture = false
+ndi = "Hyperspace A"
+
+[[output.screens]]
+dim = 0.5
+
+[record]
+folder = "~/Movies"
+
+[[devices]]
+role = "leap"
+kind = "hands"
+enabled = true
+mode = "screentop"
+"""
+
+
 def _home(home: Path, lib: Path) -> None:
     home.mkdir(parents=True)
-    (home / "config.toml").write_text(f'[library]\npath = "{lib}"\n')
+    (home / "config.toml").write_text(CONFIG.format(lib=lib))
     (home / "hands.json").write_text(json.dumps(CAL))
+    (home / "record.here.json").write_text(json.dumps({"preset": "hd", "audio": ""}))
 
 
 def _run(tool, home, lib, monkeypatch, *flags):
@@ -113,7 +139,22 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
                                              "members": ["ac-drums", "analyzer"]}}
     devices = machinestore.read(one, machinestore.DEVICES)
     assert devices["leap"]["calibration"] == CAL and devices["displays"] == ROWS
+    assert devices["leap"]["mode"] == "screentop"
     assert not (one / "hands.json").exists()
+    # config.toml's sections are the store's namespaces, its outputs keyed by number
+    assert machinestore.read(one, "library")["path"] == str(lib)
+    assert machinestore.read(one, "output") == {
+        "render": "720p", "keep_awake": False,
+        "screens": {"1": {"picture": False, "ndi": "Hyperspace A"}, "2": {"dim": 0.5}}}
+    assert machinestore.read(one, "record") == {"folder": "~/Movies", "preset": "hd", "audio": ""}
+    assert not (one / "record.here.json").exists()
+    assert not (one / "config.toml").exists()
+    (kept,) = one.glob(f"{dm.BACKUP_PREFIX}*")
+    assert (kept / "home" / "config.toml").read_text() == CONFIG.format(lib=lib)
+    cfg = config.load(one)
+    assert cfg["library"]["path"] == str(lib.resolve()) and cfg["output"]["render"] == "720p"
+    assert [(o["picture"], o["ndi"], o["dim"]) for o in config.screens(cfg)] == [
+        (False, "Hyperspace A", 1.0), (True, "", 0.5)]
 
     # the second Mac: its own half, from what the first moved aside
     assert _run(tool, two, lib, monkeypatch, "--apply", "--closed") == 0

@@ -1,7 +1,7 @@
 """Hyperspace entry point — GLFW windows in one GL share group.
 
 The *render* window is pure moderngl output, the thing on the projector or
-TV: no imgui in it, ever. With ``[[output.screens]]`` in config.toml
+TV: no imgui in it, ever. With ``screens`` in the store's ``output`` namespace
 there is one render window per listed output. A hidden *root*
 window holds the context the frame is rendered on, which no unplugged display can
 take; every output's window shows the frame through an
@@ -24,7 +24,7 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
   drag  turn        ⇧drag / right-drag  pan   scroll  zoom about cursor
   L  lines          F  faces
   T  overlay: float the render over the screen    G  clicks through it
-     (only with [output] overlay = true in config.toml)
+     (only with the output namespace's overlay on)
   F1–F8  load a loadable patch of the bank               ⇧F1–F8  save the live state as it
   B  tap tempo      ⇧B  LFO trigger: the downbeat is now, synced LFOs restart
   Cmd+Z / Ctrl+Z  undo the last gesture or load here  with ⇧  redo (undo.py)
@@ -85,6 +85,7 @@ from . import (
     config,
     detected,
     devices,
+    devicesettings,
     fractal,
     gamepad,
     grip,
@@ -172,9 +173,9 @@ from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, sha
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
 TITLE = "Hyperspace"
-# the library's name when config.toml didn't read and nothing says where it is: never a
+# the library's name when the config didn't read and nothing says where it is: never a
 # folder, so nothing is listed and every save is refused in words (`Library.missing`)
-CONFIG_UNREAD = "(config.toml did not read)"
+CONFIG_UNREAD = "(the config did not read)"
 RENDER_SIZE = (1280, 820)
 ROOT_SIZE = (64, 64)     # the hidden window that holds the render context: never drawn on
 # two 4:3 panes side by side: the desk diagram on the left, the panel on
@@ -889,7 +890,7 @@ def _overlay_allowed(cfg: dict) -> bool:
 
 def _make_output(win, reg: Registry, cfg: dict) -> Output:
     """The render window's output settings, seeded from config."""
-    # [output] in config.toml
+    # the store's output namespace
     oc = cfg.get("output", {})
     out = Output(win, GlfwBackend(glfw), allowed=_overlay_allowed(cfg))
     out.register(reg)
@@ -1344,13 +1345,17 @@ def _desk_table(reg: Registry, table: Bindings) -> Bindings:
     return table
 
 
-def _hand_settings(reg: Registry, cfg: dict):
+def _hand_settings(reg: Registry, cfg: dict, home: Path | None = None):
     """The hands setup as `hands.*` params — registered whether or not the
-    tracker is on, so a project or loadable patch carries it either way. hands/core.py
-    imports the SDK only inside LeapSource, so this costs nothing."""
+    tracker is on, so a project or loadable patch carries it either way: the
+    list's hands entry with this Mac's options for it laid over (`devicesettings.over`).
+    hands/core.py imports the SDK only inside LeapSource, so this costs nothing."""
     try:
         from . import hands
-        settings = hands.HandSettings.from_config(config.hands_entry(cfg))
+        listed = next((e for e in config.devices(cfg) if e.get("kind") == "hands"), None)
+        entry = None if listed is None else {
+            k: v for k, v in devicesettings.over(home, listed).items() if k not in ("role", "kind")}
+        settings = hands.HandSettings.from_config(entry)
         hands.register(reg, settings)
         return settings
     except Exception as e:  # noqa: BLE001 — a bad hands setup must not stop the show
@@ -1369,17 +1374,15 @@ def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
     in place of "tracker off", and is tried again on
     the Ports schedule. With a `store` (`detected.DeviceSet`, `main`'s) the
     registry lists what is plugged in from the first frame and watches the
-    store for units arriving; with none, `<home>/config.toml` for edits to the
-    list. The first look for MIDI ports is made here, before any frame, as it
-    takes up to a second."""
-    path = (home / config.FILE) if home is not None and store is None else None
+    store for units arriving. The first look for MIDI ports is made here,
+    before any frame, as it takes up to a second."""
     entries = config.devices(cfg)
     if isinstance(store, detected.DeviceSet):     # what is plugged in now, from the first frame
         store.detector.scan_usb()
         store.detector.look()
         entries, problems, said = store.checked()
         cfg.setdefault("notes", []).extend([*problems, *said])
-    reg = devices.DeviceRegistry(entries, ctx, path=path, clock=clock,
+    reg = devices.DeviceRegistry(entries, ctx, clock=clock,
                                  notes=cfg.setdefault("notes", []), store=store)
     reg.open_all()
     if not cfg.get("no_midi_look"):
@@ -2440,7 +2443,7 @@ def main(argv: list[str] | None = None) -> None:
     if not cfg.get("no_midi_look"):
         scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(device_list.raw))
     device_set = detected.DeviceSet(device_list, detected.Detector(home, scans=scans),
-                                    analyzers=lambda: library.install.analyzers)
+                                    analyzers=lambda: library.install.analyzers, own=detected.OWN)
     # which display shows what, likewise. --laptop leaves the rows alone: not read,
     # not written, not seeded (config.laptop's one plain window, as ever)
     display_list = (None if args.laptop else
@@ -2479,7 +2482,7 @@ def main(argv: list[str] | None = None) -> None:
     _open_presenters(slots, root_win, notes=cfg.setdefault("notes", []))
     root.pacer.choose(_slot_windows(slots), root_win)
     # the outputs published out, the root's context current; this Mac's
-    # NDI choice from the panel (publish.here.json) over config.toml's
+    # NDI choice from the panel (publish.here.json) over the output namespace's
     if not args.laptop:
         publish.apply_here(slots, publish.load_here(home))
     _open_publishers(slots, ctx, cfg.setdefault("notes", []))
@@ -2514,15 +2517,15 @@ def main(argv: list[str] | None = None) -> None:
     audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
     control = Control(audio)
     # loadable patches and the patches: in the home, or in
-    # the folder [library] path names — the machine files
-    # (config, bindings, the machine store, logs) stay in the home either way
-    # A config.toml that doesn't read says nothing of [library]: the library is where this
+    # the folder the library path names — the machine files
+    # (bindings, the machine store, logs) stay in the home either way
+    # A config that doesn't read says nothing of the library: the library is where this
     # Mac's copy says it last was, not the home, whose saves the next good launch would lose
     lp = cfg.get("library", {}).get("path", "")
     lib_root, unknown = sharedfile.library_root(lp, bool(cfg.get("error")), home / DEVICES_COPY,
                                                 home, DEVICES_FILE)
-    # No [library] path is no library: the home is never one, so nothing
-    # lists and every save is refused in words until config.toml names the Drive folder
+    # No library path is no library: the home is never one, so nothing
+    # lists and every save is refused in words until machine.json names the Drive folder
     library = (Library(home / CONFIG_UNREAD, machine=home) if unknown
                else Library(home / NO_LIBRARY, machine=home) if lib_root == home
                else Library(lib_root, machine=home))
@@ -2551,7 +2554,7 @@ def main(argv: list[str] | None = None) -> None:
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
     def hands_setup(reg: Registry):
-        return _hand_settings(reg, cfg)       # before attach: "default" includes them
+        return _hand_settings(reg, cfg, home)   # before attach: "default" includes them
 
     plug: Hotplug | None = None         # displays coming and going; made once the panel is
 
@@ -2824,7 +2827,7 @@ def main(argv: list[str] | None = None) -> None:
         panel.displays.plug = plug
         panel.displays.screens = lambda: plug.screens
     panel.reloader = api.reloader = reloader
-    panel.config_error = cfg.get("error", "")   # a config.toml that would not parse
+    panel.config_error = cfg.get("error", "")   # a config section that would not read
     if router.table.said:                       # what the launch found in bindings.json
         cfg["notes"].append(router.table.said)
     # the panel's own rows (navigation.json): its keys, and its desk buttons
@@ -2907,7 +2910,7 @@ def main(argv: list[str] | None = None) -> None:
         # its picture through. Said on the banner (until dismissed), logged
         # once. The deck it landed on, either
         if dream_io is None and deck_dreams(on):
-            why = panel.dream_error or "[dream] enabled = false in config.toml"
+            why = panel.dream_error or "dream.enabled is false in machine.json"
             render_watch.warn(f"{name} turns the dream on, but there is no dream worker ({why}); "
                               "the dream passes its picture through")
     for on in meta.decks:

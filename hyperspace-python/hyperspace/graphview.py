@@ -556,7 +556,7 @@ DESK_GROUPS = (INVARIANT, "track knobs", "device knobs", "knobs", "faders", "cli
 # schemes that are no device's: the keyboard, the built-in lanes, the modifiers
 NO_DEVICE = ("key", "lane", "lfo", "env", SEQ, modmod.SCHEME)
 PLACEHOLDER_STATUS = ("not set up on this Mac: its cables wait for it. "
-                      "[[devices]] in config.toml lists it")
+                      "it is listed once it is plugged in, or once the device list holds it")
 
 
 def desk_group(group: str, label: str, invariant: bool = False) -> str:

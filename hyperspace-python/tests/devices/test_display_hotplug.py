@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from devices._13 import Mon, _pair, rig  # noqa: F401
-from hyperspace import app, config, placement
+from hyperspace import app, config, machinestore, placement
 from hyperspace.displays import CONTROL, row
 from hyperspace.hotplug import HOLD_S, LOOK_S, REOPEN_S, SETTLE_S
 from hyperspace.outputs import Offscreen
@@ -546,9 +546,9 @@ def test_the_hold_comes_from_the_config(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HYPERSPACE_HOME", str(home))
-    (home / "config.toml").write_text('[output]\nunplug_hold_s = 8\n')
+    machinestore.write(home, "output", {"unplug_hold_s": 8})
     assert config.load()["output"]["unplug_hold_s"] == 8
-    (home / "config.toml").write_text('[output]\nunplug_hold_s = "long"\n')
+    machinestore.write(home, "output", {"unplug_hold_s": "long"})
     cfg = config.load()
     assert cfg["output"]["unplug_hold_s"] == HOLD_S and any("unplug_hold_s" in n for n in cfg["notes"])
 

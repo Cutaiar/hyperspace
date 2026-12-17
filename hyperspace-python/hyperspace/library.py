@@ -64,7 +64,7 @@ the app starts on a blank loadable patch.
                                  loaded; it follows its patch through a
                                  rename, a move, a delete and a restore
   $HYPERSPACE_HOME/patches/<slug>.json       patches
-  $HYPERSPACE_HOME/config.toml, bindings.json
+  $HYPERSPACE_HOME/machine.json, bindings.json
   <machine>/trash/<group>/[<folder>/]<slug>.<date>-<time>.json
                                  (this Mac's home, never the shared library)
                                  a loadable patch file as it was before a save
@@ -400,19 +400,19 @@ def gave_layout(owner: Any) -> None:
 _missing: set[Path] = set()
 
 
-# the library's name when config.toml names no [library] path: the shared folder is the
+# the library's name when this Mac's store names no library path: the shared folder is the
 # only library and the home is no library, so this is never a folder — nothing lists and
 # every save is refused in words
-NO_LIBRARY = "(no [library] path set)"
-NO_LIBRARY_WORDS = ("no library set — not saved. Put [library] path = \"<the Google Drive "
-                    "Hyperspace folder>\" in {config}, then restart")
+NO_LIBRARY = "(no library path set)"
+NO_LIBRARY_WORDS = ("no library set — not saved. Put \"library\": {{\"path\": \"<the Google "
+                    "Drive Hyperspace folder>\"}} in {config}, then restart")
 
 
 def missing_text(path: Path) -> str:
     """What a write into a missing shared library says, or into none at all."""
     if path.name == NO_LIBRARY:
-        return NO_LIBRARY_WORDS.format(config=path.parent / "config.toml")
-    return (f"shared library not found at {path} — not saved; fix [library] path or the "
+        return NO_LIBRARY_WORDS.format(config=path.parent / "machine.json")
+    return (f"shared library not found at {path} — not saved; fix library.path or the "
             "folder, then restart")
 
 

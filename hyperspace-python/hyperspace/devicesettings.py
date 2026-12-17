@@ -8,6 +8,12 @@ by role::
       "kinect-360": {"serial": "A00366A17971042A"}
     }
 
+**A listed device's options here** (`over`): an entry of the list both Macs
+share is this Mac's settings for its role laid over it, so the Leap's mode,
+its degrees of freedom and its MIDI out are ``devices.leap``'s keys, set on
+the Mac the Leap is plugged into. A document (`DOCUMENTS`) is never an
+entry's key.
+
 **A unit's settings are its model's `defaults` with this Mac's entry laid
 over them, key by key** (`settings`). `keep` writes only what differs from
 the default, so a setting put back to its default leaves the store.
@@ -34,6 +40,7 @@ from . import devicecatalog, machinestore
 
 LEAP = "leap"
 CALIBRATION = "calibration"
+DOCUMENTS = (CALIBRATION,)      # keys that hold a document (`Place`), not an option
 
 
 def defaults(role: str) -> dict[str, Any]:
@@ -61,6 +68,17 @@ def settings(machine: Path | None, role: str) -> dict[str, Any]:
     if machine is not None:
         out.update(stored(machine, role))
     return out
+
+
+def over(machine: Path | None, entry: dict[str, Any]) -> dict[str, Any]:
+    """`entry` (a listed device's) with this Mac's settings for its role laid
+    over it, key by key, but for `DOCUMENTS`; `entry` as it is with no
+    `machine`. The role and kind stay the entry's."""
+    if machine is None or not isinstance(entry.get("role"), str):
+        return dict(entry)
+    mine = {k: v for k, v in stored(machine, entry["role"]).items()
+            if k not in DOCUMENTS and k not in ("role", "kind")}
+    return {**entry, **copy.deepcopy(mine)}
 
 
 def keep(machine: Path, role: str, values: dict[str, Any]) -> bool:

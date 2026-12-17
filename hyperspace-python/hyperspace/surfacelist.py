@@ -208,7 +208,7 @@ class SurfaceList:
 
     @classmethod
     def open(cls, cfg: dict, home: Path) -> SurfaceList:
-        """This launch's rows, from the library config.toml names (else where this Mac's copy
+        """This launch's rows, from the library machine.json names (else where this Mac's copy
         says it last was). Waits `LAUNCH_S` for the first read at most."""
         lp = cfg.get("library", {}).get("path", "")
         notes = cfg.setdefault("notes", [])

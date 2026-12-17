@@ -237,8 +237,8 @@ def where(lib: Any) -> list[list[Any]]:
     machine = getattr(lib, "machine", root)
     missing = getattr(lib, "missing", None)
     if missing is not None and missing.name == NO_LIBRARY:
-        out = [[("library: none set — saves are off (put [library] path in "
-                 "config.toml, then restart)"), True]]
+        out = [[("library: none set — saves are off (put library.path in "
+                 "machine.json, then restart)"), True]]
     elif missing is not None:
         out = [[f"library: {missing} — not found, saves are off (restart once it is there)", True]]
     else:

@@ -78,7 +78,7 @@ SHOWN = ("still", "video")       # the folder's kinds a library lists
 THUMBS_KEPT = 512                # decoded thumbnails held for the renderer
 DECODES = 4                      # thumbnail decodes on the media pool at once, at most
 UPLOADS = 4                      # thumbnails handed to the renderer an ask, at most
-NO_SHARED = "no shared folder: set [library] path in config.toml"
+NO_SHARED = "no shared folder: set library.path in machine.json"
 
 Landing = Callable[[], dict[str, Any]]
 

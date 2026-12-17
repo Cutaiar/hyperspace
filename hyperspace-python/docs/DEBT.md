@@ -27,6 +27,27 @@ fix deletes the entry and its pointers.
 - **The proper fix:** GRAPH draws the meta controller's groups from `Install.meta_groups` in its meta section whatever patch is loaded, with delete and Update patch on them, and a delete of a mixed group one step across both stacks.
 - **Cost while it stays:** after a patch change, a group's analyzers are deleted or updated only by spawning the group again (which replaces them) or from the control API.
 
+### config-toml-reader
+
+- **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, the template in its docstring; the tests that build a config from TOML text (`config.read_toml`)
+- **What it does now:** the app reads its config from the machine store alone (`config.load`), but the TOML reader and the older-form checks stay in `config.py`, because `tools/migration` lifts an older `config.toml` through them and many tests write a config, or a `[[devices]]` list, as TOML text. The module docstring still writes the keys in the file's older form.
+- **The proper fix:** move `read_toml`, `loads`, `older_form` and the template into `tools/migration/machine.py`; give the tests a helper that builds a config from a dict through `config.from_sections`; write the docstring's keys as the store's.
+- **Cost while it stays:** `config.py` carries a reader the app never calls, and a reader of it meets two forms of one config.
+
+### config-keys-not-on-the-system-page
+
+- **Where:** `hyperspace/ui_system.py`, `hyperspace/config.py:load`
+- **What it does now:** the config's keys (`output`, `record`'s folder, `dream`, `trackpad`, `totem`, `segment`, `poi`, `library.path`) are set by a hand edit of `machine.json` with the app closed; the SYSTEM page shows the config's notes and error but edits none of the keys.
+- **The proper fix:** a SYSTEM page section per namespace that edits its keys through `machinestore.write`, checked as `config.load` checks them, each saying whether it applies now or at the next launch.
+- **Cost while it stays:** changing a config key means quitting the app and editing JSON by hand.
+
+### clouds-in-the-device-list
+
+- **Where:** `hyperspace/devices.py:CloudDevice`, `<library>/devices.json`, `loadable/clouds/`
+- **What it does now:** a recorded point cloud plays as a `cloud` entry of the shared device list, which `detected.DeviceSet` passes through unchanged.
+- **The proper fix:** a recorded cloud is a media source of the patch that plays it (a cloud node naming its file), so the device list need not hold it and goes when the meta controller holds the bridge, OSC and MIDI-out.
+- **Cost while it stays:** a cloud is set up in a file the rest of the devices no longer use.
+
 ### deviceset-over-device-list
 
 - **Where:** `hyperspace/detected.py:DeviceSet` (`__getattr__`), `hyperspace/devicelist.py`, `hyperspace/surface/players.py` (`loose`, `adopt`, `here`), `hyperspace/ui_players.py` (the tray)

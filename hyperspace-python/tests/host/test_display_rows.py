@@ -1,4 +1,4 @@
-"""The display rows: what each display shows, the shared displays.json, the library away, the seed from config.toml and which library opens."""
+"""The display rows: what each display shows, the shared displays.json, the library away, the seed from the config and which library opens."""
 
 from __future__ import annotations
 
@@ -441,7 +441,7 @@ def test_the_seed_is_spent_once_per_mac(tmp_path):
     notes = []
     opened(one, seed={"TV": row("output.2"), "New": row("output.3")}, config_says=["monitor"], notes=notes)
     assert on_disk(one) == {"TV": row("output.1")}, "the seed is spent"
-    assert any("config.toml's monitor isn't read" in n for n in notes)
+    assert any("the config's monitor isn't read" in n for n in notes)
 
     a, b = Screen("A", 0, 0, 1920, 1080, (0, 0)), Screen("B", 1920, 0, 1920, 1080, (1920, 0))
     home = _home(tmp_path / "home")
