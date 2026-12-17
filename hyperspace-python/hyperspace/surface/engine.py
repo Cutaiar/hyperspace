@@ -359,6 +359,11 @@ class Surface:
         (`library.folders`). It walks the folders: asked on a poll."""
         return libverbs.folders(self, by)
 
+    def recent(self, by: Client) -> list[str] | Refusal:
+        """This Mac's recent loadable patches, the newest first
+        (`library.recent`). It reads the disk: asked when a start screen opens."""
+        return libverbs.recent(self, by)
+
     def key_fires(self, by: Client, key: Any, held: Any, beside: Any = ()) -> bool | Refusal:
         """Does `by`'s deck's live table fire on key `key` (a GLFW name, "O")
         pressed with the modifiers `held`, the chord settled with the modifiers

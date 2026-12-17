@@ -1,6 +1,6 @@
 """The library's words: the document kinds a command names by group (the
 loadable patches, the patches, the playlists, the installs), the groups that
-keep no module presets, and the error a library call raises.
+keep no module presets, what a launch may open, and the error a library call raises.
 
 A leaf of the standard library: what the library (`library`) files by and
 what the panel names a kind by."""
@@ -18,3 +18,8 @@ NO_PRESETS = ("fx", "hands")
 
 class LibraryError(Exception):
     pass
+# what a launch opens on a Mac (`Library.launch`): the install's startup
+# patch; the patch loaded or saved last there; or the startup patch under the
+# panel's start screen of the recent patches
+LAUNCH_STARTUP, LAUNCH_LATEST, LAUNCH_SCREEN = "startup", "latest", "screen"
+LAUNCH_OPENS = (LAUNCH_STARTUP, LAUNCH_LATEST, LAUNCH_SCREEN)

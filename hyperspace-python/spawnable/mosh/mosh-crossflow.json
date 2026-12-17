@@ -1,0 +1,123 @@
+{
+ "schema": "hyperspace.patch/18",
+ "name": "mosh crossflow",
+ "note": "Two pictures' motion added: the paint inlet is dragged by its own motion and by the motion inlet's, so the second video's movement smears through the first's. A Flow of each, a Combine (add) of the two into the Mosh. Turn the Combine to max for whichever pushes harder, or set one Flow's Gain below 0 to make the two fight.",
+ "nodes": [
+  {
+   "kind": "composite"
+  },
+  {
+   "kind": "effect",
+   "file": "flow"
+  },
+  {
+   "kind": "effect",
+   "file": "flow",
+   "instance": 2
+  },
+  {
+   "kind": "effect",
+   "file": "combine"
+  },
+  {
+   "kind": "effect",
+   "file": "mosh"
+  },
+  {
+   "kind": "delay"
+  }
+ ],
+ "wires": [
+  {
+   "from": "composite.1",
+   "to": "flow.1.slot.1.image"
+  },
+  {
+   "from": "composite.1",
+   "to": "mosh.1.slot.1.image"
+  },
+  {
+   "from": "flow.1.slot.1",
+   "to": "combine.1.slot.1.image"
+  },
+  {
+   "from": "flow.2.slot.1",
+   "to": "combine.1.slot.1.field"
+  },
+  {
+   "from": "combine.1.slot.1",
+   "to": "mosh.1.slot.1.field"
+  },
+  {
+   "from": "mosh.1.slot.1",
+   "to": "delay.1.image"
+  },
+  {
+   "from": "delay.1",
+   "to": "mosh.1.slot.1.stack"
+  }
+ ],
+ "values": {
+  "flow.1.on": true,
+  "flow.2.on": true,
+  "combine.1.on": true,
+  "combine.1.how": 0,
+  "mosh.1.on": true,
+  "mosh.1.refresh": 0.01
+ },
+ "modifiers": [],
+ "routes": [],
+ "desk": [],
+ "macros": {},
+ "lfos": [],
+ "envs": [],
+ "ports": [
+  {
+   "id": "paint",
+   "type": "image",
+   "to": "composite.1.under",
+   "was": "scene"
+  },
+  {
+   "id": "motion",
+   "type": "image",
+   "to": "flow.2.slot.1.image",
+   "was": "scene"
+  },
+  {
+   "id": "out",
+   "type": "image",
+   "from": "mosh.1.slot.1",
+   "was": "output.all.image"
+  }
+ ],
+ "layout": {
+  "render:composite.1": [
+   0,
+   0
+  ],
+  "render:flow.1": [
+   240,
+   -160
+  ],
+  "render:flow.2": [
+   240,
+   -360
+  ],
+  "render:combine.1": [
+   480,
+   -240
+  ],
+  "render:mosh.1": [
+   720,
+   0
+  ],
+  "render:delay.1": [
+   720,
+   220
+  ]
+ },
+ "units": {
+  "fx.depth": "taper"
+ }
+}

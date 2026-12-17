@@ -16,6 +16,11 @@
 //   u_phase    float     — the effect's clock: seconds × its speed fader
 //   u_time     float     — seconds, wall clock (for flicker that must not
 //                          stop when the speed is 0)
+//   u_dt       float     — seconds since the chain's last frame (1/60 on its
+//                          first, a quarter second at most): what a per-frame
+//                          step scales by, so a look holds at any frame rate
+//   u_frame    int       — the chain's frame count: one number for every pass
+//                          of a frame, the next on the next
 //   u_<clock>  float     — a `// @clock u_<clock> <rate-param> [period]` line
 //                          at the top of a file: a phase fx.py integrates
 //                          every frame at speed × that param (wrapped to the
@@ -23,6 +28,9 @@
 //                          The rate may be a product, `drift*scale` (each of
 //                          the file's own params once): warp's scroll counted
 //                          in cells, so a scale step slides nothing.
+//                          `// @clock u_<c> u_<source> down u_<ladder>` is a
+//                          carried clock: add it to j × u_<source> to turn level
+//                          j of an endless zoom that u_<ladder> counts (fx.py)
 //                          THE RULE: no shader multiplies u_phase or u_time by
 //                          a param — `u_phase * u_drift` jumps the field by
 //                          phase × Δdrift on a knob step, hours into a set;

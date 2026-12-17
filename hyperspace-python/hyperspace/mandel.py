@@ -599,6 +599,7 @@ DIVE_POINTS = (
 NO_POINT = "free"       # the picker's first choice: the view is at none of them
 DIVE_AT, DIVE_SNAP = "dive_at", "dive_snap"
 EXTRAS = (DIVE_AT, DIVE_SNAP)      # the params `declare` adds, by key: the strip's own rows
+EXTRAS_ABOVE = "dive"              # … drawn right above this param's row
 
 SNAP_STARTS = 9         # the search starts from a grid of this many points a side
 SNAP_STEPS = 2048       # … follows each one's orbit at most this far

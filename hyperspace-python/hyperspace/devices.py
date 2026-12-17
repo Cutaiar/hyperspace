@@ -59,7 +59,7 @@ feed slot (after the analyzer's lanes, before the LFOs and the pass):
 each device publishes its vectors. `send` runs after `reg.apply`: the
 sinks. One device's exception never stops the frame: it is recorded
 on the device (`status = "error: …"`) and on the registry (`error`, the
-hot-reload toast), and the next device runs.
+red banner), and the next device runs.
 
 **Coming and going — whose job reconnect is.** The registry retries a
 device whose `open()` *raised*: `error: …`, said once (stderr and the
@@ -96,7 +96,7 @@ import functools
 import math
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
@@ -265,6 +265,8 @@ class Base:
     its own passes `io` and needs neither."""
 
     kind = ""
+    # the kind as the SYSTEM page's tiles name it; "" names it by `kind` itself
+    kind_words = ""
     schemes: tuple[str, ...] = ()
     feeds: tuple[str, ...] = ()
     layers: tuple[str, ...] = ()
@@ -492,6 +494,7 @@ class MidiDevice(Base):
     itself (`midi.Ports.retry`), redrawing every light when it comes."""
 
     kind = "midi"
+    kind_words = "MIDI desk"
     schemes = ("cc", "note", "pitch")
     feeds = ()                  # MIDI is never a feed source: every message is a row
     wants = ("desk",)           # a knob or a button completes a desk learn
@@ -820,8 +823,10 @@ class PadDevice(Base):
 
     def send(self, reg, analyzer) -> None:
         """The sink rows on this pad's ports, read after `reg.apply`, as one
-        `Effects` over the pad's identity (`pad_effects`); the hid reader
-        writes it only when it changed."""
+        `Effects` over the pad's identity (`pad_effects`), and over that,
+        while output 1 is recorded, the recording's lights
+        (`recording_effects`); the hid reader writes it only when it
+        changed."""
         io = self.io
         if io is None or not getattr(io, "on", False) or not hasattr(io, "send_effects"):
             return
@@ -834,7 +839,11 @@ class PadDevice(Base):
         if table is not None and hasattr(table, "sinks"):
             from .routing import sink_values
             vals = sink_values(table.sinks(self.role), reg, analyzer)
-        io.send_effects(pad_effects(vals, self.identity))
+        effects = pad_effects(vals, self.identity)
+        rec = reg.get(RECORD_PARAM) if reg is not None else None
+        if rec is not None and rec.value:
+            effects = recording_effects(effects, time.monotonic())
+        io.send_effects(effects)
 
     @property
     def identity(self) -> tuple[tuple[int, int, int], int]:
@@ -1151,6 +1160,24 @@ def pad_effects(vals: dict[int, float], identity) -> object:
                         rumble_low=ch("rumble.low") or 0.0,
                         rumble_high=ch("rumble.high") or 0.0,
                         left=trig("trigger.left"), right=trig("trigger.right"))
+
+
+# while output 1 is recorded (media/record.py's `record.on`) a pad with a
+# light bar says so: the bar blinks red, full then dim
+RECORD_PARAM = "record.on"
+RECORD_LIGHT = (255, 0, 0)
+RECORD_DIM = 0.2         # the blink's low half, of the full red
+RECORD_BLINK_S = 1.0     # one blink, full then dim
+
+
+def recording_effects(effects, now: float):
+    """`effects` as a pad shows them while the app records, at `now`
+    (seconds, any steady clock): the light bar red in place of its colour,
+    full for the first half of each `RECORD_BLINK_S` and dim for the
+    second. Everything else is left as it is."""
+    full = (now % RECORD_BLINK_S) < RECORD_BLINK_S / 2
+    k = 1.0 if full else RECORD_DIM
+    return replace(effects, light=tuple(round(c * k) for c in RECORD_LIGHT))
 
 
 class BridgeDevice(Base):
@@ -1755,6 +1782,7 @@ class AudioInDevice(Base):
     file, mix) is an error."""
 
     kind = "audio-in"
+    kind_words = "audio in"
     schemes: tuple[str, ...] = ()
     feeds: tuple[str, ...] = ()
     wants: tuple[str, ...] = ()
@@ -1985,6 +2013,13 @@ def kind_class(kind: str) -> type[Base] | None:
     return kinds().get(kind)
 
 
+def kind_words(kind: str) -> str:
+    """`kind` as the SYSTEM page names it: its class's `kind_words`, else
+    `kind` itself (a kind the registry lacks included)."""
+    cls = kind_class(kind)
+    return (cls.kind_words if cls is not None else "") or kind
+
+
 def __getattr__(name: str):
     """`KINDS` and `HandsDevice`, read lazily (`kinds`)."""
     if name == "KINDS":
@@ -2176,7 +2211,7 @@ class DeviceRegistry:
         self.listeners: list = []
         self._say_players()
         self._seed_sinks(self.entries)   # an old `send` list → the meta controller's sink rows, once
-        self.error = ""              # this frame's first device error (the toast)
+        self.error = ""              # this frame's first device error (the banner's)
         # a device handed in with its adapter (tests, the frame-order stubs) is open
         self._opened: set[str] = {d.role for d in self.devices if getattr(d, "io", None) is not None}
         self._retry: dict[str, tuple[int, float]] = {}   # role → (misses, next try)

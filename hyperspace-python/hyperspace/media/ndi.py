@@ -121,6 +121,7 @@ class NdiKind(live.LiveKind):
     Entry: ``extra_ips = ["192.168.1.50", …]`` (default none)."""
 
     kind = "ndi"
+    kind_words = "NDI in"
     lib = "cyndilib"
 
     def __init__(self, *a, **kw):

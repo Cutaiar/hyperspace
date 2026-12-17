@@ -115,8 +115,6 @@ def strip(panel, sel: str) -> None:
     # no order slider — an effect's place is its wires (GRAPH)
     panel._combo(f"{pre}.blend")
     drawn(f"{pre}.blend")
-    for pid in _extras(panel, pre, spec["extras"]):
-        drawn(pid)
     params = spec["params"]
     mode = _values(c, sel, ("mode",)).get("mode", 0)
     labels = {p["key"]: p["label"].lower() for p in params}
@@ -127,7 +125,12 @@ def strip(panel, sel: str) -> None:
                      mode, pads)
     if pads:
         shown = knob_runs(shown, lambda k: ui_fields.is_knob(panel, f"{pre}.{k}"))
+    shown = with_extras(shown, spec["extras"], spec["extras_above"])
     for label, keys in shown:
+        if label == EXTRAS:
+            for pid in _extras(panel, pre, keys):
+                drawn(pid)
+            continue
         if label == KNOBS:                  # knob params, side by side
             rects.update(knob_rows(panel, pre, keys, labels))
             continue
@@ -183,6 +186,16 @@ def strip(panel, sel: str) -> None:
         _relearn_frame(panel, rects)
 
 
+def with_extras(rows: list[tuple[str, list[str]]], extras: list[str], above: str
+                ) -> list[tuple[str, list[str]]]:
+    """`rows` with the row of `extras`, labelled `EXTRAS`, right above the row
+    that holds `above`; first when none does, and `rows` as it is without extras."""
+    if not extras:
+        return rows
+    at = next((i for i, (_, keys) in enumerate(rows) if above in keys), 0)
+    return [*rows[:at], (EXTRAS, extras), *rows[at:]]
+
+
 def _extras(panel, pre: str, keys: list[str]) -> Iterator[str]:
     """The params `keys` an effect's Python half adds, on one row named for the
     first: a picker for an enum, a button for a trigger, the pickers sharing
@@ -217,6 +230,7 @@ def _extras(panel, pre: str, keys: list[str]) -> Iterator[str]:
 ROW_SUFFIXES = (("_lo", "_hi"), ("_from", "_to", "_turn"), ("_from", "_to"),
                 ("_hue", "_sat", "_val"))
 ARROW = "→"
+EXTRAS = "\0extras"    # the label of the Python half's own row (`with_extras`)
 KNOBS = "\0knobs"      # the label of a merged run of knob params (`knob_runs`)
 KNOB_WORDS_MIN = 36.0   # px: the least room a knob field leaves its words ("360°", a short label)
 TURN_W = 64         # px: the hue row's turn slider, after from → to

@@ -6324,6 +6324,8 @@ class FieldEffect(Effect):
                 held.add(id(pic))
                 src.paint(frame, spare)
         kw: dict = {"opaque": 0, "res": tuple(frame.size)}
+        if src is not None:
+            kw["source"] = frame.key(src.name)     # its picture's name this frame
         aux = self._aux(frame, fbo)
         if aux is not None:
             kw["aux"] = aux

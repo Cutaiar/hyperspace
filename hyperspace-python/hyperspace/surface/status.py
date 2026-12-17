@@ -22,7 +22,7 @@
   ``desk_rows`` the same as data (`desk_log_rows`).
 
 `wants(surface, deck)` is what the loaded patch wants that this environment
-lacks, as GRAPH's head, the PRESET strip and OUTPUT say it: ``chip``, "2
+lacks, as the footer, the PRESET strip and OUTPUT say it: ``chip``, "2
 devices missing" (`devices.missing_chip`; None while every wanted device is
 there), ``lines``, one per device lacking (`devices.want_lines`), and
 ``windows``, one per output window the patch wires or cuts that nothing
@@ -117,7 +117,8 @@ def gpu_rows(fade: Any, renderer: Any) -> list[dict[str, Any]]:
 
 def device_rows(registry: Any) -> list[dict[str, Any]]:
     """One dict per listed device (`DeviceRegistry.lines`): ``role``,
-    ``kind``, ``status`` (``connected``, ``lost``, ``off`` or ``error: …``),
+    ``kind``, ``words`` (the kind as the SYSTEM page names it,
+    `devices.kind_words`), ``status`` (``connected``, ``lost``, ``off`` or ``error: …``),
     ``sources`` (how many), ``last``, and ``under``: for an analyzer, the
     role of the listed device it listens to (`AnalyzerDevice.source`), ""
     otherwise. In the list's order, but an analyzer under a listed source
@@ -135,7 +136,8 @@ def device_rows(registry: Any) -> list[dict[str, Any]]:
             under.setdefault(src, []).append(r)
 
     def said(role, kind, status, n, last, src="") -> dict[str, Any]:
-        return {"role": str(role), "kind": str(kind), "status": str(status), "sources": int(n),
+        return {"role": str(role), "kind": str(kind), "words": devices.kind_words(str(kind)),
+                "status": str(status), "sources": int(n),
                 "last": str(last or ""), "under": src, "analyzer": role in sources}
 
     out = []
