@@ -93,6 +93,10 @@ Mosh (`mosh-swirl`). Every knob off, it passes the field through untouched.
 - **Key frames on demand:** Refresh routed from a kick, an envelope, a pad.
 - **Bloom:** Flow Hold, up to a frozen motion that streams on.
 - **Motion transfer:** one picture's Flow into another's Mosh (`mosh-transfer`).
+- **Fields and flows combined:** two pictures' motion added (`mosh-crossflow`),
+  one picture's motion masked by another's brightness (`mosh-lit-transfer`), a
+  picture's colours as a wind added to a motion (`mosh-colour-wind`). Any field
+  goes into Mosh's field port, in frame heights per 1/60 s.
 - **Motion arithmetic:** Gain and Motion (scale or reverse it), Turn (rotate it).
 - **The codec look:** Block (per-square motion, whole pixels, per-square gate)
   and Heal cells (intra-refresh squares), with Split for colour fringes.

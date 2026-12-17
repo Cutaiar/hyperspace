@@ -22,7 +22,7 @@ bottom (``page``):
               (loadable.py): loaded patch ● · new · save · as — the
               name is a readout. No list and no arrows: which patch a deck
               holds is the meta controller's to choose — open on GRAPH's
-              deck row (ui_browse.py), a pad, the walk, the browser below
+              patch card (ui_browse.py), a pad, the walk, the browser below
               A name typed here (as, or save on a patch with no
               file) saves in the folder the browser is in, and at the
               library's top beside the loaded patch (`save_place`); the
@@ -419,7 +419,7 @@ def keys(panel) -> None:
         _send(panel, Command("save", LOADABLE), f"save {LOADABLE}", (LOADABLE,))
 
 
-# ---- duplicate, on GRAPH's deck row: one press, a new patch ----
+# ---- duplicate, on GRAPH's patch card: one press, a new patch ----
 
 DUPLICATE = "duplicate"
 DUPLICATE_ID = "graph.duplicate"  # the chip's id, for `tests/ui_driver.py`
@@ -440,8 +440,8 @@ SAVE_AS_ID = "graph.duplicate.save_as"       # …its two items
 SAVE_AS = "save as"
 SAVE_TO_ID = "graph.duplicate.save_to"
 SAVE_TO = "save to"
-NAMING = "graph.duplicate"       # `_state`'s naming key while the deck row's field is open
-FIELD_W = 200.0                  # that field, on the deck row
+NAMING = "graph.duplicate"       # `_state`'s naming key while the patch card's field is open
+FIELD_W = 200.0                  # that field, on the patch card
 SAVE_AS_TIP = ("Type a name: the deck is saved as a new patch of that name in the loaded "
                "patch's folder, and takes the next empty pad. A name already taken is "
                "refused: nothing is written over.")
@@ -489,7 +489,7 @@ def save_named(panel, name: str, folder: str | None = None, *,
     """Save the panel's deck as a new patch called `name` (`save_new`:
     `MetaState.save_named`, never over a file); `name` is folder-qualified, or with
     `folder` one leaf in it. Once it has landed the chip shows it, as `duplicate`
-    does; refused (why is on the footer), the deck row's field opens again on the
+    does; refused (why is on the footer), the patch card's field opens again on the
     name with `reopen`, to type another. The name sent, or None with nothing sent."""
     said = _loaded(panel)
     if said is None:
@@ -508,7 +508,7 @@ def save_named(panel, name: str, folder: str | None = None, *,
 
 
 def _name_in_folder(panel, typed: str) -> bool:
-    """The deck row's field committed: `typed` in the loaded patch's folder (the
+    """The patch card's field committed: `typed` in the loaded patch's folder (the
     read's ``folder``). A ``/`` typed is part of the name, never a folder."""
     said = _loaded(panel)
     folder = said["folder"] if said is not None else ""
@@ -516,7 +516,7 @@ def _name_in_folder(panel, typed: str) -> bool:
 
 
 def begin_save_as(panel) -> None:
-    """**save as**: the deck row's name field opens, holding the name one press
+    """**save as**: the patch card's name field opens, holding the name one press
     would give (moo 2), selected, so typing replaces it."""
     files = _files(panel)
     if files is None:
@@ -530,32 +530,28 @@ def _files(panel) -> dict | None:
     return client.files(LOADABLE) if client is not None else None
 
 
-def duplicate_w(panel) -> float:
-    """The room **duplicate** takes on the deck row: the chip and its ▾, or, while a
-    name is typed there, the field and its **ok** and **×**."""
-    sp = imgui.get_style().item_spacing.x
-    if _state(panel).get("naming") == NAMING:
-        return FIELD_W + sp + ui.chip_w("ok", "×")
-    return ui.chip_w(duplicate_label(panel)) + 1 + ui.chip_w(MORE)
-
-
-def duplicate_chip(panel) -> bool:
-    """**duplicate** on GRAPH's deck row, beside **open** (ui_browse): one press saves
+def duplicate_chip(panel, room: float | None = None) -> bool:
+    """**duplicate** on GRAPH's patch card, under **open** (ui_browse): one press saves
     (`duplicate`), and the chip reads "saved <name>", lit, for `SAVED_S`. Its menu is
     `preset.save_new`'s, so Learn puts the same press on a desk or pad button. The ▾
     joined to its right opens **save as** (`begin_save_as`: a
     name field takes the chip's place) and **save to** (ui_browse's dialog
-    in save mode). True when the chip itself was pressed."""
-    if _name_field(panel, NAMING, lambda n: _name_in_folder(panel, n), width=FIELD_W):
+    in save mode). `room` is the width the card leaves the chip and its ▾: its
+    words and the name field are cut to it. True when the chip itself was pressed."""
+    sp = imgui.get_style().item_spacing.x
+    field = FIELD_W if room is None else min(FIELD_W, room - 2 * sp - ui.chip_w("ok", "×"))
+    if _name_field(panel, NAMING, lambda n: _name_in_folder(panel, n), width=field):
         return False
     words = duplicate_label(panel)
-    hit = ui.lit_chip(f"{words}##{DUPLICATE_ID}", words != DUPLICATE)
+    lit = words != DUPLICATE
+    if room is not None:
+        words = ui.fit_text(words, room - 1 - ui.chip_w(MORE) - 2 * ui.CHIP_PAD.x)
+    hit = ui.lit_chip(f"{words}##{DUPLICATE_ID}", lit)
     client = ui_client.of(panel)
     p = client.view(SAVE_PARAM) if client is not None else None
     if p is not None:
         saved = _state(panel).get("saved")
-        tip = (f"Saved {saved[0]}.\n\n{DUPLICATE_TIP}"
-               if words != DUPLICATE and saved else DUPLICATE_TIP)
+        tip = f"Saved {saved[0]}.\n\n{DUPLICATE_TIP}" if lit and saved else DUPLICATE_TIP
         panel._tip(p, tip)
         panel._ctx(p, ".duplicate")
         panel._learn_frame(p)
@@ -565,7 +561,7 @@ def duplicate_chip(panel) -> bool:
     return hit
 
 
-# ---- new and save, on GRAPH's deck row ----
+# ---- new and save, on GRAPH's patch card ----
 
 NEW = "new"
 NEW_ID = "graph.new"
@@ -575,7 +571,7 @@ SAVE_ID = "graph.save"     # the ▾'s save item, for `tests/ui_driver.py`
 
 
 def new_w(panel) -> float:
-    """The room **new** takes on the deck row; 0 where it is not drawn."""
+    """The room **new** takes on the patch card; 0 where it is not drawn."""
     return ui.chip_w(NEW) if _has_new(panel) else 0.0
 
 
@@ -589,7 +585,7 @@ def _new(panel) -> None:
 
 
 def new_chip(panel) -> None:
-    """**new** on GRAPH's deck row: a blank patch on the deck the panel shows, its
+    """**new** on GRAPH's patch card: a blank patch on the deck the panel shows, its
     chain laid out where the canvas is looking. One undo step. Nothing with no
     loaded patch (a panel from a test without a library)."""
     if not _has_new(panel):
@@ -628,7 +624,7 @@ def _save_item(panel) -> None:
 def deck_edited(panel) -> bool:
     """Has the panel's deck moved off the patch it was loaded from? False with
     nothing loaded, or no library (a panel from a test without one). On the list's
-    poll cadence, as the deck row is drawn every frame."""
+    poll cadence, as the patch card is drawn every frame."""
     said = _loaded(panel)
     if said is None or said["current"] is None:
         return False
@@ -712,7 +708,7 @@ def strip(panel, group: str) -> None:
 
     # ◀ name ▶ — the arrows step by name order; a module strip's name opens its list.
     # The loadable patches' strip is the name alone: which patch a deck holds is the
-    # meta controller's to choose (open on GRAPH's deck row, a pad, the walk)
+    # meta controller's to choose (open on GRAPH's patch card, a pad, the walk)
     arrows = group != LOADABLE
     imgui.begin_disabled(not listing)
     if arrows:
@@ -734,7 +730,7 @@ def strip(panel, group: str) -> None:
             ui.tooltip(f"no patch loaded{on_deck}")
         elif group == LOADABLE:
             ui.tooltip(f"{cur}{on_deck}  ·  the loaded patch — open on the graph's "
-                       "deck row picks another")
+                       "patch card picks another")
         else:
             ui.tooltip(f"{cur}  ·  click for the list")
     st["rects"].pop(f"strip.{group}.dot", None)

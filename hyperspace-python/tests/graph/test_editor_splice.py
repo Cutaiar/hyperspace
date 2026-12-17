@@ -197,6 +197,8 @@ def test_a_free_effect_let_go_on_a_cable_is_inserted_and_a_wired_one_moves_with_
     assert pressed[0] == "render:pattern.1" and lit["hint"] == "over" and not lit["hot"]
     assert probe["words"].startswith("hold ⌘")
     assert wires_of(rig.lib) == {*RUN, *more}
+    drag_to(rig, probe, "render:pattern.1", (mid[0], mid[1] + 260))     # off the cable again
+    assert wires_of(rig.lib) == {*RUN, *more}
     centre_on(rig, probe, (mid[0], mid[1] + 150))
     c, mid = cable_mid(rig, "rin:output.all/image")
     pressed, lit = drag_to(rig, probe, "render:pattern.1", mid, cmd=True)
@@ -398,7 +400,7 @@ def test_a_drop_that_cannot_splice_is_refused_in_words_and_dims_nothing(rig, mon
         k = "slot" if kind == "effect" else kind     # (an effect splices by its slot 1)
         assert all(G.WIRED_TAKES[k][p] == G.IMAGE for p in ins), kind
         assert (G.WIRED_MAKES[k] if not out else G.SEGMENT_PINS[out]) == G.IMAGE, kind
-    pins = (*G.SEGMENT_PINS, "cover", G.DEPTH_PORT, "echo")      # a pin is its node's
+    pins = (*G.SEGMENT_PINS, "cover", G.DEPTH_PORT, "relief", "echo")    # a pin is its node's
     for kind in G.WIRED_MAKES:
         if kind in graphview.INSERT_PORTS or kind in pins:
             continue

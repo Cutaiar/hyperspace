@@ -186,3 +186,18 @@ def test_two_macs_on_one_library_land_the_same_analyzers(catalog, tmp_path):
         groupmeta.land(r.lib, "full-band", BAND)
     assert one.lib.meta_state.analyzers == two.lib.meta_state.analyzers
     assert set(one.lib.meta_state.analyzers) == {"kick", "vox"}
+
+
+def test_a_group_picked_in_the_patch_picker_lands_its_analyzers_in_the_meta_controller(
+        rig, monkeypatch):
+    from hyperspace import ui_patch_picker, ui_routing
+    st = ui_graph._state(rig.panel)
+    ui_patch_picker.open_picker(st, (100.0, 50.0))
+    monkeypatch.setattr(ui_patch_picker, "draw",
+                        lambda st, panel, rows, on_pick, *a, **k: (on_pick("full-band"), "full-band")[1])
+    assert ui_graph.patch_picker(rig.panel, st) == "full-band"
+    if ui_routing.sheet(rig.panel) is not None:
+        ui_routing.settle_sheet(rig.panel, True)
+    meta = rig.lib.meta_state
+    assert set(meta.analyzers) == {"kick", "vox"}
+    assert meta.meta_groups["full-band"]["members"] == ["kick", "vox"]

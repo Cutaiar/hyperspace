@@ -36,8 +36,8 @@ from ._3 import ANALYZER_NODE, list_analyzer, pane  # noqa: F401
 
 
 def node_point(monkeypatch, st) -> dict:
-    """Each frame: the left-most node with a selection view drawn on the canvas, left of the
-    pane, as (its id, a screen point inside its title) —
+    """Each frame: the left-most node with a selection view drawn on the canvas, between the
+    rail and the pane, as (its id, a screen point inside its title) —
     read while the editor draws — and under "points" every such node's point, by id."""
     seen: dict = {}
     real = ui_graph._moved
@@ -49,7 +49,8 @@ def node_point(monkeypatch, st) -> dict:
             if n.kind == "modifier" or not ui_graph.drawn_node(st_, n):
                 continue
             at = ed.canvas_to_screen(ed.get_node_position(ed.NodeId(ui_graph._id(st_, "n:" + n.id))))
-            if 0 < at.x + 12 < left - 20 and 0 < at.y < top + h - 20:
+            rail = float(st_.get("rail_takes") or 0.0)
+            if rail < at.x < left - 32 and 0 < at.y < top + h - 20:
                 points[n.id] = (at.x + 12, at.y + 8)
         plain = [(xy, nid) for nid, xy in points.items()
                  if ui_graph.page_node(view.node(nid)) is None
@@ -92,7 +93,8 @@ def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, m
     assert ui_pane.showing(r.panel) == "selection" and st["pane_drawn"] == ["selection"]
     d.run(d.click("pane.loadable"), d.park(), d.wait(1))
     (px, py), _size = st["details_rect"]
-    d.run(d.click((px - 6, py + 6)), d.wait(3))       # the bare canvas by the pane's corner
+    under = py + ui_graph.card_h() + 24               # (the pane's top is the head's)
+    d.run(d.click((px - 6, under)), d.wait(3))        # the bare canvas by the pane's edge
     assert r.panel.graph_selected is None
     assert ui_pane.showing(r.panel) == "loadable"
 
@@ -167,7 +169,7 @@ def test_a_page_node_shows_its_section_in_place_of_the_selection(pane, monkeypat
     r, d = pane
     p, st = r.panel, _st(r)
     in_view(r)
-    in_view(r, "render:output.all", at=(1000, 300))       # a page node the canvas shows
+    in_view(r, "render:output.all", at=(700, 300))       # a page node the canvas shows
     seen = node_point(monkeypatch, st)
     hist = p.history = ui.PageHistory(ui.view_of(p))
 

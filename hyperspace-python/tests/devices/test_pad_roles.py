@@ -439,8 +439,9 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
             dev.act(router)
         assert (reg["shape.1.depth4"].base != pytest.approx(depth, abs=1e-6)) is rides, model.id
 
-    # a learn leaves the Edge's save and its four chase buttons alone and takes every other
-    own = {"MENU", "LP", "RP", "LFN", "RFN"}
+    # a learn leaves the Edge's record, its save and its four chase buttons alone and takes
+    # every other
+    own = {"VIEW", "MENU", "LP", "RP", "LFN", "RFN"}
     reg, _, _, pad = layout_rig(EDGE)
     assert own < set(pad.buttons_named)
     dev = PadDevice("edge", {}, Context(reg=reg), io=pad)

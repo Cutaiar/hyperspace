@@ -3,8 +3,9 @@
 Tempo is one clock for both decks and every patch: a patch load, a deck
 switch or a crossfade never moves it, and the LFOs and the sequencer only
 read it. So its controls sit at the head's right (`ui_graph._head`),
-beside the decks and the canvas's chips, drawn whatever the side pane
-shows — one block, `BLOCK_W` × `BLOCK_H`:
+last of its cards, drawn whatever the side pane shows — one block,
+`BLOCK_W` × `BLOCK_H`, or a bar that opens it where the head is too
+narrow for every card (`ui_graph.head_bars`):
 
   ┌──────────────────────┐ ┌───┐
   │ TAP           3 taps │ │ + │

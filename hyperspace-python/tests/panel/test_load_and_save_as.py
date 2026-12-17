@@ -1,4 +1,4 @@
-"""GRAPH's deck row: open opens the library's patch folder and loads a pick onto the deck off air;
+"""GRAPH's patch card: open opens the library's patch folder and loads a pick onto the deck off air;
 duplicate writes a new patch beside the loaded one; save as never writes over a file, and save to
 replaces the patch whose file the dialog asked to replace; new starts a blank patch and save writes
 the deck back over its own file."""
@@ -12,14 +12,14 @@ from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import loadable, ui_client, ui_loadable
+from hyperspace import loadable, ui_client, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE
 
 FOLDER = "4-install-nov/distort"
 
 
 def _stand_in_meta(r):
-    """Enough of a meta controller for GRAPH's deck row: the panel on deck 1, on air."""
+    """Enough of a meta controller for GRAPH's patch card: the panel on deck 1, on air."""
     one, two = NS(name="deck 1"), NS(name="deck 2")
     m = NS(decks=(one, two), panel=one, on_air=one, timed=None, moved=[],
            deck_name=lambda deck: deck.name, playing=None, bars_copy=lambda: None)
@@ -81,9 +81,9 @@ def _one_click(tmp_path, monkeypatch):
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        assert ui_loadable.DUPLICATE_ID in d.rects                   # beside open
+        assert ui_loadable.DUPLICATE_ID in d.rects                   # on open's card
         load, save = d.rects["graph.load"], d.rects[ui_loadable.DUPLICATE_ID]
-        assert save[0] > load[2] and abs(save[1] - load[1]) < 1      # on its line, right of it
+        assert save[1] >= load[3] and save[0] - load[0] < ui_graph.PATCH_W   # the row under it
         r.reg["shape.1.bright"].set(0.37)
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
