@@ -64,7 +64,7 @@ the app starts on a blank loadable patch.
                                  loaded; it follows its patch through a
                                  rename, a move, a delete and a restore
   $HYPERSPACE_HOME/patches/<slug>.json       patches
-  $HYPERSPACE_HOME/machine.json, bindings.json
+  $HYPERSPACE_HOME/machine.json (its meta controller's rows, meta.desk, among it)
   <machine>/trash/<group>/[<folder>/]<slug>.<date>-<time>.json
                                  (this Mac's home, never the shared library)
                                  a loadable patch file as it was before a save

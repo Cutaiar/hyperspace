@@ -23,7 +23,7 @@ import pytest
 from conftest import boot_home
 from pythonosc.udp_client import SimpleUDPClient
 
-from hyperspace import config, devices, learn, osc
+from hyperspace import config, devices, learn, osc, routing
 from hyperspace.routing import Binding, press_momentary
 from hyperspace.surface import status
 
@@ -302,7 +302,7 @@ def test_a_learn_for_the_role_takes_a_hit_as_a_row_and_a_moved_fader_as_a_route(
     (row,) = [b for b in table.bindings if b.source == "phone:pad"]
     assert (row.target, row.op) == ("shape.1.points", "toggle")
     assert reg["shape.1.points"].value == points        # the learning press acts on nothing
-    assert "phone:pad" in (s.home / "bindings.json").read_text()     # the meta controller's, as a pad's
+    assert "phone:pad" in routing.bindings_path(s.home).read_text()     # the meta controller's, as a pad's
     c.send_message("/pad", 1.0)
     _until(s, lambda: reg["shape.1.points"].value != points, "the learned row")
     # a fader moved from its rest becomes a route

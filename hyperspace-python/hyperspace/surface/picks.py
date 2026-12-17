@@ -62,7 +62,7 @@ def desk_target(p: Any) -> bool:
 def pad_target(p: Any) -> bool:
     """Can a pad button be put on `p`? `desk_target`'s rule but for a meta
     param, which takes one: a pad row is the meta controller's own, in
-    `bindings.json`, and no loadable patch's."""
+    `meta.desk`, and no loadable patch's."""
     return p.kind is not Kind.TEXT and p.id not in (SHIFT_PARAM, SAVE_PARAM)
 
 

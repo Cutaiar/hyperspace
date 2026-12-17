@@ -151,14 +151,14 @@ and the file is left as it is (`older_form`).
                             # Several MIDI desks: one entry each, its
                             # own `profile` — "apc40", or "generic" (plain CC /
                             # note / pitch, no feedback; it needs a `port`). The
-                            # first MIDI entry whose profile is bindings.json's
+                            # first MIDI entry whose profile is meta.desk's
                             # ("apc40"), else the first listed, owns the
                             # unqualified rows (cc:0:7); another's carry its role
                             # (cc@launch:0:7), which Learn desk writes for you:
                             #   [[devices]]  role = "launch"  kind = "midi"
                             #                profile = "generic"  port = "Launch Control"
                             # SHIFT (desk.shift) is the first MIDI role's latch;
-                            # bindings.json's "profile" never overrides an entry's.
+                            # meta.desk's "profile" never overrides an entry's.
                             # **Read once per Mac, as the seed of
                             # devices.json in the library, which then says, on both
                             # Macs:** a new controller comes in by dragging it from the
@@ -177,7 +177,7 @@ and the file is left as it is (`older_form`).
                             #   bridge's.) A hands entry's `out` becomes this entry
                             #   at load (one note when the file wrote it), unless the list has a
                             #   midi-out carrying that role already. What a sink
-                            #   sends is the meta controller's sink rows in bindings.json
+                            #   sends is the meta controller's sink rows in meta.desk
                             #   ("param:shape.1.bright" or "lane@analyzer:3" → "bridge:3"):
                             #   ROUTING's sinks, or right-click → Learn sink ▸.
                             #   A bridge's send becomes those rows the first launch
@@ -267,7 +267,7 @@ and the file is left as it is (`older_form`).
     cc = 16                 # cc14: the first lane's MSB controller, 0–31 (32−cc lanes)
     rate = 100              # messages a second per lane at most (0 = every frame)
     send = ["lane@analyzer:*"]   # what goes out, in lane order: "lane@kick:*", "lane@kick:3", "param:<id>"
-                            # — read once, into bindings.json's sink rows
+                            # — read once, into meta.desk's sink rows
     in_lanes = 16           # size of the `ext` vector the inbound lanes fill
 
     [dream]                 # the look-back's Deep Dream worker (dream.py, torch)
@@ -331,7 +331,7 @@ and the file is left as it is (`older_form`).
                             # It holds the library: presets/, projects/, the module
                             # groups (fx/, dream/, band/…) and trash/.
                             # Machine files stay in the home: this config.toml,
-                            # bindings.json, machine.json,
+                            # meta.desk, machine.json,
                             # logs and weights/. `~` is expanded; a relative path is
                             # relative to this file's folder. If the folder is
                             # missing at launch it is never created: a warning says

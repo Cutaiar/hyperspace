@@ -45,6 +45,9 @@ what changed:
    ``record.here.json``, whose preset and sound are keys of ``record``.
 8. ``players.json`` (``players/1``), who holds what and who is off air, as
    the meta controller's ``players``, where it holds none. Backed up and removed.
+9. ``bindings.json`` (as the earlier step leaves it, the current
+   ``hyperspace.bindings`` schema), the meta controller's rows, as its ``desk``
+   (`routing.DeskPlace`), where it holds none. Backed up and removed.
 
 A second run finds nothing to do. Nothing here is imported under `hyperspace/`.
 """
@@ -60,7 +63,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from hyperspace import config, devicesettings, machinestore, patches
+from hyperspace import config, devicesettings, machinestore, patches, routing
 from hyperspace import devicecatalog as cat
 
 from . import machine as machine_files
@@ -409,6 +412,16 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
             out.said.append(f"{PLAYERS} → the meta controller's players")
         else:
             out.said.append(f"{held}: not {PLAYERS_SCHEMA}: left")
+    rows = home / routing.FILE
+    if rows.is_file():
+        doc = _read(rows)
+        if isinstance(doc, dict) and doc.get("schema") == routing.SCHEMA:
+            if routing.DESK not in meta:
+                out.meta = {**out.meta, routing.DESK: doc}
+            out.files.append(rows)
+            out.said.append(f"{routing.FILE} → the meta controller's {routing.DESK}")
+        else:
+            out.said.append(f"{rows}: not {routing.SCHEMA} (the earlier step lifts it): left")
     return out
 
 

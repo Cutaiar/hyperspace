@@ -241,7 +241,7 @@ class Deck:
     def meta_table(self):
         """The meta controller's half of the binding table this deck's table holds by
         reference (`routing.MetaTable`): the meta rows
-        and `bindings.json`."""
+        and `meta.desk`."""
         return self.table.meta_table
 
     @classmethod

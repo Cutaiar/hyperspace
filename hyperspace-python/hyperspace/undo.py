@@ -58,7 +58,7 @@ controller over `MetaRegistry` and `MetaTable` (`install_meta`,
 not during one, the meta controller's rows of the table (keys, pad,
 invariant and global-layer MIDI rows, sinks), who holds what (`moves`:
 `deck.MetaPlayers`) and the displays' surfaces (`aside`: `surfacelist.Kept`). Those
-rows live in `bindings.json`, the players in the store's `meta.players` and the surfaces in
+rows live in `meta.desk`, the players in the store's `meta.players` and the surfaces in
 `surfaces.json` the moment they change, so their restores (`MetaTable.set_rows`,
 `MetaController.put_players`, `SurfaceList.set`) write those files: the three writes a
 restore makes.
@@ -1078,7 +1078,7 @@ class Undo:
             if table.macros_doc() != state.macros:
                 table.set_macros(state.macros, reg)
             # 4¼. the meta controller's rows: through the table's
-            #     own call, which writes `bindings.json`, where they live
+            #     own call, which writes `meta.desk`, where they live
             if _rows(self._table_rows()) != _rows(state.rows):
                 table.set_rows(self._rows_for(state.rows, self._table_rows()))
             # 4⅓. who holds what and who is where, through the meta

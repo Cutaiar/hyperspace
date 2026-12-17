@@ -161,7 +161,7 @@ def test_disconnect_takes_a_route_out_and_refuses_the_meta_controllers_rows(rig)
     setter = next(c for c in view.cables if c.kind == "setter" and c.ref.meta)
     before = _rows(rig)
     got = _land(rig, Command("disconnect", setter.id))
-    assert not got.ok and got.refusal.words.endswith("is the meta controller's (bindings.json): "
+    assert not got.ok and got.refusal.words.endswith("is the meta controller's: "
                                                      "edit it on ROUTING")
     assert _rows(rig) == before
     gone = _land(rig, Command("disconnect", "route:nope>nothing"))

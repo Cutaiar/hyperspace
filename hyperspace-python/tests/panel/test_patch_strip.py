@@ -13,7 +13,7 @@ from imgui_bundle import imgui
 from support.loadable import put
 from support.ui_shell import _click, _output_page, build_rig, frame, page_frame
 
-from hyperspace import loadable, routing, ui, ui_loadable
+from hyperspace import loadable, ui, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
 
 ACID_WASH = Path(__file__).resolve().parents[1] / "fixtures" / "patches" / "acid-wash.json"
@@ -107,7 +107,7 @@ def test_edits_change_the_live_table_and_write_no_patch_file(tmp_path, monkeypat
     with build_rig(tmp_path) as rig:
         panel, lib, reg, table = rig.panel, rig.lib, rig.reg, rig.router.table
         table.write()
-        path = routing.bindings_path(tmp_path)
+        path = table.path
         before = (path.read_text(), path.stat().st_mtime_ns)
         put(tmp_path, "SHOW",
             routes=[{"source": "hand:7", "target": "shape.1.bright", "op": "position"}],

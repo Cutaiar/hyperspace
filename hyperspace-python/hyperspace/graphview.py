@@ -3135,8 +3135,8 @@ NO_LANE = "{what} is no lane: it cannot feed a modifier"
 KEY_ROWS = "keys are the meta controller's rows: map them on ROUTING"
 MOD_ONLY_ROUTE = "a modifier goes onto a route or a modifier's input"
 ROUTE_END = "a route's end moves to another param's mod"
-META_ROW = "{what} is the meta controller's (bindings.json): edit it on ROUTING"
-SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's (bindings.json): "
+META_ROW = "{what} is the meta controller's: edit it on ROUTING"
+SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's: "
               "map it on ROUTING")
 NO_SUCH_MOD = "no modifier {kind}"
 # the banks' nodes and the sequencer's bindings
@@ -3635,7 +3635,7 @@ class Edit:
         """A desk control or a pad button into `p`'s base: the row the
         desk learn makes (`Learn.learn_control`: a patch-layer row through
         `bind(write=False)`) or the pad learn (`Learn.learn_pad_button`:
-        the meta controller's row, `bindings.json` written) — through a Learn of
+        the meta controller's row, `meta.desk` written) — through a Learn of
         its own, so the rules are theirs and nothing of the panel's learn
         (an armed param, a held question) is touched. One undo step (the
         learn's own)."""
@@ -3764,7 +3764,7 @@ class Edit:
         """A route → `remove` (its depth subscribers go with it); a desk
         row of the loaded patch → `remove`; a macro subscriber → out of
         its macro; a modifier's input → unset. The meta controller's rows (keys,
-        the pad, an invariant or global-layer desk row) are `bindings.json`'s
+        the pad, an invariant or global-layer desk row) are `meta.desk`'s
         and are refused: ROUTING edits them."""
         table = self.table
         if cable.kind == "route":

@@ -23,7 +23,7 @@ In Claude Code, `/deep-review` runs this review on the current branch
 - **A saved id or key is part of a file format.** The same applies to any
   change in a stored value's units. Ids and keys means:
   - a `persist=True` param's id;
-  - a key in a loadable patch, patch, show or `bindings.json`.
+  - a key in a loadable patch, patch, or the meta controller's rows (`meta.desk`).
 
   Renaming or removing one needs three things:
   - a mapping that reads an old file as it was;

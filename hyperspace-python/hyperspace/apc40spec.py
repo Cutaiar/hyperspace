@@ -20,7 +20,7 @@ CC_FADER, CC_MASTER, CC_XFADE, CC_CUE = 0x07, 0x0E, 0x0F, 0x2F
 # The protocol table: every note, ring mode and LED velocity the APC40 mk1
 # speaks, whether or not DEFAULT_MAP below uses it (N_DEV_L/R, N_SEND_B/C,
 # RING_SINGLE / RING_PAN and the red and yellow blinks by name are unused
-# and kept as the reference for a hand-edited bindings.json; a blink is
+# and kept as the reference for a hand-edited meta.desk; a blink is
 # sent through `blink_of`).
 N_ARM, N_SOLO, N_ACTIVATOR, N_SELECT, N_CLIPSTOP = 0x30, 0x31, 0x32, 0x33, 0x34
 N_CLIP = [0x35, 0x36, 0x37, 0x38, 0x39]          # rows 1–5
@@ -284,6 +284,6 @@ def named(source: str) -> str | None:
 # between the track knobs and the device knobs. Held, every knob moves its
 # param a tenth as far (midi.FINE_DIV); its LED is lit while held. It is
 # the adapter's, not a row of `apc40.DEFAULT_MAP` (midi.MidiIO reads it, `desk.fine`
-# carries the state) — so a bindings.json written before it has it too —
+# carries the state) — so a meta.desk written before it has it too —
 # and it stands down on a desk whose table puts any row on SEND B
 FINE: tuple[int, int] = (N_SEND_B, 0)

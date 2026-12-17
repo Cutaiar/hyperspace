@@ -85,10 +85,10 @@ value just sent; the faders keep soft pickup, and a desk replacement (a
 loadable patch load) clears the catch of a fader whose param it moved — the
 crossfader, MASTER and the meta controller's faders keep their hold through it.
 
-Bindings persist with every other source's in bindings.json (routing.py).
+Bindings persist with every other source's in meta.desk (routing.py).
 With no file the device profile's default map is used. Right-click → Learn on any panel control,
 then a knob or button, writes a patch-layer row into the loaded patch
-(`_learned`): the loadable patch is dirty and bindings.json is not
+(`_learned`): the loadable patch is dirty and meta.desk is not
 written; a learn on an invariant control or with the global layer up is
 refused with the reason. `MidiIO.bindings` is the MIDI-side view of that table —
 what this adapter routes through and the panel edits. The profile (apc40.py is the
@@ -127,7 +127,7 @@ encoder is re-based onto the param and the next coarse turn continues
 from there (no jump, no pickup) — on a profile whose rings do not re-base
 (`RING_REBASES_KNOB` False) those knobs lose their catch instead and pick
 up. Faders, discrete targets and relative rows are never fine. The button
-is the adapter's, not a table row: it works on every bindings.json, gives
+is the adapter's, not a table row: it works on every meta.desk, gives
 way to any row this device's table puts on its control (that row is the
 owner's), is never a learn's candidate, and its LED is lit while it is
 held. `desk.fine` is the meta controller's (group desk, never saved, not modulatable):
@@ -177,7 +177,7 @@ from .routing import (
 )
 
 # a `[[devices]]` MIDI entry's `profile` names one of these (the
-# entry's, never bindings.json's "profile" field, which says only
+# entry's, never meta.desk's "profile" field, which says only
 # which profile the file's unqualified rows were written for)
 PROFILES = {"apc40": apc40, "generic": generic}
 RECONNECT_S = 2.0
@@ -432,7 +432,7 @@ class MidiIO:
                  role: str | None = None):
         self.reg = registry
         # the binding table — the app's shared one, or one loaded from
-        # `path` (a bindings.json) — the home's own when neither is given, resolved now,
+        # `path` (a meta.desk) — the home's own when neither is given, resolved now,
         # not at import; this adapter reads its MIDI rows off it
         if table is None:
             table = Bindings.load(bindings_path() if path is None else path, profile)

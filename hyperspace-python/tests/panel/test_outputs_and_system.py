@@ -216,7 +216,7 @@ def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tm
     rig.panel.devices = devices.DeviceRegistry([])
     # an empty list says so, and the patch's wanted devices still stand as dashed tiles
     assert {t.state for t in shown()} == {"missing"}
-    assert "no devices — drag one from the player board's tray" in words()
+    assert "no devices — plug one in" in words()
     monkeypatch.undo()
 
     # the loud lines stand at the section's top, before PERFORMANCE

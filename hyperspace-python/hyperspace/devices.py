@@ -81,7 +81,7 @@ whose `name` is the channel, so its `address` is ``<role>:<channel>`` —
 `reg.apply`, reading **effective** values. What a sink sends is the
 meta controller's *sink rows* (routing.py, `SINK_OP`): a `Binding` from a param
 (``param:<id>``) or an analyzer's lane (``lane@<id>:<i>``, ``lane@<id>:*``) to a sink port, in
-`bindings.json` (sinks are meta controller), made on the ROUTING page or by the param
+`meta.desk` (sinks are meta controller), made on the ROUTING page or by the param
 menu's "Learn sink ▸ <role>:<channel>" (learn.Learn.learn_sink) — the same
 table and Learn as a hand routed to a param, with no referee (a sink row is
 not a performer). An entry's old `send` list (`[bridge] send`) becomes its
@@ -2314,7 +2314,7 @@ class DeviceRegistry:
     def midi_roles(self) -> tuple[str, ...]:
         """Every MIDI entry's role, off or not, the one whose rows are
         unqualified first (`Bindings.midi_roles`): the first MIDI role whose
-        profile is the binding table's (`bindings.json`'s "profile",
+        profile is the binding table's (`meta.desk`'s "profile",
         `apc40` by default) — the desk the file's rows were written for —
         else the first listed; the rest in list order. So a generic box
         listed above the APC40 never inherits the APC40's rows or SHIFT,
@@ -2372,7 +2372,7 @@ class DeviceRegistry:
     def _seed_sinks(self, entries: list[dict]) -> None:
         """An enabled entry's old `send` list (`[bridge] send`, the bridge's
         default ``["lane@analyzer:*"]`` included) becomes the meta controller's sink rows on
-        its role — **once per role**, marked done in `bindings.json` itself
+        its role — **once per role**, marked done in `meta.desk` itself
         (`Bindings.sinks_seeded`, never by consuming the owner's config
         key): a role in that list is never seeded again, so deleting every
         row of it on ROUTING, or the list changing mid-run, brings
@@ -2400,7 +2400,7 @@ class DeviceRegistry:
             table.bindings += rows       # checked already; the load's notes stand
             said = ", ".join(f"{b.source} → {b.target}" for b in rows) or "nothing"
             self._note(f"bindings: [{e.get('kind', role)}] send is now sink rows in "
-                       f"bindings.json ({said}) — the rows say from here on; edit them on "
+                       f"the meta controller's rows ({said}) — the rows say from here on; edit them on "
                        "ROUTING (sinks)")
             for why in bad:
                 self._note(f"bindings: [{e.get('kind', role)}] send {why} — not translated")

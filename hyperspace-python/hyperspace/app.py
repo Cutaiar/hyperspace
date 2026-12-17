@@ -32,7 +32,7 @@ fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
 Every input path — keys, the Xbox-layout gamepad, a MIDI controller, the
 analyzer's lanes — is one binding table over the parameter registry
 (params.py, routing.py): a row names a source, a param id and an
-operation, nothing touches state directly. The table is bindings.json
+operation, nothing touches state directly. The table is meta.desk
 (factory default in routing.py; MIDI rows editable from the panel by
 right-click → Learn). The mouse, the sticks and ↑/↓ are the one thing
 outside the table — relative writers — and they nudge a param's *base*
@@ -191,7 +191,7 @@ D4_RATE0 = 0.45   # octaves/s at the instant of the press
 D4_RATE1 = 3.6    # octaves/s once the ramp completes
 D4_RAMP = 1.8     # seconds of hold to reach full rate
 
-# the key / pad / MIDI / lane binding tables live in routing.py (bindings.json);
+# the key / pad / MIDI / lane binding tables live in routing.py (meta.desk);
 # these are the keys the loop still handles itself (the cheat-sheet test reads
 # it). R and F1–F8 / ⇧F1–F8 are table rows (routing.LOOP_KEY_ROWS).
 LOOP_KEYS = ("SUPER+R", "SUPER+LEFT_BRACKET", "SUPER+RIGHT_BRACKET",
@@ -2452,7 +2452,7 @@ def main(argv: list[str] | None = None) -> None:
     want = None if display_list is None else wanted(display_list.current, placement.screens(glfw))
     # each display's surface (its masks and pin), kept beside the rows; --laptop reads none
     surface_list = None if args.laptop else SurfaceList.open(cfg, home)
-    # the players, on this Mac: beside bindings.json, before the devices
+    # the players, on this Mac: the store's meta.players, before the devices
     # read who holds what
     players = Players.load(home, cfg.setdefault("notes", []))
     # (a rename the list's first read made: before the devices open, so they open right)
@@ -2829,7 +2829,7 @@ def main(argv: list[str] | None = None) -> None:
         panel.displays.screens = lambda: plug.screens
     panel.reloader = api.reloader = reloader
     panel.config_error = cfg.get("error", "")   # a config section that would not read
-    if router.table.said:                       # what the launch found in bindings.json
+    if router.table.said:                       # what the launch found in meta.desk
         cfg["notes"].append(router.table.said)
     # the panel's own rows (navigation.json): its keys, and its desk buttons
     panel.nav = ui_nav.Table.load(home / ui_nav.FILE, cfg.get("midi", {}).get("profile", "apc40"))

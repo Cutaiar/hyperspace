@@ -474,7 +474,7 @@ def test_an_old_band_scene_row_finds_its_preset_moved_in_the_same_run(tmp_path, 
     bindings table whose button picked that scene: the dry run reads the
     preset's place from the planned move and writes nothing, and `--apply`
     lands the row on it."""
-    from hyperspace.routing import FILE, refusal
+    from hyperspace.routing import FILE, bindings_path, refusal
 
     tool = _tool()
     lib, machine = tmp_path / "lib", tmp_path / "machine"
@@ -495,7 +495,7 @@ def test_an_old_band_scene_row_finds_its_preset_moved_in_the_same_run(tmp_path, 
     assert "note:2:53 → scene.select to note:2:53 → band.preset" in out and "dropped" not in out
     tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
               running=_closed)
-    doc = json.loads((machine / FILE).read_text())
+    doc = json.loads(bindings_path(machine).read_text())     # the meta controller's rows now
     assert refusal(doc) is None
     # Air & Lace, Kick & Sizzle: its place is 1 (a row's default value)
     assert {"source": "note:2:53", "target": "band.preset", "op": "set"} in doc["bindings"]

@@ -92,10 +92,10 @@ STALL_TIP = ("a frame took over 2 s, or kill -USR1 asked for a dump: every threa
              "newest at the end")
 LIBRARY_TIP = ("patches as JSON, in the [library] path folder alone; edit a file "
                "and the app follows")
-MACHINE_TIP = ("this machine's own files: bindings.json, "
-               "machine.json (what this Mac remembers, and its meta controller), logs")
+MACHINE_TIP = ("this machine's own files: machine.json (what this Mac remembers, and its "
+               "meta controller, its rows among it), logs")
 NO_REGISTRY = "no device registry"
-NO_DEVICES = "no devices — drag one from the player board's tray"
+NO_DEVICES = "no devices — plug one in"
 
 
 def said(text: str, colour: imgui.ImVec4) -> None:

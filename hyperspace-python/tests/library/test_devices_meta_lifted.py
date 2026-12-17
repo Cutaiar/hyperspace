@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-from hyperspace import config, headless, machinestore, patches
+from hyperspace import config, headless, machinestore, patches, routing
 from tools.migration import devicesmeta as dm
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -98,6 +98,9 @@ def _home(home: Path, lib: Path) -> None:
     (home / "config.toml").write_text(CONFIG.format(lib=lib))
     (home / "hands.json").write_text(json.dumps(CAL))
     (home / "record.here.json").write_text(json.dumps({"preset": "hd", "audio": ""}))
+    (home / "bindings.json").write_text(json.dumps(
+        {"schema": routing.SCHEMA, "profile": "apc40",
+         "bindings": [{"source": "cc:0:99", "target": "view.zoom", "op": "abs"}]}))
     (home / "players.json").write_text(json.dumps({"schema": "players/1",
                                                    "duties": {"2": "off_air"},
                                                    "controllers": {"edge": 2}}))
@@ -155,6 +158,9 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
     assert machinestore.read(one, machinestore.META)["players"] == {
         "duties": {"2": "off_air"}, "controllers": {"edge": 2}}
     assert not (one / "players.json").exists()
+    desk = routing.Bindings.load(routing.bindings_path(one))
+    assert not desk.refused and desk.for_param("view.zoom").source == "cc:0:99"
+    assert not (one / "bindings.json").exists()
     assert not (one / "config.toml").exists()
     (kept,) = one.glob(f"{dm.BACKUP_PREFIX}*")
     assert (kept / "home" / "config.toml").read_text() == CONFIG.format(lib=lib)
