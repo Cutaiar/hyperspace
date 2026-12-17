@@ -27,6 +27,27 @@ fix deletes the entry and its pointers.
 - **The proper fix:** one registry of the panel's actions (an id, its words, its key from the live tables, whether it can run now, what it does), which the palette lists, the cheat sheet prints and the key rows fire, so an action is declared once by the page that owns it; and public reads on the three pages for what the palette draws.
 - **Cost while it stays:** a new action or a moved key reaches the palette only when someone edits its list, so the list and the key hints drift from the app; a hint is wrong on a Mac whose `navigation.json` or bindings moved the key.
 
+### relief-mesh-shapes-only
+
+- **Where:** `hyperspace/render.py:Renderer._draw_cells` (its cover closure), `Renderer._draw_relief`
+- **What it does now:** `scene.relief` draws the faces of mesh shapes only; a fractal's faces are drawn from its cells on the GPU (`fractal_gl`), and its cover closure draws nothing into the relief, so a Drape over a fractal shows nothing.
+- **The proper fix:** a relief program for the cells (`fractal_gl.FACE_VS`'s placement, `render.RELIEF_VS`'s height, the cell's own centre and reach) drawn by the same closure with `relief=True`.
+- **Cost while it stays:** a fractal can't be draped; the Drape over one is transparent.
+
+### upright-faces-mesh-only
+
+- **Where:** `hyperspace/render.py:Renderer.pose_shape` (`face_turns`, `turn_uv`, `FaceTurns`, `_screen_px`)
+- **What it does now:** `shape.1.face_turn` turns each face's uvs on the CPU, every pose, from the face's map to the screen through the shape's own centre. A fractal's faces are placed on the GPU (`_draw_cells`) and are not turned; every copy of a field takes the turn measured at the shape's centre, not its own place.
+- **The proper fix:** measure the turn per copy and per fractal cell, in the face vertex shader (`render.FACE_VS`, `fractal_gl.FACE_VS`) from the projected corners of each triangle's face, or hand it a per-face angle texture.
+- **Cost while it stays:** on a fractal the switch does nothing; on a wide field under a near camera, far copies read slightly off upright.
+
+### face-handoff-one-camera
+
+- **Where:** `hyperspace/render.py:FaceTurns`, `FaceIds`, `handoff_seen`, held per shape node on the `Renderer` (`_face_turns`, `_face_ids`)
+- **What it does now:** the hand-off's held turns are one set per shape, stepped by the first pose at each clock time; a second camera's pose at the same time reuses them though it sees the faces at other turns. With the faces at any opacity, how much each face is seen mixes in its screen coverage from an id pass drawn through the first camera that draws the pose, read on the next frame — one frame late, and one id target for every shape, so with two hand-off shapes each reads the other's pass and falls back to its depth cue. A held front face that turns over in 4D keeps the way round it had, so it reads mirrored until it falls back from the front.
+- **The proper fix:** hold the turns and draw the id pass per (shape, camera), one id target each; for a front face that turns over, cross-fade the two ways round instead of holding one.
+- **Cost while it stays:** a scene through a second camera hands off at the first camera's front; two opaque hand-off shapes at once see no coverage; a see-through hand-off still jumps at about one front change in ten (a mirrored front face). The id pass is one more draw of the faces at FACE_ID_PX² and a 36 KB read a frame while opaque faces hand off, unmeasured on the Mac.
+
 ### system-status-lines-unread
 
 - **Where:** `hyperspace/surface/status.py:read` (``gpu``, ``devices``, ``wanted``, ``publish``)

@@ -191,7 +191,8 @@ def test_displace_moves_pixels_by_the_aux(ctx):
 @pytest.mark.slow
 def test_an_unwired_aux_leaves_the_picture_unchanged(ctx):
     """Blend over with nothing on aux: the input, unchanged — in every
-    mode; and displace with nothing on aux moves nothing."""
+    mode; displace with nothing on aux moves nothing; and drape with no
+    relief on its aux lets the picture through."""
     chain = _chain(ctx)
     v = chain.state.values["blend.1"]
     v.update(on=True, mix=1.0)
@@ -201,6 +202,8 @@ def test_an_unwired_aux_leaves_the_picture_unchanged(ctx):
         assert np.array_equal(_one(ctx, chain, "blend", src), src), mode
     chain.state.values["displace.1"].update(on=True, mix=1.0, amount=0.5)
     assert np.array_equal(_one(ctx, chain, "displace", src), src)
+    chain.state.values["drape.1"].update(on=True, mix=1.0)
+    assert np.array_equal(_one(ctx, chain, "drape", src), src)
 
 
 @pytest.mark.slow
@@ -208,11 +211,11 @@ def test_every_other_effect_draws_the_same_with_an_aux_bound(ctx):
     """Every effect that never reads `aux` draws the same with an aux
     bound as without."""
     chain = _chain(ctx)
-    assert {"displace.1", "blend.1"} <= set(chain.state.specs)
+    assert {"displace.1", "blend.1", "drape.1"} <= set(chain.state.specs)
     src, aux = _noise(), _noise(seed=9)
     for name in sorted(chain.state.specs):
         assert chain.ready(name), name
-        if name in ("displace.1", "blend.1"):
+        if name in ("displace.1", "blend.1", "drape.1"):
             continue
         chain.state.values[name if "." in name else f"{name}.1"].update(on=True, mix=1.0)
         assert np.array_equal(_one(ctx, chain, name, src),

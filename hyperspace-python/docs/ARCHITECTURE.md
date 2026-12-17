@@ -351,6 +351,10 @@ SCENE      scene      the solid geometries first (a cloud, in-scene hands: depth
                       the face picture first, only while a picture other than the plain
                       pattern is wired into `shape.faces` (plan 33)
 LAYER      scene(cover)      the faces' mask, `scene.cover`, only where a wire takes it (a cut's mask)
+           scene(relief)     the faces' relief, `scene.relief`, only where a wire takes it: the
+                      faces again from the face buffer, solid and depth-tested, each pixel its
+                      height toward the eye in its copy's own range (`render.ReliefTarget`),
+                      a picture (a Drape's aux); mesh shapes only
            hands.<n>.guide   Ghost.draw_guide: the guide alone, drawn by itself by its own
                       params (`hands.<n>.guide.show`, `.tethers`), through the camera wired
                       into its `camera` (none: the reference eye) — only if a wire reads it
@@ -852,7 +856,9 @@ no edge is hidden, and a window shows only its own wires.
 - **Hidden edges, now ports.** `pattern → shape.faces` (unwired: plain
   faces), `scene.cover → lookback.cover`, `hands.1 → hands.1.guide`, `cloud.N → scene.geometry` (plan 93: the patch's own wire,
   its node its own entry), `scene.depth →
-  composite.depth` with `blend` a param of each composite. The loop check's
+  composite.depth` with `blend` a param of each composite. A scene's third
+  pin, `scene.relief`, is a picture and goes into any picture port but a
+  composite's depth. The loop check's
   `HIDDEN_EDGES` is retired with them.
 - **Look-back and dream.** `lookback` records `image` into its own ring
   (several may exist) and outputs the trail with alpha; `cover` is its

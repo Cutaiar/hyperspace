@@ -261,6 +261,7 @@ MEDIA_CHANNELS = "abcdefghijklmnopqrstuvwxyz"
 # (`wired_hands_name`), its guide `hands.<n>.guide`, a
 # channel `channel.a`
 COVER = "scene(cover)"
+RELIEF = "scene(relief)"
 # the side, in texels, of the picture the faces show while something other
 # than the pattern is wired into them (the size `shape.faces` asks of what
 # feeds it, `Node.size_for`): square, fixed, a
@@ -495,8 +496,8 @@ def node_number(name: Any) -> tuple[str, int] | None:
 
 _SCENE = re.compile(rf"scene\.{_INSTANCE}")             # `scene.2` …
 # a scene's pins — its faces' cover and its depth
-# (`scene.cover`, `scene.2.depth` …)
-_SCENE_PIN = re.compile(rf"(scene(?:\.{_INSTANCE})?)\.(cover|depth)")
+# (`scene.cover`, `scene.2.depth`, `scene.relief` …)
+_SCENE_PIN = re.compile(rf"(scene(?:\.{_INSTANCE})?)\.(cover|depth|relief)")
 # a scene's geometry port, the one port several wires go into (`MANY_PORTS`)
 _SCENE_GEOMETRY = re.compile(rf"scene(?:\.{_INSTANCE})?\.geometry")
 # a segment's pins — its foreground, its background, its matte
@@ -1165,13 +1166,15 @@ SINK_PORTS = ("output", CANVAS)
 # A segment has three — its foreground and background pictures and its
 # matte (`segment.1.fg`, `segment.2.fg` …: `_SEGMENT_PIN`); unlike the scene's, each
 # goes wherever its type is taken
-PINS = {"scene.cover": "scene", "scene.depth": "scene"}
+PINS = {"scene.cover": "scene", "scene.depth": "scene", "scene.relief": "scene"}
 DEPTH_PORT = "depth"
 # the pin kinds a segment's pins are (`_wired_kind`): what each makes
 SEGMENT_PINS = {"fg": IMAGE, "bg": IMAGE, "mask": MASK}
 PIN_WORDS = {"scene.cover": "the scene's faces' coverage mask: it goes into a mask port (a "
                             "cut's mask)",
-             "scene.depth": "the scene's depth: it goes into a composite's depth"}
+             "scene.depth": "the scene's depth: it goes into a composite's depth",
+             "scene.relief": "the scene's faces' relief, a picture: it goes into a picture "
+                             "port (a Drape's aux)"}
 SEGMENT_IS_ITS_PINS = ("{name} makes its pictures on its pins: {name}.fg (the foreground), "
                        "{name}.bg (the background), {name}.mask (the matte)")
 DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for what it lays over "
@@ -1212,7 +1215,7 @@ def entry_declares(kind: Any, n: Any = 1) -> bool:
 
 
 def pin_node(name: Any) -> str | None:
-    """The node pin `name` (`scene.cover`, `scene.depth`, `segment.2.fg`) is
+    """The node pin `name` (`scene.cover`, `scene.depth`, `scene.relief`, `segment.2.fg`) is
     an output of, or None for a name that is no pin."""
     if not isinstance(name, str):
         return None
@@ -1224,7 +1227,7 @@ def pin_node(name: Any) -> str | None:
 
 
 def scene_pin(name: Any) -> tuple[str, str] | None:
-    """A scene's pin → (the scene, which: cover or depth) — `scene.2.depth` →
+    """A scene's pin → (the scene, which: cover, depth or relief) — `scene.2.depth` →
     ("scene.2", "depth"), `scene.cover` → ("scene", "cover"); None for any
     other name."""
     m = _SCENE_PIN.fullmatch(name) if isinstance(name, str) else None
@@ -1239,6 +1242,11 @@ def scene_name(n: int) -> str:
 def cover_name(scene: str) -> str:
     """Scene `scene`'s cover's render node: `scene(cover)` (`COVER`), `scene.2(cover)` …"""
     return COVER if scene == "scene" else f"{scene}(cover)"
+
+
+def relief_name(scene: str) -> str:
+    """Scene `scene`'s relief's render node: `scene(relief)` (`RELIEF`), `scene.2(relief)` …"""
+    return RELIEF if scene == "scene" else f"{scene}(relief)"
 
 
 def segment_pin(name: Any) -> tuple[str, str] | None:
@@ -1464,7 +1472,7 @@ def _wired_kind(name: str) -> str | None:
     if name in ("scene", "frame", "fx", GROUND, CANVAS):
         return name
     if name in PINS or _SEGMENT_PIN.fullmatch(name) or _SCENE_PIN.fullmatch(name):
-        # each scene's mask and depth pins; a segment's fg, bg and mask
+        # each scene's mask, depth and relief pins; a segment's fg, bg and mask
         return name.rpartition(".")[2]
     if _SLOT.fullmatch(name):
         return "slot"                        # an effect's slot
@@ -1475,7 +1483,7 @@ def _wired_kind(name: str) -> str | None:
                       ("output", _OUTPUT), ("channel", _CHANNEL), ("scene", _SCENE)):
         if pat.fullmatch(name):
             return kind
-    if name != "cover" and _PLACE_EFFECT.fullmatch(name):
+    if name not in ("cover", "relief") and _PLACE_EFFECT.fullmatch(name):
         return "effect"
     return None
 
@@ -1709,7 +1717,7 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY,
                "composite": IMAGE, "pattern": IMAGE, "switch": IMAGE, "delay": IMAGE,
                "resize": IMAGE,
                # the scene's pins (`PINS`)
-               "cover": MASK, DEPTH_PORT: IMAGE,
+               "cover": MASK, DEPTH_PORT: IMAGE, "relief": IMAGE,
                # a matte makes a mask of its picture; a cut, its picture cut by
                # a mask; a segment, nothing of its own — its foreground,
                # background and matte are its pins
@@ -1729,7 +1737,7 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "scene": {"geometry": GEOMETRY, "camera": CAMERA}, "shape": {"faces": IMAGE},
     "hands": {}, "guide": {"hands": GEOMETRY, "camera": CAMERA},
     "channel": {},
-    GROUND: {}, "cover": {}, DEPTH_PORT: {},
+    GROUND: {}, "cover": {}, DEPTH_PORT: {}, "relief": {},
     "slot": {"image": IMAGE, "aux": IMAGE},
     "output": {"image": IMAGE},
     CANVAS: {"image": IMAGE},
@@ -1759,7 +1767,7 @@ WIRED_TO_WORDS = ("output.1.image …, output.all.image, canvas.image, "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
                   "matte's or a segment's image, a cut's image / mask, a hand mask's hands, a body "
                   "mask's cloud or an instancing node's geometry")
-WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape.1, hands.1 …, "
+WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, scene.relief, shape.1, hands.1 …, "
                     "hands.1.guide …, pattern.1, "
                     "an effect's slot (acid.1.slot.1 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
@@ -1822,10 +1830,12 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
             return KNOB_FIELDS_MOST.format(node=node, most=_fx.KNOB_UNITS)
     # a pin goes where its kind is taken, a depth port takes the scene's
     # depth alone, a layer's or a guide's hands a hands node (the cover goes
-    # into any mask port — a cut's mask, a mask's)
+    # into any mask port — a cut's mask, a mask's; the relief into any
+    # picture port)
     pin = scene_pin(w.src)
     if pin is not None and not (src_kind == "cover" and want == MASK) and not (
-            src_kind == DEPTH_PORT and port == DEPTH_PORT):
+            src_kind == DEPTH_PORT and port == DEPTH_PORT) and not (
+            src_kind == "relief" and want == IMAGE and port != DEPTH_PORT):
         words = PIN_WORDS[f"scene.{pin[1]}"]
         if pin[0] != "scene":          # (another scene's pin)
             words = words.replace("the scene's", f"{pin[0]}'s", 1)
@@ -1879,7 +1889,7 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
         if k in SEGMENT_PINS and segment_pin(name) is not None:
             # a segment's pin is its segment's: that one declared
             name, k = segment_pin(name)[0], "segment"
-        spin = scene_pin(name) if k in ("cover", DEPTH_PORT) else None
+        spin = scene_pin(name) if k in ("cover", DEPTH_PORT, "relief") else None
         if spin is not None:
             # a scene's pin is its scene's: that one declared
             name, k = spin[0], "scene"
@@ -5549,6 +5559,20 @@ class Cover(Node):
         return frame.root.data.get(self.name + "#mask")
 
 
+class Relief(Cover):
+    """The faces' relief (`render.ReliefTarget`), `scene.relief`: the
+    scene's faces again, solid and depth-tested, each pixel its height
+    toward the eye, a picture — made only where a wire takes it (a Drape's
+    aux). Reads the face buffer the scene pass left, as the cover does."""
+
+    OUTPUT = IMAGE
+
+    def run(self, frame: Frame) -> None:
+        with frame.timed(self.name), _in_pass(frame.r, self.of()):
+            got = frame.r._draw_relief(frame.w, frame.h)
+        frame.root.data[self.name + "#mask"] = got
+
+
 # (the values of a guide whose params are not declared yet — `ghost.GuideState`'s
 # defaults: read, never written)
 _GUIDE_DEFAULT = SimpleNamespace(show=0, tethers=False)
@@ -6973,8 +6997,9 @@ class _Build:
         self.built: list[Node] = []                  # every node made, in order
         # each point cloud the section declares, by name → the device it names
         self.cloud_roles = {c.name: c.device for c in getattr(wiring, "clouds", ())}
-        # each scene's cover, by its scene
+        # each scene's cover and relief, by its scene
         self.covers: dict[str, Cover] = {}
+        self.reliefs: dict[str, Relief] = {}
         self.ends: list[Shown] = []
         self._ends: dict[int, Shown] = {}
         self._names: set[str] = set()
@@ -7042,7 +7067,7 @@ class _Build:
 
     def _unique(self, name: str) -> str:
         out = name
-        while out in self._names or out == COVER:
+        while out in self._names or out in (COVER, RELIEF):
             out = f"fx.{out}"
         self._names.add(out)
         return out
@@ -7141,6 +7166,14 @@ class _Build:
                 if scene is not None:
                     self.covers[of] = self._keep(Cover(cover_name(of), of=of, scene=scene))
             return self.covers.get(of)
+        if pin is not None and pin[1] == "relief":
+            # a scene's faces' relief, made once (each scene its own)
+            of = pin[0]
+            if of not in self.reliefs:
+                scene = self.node(of)
+                if scene is not None:
+                    self.reliefs[of] = self._keep(Relief(relief_name(of), of=of, scene=scene))
+            return self.reliefs.get(of)
         if pin is not None:
             return self.node(pin[0])              # (a depth is its scene's: `Node.depth`)
         if kind == "scene":
@@ -7368,9 +7401,9 @@ class _Build:
                                     *sorted((n for n in self.built if isinstance(n, Shape)),
                                             key=_number_order)]
         roots += [n for n in self.built if isinstance(n, Hands)]
-        # (each scene, by number, then its cover)
+        # (each scene, by number, then its cover and its relief)
         for scene in sorted((n for n in self.built if isinstance(n, Scene)), key=_number_order):
-            roots += [scene, self.covers.get(scene.name)]
+            roots += [scene, self.covers.get(scene.name), self.reliefs.get(scene.name)]
         roots += [n for n in self.built if isinstance(n, MediaNode) and n.alpha_of]
         roots += [n for n in self.built if isinstance(n, HandsGuide)]
         # (each end right after its chain: an effect placed into an output
