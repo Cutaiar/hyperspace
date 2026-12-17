@@ -24,7 +24,7 @@ COMPENSATION = 2.0                           # ± EV: its automatic exposure's c
 LED_MAX = 1000
 LEDS = (("off", 0), ("on", 1), ("blink", 2))
 VIDEO = ("off", "color", "ir")
-PIPELINES = ("auto", "cpu", "opengl", "opencl", "opencl-kde")
+PIPELINES = ("auto", "cpu", "opencl", "opencl-kde")
 PLACEMENT = ("near", "far", "centre", "step", "mirror")     # what `place` changes
 
 
@@ -32,8 +32,8 @@ PLACEMENT = ("near", "far", "centre", "step", "mirror")     # what `place` chang
 class Options:
     """An entry's settings, checked. `serial` picks the sensor by its serial
     number ("": the one at `index`); `pipeline` is libfreenect2's depth
-    decoder ("auto": the first that opens of OpenCL and the CPU; OpenGL only
-    by name, and on macOS only from the main thread);
+    decoder ("auto": the first that opens of OpenCL and the CPU; the build
+    has no OpenGL pipeline, which on macOS opens only on the main thread);
     `filters` turns on its bilateral and edge-aware filters, which drop most
     of the flying pixels at a body's edge."""
 

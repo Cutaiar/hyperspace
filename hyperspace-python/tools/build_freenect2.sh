@@ -3,14 +3,13 @@
 # ABI hyperspace/kinect2.py loads) into vendor/freenect2-shim/out/:
 #   out/lib/libfreenect2.*  out/lib/libhs_freenect2.*  out/bin/Protonect
 #
-#   tools/build_freenect2.sh                 every pipeline this machine can build
+#   tools/build_freenect2.sh                 the CPU and OpenCL pipelines (no OpenGL)
 #   tools/build_freenect2.sh --no-opencl     without the OpenCL pipeline
-#   tools/build_freenect2.sh --no-opengl     without the OpenGL pipeline (and Protonect's viewer)
 #   tools/build_freenect2.sh --clean         the build folders removed first
 #
-# On a Mac it installs what it needs with Homebrew (libusb, jpeg-turbo, glfw,
-# cmake, pkg-config). Elsewhere those come from the system's packages
-# (libusb-1.0-0-dev, libturbojpeg0-dev, libglfw3-dev, cmake). Run from
+# On a Mac it installs what it needs with Homebrew (libusb, jpeg-turbo, cmake,
+# pkg-config). Elsewhere those come from the system's packages
+# (libusb-1.0-0-dev, libturbojpeg0-dev, cmake). Run from
 # anywhere; it works in hyperspace-python/.
 set -euo pipefail
 
@@ -20,12 +19,11 @@ SHIM="$HERE/vendor/freenect2-shim"
 WORK="$SHIM/build"
 OUT="$SHIM/out"
 OPENCL=ON
-OPENGL=ON
+OPENGL=OFF          # its pipeline makes a GLFW window, which macOS allows only on the main thread
 
 for arg in "$@"; do
   case "$arg" in
     --no-opencl) OPENCL=OFF ;;
-    --no-opengl) OPENGL=OFF ;;
     --clean) rm -rf "$WORK" "$OUT" ;;
     *) echo "unknown option $arg" >&2; exit 2 ;;
   esac
@@ -33,11 +31,11 @@ done
 
 if [[ "$(uname)" == "Darwin" ]]; then
   command -v brew >/dev/null || { echo "Homebrew is needed: https://brew.sh" >&2; exit 1; }
-  for pkg in libusb jpeg-turbo glfw cmake pkg-config; do
+  for pkg in libusb jpeg-turbo cmake pkg-config; do
     brew list --versions "$pkg" >/dev/null || brew install "$pkg"
   done
   export TurboJPEG_ROOT="$(brew --prefix jpeg-turbo)"
-  PREFIXES="$(brew --prefix libusb);$(brew --prefix jpeg-turbo);$(brew --prefix glfw)"
+  PREFIXES="$(brew --prefix libusb);$(brew --prefix jpeg-turbo)"
   JOBS="$(sysctl -n hw.ncpu)"
 else
   PREFIXES=""

@@ -27,9 +27,15 @@ fit's view (`skeleton.View`) and a recording's `view` hold for it unchanged.
 the 360 (`KinectDevice`, which this device is with another sensor, spec and
 media kind). The entry (all optional): `serial` (which sensor, "" the one at
 `index`), `index` (0), `near` and `far` (metres; 0.5, 4.5), `centre` (2.0),
-`step` (2: at most 54 272 points), `mirror` (true), `colors` (false: the colour
-picture is a JPEG stream decoded and registered here every frame),
-`pipeline` ("auto") and `filters` (true).
+`step` (2: at most 54 272 points), `mirror` (true), `colors` (false: the
+video it shows from the start is the colour picture), `pipeline` ("auto":
+OpenCL, then the CPU) and `filters` (true).
+
+**Colour.** The colour stream starts with the sensor, always: libfreenect2
+starts it only on an open, and on macOS a close takes about 4 s (it reboots
+the sensor). Hidden, the colour picture is decoded (a JPEG every colour frame)
+but not registered onto the depth; shown, it is registered every frame. So a
+change of video is instant; a restart and a reconnect still close and open.
 
 **What it has and has not.** No motor, no tilt and no accelerometer: the body
 fit finds up from the floor alone. The colour camera's exposure (automatic
@@ -54,6 +60,7 @@ from .kinect2spec import (
     EXPOSURE_MAX,
     FLIPPED,
     FOCAL,
+    GAIN_MAX,
     GAIN_MIN,
     IR_WHITE,
     LED_MAX,
@@ -66,6 +73,7 @@ from .kinect2spec import (
 )
 
 PUMP_MS = 50         # one wait for a depth frame: how soon a close is seen
+JOIN_S = 6.0         # closing waits this long for the thread: libfreenect2's close takes 4.1–4.3 s on macOS
 ABI = 1              # the hs_freenect2 this module is written against (HS_F2_ABI)
 SHIM_ENV = "HYPERSPACE_FREENECT2"     # a path to libhs_freenect2, to use instead of the built one
 SHIM_DIR = Path(__file__).resolve().parents[1] / "vendor" / "freenect2-shim" / "out" / "lib"
@@ -185,8 +193,8 @@ class Sensor:
     """One Kinect v2 through hs_freenect2, used only on its device's thread:
     the streams, the colour camera's exposure and the LED. `apply` serves a
     request; `info` is what the telemetry is made of. Opening it starts its
-    streams; a change of video or a restart opens it again, as libfreenect2
-    starts the colour stream only on an open."""
+    streams, colour always (see the module docstring); a restart opens it
+    again, a change of video does not."""
 
     def __init__(self, o: Options):
         self.o = o
@@ -201,7 +209,7 @@ class Sensor:
         self.led = ""                  # the last setting sent (it cannot be read)
         self.auto = True               # the colour camera's exposure is automatic (its default)
         self.compensation = 0.0
-        self.exposure: float | None = None      # ms, as read back
+        self.exposure: float | None = None      # ms, as last sent (the camera's read-back of it is not)
         self.gain: float | None = None
         self._lib: C.CDLL | None = None
         self._dev = C.c_void_p()
@@ -227,7 +235,7 @@ class Sensor:
     def _open(self) -> None:
         lib, o = self.lib, self.o
         dev = lib.hs_f2_open(o.serial.encode(), o.index, o.pipeline.encode(),
-                             1 if o.colors else 0, o.near, o.far,
+                             1, o.near, o.far,
                              1 if o.filters else 0, 1 if o.filters else 0)
         if not dev:
             said = self._said()
@@ -247,17 +255,19 @@ class Sensor:
         self.focal = fx
         self._idx = pinhole_map(fx, fy, cx, cy)
         self._rgb = None
-        if o.colors:
-            self._read_exposure()
+        self._read_gain()
 
     def _close_device(self) -> None:
         dev, self._dev = self._dev, C.c_void_p()
         if dev and self._lib is not None:
             self._lib.hs_f2_close(dev)
 
-    def _read_exposure(self) -> None:
-        ms, g = self.lib.hs_f2_color_exposure_ms(self._dev), self.lib.hs_f2_color_gain(self._dev)
-        self.exposure = float(ms) if ms >= 0 else None
+    def _read_gain(self) -> None:
+        """The colour camera's analog gain as it reads it back. Its integration
+        time is not read back: libfreenect2's reading is not the time sent
+        (10 ms reads 23, automatic reads more than a frame), so the time shown
+        is the one sent."""
+        g = self.lib.hs_f2_color_gain(self._dev)
         self.gain = float(g) if g >= 0 else None
 
     def read(self) -> tuple[np.ndarray, np.ndarray | None] | None:
@@ -301,7 +311,7 @@ class Sensor:
 
     def info(self) -> dict:
         """What the telemetry reads of the sensor."""
-        us = None if self.exposure is None else round(self.exposure * 1000)
+        us = None if self.auto or self.exposure is None else round(self.exposure * 1000)
         return {"model": self.model, "motor_why": "", "led": self.led,
                 "exposure": us, "gain": self.gain,
                 "flags": {"auto_exposure": self.auto}, "video": self.o.video,
@@ -335,10 +345,11 @@ class Sensor:
             said = self._sent(lib.hs_f2_color_auto(self._dev, self.compensation), "auto exposure")
         else:
             ms = self.exposure if self.exposure is not None else EXPOSURE_MAX / 2
-            g = self.gain if self.gain is not None else GAIN_MIN
+            # automatic exposure's gain reads back above manual's range in a dim room
+            g = min(GAIN_MAX, max(GAIN_MIN, self.gain if self.gain is not None else GAIN_MIN))
             said = self._sent(lib.hs_f2_color_manual(self._dev, ms, g), "exposure")
         if not said:
-            self._read_exposure()
+            self._read_gain()
         return said
 
     def _do_auto_exposure(self, on: bool) -> str:
@@ -370,18 +381,12 @@ class Sensor:
         return said
 
     def _do_video(self, mode: str) -> str:
-        """Colour, infrared or none. The colour stream starts only on an
-        open, so a change into or out of colour opens the sensor again; the
-        infrared picture costs no stream of its own."""
+        """Colour, infrared or none: which picture is shown. Both streams are
+        already running, so nothing is opened or closed."""
         if mode == self.o.video:
             return ""
-        # DEBT: kinect2-colour-opens-the-sensor-again
-        colour = self.o.colors != (mode == "color")
         self.o = replace(self.o, colors=mode == "color", infrared=mode == "ir")
         self._rgb = None
-        if colour:
-            self._reopen()
-        self.restarts += 1
         return ""
 
     def _do_restart(self, _value) -> str:
@@ -413,6 +418,7 @@ class Kinect2Device(KinectDevice):
     # DEBT: kinect2-body-fit-tuned-on-the-360
     kind = "kinect2"
     kind_words = "Kinect v2"
+    join_s = JOIN_S
     media = "kinect2"
     size = (W, H)
     focal_guess = FOCAL

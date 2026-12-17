@@ -46,8 +46,8 @@ int hs_f2_serial(int index, char *out, int n);
 
 /* Open and start one sensor: by `serial`, or "" for the one at `index`.
  * `pipeline` is one hs_f2_pipelines names, or "auto" (the first of
- * opencl, cpu that opens). "opengl" makes a GLFW window, which macOS allows
- * only on the main thread: it is opened only when asked for by name. `color` 1 also starts the colour camera.
+ * opencl, cpu that opens). The build has no OpenGL pipeline: it makes a GLFW
+ * window, which macOS allows only on the main thread. `color` 1 also starts the colour camera.
  * min_m and max_m clip the depth (metres); `bilateral` and `edge_aware`
  * are libfreenect2's two depth filters. NULL on failure. */
 hs_f2 *hs_f2_open(const char *serial, int index, const char *pipeline, int color,

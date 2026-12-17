@@ -730,6 +730,7 @@ class KinectDevice(devices.Base):
 
     kind = "kinect"
     kind_words = "Kinect"
+    join_s = JOIN_S                     # how long a close waits for the device's thread
     media = "kinect"                    # its pictures' media kind: ``<media>:<role>/depth``
     size = (W, H)                       # the full depth picture, pixels
     focal_guess = FOCAL                 # until the sensor says
@@ -923,13 +924,13 @@ class KinectDevice(devices.Base):
             self.cloud = devices.PointCloud(pts, now, n, cols)
 
     def close(self) -> None:
-        """The thread stopped and waited for within `JOIN_S`: a sensor left
+        """The thread stopped and waited for within `join_s`: a sensor left
         streaming may need its power pulled. Requests still waiting are
         dropped."""
         self._stop.set()
         t = self._thread
         if t is not None:
-            t.join(JOIN_S)
+            t.join(self.join_s)
             if not t.is_alive():
                 self._thread = None
         self._drop(self._requests)

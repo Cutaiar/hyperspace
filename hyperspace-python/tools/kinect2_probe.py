@@ -637,7 +637,7 @@ def main() -> None:
         fn = globals()[f"step_{name}"]
         try:
             got = fn(a)
-        except Exception as e:  # noqa: BLE001 — a step that fails is a finding, and the next runs
+        except Exception as e:  # noqa: BLE001 — a step that fails is a finding, and the following step still runs
             got = {"failed": f"{type(e).__name__}: {e}"}
         file = (f"snap-{a.label}.json" if name == "snap" and a.label
                 else "findings.json" if name == "summary" else f"{name}.json")

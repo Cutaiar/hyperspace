@@ -344,12 +344,12 @@ an M3 Max MacBook Pro, never through a hub. It shows in System Information as
 at 5 Gb/s, behind two "NuiSensor Adaptor" hubs. Build the driver once per Mac:
 
 ```bash
-tools/build_freenect2.sh      # libfreenect2 (patched) and hs_freenect2, into vendor/freenect2-shim/out/
-vendor/freenect2-shim/out/bin/Protonect cl  # libfreenect2's own viewer on OpenCL: four moving pictures
+tools/build_freenect2.sh      # libfreenect2 and hs_freenect2, into vendor/freenect2-shim/out/
+vendor/freenect2-shim/out/bin/Protonect cl -frames 300   # libfreenect2's own test on OpenCL: its decode times, no viewer
 ```
 
-The script installs what it needs with Homebrew and applies the patches in
-`vendor/freenect2-shim/`. Then put the sensor in the device list. The list is
+The script installs what it needs with Homebrew. libfreenect2 is built
+without OpenGL (it opens only on the main thread), so Protonect has no viewer. Then put the sensor in the device list. The list is
 the library's `devices.json`, which both Macs share; `[[devices]]` in
 config.toml only seeds it the first time a Mac makes one. With Hyperspace
 closed:
@@ -364,13 +364,13 @@ dl.close()"
 ```
 
 Add `'serial': '…'` (the number System Information shows) when two are
-plugged in. Leave `pipeline` at "auto" (OpenCL, then the CPU); `"opengl"`
-crashes the app, since it opens only on the main thread. A Mac still on a
-build without `kinect2` shows the entry as a device it does not know.
+plugged in. Leave `pipeline` at "auto" (OpenCL, then the CPU). A Mac still
+on a build without `kinect2` shows the entry as a device it does not know.
 
 Select its node on GRAPH for its pane; a cloud node set to `room2` draws it.
-Switching its video into or out of colour, restart and reconnect each hold
-its pictures about 5 s: on macOS every close reboots the sensor.
+Its video switches at once (the colour stream runs from the start); restart
+and reconnect each hold its pictures about 5 s: on macOS every close reboots
+the sensor.
 `tools/kinect2_probe.py` says what the sensor does on this Mac (its steps
 are in its `--help`). It is a kind of its own: the 360's entries and pane
 are unchanged.

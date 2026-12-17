@@ -243,29 +243,23 @@ device and the renderer included):
 - `hyperspace/kinect2spec.py`: `FOCAL` 366.8, `IR_WHITE` 8600.
 - `tools/kinect2_probe.py`: macOS 26's `SPUSBHostDataType`.
 
-### For the owner to rule on
+### The owner's rulings (2026-12-17), and what was done
 
-1. **Build without OpenGL.** With OpenGL in the build, libfreenect2 links
-   Homebrew's GLFW beside the app's own (imgui_bundle's), and the Objective-C
-   runtime warns at launch that GLFW's classes are implemented in both ("may
-   cause spurious casting failures and mysterious crashes"). Nothing broke in
-   the hour, but nothing can use the OpenGL pipeline off the main thread
-   either. `tools/build_freenect2.sh --no-opengl` for the app, with OpenGL a
-   flag for Protonect's viewer, removes the second GLFW, the timer patch's
-   reason and the working-directory hint (DEBT `kinect2-opengl-in-the-build`).
-2. **Colour always started, only shown or hidden.** Today a switch into or
-   out of colour is a close and an open: 5–6 s of a held Kinect. Starting the
-   colour stream with the sensor makes the switch instant; it costs about
-   0.13 cores of decode while hidden (the measured difference with colour on)
-   and its USB bandwidth. Restart and reconnect stay 5–6 s.
-3. **A longer join for this kind.** `JOIN_S` (2 s) is shorter than every close
-   (4.1–4.3 s), so a quit or a reconnect leaves the thread finishing the
-   close; a reconnect's open waited behind the sensor's reboot this time.
-4. **The exposure read-back.** Show the time sent, not the time read back.
-5. **The body fit.** Give the fit an up for a sensor with no accelerometer
-   (the floor's normal found once and held, or a placement), then retune its
-   thresholds on `take.npz` with `tools/body_replay.py`.
-6. **Several people: Apple Vision on the IR picture** (a study, not built;
+1. **No OpenGL.** libfreenect2 is built without it (`tools/build_freenect2.sh`);
+   the second GLFW, the timer patch and the shim's working-directory hint are
+   gone, and `opengl` is no `pipeline` an entry may name.
+2. **Colour starts with the sensor.** The sensor always opens with colour; a
+   change of video only shows or hides it, and the shim registers colour onto
+   the depth only while it is shown. On the sensor: a switch took 0.1 ms (was
+   5–6 s), the first colour picture came 69 ms after it, depth stayed at 30 fps.
+3. **A longer join.** `kinect2.JOIN_S` is 6 s (`KinectDevice.join_s`, the
+   360's 2); the close measured 4.26 s.
+4. **The exposure read-back.** The pane shows the time sent and the gain read
+   back; a manual exposure sends the gain within 1–4 (automatic's read back
+   6.4 in a dim room).
+5. **The body fit:** later.
+
+6. **Several people: Apple Vision on the IR picture:** the owner sent it to a cloud agent as a plan of its own (a study, not built;
    its scripts and results are in `~/Hyperspace/kinect2-spike/vision-study/`).
    The Kinect v2 itself tracks nobody: the six skeletons were the Windows
    SDK's, and libfreenect2 has none. `VNDetectHumanBodyPoseRequest` on the
@@ -283,5 +277,5 @@ device and the renderer included):
    8 KB a job. Untested: people overlapping, at the edge, far away. A plan of
    its own, and it would serve the 360 too.
 7. **The probe's `# noqa: BLE001` line** (`tools/kinect2_probe.py`, in `main`)
-   trips the prose audit's narration pattern on "the next runs" (meaning "the
-   next step runs"). It is not history; the owner decides how it reads.
+   tripped the prose audit's narration pattern on "the next runs" (meaning
+   the next step); it reads "the following step still runs" now.

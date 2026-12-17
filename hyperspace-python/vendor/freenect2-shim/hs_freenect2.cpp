@@ -9,10 +9,6 @@
 #include <libfreenect2/packet_pipeline.h>
 #include <libfreenect2/registration.h>
 
-#ifdef HS_F2_GLFW
-#include <GLFW/glfw3.h>
-#endif
-
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -51,23 +47,7 @@ Keeper *keeper() {
   return k;
 }
 
-// libfreenect2's OpenGL pipeline calls glfwInit. On macOS that init moves the
-// process's working directory into the app bundle's Resources unless told not
-// to, before the first init.
-void keep_working_directory() {
-#ifdef HS_F2_GLFW
-  static bool done = [] {
-#ifdef GLFW_COCOA_CHDIR_RESOURCES
-    glfwInitHint(GLFW_COCOA_CHDIR_RESOURCES, GLFW_FALSE);
-#endif
-    return true;
-  }();
-  (void)done;
-#endif
-}
-
 libfreenect2::Freenect2 &context() {
-  keep_working_directory();
   keeper();
   static libfreenect2::Freenect2 *ctx = new libfreenect2::Freenect2();
   return *ctx;
@@ -282,7 +262,8 @@ int hs_f2_wait(hs_f2 *d, int timeout_ms, float *depth, float *ir, uint8_t *color
   if (seq) *seq = dep->sequence;
   if (stamp) *stamp = dep->timestamp;
   const size_t bytes = HS_F2_W * HS_F2_H * 4;
-  if (d->with_colour && d->have_colour && (color || depth)) {
+  // the colour picture is registered onto the depth only when it is asked for
+  if (d->with_colour && d->have_colour && color) {
     Frame rgb(HS_F2_COLOR_W, HS_F2_COLOR_H, 4, d->colour_buf);
     d->reg->apply(&rgb, dep, &d->undistorted, &d->registered);
     if (color) std::memcpy(color, d->registered.data, bytes);

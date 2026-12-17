@@ -78,7 +78,7 @@ class Shim:
         fresh._obj.value = self.fresh
         return 1
 
-    ms, gain = 16.6, 1.0           # what the colour camera reads back: the last manual setting
+    ms, gain = 16.6, 1.0           # the last manual setting
 
     def hs_f2_color_manual(self, dev, ms, gain):
         self.calls.append(("color_manual", ms, gain))
@@ -86,7 +86,7 @@ class Shim:
         return 0
 
     def hs_f2_color_exposure_ms(self, dev):
-        return self.ms
+        return self.ms + 13.0      # as the sensor does: not the time sent
 
     def hs_f2_color_gain(self, dev):
         return self.gain
@@ -121,7 +121,7 @@ def lf2_pixel(u: int, v: int) -> tuple[int, int]:
 
 @pytest.mark.parametrize("entry", [
     {"near": 3, "far": 1}, {"near": -1}, {"step": 0}, {"index": True}, {"mirror": 1},
-    {"serial": 12}, {"pipeline": "metal"}, {"filters": "yes"}, {"colors": 1}])
+    {"serial": 12}, {"pipeline": "metal"}, {"pipeline": "opengl"}, {"filters": "yes"}, {"colors": 1}])
 def test_a_bad_kinect2_entry_is_refused_by_name(entry):
     with pytest.raises(ValueError, match=next(iter(entry))):
         kinect2spec.Options.of(entry)
@@ -188,7 +188,7 @@ def test_the_sensor_opens_as_its_entry_says_and_reads_its_calibration(shim):
     assert shim.named("open") == [("open", b"0123", 0, b"cpu", 1, 0.8, 3.0, 0, 0)]
     assert s.focal == pytest.approx(FX)
     assert "012345678912" in s.model and "opencl" in s.model
-    assert s.exposure == pytest.approx(16.6)
+    assert s.exposure is None and s.gain == pytest.approx(1.0)   # automatic: no time to show; the gain read back
 
 
 def test_a_sensor_that_will_not_open_says_why(monkeypatch):
@@ -228,12 +228,12 @@ def test_a_frame_is_resampled_and_its_video_follows_the_choice(shim):
     depth, grey = s.read()
     assert depth.dtype == np.uint16 and depth.shape == (H, W) and depth[200, 300] == 2000
     assert grey.shape == (H, W) and grey[200, 300] == 255
+    assert [c[4] for c in shim.named("open")] == [1]         # the colour stream starts with the sensor
     assert s.apply("video", "color") == ""
-    assert [c[4] for c in shim.named("open")] == [0, 1]      # colour starts only on an open
     _, rgb = s.read()
     assert rgb.shape == (H, W, 3) and rgb[200, 300].tolist() == [30, 20, 10]
     assert s.apply("video", "ir") == ""
-    assert [c[4] for c in shim.named("open")] == [0, 1, 0]
+    assert len(shim.named("open")) == 1 and shim.named("close") == []   # a switch opens and closes nothing
 
 
 def test_the_colour_exposure_waits_for_colour_and_auto_off(shim):
@@ -247,6 +247,9 @@ def test_the_colour_exposure_waits_for_colour_and_auto_off(shim):
     assert s.apply("auto_exposure", False) == ""
     assert s.apply("exposure", 10.0) == "" and s.apply("gain", 2.0) == ""
     assert shim.named("color_manual")[-1][1:] == pytest.approx((10.0, 2.0))
+    assert s.info()["exposure"] == 10000 and s.gain == pytest.approx(2.0)   # the time sent, in µs; the gain read back
+    s.apply("auto_exposure", True)
+    assert s.info()["exposure"] is None
 
 
 def test_the_led_is_sent_only_when_asked(shim):
@@ -330,3 +333,16 @@ def test_the_built_shim_loads_and_says_no_sensor_is_there():
     if lib.hs_f2_count() == 0:
         with pytest.raises(Fault, match="no Kinect v2"):
             kinect2.Sensor(kinect2spec.Options()).open()
+
+
+def test_a_close_waits_longer_than_libfreenect2_takes_to_close_on_a_mac():
+    # libfreenect2's close reboots the sensor on macOS: 4.1-4.3 s measured
+    assert kinect2.Kinect2Device.join_s > 4.5 > kinect.KinectDevice.join_s
+
+
+def test_a_manual_exposure_never_sends_a_gain_past_its_range(shim):
+    shim.gain = 6.4                # automatic exposure's gain, read back in a dim room
+    s = kinect2.Sensor(kinect2spec.Options(colors=True))
+    s.open()
+    assert s.apply("auto_exposure", False) == ""
+    assert shim.named("color_manual")[-1][2] == pytest.approx(kinect2spec.GAIN_MAX)
