@@ -14,6 +14,7 @@ import math
 from dataclasses import asdict, dataclass, replace
 
 USB_VENDOR, USB_CAMERA = 0x045E, 0x02AE      # the Xbox NUI Camera
+USB_ONE = 0x02C4      # the Xbox One Kinect ("Xbox NUI Sensor"): no device kind reads it yet
 W, H = 640, 480
 FOCAL = 575.0        # the depth camera's focal length, pixels, until the sensor says (Telemetry.focal)
 RADAR_RANGE = 5.0        # metres, the radar's far edge

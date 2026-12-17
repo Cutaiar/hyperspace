@@ -166,3 +166,11 @@ def test_every_device_role_a_patch_in_the_repository_names_is_in_the_catalog():
 def test_the_role_finder_reads_rows_and_kinect_sources():
     text = '{"source": "cc@apc40:48", "x": "pad@p2:A", "y": "lane@vox:3", "z": "kinect:kinect-360/depth"}'
     assert _named_roles(text) == {"apc40", "kinect-360"}
+
+
+def test_an_xbox_one_kinect_is_no_model_until_a_kind_reads_it():
+    """Its USB id is known (a probe's), but no device kind drives it yet: it is
+    not taken for a 360's, and its microphones are a plain audio input."""
+    from hyperspace import kinectspec
+    one = cat.Found(cat.USB, "Xbox NUI Sensor", kinectspec.USB_VENDOR, kinectspec.USB_ONE)
+    assert cat.candidates(one) == () and cat.recognise(one) is None
