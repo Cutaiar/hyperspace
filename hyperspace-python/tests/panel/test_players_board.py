@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from imgui_bundle import imgui
+from support.players_store import players_held
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
@@ -14,7 +15,7 @@ from hyperspace import deck as deck_mod
 from hyperspace import devicelist, devices, ui_client, ui_graph, ui_players, undo
 from hyperspace.deck import MetaController
 from hyperspace.params import Registry
-from hyperspace.players import FILE, Duty, Players
+from hyperspace.players import Duty, Players
 from hyperspace.ui import PAGE_KEYS
 
 WIDE = (1600, 900)
@@ -219,7 +220,7 @@ def test_a_token_dragged_or_clicked_across_changes_duty_as_one_said_step(rig, tm
     move("off_air")
     assert meta.players.get(number).duty == Duty.OFF_AIR
     decks(Duty.OFF_AIR)
-    assert (tmp_path / FILE).exists(), "it stays: remembered"
+    assert players_held(tmp_path) is not None, "it stays: remembered"
     said = _said(r)
     assert said, "the line says it"
     assert ui_client.of(r.panel).noted == said, "on the footer too, the moment it happens"
@@ -316,7 +317,7 @@ def test_a_drop_or_click_on_nothing_moves_nobody(request, tmp_path, fixture, cas
     duties = {p.number: p.duty for p in r.meta.players}
     moved = case(r)
     assert {p.number: p.duty for p in r.meta.players} == {**duties, **moved}
-    assert (tmp_path / FILE).exists() is bool(moved)
+    assert (players_held(tmp_path) is not None) is bool(moved)
 
 
 # ---------------------------------------------------------------- a drag that is let go of
@@ -354,7 +355,7 @@ def _esc(r):
 def test_a_drag_dies_with_its_board_or_esc(rig, tmp_path, case):
     r, d, meta = rig, rig.d, rig.meta
     case(r)
-    assert meta.players.get(2).duty == Duty.ON_AIR and not (tmp_path / FILE).exists()
+    assert meta.players.get(2).duty == Duty.ON_AIR and players_held(tmp_path) is None
     _drag(d, _head(d, "players.p2"), _corner(d, "players.lane.off_air"))
     assert meta.players.get(2).duty == Duty.OFF_AIR, "the next press drags as ever"
 
@@ -363,7 +364,7 @@ def test_a_drag_dies_with_its_board_or_esc(rig, tmp_path, case):
 
 def _a_move_the_file_did_not_keep(r, monkeypatch, tmp_path):
     d, meta = r.d, r.meta
-    meta.players.path = tmp_path / "no-such-folder" / FILE
+    meta.players.machine = tmp_path / "no-such-folder"
     _drag(d, _head(d, "players.p2"), _corner(d, "players.lane.off_air"))
     assert meta.players.get(2).duty == Duty.OFF_AIR
     said = _said(r)
@@ -376,7 +377,7 @@ def _a_file_that_did_not_follow_the_undo(r, monkeypatch, tmp_path):
     _real_stack(r, monkeypatch)
     _drop(d, _head(d, "players.p2"), lambda: _corner(d, "players.lane.off_air"))
     r.tick()
-    meta.players.path = tmp_path / "no" / "such" / FILE
+    meta.players.machine = tmp_path / "no" / "such"
     _over(d)
     undo.undo()
     r.tick()

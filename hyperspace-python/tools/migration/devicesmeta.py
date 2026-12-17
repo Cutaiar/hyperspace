@@ -43,6 +43,8 @@ what changed:
    key the store holds already is kept. Its ``[[devices]]`` list is the
    library's device list now, which it seeded. Backed up and removed, as is
    ``record.here.json``, whose preset and sound are keys of ``record``.
+8. ``players.json`` (``players/1``), who holds what and who is off air, as
+   the meta controller's ``players``, where it holds none. Backed up and removed.
 
 A second run finds nothing to do. Nothing here is imported under `hyperspace/`.
 """
@@ -70,6 +72,8 @@ HANDS = "hands.json"
 HERE = "devices.here.json"        # this Mac's on and off for the device list's entries
 OUTPUT_KINDS = {"bridge": "bridge", "osc": "osc", "midi-out": "midi_out"}
 RECORD_HERE = "record.here.json"
+PLAYERS = "players.json"
+PLAYERS_SCHEMA = "players/1"
 HANDS_SCHEMA = "hyperspace.hands/3"
 INSTALLS = "installs"
 FROM_LIST = "from-device-list"
@@ -394,6 +398,17 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
             out.sections["record"] = {**out.sections.get("record", {}), **add}
         out.files.append(chosen)
         out.said.append(f"{RECORD_HERE} → record in {machinestore.FILE}")
+    held = home / PLAYERS
+    if held.is_file():
+        doc = _read(held)
+        if isinstance(doc, dict) and doc.get("schema") == PLAYERS_SCHEMA:
+            if "players" not in meta:
+                out.meta = {**out.meta, "players": {"duties": dict(doc.get("duties") or {}),
+                                                    "controllers": dict(doc.get("controllers") or {})}}
+            out.files.append(held)
+            out.said.append(f"{PLAYERS} → the meta controller's players")
+        else:
+            out.said.append(f"{held}: not {PLAYERS_SCHEMA}: left")
     return out
 
 

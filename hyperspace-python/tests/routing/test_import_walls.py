@@ -122,7 +122,7 @@ def test_only_router_modulate_calls_param_modulate():
 
 
 @pytest.mark.parametrize("stem,allowed", [
-    ("modgraph", set()), ("motion", set()), ("players", {"duty"}), ("duty", set()), ("pointer", set()),
+    ("modgraph", set()), ("motion", set()), ("players", {"duty", "machinestore"}), ("duty", set()), ("pointer", set()),
     ("modifiers", {"motion", "tapers", "routespec"}), ("routespec", set()), ("learnspec", set()),
     ("undospec", set()),
 ])

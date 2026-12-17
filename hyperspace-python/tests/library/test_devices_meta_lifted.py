@@ -98,6 +98,9 @@ def _home(home: Path, lib: Path) -> None:
     (home / "config.toml").write_text(CONFIG.format(lib=lib))
     (home / "hands.json").write_text(json.dumps(CAL))
     (home / "record.here.json").write_text(json.dumps({"preset": "hd", "audio": ""}))
+    (home / "players.json").write_text(json.dumps({"schema": "players/1",
+                                                   "duties": {"2": "off_air"},
+                                                   "controllers": {"edge": 2}}))
 
 
 def _run(tool, home, lib, monkeypatch, *flags):
@@ -149,6 +152,9 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
         "screens": {"1": {"picture": False, "ndi": "Hyperspace A"}, "2": {"dim": 0.5}}}
     assert machinestore.read(one, "record") == {"folder": "~/Movies", "preset": "hd", "audio": ""}
     assert not (one / "record.here.json").exists()
+    assert machinestore.read(one, machinestore.META)["players"] == {
+        "duties": {"2": "off_air"}, "controllers": {"edge": 2}}
+    assert not (one / "players.json").exists()
     assert not (one / "config.toml").exists()
     (kept,) = one.glob(f"{dm.BACKUP_PREFIX}*")
     assert (kept / "home" / "config.toml").read_text() == CONFIG.format(lib=lib)

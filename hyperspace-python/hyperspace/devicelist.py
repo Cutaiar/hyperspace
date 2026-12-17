@@ -2,12 +2,13 @@
 
 The meta controller's: what controllers there are, each with the role that rows name.
 No loadable patch reaches this file, and nothing here reaches a patch. Who holds which
-controller stays on each Mac (`players.json`), and so does whether it is on
+controller stays on each Mac (the store's `meta.players`), and so does whether it is on
 (`devices.here.json`, below). A root file is safe in the library: `Library.groups` and
 `tools/migrate_library.py` walk folders only, and this is kept out of `library.py`.
 
-**A new controller waits.** Plugging one in adopts nothing: the player board's tray shows
-it (`surface.players.loose`), and dragging it to a player calls `adopt`.
+**What it holds now.** What is plugged in is listed by detection (`detected`), and the
+meta controller holds its own outputs and analyzers; this list keeps the rest (the Leap,
+recorded clouds, the interfaces a spawn or an interface's edit adds, `adopt`).
 
 **A role never renumbers.** Roles are row addresses, so:
 
@@ -26,7 +27,7 @@ it (`surface.players.loose`), and dragging it to a player calls `adopt`.
   first port of that name (`mido.backends.rtmidi`: `get_devices`, `_open_port`), and only
   `midiports` and `midi.Ports` may reach it, so no ordinal could open the second. A desk
   with a name of its own (``APC40 mkII`` beside ``Akai APC40``, ``Launch Control XL 2``)
-  is its own controller, with a ``port`` naming it exactly. The tray's tip says so.
+  is its own controller, with a ``port`` naming it exactly.
 
 **What's in charge.** The config's `[[devices]]` is a seed, read once per Mac: the Mac
 that finds no list writes one from it; a Mac that finds a list adds what its config names
@@ -102,7 +103,7 @@ from .sharedfile import put as _put
 from .sharedfile import stat as _stat
 
 FILE = "devices.json"
-COPY = "devices.last.json"      # in the home, beside players.json
+COPY = "devices.last.json"      # in the home, beside machine.json
 HERE = "devices.here.json"      # …and what's on, on this Mac
 SCHEMA = "devices/1"
 HERE_SCHEMA = "devices.here/1"

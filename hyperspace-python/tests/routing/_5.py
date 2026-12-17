@@ -17,7 +17,7 @@ from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
 from hyperspace.library import Library
 from hyperspace.params import build_registry, declare_nodes
-from hyperspace.players import FILE, Players
+from hyperspace.players import Players
 from hyperspace.render import ViewState
 from hyperspace.routing import Binding, Bindings, Router
 
@@ -194,7 +194,7 @@ def listed(tmp_path, monkeypatch):
     home.mkdir()
     seed = [{"role": "pad", "kind": "gamepad"}, {"role": "apc40", "kind": "midi"}]
     store = devicelist.DeviceList(root, home, seed=seed)
-    ctx = devices.Context(players=Players(home / FILE))
+    ctx = devices.Context(players=Players(home))
     reg = devices.DeviceRegistry(store.checked()[0], ctx, store=store)
     reg.open_all()
     Counted.log.clear()

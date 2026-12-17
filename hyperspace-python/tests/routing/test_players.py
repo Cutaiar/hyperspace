@@ -1,4 +1,4 @@
-"""Players: who holds which controller, its address, and players.json."""
+"""Players: who holds which controller, its address, and the store that remembers it."""
 
 # ruff: noqa: F811
 
@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from hyperspace import devicelist, devices, graphview
+from hyperspace import devicelist, devices, graphview, machinestore
 from hyperspace.deck import MetaController
-from hyperspace.players import FILE, SCHEMA, Duty, Players, qualifier_of
+from hyperspace.players import KEY, Duty, Players, qualifier_of
 
 from ._5 import (
     PX,
@@ -119,38 +119,39 @@ def test_only_a_controller_is_held(tmp_path):
     assert players.known == ("pad",)
 
 
-def test_players_json_holds_only_what_differs(tmp_path):
+def _held(machine):
+    return machinestore.read(machine, machinestore.META).get(KEY)
+
+
+def test_the_store_holds_only_what_differs(tmp_path):
     players = Players.load(tmp_path)
-    assert not (tmp_path / FILE).exists()
+    assert _held(tmp_path) is None
     players.move(1, Duty.ON_AIR)                     # no change
-    assert not (tmp_path / FILE).exists()
+    assert _held(tmp_path) is None
     players.move(2, Duty.OFF_AIR)
     players.hold("edge", 3)
-    doc = json.loads((tmp_path / FILE).read_text())
-    assert doc == {"schema": SCHEMA, "duties": {"2": "off_air"}, "controllers": {"edge": 3}}
+    assert _held(tmp_path) == {"duties": {"2": "off_air"}, "controllers": {"edge": 3}}
     notes = []
     again = Players.load(tmp_path, notes)
     assert again.get(2).duty == Duty.OFF_AIR and again.player_of("edge").number == 3
-    assert notes == [f"players: player 2 off air, as left ({FILE})"]
+    assert notes == ["players: player 2 off air, as left"]
 
 
-@pytest.mark.parametrize("text", [
-    "not json", "[]", '{"schema": "players/9"}',
-    json.dumps({"schema": SCHEMA, "duties": {"7": "on_air"}}),
-    json.dumps({"schema": SCHEMA, "duties": {"2": "backstage"}}),
-    json.dumps({"schema": SCHEMA, "controllers": {"pad": 9}})])
-def test_an_unreadable_players_json_is_set_aside_and_everyone_is_on_air(tmp_path, text):
-    (tmp_path / FILE).write_text(text)
+@pytest.mark.parametrize("held", [
+    "not a table", [], {"duties": {"7": "on_air"}}, {"duties": {"2": "backstage"}},
+    {"controllers": {"pad": 9}}, {"duties": "x"}])
+def test_players_that_do_not_read_are_said_and_everyone_is_on_air(tmp_path, held):
+    machinestore.write(tmp_path, machinestore.META, {KEY: held})
     notes = []
     players = Players.load(tmp_path, notes)
     assert all(p.duty == Duty.ON_AIR for p in players) and not players.held
-    assert not (tmp_path / FILE).exists()
-    assert (tmp_path / f"{FILE}.bad").read_text() == text
     assert "could not be read" in notes[0]
+    players.move(2, Duty.OFF_AIR)                    # the next move writes over it
+    assert _held(tmp_path) == {"duties": {"2": "off_air"}, "controllers": {}}
 
 
-def test_a_failed_players_json_write_is_said_and_the_move_stands(tmp_path):
-    players = Players(tmp_path / "no such folder" / FILE)
+def test_a_failed_write_is_said_and_the_move_stands(tmp_path):
+    players = Players(tmp_path / "no such folder")
     players.move(2, Duty.OFF_AIR)
     assert players.get(2).duty == Duty.OFF_AIR
     assert "not remembered" in players.error and players.notes
@@ -169,7 +170,7 @@ def _meta(home, monkeypatch):
     home.mkdir()
     return MetaController(SimpleNamespace(name="one", undo=SimpleNamespace()),
                           SimpleNamespace(name="two", undo=SimpleNamespace()),
-                          Players(home / FILE))
+                          Players(home))
 
 
 def test_a_rename_moves_the_holder_the_seat_the_pointer_and_the_file(tmp_path, monkeypatch):
@@ -182,7 +183,7 @@ def test_a_rename_moves_the_holder_the_seat_the_pointer_and_the_file(tmp_path, m
     assert meta.players.player_of("foo").number == 1 and "foo" not in meta.seats
     assert meta.seats["foo-2"] == 2 and meta.pointer("foo-2") is pointer
     assert meta.pointer("foo") is not pointer, "the name's the other Mac's controller now"
-    assert json.loads((tmp_path / "a" / FILE).read_text())["controllers"] == {"foo-2": 2}
+    assert _held(tmp_path / "a")["controllers"] == {"foo-2": 2}
     # a rename after its new name opened leaves that device its pointer
     meta = _meta(tmp_path / "b", monkeypatch)
     meta.move_player(2, Duty.OFF_AIR)
