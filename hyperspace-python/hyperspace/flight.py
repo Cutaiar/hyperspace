@@ -239,11 +239,18 @@ class Flight:
 
     # ---- placing it ----
     @classmethod
-    def from_pose(cls, sphere: Sphere, position, q, env: Envelope = ENVELOPE) -> Flight:
+    def from_pose(cls, sphere: Sphere, position, q, env: Envelope = ENVELOPE,
+                  endless: bool = False) -> Flight:
         """An aircraft at a world `position` turned `q` (a camera's pose), taken
         into `sphere`. One outside the sphere, or on the centre, is put just
-        inside the free zone on the same side, its nose on the centre."""
+        inside the free zone on the same side, its nose on the centre. With
+        `endless` the sandbox is the tiled cube: the pose is kept as it is,
+        its position brought into the cube by whole periods."""
         p = sphere.to_unit(position)
+        if endless:
+            f = cls(p, q, env.v_min + 0.4 * (env.v_max - env.v_min))
+            f.wrap()
+            return f
         r = float(np.linalg.norm(p))
         keep = 0.96 * env.soft_start
         if r > 1.0 or r < 1e-6:
@@ -257,9 +264,12 @@ class Flight:
         return sphere.to_world(self.p), self.q.copy()
 
     # ---- flying it ----
-    def step(self, c: Controls, dt: float, env: Envelope = ENVELOPE) -> None:
+    def step(self, c: Controls, dt: float, env: Envelope = ENVELOPE, endless: bool = False) -> None:
         """Advance by `dt` seconds under `c`: turn, set the speed, fly along the
-        nose, then hold the aircraft in the sphere."""
+        nose, then hold the aircraft in the sphere. `endless`: the sandbox is
+        the cube of half-width 1 instead, tiled without end: there is no
+        turn-back and no wall, and a position that leaves the cube comes in
+        at the opposite face, by exactly one period."""
         dt = float(dt)
         if not (dt > 0.0) or not math.isfinite(dt):
             return
@@ -267,7 +277,7 @@ class Flight:
         c = _steady(c)
         nose, _, right = self.axes()
         r = self.distance()
-        depth = _smooth((r - env.soft_start) / max(env.band(), 1e-9))
+        depth = 0.0 if endless else _smooth((r - env.soft_start) / max(env.band(), 1e-9))
 
         # the pilot's turn, in the body's axes: x right (pitch), y up (yaw), z back (roll)
         sx = _clip1(c.pitch) * env.pitch_rate
@@ -282,7 +292,7 @@ class Flight:
         want_in = -self.p / r if r > 1e-9 else -nose
         outward = max(0.0, float(np.dot(nose, -want_in)))
         weight = depth * (0.6 * depth + 0.4 * min(1.0, 4.0 * outward))
-        if c.recall:
+        if c.recall and not endless:
             weight = max(weight, _smooth((r - 0.5 * env.home_radius) / env.home_radius))
         w = pilot
         if weight > 0.0 and r > 1e-9:
@@ -303,7 +313,7 @@ class Flight:
         top = env.v_max * (1.0 - (1.0 - env.wall_speed) * depth)
         want = env.v_min + (top - env.v_min) * min(max(c.throttle, 0.0), 1.0)
         want = env.v_min + (want - env.v_min) * (1.0 - min(max(c.brake, 0.0), 1.0))
-        if c.recall:
+        if c.recall and not endless:
             want = min(want, env.v_min + 0.4 * (env.v_max - env.v_min))
         tau = env.speed_tau if want >= self.speed else env.brake_tau
         self.speed += (want - self.speed) * (1.0 - math.exp(-dt / max(tau, 1e-3)))
@@ -311,7 +321,15 @@ class Flight:
 
         nose, _, _ = self.axes()
         self.p = self.p + nose * (self.speed * dt)
-        self._hold()
+        if endless:
+            self.wrap()
+        else:
+            self._hold()
+
+    def wrap(self) -> None:
+        """The position in the cube of half-width 1: each axis brought in by
+        whole periods of 2. The nose and the speed are not touched."""
+        self.p = np.mod(self.p + 1.0, 2.0) - 1.0
 
     def _hold(self) -> None:
         """The wall: the aircraft on or inside the sphere, its nose not pointing
