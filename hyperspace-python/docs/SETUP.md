@@ -338,26 +338,39 @@ own Bluetooth cannot pair them: do not pair them in System Settings.
 ## The Kinect v2
 
 An Xbox One Kinect needs the **Kinect Adapter for Windows** (its power and a
-USB 3 plug) on a USB 3 port on the Mac itself, and a driver built once per
-Mac:
+USB 3 plug) on a USB 3 port on the Mac itself; it was run on a USB-C port of
+an M3 Max MacBook Pro, never through a hub. It shows in System Information as
+"Xbox NUI Sensor" (`045e:02c4`, or `045e:02d8` for the Kinect for Windows v2)
+at 5 Gb/s, behind two "NuiSensor Adaptor" hubs. Build the driver once per Mac:
 
 ```bash
-tools/build_freenect2.sh      # libfreenect2 and hs_freenect2, into vendor/freenect2-shim/out/
-vendor/freenect2-shim/out/bin/Protonect     # libfreenect2's own viewer: four moving pictures
+tools/build_freenect2.sh      # libfreenect2 (patched) and hs_freenect2, into vendor/freenect2-shim/out/
+vendor/freenect2-shim/out/bin/Protonect cl  # libfreenect2's own viewer on OpenCL: four moving pictures
 ```
 
-The script installs what it needs with Homebrew. Then add an entry to the
-device list:
+The script installs what it needs with Homebrew and applies the patches in
+`vendor/freenect2-shim/`. Then put the sensor in the device list. The list is
+the library's `devices.json`, which both Macs share; `[[devices]]` in
+config.toml only seeds it the first time a Mac makes one. With Hyperspace
+closed:
 
-```toml
-[[devices]]
-role = "room2"
-kind = "kinect2"
-# serial = "…"        the sensor's, when two are plugged in
-# pipeline = "auto"   or "opencl", "opengl", "cpu": who decodes its depth
+```bash
+uv run python -c "
+from pathlib import Path
+from hyperspace import config, devicelist
+dl = devicelist.DeviceList.open(config.load(), Path.home() / 'Hyperspace')
+print(dl.adopt({'role': 'room2', 'kind': 'kinect2'}))
+dl.close()"
 ```
+
+Add `'serial': '…'` (the number System Information shows) when two are
+plugged in. Leave `pipeline` at "auto" (OpenCL, then the CPU); `"opengl"`
+crashes the app, since it opens only on the main thread. A Mac still on a
+build without `kinect2` shows the entry as a device it does not know.
 
 Select its node on GRAPH for its pane; a cloud node set to `room2` draws it.
+Switching its video into or out of colour, restart and reconnect each hold
+its pictures about 5 s: on macOS every close reboots the sensor.
 `tools/kinect2_probe.py` says what the sensor does on this Mac (its steps
 are in its `--help`). It is a kind of its own: the 360's entries and pane
 are unchanged.

@@ -1,14 +1,14 @@
-# Plan 108: the opening prompt for the Kinect v2 spike session
+# Plan 109: the opening prompt for the Kinect v2 spike session
 
 Paste everything below the line into a fresh Claude Code session opened in the
 Hyperspace checkout on the Mac the Kinect v2 is plugged into. That session runs
-the spike in [`108-kinect2-spike.md`](108-kinect2-spike.md) with the owner at
+the spike in [`109-kinect2-spike.md`](109-kinect2-spike.md) with the owner at
 the sensor.
 
 ---
 
 You are running the **Kinect v2 proving spike** on this Mac, with the owner
-beside the sensor. The plan is `hyperspace-python/docs/plans/108-kinect2-spike.md`:
+beside the sensor. The plan is `hyperspace-python/docs/plans/109-kinect2-spike.md`:
 read it first, all of it. It lists fifteen assumptions the integration was built
 on, the probe step that checks each one, and what each answer decides. Your job
 is to answer every row with evidence from this machine, fix what is cheap to fix
@@ -22,7 +22,7 @@ for the owner to rule on.
 
 1. `git fetch origin && git switch claude/blissful-meitner-gzwood`, or `main` if
    that branch has merged. Then make your own branch from it for the findings.
-2. Read the root `CLAUDE.md`, then `hyperspace-python/docs/plans/108-kinect2-spike.md`,
+2. Read the root `CLAUDE.md`, then `hyperspace-python/docs/plans/109-kinect2-spike.md`,
    `hyperspace-python/hyperspace/kinect2.py` (its docstring), and
    `hyperspace-python/vendor/freenect2-shim/hs_freenect2.h`.
 3. Ask the owner, in one message:
@@ -103,11 +103,11 @@ after each change. Anything bigger is a recommendation, not a change.
 
 ## Writing it down
 
-- Fill in "What the sensor said" in `108-kinect2-spike.md`. Go row by row
+- Fill in "What the sensor said" in `109-kinect2-spike.md`. Go row by row
   through the assumptions table, then name the row of the "What each answer
   decides" table each finding lands on, as plan 105's write-up does. Put the
   numbers in a table (fps, gaps, CPU per pipeline and thread).
-- Copy the evidence into `hyperspace-python/docs/plans/assets/108-kinect2/`:
+- Copy the evidence into `hyperspace-python/docs/plans/assets/109-kinect2/`:
   every `*.json` and the `mirror-*` and `wall-*` pictures. Do not commit the
   `.npz` take (it is tens of megabytes). Say where it is kept.
 - A finding that a later session needs (a pipeline that must not be used, a

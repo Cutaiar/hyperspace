@@ -345,16 +345,44 @@ fix deletes the entry and its pointers.
 ### kinect2-body-fit-tuned-on-the-360
 
 - **Where:** `hyperspace/skeleton.py` (`JUMP`, `JUMP_Z2`, the flying-pixel ramp, `FLOOR_*`), reached from `hyperspace/kinect2.py` through `KinectDevice._made`
-- **What it does now:** the Kinect v2's cloud is fitted with the thresholds measured on the 360's structured-light depth: its depth step grows with distance squared (`JUMP_Z2`), and its flying pixels are ramps. A time-of-flight sensor's noise is another shape (flying pixels along every edge, multipath on shiny surfaces, a near limit of 0.5 m), and it has no accelerometer, so up comes from the floor alone.
-- **The proper fix:** fit the v2's recordings (`tools/kinect2_probe.py record`, then `tools/body_replay.py`) and give the fit's thresholds per sensor, carried on the cloud's view, as the focal length already is.
-- **Cost while it stays:** unmeasured. The fit may split a person at a flying-pixel edge, lose them near a mirror or a window, or take a few frames longer to find the floor.
+- **What it does now:** the Kinect v2's cloud is fitted with the thresholds measured on the 360's structured-light depth: its depth step grows with distance squared (`JUMP_Z2`), and its flying pixels are ramps. A time-of-flight sensor's noise is another shape (flying pixels along every edge, multipath on shiny surfaces, a near limit of 0.5 m), and it has no accelerometer, so `skeleton.up_from_accel` gives the fit no up and it finds up from the floor alone.
+- **The proper fix:** give the fit an up for a sensor with no accelerometer (the floor's normal found once and held, or a placement), then fit the v2's recordings (`tools/kinect2_probe.py record`, then `tools/body_replay.py`) and give the fit's thresholds per sensor, carried on the cloud's view, as the focal length already is. Several people would need another tracker: plan 109's study of Apple Vision's body pose on the IR picture.
+- **Cost while it stays:** measured, the body fit does not work on a Kinect v2. On a 30 s take in a furnished room it held a door jamb at the picture's edge as the person (tracking 1.00) and touched the person in one frame of 20; with that strip cropped it found nobody. The take is on the owner's Mac (`~/Hyperspace/kinect2-spike/take.npz`, 329 MB).
 
 ### kinect2-colour-opens-the-sensor-again
 
 - **Where:** `hyperspace/kinect2.py:Sensor._do_video`, `Sensor._do_restart`
 - **What it does now:** a change into or out of colour, and **restart**, close the sensor and open it again, because the shim starts the colour stream only on an open.
-- **The proper fix:** stop the streams and start them again on the open sensor (libfreenect2's `stop` and `startStreams(rgb, depth)`), if the spike shows libfreenect2 does that cleanly.
-- **Cost while it stays:** each such change leaves the cloud empty for as long as an open takes (measured by the spike's `reopen` step), and depends on libfreenect2 opening twice in one process.
+- **The proper fix:** start the colour stream with the sensor every time and only show or hide its picture, at about 0.13 cores of decode and registration while hidden (the measured difference with colour on). Stopping the streams and starting them again on the open sensor (libfreenect2's `stop` and `startStreams(rgb, depth)`) may avoid the close; it is untested.
+- **Cost while it stays:** each such change holds the Kinect's cloud and pictures for 5–6 s: on macOS libfreenect2's close reboots the sensor and sleeps 4 s (4.1–4.3 s measured), and the open takes 0.7–2.3 s. The rest of the app keeps drawing.
+
+### kinect2-close-outlasts-join
+
+- **Where:** `hyperspace/kinect.py` (`JOIN_S`), `hyperspace/kinect2.py:Sensor.close`
+- **What it does now:** closing the device waits `JOIN_S` (2 s) for its thread, and a Kinect v2's close takes 4.1–4.3 s on macOS, so a quit or a reconnect always leaves the thread still closing the sensor.
+- **The proper fix:** a join per kind, longer than libfreenect2's close (6 s for the v2), or a reconnect that waits for the old thread before it opens again.
+- **Cost while it stays:** a reconnect's open races the sensor's reboot (it came back in the spike because the open waited for the sensor to return); a quit leaves a thread finishing the close after the app's own shutdown.
+
+### kinect2-exposure-read-back
+
+- **Where:** `hyperspace/kinect2.py:Sensor._read_exposure`, `hs_freenect2.cpp:hs_f2_color_exposure_ms`
+- **What it does now:** the pane shows the colour camera's integration time as libfreenect2 reads it back, which is not the time sent: 10 ms read back as 23.2, 40 ms as 47.1, and automatic as 226 ms (more than a 15 fps frame holds). The gain reads back true.
+- **The proper fix:** show the integration time sent (as the 360's pane does) and keep the gain's read-back.
+- **Cost while it stays:** the pane's exposure readout is wrong; what the camera does is right.
+
+### kinect2-opengl-in-the-build
+
+- **Where:** `tools/build_freenect2.sh` (OpenGL on by default), `hs_freenect2.cpp:keep_working_directory`, `vendor/freenect2-shim/timer-without-glfw.patch`
+- **What it does now:** libfreenect2 is built with its OpenGL pipeline, which links Homebrew's GLFW; the app draws with imgui_bundle's GLFW, so the process holds two, and the Objective-C runtime warns at launch that GLFW's classes are implemented in both. The OpenGL pipeline cannot open off the main thread, and "auto" never picks it.
+- **The proper fix:** build libfreenect2 for the app with `--no-opengl` (OpenGL a flag for Protonect's viewer), which also removes the reason for the timer patch and the working-directory hint.
+- **Cost while it stays:** two GLFWs in one process (nothing broke in an hour's run), and a `pipeline = "opengl"` entry that crashes the app.
+
+### kinect2-opencl-deprecated
+
+- **Where:** `hs_freenect2.cpp` ("auto": OpenCL, then the CPU)
+- **What it does now:** the Kinect v2's depth is decoded by OpenCL, which Apple deprecated in 2018 and still ships in macOS 26.
+- **The proper fix:** libfreenect2's depth kernels ported to Metal; nobody has done it.
+- **Cost while it stays:** none until a macOS drops OpenCL; then "auto" falls back to the CPU: 15 fps at 0.55 cores.
 
 ### kinect-crop-on-the-cloud
 
