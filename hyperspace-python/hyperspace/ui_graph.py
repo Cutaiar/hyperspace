@@ -567,17 +567,12 @@ def _state(panel) -> dict:
     st.setdefault("side_open_kept", None)
     st.setdefault("rail_open_kept", None)
     st.setdefault("machine", None)
-    # the patch a browser line is dragging (its slug), the cable
-    # it would splice into this frame and why not, the side pane's save-as-
-    # patch form (``[group id, name, note]``), the browser's listing
-    st.setdefault("patch_drag", None)
-    st.setdefault("drop_cable", None)
+    # the side pane's save-as-patch form (``[group id, name, note]``), the browser's listing
     st.setdefault("onto_lit", None)         # a dragged node's `onto_plan`
     st.setdefault("press", None)            # … and the node the mouse went down on
     st.setdefault("press_plan", None)       # the last plan the drag lit (the drop's)
     st.setdefault("onto_cold", None)        # … and the cables that could never take it, cached
     st.setdefault("carry", None)            # the nodes in hand (`pick_up`), until a click
-    st.setdefault("drop_why", "")
     st.setdefault("patch_form", None)
     st.setdefault("patch_list", None)
     return st
@@ -3059,7 +3054,6 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
         st["thumbs"].ask_pictures("hue", ["on"] if st["tint"] else [])
     _spot(st, view)                     # a go-to's ring
     _select(st, view)                   # the FX page's selection, here too
-    _drop_target(panel, st, view)       # a dragged patch's cable, lit below
     _drag_preview(panel, st, view)      # a dragged node's cable, lit below
     _carry_drop(panel, st, view)        # a node in hand: its cable lit, a click puts it down
     # one wire per pair of collapsed nodes; an expanded node's leave its ports
@@ -3117,7 +3111,6 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     _menus(panel, st, view)
     _hover(st, view, panel)
     _moved(panel, st, view)
-    _patch_drop(panel, st, view)        # let go on a lit cable: splice
     imgui.internal.set_font_rasterizer_density(density)
     imgui.pop_font()
     ed.end()
@@ -4799,12 +4792,12 @@ def _settle_take_over(st: dict) -> None:
 # `ui_routing`'s modal, else straight on — landed by `graphview.land_spawn`
 # through today's doors as one undo step). Nothing
 # is attached by itself: every host port is an open pin on the group
-# node, unless the patch was dropped on a cable (splice) or **wire as
-# saved** is pressed. The browser is the head's **patches** chip and the
+# node, unless the patch was put on a cable (splice) or **wire as
+# saved** is pressed. The browser is the patch picker: the head's **patches** chip, the cable's **insert ▸ patches…** and the
 # canvas's **spawn ▸**; the PRESETS page lists the same, for × and rename
 # only (ui_loadable). The control window's only: nothing on the desk.
 
-DROP_COLOUR = imgui.ImVec4(1.0, 0.86, 0.35, 1.0)    # the cable a dragged patch would splice into
+DROP_COLOUR = imgui.ImVec4(1.0, 0.86, 0.35, 1.0)    # the cable a dragged node would land on
 DROP_WIRE = 6.0
 SPOT_ALPHA = 0.15       # every other cable while a hot node is dragged (refused, its own)
 PATCHES_TIP = ("The patches, by what they take in and give out: a click spawns one at the "
@@ -5073,73 +5066,6 @@ def patch_picker(panel, st: dict) -> str | None:
               hand=isinstance(at, InHand))
 
     return patchpick.draw(st, panel, rows, land)
-
-
-def _drop_target(panel, st: dict, view: graphmodel.View) -> None:
-    """While a browser line is dragged (`st["patch_drag"]`): the picture
-    cable under the pointer that the patch may splice into lights
-    (`st["drop_cable"]`: one inlet and one outlet of its type) — or the
-    words why not (`st["drop_why"]`, the hover's)."""
-    st["drop_cable"], st["drop_why"] = None, ""
-    slug = st.get("patch_drag")
-    if not slug:
-        return
-    m = imgui.get_mouse_pos()                  # canvas units, inside the editor
-    near = ui_graph_layout.cables_near(view, st["pin_xy"], (m.x, m.y), kinds=("render",),
-                                 curves=st.get("curves"))     # (the page's own stroke where it is drawn)
-    if not near:
-        return
-    c = shared_drop(near)
-    if c is None:                               # two wires on one line: neither is chosen
-        st["drop_why"] = DROP_SHARED
-        ed.suspend()
-        ui.tooltip(DROP_SHARED)
-        ed.resume()
-        return
-    row = next((r for r in patch_list(panel) if r["slug"] == slug), None)
-    if row is None:
-        return
-    why = onto_refusals(panel).get(c.id) or graphmodel.splice_refusal(
-        row["name"], row["ports"], c.type or graphmodel.IMAGE)
-    if why is None:
-        st["drop_cable"] = c.id
-    else:
-        st["drop_why"] = why
-        ed.suspend()
-        ui.tooltip(why)
-        ed.resume()
-
-
-DROP_SHARED = "two cables run together here: drop where the one you mean runs alone"
-
-
-def shared_drop(near: list[tuple[float, graphmodel.VCable]]) -> graphmodel.VCable | None:
-    """The cable a drop under the pointer is for, of `near`
-    (`ui_graph_layout.cables_near`'s answer, nearest first): the nearest — or
-    None where the next is as near (`ONTO_TIE`), as two wires are along
-    a run they share, since the pointer cannot say
-    which of them is meant."""
-    if len(near) > 1 and near[1][0] - near[0][0] < ONTO_TIE:
-        return None
-    return near[0][1]
-
-
-def _patch_drop(panel, st: dict, view: graphmodel.View) -> None:
-    """A dragged patch let go: on a lit cable, spliced in (`spawn` with the
-    cable) — anywhere else, nothing (a click on its line spawns it)."""
-    slug = st.get("patch_drag")
-    if not slug:
-        return
-    if imgui.is_mouse_down(imgui.MouseButton_.left):
-        return
-    st["patch_drag"] = None
-    cid = st.get("drop_cable")
-    st["drop_cable"] = None
-    c = next((x for x in view.cables if x.id == cid), None) if cid else None
-    if c is not None:
-        m = imgui.get_mouse_pos()
-        px, py = panned(st)
-        spawn(panel, slug, (m.x - px, m.y - py), splice=c)
 
 
 def _group_menu(panel, st: dict, view: graphmodel.View, g, m: ui_menu.Menu) -> None:
@@ -5903,8 +5829,6 @@ def _cable(st: dict, c: graphmodel.VCable, a: str | None = None,
         thick = THIN + (THICK - THIN) * max(0.0, min(1.0, abs(u)))
     else:
         thick = WIRE
-    if st.get("drop_cable") == c.id:        # a dragged patch would splice here
-        col, thick = DROP_COLOUR, DROP_WIRE
     lit = st.get("onto_lit")                # a hot node dragged — the spotlight
     if lit is not None and lit.get("hot"):
         if c.id == lit["best"] or c.id in lit["tie"]:
@@ -8102,7 +8026,7 @@ def _drag_preview(panel, st: dict, view: graphmodel.View) -> None:
         st["press"] = _pressed(st, view)
         st["press_plan"] = None
     press = st.get("press")
-    if (press is None or not imgui.is_mouse_down(left) or st.get("patch_drag")
+    if (press is None or not imgui.is_mouse_down(left)
             or not imgui.is_mouse_dragging(left) or _with_others(st, press[0])):
         return
     nid, (mx, my), (x0, y0) = press
