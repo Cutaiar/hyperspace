@@ -145,6 +145,7 @@ from .nodespec import (
     face_table,
 )
 from .outputs import OutputDraw
+from .portal import picture_size
 from .view import (
     BODYMASK_FEATHER,
     BODYMASK_GROW,
@@ -3177,6 +3178,12 @@ class Shape(Node):
         camera's. Made on the first ask of a frame at this size through
         that camera and kept for every scene that sees it through it."""
         cam = seen_by(frame, self)
+        twin = _pass_twin(frame.r)
+        if twin is not None and not _reads_eye_place(frame, self.name):
+            # a portal's camera is its twin's moved, not turned: the twin's
+            # pose is this one's
+            # DEBT: endless-shared-pose-face-turns
+            cam = twin
         key = (self.name + "#posed", frame.w, frame.h, id(cam))
         got = frame.root.data.get(key)
         if got is None:
@@ -3209,6 +3216,14 @@ class Shape(Node):
             frame.r._face_layer = False  # (and the layer: outside a frame, the wiring's)
             frame.r._face_plain = False  # (and plain faces: outside a frame, as ever)
             frame.r._face_pattern = False   # (and the pattern: outside a frame, PATTERN)
+
+
+def _reads_eye_place(frame: Frame, name: str) -> bool:
+    """Whether shape node `name`'s pose reads where its camera stands, not
+    only how it is turned (`Renderer.pose_reads_place`; a stand-in
+    renderer: yes)."""
+    ask = getattr(frame.r, "pose_reads_place", None)
+    return True if ask is None else bool(ask(frame.s, name))
 
 
 class Hands(Node):
@@ -3650,6 +3665,13 @@ def _pass_camera(r) -> CameraState | None:
     return now().camera if now is not None else None
 
 
+def _pass_twin(r) -> CameraState | None:
+    """The camera the current scene pass is a portal of (`ScenePass.twin`),
+    or None: a scene's own pass, or outside any."""
+    now = getattr(r, "scene_pass_now", None)
+    return getattr(now(), "twin", None) if now is not None else None
+
+
 def seen_by(frame: Frame, node: Node) -> CameraState:
     """The camera geometry `node` is drawn through now: the current scene
     pass's (`ScenePass.camera`), else, outside any scene's pass, the camera
@@ -3701,7 +3723,17 @@ class Scene(Node):
     window's ground (`Renderer.scene_ground`): 0 when it is laid over
     another picture (a composite's `over`: `_Build.laid_over`), so it is a
     premultiplied layer that picture shows through; None, the window's
-    (`bg_alpha`)."""
+    (`bg_alpha`).
+
+    A camera flying an endless cell names portals (`CameraState.portals`,
+    `portal_views`): the scene first draws its geometries again through
+    each portal's camera, small (`portal_size`, `portal.picture_size`), in a
+    pass of its own (`<scene>#portal.<k>`, `ScenePass.twin` its camera),
+    then lays those pictures on its ground at each portal's weight before
+    its own geometries go over them. Every portal shows a neighbour cell,
+    wholly beyond the cell the camera is in, so the scene's own picture is
+    nearer along every ray. A camera with none costs nothing more. The
+    frame's `stats["portal"]` says what an endless camera's scenes drew."""
 
     KIND = "scene"
     OUTPUT = IMAGE
@@ -3725,19 +3757,43 @@ class Scene(Node):
 
     def run(self, frame: Frame) -> None:
         r = frame.r
+        cam = frame.camera_of(self.camera)
+        behind, edges, size = ((), 0, (0, 0))
+        if getattr(cam, "portal_views", ()):
+            behind, edges, size = self._portals(frame, cam)
         # each scene its own pass — its target, its cover, its
         # face state, its ground and its camera (`Frame.camera_of`)
         with _in_pass(r, self.name) as sp:
             if sp is not None:
-                sp.camera = frame.camera_of(self.camera)
-            self._run_in(frame)
+                sp.camera = cam
+            self._run_in(frame, behind)
+        if cam.fly and getattr(cam, "endless", False):
+            _portal_stats(frame, behind, size, edges, getattr(sp, "edges", 0))
 
-    def _run_in(self, frame: Frame) -> None:
+    def _portals(self, frame: Frame, cam: CameraState) -> tuple[list, int, tuple[int, int]]:
+        """Each portal of `cam` drawn in its own pass: [(its picture, its
+        weight)], the line segments they drew, and their size."""
+        # DEBT: endless-portal-pass-per-portal
+        r = frame.r
+        size = picture_size(frame.size, float(cam.portal_size))
+        at = frame.at(size)
+        got, edges = [], 0
+        for k, (p, view) in enumerate(zip(cam.portals, cam.portal_views, strict=True), 1):
+            name = f"{self.name}#portal.{k}"
+            with _in_pass(r, name) as sp:
+                if sp is not None:
+                    sp.camera, sp.twin, sp.px, sp.ground = view, cam, frame.size, 0.0
+                self._run_in(at)
+                edges += getattr(sp, "edges", 0)
+            got.append((_target_of(r, name).tex, float(p.weight)))
+        return got, edges, size
+
+    def _run_in(self, frame: Frame, behind=()) -> None:
         r = frame.r
         if self.ground is not None:
             r.scene_ground = self.ground
         try:
-            self._run(frame)
+            self._run(frame, behind)
         finally:
             if self.ground is not None:
                 r.scene_ground = None
@@ -3750,13 +3806,13 @@ class Scene(Node):
             r._face_layer = False
             r._face_pattern = False
 
-    def _run(self, frame: Frame) -> None:
+    def _run(self, frame: Frame, behind=()) -> None:
         r, ctx = frame.r, frame.ctx
         r.scene.ensure(frame.size, frame.samples)
         # (the faces the last pass left are this frame's only
         # if a shape draws them again — the cover of a scene with none is
         # empty; each shape's draw adds its own)
-        r._face_verts, r._copies, r._covers = 0, 0, ()
+        r._face_verts, r._copies, r._covers, r._edges = 0, 0, (), 0
         for unit in range(4):
             r._blank.use(location=unit)
         geometries = self.geometries()
@@ -3773,6 +3829,7 @@ class Scene(Node):
                 r.scene.draw_fbo.use()
                 ctx.viewport = (0, 0, *frame.size)
                 r.clear_scene()
+                _lay_behind(frame, behind)
                 for g in geometries:
                     g.draw(frame, clear=False)
                 r.scene.resolve()
@@ -3781,6 +3838,7 @@ class Scene(Node):
             r.scene.draw_fbo.use()
             ctx.viewport = (0, 0, *frame.size)
             r.clear_scene()
+            _lay_behind(frame, behind)
         for g in solids:                  # solid first, depth written
             with frame.timed(g.name):
                 g.draw(frame)
@@ -3799,6 +3857,38 @@ class Scene(Node):
         if key not in frame.data:
             frame.data[key] = _target_of(frame.r, self.name).depth_texture()
         return frame.data[key]
+
+
+def _lay_behind(frame: Frame, behind) -> None:
+    """The portals' pictures (`Scene._portals`) laid on the scene's ground
+    just cleared, each at its weight, with no depth: what the scene draws
+    next goes over them."""
+    # DEBT: endless-content-crosses-the-wall
+    r = frame.r
+    if not behind:
+        return
+    dst = r.scene.draw_fbo
+    opaque = r._scene_ground() >= 1.0
+    for tex, weight in behind:
+        if tex is not None and weight > 0.0:
+            r.lay(tex, dst, (0, 0, *frame.size), blend="over", alpha=weight, opaque=opaque)
+
+
+def _portal_stats(frame: Frame, behind, size: tuple[int, int], edges: int,
+                  main_edges: int) -> None:
+    """`stats["portal"]`: the portals the frame's endless cameras' scenes
+    drew — how many, their size, their weights, the line segments they
+    drew and those their scenes drew themselves — summed over the scenes.
+    A new dict each time, so a picture made aside (`Renderer._aside`)
+    puts the frame's back."""
+    was = frame.stats.get("portal") or {}
+    frame.stats["portal"] = {
+        "count": int(was.get("count", 0)) + len(behind),
+        "size": list(size) if behind else list(was.get("size", [0, 0])),
+        "weights": [*was.get("weights", []), *(w for _, w in behind)],
+        "edges": int(was.get("edges", 0)) + int(edges),
+        "main_edges": int(was.get("main_edges", 0)) + int(main_edges),
+    }
 
 
 def shown_scene(graph: Any, n: int = 1) -> Scene | None:

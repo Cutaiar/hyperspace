@@ -34,6 +34,8 @@ from pathlib import Path
 
 from support.ui_shell import deck_of
 
+from hyperspace import graph as scene_graph
+
 FRAMES = int(os.environ.get("PORTAL_FRAMES", "240"))
 START = 20            # the app frame this script's first step runs on (app_driver's settle)
 TIERS = (             # (name, portals at most, portal picture long side px, reach)
@@ -54,7 +56,22 @@ def _flight_demo():
     return mod
 
 
+def _spy():
+    """What each frame's scenes report of their portals, read where it is made
+    (`graph._portal_stats`): the render window's renderer is not the panel's."""
+    seen: dict = {}
+    made = scene_graph._portal_stats
+
+    def spy(frame, behind, size, edges, main_edges):
+        seen.update(count=len(behind), size=list(size), weights=[float(w) for _, w in behind],
+                    edges=int(edges), main_edges=int(main_edges))
+        return made(frame, behind, size, edges, main_edges)
+    scene_graph._portal_stats = spy
+    return seen, lambda: setattr(scene_graph, "_portal_stats", made)
+
+
 def script(d, panel):
+    seen, unspy = _spy()
     demo = _flight_demo()
     deck = deck_of(panel)
     reg, view = deck.reg, deck.view
@@ -72,7 +89,8 @@ def script(d, panel):
         step["last"] = now
         f = cam.flight
         st = stats()
-        pt = st.get("portal") or {}
+        pt = dict(seen)
+        seen.clear()
         row = {"frame": START + step["k"], "p": [float(x) for x in f.p],
                "dist": float(max(abs(x) for x in f.p)), "speed": float(f.speed), "band": 0.0,
                "cube": True, "cut": step["cut"], "caption": step["caption"],
@@ -86,6 +104,14 @@ def script(d, panel):
         step["k"] += 1
         return row
 
+    def wait(n):
+        """Frames spent before there is a camera to read: a row each, marked to be cut, so a
+        row's frame number is the app frame it describes."""
+        for _ in range(n):
+            tele.append({"frame": START + step["k"], "cut": True})
+            step["k"] += 1
+            yield
+
     def set_param(pid, v):
         p = reg[pid]
         if p.kind.value == "continuous":
@@ -93,17 +119,17 @@ def script(d, panel):
         else:
             p.set(v)
 
-    yield from d.wait(10)
+    yield from wait(10)
     names, field, camid = demo._build(panel, reg)
-    yield from d.wait(10)
+    yield from wait(10)
     demo._place(reg, names, field)
-    yield from d.wait(20)
+    yield from wait(20)
     cam = view.nodes[camid]
     set_param(f"{camid}.fly", True)
     set_param(f"{camid}.fly.endless", True)
     set_param(f"{camid}.fly.throttle", 0.7)
     set_param(f"{camid}.fly.level", True)
-    yield from d.wait(20)
+    yield from wait(20)
 
     for name, portals, size, reach in TIERS:
         set_param(f"{camid}.fly.portals", portals)
@@ -122,9 +148,16 @@ def script(d, panel):
         rows = []
         for i in range(FRAMES):
             t = i / 20.0
+            # steer for +x, held on the cell's centre line, with a slow weave on top: the same
+            # rule every tier, so each crossing of a face shows the neighbour ahead
+            _, up, right = cam.flight.axes()
+            y, z = float(cam.flight.p[1]), float(cam.flight.p[2])
+            want = (1.0, -0.8 * y + 0.12 * math.sin(0.7 * t), -0.8 * z + 0.12 * math.cos(0.5 * t))
+            n = math.sqrt(sum(c * c for c in want))
+            want = [c / n for c in want]
             set_param(f"{camid}.fly.roll", 0.0)
-            set_param(f"{camid}.fly.pitch", 0.35 * math.sin(0.9 * t))
-            set_param(f"{camid}.fly.yaw", 0.45 * math.sin(0.55 * t + 1.0))
+            set_param(f"{camid}.fly.pitch", max(-1.0, min(1.0, 3.0 * sum(a * b for a, b in zip(want, up)))))
+            set_param(f"{camid}.fly.yaw", max(-1.0, min(1.0, 3.0 * sum(a * b for a, b in zip(want, right)))))
             rows.append(log(cam))
             yield
         ms = [r["perf"]["ms"] for r in rows if r["perf"]["ms"] is not None]
@@ -141,6 +174,7 @@ def script(d, panel):
             "gpu_ms_last": rows[-1]["perf"]["gpu"],
         })
 
+    unspy()
     out = Path(os.environ.get("PORTAL_OUT") or Path(os.environ.get("FLIGHT_TELEMETRY", "")).parent or ".")
     out.mkdir(parents=True, exist_ok=True)
     (out / "telemetry.json").write_text(json.dumps(tele))

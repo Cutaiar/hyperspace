@@ -10,11 +10,13 @@ strongly the neighbour is shown, 1 at the face and 0 once the face is `reach`
 away. Pure numpy, nothing from the package.
 
 One portal per axis at most (the nearer face of that axis); the diagonal
-neighbours are not shown.
+neighbours are not shown. `picture_size` is the pixel size a portal's
+picture is drawn at.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -46,6 +48,7 @@ def portals(p, radius: float, reach: float = 0.5, limit: int = 2) -> list[Portal
     p = np.asarray(p, dtype=np.float64).ravel()[:3]
     if not np.all(np.isfinite(p)) or not radius > 0.0 or limit <= 0 or not reach > 0.0:
         return []
+    # DEBT: endless-no-diagonal-neighbours
     found: list[Portal] = []
     for axis in range(3):
         near = 1.0 - abs(float(p[axis]))                     # distance to the nearer face, in half-widths
@@ -58,3 +61,15 @@ def portals(p, radius: float, reach: float = 0.5, limit: int = 2) -> list[Portal
         found.append(Portal(axis, sign, w, (shift[0], shift[1], shift[2])))
     found.sort(key=lambda q: -q.weight)
     return found[:int(limit)]
+
+
+def picture_size(frame: tuple[int, int], side: float) -> tuple[int, int]:
+    """The pixel size a portal's picture is drawn at: the frame's aspect, its
+    long side `side` px, never larger than the frame, at least 1 px each
+    way."""
+    w, h = max(int(frame[0]), 1), max(int(frame[1]), 1)
+    s = side if math.isfinite(side) else 0.0
+    long = min(max(round(s), 1), max(w, h))
+    if w >= h:
+        return long, max(1, round(long * h / w))
+    return max(1, round(long * w / h)), long

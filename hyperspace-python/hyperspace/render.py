@@ -1294,7 +1294,11 @@ class ScenePass:
     `scene_ground`, 0 laid over another picture) and its `camera` (the
     `view.CameraState` its scene is seen through, `graph.Frame.camera_of`;
     None before its scene first ran, and on the renderer's own pass:
-    `Renderer.camera_now`). `Renderer.scene_pass` makes one current; the
+    `Renderer.camera_now`); `edges`, the line segments its shapes drew (each
+    copy's). A portal's pass (`graph.Scene._portals`) also has its `twin`,
+    the camera it is a portal of, whose pose of a shape it draws, and `px`,
+    the pixel size its points are measured in (its scene's); None on any
+    other pass. `Renderer.scene_pass` makes one current; the
     renderer's `scene`, `cover`, `_face_verts` … are the current one's
     fields. Every scene's pass is its own, by its name; the renderer's own
     pass, current outside any scene's run, is none of them (a standalone
@@ -1323,6 +1327,9 @@ class ScenePass:
         self.face_pattern: Any = False
         self.ground: float | None = None
         self.camera: Any = None
+        self.edges = 0
+        self.twin: Any = None
+        self.px: tuple[int, int] | None = None
 
     def release(self) -> None:
         self.target.release()
@@ -1347,7 +1354,7 @@ def _on_pass(name: str, doc: str) -> property:
 # a fresh pass's face state, what a field deleted reads as (`_on_pass`)
 _PASS_FRESH = {"face_verts": 0, "copies": 0, "mats": (b"", b""), "covers": (),
                "pic": None, "pics_more": (), "face_table": (), "face_layer": False, "face_plain": False,
-               "face_pattern": False, "ground": None, "camera": None}
+               "face_pattern": False, "ground": None, "camera": None, "edges": 0}
 
 
 class DelayPair:
@@ -1911,6 +1918,7 @@ class Renderer:
     _face_plain = _on_pass("face_plain", "The faces plain in the current scene's pass.")
     _face_pattern = _on_pass("face_pattern", "The pattern node the faces drawn now read.")
     scene_ground = _on_pass("ground", "The current scene's ground alpha (None: bg_alpha).")
+    _edges = _on_pass("edges", "Line segments the current scene's pass drew.")
 
     def __init__(self, ctx: moderngl.Context, fx: FxState | None = None):
         self.ctx = ctx
@@ -4605,6 +4613,14 @@ class Renderer:
         self.draw_posed(self.pose_shape(s, w, h, dpr, t_now, camera, name), s, camera,
                         clear=clear, copies=copies)
 
+    def pose_reads_place(self, s: ViewState, name: str = SHAPE) -> bool:
+        """Whether shape node `name`'s pose (`pose_shape`) reads where its
+        camera stands: a fractal's, culled by the eye. Any other reads only
+        how the camera is turned (its painter sort and depth cue), so a
+        camera moved and not turned draws the same pose (`graph.Shape.posed`)."""
+        sh = shape_of(s, name)
+        return hasattr(sh, "dive") and _fractal.spec_of(sh.form) is not None
+
     def pose_shape(self, s: ViewState, w: int, h: int, dpr: float = 1.0,
                    t_now: float | None = None, camera: CameraState | None = None,
                    name: str = SHAPE) -> PosedShape:
@@ -4965,12 +4981,15 @@ class Renderer:
                 self._lines["u_wscale"].value = wsc
                 self._lvao.render(moderngl.TRIANGLES, vertices=len(verts), instances=drawn)
                 draws.append((self._lvao, len(verts), self._lines, ps.l_top))
+                sp = self.scene_pass_now()
+                sp.edges = getattr(sp, "edges", 0) + (len(verts) // 6) * drawn
 
             if sh.points and not g.get("curve") and sf.walk is None and ps.pverts is not None:
                 pverts = ps.pverts
                 self._camera_uniforms(self._points, mats, -1.0)
-                vpx = self.ctx.viewport
-                self._points["u_px"].value = (float(max(vpx[2], 1)), float(max(vpx[3], 1)))
+                # (a portal's points are measured in its scene's pixels)
+                vpx = getattr(self.scene_pass_now(), "px", None) or self.ctx.viewport[2:]
+                self._points["u_px"].value = (float(max(vpx[0], 1)), float(max(vpx[1], 1)))
                 self._points["u_wscale"].value = wsc
                 self._pvao.render(moderngl.TRIANGLES, vertices=len(pverts), instances=drawn)
                 self._point_verts = len(pverts)
@@ -4983,9 +5002,10 @@ class Renderer:
                 self.ctx.disable(moderngl.DEPTH_TEST)
                 fbo.depth_mask = True
                 fbo.use()
-        if ps.face_ids is not None and ps.fverts is not None and sh.faces:
+        if (ps.face_ids is not None and ps.fverts is not None and sh.faces
+                and getattr(self.scene_pass_now(), "twin", None) is None):
             # the hand-off's coverage, for the next pose (`FaceIds`): once,
-            # through the first camera that draws this pose
+            # through the first camera that draws this pose (never a portal's)
             ids = self.__dict__.get("_face_ids")
             if ids is None:
                 ids = self._face_ids = FaceIds(self.ctx, self._fbuf, self._ibuf)

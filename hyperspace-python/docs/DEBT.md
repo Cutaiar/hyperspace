@@ -529,3 +529,66 @@ fix deletes the entry and its pointers.
 - **What it does now:** the host fits the sandbox goal only for the on-air deck's flying cameras; an off-air deck's flying camera flies on in the goal it last had (the default sphere about the origin until it is fitted).
 - **The proper fix:** fit each deck's flying cameras against that deck's own graph and world, as the off-air integrate already runs per deck (`_off_air`).
 - **Cost while it stays:** a camera flown off air is bounded by a stale or default sphere, so it can wander away from what its scenes draw until its deck goes on air.
+
+### endless-no-diagonal-neighbours
+
+- **Where:** `hyperspace/portal.py:portals`
+- **What it does now:** one portal per axis, the nearer face's; a cell that meets the camera's cell only at an edge or a corner is never drawn.
+- **The proper fix:** the edge and corner neighbours as portals of their own (a shift on two or three axes), weighted by the nearer of their faces and counted against the limit.
+- **Cost while it stays:** flying near an edge or a corner of the cell, the wedge of view beyond both faces is empty where a neighbour's neighbour belongs.
+
+### endless-one-ring
+
+- **Where:** `hyperspace/portal.py:portals`, `hyperspace/graph.py:Scene._portals`
+- **What it does now:** a portal shows the cell one period away and no further.
+- **The proper fix:** a portal pass that itself lays its neighbours behind it (a depth of rings, each smaller), or a far ring as a cheap impostor.
+- **Cost while it stays:** a long sightline along an axis ends in the void one period past the face, so the endlessness reads as one repeat near a wall.
+
+### endless-portal-pass-per-portal
+
+- **Where:** `hyperspace/graph.py:Scene._portals`, `hyperspace/render.py:Renderer.draw_posed`
+- **What it does now:** each portal draws every geometry of its scene again through its own camera: the shapes' poses are shared with the scene's camera (`Renderer.pose_reads_place`; a fractal is posed again), but every copy's cull and sort (`_copies_of`, about 1 ms a pass on the demo composition with a 64-copy field) and every draw call are paid once a portal.
+- **The proper fix:** one pass for all portals (the portals' cameras as instances of one draw, each into its own viewport of one target), or the copies' rows of a moved camera made from the scene camera's by a shift.
+- **Cost while it stays:** the frame's geometry cost grows by the portals' count times the scene's draws while the camera is near a wall.
+
+### endless-thin-lines-at-portal-size
+
+- **Where:** `hyperspace/graph.py:Scene._portals` (the portal frame at `fly.portal_size`), `LINE_VS`
+- **What it does now:** a portal's lines keep their width as a fraction of the picture, so at a small portal size a line is under a pixel wide and is drawn as thin coverage that shimmers as the camera moves.
+- **The proper fix:** fold a stroke under a pixel of the portal's own size into its alpha, as the scene's own pass does at its size, or draw the portal at a size that tracks how much of the screen its face covers.
+- **Cost while it stays:** the neighbour's wires flicker at the default size and below; a larger `fly.portal_size` hides it at a higher cost.
+
+### endless-content-crosses-the-wall
+
+- **Where:** `hyperspace/graph.py:_lay_behind`
+- **What it does now:** the portal's picture is laid under the scene's own geometries with no depth between them, which is right only while everything the cell holds is inside the cell.
+- **The proper fix:** keep the sandbox's cube outside the content (fit the cube, not the sphere, round what the scenes draw), or lay a portal by depth against the scene's own (a depth-aware lay).
+- **Cost while it stays:** a shape, a copy or a stroke that reaches past a face is drawn over its neighbour's copy where it should be behind it, and is cut at the wrap, where it is missing from one side and doubled on the other.
+
+### endless-tile-gap
+
+- **Where:** `hyperspace/sandbox.py:fit` (`MARGIN`), `hyperspace/view.py:CameraState._aim_portals`
+- **What it does now:** the cell is the cube round the sphere `sandbox.fit` makes, margin included, so the content's tiles stand apart by the margin and the corners of the cube the sphere leaves out.
+- **The proper fix:** an endless cell fitted to the content's box with a margin of its own (or none, for a pattern that should tile edge to edge).
+- **Cost while it stays:** the repeats read as islands with empty space between them, wider than the gaps inside one copy of the scene.
+
+### endless-shared-pose-face-turns
+
+- **Where:** `hyperspace/graph.py:Shape.posed`, `hyperspace/render.py:Renderer.pose_reads_place`
+- **What it does now:** a portal's pass draws the pose its scene's camera made, so a face picture turned to the screen (`shape.<n>.face_turn` upright or hand-off) is turned as the scene's camera sees it, not as the portal's does.
+- **The proper fix:** pose a shape again through a portal's camera when its faces turn to the screen, and step a hand-off's held turns from one camera only.
+- **Cost while it stays:** a neighbour's turned face pictures can sit at a slightly different turn from the one they take once the camera has crossed into that cell.
+
+### endless-recall-off
+
+- **Where:** `hyperspace/flight.py:Flight.step` (`endless`)
+- **What it does now:** with the cell endless, `fly.recall` and the turn-back do nothing; turning endless off leaves the aircraft where it is, and the sphere's wall takes it back in from a corner of the cube in one step.
+- **The proper fix:** a recall in an endless cell that turns toward the nearest copy of the content's centre, and an endless-off that eases the aircraft in from outside the sphere.
+- **Cost while it stays:** a pilot who wants to go home in an endless flight steers there by hand, and turning endless off near a corner of the cell jumps the camera.
+
+### endless-portal-targets-kept
+
+- **Where:** `hyperspace/render.py:Renderer.drop_scene_passes`
+- **What it does now:** a portal's pass and its target, once made, stay until the graph is built again, whether or not the camera still shows a portal.
+- **The proper fix:** let a portal's pass go once its camera has shown none for a while (as a sized texture is pruned, `SIZED_KEEP_FRAMES`).
+- **Cost while it stays:** up to three small targets (with their multisampled buffers) held while nothing draws them.

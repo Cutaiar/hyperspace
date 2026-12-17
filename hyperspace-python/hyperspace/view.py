@@ -25,6 +25,7 @@ import numpy as np
 
 from . import flight as flights
 from . import fractal, writes
+from . import portal as portals_
 from .field import LEVELS_MOST, RATIO_LEAST, RATIO_MOST  # noqa: F401 — a nest's ends
 from .fractal import Dive
 from .geometry import (
@@ -444,6 +445,15 @@ SANDBOX_LEAST = 1e-3
 # how far out in a sandbox a seeded aircraft may start, of its radius: a camera
 # farther from the goal's centre widens the sandbox it starts in to this
 SEED_REACH = 0.95
+# an endless flight's portals (`CameraState.portal_views`): how many at most,
+# the long side of each one's picture (px), and how near a face, of the
+# cell's half-width, starts to show the neighbour through it
+PORTAL_LIMIT = 2
+PORTAL_LIMIT_MOST = 3
+PORTAL_SIZE = 384.0
+PORTAL_SIZE_RANGE = (128.0, 1024.0)
+PORTAL_REACH = 0.5
+PORTAL_REACH_RANGE = (0.1, 1.0)
 
 
 def _finite_pose(position, q) -> bool:
@@ -478,7 +488,17 @@ class CameraState:
     `sandbox`, the sphere in the world it cannot leave; `aim` then writes
     nothing. The sandbox eases toward `sandbox_goal` (`aim_sandbox`: the
     host's fit of what the camera's scenes draw), and the aircraft, held in
-    sandbox units, rides with it."""
+    sandbox units, rides with it.
+
+    With `endless` on as well, the sandbox is the cube about the sphere's
+    centre, half-width its radius, tiled without end (`flight.Flight.step`:
+    `endless`): the aircraft that leaves it comes in at the opposite face.
+    Each step then names the neighbour cells a face near the camera shows
+    (`portals`, `portal.Portal`s, nearest first, at most `portal_limit`,
+    within `portal_reach`) and the cameras that see them (`portal_views`:
+    this one's orientation and field of view, moved by the portal's
+    shift), which the scenes on this camera draw behind their own picture
+    at `portal_size` px. Both are empty in every other state."""
 
     fov: float = EYE_FOV
     orbit: Orbit = field(default_factory=Orbit)
@@ -490,6 +510,13 @@ class CameraState:
     sandbox_goal: flights.Sphere = SANDBOX
     # seeded and not yet stepped: a goal set now seeds it again, in the goal
     fresh: bool = False
+    endless: bool = False
+    portal_limit: int = PORTAL_LIMIT
+    portal_size: float = PORTAL_SIZE
+    portal_reach: float = PORTAL_REACH
+    portals: tuple = ()
+    # (each a `CameraState`, in `portals`' order)
+    portal_views: tuple = ()
 
     def aim(self) -> None:
         """Write the pose the orbit gives; nothing while the camera flies."""
@@ -508,6 +535,13 @@ class CameraState:
             self.flight = None
             self.fresh = False
             self.aim()
+        self._aim_portals()
+
+    def endless_mode(self, on) -> None:
+        """The endless cell on or off (see the class). Off, the aircraft
+        flies on from where it is and the sphere's wall takes it back in."""
+        self.endless = bool(on)
+        self._aim_portals()
 
     def seed(self) -> None:
         """An aircraft at the camera's pose, in a sandbox about the goal's
@@ -520,9 +554,11 @@ class CameraState:
             at, q = np.asarray(goal.centre, dtype=np.float64), np.array([0.0, 0.0, 0.0, 1.0])
         reach = float(np.linalg.norm(at - np.asarray(goal.centre, dtype=np.float64)))
         self.sandbox = flights.Sphere(goal.centre, max(goal.radius, reach / SEED_REACH))
-        flight = self.flight = flights.Flight.from_pose(self.sandbox, at, q)
+        flight = self.flight = flights.Flight.from_pose(self.sandbox, at, q,
+                                                         endless=self._endless())
         self.fresh = True
         self._land(flight)
+        self._aim_portals()
 
     def aim_sandbox(self, sphere) -> bool:
         """Set where the sandbox goes (a `flight.Sphere`, world units). One
@@ -559,10 +595,32 @@ class CameraState:
         dt = min(dt, 0.1)
         self.fresh = False
         self.sandbox = _eased(self.sandbox, self.sandbox_goal, 1.0 - math.exp(-SANDBOX_RATE * dt))
-        flight.step(self.controls, dt)
+        endless = self._endless()
+        flight.step(self.controls, dt, endless=endless)
         if not self._land(flight):
             at = np.asarray(self.pose.position, dtype=np.float64)[:3]
-            self.flight = flights.Flight.from_pose(self.sandbox, at, self.pose.ql)
+            self.flight = flights.Flight.from_pose(self.sandbox, at, self.pose.ql,
+                                                   endless=endless)
+        self._aim_portals()
+
+    def _endless(self) -> bool:
+        return bool(self.fly and getattr(self, "endless", False))
+
+    def _aim_portals(self) -> None:
+        """`portals` and `portal_views` for where the aircraft is now:
+        empty unless the camera flies an endless cell."""
+        flight = self.flight
+        if flight is None or not self._endless():
+            self.portals = self.portal_views = ()
+            return
+        found = portals_.portals(flight.p, self.sandbox.radius,
+                                 float(getattr(self, "portal_reach", PORTAL_REACH)),
+                                 int(getattr(self, "portal_limit", PORTAL_LIMIT)))
+        at = np.asarray(self.pose.position, dtype=np.float64)[:3]
+        q = self.pose.ql
+        self.portals = tuple(found)
+        self.portal_views = tuple(
+            CameraState(fov=self.fov, pose=Pose(at + np.asarray(p.shift), q, q)) for p in found)
 
     def _land(self, flight: flights.Flight) -> bool:
         """The pose from `flight`, if it is a finite one."""

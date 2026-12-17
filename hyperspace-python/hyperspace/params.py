@@ -122,6 +122,9 @@ from .view import (
     MATTE_FROM,
     N_MOD,
     PATTERN_KIND,
+    PORTAL_LIMIT_MOST,
+    PORTAL_REACH_RANGE,
+    PORTAL_SIZE_RANGE,
     RATIO_LEAST,
     RATIO_MOST,
     RESIZE_ASPECTS,
@@ -2268,7 +2271,8 @@ CAMERA_GROUP = CAMERA_KIND
 # the orbit that writes its pose, then flight, the other strategy that writes it
 CAMERA_KEYS = ("fov", "distance", "yaw", "pitch", "target.x", "target.y", "target.z",
                "fly", "fly.roll", "fly.pitch", "fly.yaw", "fly.throttle", "fly.brake",
-               "fly.level", "fly.recall")
+               "fly.level", "fly.recall", "fly.endless", "fly.portals", "fly.portal_size",
+               "fly.portal_reach")
 # the orbit's pitch stops short of straight up or down: it orbits with y up
 CAMERA_PITCH_MOST = 1.55
 # the orbit's target's reach, world units (the shape's position's)
@@ -2378,6 +2382,39 @@ def _flight_params(r: Registry, name: str, st: CameraState) -> None:
              group=g, persist=False,
              tip="Turns the camera back toward the middle of its sphere and levels it, "
                  "until it is near the middle.")
+    _endless_params(r, name, st)
+
+
+def _endless_params(r: Registry, name: str, st: CameraState) -> None:
+    """Camera node `name`'s endless cell (`view.CameraState.endless_mode`):
+    the mode and its portals' count, picture size and reach, all saved. The
+    count and the size are no lane's: a size that moves reallocates the
+    portals' pictures."""
+    g = CAMERA_GROUP
+    n = name.rpartition(".")[2]
+    r.toggle(f"{name}.fly.endless", f"Camera {n} fly endless", lambda: st.endless,
+             st.endless_mode, group=g,
+             tip="While flying: no wall. The box round what the scenes draw repeats "
+                 "without end, so flying out of one side comes back in at the other, and "
+                 "the next box shows through a side as the camera nears it.")
+    r.continuous(f"{name}.fly.portals", f"Camera {n} fly portals",
+                 lambda: st.portal_limit, lambda v: setattr(st, "portal_limit", round(float(v))),
+                 lo=0, hi=PORTAL_LIMIT_MOST, integer=True, group=g, modulatable=False,
+                 tip="How many of the neighbouring boxes an endless flight shows at once "
+                     "(the nearest sides first). Each is one more drawing of the scene; 0 "
+                     "shows none.")
+    r.continuous(f"{name}.fly.portal_size", f"Camera {n} fly portal size",
+                 lambda: st.portal_size, lambda v: setattr(st, "portal_size", float(v)),
+                 lo=PORTAL_SIZE_RANGE[0], hi=PORTAL_SIZE_RANGE[1], log=True, group=g,
+                 modulatable=False, fmt=lambda v: f"{v:.0f} px",
+                 tip="The long side of each neighbouring box's picture, in pixels. Smaller "
+                     "costs less and is softer; the picture is never larger than the frame.")
+    r.continuous(f"{name}.fly.portal_reach", f"Camera {n} fly portal reach",
+                 lambda: st.portal_reach, lambda v: setattr(st, "portal_reach", float(v)),
+                 lo=PORTAL_REACH_RANGE[0], hi=PORTAL_REACH_RANGE[1], group=g,
+                 tip="How near a side of the box, as a fraction of the way from the middle, "
+                     "the neighbouring box starts to show through it. Higher fades it in "
+                     "sooner.")
 
 
 # ---- the mattes' values ----
