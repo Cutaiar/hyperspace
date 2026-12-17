@@ -127,7 +127,7 @@ and the file is left as it is (`older_form`).
                             # list below (`DEFAULT_DEVICES`)
     role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
     kind = "midi"           # "midi", "gamepad", "hands", "bridge", "midi-out",
-                            # "osc", "cloud", "kinect", "ndi", "syphon",
+                            # "osc", "cloud", "kinect", "kinect2", "ndi", "syphon",
                             # "camera", "audio-in", "analyzer", "control";
                             # an unknown kind is an
                             # error line on the SYSTEM page, never a dead launch
@@ -202,6 +202,16 @@ and the file is left as it is (`older_form`).
                             #                step = 2  mirror = true  colors = false
                             #                motor = true  (false leaves the tilt, LED and
                             #                accelerometer part unopened)
+                            # An Xbox One Kinect (kinect2.py; needs its adapter
+                            # on a USB 3 port and tools/build_freenect2.sh run
+                            # once): cloud:<role>, and the pictures
+                            # kinect2:<role>/depth and …/color or …/ir:
+                            #   [[devices]]  role = "room2"  kind = "kinect2"
+                            #                serial = ""  (or the sensor's, with two)
+                            #                near = 0.5  far = 4.5  centre = 2.0
+                            #                step = 2  mirror = true  colors = false
+                            #                pipeline = "auto"  (cpu, opengl, opencl)
+                            #                filters = true
                             # An audio interface (devices.AudioInDevice): every
                             # input channel of the device whose name holds
                             # `device`, on one stream, as the source

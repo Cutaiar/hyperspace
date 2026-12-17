@@ -281,19 +281,22 @@ def half_angle(focal: float, width: float = SENSOR_W) -> float:
     return math.atan((width / 2) / (focal if focal > 0 else FOCAL))
 
 
-def radar_scale(focal: float, w: float, h: float, rng: float = RADAR_RANGE) -> float:
-    """Pixels per metre that fit the whole fan to `w` x `h` with `RADAR_PAD` around."""
-    side = max(rng * math.tan(half_angle(focal)), 1e-6)
+def radar_scale(focal: float, w: float, h: float, rng: float = RADAR_RANGE,
+                width: float = SENSOR_W) -> float:
+    """Pixels per metre that fit the whole fan to `w` x `h` with `RADAR_PAD` around;
+    `width` is the depth picture's, pixels."""
+    side = max(rng * math.tan(half_angle(focal, width)), 1e-6)
     return max(min((h - 2 * RADAR_PAD) / rng, (w / 2 - RADAR_PAD) / side), 1.0)
 
 
 def radar_geometry(focal: float, near: float, far: float, centre: float, scale: float,
                    ox: float, oy: float, rng: float = RADAR_RANGE,
-                   spec: tuple[float, ...] = SPEC_RANGE) -> RadarView:
+                   spec: tuple[float, ...] = SPEC_RANGE, width: float = SENSOR_W) -> RadarView:
     """The radar's lines, pure: the sensor at (ox, oy), straight ahead up the screen,
     `scale` pixels per metre of depth, a line at depth z reaching z · tan(half-angle) to
-    each side. `near` and `far` are kept inside 0..rng and in order."""
-    reach = math.tan(half_angle(focal))
+    each side. `near` and `far` are kept inside 0..rng and in order; `spec` is the
+    sensor's working range and `width` its depth picture's, pixels."""
+    reach = math.tan(half_angle(focal, width))
     far = min(max(far, 0.0), rng)
     near = min(max(near, 0.0), far)
 
@@ -312,20 +315,20 @@ def radar_geometry(focal: float, near: float, far: float, centre: float, scale: 
 
 
 @lru_cache(maxsize=8)
-def _lateral(focal: float, mirror: bool) -> tuple[float, ...]:
+def _lateral(focal: float, mirror: bool, width: int = SENSOR_W) -> tuple[float, ...]:
     """Per radar column, (x − W/2) / focal, x the column's pixel: a reading z metres
     out lies z times this to the side. Flipped when mirrored."""
-    step = SENSOR_W // RADAR_COLS
+    step = width // RADAR_COLS
     sign = -1.0 if mirror else 1.0
-    return tuple(sign * (i * step + step // 2 - SENSOR_W / 2) / focal for i in range(RADAR_COLS))
+    return tuple(sign * (i * step + step // 2 - width / 2) / focal for i in range(RADAR_COLS))
 
 
 def radar_points(profile, focal: float, mirror: bool, scale: float, ox: float, oy: float,
-                 rng: float = RADAR_RANGE) -> list[list[tuple[float, float]]]:
+                 rng: float = RADAR_RANGE, width: int = SENSOR_W) -> list[list[tuple[float, float]]]:
     """The readings as screen points, pure: `profile` is `kinect.radar_profile`'s mm a
     column. Runs of neighbouring columns that read something within `rng`; a gap
     (nothing read, or too far) ends a run, so a line is never drawn across one."""
-    k = _lateral(focal if focal > 0 else FOCAL, bool(mirror))
+    k = _lateral(focal if focal > 0 else FOCAL, bool(mirror), int(width))
     runs: list[list[tuple[float, float]]] = []
     run: list[tuple[float, float]] = []
     for i, mm in enumerate(profile[:RADAR_COLS]):
@@ -350,14 +353,14 @@ def crop_footprints(quads, mirror: bool, scale: float, ox: float, oy: float
             for q in quads]
 
 
-def crop_images(quads, mirror: bool, focal: float, x0: float, y0: float, w: float, h: float
-                ) -> list[list[tuple[float, float]] | None]:
+def crop_images(quads, mirror: bool, focal: float, x0: float, y0: float, w: float, h: float,
+                size: tuple[int, int] = (W, H)) -> list[list[tuple[float, float]] | None]:
     """Each crop quad as the sensor sees it (`cropquads.image`), pure: its corners in a box
     at (x0, y0) of `w` × `h` points standing for the depth picture, flipped across when
     mirrored as the cloud is; None for a quad not wholly in front of the sensor."""
     out: list[list[tuple[float, float]] | None] = []
     for q in quads:
-        im = cropquads.image(q, focal, (W, H))
+        im = cropquads.image(q, focal, size)
         if im is None:
             out.append(None)
             continue
@@ -366,7 +369,7 @@ def crop_images(quads, mirror: bool, focal: float, x0: float, y0: float, w: floa
 
 
 def radar_dots(profile, kept, focal: float, mirror: bool, scale: float, ox: float, oy: float,
-               rng: float = RADAR_RANGE
+               rng: float = RADAR_RANGE, width: int = SENSOR_W
                ) -> tuple[list[list[tuple[float, float]]], list[tuple[float, float]]]:
     """The readings as screen points, pure, split by the crop: (runs of the readings the
     crop keeps, as `radar_points` draws them; the readings a crop quad hides, one point
@@ -375,23 +378,29 @@ def radar_dots(profile, kept, focal: float, mirror: bool, scale: float, ox: floa
     the crop hid is a hidden dot there, and its nearest kept reading behind (if any) a
     kept one."""
     if kept is None:
-        return radar_points(profile, focal, mirror, scale, ox, oy, rng), []
-    k = _lateral(focal if focal > 0 else FOCAL, bool(mirror))
+        return radar_points(profile, focal, mirror, scale, ox, oy, rng, width), []
+    k = _lateral(focal if focal > 0 else FOCAL, bool(mirror), int(width))
     hidden = []
     for i, (mm, left) in enumerate(zip(profile[:RADAR_COLS], kept[:RADAR_COLS], strict=False)):
         z = mm * 0.001
         if mm != left and 0.0 < z <= rng:
             hidden.append((ox + k[i] * z * scale, oy - z * scale))
-    return radar_points(kept, focal, mirror, scale, ox, oy, rng), hidden
+    return radar_points(kept, focal, mirror, scale, ox, oy, rng, width), hidden
 
 
 def _pts(points) -> list[imgui.ImVec2Like]:
     return [imgui.ImVec2(x, y) for x, y in points]
 
 
-def _radar(dev, t, quads=()) -> None:
+def _size(t) -> tuple[int, int]:
+    """The depth picture's width and height, pixels, as the telemetry says."""
+    w, h = getattr(t, "size", (W, H))
+    return int(w), int(h)
+
+
+def _radar(dev, t, quads=(), spec: tuple[float, ...] = SPEC_RANGE, tip: str = RADAR_TIP) -> None:
     """The top-down radar: read-only, asks for nothing. Not live: the sensor's fan, your
-frustum and the crop quads `quads`, no readings."""
+frustum and the crop quads `quads`, no readings. `spec` is the sensor's working range."""
     w = max(imgui.get_content_region_avail().x, 40.0)
     h = min(w * RADAR_ASPECT, RADAR_MAX_H)
     imgui.invisible_button(f"##{RADAR_ID}", imgui.ImVec2(w, h))
@@ -402,15 +411,16 @@ frustum and the crop quads `quads`, no readings."""
     live = bool(t.live)
     o = dev.options
     focal = t.focal if t.focal > 0 else FOCAL
-    scale = radar_scale(focal, w, h)
+    width = _size(t)[0]
+    scale = radar_scale(focal, w, h, width=width)
     ox, oy = (r0.x + r1.x) / 2, r1.y - RADAR_PAD
-    g = radar_geometry(focal, o.near, o.far, o.centre, scale, ox, oy)
+    g = radar_geometry(focal, o.near, o.far, o.centre, scale, ox, oy, spec=spec, width=width)
     line = ui.u32(ui.LINE)          # the theoretical fan: the one grey line, live or not
     apex = imgui.ImVec2(ox, oy)
     if live and t.radar is not None:
         dots, hid = ui.u32(ui.TEXT), ui.u32(CROPPED_DOT)
         runs, hidden = radar_dots(t.radar, getattr(t, "radar_kept", None), focal, o.mirror,
-                                  scale, ox, oy)
+                                  scale, ox, oy, width=width)
         for run in runs:
             if len(run) > 1:
                 dl.add_polyline(_pts(run), dots, 1.0, 0)
@@ -441,7 +451,7 @@ frustum and the crop quads `quads`, no readings."""
         dl.add_text(imgui.ImVec2(ox + 3, y), ui.u32(ui.DIM), text)
     imgui.pop_font()
     if hovered:
-        ui.tooltip(RADAR_TIP)
+        ui.tooltip(tip)
 
 
 def _body(panel, dev, tracker, st: dict) -> None:
@@ -784,7 +794,8 @@ def _crop(panel, dev, t, st: dict, cloud: str, quads: tuple) -> None:
 def _crop_view(o, t, quads, sel: int) -> None:
     """The crop quads as the sensor sees them, in a box shaped as the depth picture."""
     w = max(imgui.get_content_region_avail().x, 40.0)
-    h = w * H / W
+    sw, sh = _size(t)
+    h = w * sh / sw
     imgui.invisible_button(f"##{CROP_VIEW_ID}", imgui.ImVec2(w, h))
     hovered = imgui.is_item_hovered()
     r0 = imgui.get_item_rect_min()
@@ -792,8 +803,8 @@ def _crop_view(o, t, quads, sel: int) -> None:
     dl.add_rect(r0, imgui.ImVec2(r0.x + w, r0.y + h), ui.u32(ui.LINE))
     focal = t.focal if t.focal > 0 else FOCAL
     dl.push_clip_rect(r0, imgui.ImVec2(r0.x + w, r0.y + h), True)
-    for k, (q, pts) in enumerate(zip(quads, crop_images(quads, o.mirror, focal, r0.x, r0.y, w, h),
-                                     strict=True)):
+    for k, (q, pts) in enumerate(zip(quads, crop_images(quads, o.mirror, focal, r0.x, r0.y, w, h,
+                                                     (sw, sh)), strict=True)):
         if pts is None:
             continue
         col = ui.TEXT if k == sel else ui.DIM if q.on else ui.FAINT
@@ -803,7 +814,9 @@ def _crop_view(o, t, quads, sel: int) -> None:
         ui.tooltip(CROP_VIEW_TIP)
 
 
-def _telemetry(t) -> None:
+def _telemetry(t, *, motor: bool = True, lib: str = "libfreenect") -> None:
+    """The telemetry's lines; `motor` false for a sensor that has none, `lib`
+    the driver its last line is from."""
     _head("telemetry")
     _kv("model", t.model or "—")
     _kv("depth", f"{t.depth_fps:.0f} fps · {t.frames} frames")
@@ -813,12 +826,12 @@ def _telemetry(t) -> None:
     _kv("nearest", _num(t.nearest, "{:.2f}", " m"))
     _kv("median", _num(t.median, "{:.2f}", " m"))
     _kv("points", f"{t.points}")
-    if t.motor_why:
+    if motor and t.motor_why:
         _kv("motor", "not open")
         _why(t.motor_why)
-    else:
+    elif motor:
         _kv("tilt", f"{_num(t.tilt, '{:.1f}', '°')} · {t.tilt_status or '—'}")
         a = t.accel
         _kv("accel", "—" if a is None else f"{a[0]:.2f} {a[1]:.2f} {a[2]:.2f} m/s²")
     if t.log:
-        _why(f"libfreenect: {t.log}")
+        _why(f"{lib}: {t.log}")
