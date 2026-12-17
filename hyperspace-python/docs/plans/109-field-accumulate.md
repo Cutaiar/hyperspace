@@ -1,6 +1,10 @@
 # 109 — a field that builds up: Accumulate, or a Delay that carries fields
 
-**Status: a sketch, not built.** The force patches (`spawnable/forces/`) add
+**Status: option A built** (`accumhook.py`, `shaders/fx/accumulate.glsl`,
+`spawnable/forces/force-gravity.json`), with Reset as a Mode choice (build,
+freeze, empty: an effect file has no trigger param) and the step's gain the
+exact integral of the decay. Option B not built. What follows is the sketch
+as written. The force patches (`spawnable/forces/`) add
 a push to a vector field once a frame. That is wind or a current. Gravity is
 an acceleration: the push has to build up in the field, frame after frame,
 so a field needs to remember its last value. This note sketches the two ways

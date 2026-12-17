@@ -1,6 +1,7 @@
-"""The forces set's field patches (`spawnable/forces/force-fall.json`, `force-well.json`)
-as numbers: each lands on a zero field, its outlet is read back through the
-grey promotion, and the push it adds points where its knobs say."""
+"""The forces set's field patches (`spawnable/forces/force-fall.json`,
+`force-well.json`, `force-gravity.json`) as numbers: each lands on a zero
+field, its outlet is read back through the grey promotion, and the push it
+adds points where its knobs say; gravity's grows from frame to frame."""
 
 from __future__ import annotations
 
@@ -17,9 +18,10 @@ ROOT = Path(__file__).resolve().parents[2] / "spawnable" / "forces"
 ZERO = 9    # the test's own Point and Scale, numbered clear of the patch's
 
 
-def pushed(ctx, name: str, values: dict) -> np.ndarray:
-    """The patch's outlet, (rows, cols, xy), with its inlet fed a zero vector
-    field (a Point scaled by 0) and `values` over its own."""
+def pushed(ctx, name: str, values: dict, frames: int = 3) -> np.ndarray:
+    """The patch's outlet, (rows, cols, xy), after `frames` frames 1/30 s
+    apart, with its inlet fed a zero vector field (a Point scaled by 0) and
+    `values` over its own."""
     from hyperspace.fx import FxState
     from hyperspace.outputs import OutputDraw, Switches
     from hyperspace.render import Renderer
@@ -47,7 +49,7 @@ def pushed(ctx, name: str, values: dict) -> np.ndarray:
         node, key = pid.rsplit(".", 1)
         r.fx.state.values[node].update({key: v})
     vs = [OutputDraw(Switches(), (160, 120), target=_fbo(ctx, 160, 120))]
-    for k in range(3):
+    for k in range(frames):
         r.draw_outputs(_faces(), 160, 120, 1.0, vs, t_now=2.0 + k / 30)
     assert ctx.error == "GL_NO_ERROR" and not r.fx.errors, r.fx.errors
     return (_px(vs[0].target)[..., :2].astype(float) / 255 - 0.5) * 2
@@ -71,3 +73,12 @@ def test_well_pulls_toward_its_point_and_fades_to_nothing_past_its_reach(ctx):
     assert abs(row[75]) > abs(row[50]) and abs(col[56]) > abs(col[30])
     assert np.allclose(row[:28], 0, atol=0.01) and np.allclose(row[132:], 0, atol=0.01)
     assert np.allclose(col[:8], 0, atol=0.01) and np.allclose(col[112:], 0, atol=0.01)
+
+
+@pytest.mark.slow
+def test_gravity_adds_a_push_that_builds_up_every_sixtieth(ctx):
+    # kept whole: the first frame adds 0.05, each 1/30 s after it two sixtieths more
+    knobs = {"scale.1.mul": 0.05, "accumulate.1.keep": 1.0}
+    for frames, y in ((1, -0.05), (3, -0.25)):
+        v = pushed(ctx, "force-gravity", knobs, frames)
+        assert np.allclose(v[..., 1], y, atol=0.01) and np.allclose(v[..., 0], 0, atol=0.01)
