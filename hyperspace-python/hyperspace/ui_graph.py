@@ -298,6 +298,7 @@ from . import (
     ui_tempo,
 )
 from . import ui_effect_picker as fxpick
+from . import ui_patch_picker as patchpick
 from .groupwords import group_title
 from .hands import panel as ui_hands
 from .libraryspec import PATCHES
@@ -4803,14 +4804,11 @@ def _settle_take_over(st: dict) -> None:
 # canvas's **spawn ▸**; the PRESETS page lists the same, for × and rename
 # only (ui_loadable). The control window's only: nothing on the desk.
 
-PATCH_DRAG = "PATCH"                 # a browser line's drag payload: the patch's slug
-PATCHES_POPUP = "##graph.patches"
 DROP_COLOUR = imgui.ImVec4(1.0, 0.86, 0.35, 1.0)    # the cable a dragged patch would splice into
 DROP_WIRE = 6.0
 SPOT_ALPHA = 0.15       # every other cable while a hot node is dragged (refused, its own)
-PATCHES_TIP = ("The patches: a click spawns one at the canvas's centre, its pins open — "
-               "nothing wired to this loadable patch. Drag one onto a picture cable to splice it in")
-NO_PATCHES = "no patches yet — a group's menu: save as patch…"
+PATCHES_TIP = ("The patches, by what they take in and give out: a click spawns one at the "
+               "canvas's centre, its pins open — nothing wired to this loadable patch")
 WIRE_AS_SAVED_TIP = ("Wire each open pin as the patch was saved, where this loadable patch has that "
                      "node and the port is free — the rest said, nothing else touched")
 SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows and the cables "
@@ -5011,44 +5009,17 @@ def _patch_form(panel, g, form: list) -> None:
 
 
 def _patches_chip(panel) -> bool:
-    """**patches** on the head: the browser's popup — False
-    with no library (a panel from a test without one: no library lines)."""
+    """**patches** on the head: opens the patch picker (`ui_patch_picker`),
+    a pick spawning at the canvas's centre — False with no library (a panel
+    from a test without one: no library lines)."""
     client = ui_client.of(panel)
     if client is None or client.lines(dirty=False) is None:
         return False
     if ui.chip("patches##graph"):
-        imgui.open_popup(PATCHES_POPUP)
+        patchpick.open_picker(_state(panel), None)
     if imgui.is_item_hovered():
         ui.tooltip(PATCHES_TIP)
-    if imgui.begin_popup(PATCHES_POPUP):
-        _patch_rows(panel)
-        imgui.end_popup()
     return True
-
-
-def _patch_rows(panel) -> None:
-    """The browser's lines: each patch's name (a click spawns it at the
-    canvas's centre; a drag carries it to a cable), its note and its
-    boundary in words."""
-    st = _state(panel)
-    rows = patch_list(panel)
-    ui._micro("patches")
-    if not rows:
-        imgui.text_disabled(NO_PATCHES)
-        return
-    for k, row in enumerate(rows):
-        picked, _ = imgui.selectable(f"{row['name']}##patch.{row['slug']}", False)
-        if imgui.begin_drag_drop_source():
-            st["patch_drag"] = row["slug"]
-            imgui.set_drag_drop_payload_py_id(PATCH_DRAG, k)
-            imgui.text(row["name"])
-            imgui.end_drag_drop_source()
-        elif picked:
-            spawn(panel, row["slug"])
-        if row["note"]:
-            imgui.text_disabled(row["note"])
-        if row["words"]:
-            imgui.text_disabled(row["words"])
 
 
 def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
@@ -5065,11 +5036,43 @@ def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
         spawn(panel, slug, None if not at else (at[0] - px, at[1] - py),
               hand=isinstance(at, InHand))
 
-    with m.sub("spawn"):
+    m.item(patchpick.MENU_LABEL, lambda: patchpick.open_picker(st, at), id="graph.pick.spawn")
+    # The patches themselves, for the SEARCH only (`Row.search_only`): the
+    # menu shows the picker where the submenu was.
+    with m.sub("spawn", id="graph.find.spawn"):
         for row in rows:
             m.item(row["name"], lambda slug=row["slug"]: at_pointer(slug),
-                   id=f"spawn.{row['slug']}",
+                   id=f"spawn.{row['slug']}", search_only=True,
                    tip="\n".join(x for x in (row["note"], row["words"]) if x))
+
+
+def patch_picker(panel, st: dict) -> str | None:
+    """The patch picker (`ui_patch_picker`) while it is asked for: a pick
+    spawns the patch where the menu opened (in hand when that was the add
+    menu's), or, opened on a cable, splices it in — the picker then lists
+    only the patches that can be (`graphmodel.splice_refusal`). Returns the
+    slug picked this frame."""
+    s = patchpick.state(st)
+    if s is None:
+        return None
+    at = s.get("at")
+    view = st.get("view")
+    cable = next((c for c in view.cables if c.id == s["cable"]), None) \
+        if s.get("cable") and view is not None else None
+    rows = patch_list(panel)
+    if s.get("cable"):
+        rows = [r for r in rows
+                if graphmodel.splice_refusal(r["name"], r["ports"], graphmodel.IMAGE) is None]
+
+    def land(slug: str) -> None:
+        px, py = panned(st)
+        if cable is not None:
+            spawn(panel, slug, None if not at else (at[0] - px, at[1] - py), splice=cable)
+            return
+        spawn(panel, slug, None if not at else (at[0] - px, at[1] - py),
+              hand=isinstance(at, InHand))
+
+    return patchpick.draw(st, panel, rows, land)
 
 
 def _drop_target(panel, st: dict, view: graphmodel.View) -> None:
@@ -8886,6 +8889,7 @@ def _menus(panel, st: dict, view: graphmodel.View) -> None:
             _popup(panel, ONTO, lambda m: None, held.get("screen"))
             st["onto"] = None               # closed without a pick
     effect_picker(panel, st, view)          # over the canvas, as a menu is
+    patch_picker(panel, st)
     ed.resume()
 
 
@@ -8966,6 +8970,9 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
             # the effect picker, spliced into this cable
             m.item(fxpick.MENU_LABEL,
                    lambda: fxpick.open_picker(_state(panel), "insert", at, c.id))
+            m.item(patchpick.INSERT_LABEL,
+                   lambda: patchpick.open_picker(_state(panel), at, c.id),
+                   id="graph.insert.patches")
             for kind, label in graphmodel.INSERT_MENU:
                 m.item(label, lambda kind=kind: insert_node(panel, c, kind, None, None, at))
         with m.sub("starters"):                 # laid on this cable's picture
