@@ -109,7 +109,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from . import crops, modbank, modgraph, patches
+from . import crops, groupmeta, modbank, modgraph, patches, undo
 from . import envelope as envmod
 from . import graph as rgraph
 from . import learn as learnmod
@@ -4085,7 +4085,22 @@ class Edit:
         if held:
             groups.remove(g)
         self.said = GROUP_DELETED.format(name=g["name"], n=total, s="" if total == 1 else "s")
+        gone = self._meta_members_leave(g)
+        if gone:
+            self.said += f"; {', '.join(gone)} left the meta controller"
         return None
+
+    def _meta_members_leave(self, g: dict) -> list[str]:  # DEBT: meta-groups-on-the-canvas
+        """Group `g`'s meta members out of the meta controller, as a step of its
+        own on the meta controller's stack (`groupmeta.remove`); the ids that left.
+        A dry run takes none."""
+        lib = getattr(self.loaded_patch, "lib", None)
+        meta = getattr(lib, "install", None)
+        patch = g.get("patch")
+        if self.dry or meta is None or patch not in getattr(meta, "meta_groups", {}):
+            return []
+        undo.push_meta(f"delete {g['name']}'s analyzers", load=True)
+        return groupmeta.remove(lib, patch)
 
     def _remove_member(self, cid: str) -> str | None:
         """Group member `cid` deleted (`remove_node`, as its own verb): the
@@ -4496,13 +4511,13 @@ class Edit:
             wired.append(f"{w['from']} → {w['to']}")
         return doc, wired, cuts, refused
 
-    def _group_devices(self, g: dict, lib) -> tuple[list[dict], list[str]]:
+    def _group_devices(self, g: dict, lib, skip=frozenset()) -> tuple[list[dict], list[str]]:
         """Group `g`'s device members as full entries for its patch, and the
         roles found nowhere: each from the environment's list as it stands
         (`device_entries`, the shared entries: an `enabled = false` there is kept,
         so the device lands off where it is new), else from the patch the group
         came from."""
-        roles = list(g.get("devices") or ())
+        roles = [r for r in g.get("devices") or () if r not in skip]
         if not roles:
             return [], []
         have = {str(e.get("role", "")): e for e in self.device_entries()}
@@ -4548,7 +4563,10 @@ class Edit:
             return SAVE_REFUSED.format(name=g["name"], why="; ".join(refused))
         media = getattr(self.loaded_patch, "media", None)
         bins = media.to_json()["channels"] if media is not None else None
-        devices, missing = self._group_devices(g, lib)
+        meta = getattr(lib, "install", None)
+        members = (groupmeta.members_doc(lib, g["patch"])
+                   if meta is not None and g.get("patch") in getattr(meta, "meta_groups", {}) else {})
+        devices, missing = self._group_devices(g, lib, skip=set(members))
         if missing:
             return SAVE_REFUSED.format(name=g["name"], why=DEVICES_GONE.format(
                 roles=", ".join(missing)))
@@ -4556,6 +4574,8 @@ class Edit:
         doc["name"], doc["note"] = name, str(note or "").strip()
         if devices:
             doc[patches.DEVICES] = devices
+        if members:
+            doc[patches.ANALYZERS] = members
         if self.dry:            # asked whether it would land: nothing written
             if lib is None:
                 return PATCH_NO_LIBRARY
@@ -4572,6 +4592,9 @@ class Edit:
         update = g.get("patch") == stem
         if g.get("patch") != stem:
             self._step(f"save {g['name']} as patch {name}")
+            if members and meta is not None:     # its meta members are the new patch's now
+                undo.push_meta(f"save {g['name']} as patch {name}", load=True)
+                meta.meta_groups[stem] = {**meta.meta_groups.pop(g["patch"]), "patch": stem}
             g["patch"] = stem
         self.said = "; ".join([(UPDATED_PATCH if update else SAVED_PATCH).format(name=name),
                                *said])
@@ -6104,6 +6127,9 @@ def spawn_plan(edit: Edit, slug: str, at: tuple[float, float], splice=None,
     return SpawnPlan(landing, ends, name, device_differs(store, landing))
 
 
+NO_META_FOR = "no meta controller here: {ids} not landed"
+
+
 def land_spawn_devices(registry, landing, sides=None) -> str:
     """A landing's device members into the environment's device list
     (`patches.device_plan` against it): each new role adopted
@@ -6133,6 +6159,22 @@ def land_spawn_devices(registry, landing, sides=None) -> str:
     if plan.add or taken:
         registry.relist()
     return plan.words_for(taken)
+
+
+def land_spawn_meta(edit: Edit, landing) -> str:
+    """A landing's meta members into the meta controller (`groupmeta.land`), a
+    step of its own on the meta controller's stack: what to say ("" for a group
+    with none). An analyzer the meta controller had is replaced, and said."""
+    if not landing.analyzers:
+        return ""
+    lib = getattr(edit.loaded_patch, "lib", None)
+    if getattr(lib, "install", None) is None:
+        return NO_META_FOR.format(ids=", ".join(landing.analyzers))
+    patch = str(landing.group.get("patch") or "")
+    undo.push_meta(f"spawn {landing.group.get('name') or patch}'s analyzers", load=True)
+    replaced = groupmeta.land(lib, patch, landing.analyzers)
+    ids = ", ".join(landing.analyzers)
+    return f"{ids} in the meta controller" + (f" ({', '.join(replaced)} replaced)" if replaced else "")
 
 
 def spawn_wants(table, registry, landing, choices=None) -> list[str]:
@@ -6172,8 +6214,14 @@ def land_spawn(edit: Edit, registry, plan: SpawnPlan, choices: Mapping) -> str |
     ("…; waits for leap (not set up on this Mac): right hand y")."""
     sides = {k: v for k, v in choices.items() if isinstance(k, str)}
     rows = {k: v for k, v in choices.items() if isinstance(k, int)}
+    refused = groupmeta.refusals(plan.landing.analyzers) if plan.landing.analyzers else []
+    if refused:
+        return f"{plan.landing.group.get('name')}: " + "; ".join(refused)
     devices = land_spawn_devices(registry, plan.landing, sides)
     why = edit.spawn(plan.landing, rows, splice=plan.splice)
+    if why is None and not edit.dry:
+        meta = land_spawn_meta(edit, plan.landing)
+        devices = "; ".join(w for w in (devices, meta) if w)
     if why is None and devices:
         edit.said = f"{edit.said}; {devices}" if edit.said else devices
     if why is None and edit.said and not edit.dry:

@@ -841,6 +841,9 @@ class Install:  # DEBT: meta-controller-named-install
         self.bank: list[str | None] = [None] * SLOTS
         self.startup: str | None = None
         self.plays: str | None = None         # the playlist a launch starts by itself
+        # the analyzers by id, and each spawned group's meta members (`groupmeta`)
+        self.analyzers: dict[str, dict] = {}
+        self.meta_groups: dict[str, dict] = {}
         self.active = -1          # the slot last loaded, -1 until one is
         self.bank_error = ""
         self._saved: tuple = ([None] * SLOTS, None)   # bank and startup as on disk
@@ -881,6 +884,10 @@ class Install:  # DEBT: meta-controller-named-install
                     TUNING: meta.get("values") or {}, "modules": meta.get("modules") or {},
                     "bank": meta.get("bank") or [], "startup": meta.get("startup"),
                     PLAYS: meta.get("plays"), LAYOUT: meta.get("layout") or None}, None)
+        self.analyzers = {str(k): dict(v) for k, v in (meta.get("analyzers") or {}).items()
+                          if isinstance(v, dict)}
+        self.meta_groups = {str(k): dict(v) for k, v in (meta.get("groups") or {}).items()
+                            if isinstance(v, dict)}
 
     def live(self) -> tuple[dict[str, Any], dict[str, Any]]:
         """(the meta controller's values, its modules) as they are now: the
@@ -907,7 +914,9 @@ class Install:  # DEBT: meta-controller-named-install
         layout = written_layout(self)
         return {"values": session, "modules": modules, "bank": bank_doc(self.bank),
                 "startup": self.startup, "plays": getattr(self, "plays", None),
-                "layout": {k: list(layout[k]) for k in sorted(layout)}}
+                "layout": {k: list(layout[k]) for k in sorted(layout)},
+                "analyzers": copy.deepcopy(getattr(self, "analyzers", {})),
+                "groups": copy.deepcopy(getattr(self, "meta_groups", {}))}
 
     @property
     def stem(self) -> str:
@@ -958,13 +967,24 @@ class Install:  # DEBT: meta-controller-named-install
                 getattr(self, "plays", None),
                 copy.deepcopy(self.waiting()),
                 # which load the GRAPH page's arrangements are of
-                getattr(self, "layout_serial", 0))
+                getattr(self, "layout_serial", 0),
+                # the analyzers, and the groups that landed them
+                (copy.deepcopy(getattr(self, "analyzers", {})),
+                 copy.deepcopy(getattr(self, "meta_groups", {}))))
 
     # the mark's fixed head, and where its later parts start
     MARK_LAYOUT = 9          # the GRAPH page's layout, and as on disk
     MARK_PLAYS = 11          # the playlist a launch starts
     MARK_WAITING = 12        # the values waiting for an analyzer not listed yet
     MARK_SERIAL = 13         # the layout's serial (`gave_layout`)
+    MARK_MEMBERS = 14        # the analyzers and the groups that landed them
+
+    def remembers(self, mark: tuple) -> None:
+        """The analyzers and their groups as `mark` holds them: what an undo of a
+        spawn or a group's delete puts back, whatever else it leaves."""
+        if len(mark) > self.MARK_MEMBERS:
+            analyzers, groups = mark[self.MARK_MEMBERS]
+            self.analyzers, self.meta_groups = copy.deepcopy(analyzers), copy.deepcopy(groups)
 
     def remark(self, mark: tuple) -> None:
         """Put back what `mark()` returned: the show's own fields — no file is
@@ -1682,6 +1702,7 @@ class MetaMarks(_Landings):
         show, landed, _extras = mark
         if Install.ident_of(show) != pr.ident():
             pr.remark(show)
+        pr.remembers(show)
         self._reland(landed)
         pr.follow()
 

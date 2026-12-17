@@ -30,6 +30,7 @@ that list is not read. Call everything from the main thread.
 
 from __future__ import annotations
 
+import copy
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -242,35 +243,52 @@ class Detector:
 
 
 class DeviceSet:  # DEBT: deviceset-over-device-list
-    """What the device registry watches: the detected entries after `rest`'s
-    entries of kinds not detected (the module's words). It answers the
-    registry as its `store` does (`look`, `checked`, `take_renames`, `close`)
-    and hands every other question to `rest`."""
+    """What the device registry watches (the module's words): `rest`'s entries
+    of kinds not detected, the detected ones, then the meta controller's
+    analyzers (`analyzers`, a call: id → its definition, `groupmeta`) and the
+    audio interfaces they listen to, an analyzer's replacing a list's entry of
+    its id. It answers the registry as its `store` does (`look`, `checked`,
+    `take_renames`, `close`) and hands every other question to `rest`."""
 
-    def __init__(self, rest: Any, detector: Detector):
+    def __init__(self, rest: Any, detector: Detector,
+                 analyzers: Callable[[], dict] | None = None):
         self.rest = rest
         self.detector = detector
+        self.analyzers = analyzers if analyzers is not None else dict
+        self._had: dict | None = None
 
     def __getattr__(self, name: str) -> Any:
-        if name in ("rest", "detector"):
+        if name in ("rest", "detector", "analyzers", "_had"):
             raise AttributeError(name)
         return getattr(self.rest, name)
 
+    def _meta(self) -> dict:
+        try:
+            return copy.deepcopy(dict(self.analyzers()))
+        except Exception:  # noqa: BLE001 — no meta controller yet: none of its analyzers
+            return {}
+
     def look(self) -> bool:
         changed = bool(self.rest.look()) if self.rest is not None else False
-        return self.detector.look() or changed
+        now = self._meta()
+        moved, self._had = now != self._had, now
+        return self.detector.look() or changed or moved
 
     def checked(self) -> tuple[list[dict], list[str], list[str]]:
-        """(entries, problems, notes): `rest`'s entries of kinds not detected, then the
-        detected ones, each checked as a list's entry is (`config.listed_devices`)."""
-        from . import config
+        """(entries, problems, notes), each entry checked as a list's entry is
+        (`config.listed_devices`)."""
+        from . import config, groupmeta
         entries, problems, notes = self.rest.checked() if self.rest is not None else ([], [], [])
-        kept = [e for e in entries if e.get("kind") not in DETECTED]
+        meta = self._meta()
+        self._had = meta
+        kept = [e for e in entries if e.get("kind") not in DETECTED and e.get("role") not in meta]
         roles = {str(e.get("role")) for e in kept}
         raw = [e for e in self.detector.entries if e["role"] not in roles]
+        roles |= {e["role"] for e in raw}
+        raw += groupmeta.entries(meta, roles)
         base = self.detector.home if self.detector.home is not None else Path(".")
-        detected, why, said = config.listed_devices(raw, base)
-        return kept + detected, [*problems, *why], [*notes, *said, *self.detector.notes]
+        added, why, said = config.listed_devices(raw, base)
+        return kept + added, [*problems, *why], [*notes, *said, *self.detector.notes]
 
     def take_renames(self) -> list[tuple[str, str]]:
         return self.rest.take_renames() if self.rest is not None else []

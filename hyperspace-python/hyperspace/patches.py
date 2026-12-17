@@ -172,6 +172,11 @@ BIN = 16
 # it has any. A spawn lands them in the environment, never in the patch
 # (`Landing.devices`, `device_plan`): an interface and its analyzers
 DEVICES = "devices"
+# a group's meta members: its analyzers by id (``{"source", "taps", "name",
+# "tuning"}``), landed in the meta controller, never in the patch (`groupmeta`,
+# which checks them: the device catalog is the meta controller's). Written
+# only when it has any; the group's record names them under `DEVICES`
+ANALYZERS = "analyzers"
 # the device kinds a group may carry (restated: a leaf): an interface and its
 # analyzers, entries that stand alone. A controller's entry is each Mac's
 # (pinned joysticks, ports, who holds it) and is adopted from the tray instead
@@ -768,6 +773,8 @@ class Patch:
     bins: dict[str, list] = field(default_factory=dict)
     # the device members (`DEVICES`), the environment's entries
     devices: tuple[dict, ...] = ()
+    # the meta members (`ANALYZERS`), by id, as the file holds them
+    analyzers: dict[str, dict] = field(default_factory=dict)
 
     @property
     def members(self) -> _Members:
@@ -881,7 +888,10 @@ def read(doc: Mapping) -> Patch:
                  keys=tuple(sorted(k for k in set(doc.get(KEYED) or ())
                                    if isinstance(k, str) and _node_of(k) in m.render)),
                  bins=_bins_of(doc, m.render),
-                 devices=tuple(dict(e) for e in doc.get(DEVICES) or () if isinstance(e, Mapping)))
+                 devices=tuple(dict(e) for e in doc.get(DEVICES) or () if isinstance(e, Mapping)),
+                 analyzers={str(k): dict(v) for k, v in (doc.get(ANALYZERS) or {}).items()
+                            if isinstance(v, Mapping)} if isinstance(doc.get(ANALYZERS), Mapping)
+                 else {})
 
 
 def _check_devices(entries: Iterable) -> list[str]:
@@ -1098,7 +1108,7 @@ def check(doc: Any) -> list[str]:
         out.append(f"schema {doc.get('schema')!r} is not {SCHEMA}")
     if GROUP_KEY in doc:                  # a patch of one param group
         return out + _check_group(doc)
-    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA, DEVICES})
+    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA, DEVICES, ANALYZERS})
     if extra:
         out.append(f"no key {', '.join(map(repr, extra))} in a patch")
     if not isinstance(doc.get("name", ""), str) or not isinstance(doc.get("note", ""), str):
@@ -1106,7 +1116,7 @@ def check(doc: Any) -> list[str]:
     for key, typ in (("nodes", list), ("wires", list), ("values", dict), ("modifiers", list),
                      ("routes", list), ("desk", list), ("macros", dict), ("lfos", list),
                      ("envs", list), ("ports", list), ("layout", dict), (UNITS_KEY, dict),
-                     (KEYED, list), (DEVICES, list)):
+                     (KEYED, list), (DEVICES, list), (ANALYZERS, dict)):
         if key in doc and not isinstance(doc[key], typ):
             out.append(f"{key} is not a {'list' if typ is list else 'map'}")
     if out:
@@ -1703,6 +1713,8 @@ class Landing:
     full: tuple[str, ...] = ()
     # the device members, as they land in the environment (`device_plan`)
     devices: tuple[dict, ...] = ()
+    # the meta members (`ANALYZERS`), by id, as the file holds them
+    analyzers: dict[str, dict] = field(default_factory=dict)
 
     @property
     def refusal(self) -> str | None:
@@ -1902,8 +1914,8 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     canvas = [rn.canvas(cid) for cid in kept.canvas()]
     group = {"name": p.name, "patch": slug(p.name) if patch is None else patch,
              "nodes": canvas, "open": False}
-    if devices:
-        group[DEVICES] = [str(e["role"]) for e in devices]
+    if devices or p.analyzers:
+        group[DEVICES] = [*(str(e["role"]) for e in devices), *p.analyzers]
     ports = tuple(rn.port(x) for x in p.ports)
     # the conflicts: against the host as it stands
     conflicts: list[Conflict] = []
@@ -1931,7 +1943,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     # the wants: every control-side source, by its scheme head (qualifier kept),
     # less what the patch's own devices feed
     wants: dict[str, list[dict]] = {}
-    fed = {f"lane@{e['role']}" for e in devices}
+    fed = {f"lane@{e['role']}" for e in devices} | {f"lane@{aid}" for aid in p.analyzers}
     own = _Members(kept.render, tuple(rn.voice(MOD, n) for n in kept.mods), lfos, envs,
                    tuple(rn.voice(MACRO, n) for n in kept.macros))
     for r in (*routes, *desk):
@@ -1955,7 +1967,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                                      if _node_of(k) in m.render)),
                    bins={_letter(rn.name(G.channel_name(c))): list(b)
                          for c, b in p.bins.items()},
-                   devices=devices)
+                   devices=devices, analyzers={k: dict(v) for k, v in p.analyzers.items()})
 
 
 def is_control_source(addr: str) -> bool:

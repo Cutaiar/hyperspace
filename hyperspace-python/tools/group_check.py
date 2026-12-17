@@ -2,10 +2,11 @@
 
     uv run python tools/group_check.py patches/audio/scarlett-full-band.json [more.json …]
 
-What is checked, with no device plugged in:
+A group that passes spawns. What is checked, with no device plugged in
+(`groupmeta.refusals`, the checks a spawn makes, its tuning's keys asked of an
+analyzer the engine makes):
 
-- the patch itself, as the app reads one (`patches.check`), less its
-  ``analyzers``, which are the meta controller's;
+- the patch itself, as the app reads one (`patches.check`);
 - every analyzer id is a role (lower case words joined by dashes, never a
   bare number) and none is said twice;
 - every analyzer's ``source`` is a catalog role whose device has audio
@@ -36,14 +37,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from hyperspace import devicecatalog as cat
+from hyperspace import groupmeta, patches
 
-ANALYZERS = "analyzers"
-ENTRY_KEYS = ("source", "taps", "name", "tuning")
-
-
-def _number(v: Any) -> bool:
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+ANALYZERS = patches.ANALYZERS
 
 
 @functools.cache
@@ -73,72 +69,17 @@ def _setting(key: Any) -> bool:
     return key in whole
 
 
-def _tuning(aid: str, tuning: Any) -> list[str]:
-    from hyperspace.analyzer import layout_refusal
-    if not isinstance(tuning, Mapping):
-        return [f"{aid}: tuning is a table of settings, not {type(tuning).__name__}"]
-    out = []
-    for key, value in tuning.items():
-        if not _setting(key):
-            out.append(f"{aid}: tuning {key!r} is no setting of an analyzer")
-        elif key == "layout":
-            why = layout_refusal(value)
-            if why is not None:
-                out.append(f"{aid}: tuning layout: {why}")
-        elif not isinstance(value, (int, float)):
-            out.append(f"{aid}: tuning {key} is a number, not {value!r}")
-    return out
-
-
 def analyzer_refusals(analyzers: Any) -> list[str]:
-    """Why a group's ``analyzers`` would not spawn, in words; [] when they would."""
-    if not isinstance(analyzers, Mapping):
-        return [f"{ANALYZERS} is a table of analyzers by id, not {type(analyzers).__name__}"]
-    out: list[str] = []
-    for aid, entry in analyzers.items():
-        if not isinstance(aid, str) or not cat.ROLE_RE.match(aid) or aid.isdecimal():
-            out.append(f"{aid!r}: an analyzer id is lower case words joined by dashes")
-            continue
-        if not isinstance(entry, Mapping):
-            out.append(f"{aid}: an analyzer is a table, not {type(entry).__name__}")
-            continue
-        extra = sorted(set(entry) - set(ENTRY_KEYS))
-        if extra:
-            out.append(f"{aid}: no key {', '.join(map(repr, extra))} in an analyzer")
-        source = entry.get("source")
-        model = next((m for m in cat.MODELS if m.role == source), None)
-        if model is None:
-            out.append(f"{aid}: source {source!r} is no device the catalog knows")
-        elif model.bus != cat.AUDIO:
-            out.append(f"{aid}: source {source} is a {model.name}, which has no audio inputs")
-        taps = entry.get("taps", [[1, 1.0]])
-        if not isinstance(taps, list) or not taps:
-            out.append(f"{aid}: taps is a list of [channel, gain]")
-            taps = []
-        for tap in taps:
-            if not (isinstance(tap, list) and len(tap) == 2 and isinstance(tap[0], int)
-                    and not isinstance(tap[0], bool) and _number(tap[1])):
-                out.append(f"{aid}: tap {tap!r} is not [channel, gain]")
-                continue
-            ch, gain = tap
-            if ch < 1 or (model is not None and model.inputs and ch > model.inputs):
-                limit = f"1 to {model.inputs}" if model is not None and model.inputs else "from 1"
-                out.append(f"{aid}: channel {ch} is past the {source}'s inputs ({limit})")
-            if not 0.0 <= gain <= 1.0:
-                out.append(f"{aid}: a tap's gain is 0 to 1, not {gain}")
-        if "name" in entry and not isinstance(entry["name"], str):
-            out.append(f"{aid}: name is text")
-        if "tuning" in entry:
-            out += _tuning(aid, entry["tuning"])
-    return out
+    """Why a group's ``analyzers`` would not land, in words; [] when they would:
+    `groupmeta.refusals`, its tuning's keys asked of an analyzer the engine makes."""
+    return groupmeta.refusals(analyzers, setting=_setting)
 
 
 def refusals(doc: Any) -> list[str]:
     """Why `doc` is no group that spawns, in words; [] when it is one."""
-    from hyperspace import patches
     if not isinstance(doc, Mapping):
         return [f"a group is a JSON object, not {type(doc).__name__}"]
-    out = patches.check({k: v for k, v in doc.items() if k != ANALYZERS})
+    out = patches.check(doc)
     if ANALYZERS in doc:
         out += analyzer_refusals(doc[ANALYZERS])
     return out

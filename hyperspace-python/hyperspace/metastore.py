@@ -10,7 +10,12 @@
   written only as far as the last filled one (`library.bank_doc`);
 - ``startup``: the loadable patch Home and a launch bring up, or null;
 - ``plays``: the playlist a launch starts, or null;
-- ``layout``: GRAPH's positions of the meta controller's nodes.
+- ``layout``: GRAPH's positions of the meta controller's nodes;
+- ``analyzers``: the analyzers by id, each ``{"source", "taps", "name"}``:
+  ``source`` a device catalog role, ``taps`` ``[channel, gain]`` pairs
+  (their tuning is in ``values``, ``band.<id>.*``);
+- ``groups``: each spawned group's meta members, by the group's patch name,
+  ``{"patch", "members"}`` (`groupmeta`).
 
 A key the namespace lacks, or one that does not read as its type, is its
 empty value (`read`): a fresh Mac starts on the defaults.
@@ -43,9 +48,9 @@ from . import machinestore
 SAVE_S = 2.0            # a change is written this long after the last one
 JOIN_S = 2.0            # how long a flush waits for a write under way
 WORDS = {machinestore.META: "the meta controller", machinestore.DEVICES: "this Mac's device settings"}
-KEYS = ("values", "modules", "bank", "startup", "plays", "layout")
+KEYS = ("values", "modules", "bank", "startup", "plays", "layout", "analyzers", "groups")
 _EMPTY: dict[str, Any] = {"values": {}, "modules": {}, "bank": [], "startup": None,
-                          "plays": None, "layout": {}}
+                          "plays": None, "layout": {}, "analyzers": {}, "groups": {}}
 
 
 def read(machine: Path) -> dict[str, Any]:

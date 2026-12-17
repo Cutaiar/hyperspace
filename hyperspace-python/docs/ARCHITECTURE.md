@@ -2032,6 +2032,37 @@ the name, and the landing says "now as the group has them" only for an entry
 that changed. A difference in anything else (kind, port) keeps the
 environment's, said in words, with no row. Other entries are untouched.
 
+**The group's meta members** (`groupmeta`, plan 108): a group's `analyzers`,
+beside its look members, are the meta controller's, never a deck's. The form:
+
+```json
+"analyzers": {
+  "kick": {"source": "scarlett-18i20", "taps": [[1, 1.0]], "name": "kick",
+           "tuning": {"gain": 0.9, "layout": {"bands": [...]}, "0.atk": 0.2}},
+  "vox":  {"source": "scarlett-18i20", "taps": [[9, 0.5], [10, 0.5]]}
+}
+```
+
+An id is a role; `source` a device catalog role with audio inputs (never a
+Mac's own name for its interface); `taps` `[channel, gain]`, the channel
+within the model's inputs; `tuning` what `band.<id>.<key>` holds (`layout` a
+band layout object). `groupmeta.refusals` checks it at a spawn, and
+`tools/group_check.py` checks a file with no device present. A spawn
+(`graphview.land_spawn_meta`, a step on the meta controller's stack) puts each
+analyzer in `Install.analyzers` under its id, its tuning as its values (held
+until its device opens), and records the group by its patch name in
+`Install.meta_groups`; **an id the meta controller has is replaced** by the
+group's definition and tuning, said, and the group spawned last owns it. The
+group's record on the canvas names the ids under `devices`, so it stays one
+group there. **Deleting the group** takes its members out of the meta
+controller (`groupmeta.remove`, a step on the meta stack beside the deck's);
+**Update patch** writes them as they run, tuning included
+(`groupmeta.members_doc`). The registry lists the analyzers and, for each
+source no device is listed as, an `audio-in` by its catalog role
+(`groupmeta.entries`, through `detected.DeviceSet`), which opens the input
+whose role it is (`devices.find_role`) and waits ("waiting for <role>")
+while none is plugged in.
+
 **The group** (D4, D7). A loadable patch's `groups` (after `layout`, `/8`):
 `{"id": "group.1", "name", "patch"?, "nodes": [canvas ids], "open"}`.
 It is a fold of the canvas and a list in the file, **never a node of the
@@ -2097,6 +2128,7 @@ docstring has the rest.
 | `midi.py` + `apc40.py` + `generic.py` | the MIDI adapter, one `MidiIO` per desk with its role and profile (ports, per-desk layered dispatch, feedback, soft pickup, knob glides, holds), the APC40 profile (the default map, `LAYOUT` of every control, LED colours) and the `generic` profile (plain CC / note / pitch, nothing sent back) | `MidiIO` (`role`, `qualifier`), `Ports`, `Slew`, `retry_after`, `HOLD_S`, `BLINK_S`, `PROFILES`; `apc40.DEFAULT_MAP`, `BANK_PADS`, `SCENE`, `LAYOUT`, `named`; `generic.PORT_MATCH`, `FEEDBACK`; `idle_lights.IdleLights`, `AppWatch`, `Light`, `SETS`, `PATTERNS`, `flx4`, `from_entry`, `parse_never` (`MidiIO.idle`: the entry's `idle`; it sends past the FEEDBACK gate, holds `feedback` while it runs, and darkens what it drew when it ends) | every write is a base write; a note-off goes where its note-on went; a message a row did not apply (a disabled row, a learn candidate) makes that pickup row pick up again (`MidiIO._passed_over`); a lost port is looked for every `RECONNECT_S` (`tests/devices/test_desk_glide.py`, `tests/devices/test_desk_pickup_and_fine.py`). Every test runs with no real MIDI port (`tests/conftest.py::_no_real_midi`) |
 | `devicecatalog.py` | every supported device type and how a plugged-in unit is recognised: a `Model` per type (its name, the `devices.kinds` class that opens it, its bus, its `match`, its role, an audio interface's inputs, whether its units sit in different places, a unit's default settings), a generic model per bus but USB, so any MIDI port, pad, audio input, camera or display is a device; a `Found` is one unit as its bus reports it (`tools/device_probe.py` prints them) | `Model`, `Found`, `MODELS`, `GENERIC`, `BY_ID`, `ROLES`, `recognise`, `candidates`, `role_of`, `seat`, `inputs_of`, `slug` | a pure leaf (`tools/panel_reach.py`'s `PURE`); roles unique, every kind one the registry opens, no two specific models match one unit of `tests/fixtures/devices/found.json` (`tests/devices/test_device_catalog.py`) |
 | `devicesettings.py` | this Mac's device settings, the `devices` namespace of `machine.json` keyed by role: a unit's settings are its model's `defaults` with this Mac's entry laid over them, only what differs kept; a document kept in a setting read and written as a file is (`Place`: the Leap's calibration, `devices.leap.calibration`) | `settings`, `defaults`, `stored`, `keep`, `Place`, `LEAP`, `CALIBRATION` | a leaf but for `machinestore` and `devicecatalog`; read at an open or an edit, never every frame (`tests/devices/test_device_settings.py`) |
+| `groupmeta.py` | a group's meta members: its analyzers checked (`refusals`), landed in the meta controller by id with their tuning, replacing what has the id (`land`), taken out with their group (`remove`), written back as they run (`members_doc`), and listed for the registry with the interfaces they listen to (`entries`) | `ANALYZERS`, `refusals`, `definition`, `tuning_values`, `land`, `remove`, `members_doc`, `entries`, `loose_setting` | the meta controller's; the caller pushes the meta step, and `Install.mark` carries the analyzers and groups (`tests/graph/test_meta_members.py`) |
 | `detected.py` | what is plugged in now, as the registry's entries: MIDI ports and GLFW's pads looked at on the main thread, the USB bus on a worker (descriptors only), each unit the catalog's model and role, two of a role seated `<role>-2`, a unit seen staying for the run; an entry is the unit's identity (port, `controller`, `index`) over its device settings; `DeviceSet`, the registry's store: the detected entries after the device list's entries of kinds not detected | `Detector` (`look`, `take`, `scan_usb`, `entries`), `DeviceSet`, `DETECTED`, `midi_scan`, `glfw_scan`, `usb_scan`, `identity`, `sink_ports` | a unit's role is the catalog's, never stored; the frame thread does no USB scan (`tests/devices/test_detected.py`) |
 | `devicelist.py` | the controllers both Macs share, `<library>/devices.json`: read before the windows from the configured path, whether or not it's mounted; adopting from the tray; `update` of an entry's own fields (`EDITABLE`), `remove` and `remove_many` (several roles in one edit); stable roles; keeping up with the other Mac: a write is read-merge-write, and an adopt, an update and a remove are held for `HOLD_S` and applied to the file's list again if a file arrives without them (removes and updates first, then the adopts; an edit is put back over a differing file at most `EDIT_FIGHTS` times, then dropped so two Macs don't take turns), with nothing new in the file (wave 5 CT1, rows 796–799) | `DeviceList`, `midi_entry`, `pad_entry`, `DEFAULTS` | the meta controller's: only `app` and `ui_players` import it, no patch reaches it, and it stays out of `library.py` (`tests/devices/test_device_list_roles.py`) |
 | `displays.py` | one row per display, this Mac's, `devices.displays` in `machine.json`: read before the windows; a display's job by its label; written off the frame by a `metastore.Saver`; `wanted`, what the rows and the connected list say should be open (wave 5 SC2, rows 804–807) | `DisplayList`, `wanted`, `seed_rows`, `Running` (its doors for a row's ticks: `shown`, what a tick says, the open window's else the row's; `tick`, the row and the window open there at once) | the meta controller's: only `app`, `hotplug` and the control API's `surface/displays.py` import it, no patch reaches it, and it stays out of `library.py` (`tests/host/test_display_rows.py`) |

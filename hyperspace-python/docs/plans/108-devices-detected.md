@@ -161,11 +161,11 @@ A group's document gains an `analyzers` key in place of today's `devices`
 never by a CoreAudio name or a Mac's setup:
 
 ```json
-{"schema": "hyperspace.patch/19",
+{"schema": "hyperspace.patch/18",
  "name": "scarlett full band",
  "analyzers": {
    "kick":  {"source": "scarlett-18i20", "taps": [[1, 1.0]], "name": "kick",
-             "tuning": {"layout": "kick-6", "gain": 0.9}},
+             "tuning": {"layout": {"bands": […]}, "gain": 0.9}},
    "snare": {"source": "scarlett-18i20", "taps": [[2, 1.0]], "name": "snare"},
    "bass":  {"source": "scarlett-18i20", "taps": [[5, 0.5], [6, 0.5]], "name": "bass"},
    "gtr":   {"source": "scarlett-18i20", "taps": [[7, 0.5], [8, 0.5]], "name": "guitar"},
@@ -174,6 +174,10 @@ never by a CoreAudio name or a Mac's setup:
  "nodes": [], "routes": []}
 ```
 
+- **The schema stays `hyperspace.patch/18`** (the current one when this was
+  built): `analyzers` is a key an older build refuses in words, and both
+  Macs run one build. `tuning`'s `layout` is a band layout object, as the
+  analyzer's `band.<id>.layout` holds it.
 - **Spawn:** each analyzer lands in `meta.analyzers` under the group's id, with
   the group's tuning, and `meta.groups` records the group. If the Scarlett
   is plugged in, they listen at once; if not, they wait ("waiting for

@@ -1742,12 +1742,29 @@ class CloudDevice(Base):
         super().close()
 
 
+def find_role(role: str) -> dict | None:
+    """The first input device whose device catalog role is `role`
+    (`devicecatalog.recognise`, `role_of`), as `audio.input_devices` lists it;
+    None when none is plugged in."""
+    from . import audio
+    from . import devicecatalog as cat
+    for d in audio.input_devices():
+        found = cat.Found(cat.AUDIO, str(d["name"]), inputs=int(d.get("channels") or 0))
+        model = cat.recognise(found)
+        if model is not None and cat.role_of(model, found) == role:
+            return d
+    return None
+
+
 class AudioInDevice(Base):
     """An audio interface as a source (`kind = "audio-in"`): the input
     device whose name holds `device` (``"Scarlett 18i20"``, ``"BlackHole
     16ch"``), every channel it has (or the first `channels` of them) on one
     stream at `rate` (0: the engine's capture rate), pushed whole into a
     bus (`audio.Bus`) the engine lists under the role (`AudioEngine.attach_bus`).
+    With ``catalog`` true, `device` is the interface's device catalog role
+    (``scarlett-18i20``), and the input whose role it is is opened
+    (`find_role`): what a meta controller's analyzer names as its source.
     Its channels are ``<role>:1`` … ``<role>:<C>`` (`channel_names`).
 
     It feeds the Router nothing: it is what analyzers listen to. An
@@ -1795,7 +1812,8 @@ class AudioInDevice(Base):
     def _connect(self) -> bool:
         """Open the stream if the device is there; False (and `lost`) if not."""
         from . import audio
-        info = audio.find_input(self.device)
+        info = (find_role(self.device) if self.entry.get("catalog")
+                else audio.find_input(self.device))
         if info is None:
             self._why = f"waiting for {self.device}"
             return False
