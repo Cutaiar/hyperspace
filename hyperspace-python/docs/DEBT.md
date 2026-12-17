@@ -175,7 +175,7 @@ fix deletes the entry and its pointers.
 
 ### kinect-pane-device-object
 
-- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body`
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`)
 - **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`; the people tracker's `want()`, `reset()` and `settings.max_people`, and the device's `body_from`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device list, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
 - **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
@@ -363,12 +363,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** predict each track forward by its speed before matching, match by an optimal assignment over a cost of the whole pose (not one point), and keep a lost track's number for someone who comes back where it was lost; measured on takes of people crossing.
 - **Cost while it stays:** two people crossing or passing close can swap numbers, and one who leaves and comes back (or is hidden for more than half a second) gets a new number. Nothing reads a number yet but the pane and `people.first`, whose body changes person when its holder is lost.
 
-### people-360-infrared-rows
+### hwload-private-ioreport
 
-- **Where:** `hyperspace/kinect.py:KinectDevice.people_picture`
-- **What it does now:** on the 360, the infrared picture (640 × 488) is taken as aligned with the depth (640 × 480) by its first 480 rows. The 360's depth is known to sit a few pixels off its infrared camera's picture; that offset is not measured or applied. The infrared also shows the projector's dot pattern, which the pose model was not shown.
-- **The proper fix:** measure the 360's infrared-to-depth offset on a target (a flat board's edges in both pictures) and shift by it; measure the pose model on the 360's infrared and colour with real people.
-- **Cost while it stays:** a joint's depth square on the 360's infrared sits a few pixels off; the 7 × 7 median absorbs most of it, but not at a limb's edge. Whether the model finds people through the dot pattern at all is unknown until checked.
+- **Where:** `hyperspace/hwload.py:_IOReport`
+- **What it does now:** reads the Neural Engine's and GPU's energy and the GPU's residency through `libIOReport.dylib`, a private macOS library with no headers, declared by hand over ctypes, its channel names (`ANE…`, `GPU Energy`, `GPUPH`) as an M3 Max on macOS 26 names them.
+- **The proper fix:** none public gives this without root; check the channel names on each new chip and macOS, or read them from a table keyed by the chip when they differ.
+- **Cost while it stays:** a macOS update or another chip can rename or drop a channel; the card then shows "—" with the reason, and nothing else depends on it.
 
 ### kinect2-opencl-deprecated
 

@@ -74,7 +74,7 @@ MODULES = (
 )
 # (`masks` sits after `glsl`, whose QUAD_VS it binds, and before
 # `render`, which binds its MaskPasses. `segment`, `bodytrack`,
-# `peopletrack` and `media.record` are left out — cold, as `app` is: a worker module whose
+# `peopletrack`, `hwload` and `media.record` are left out — cold, as `app` is: a worker module whose
 # threads outlive any reload, so a re-executed copy would be a second module
 # beside the live workers.)
 

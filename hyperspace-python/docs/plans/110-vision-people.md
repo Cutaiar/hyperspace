@@ -1,11 +1,9 @@
 # Plan 110 — Several people from Apple Vision on a Kinect's picture
 
-**Status:** built behind tests on `claude/vision-people` (a draft PR into
-`claude/kinect2-spike-findings`, which is PR #808 into `main`), 2026-12-17.
-Not run with real people: the hand checks below are the owner's, at the Mac
-with a sensor. The decisions in §5 are open until the owner answers them;
-what was built takes the recommendation of each, and nothing changes by
-default: a Kinect's body is still the body fit's.
+**Status:** built behind tests on `claude/vision-people` (draft PR #809 into
+`main`); the owner's rulings of 2026-12-17 applied the same day (§5, "How
+the rulings were applied"). D3 and D4 are answered (§5) and lead to a design
+step of their own (§8), not built here. Hand checks: §6.
 
 Out of scope: tuning the single-person body fit (`skeleton.py`,
 `bodytrack.py`) for the Kinect v2. The owner takes that on later (DEBT
@@ -196,8 +194,17 @@ D4 wait for answers. The options as first put:
   both sit at the very end of the pane's scroll, so opening or resizing them
   moves nothing above.
 - **D2: up to six people.**
-- **D3, D4: not yet answered.** The owner asked for what each question
-  means and what is proposed.
+- **D3: per body mask.** Which person a body mask follows is the mask's,
+  not the Kinect's (the owner, 2026-12-17, answered later the same day).
+- **D4: a people node, designed first.** The owner, 2026-12-17: "We need to
+  be able to pull out the crowd mask as a whole … the individual masks for
+  each subject, and … the individual skeletons to be able to control stuff
+  with them." Leaning to an Apple Vision node that consumes the Kinect's
+  infrared, as the segment node does a picture, with outputs for subjects
+  1–6, for all of them together, and for each skeleton; skeletons routed
+  onto parameters and used as rigging for geometry; and not all piled onto
+  one node that becomes impossible to work with. To be thought through
+  before building: §8.
 - **D5, D6: the Kinects are standalone devices.** The 360 and the v2 will not
   run together for now. Behaviour truly common to both may be shared; where
   a sensor is better served by integration code of its own, it gets its own.
@@ -207,6 +214,43 @@ D4 wait for answers. The options as first put:
   it runs on (the Neural Engine, the GPU or the CPU), its cost, and, where
   the Mac can tell without root, how busy that hardware is, so hardware
   other than the GPU can be watched from SYSTEM. Not urgent.
+
+### How the rulings were applied (2026-12-17)
+
+- **The panes.** `ui_kinect._fold` draws a section as an imgui collapsing
+  header, closed until opened, known by `kinect.<key>.fold` while its title
+  changes (it says "· fitting" or "· 2 kept" while on). The body fit's fold
+  is the last thing on the 360's pane, after the telemetry; on the v2's, the
+  body fit's fold and then the people's. *Fit a body* and *find people*
+  keep asking while their fold is closed. Tests: the folds below every
+  other control, closed, and opening one moves no control above it
+  (`test_kinect_pane.py`, `test_kinect2_pane.py`; the test driver now
+  records collapsing headers and `###` ids).
+- **Six people:** `Settings.max_people` stays 6; nothing changed.
+- **Standalone sensors.** People are the v2's alone. The 360's people path
+  is taken out: it was not free to keep (its own picture rule, the "show
+  video" message, an unmeasured infrared offset in DEBT, hand check 11). The
+  frame loop and the trackers' making and closing stay shared, through
+  three hooks on `KinectDevice` (`_new_trackers`, `_close_trackers`,
+  `_find_people`, the last doing nothing on the 360); `Kinect2Device`
+  owns `people_tracker`, `people`, `people_picture`, `body_from` and
+  `BODY_FROM`, and the pane's people section moved to `ui_kinect2`. DEBT
+  `people-360-infrared-rows` is gone with it; check 11 is retired.
+- **Thresholds:** by hand; no tooling added.
+- **Vision only, and SYSTEM's card.** The tracker puts Vision on the Neural
+  Engine, else the GPU, else the CPU, by name, and says which. SYSTEM shows
+  three cards while a Kinect v2 is listed (`ui_system.vision_card`): Vision's
+  cost per picture, what it runs on and its rate; the Neural Engine's
+  power; the GPU's busy share and power. These come from IOReport, which
+  an unprivileged process can read (`hwload`, as macmon does); measured on
+  the owner's M3 Max: the GPU 8–10 % busy at 0.2 W idle, the Neural Engine
+  0 W idle and 3.0–3.2 W with Vision running flat out (617 runs in 4 s).
+  **Why the Neural Engine shows power, not a busy share:** IOReport has a
+  performance-state (residency) channel for the GPU (`GPUPH`) but only an
+  energy channel for the Neural Engine (`ANE0`), so no busy share exists to
+  read without root; `powermetrics` would need sudo and is not used. A
+  sample costs about 3 ms, so it runs on its own thread once a second while
+  SYSTEM is drawn (DEBT `hwload-private-ioreport`: the library is private).
 
 ## 6. Hand checks (at the Mac, with a sensor)
 
@@ -226,11 +270,49 @@ drawing. Each passes or fails as written.
 | 8 | Memory | `uv run pytest --all -m live tests/devices/test_people_tracker.py` passes; and an hour with *find people* on and one person in view: the process's memory at the end within 50 MB of what it was after the first five minutes | the test fails, or memory climbs through the hour |
 | 9 | Frame cost in the app | with *find people* on against off, a 30 s profile each: the frame time's median moves by less than 1 ms; the Kinect stays at 30 fps; the v2's thread busy rises by at most 5 points | any of these exceeded |
 | 10 | The body mask on a person | choose "body: the first person found"; a body mask on the Kinect's cloud follows the person; with two in view it follows the lower number; choose the fitted skeleton again and the mask is the fit's as before | the mask does not follow, or the fit's behaviour changed |
-| 11 | The 360 | with video off the pane says to show colour or infrared; with colour shown, check 1 passes; with infrared shown, check 1 passes or note how it fails (the dot pattern) | the pane says nothing with video off, or colour fails check 1 |
+| 11 | ~~The 360~~ | retired: the 360 finds no people (ruling D5/D6) | — |
 | 12 | The crop | a crop quad placed over one person: that person drops out (or keeps fewer joints), the other stays | the hidden person is still kept whole |
+| 13 | SYSTEM's Apple Vision cards | with a Kinect v2 listed, SYSTEM shows the three cards; with *find people* on and one person in view, Vision says "Neural Engine", a cost ≤ 10 ms and about 30 /s, and the Neural Engine's power is above 0 W; with it off, Vision says "not asked" and the power falls to about 0 W | no cards with a v2 listed, or the Neural Engine's power does not move |
 
 ## 7. Left as debt
 
 `people-depth-from-a-window`, `people-identity-by-nearest-centroid`,
 `people-360-infrared-rows` (all in `docs/DEBT.md`), and the pane's reach into
 the device object (`kinect-pane-device-object`, widened).
+
+## 8. Next: a people node (D3, D4)
+
+Not built. The owner's answers point at a design step of its own before
+anything is built, so this section is a brief for it, not a plan.
+
+**What it must give** (the owner): the crowd as one mask; each subject's
+own mask, 1 to 6; each subject's skeleton, to route onto parameters and to
+rig geometry with; and which person a body mask follows chosen per mask
+(D3). **The lean:** an Apple Vision people node on GRAPH that takes the
+Kinect's infrared as the segment node takes a picture, with an output per
+subject, one for everyone, and the skeletons; without one node so loaded
+with pins that it cannot be worked with.
+
+**Questions the design must answer:**
+
+1. One node with many pins, or a source node (the people) and small nodes
+   that pick from it (a mask of person *n* or everyone, a skeleton of
+   person *n*)? The second keeps each node small and lets a patch take
+   only what it uses; it needs a wire kind for "people".
+2. How a person keeps their number across frames, which every per-subject
+   output depends on (DEBT `people-identity-by-nearest-centroid`): a
+   number that swaps when two people cross swaps their masks and lanes.
+3. A subject's mask from what: the polygon of their joints (as the body
+   mask is now), Vision's person instance masks (at most four), or depth
+   segmentation around their joints (DEBT `people-depth-from-a-window`)?
+4. Skeletons as route sources: which numbers (a joint's position, a hand's
+   height, the distance between two hands, the nearest person's), and what a
+   lane reads while its person is gone.
+5. Skeletons as rigging: a geometry node of tubes per person (as the hands
+   are drawn), or a skeleton wire other geometry nodes deform by.
+6. Where the people tracker lives once a node asks for it: still the
+   device's (the node a view of it), or the node's own worker on the
+   infrared picture (as the segment worker is).
+7. The body mask's person (D3): a param on `bodymask.<n>` naming fit /
+   first / second … is a schema bump with a migration; or the body mask
+   becomes one of the pick nodes of question 1.

@@ -66,6 +66,8 @@ VISION_JOINTS = ("Nose", "LeftEye", "RightEye", "LeftEar", "RightEar", "Neck",
                  "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow",
                  "LeftWrist", "RightWrist", "Root", "LeftHip", "RightHip",
                  "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle")
+# (a compute device's class name, its words), in the order the request is put on one
+COMPUTE = (("NeuralEngine", "Neural Engine"), ("GPUCompute", "GPU"), ("CPUCompute", "CPU"))
 NO_VISION = "finding people needs Apple Vision (macOS, pyobjc's Vision)"
 
 
@@ -110,15 +112,18 @@ class VisionPose:
                                for n in VISION_JOINTS)
 
     def _neural_engine(self, req) -> str:
-        """The request put on the Neural Engine by name: what it runs on."""
+        """The request put by name on the Neural Engine, else the GPU, else
+        the CPU (`COMPUTE`): the words for what it runs on."""
         v = self._vision
         stage = v.VNComputeStageMain
         try:
             devices, _err = req.supportedComputeStageDevicesAndReturnError_(None)
-            for dev in (devices or {}).get(stage, ()):
-                if "NeuralEngine" in str(dev):
-                    req.setComputeDevice_forComputeStage_(dev, stage)
-                    return "Neural Engine"
+            offered = list((devices or {}).get(stage, ()))
+            for mark, words in COMPUTE:
+                for dev in offered:
+                    if mark in str(dev):
+                        req.setComputeDevice_forComputeStage_(dev, stage)
+                        return words
         except Exception as e:  # noqa: BLE001 — an older Vision: its default device, said
             return f"default ({type(e).__name__})"
         return "default"

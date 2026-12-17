@@ -20,6 +20,8 @@
   ``publish_rows`` the same as data (`publish.rows`).
 - ``desk_log``: the desk's last presses, newest first (`midi.DeskLog.lines`);
   ``desk_rows`` the same as data (`desk_log_rows`).
+- ``vision``: Apple Vision's people trackers and the hardware it runs on
+  (`vision`), None while no listed device has a people tracker.
 
 `wants(surface, deck)` is what the loaded patch wants that this environment
 lacks, as the footer, the PRESET strip and OUTPUT say it: ``chip``, "2
@@ -46,7 +48,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from .. import devices, graphview
+from .. import devices, graphview, hwload
 from ..media import publish
 from ..pointer import deck_number
 from .media import handle
@@ -191,6 +193,27 @@ def desk_log_rows(midi: Any) -> list[dict[str, str]]:
              "layer": str(e.layer)} for e in reversed(events)]
 
 
+def vision(registry: Any, sampler: Any = None) -> dict[str, Any] | None:
+    """Each listed device's people tracker (`peopletrack.PeopleTracker`) as
+    ``trackers``: ``role``, ``device`` (what Vision runs on, "" before its
+    first picture), ``ms`` (its cost per picture), ``rate`` (pictures a
+    second), ``wanted`` and ``said`` (why it finds nothing, or its error);
+    and the hardware's last second (`hwload.Load`, asking `sampler`, the
+    app's `hwload.SAMPLER` by default): ``ane_w``, ``gpu_w``, ``gpu_busy``
+    (None where unknown) and ``load_said``. None while no listed device has
+    a people tracker, and then the hardware is not sampled."""
+    ts = [(str(d.role), d.people_tracker) for d in getattr(registry, "devices", ())
+          if getattr(d, "people_tracker", None) is not None]
+    if not ts:
+        return None
+    load = (sampler or hwload.SAMPLER).want()
+    return {"trackers": [{"role": role, "device": str(pt.device or ""), "ms": float(pt.ms),
+                          "rate": float(pt.rate), "wanted": bool(pt.wanted),
+                          "said": str(pt.error or pt.said or "")} for role, pt in ts],
+            "ane_w": load.ane_w, "gpu_w": load.gpu_w, "gpu_busy": load.gpu_busy,
+            "load_said": load.said}
+
+
 def frames(ring: Any) -> dict[str, Any] | None:
     """The frame-time ring's read (`FrameTimes.read`); None with no ring."""
     return None if ring is None else ring.read()
@@ -237,6 +260,7 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:  # DEBT: system-status-line
         "publish_rows": publish.rows(slots),
         "desk_log": desk_log_lines(midi),
         "desk_rows": desk_log_rows(midi),
+        "vision": None if registry is None else vision(registry),
     }
 
 
