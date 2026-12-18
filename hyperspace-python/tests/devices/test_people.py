@@ -1,11 +1,12 @@
 """People from a 2D pose model lifted to 3D (`people.py`): the lift agrees
-with the cloud's own model, the joint filter drops what the depth cannot
-place, identity holds across frames, and a person reads as a fitted body
+with the cloud's own model, the cut shows the model only what lies within
+the depth's range, the joint filter drops what the depth cannot place, identity holds across frames, and a person reads as a fitted body
 does. Every person here is synthetic: pose-model joints made from 3D points
 through the sensor's pinhole, and a depth picture painted under them."""
 
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace as NS
 
 import numpy as np
@@ -74,6 +75,69 @@ def cloud_of(p: np.ndarray, look=LOOK) -> np.ndarray:
         q[:, 0] = -q[:, 0]
     q[:, 2] = look.centre - q[:, 2]
     return q
+
+
+# ---------------------------------------------------------------- the cut
+
+def room(person_mm: int = 2000, wall_mm: int = 6000) -> tuple[np.ndarray, np.ndarray]:
+    """An infrared picture and its depth: a person (a block, grey 200) in front
+    of a far wall (grey 90)."""
+    d = np.full((H, W), wall_mm, np.uint16)
+    d[100:380, 200:300] = person_mm
+    ir = np.full((H, W), 90, np.uint8)
+    ir[100:380, 200:300] = 200
+    return ir, d
+
+
+def test_the_cut_keeps_the_person_and_drops_the_wall_behind_them():
+    ir, d = room()
+    out = people.cut_picture(ir, d, NEAR, 3.0, kernel=5, fill=0)
+    assert (out[110:370, 210:290] == 200).all()
+    assert (out[:90] == 0).all() and (out[:, :190] == 0).all()
+    assert out.dtype == np.uint8 and out.shape == ir.shape
+
+
+def test_a_pixel_in_range_beside_one_out_of_range_is_cut_by_the_kernel():
+    ir, d = room()
+    out = people.cut_picture(ir, d, NEAR, 3.0, kernel=5, fill=0)
+    # the person's edge: the two columns inside it lie within the kernel's reach of the wall
+    assert (out[200:300, 200:202] == 0).all() and (out[200:300, 202] == 200).all()
+    assert (out[100:102, 250] == 0).all() and out[102, 250] == 200
+    whole = people.cut_picture(ir, d, NEAR, 3.0, kernel=1, fill=0)
+    assert (whole[100:380, 200:300] == 200).all()
+
+
+def test_no_reading_is_outside_and_the_near_cuts_as_the_far_does():
+    ir, d = room()
+    d[200:203, 250] = 0                    # a hole in the person
+    d[300, 220] = 300                      # nearer than the near
+    out = people.cut_picture(ir, d, NEAR, 3.0, kernel=3, fill=0)
+    assert (out[199:204, 249:252] == 0).all()
+    assert (out[299:302, 219:222] == 0).all()
+    assert out[250, 260] == 200
+
+
+def test_the_fill_is_what_the_cut_leaves_and_the_picture_is_never_written():
+    ir, d = room()
+    before = ir.copy()
+    grey = people.cut_fill(ir, "grey")
+    assert grey == pytest.approx(float(ir.mean())) and people.cut_fill(ir, "black") == 0.0
+    out = people.cut_picture(ir, d, NEAR, 3.0, kernel=5, fill=grey)
+    assert out[0, 0] == int(grey) and out[250, 250] == 200
+    assert np.array_equal(ir, before) and out is not ir
+    rgb = np.repeat(ir[..., None], 3, -1)
+    cut = people.cut_picture(rgb, d, NEAR, 3.0, kernel=5, fill=0)
+    assert cut.shape == rgb.shape and (cut[0, 0] == 0).all() and (cut[250, 250] == 200).all()
+
+
+def test_a_cut_of_a_whole_picture_costs_under_a_millisecond():
+    ir, d = room()
+    best = float("inf")
+    for _ in range(20):                    # the best of several: a loaded machine slows some
+        t0 = time.perf_counter()
+        people.cut_picture(ir, d, NEAR, 3.0, kernel=7, fill=people.cut_fill(ir, "grey"))
+        best = min(best, time.perf_counter() - t0)
+    assert best < 1e-3
 
 
 # ---------------------------------------------------------------- the lift

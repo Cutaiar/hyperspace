@@ -26,6 +26,13 @@ plain numpy:
   across more than `gate` metres; one left over starts a new track (a new
   id, counting up); a track not matched coasts for `coast_s` and is then
   dropped. At most `max_people` are kept, the surest first.
+- **the cut** (`cut_picture`): before the model looks, the picture is kept
+  only where the depth under it, and every reading in a `kernel` × `kernel`
+  square round it, is within `near`…the cut's far (0, no reading, is
+  outside); the rest is set to a fill. The infrared and the depth are one
+  camera's, pixel for pixel, so a busy background past the far, and
+  whatever a crop quad hides, is never shown to the model. `lift` still
+  reads the whole depth.
 - **the joint filter**: each track's joints are smoothed by a one-euro
   filter (`min_cutoff` Hz at rest, opening with speed by `beta`), so a
   still person is steady and a moving one is not late. A joint the model
@@ -93,8 +100,12 @@ class Pose:
 
 @dataclass
 class Settings:
-    """The lift's and the tracks' settings (see the module)."""
+    """The cut's, the lift's and the tracks' settings (see the module)."""
 
+    cut: bool = True             # the picture cut by the depth before the model sees it
+    cut_far: float | None = None  # metres; None: the sensor's far
+    kernel: int = 5              # pixels: the square every reading round a kept pixel must be in range over
+    fill: str = "black"          # what the cut leaves: "black", or "grey" (the picture's mean)
     window: int = 7              # pixels: the depth square round a joint, odd
     min_confidence: float = 0.3
     min_joints: int = 6          # joints over `min_confidence` with a depth
@@ -130,6 +141,46 @@ class Found:
     def score(self) -> float:
         """How sure: the kept joints' summed confidence."""
         return float(self.confidence[self.ok].sum())
+
+
+FILLS = ("black", "grey")
+
+
+def in_range(depth: np.ndarray, near: float, far: float, kernel: int) -> np.ndarray:
+    """H×W bool: where the reading (uint16 mm, 0 no reading) and every one in
+    a `kernel` × `kernel` square round it (cut by the picture's edge) lie in
+    `near`…`far` metres. The square is a separable erosion: rows, then
+    columns."""
+    lo, hi = max(float(near), 0.0) * 1000.0, float(far) * 1000.0
+    m = (depth > 0) & (depth >= lo) & (depth <= hi)
+    r = max(int(kernel), 1) // 2
+    if r == 0:
+        return m
+    e = m.copy()
+    for d in range(1, r + 1):
+        e[d:] &= m[:-d]
+        e[:-d] &= m[d:]
+    out = e.copy()
+    for d in range(1, r + 1):
+        out[:, d:] &= e[:, :-d]
+        out[:, :-d] &= e[:, d:]
+    return out
+
+
+def cut_picture(picture: np.ndarray, depth: np.ndarray, near: float, far: float,
+                kernel: int = 5, fill: float = 0.0) -> np.ndarray:
+    """A new picture: `picture` (H×W grey or H×W×C, aligned with `depth`)
+    where `in_range` holds, `fill` everywhere else. `picture` is not
+    changed."""
+    keep = in_range(depth, near, far, kernel)
+    if picture.ndim == 3:
+        keep = keep[..., None]
+    return np.where(keep, picture, np.asarray(fill).astype(picture.dtype))
+
+
+def cut_fill(picture: np.ndarray, fill: str) -> float:
+    """The value a cut leaves for `fill` ("black" or "grey", the picture's mean)."""
+    return float(picture.mean()) if fill == "grey" else 0.0
 
 
 def window_depths(depth: np.ndarray, cols: np.ndarray, rows: np.ndarray, window: int) -> np.ndarray:

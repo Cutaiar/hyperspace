@@ -19,6 +19,10 @@ infrared, whichever it shows. The tracker
   millisecond of numpy a frame;
 - publishes everyone kept as a tuple of `people.Person` by one reference
   swap (`people`), read lock-free by any thread;
+- cuts the picture by its depth first (`people.cut_picture`, while
+  `settings.cut`): the model sees only what lies within the sensor's near
+  and the cut's far (`settings.cut_far`, else the sensor's far); the lift
+  reads the whole depth. The picture the model last saw is `given`;
 - catches an error into `error` and goes on; a model that cannot open (not
   macOS, no pyobjc) is said there and tried again on the next ask;
 - forgets everyone after `FORGET_S` unasked.
@@ -217,6 +221,8 @@ class PeopleTracker:
         self.runs = 0
         self.found = 0                  # people the model found in the last picture, before the filter
         self.ms = 0.0                   # the model's last run, milliseconds
+        self.cut_ms = 0.0               # the last cut by the depth, milliseconds (0: not cut)
+        self.given: tuple[np.ndarray, int] | None = None   # the last picture the model saw, its frame
         self.device = ""                # what the model runs on
         self._make = backend
         self._model: Backend | None = None
@@ -239,7 +245,10 @@ class PeopleTracker:
         for the next `WANT_S`."""
         self._asked = self._clock()
         if self._start and not self._started and not self._stop.is_set():
-            self._started = True
+            with self._cv:              # the pane's thread and the device's both ask
+                if self._started:
+                    return
+                self._started = True
             self._thread.start()
 
     @property
@@ -321,6 +330,16 @@ class PeopleTracker:
             self.people = ()
             return self.people
         picture, depth, t, frame, look, near, far = job
+        s = self.settings
+        t0 = time.perf_counter()
+        if s.cut:
+            cut_far = far if s.cut_far is None else float(s.cut_far)
+            picture = people.cut_picture(picture, depth, near, cut_far, s.kernel,
+                                         people.cut_fill(picture, s.fill))
+            self.cut_ms = (time.perf_counter() - t0) * 1000.0
+        else:
+            self.cut_ms = 0.0
+        self.given = (picture, int(frame))
         t0 = time.perf_counter()
         poses = model.run(picture)
         self.ms = (time.perf_counter() - t0) * 1000.0

@@ -145,6 +145,38 @@ def test_a_device_reopening_keeps_the_settings_and_the_model_maker():
     assert new is not old and new.settings.max_people == 2 and new._make() is model
 
 
+def test_the_model_is_handed_the_picture_cut_by_the_depth_and_the_lift_the_whole_depth(
+        monkeypatch):
+    pose, d = person_at()
+    d[:40] = 6000                                   # a wall past the far, above them
+    pic = np.full((H, W), 120, np.uint8)
+    model = FakePose([pose])
+    lifted: list[tuple] = []
+    real = people.lift
+    monkeypatch.setattr(people, "lift", lambda *a, **k: (lifted.append(a), real(*a, **k))[1])
+    tr = peopletrack.PeopleTracker("t", backend=lambda: model, start=False)
+    tr.settings.kernel = 3
+    got = tr.step_once((pic, d, 0.0, 0, LOOK, 0.5, 4.5))
+    seen = model.seen[0]
+    assert np.array_equal(seen, people.cut_picture(pic, d, 0.5, 4.5, 3, 0))
+    assert (seen[:40] == 0).all() and seen.max() == 120 and (pic == 120).all()
+    assert lifted[0][1] is d and len(got) == 1      # the lift reads the depth uncut
+    assert tr.given == (seen, 0) and tr.cut_ms > 0
+
+    tr.settings.cut_far = 7.0                       # this run's far, past the wall
+    tr.step_once((pic, d, 0.03, 1, LOOK, 0.5, 4.5))
+    assert (model.seen[1][5:35, 5:-5] == 120).all()
+    assert lifted[1][4] == 4.5                      # the lift keeps the sensor's far
+    tr.settings.fill = "grey"
+    tr.settings.cut_far = None
+    tr.step_once((pic, d, 0.06, 2, LOOK, 0.5, 4.5))
+    assert (model.seen[2][:40] == 120).all()        # the picture's mean grey
+
+    tr.settings.cut = False
+    tr.step_once((pic, d, 0.1, 3, LOOK, 0.5, 4.5))
+    assert model.seen[3] is pic and tr.cut_ms == 0.0
+
+
 # ---------------------------------------------------------------- the Kinect v2
 
 class FakeV2Sensor(FakeSensor):
@@ -223,6 +255,31 @@ def test_a_kinect2_s_people_are_found_from_its_frames_and_the_fit_is_not_asked()
     finally:
         dev.close()
     assert dev.people == ()
+
+
+def test_holding_a_kinect2_s_people_picture_asks_for_the_people_and_shows_what_the_model_saw():
+    _, d = person_at(size=V2)
+    d[:30] = 6000                                   # past the far: cut
+    ir = np.full(d.shape, 77, np.uint8)
+    dev, sensor, model = _kinect2([(d, ir)] * 2)
+    dev.open()
+    try:
+        src = dev.media_sources()["kinect2:room/people"]
+        assert until(lambda: dev._made_n >= 1)
+        assert not dev.people_tracker.wanted and src.latest() is None
+        src.open()
+
+        def shown() -> bool:
+            sensor.frames.append((d, ir))
+            return src.latest() is not None
+
+        assert until(shown)
+        px = src.latest().pixels
+        assert px.shape == (*d.shape, 4) and (px[:30, ..., :3] == 0).all()
+        saw = model.seen[-1]
+        assert np.array_equal(px[..., 0], saw[:, ::-1] if dev.options.mirror else saw)
+    finally:
+        dev.close()
 
 
 def test_the_360_finds_no_people():
