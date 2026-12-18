@@ -3,7 +3,7 @@
 
     uv run python tools/copy_patches.py SET        # distort, kinetic, band …
 
-The library is the folder ``[library] path`` names in ``~/Hyperspace/config.toml``,
+The library is the folder ``library.path`` names in ``~/Hyperspace/machine.json``,
 read as desktop startup reads it (``config.load()``, `app.main`). A set of loadable
 patches (``loadable/<SET>/``) goes into its own folder there,
 ``<library>/loadable/<SET>/``, never loose into ``loadable/``,
@@ -14,7 +14,7 @@ patches (``spawnable/<SET>/``: ``mosh``) goes into ``<library>/patches/`` itself
 the one folder the library lists spawnable patches from (one level, no folders),
 so each file's name says its set (``mosh-melt``).
 
-It refuses, writing nothing, when no ``[library] path`` is set (no library),
+It refuses, writing nothing, when no ``library.path`` is set (no library),
 when the folder it names is not there (a missing shared folder is never created: a
 mistyped name would fill a folder the app never reads), and
 when it is the machine home (never a library).
@@ -59,15 +59,15 @@ def library_root() -> Path:
     """The library's root, or SystemExit saying why there is none."""
     config, library = _app()
     raw = config.load()["library"]["path"]
-    where = library.home() / "config.toml"
+    where = library.home() / "machine.json"
     if not raw:
-        raise SystemExit(f"no [library] path in {where}: no library, nothing copied")
+        raise SystemExit(f"no library path in {where}: no library, nothing copied")
     root = Path(raw)
     if not root.is_dir():
-        raise SystemExit(f"[library] path {root} is not there: not created, nothing copied "
+        raise SystemExit(f"library path {root} is not there: not created, nothing copied "
                          f"(fix the path in {where})")
     if root.resolve() == library.home().resolve():
-        raise SystemExit(f"[library] path {root} is this Mac's home, never a library: "
+        raise SystemExit(f"library path {root} is this Mac's home, never a library: "
                          f"nothing copied (point it at the shared folder in {where})")
     return root
 

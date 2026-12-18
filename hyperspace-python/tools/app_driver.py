@@ -15,8 +15,8 @@ them), and ``OUT/frames.json`` lists them with the mouse per frame, for a
 cursor overlay — imgui draws none of its own.
 
 A known start: a fresh home (``--home`` to keep one) with an empty library
-(``<home>/library``, its ``[library] path``), which opens the default patch
-— a tesseract turning in the scene, no node placed on the canvas — a config
+(``<home>/library``, its ``library.path``), which opens the default patch
+— a tesseract turning in the scene, no node placed on the canvas — a device list
 with no devices and no dream, the mouse parked. A script loads or builds what it shows. The panel opens where a fresh home
 opens it (GRAPH, the pane on the selection): a script shows the view it
 wants first — a node's panel with ``panel.select_graph_node("render:shape.1")``,
@@ -52,19 +52,12 @@ sys.path.insert(0, str(ROOT / "tests"))      # ui_driver lives beside the tests 
 
 from ui_driver import Driver
 
-from hyperspace import app, ui
+from hyperspace import app, machinestore, ui
 
 LIBRARY = "library"    # the driven app's library, `<home>/library`
 
 # no [[devices]] entry at all: no desk, pad, hands or bridge is opened
-CONFIG = """[[devices]]
-role = "none"
-kind = "midi"
-enabled = false
-
-[dream]
-enabled = false
-"""
+DREAM = {"enabled": False}
 
 
 def _load(path: Path):
@@ -79,12 +72,12 @@ def run(script, out: Path, every: int = 2, home: Path | None = None, settle: int
     home = home or Path(tempfile.mkdtemp(prefix="hyperspace-drive-"))
     home.mkdir(parents=True, exist_ok=True)
     # the library is a folder of its own beside the machine's files: with no
-    # [library] path there is no library, and the home is never one
+    # library path there is no library, and the home is never one
     lib = home / LIBRARY
     lib.mkdir(exist_ok=True)
-    cfg = home / "config.toml"
-    if not cfg.exists():
-        cfg.write_text(CONFIG + f'\n[library]\npath = "{lib}"\n')
+    if not machinestore.read(home, machinestore.LIBRARY).get("path"):
+        machinestore.write(home, machinestore.LIBRARY, {"path": str(lib)})
+        machinestore.write(home, "dream", DREAM)
     os.environ["HYPERSPACE_HOME"] = str(home)
     os.environ.setdefault("HYPERSPACE_FRAMES", "100000")
 

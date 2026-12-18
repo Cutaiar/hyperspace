@@ -69,7 +69,7 @@ from . import undo as undos
 from .fx import FxState
 from .graph import effect_of, wire_node_kind
 from .learn import Learn
-from .library import DeckInstall, Marks, MetaMarks
+from .library import DeckMetaState, Marks, MetaMarks
 from .loadable import LoadedPatch
 from .media import channels as media_channels
 from .outputs import Offscreen, OutputDraw, preview_size
@@ -241,7 +241,7 @@ class Deck:
     def meta_table(self):
         """The meta controller's half of the binding table this deck's table holds by
         reference (`routing.MetaTable`): the meta rows
-        and `bindings.json`."""
+        and `meta.desk`."""
         return self.table.meta_table
 
     @classmethod
@@ -310,7 +310,7 @@ class Deck:
         library = library.base           # (a deck's own view, `Deck.beside`: the one library)
         on_deck = library.on_deck()      # this deck's bank and loadable patches
         s = ViewState()
-        reg = build_registry(s, control, audio, on_deck.install,
+        reg = build_registry(s, control, audio, on_deck.meta_state,
                              fx=fx if fx is not None else FxState(),
                              media=media, restart=restart, meta_reg=meta_reg)
         beside = meta_reg is not None and not on_air    # a deck beside the first (`beside`)
@@ -390,14 +390,14 @@ class Deck:
         if devices is not None:
             made.devices = devices(reg, router, learn, panel=made.panel,
                                    hand_settings=made.hands)
-        # what the launch opens (`Install.load_launch`: the project's startup
+        # what the launch opens (`MetaState.load_launch`: the project's startup
         # loadable patch, or this Mac's latest), once, now that everything it lands
         # on exists; a missing one is said on the panel and the app runs on.
         # A show that names none — a launch with no library, or one whose
         # startup patch is gone — lands the default patch instead
         # (`LoadedPatch.default`: a tesseract turning in the scene), so the
         # app never comes up on an empty frame
-        if startup and not library.install.load_launch():
+        if startup and not library.meta_state.load_launch():
             loaded_patch.default()
         if warm:
             # every shape's faces, triangles and UVs built now, off the frame, the
@@ -492,7 +492,7 @@ class Deck:
             (self.router, "routing", "Router"),
             (self.loaded_patch, "loadable", "LoadedPatch"),
             # its view of the library (getattr: a stand-in deck has none)
-            *([(on, "library", "DeckLibrary"), (on.install, "library", "DeckInstall")]
+            *([(on, "library", "DeckLibrary"), (on.meta_state, "library", "DeckMetaState")]
               if (on := getattr(self.loaded_patch, "lib", None)) is not None else []),
             (self.loaded_patch.graph, "loadable", "GraphSection"),
             (self.learn, "learn", "Learn"),
@@ -771,7 +771,7 @@ class MetaController:
     `mix` is the crossfader (`output.xfade`, `output.xfade_s`): `tick` runs a
     timed `crossfade` and follows the fader, and `parked` is the one list of decks
     off air, what `Host.off_air` reads. `row_load` is where a bank verb from a row
-    lands (each deck's `DeckInstall` asks it), and `bars_load` why it may not now."""
+    lands (each deck's `DeckMetaState` asks it), and `bars_load` why it may not now."""
 
     # (class-level: read by a meta controller from before a hot reload)
     timed: TimedFade | None = None
@@ -784,8 +784,8 @@ class MetaController:
                  mix: Mix | None = None):
         self.decks = (first, second)
         for deck in self.decks:
-            project = getattr(getattr(getattr(deck, "loaded_patch", None), "lib", None), "install", None)
-            if isinstance(project, DeckInstall):     # (a stand-in deck has none)
+            project = getattr(getattr(getattr(deck, "loaded_patch", None), "lib", None), "meta_state", None)
+            if isinstance(project, DeckMetaState):     # (a stand-in deck has none)
                 project.meta = self
         reg = getattr(first, "reg", None)
         fader = reg.get("output.xfade") if reg is not None else None
@@ -838,12 +838,12 @@ class MetaController:
                     "are on air. Let it reach one end first")
         return None
 
-    def off_air_project(self) -> DeckInstall | None:
+    def off_air_project(self) -> DeckMetaState | None:
         """The deck off air's bank view (a stand-in deck has none)."""
-        project = getattr(getattr(getattr(self.off_air, "loaded_patch", None), "lib", None), "install", None)
-        return project if isinstance(project, DeckInstall) else None
+        project = getattr(getattr(getattr(self.off_air, "loaded_patch", None), "lib", None), "meta_state", None)
+        return project if isinstance(project, DeckMetaState) else None
 
-    def row_load(self) -> tuple[DeckInstall | None, str | None]:
+    def row_load(self) -> tuple[DeckMetaState | None, str | None]:
         """Where a bank verb from a row lands, and why it may not: (where, None) or
         (None, why). A press always loads into the deck
         off air, whichever deck its player or the keys are on, and never touches the room.

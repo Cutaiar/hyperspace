@@ -1139,7 +1139,7 @@ class Panel:
         self.graph_selected: str | None = None
         self.graph_selected_at: int = 0
         self.library = library      # library.Library, or None: no strips, no project row
-        # the F1–F8 loadable patch bank: the open project's (library.Install), the host's to hand
+        # the F1–F8 loadable patch bank: the open project's (library.MetaState), the host's to hand
         self.bank = bank
         if registry is None:
             raise ValueError("a panel draws its deck's registry: its host builds it "
@@ -1172,8 +1172,8 @@ class Panel:
         self.ghosts = 0             # ghost markers drawn this frame (tests read it)
         self._file_dialog = None
         self.reloader = None  # set by app.py; panel only reads status off it
-        self.config_error = ""  # set by app.py: config.toml failed to parse (SYSTEM page)
-        self.config_notes: list[str] = []  # set by app.py: config.toml wants a rename
+        self.config_error = ""  # set by app.py: a config section is not a table (SYSTEM page)
+        self.config_notes: list[str] = []  # set by app.py: what the config's checks said
         self.graph_start_zoom = 1.0  # set by app.py: GRAPH's first zoom, off the display
         # GRAPH frames every node in what the pane leaves of the canvas when it opens
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom
@@ -1475,10 +1475,6 @@ class Panel:
                 if self._desk_target(a):
                     m.item("Any desk", lambda: arm(a.id, "desk"))
                 self._learn_pairs(a, p, m)
-                # plugged in, held by nobody (the board's tray): said, so it is found
-                for h in ui_players.tray(self):
-                    m.note(f"{h.name}: nobody holds it — drag it to a player "
-                           "in the PLAYERS section")
             ui_graph.route_from_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return
@@ -2631,32 +2627,25 @@ class Panel:
         return (st["text"], st["warn"]) if held or now - st["at"] < MESSAGE_S else ("", False)
 
     def _footer_names(self, *, widest: bool = False) -> list[tuple[str, bool, str]]:
-        """The names at the footer's right end, left to right: the loaded
-        patch, a separator, then the open install — each (text, dirty,
-        hover), a dirty name carrying its dot. No loaded patch leaves the install alone; no
-        library leaves nothing. `widest` gives every name its dot, for
-        measuring the room they can take."""
+        """The name at the footer's right end: the loaded patch, (text, dirty,
+        hover), a dirty name carrying its dot. No loaded patch, or no library,
+        leaves nothing. `widest` gives the name its dot, for measuring the room
+        it can take."""
         c = ui_client.of(self)
-        lines = c.lines() if c is not None else None
+        lines = c.lines(dirty=False) if c is not None else None
         if lines is None:
             return []
-        out = []
         loaded = ui_loadable._loaded(self)
         patch = loaded["current"] if loaded is not None else None
-        if patch:
-            dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
-            out.append((f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
-                        dirty, f"the loaded patch — {patch}"))
-            out.append(("·", False, ""))
-        install = lines["install"]
-        dirty = install["dirty"]
-        out.append((f"{install['name']}{' ●' if dirty or widest else ''}", dirty,
-                    "the open install — the system section"))
-        return out
+        if not patch:
+            return []
+        dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
+        return [(f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
+                 dirty, f"the loaded patch — {patch}")]
 
     def _names_room(self) -> float:
         """The width left on the footer's line, from the cursor to the
-        patch's and the install's names, which sit flush right."""
+        patch's name, which sits flush right."""
         room = imgui.get_content_region_avail().x
         gap = imgui.get_style().item_spacing.x
         names = self._footer_names(widest=True)

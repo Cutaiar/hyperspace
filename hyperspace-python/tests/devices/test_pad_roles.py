@@ -154,7 +154,7 @@ def test_pads_take_joysticks_in_list_order_and_a_pin_holds_one(monkeypatch, tmp_
                     '[[devices]]\nrole = "p2"\nkind = "gamepad"\njoystick = "x"\n'
                     '[[devices]]\nrole = "p3"\nkind = "gamepad"\njoystick = 2\n'
                     '[[devices]]\nrole = "p4"\nkind = "gamepad"\njoystick = 16\n')
-    cfg = config.load(path)
+    cfg = config.read_toml(path)
     ents = {e["role"]: e for e in config.devices(cfg)}
     assert "joystick" not in ents["pad"] and "joystick" not in ents["p2"]
     assert ents["p3"]["joystick"] == 2 and "joystick" not in ents["p4"]
@@ -164,7 +164,7 @@ def test_pads_take_joysticks_in_list_order_and_a_pin_holds_one(monkeypatch, tmp_
     # one GLFW index, one pad: a second entry pinned to it is dropped, said
     path.write_text('[[devices]]\nrole = "pad"\nkind = "gamepad"\njoystick = 1\n'
                     '[[devices]]\nrole = "p2"\nkind = "gamepad"\njoystick = 1\n')
-    cfg = config.load(path)
+    cfg = config.read_toml(path)
     assert [e["role"] for e in config.devices(cfg)] == ["pad"]
     assert any("joystick = 1 is pinned by an earlier pad" in n for n in cfg["problems"])
 

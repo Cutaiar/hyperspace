@@ -231,7 +231,7 @@ def test_a_load_never_touches_a_shared_meta_param(rig, tmp_path):
     shared = {pid: reg[pid].value for pid in ("tempo.bpm", "desk.slew")}
     put(rig.home, "SHARED", values={"shape.1.form": 2})
     rig.loaded_patch.load("SHARED")
-    lib.install.load_slot(0)
+    lib.meta_state.load_slot(0)
     assert {pid: reg[pid].value for pid in shared} == shared
 
     # the meta controller's own master row stays through a load that drops a patch's

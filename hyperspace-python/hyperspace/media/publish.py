@@ -360,8 +360,8 @@ def close_all(slots) -> None:
 # ask with the render context current (`take_ask`, from `app._draw_render`).
 # What this Mac chose is kept in `<home>/publish.here.json` — this Mac's
 # alone, never the library's, so each Mac's choice is its own — and stands
-# over config.toml's `ndi` at the next launch (`apply_here`). A publish-only
-# output keeps config.toml's word: it is drawn only for what that gives it.
+# over the output namespace's `ndi` at the next launch (`apply_here`). A publish-only
+# output keeps that namespace's word: it is drawn only for what that gives it.
 
 HERE = "publish.here.json"
 

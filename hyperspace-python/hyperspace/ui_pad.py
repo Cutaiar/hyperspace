@@ -713,7 +713,7 @@ def _header(panel, closable: bool = False) -> None:
         if said:
             imgui.text_colored(ui.DIM, said)
             if imgui.is_item_hovered():
-                ui.tooltip(f"{n} controls with a row: bindings.json's, or this pad's own. A grey "
+                ui.tooltip(f"{n} controls with a row: the meta controller's, or this pad's own. A grey "
                            "label is the app's own hand on a free axis, not a row.")
     if closable:
         imgui.set_cursor_pos(_v(start.x + full - ui.chip_w(ui_desk.CLOSE), start.y))

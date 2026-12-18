@@ -34,7 +34,7 @@ def test_selecting_the_shape_shows_its_state_in_sections_under_the_wireframe(tmp
         # every section's params, by id, in the pane
         for pid in ("shape.1.form", *ui_shape.ids(S, ui_shape.TRANSFORM), *ui_shape.ids(S, ui_shape.SPIN), "shape.1.bright",
                     "shape.1.depth4", "shape.1.points", "shape.1.lines", "shape.1.three_d",
-                    "shape.1.screen_strokes", "shape.1.face_map"):
+                    "shape.1.screen_strokes", "shape.1.face_map", "shape.1.face_inputs"):
             d.rect(pid)                                     # drawn (raises if not)
         # the sections run top to bottom in their order
         tops = [d.rect(pid)[1] for pid in ("shape.1.form", "shape.1.position.x",

@@ -99,7 +99,8 @@ def _read(text: str):
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "config.toml"
         p.write_text(text)
-        return config.read_devices(p)
+        cfg = config.read_toml(p)
+        return config.devices(cfg), list(cfg.get("problems", []))
 
 
 def test_a_live_feed_is_shared_and_let_go_five_seconds_after_the_last_holder():

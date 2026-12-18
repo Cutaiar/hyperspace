@@ -22,7 +22,7 @@
  "media": {
   "channels": {
    "a": [
-    "kinect:room/depth"
+    "kinect:kinect-360/depth"
    ]
   }
  },
@@ -34,7 +34,7 @@
    },
    {
     "kind": "cloud",
-    "device": "room"
+    "device": "kinect-360"
    },
    {
     "kind": "bodymask"

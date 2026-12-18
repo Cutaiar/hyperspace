@@ -3,14 +3,15 @@ sends them: verbs on the device `id` names by its role (`kinect.KinectDevice`,
 ``device:<role>`` on GRAPH), reached through the device list
 (`devices.DeviceRegistry.get`).
 
-- ``request``: ``kind`` (``tilt``, ``led``, ``ir``, ``exposure``, ``video``,
-  a flag, ``restart`` or ``reconnect``) with ``value`` where it takes one,
-  checked and made right as the device checks it (`kinectspec.check`), then
+- ``request``: ``kind`` (a 360's ``tilt``, ``led``, ``ir``, ``exposure``,
+  ``video``, a flag, ``restart`` or ``reconnect``; a Kinect v2's
+  `kinect2spec.check`) with ``value`` where it takes one, checked and made
+  right as the device's model checks it (`KinectDevice.check_request`), then
   queued (`KinectDevice.request`) for the device's own thread, which serves
   it between two reads; what it did is the telemetry's ``said``.
 - ``place``: one or more of ``near``, ``far``, ``centre``, ``step`` and
-  ``mirror`` for this run, checked as the entry's are (`kinectspec.placed`),
-  then taken (`KinectDevice.place`). Never saved: the entry is the shared
+  ``mirror`` for this run, checked as the entry's are
+  (`KinectDevice.check_place`), then taken (`KinectDevice.place`). Never saved: the entry is the shared
   device list's, which a role's entry is never rewritten in.
 
 Each is a batch of its own and no undo step: no stack keeps the sensor's
@@ -66,7 +67,7 @@ def check_command(regs: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Ref
         return Refusal(NO_NODE, NO_KINECT.format(role=cmd.id))
     if cmd.verb == "request":
         kind, value = str(cmd.args["kind"]), cmd.args.get("value")
-        _, why = check(kind, value)
+        _, why = getattr(dev, "check_request", check)(kind, value)
         if why:
             return Refusal(BAD_VALUE, why)
         if not getattr(dev.telemetry, "live", False):
@@ -78,7 +79,7 @@ def check_command(regs: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Ref
     changes = {k: v for k, v in cmd.args.items() if k in PLACEMENT}
     if not changes:
         return Refusal(BAD_COMMAND, NO_PLACE.format(role=cmd.id, names=", ".join(PLACEMENT)))
-    _, why = placed(dev.options, changes)
+    _, why = getattr(dev, "check_place", placed)(dev.options, changes)
     if why:
         return Refusal(BAD_VALUE, why)
 

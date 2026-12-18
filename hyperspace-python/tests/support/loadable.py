@@ -5,8 +5,6 @@ import copy
 import json
 from types import SimpleNamespace
 
-from conftest import opened_last
-
 from hyperspace import envelope, framewords, lfo, loadable, routing, sequencer, tempo
 from hyperspace import graph as G
 from hyperspace.control import Control
@@ -19,17 +17,15 @@ from hyperspace.view import ViewState
 from support.analyzer import engine
 
 
-def boot(home, show: str | None = None):
-    """The app's construction order (app.main), headless, over `home`, which
-    opens `show` last when one is named."""
-    if show:
-        opened_last(home, show)
+def boot(home):
+    """The app's construction order (app.main), headless, over `home`, on the
+    meta controller its store holds."""
     audio, lst = engine()
     chain = lst.chain
     control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, control, audio, lib.install, fx=FxState())
+    reg = build_registry(view, control, audio, lib.meta_state, fx=FxState())
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
     tempo.register(reg, clock)
@@ -38,13 +34,13 @@ def boot(home, show: str | None = None):
     envelope.register(reg, envelope.Envelopes(), clock)
     sequencer.register(reg, sequencer.Sequencer(), clock)
     # the table before attach, as app.main reads it: the desk's meta controller
-    # param (`desk.slew`) is the table's and exists when the show lands
+    # param (`desk.slew`) is the table's and exists when the meta controller lands
     table = Bindings.load(bindings_path(home))
     routing.register_desk(reg, table)
     lib.attach(reg)
     router = Router(reg, table)
     loaded_patch = LoadedPatch(lib, reg, router)
-    lib.install.load_startup()
+    lib.meta_state.load_startup()
     return SimpleNamespace(lib=lib, reg=reg, view=view, control=control, chain=chain,
                            router=router, loaded_patch=loaded_patch, clock=clock, home=home)
 

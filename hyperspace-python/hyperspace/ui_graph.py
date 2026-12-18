@@ -280,6 +280,7 @@ from . import (
     ui_instances,
     ui_interface,
     ui_kinect,
+    ui_kinect2,
     ui_kit,
     ui_lfo,
     ui_loadable,
@@ -298,6 +299,7 @@ from . import (
     ui_tempo,
 )
 from . import ui_effect_picker as fxpick
+from . import ui_patch_picker as patchpick
 from .groupwords import group_title
 from .hands import panel as ui_hands
 from .libraryspec import PATCHES
@@ -478,7 +480,7 @@ TINT_TIP = ("Lit: each picture cable's red leans by the colour of the picture it
             "carries — toward orange for yellow-green pictures, toward rose for "
             "blue-violet ones; red, cyan and grey pictures leave it red — read from its "
             "maker's thumbnail once a second. Off: plain red. A view setting: not saved "
-            "with the patch or the install")
+            "with the patch or the meta controller")
 # the head's menu. `canvas_words` reads the
 # toggles' words off this table, in the menu's order
 CANVAS_POPUP = "##graph.canvas_menu"
@@ -566,17 +568,12 @@ def _state(panel) -> dict:
     st.setdefault("side_open_kept", None)
     st.setdefault("rail_open_kept", None)
     st.setdefault("machine", None)
-    # the patch a browser line is dragging (its slug), the cable
-    # it would splice into this frame and why not, the side pane's save-as-
-    # patch form (``[group id, name, note]``), the browser's listing
-    st.setdefault("patch_drag", None)
-    st.setdefault("drop_cable", None)
+    # the side pane's save-as-patch form (``[group id, name, note]``), the browser's listing
     st.setdefault("onto_lit", None)         # a dragged node's `onto_plan`
     st.setdefault("press", None)            # … and the node the mouse went down on
     st.setdefault("press_plan", None)       # the last plan the drag lit (the drop's)
     st.setdefault("onto_cold", None)        # … and the cables that could never take it, cached
     st.setdefault("carry", None)            # the nodes in hand (`pick_up`), until a click
-    st.setdefault("drop_why", "")
     st.setdefault("patch_form", None)
     st.setdefault("patch_list", None)
     return st
@@ -3058,7 +3055,6 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
         st["thumbs"].ask_pictures("hue", ["on"] if st["tint"] else [])
     _spot(st, view)                     # a go-to's ring
     _select(st, view)                   # the FX page's selection, here too
-    _drop_target(panel, st, view)       # a dragged patch's cable, lit below
     _drag_preview(panel, st, view)      # a dragged node's cable, lit below
     _carry_drop(panel, st, view)        # a node in hand: its cable lit, a click puts it down
     # one wire per pair of collapsed nodes; an expanded node's leave its ports
@@ -3116,7 +3112,6 @@ def _canvas(panel, st: dict, view: graphmodel.View, size: imgui.ImVec2,
     _menus(panel, st, view)
     _hover(st, view, panel)
     _moved(panel, st, view)
-    _patch_drop(panel, st, view)        # let go on a lit cable: splice
     imgui.internal.set_font_rasterizer_density(density)
     imgui.pop_font()
     ed.end()
@@ -4182,6 +4177,12 @@ def region_id(gid: str) -> str:
     return f"{REGION}{gid}"
 
 
+META_GROUP_UPDATE_TIP = ("Write its analyzers into its patch as they run now, tuning "
+                         "included; with the patch's group on this canvas, that too")
+META_GROUP_DELETE_TIP = ("Take its analyzers out of the meta controller; with the patch's "
+                         "group on this canvas, its nodes too, one undo step")
+
+
 def group_at(view: graphmodel.View, name: str):
     """The group a canvas node name stands for — a folded group's node
     (``group.1``) or an open one's title (``region:group.1``) — or None."""
@@ -4798,19 +4799,16 @@ def _settle_take_over(st: dict) -> None:
 # `ui_routing`'s modal, else straight on — landed by `graphview.land_spawn`
 # through today's doors as one undo step). Nothing
 # is attached by itself: every host port is an open pin on the group
-# node, unless the patch was dropped on a cable (splice) or **wire as
-# saved** is pressed. The browser is the head's **patches** chip and the
+# node, unless the patch was put on a cable (splice) or **wire as
+# saved** is pressed. The browser is the patch picker: the head's **patches** chip, the cable's **insert ▸ patches…** and the
 # canvas's **spawn ▸**; the PRESETS page lists the same, for × and rename
 # only (ui_loadable). The control window's only: nothing on the desk.
 
-PATCH_DRAG = "PATCH"                 # a browser line's drag payload: the patch's slug
-PATCHES_POPUP = "##graph.patches"
-DROP_COLOUR = imgui.ImVec4(1.0, 0.86, 0.35, 1.0)    # the cable a dragged patch would splice into
+DROP_COLOUR = imgui.ImVec4(1.0, 0.86, 0.35, 1.0)    # the cable a dragged node would land on
 DROP_WIRE = 6.0
 SPOT_ALPHA = 0.15       # every other cable while a hot node is dragged (refused, its own)
-PATCHES_TIP = ("The patches: a click spawns one at the canvas's centre, its pins open — "
-               "nothing wired to this loadable patch. Drag one onto a picture cable to splice it in")
-NO_PATCHES = "no patches yet — a group's menu: save as patch…"
+PATCHES_TIP = ("The patches, by what they take in and give out: a click spawns one at the "
+               "canvas's centre, its pins open — nothing wired to this loadable patch")
 WIRE_AS_SAVED_TIP = ("Wire each open pin as the patch was saved, where this loadable patch has that "
                      "node and the port is free — the rest said, nothing else touched")
 SAVE_PATCH_TIP = ("Save this group as a patch: its nodes, values, wires, rows and the cables "
@@ -4943,6 +4941,7 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
     """**Save** on the side pane's form: the control API's ``save_patch``,
     landed in the next frame's slot, carrying this panel's positions of the
     group's nodes (`_saved_layout`): the patch's file written and nothing else.
+    A meta controller's group (`graphmodel.META_GROUP`) carries its patch's group's.
     Once landed, its words on the footer's line and the form closed; a refusal
     on the footer, nothing written, the form open. False when it was not sent."""
     from . import ui_loadable
@@ -4974,7 +4973,9 @@ def _saved_layout(panel, view: graphmodel.View | None, gid: str) -> dict:
     it out); every node of the loaded patch's map where the view has no such
     group."""
     placed = _layouts(panel)[0] or {}
-    g = next((x for x in getattr(view, "groups", None) or () if x.id == gid), None)
+    slug = graphmodel.meta_group_patch(gid)
+    g = next((x for x in getattr(view, "groups", None) or ()
+              if x.id == gid or (slug is not None and x.patch == slug)), None)
     if g is None:
         return {k: list(v) for k, v in placed.items()}
     return {nid: (list(placed[nid]) if nid in placed else None) for nid in g.nodes}
@@ -5011,44 +5012,17 @@ def _patch_form(panel, g, form: list) -> None:
 
 
 def _patches_chip(panel) -> bool:
-    """**patches** on the head: the browser's popup — False
-    with no library (a panel from a test without one: no library lines)."""
+    """**patches** on the head: opens the patch picker (`ui_patch_picker`),
+    a pick spawning at the canvas's centre — False with no library (a panel
+    from a test without one: no library lines)."""
     client = ui_client.of(panel)
     if client is None or client.lines(dirty=False) is None:
         return False
     if ui.chip("patches##graph"):
-        imgui.open_popup(PATCHES_POPUP)
+        patchpick.open_picker(_state(panel), None)
     if imgui.is_item_hovered():
         ui.tooltip(PATCHES_TIP)
-    if imgui.begin_popup(PATCHES_POPUP):
-        _patch_rows(panel)
-        imgui.end_popup()
     return True
-
-
-def _patch_rows(panel) -> None:
-    """The browser's lines: each patch's name (a click spawns it at the
-    canvas's centre; a drag carries it to a cable), its note and its
-    boundary in words."""
-    st = _state(panel)
-    rows = patch_list(panel)
-    ui._micro("patches")
-    if not rows:
-        imgui.text_disabled(NO_PATCHES)
-        return
-    for k, row in enumerate(rows):
-        picked, _ = imgui.selectable(f"{row['name']}##patch.{row['slug']}", False)
-        if imgui.begin_drag_drop_source():
-            st["patch_drag"] = row["slug"]
-            imgui.set_drag_drop_payload_py_id(PATCH_DRAG, k)
-            imgui.text(row["name"])
-            imgui.end_drag_drop_source()
-        elif picked:
-            spawn(panel, row["slug"])
-        if row["note"]:
-            imgui.text_disabled(row["note"])
-        if row["words"]:
-            imgui.text_disabled(row["words"])
 
 
 def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
@@ -5065,78 +5039,43 @@ def _spawn_menu(panel, at, m: ui_menu.Menu) -> None:
         spawn(panel, slug, None if not at else (at[0] - px, at[1] - py),
               hand=isinstance(at, InHand))
 
-    with m.sub("spawn"):
+    m.item(patchpick.MENU_LABEL, lambda: patchpick.open_picker(st, at), id="graph.pick.spawn")
+    # The patches themselves, for the SEARCH only (`Row.search_only`): the
+    # menu shows the picker where the submenu was.
+    with m.sub("spawn", id="graph.find.spawn"):
         for row in rows:
             m.item(row["name"], lambda slug=row["slug"]: at_pointer(slug),
-                   id=f"spawn.{row['slug']}",
+                   id=f"spawn.{row['slug']}", search_only=True,
                    tip="\n".join(x for x in (row["note"], row["words"]) if x))
 
 
-def _drop_target(panel, st: dict, view: graphmodel.View) -> None:
-    """While a browser line is dragged (`st["patch_drag"]`): the picture
-    cable under the pointer that the patch may splice into lights
-    (`st["drop_cable"]`: one inlet and one outlet of its type) — or the
-    words why not (`st["drop_why"]`, the hover's)."""
-    st["drop_cable"], st["drop_why"] = None, ""
-    slug = st.get("patch_drag")
-    if not slug:
-        return
-    m = imgui.get_mouse_pos()                  # canvas units, inside the editor
-    near = ui_graph_layout.cables_near(view, st["pin_xy"], (m.x, m.y), kinds=("render",),
-                                 curves=st.get("curves"))     # (the page's own stroke where it is drawn)
-    if not near:
-        return
-    c = shared_drop(near)
-    if c is None:                               # two wires on one line: neither is chosen
-        st["drop_why"] = DROP_SHARED
-        ed.suspend()
-        ui.tooltip(DROP_SHARED)
-        ed.resume()
-        return
-    row = next((r for r in patch_list(panel) if r["slug"] == slug), None)
-    if row is None:
-        return
-    why = onto_refusals(panel).get(c.id) or graphmodel.splice_refusal(
-        row["name"], row["ports"], c.type or graphmodel.IMAGE)
-    if why is None:
-        st["drop_cable"] = c.id
-    else:
-        st["drop_why"] = why
-        ed.suspend()
-        ui.tooltip(why)
-        ed.resume()
-
-
-DROP_SHARED = "two cables run together here: drop where the one you mean runs alone"
-
-
-def shared_drop(near: list[tuple[float, graphmodel.VCable]]) -> graphmodel.VCable | None:
-    """The cable a drop under the pointer is for, of `near`
-    (`ui_graph_layout.cables_near`'s answer, nearest first): the nearest — or
-    None where the next is as near (`ONTO_TIE`), as two wires are along
-    a run they share, since the pointer cannot say
-    which of them is meant."""
-    if len(near) > 1 and near[1][0] - near[0][0] < ONTO_TIE:
+def patch_picker(panel, st: dict) -> str | None:
+    """The patch picker (`ui_patch_picker`) while it is asked for: a pick
+    spawns the patch where the menu opened (in hand when that was the add
+    menu's), or, opened on a cable, splices it in — the picker then lists
+    only the patches that can be (`graphmodel.splice_refusal`). Returns the
+    slug picked this frame."""
+    s = patchpick.state(st)
+    if s is None:
         return None
-    return near[0][1]
+    at = s.get("at")
+    view = st.get("view")
+    cable = next((c for c in view.cables if c.id == s["cable"]), None) \
+        if s.get("cable") and view is not None else None
+    rows = patch_list(panel)
+    if s.get("cable"):
+        rows = [r for r in rows
+                if graphmodel.splice_refusal(r["name"], r["ports"], graphmodel.IMAGE) is None]
 
-
-def _patch_drop(panel, st: dict, view: graphmodel.View) -> None:
-    """A dragged patch let go: on a lit cable, spliced in (`spawn` with the
-    cable) — anywhere else, nothing (a click on its line spawns it)."""
-    slug = st.get("patch_drag")
-    if not slug:
-        return
-    if imgui.is_mouse_down(imgui.MouseButton_.left):
-        return
-    st["patch_drag"] = None
-    cid = st.get("drop_cable")
-    st["drop_cable"] = None
-    c = next((x for x in view.cables if x.id == cid), None) if cid else None
-    if c is not None:
-        m = imgui.get_mouse_pos()
+    def land(slug: str) -> None:
         px, py = panned(st)
-        spawn(panel, slug, (m.x - px, m.y - py), splice=c)
+        if cable is not None:
+            spawn(panel, slug, None if not at else (at[0] - px, at[1] - py), splice=cable)
+            return
+        spawn(panel, slug, None if not at else (at[0] - px, at[1] - py),
+              hand=isinstance(at, InHand))
+
+    return patchpick.draw(st, panel, rows, land)
 
 
 def _group_menu(panel, st: dict, view: graphmodel.View, g, m: ui_menu.Menu) -> None:
@@ -5900,8 +5839,6 @@ def _cable(st: dict, c: graphmodel.VCable, a: str | None = None,
         thick = THIN + (THICK - THIN) * max(0.0, min(1.0, abs(u)))
     else:
         thick = WIRE
-    if st.get("drop_cable") == c.id:        # a dragged patch would splice here
-        col, thick = DROP_COLOUR, DROP_WIRE
     lit = st.get("onto_lit")                # a hot node dragged — the spotlight
     if lit is not None and lit.get("hot"):
         if c.id == lit["best"] or c.id in lit["tie"]:
@@ -6643,9 +6580,10 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
             ui._micro("dials")
             panel._dials()
         return                                  # — the picture says what the port lines would
-    kinect = _kinect_of(panel, n)
-    if kinect is not None:                      # the Kinect's controls and telemetry
-        ui_kinect.body(panel, kinect)
+    found = _kinect_of(panel, n)
+    if found is not None:                       # a Kinect's controls and telemetry
+        pane, kinect = found
+        pane.body(panel, kinect)
         return
     if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
         ui_analyzers.body(panel, n.ref)
@@ -7414,16 +7352,21 @@ REFUSED_RGB = (1.0, 0.45, 0.35, 1.0)       # ui.WARN: a drag the table would ref
 
 
 def _kinect_of(panel, n: graphmodel.VNode):
-    """The Kinect device node `n` stands for, as its pane drives it: the
-    panel's device list's entry of the node's role, when it has a sensor's
-    controls (`ui_kinect.is_kinect_node`; a disabled entry has none); else None.
+    """The Kinect device node `n` stands for, as its pane drives it, and the
+    pane that draws it: (`ui_kinect` or `ui_kinect2`, the panel's device
+    list's entry of the node's role), when it has a sensor's controls
+    (`ui_kinect.is_kinect_node`, `ui_kinect2.is_kinect2_node`; a disabled
+    entry has none); else None.
     DEBT: kinect-pane-device-object"""
-    if n.kind != "device" or getattr(n.ref, "kind", "") != "kinect":
+    panes = {"kinect": (ui_kinect, ui_kinect.is_kinect_node),
+             "kinect2": (ui_kinect2, ui_kinect2.is_kinect2_node)}
+    if n.kind != "device" or getattr(n.ref, "kind", "") not in panes:
         return None
+    pane, has_controls = panes[n.ref.kind]
     role = getattr(n.ref, "role", "")
     dev = next((d for d in getattr(panel, "devices", None) or ()
                 if getattr(d, "role", None) == role), None)
-    return dev if ui_kinect.is_kinect_node(SimpleNamespace(kind="device", ref=dev)) else None
+    return (pane, dev) if has_controls(SimpleNamespace(kind="device", ref=dev)) else None
 
 
 
@@ -8099,7 +8042,7 @@ def _drag_preview(panel, st: dict, view: graphmodel.View) -> None:
         st["press"] = _pressed(st, view)
         st["press_plan"] = None
     press = st.get("press")
-    if (press is None or not imgui.is_mouse_down(left) or st.get("patch_drag")
+    if (press is None or not imgui.is_mouse_down(left)
             or not imgui.is_mouse_dragging(left) or _with_others(st, press[0])):
         return
     nid, (mx, my), (x0, y0) = press
@@ -8886,6 +8829,7 @@ def _menus(panel, st: dict, view: graphmodel.View) -> None:
             _popup(panel, ONTO, lambda m: None, held.get("screen"))
             st["onto"] = None               # closed without a pick
     effect_picker(panel, st, view)          # over the canvas, as a menu is
+    patch_picker(panel, st)
     ed.resume()
 
 
@@ -8966,6 +8910,9 @@ def _cable_menu(panel, view: graphmodel.View, c: graphmodel.VCable, at,
             # the effect picker, spliced into this cable
             m.item(fxpick.MENU_LABEL,
                    lambda: fxpick.open_picker(_state(panel), "insert", at, c.id))
+            m.item(patchpick.INSERT_LABEL,
+                   lambda: patchpick.open_picker(_state(panel), at, c.id),
+                   id="graph.insert.patches")
             for kind, label in graphmodel.INSERT_MENU:
                 m.item(label, lambda kind=kind: insert_node(panel, c, kind, None, None, at))
         with m.sub("starters"):                 # laid on this cable's picture
@@ -9038,6 +8985,11 @@ def _node_menu(panel, view: graphmodel.View, n: graphmodel.VNode, m: ui_menu.Men
                enabled=why is None, variant="destructive", tip=why or "")
     if n.kind in graphmodel.FRAME_VKINDS:
         render_node_menu(panel, n, m, menu)
+    if n.kind == graphmodel.META_GROUP:           # the meta controller's group of a patch
+        m.item("update patch", lambda: save_patch(panel, n.id, n.label),
+               tip=META_GROUP_UPDATE_TIP)
+        m.item("delete group", lambda: delete_group(panel, n.id), variant="destructive",
+               tip=META_GROUP_DELETE_TIP)
 
 
 def picker(panel, view: graphmodel.View, at, m: ui_menu.Menu) -> None:

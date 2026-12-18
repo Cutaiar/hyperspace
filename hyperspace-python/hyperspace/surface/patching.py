@@ -97,12 +97,44 @@ def patches_of(surface: Any, by: Any) -> list[dict[str, Any]] | Refusal:
         out.append({"name": name, "slug": path.name[:-5], "title": str(doc.get("name") or ""),
                     "note": str(doc.get("note") or ""),
                     "words": graphview.patch_words(doc, names),
-                    "ports": [dict(p) for p in patches.read(doc).ports]})
+                    "ports": [dict(p) for p in patches.read(doc).ports],
+                    "sketch": sketch_of(doc)})
     kept.pop(id(lib), None)
     kept[id(lib)] = (lib, (key, names is None), out)
     while len(kept) > KEPT:
         del kept[next(iter(kept))]
     return out
+
+
+def sketch_of(doc: Mapping) -> dict[str, Any]:
+    """A patch's shape for a picture of it: ``{"nodes": [{"id", "kind", "x",
+    "y"}], "wires": [[a, b]]}``, a node a ``layout`` entry (``render:mosh.1``
+    is ``mosh.1``, kind ``mosh``) at its layout point, a wire between the
+    two nodes its ends belong to (an end ``mosh.1.slot.1.field`` belongs to
+    the longest node id it starts with). A patch with no layout has no nodes."""
+    layout = doc.get("layout")
+    if not isinstance(layout, Mapping):
+        return {"nodes": [], "wires": []}
+    nodes = []
+    for key, pos in layout.items():
+        if not isinstance(pos, (list, tuple)) or len(pos) != 2:
+            continue
+        nid = str(key).partition(":")[2] or str(key)
+        nodes.append({"id": nid, "kind": nid.partition(".")[0], "x": float(pos[0]),
+                      "y": float(pos[1])})
+    ids = sorted((n["id"] for n in nodes), key=len, reverse=True)
+
+    def owner(end: Any) -> str | None:
+        text = str(end)
+        return next((i for i in ids if text == i or text.startswith(i + ".")), None)
+
+    wires = []
+    for w in doc.get("wires") or ():
+        if isinstance(w, Mapping):
+            a, b = owner(w.get("from")), owner(w.get("to"))
+            if a is not None and b is not None and a != b:
+                wires.append([a, b])
+    return {"nodes": nodes, "wires": wires}
 
 
 def _layout(given: Any) -> dict[str, list[float] | None] | Refusal:

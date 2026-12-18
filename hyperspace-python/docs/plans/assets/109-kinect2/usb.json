@@ -1,0 +1,35 @@
+{
+  "system": "macOS 26.6",
+  "machine": "arm64",
+  "kinect2": [
+    {
+      "name": "NuiSensor Adaptor",
+      "vendor": "045e",
+      "product": "02d9",
+      "what": "Kinect v2 hub",
+      "speed": "5 Gb/s",
+      "location": "0x02200000",
+      "path": "USB 3.1 Bus / NuiSensor Adaptor"
+    },
+    {
+      "name": "Xbox NUI Sensor",
+      "vendor": "045e",
+      "product": "02c4",
+      "what": "Kinect v2 (preview)",
+      "speed": "5 Gb/s",
+      "location": "0x02210000",
+      "path": "USB 3.1 Bus / NuiSensor Adaptor / Xbox NUI Sensor"
+    },
+    {
+      "name": "NuiSensor Adaptor",
+      "vendor": "045e",
+      "product": "02d9",
+      "what": "Kinect v2 hub",
+      "speed": "480 Mb/s",
+      "location": "0x02100000",
+      "path": "USB 3.1 Bus / NuiSensor Adaptor"
+    }
+  ],
+  "seen": true,
+  "superspeed": true
+}

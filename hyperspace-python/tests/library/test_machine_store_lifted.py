@@ -52,7 +52,7 @@ def test_the_old_files_become_the_store_and_the_app_reads_what_they_said(tmp_pat
     _old_home(home)
     # the app reads no old file
     lib = Library(home, period=0.0)
-    assert (lib.last_install(), lib.recent_held(), lib.launch) == (None, [], "startup")
+    assert (lib.recent_held(), lib.launch) == ([], "startup")
     assert placement.load(home) == {}
     got, problems = lift.plan(home)
     assert got is not None and problems == []
@@ -72,7 +72,7 @@ def test_the_old_files_become_the_store_and_the_app_reads_what_they_said(tmp_pat
     from hyperspace import ui_graph
 
     lib = Library(home, period=0.0)
-    assert (lib.last_install(), lib.recent_held(), lib.launch) == (
+    assert (lift.last_install(home), lib.recent_held(), lib.launch) == (
         "rig", ["party/BETA", "ALPHA"], "screen")
     assert (ui_graph.read_side(home), ui_graph.read_open(home)) == (300.0, False)
     assert placement.load(home)["control"]["x"] == 300

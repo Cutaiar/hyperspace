@@ -128,6 +128,7 @@ from .apc40spec import (  # noqa: F401 — the protocol and the face, re-exporte
     N_TAP,
     N_UP,
     OTHER_BUTTONS,
+    PORT_MATCH,
     RED,
     RED_BLINK,
     RIGHT,
@@ -148,8 +149,6 @@ from .apc40spec import (  # noqa: F401 — the protocol and the face, re-exporte
     named,
     shade_of,
 )
-
-PORT_MATCH = "APC40"
 
 # The desk's extension to the generic controller (as the DualSense Edge has
 # its own): controls reserved for the meta controller, which no
