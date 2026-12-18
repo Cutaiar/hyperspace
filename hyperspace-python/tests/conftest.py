@@ -474,12 +474,16 @@ def undo_oracle():
 # builds reaches the control API as a client in another process would: each
 # call and answer through the wire's JSON (`support.wire.Encoded`). CI's
 # fast tier runs so; a local `pytest` calls the API directly, as the app does.
+# tests/panel/test_direct_calls.py is never encoded: its handful keep the
+# direct path run on CI too.
 
 _PANEL = Path(__file__).resolve().parent / "panel"
+_DIRECT = _PANEL / "test_direct_calls.py"
 
 
 @pytest.fixture(autouse=True)
 def encoded_panel(request, monkeypatch):
-    if os.environ.get("HYPERSPACE_ENCODED") == "1" and _PANEL in Path(request.node.path).parents:
+    path = Path(request.node.path)
+    if os.environ.get("HYPERSPACE_ENCODED") == "1" and _PANEL in path.parents and path != _DIRECT:
         from support.wire import encode_clients
         encode_clients(monkeypatch)
