@@ -898,8 +898,9 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
             list(table.modifiers))
     _, out, routes, mods = held
     devs = surface._devices(deck) if hasattr(surface, "_devices") else getattr(deck, "devices", None)
-    lane_stale = [f for d in getattr(devs, "devices", None) or ()
-                  if callable(f := getattr(d, "lane_stale", None))]
+    lane_stale: list[Any] = [          # each a `ControlDevice.lane_stale`
+        f for d in getattr(devs, "devices", None) or ()
+        if callable(f := getattr(d, "lane_stale", None))]
     for r, b in zip(out["routes"], routes):                 # what moves every frame
         feel = None if router is None else router.source_feel(b.scheme)
         on = b.motion is not None and b.motion.on
