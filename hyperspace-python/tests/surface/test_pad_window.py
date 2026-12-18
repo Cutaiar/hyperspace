@@ -200,6 +200,19 @@ def test_panels_on_two_decks_each_keep_their_rows():
     assert api.pad(me)["rows"] is a and other.pad(them)["rows"] is b
 
 
+def test_rows_cached_by_older_code_are_made_again_not_handed_on():
+    """The rows cache lives on the surface and outlives a hot reload of
+    this module; an entry an older shape left there is made again."""
+    reg, _, _ = totem_rig()
+    api, me = _api(reg, _table(Binding("pad:RFN", "shape.1.scale", "push", 0.5)))
+    first = api.pad(me)
+    cache = api.__dict__["pad_rows"]
+    (k, (key, table, out)), = cache.items()
+    cache[k] = (key, table, {n: v for n, v in out.items() if n != "made"})
+    got = api.pad(me)
+    assert got["made"] > first["made"] and "pad:RFN" in got["rows"]
+
+
 def test_the_dials_read_while_the_pad_is_on_here_and_name_each_sectors_param():
     reg, _, _ = totem_rig()
     pad = ScriptedPad()
