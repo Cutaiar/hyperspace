@@ -534,6 +534,22 @@ class Surface:
             return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
         return graphread.read(self, by, self.deck_of(by), opened)
 
+    def graph_json(self, by: Client, opened: Any = (), since: Any = None) -> dict[str, Any] | None | Refusal:
+        """`graph` as JSON, for a client in another process
+        (`graphread.read_json`): the whole view when `since` (the [shape,
+        serial] its `graphmodel.Held` holds) is not this view's shape, else
+        only the readings that moved since, else nothing but the shape and
+        serial. None while the deck has no router. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        if not isinstance(opened, (list, tuple, set, frozenset)) or not all(
+                isinstance(i, str) for i in opened):
+            return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
+        if since is not None and not (isinstance(since, list) and len(since) == 2 and all(
+                isinstance(i, int) and not isinstance(i, bool) for i in since)):
+            return Refusal(BAD_COMMAND, "a graph read's since is [shape, serial], or null")
+        return graphread.read_json(self, by, self.deck_of(by), opened, since)
+
     def holds(self, by: Client, nid: Any) -> bool | Refusal:
         """Does `by`'s deck's loadable patch as it stands hold canvas node `nid`
         (`graphview.holds`): a frame node its graph names, a modifier its table

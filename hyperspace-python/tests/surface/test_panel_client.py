@@ -373,8 +373,11 @@ def test_a_refused_batch_comes_back_as_a_refusal_the_client_says(over_json):
     over_json.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
     _frame(over_json)
     assert over_json.pc.said == "there is no param nope.1.x on the deck"
-    reply = over_json.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))
-    assert not reply.ok and isinstance(reply.refusal, Refusal) and reply.refusal.code == "no-param"
+    asked = over_json.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))
+    assert not asked.done                       # queued: it lands in the next slot
+    _frame(over_json)
+    reply = asked.value
+    assert asked.done and not reply.ok and isinstance(reply.refusal, Refusal) and reply.refusal.code == "no-param"
     assert reply.refusal.at == 0
 
 

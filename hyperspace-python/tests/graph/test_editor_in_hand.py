@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import frame
+from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graph as G
@@ -55,8 +55,8 @@ def test_a_node_from_the_add_menu_follows_the_pointer_by_its_centre(rig, monkeyp
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _point(rig, probe, (200.0, 400.0))
-    ui_graph.add_render(rig.panel, "effect", "wobble",
-                        ui_graph.InHand((-600.0, 700.0)))
+    answered(rig.panel, ui_graph.add_render(rig.panel, "effect", "wobble",
+                        ui_graph.InHand((-600.0, 700.0))))
     _point(rig, probe, (200.0, 400.0))
     nid = "render:wobble.1"
     assert st["carry"]["ids"] == [nid]
@@ -82,8 +82,8 @@ def test_a_click_over_a_cable_splices_the_node_in_hand(rig, monkeypatch):
     st = ui_graph._state(rig.panel)
     c, mid = cable_mid(rig, "rin:output.all/image")
     _point(rig, probe, mid)
-    ui_graph.add_render(rig.panel, "effect", "wobble",
-                        ui_graph.InHand((-600.0, 700.0)))
+    answered(rig.panel, ui_graph.add_render(rig.panel, "effect", "wobble",
+                        ui_graph.InHand((-600.0, 700.0))))
     _point(rig, probe, mid)
     lit = st["onto_lit"]
     assert lit is not None and lit["best"] == c.id      # the cable a click lands on, lit
@@ -97,8 +97,8 @@ def test_escape_puts_the_node_down_and_splices_nothing(rig, monkeypatch):
     gs, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _, mid = cable_mid(rig, "rin:output.all/image")
-    ui_graph.add_render(rig.panel, "effect", "wobble",
-                        ui_graph.InHand((-600.0, 700.0)))
+    answered(rig.panel, ui_graph.add_render(rig.panel, "effect", "wobble",
+                        ui_graph.InHand((-600.0, 700.0))))
     _point(rig, probe, mid)
     io = imgui.get_io()
     io.add_key_event(imgui.Key.escape, True)
@@ -113,7 +113,7 @@ def test_only_the_add_menu_puts_a_node_in_hand(rig, monkeypatch):
     drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     # a place that is not the add menu's (a cable let go in empty canvas): it stays
-    ui_graph.add_modifier(rig.panel, "smooth", at=(300.0, 40.0))
+    answered(rig.panel, ui_graph.add_modifier(rig.panel, "smooth", at=(300.0, 40.0)))
     frame(rig.panel)
     assert st["carry"] is None
     # the add menu's own rows hand over its point as one that picks up
@@ -129,8 +129,8 @@ def test_a_starter_is_in_hand_by_its_folded_group(rig, monkeypatch):
     _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _point(rig, probe, (300.0, 400.0))
-    assert ui_graph.add_starter(rig.panel, "tracers", None,
-                                ui_graph.InHand((0.0, 600.0))) is None
+    assert answered(rig.panel, ui_graph.add_starter(rig.panel, "tracers", None,
+                                ui_graph.InHand((0.0, 600.0)))) is None
     _point(rig, probe, (300.0, 400.0))
     ids = st["carry"]["ids"]
     assert len(ids) > 1
@@ -162,10 +162,10 @@ def test_a_spawned_patch_with_no_saved_places_is_in_hand_whole(rig, monkeypatch)
     (rig.lib.home / PATCHES).mkdir(exist_ok=True)
     (rig.lib.home / PATCHES / "bare.json").write_text(json.dumps(bare))
     _point(rig, probe, (300.0, 400.0))
-    assert ui_graph.spawn(rig.panel, "bare", ui_graph.InHand((0.0, 600.0)), hand=True) is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "bare", ui_graph.InHand((0.0, 600.0)), hand=True)) is None
     if ui_routing.sheet(rig.panel) is not None:
         ui_routing.keep_all(rig.panel)
-        assert ui_routing.settle_sheet(rig.panel, True) is None
+        assert answered(rig.panel, ui_routing.settle_sheet(rig.panel, True)) is None
     _point(rig, probe, (300.0, 400.0))
     (g,) = st["view"].groups
     members = {m.id for m in g.members}
@@ -182,8 +182,8 @@ def test_a_channel_made_from_the_add_menu_is_in_hand_until_it_is_put_down(rig, m
     _, probe = drag_rig(rig, monkeypatch, *RUN, layout=PLACES)
     st = ui_graph._state(rig.panel)
     _point(rig, probe, (400.0, 300.0))
-    assert ui_graph.add_render(rig.panel, "channel", None,
-                               ui_graph.InHand((400.0, 300.0))) is None
+    assert answered(rig.panel, ui_graph.add_render(rig.panel, "channel", None,
+                               ui_graph.InHand((400.0, 300.0)))) is None
     _point(rig, probe, (400.0, 300.0))
     nid = st["carry"]["ids"][0]
     assert nid.startswith("render:channel.") and st["carry"]["ids"] == [nid]

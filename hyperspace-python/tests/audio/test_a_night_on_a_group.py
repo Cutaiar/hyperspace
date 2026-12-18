@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from support.audio import FakeStream, fake_sd  # noqa: F401
 from support.graph_groups import spawned
-from support.ui_shell import frame
+from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import SETTLE, boot, frames
 
@@ -186,7 +186,7 @@ def test_the_group_is_on_graph_after_any_patch_and_deleted_and_spawned_again_the
         assert node is not None and node.label == "full band"
         assert graphview.home(node) == graphmodel.META_SECTION
         assert ui_graph.drawn_node(ui_graph._state(rig.panel), node)
-    assert ui_graph.delete_group(rig.panel, gid) is None
+    assert answered(rig.panel, ui_graph.delete_group(rig.panel, gid)) is None
     assert meta.analyzers == {} and meta.meta_groups == {}
     assert gid not in _nodes(rig)
     assert spawned(rig, "full-band") is None

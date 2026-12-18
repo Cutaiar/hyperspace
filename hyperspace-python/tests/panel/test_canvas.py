@@ -16,7 +16,7 @@ from support.media_channels import EIGHT
 from support.modulator_wiring import rig as wiring_rig
 from support.node_desk import client_on, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
-from support.ui_shell import frame
+from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from wiredframe import Shows
 
@@ -164,7 +164,7 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
 
     # the page draws a channel the picker makes, and every one the patch has
-    assert ui_graph.add_render(rig.panel, "channel") is None
+    assert answered(rig.panel, ui_graph.add_render(rig.panel, "channel")) is None
     frame(rig.panel, "graph")
     frame(rig.panel, "graph")
     drawn = drawn_ids(rig, monkeypatch)
@@ -553,6 +553,6 @@ def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig,
         client.would(Command("connect", f"mod:{p.id}", {"from": "out:lane@analyzer:3"}))
         assert ui_graph.view_of(panel) is view
     assert asks == []
-    ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}")
+    answered(panel, ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}"))
     assert any(c.dst_port == f"mod:{p.id}" for c in ui_graph.view_of(panel).cables)
     assert len(asks) == 1

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from support.modulator_wiring import frame as step
 from support.modulator_wiring import one_shot
-from support.ui_shell import frame
+from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import graph as G
@@ -315,15 +315,15 @@ def test_a_cable_onto_a_taken_param_asks_replace_or_keep(rig):
     panel, table = rig.panel, rig.router.table
     old = next(b for b in table.routes() if b.enabled and b.target in rig.reg)
     frame(panel, "graph")
-    res = ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}")
+    res = answered(panel, ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}"))
     q = ui_routing.prompt(panel)                           # the engine's question
     assert q is not None and q["id"] == res["question"] and q["detail"]["target"] == old.target
     assert q["detail"]["asks"].startswith("lane 5 ")
     assert table.owner(old.target) is old                  # nothing moved yet
-    ui_routing.answer(panel, False)                        # Keep
+    answered(panel, ui_routing.answer(panel, False))                        # Keep
     assert ui_routing.prompt(panel) is None and table.owner(old.target) is old
-    ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}")
-    ui_routing.answer(panel, True)                         # Replace
+    answered(panel, ui_graph.connect(panel, "out:lane@analyzer:5", f"mod:{old.target}"))
+    answered(panel, ui_routing.answer(panel, True))                         # Replace
     new = table.owner(old.target)
     assert new.source == "lane@analyzer:5" and old not in table.bindings
     frame(panel, "graph")
@@ -340,14 +340,14 @@ def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_the_meta_controll
     stored = table.path.read_bytes() if table.path.exists() else None
     p = free_param(rig, centred=False)
     frame(panel, "graph")
-    assert "said" in ui_graph.connect(panel, "out:lane@analyzer:6", f"mod:{p.id}")
+    assert "said" in answered(panel, ui_graph.connect(panel, "out:lane@analyzer:6", f"mod:{p.id}"))
     b = table.owner(p.id)
     # a performer row of the loaded patch: the patch is dirty, the desk's stored rows as they were
     assert not is_meta_row(b) and table.owner(p.id) is b and any(x is b for x in table.routes())
     assert rig.lib.is_dirty(LOADABLE)
     assert (table.path.read_bytes() if table.path.exists() else None) == stored
     assert any(r["target"] == p.id for r in rig.lib.loaded_patch.document("Base")["routes"])
-    m = table.modifier(ui_graph.add_modifier(panel, "threshold"))
+    m = table.modifier(answered(panel, ui_graph.add_modifier(panel, "threshold")))
     drawn, strip = [], []
     real_row, real_mods = ui_routing._row, ui_routing.modifiers
     monkeypatch.setattr(ui_routing, "_row", lambda pn, key, k: drawn.append(key)

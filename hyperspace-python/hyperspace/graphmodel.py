@@ -21,8 +21,9 @@ leaf (`tools/panel_reach.py`'s `PURE`)."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import MISSING, dataclass, field, fields
 from typing import Any
 
 from .nodespec import (
@@ -467,6 +468,15 @@ class View:
         """Every cable into or out of node `nid`."""
         pins = {p for n in self.nodes if n.id == nid for port in n.ports for p in port.pins}
         return [c for c in self.cables if c.src_port in pins or c.dst_port in pins]
+
+    def to_json(self) -> dict[str, Any]:
+        """A client's view as JSON (`view_json`); the engine's own (with a `spec`) has none."""
+        return view_json(self)
+
+    @classmethod
+    def from_json(cls, doc: Any) -> View:
+        """The view `to_json` wrote, read back equal to it, its shared parts shared (`from_view_json`)."""
+        return from_view_json(doc)[0]
 
 
 @dataclass
@@ -1204,3 +1214,329 @@ def choices_words(ports: Iterable[str]) -> str:
 
 
 NO_LIBRARY = "no library: nothing to spawn"
+
+
+# ---------------------------------------------------------------- the view as JSON
+#
+# A client's view (`graphview.values`) as JSON, so it crosses the control
+# API's transport, and read back equal to it (dataclass equality), with the
+# objects it shares still shared: a group's members and a cluster's head are
+# nodes of the view, a group's rows its cables. So the document holds three
+# tables: every node (the view's own first, in order, then any a group or a
+# cluster holds that the view does not), every port (each node's in order,
+# then the groups' and the clusters'), every cable (the view's, then the
+# rows' others); the view, its groups and clusters name them by index, and
+# the view's pins name a port's pin by index where they can. Every
+# other value is tagged where JSON would lose what it is (`value_json`): a
+# tuple, a set, a non-finite float, a dict, and the reference values
+# (`NodeRef`, `RowRef`, …) as ``{"$": <class>, <field>: …}``, each field left
+# out where it holds its default.
+#
+# What a read changes without building the view again is its readings
+# (`view_readings`): each node's layer being up, each port's reading and layer,
+# each cable's reading, depth, words, dormancy and what node mode holds of
+# it, and the view's epoch, landing and layout maps. `readings_diff` is what
+# moved between two of them, by table index, and `Held` is a client's copy:
+# a whole view, then only what moved (`Surface.graph_json`).
+
+# the reference values by their tag
+VALUES = {k.__name__: k for k in (SubRef, NodeRef, RowRef, ModRef, WireRef, NodeWords, LayoutMap)}
+# each model class's fields that name a table's entries: "ports", "nodes",
+# "node" (one), "rows" (pin → cables)
+TABLED = {
+    "VNode": {"ports": "ports"},
+    "VGroup": {"members": "nodes", "ports": "ports", "rows": "rows"},
+    "VCluster": {"head": "node", "members": "nodes", "ports": "ports", "rows": "rows"},
+}
+NONFINITE = {"inf": math.inf, "-inf": -math.inf, "nan": math.nan}
+
+
+def _default(f) -> Any:
+    if f.default is not MISSING:
+        return f.default
+    if f.default_factory is not MISSING:
+        return f.default_factory()
+    return MISSING
+
+
+def _same(a: Any, b: Any) -> bool:
+    return type(a) is type(b) and a == b
+
+
+def value_json(x: Any) -> Any:
+    """`x` as JSON that `json_value` reads back equal, of the same types."""
+    if x is None or isinstance(x, (bool, int, str)):
+        return x
+    if isinstance(x, float):
+        return x if math.isfinite(x) else {"$": "float", "v": repr(x)}
+    if isinstance(x, list):
+        return [value_json(v) for v in x]
+    if isinstance(x, tuple):
+        return {"$": "tuple", "v": [value_json(v) for v in x]}
+    if isinstance(x, (set, frozenset)):
+        return {"$": type(x).__name__, "v": [value_json(v) for v in sorted(x, key=repr)]}
+    if isinstance(x, dict):
+        if all(isinstance(k, str) for k in x):
+            return {"$": "dict", "v": {k: value_json(v) for k, v in x.items()}}
+        return {"$": "pairs", "v": [[value_json(k), value_json(v)] for k, v in x.items()]}
+    name = type(x).__name__
+    if VALUES.get(name) is type(x):
+        return {"$": name, **{f.name: value_json(v) for f in fields(x)
+                              if not _same(v := getattr(x, f.name), _default(f))}}
+    raise TypeError(f"GRAPH's view holds a {name}, which has no JSON form")
+
+
+def json_value(doc: Any) -> Any:
+    """What `value_json` wrote, read back."""
+    if isinstance(doc, list):
+        return [json_value(v) for v in doc]
+    if not isinstance(doc, dict):
+        return doc
+    tag, v = doc.get("$"), doc.get("v")
+    if tag == "float":
+        return NONFINITE[v]
+    if tag == "tuple":
+        return tuple(json_value(x) for x in v)
+    if tag == "frozenset":
+        return frozenset(json_value(x) for x in v)
+    if tag == "set":
+        return {json_value(x) for x in v}
+    if tag == "dict":
+        return {k: json_value(x) for k, x in v.items()}
+    if tag == "pairs":
+        return {json_value(k): json_value(x) for k, x in v}
+    return VALUES[tag](**{k: json_value(x) for k, x in doc.items() if k != "$"})
+
+
+class Tables:
+    """A view's nodes, ports and cables, each once, in the order the
+    document's tables hold them (see above); `of` an object's index."""
+
+    def __init__(self, view: View):
+        self.nodes: list[VNode] = []
+        self.ports: list[VPort] = []
+        self.cables: list[VCable] = []
+        self.at: dict[int, int] = {}
+        for n in view.nodes:
+            self._add(self.nodes, n)
+        for g in view.groups:
+            for n in g.members:
+                self._add(self.nodes, n)
+        for c in view.clusters:
+            for n in (c.head, *c.members):
+                self._add(self.nodes, n)
+        for n in self.nodes:
+            for port in n.ports:
+                self._add(self.ports, port)
+        for x in (*view.groups, *view.clusters):
+            for port in x.ports:
+                self._add(self.ports, port)
+        for c in view.cables:
+            self._add(self.cables, c)
+        for x in (*view.groups, *view.clusters):
+            for cs in x.rows.values():
+                for c in cs:
+                    self._add(self.cables, c)
+
+    def _add(self, table: list, x: Any) -> None:
+        if id(x) not in self.at:
+            self.at[id(x)] = len(table)
+            table.append(x)
+
+    def of(self, x: Any) -> int:
+        return self.at[id(x)]
+
+
+def _model_json(x: Any, t: Tables) -> dict[str, Any]:
+    """A model object's fields as JSON, its tabled ones by index."""
+    tabled = TABLED.get(type(x).__name__, {})
+    out: dict[str, Any] = {}
+    for f in fields(x):
+        v = getattr(x, f.name)
+        how = tabled.get(f.name)
+        if how in ("ports", "nodes"):
+            out[f.name] = [t.of(o) for o in v]
+        elif how == "node":
+            out[f.name] = t.of(v)
+        elif how == "rows":
+            out[f.name] = {pin: [t.of(c) for c in cs] for pin, cs in v.items()}
+        elif f.name == "pins" and isinstance(x, VPort) and v == (x.id,):
+            continue                            # what `VPort` makes of none
+        elif not _same(v, _default(f)):
+            out[f.name] = value_json(v)
+    return out
+
+
+def _pins_json(pins: dict[str, tuple[str, str]], t: Tables) -> list:
+    """`View.pins` in order: a pin its port's table entry names, with its
+    node and port as that port's own, as [port index, the pin's index in
+    its pins]; any other as [pin, node, port]."""
+    owner: dict[int, str] = {}
+    for n in t.nodes:
+        for port in n.ports:
+            owner.setdefault(id(port), n.id)
+    where = {pin: (i, k) for i, port in enumerate(t.ports) for k, pin in enumerate(port.pins)}
+    out: list = []
+    for pin, (nid, pid) in pins.items():
+        hit = where.get(pin)
+        port = t.ports[hit[0]] if hit is not None else None
+        if port is not None and port.id == pid and owner.get(id(port)) == nid:
+            out.append(list(hit))
+        else:
+            out.append([pin, nid, pid])
+    return out
+
+
+def _json_pins(doc: list, nodes: list[VNode], ports: list[VPort]) -> dict[str, tuple[str, str]]:
+    owner: dict[int, str] = {}
+    for n in nodes:
+        for port in n.ports:
+            owner.setdefault(id(port), n.id)
+    out: dict[str, tuple[str, str]] = {}
+    for e in doc:
+        if isinstance(e[0], int):
+            port = ports[e[0]]
+            out[port.pins[e[1]]] = (owner[id(port)], port.id)
+        else:
+            out[e[0]] = (e[1], e[2])
+    return out
+
+
+def _json_model(cls: type, doc: dict[str, Any], nodes: list, ports: list, cables: list) -> Any:
+    tabled = TABLED.get(cls.__name__, {})
+    kw: dict[str, Any] = {}
+    for k, v in doc.items():
+        how = tabled.get(k)
+        if how == "ports":
+            kw[k] = [ports[i] for i in v]
+        elif how == "nodes":
+            kw[k] = [nodes[i] for i in v]
+        elif how == "node":
+            kw[k] = nodes[v]
+        elif how == "rows":
+            kw[k] = {pin: [cables[i] for i in cs] for pin, cs in v.items()}
+        else:
+            kw[k] = json_value(v)
+    return cls(**kw)
+
+
+def view_json(view: View, tables: Tables | None = None) -> dict[str, Any]:
+    """A client's `view` as JSON (see above). Refused for the engine's own
+    view, whose `spec` and refs are live objects."""
+    if view.spec is not None:
+        raise TypeError("the engine's own view has no JSON form: send its values (graphview.values)")
+    t = tables if tables is not None else Tables(view)
+    head: dict[str, Any] = {}
+    for f in fields(view):
+        v = getattr(view, f.name)
+        if f.name in ("nodes", "cables"):
+            head[f.name] = len(v)               # the first entries of the tables
+        elif f.name in ("groups", "clusters"):
+            head[f.name] = [_model_json(x, t) for x in v]
+        elif f.name == "pins":
+            head[f.name] = _pins_json(v, t)
+        elif not _same(v, _default(f)):
+            head[f.name] = value_json(v)
+    return {"nodes": [_model_json(n, t) for n in t.nodes],
+            "ports": [_model_json(p, t) for p in t.ports],
+            "cables": [_model_json(c, t) for c in t.cables],
+            "view": head}
+
+
+def from_view_json(doc: dict[str, Any]) -> tuple[View, Tables]:
+    """The view `view_json` wrote, and its tables (`Tables`, in the
+    document's order): what `Held` applies readings to."""
+    ports = [_json_model(VPort, d, [], [], []) for d in doc["ports"]]
+    nodes = [_json_model(VNode, d, [], ports, []) for d in doc["nodes"]]
+    cables = [_json_model(VCable, d, [], [], []) for d in doc["cables"]]
+    head = dict(doc["view"])
+    kw: dict[str, Any] = {"nodes": nodes[:head.pop("nodes")], "cables": cables[:head.pop("cables")],
+                          "groups": [_json_model(VGroup, g, nodes, ports, cables)
+                                     for g in head.pop("groups", ())],
+                          "clusters": [_json_model(VCluster, c, nodes, ports, cables)
+                                       for c in head.pop("clusters", ())],
+                          "pins": _json_pins(head.pop("pins", ()), nodes, ports)}
+    view = View(**kw, **{k: json_value(v) for k, v in head.items()})
+    t = Tables.__new__(Tables)
+    t.nodes, t.ports, t.cables = nodes, ports, cables
+    t.at = {id(x): i for table in (nodes, ports, cables) for i, x in enumerate(table)}
+    return view, t
+
+
+def _num(x: Any) -> Any:
+    return x if not isinstance(x, float) or math.isfinite(x) else value_json(x)
+
+
+def view_readings(view: View, t: Tables) -> tuple:
+    """What a read moves without building `view` again (see above), as
+    values compared cheaply: (the head as JSON, each node's up, each port's
+    (reading, up), each cable's (reading, depth, words, dormant, held))."""
+    head = {"epoch": view.epoch, "landing": value_json(view.landing),
+            "layouts": value_json(view.layouts)}
+    return (head, tuple(n.up for n in t.nodes),
+            tuple((_num(p.live), p.up) for p in t.ports),
+            tuple((_num(c.live), _num(c.depth), c.label, c.dormant, c.held) for c in t.cables))
+
+
+def readings_diff(was: tuple | None, now: tuple) -> dict[str, Any]:
+    """What moved from `view_readings` `was` to `now` (all of `now` when `was` is
+    None), as JSON: ``head`` when it moved, and ``up``, ``ports``, ``cables``
+    each a list of [index, …its values]."""
+    out: dict[str, Any] = {}
+    if was is None or was[0] != now[0]:
+        out["head"] = now[0]
+    for k, key in ((1, "up"), (2, "ports"), (3, "cables")):
+        old = was[k] if was is not None else None
+        got = [[i, *(v if isinstance(v, tuple) else (v,))] for i, v in enumerate(now[k])
+               if old is None or old[i] != v]
+        if got:
+            out[key] = got
+    return out
+
+
+def apply_readings(view: View, t: Tables, doc: dict[str, Any]) -> None:
+    """Readings `readings_diff` wrote, onto `view` (its tables `t`), in place."""
+    head = doc.get("head")
+    if head is not None:
+        view.epoch = head["epoch"]
+        view.landing = json_value(head["landing"])
+        view.layouts = json_value(head["layouts"])
+    for i, up in doc.get("up", ()):
+        t.nodes[i].up = up
+    for i, live, up in doc.get("ports", ()):
+        p = t.ports[i]
+        p.live, p.up = json_value(live), up
+    for i, live, depth, label, dormant, held in doc.get("cables", ()):
+        c = t.cables[i]
+        c.live, c.depth, c.label, c.dormant, c.held = json_value(live), json_value(depth), label, dormant, held
+
+
+class Held:
+    """GRAPH's view as a client in another process holds it, from the
+    engine's answers to its reads (`Surface.graph_json`): `since` is what
+    it holds, said with each read; `take(answer)` the view after the
+    answer, the same object while its shape holds (its readings moved in
+    place) and a new one when the engine sends the whole view again."""
+
+    def __init__(self) -> None:
+        self.view: View | None = None
+        self.tables: Tables | None = None
+        self.shape: int | None = None
+        self.serial: int | None = None
+
+    def since(self) -> list[int] | None:
+        return None if self.view is None else [self.shape, self.serial]
+
+    def take(self, doc: Any) -> View | None:
+        if not isinstance(doc, dict):
+            self.view = self.tables = None
+            return None
+        if "view" in doc:
+            self.view, self.tables = from_view_json(doc["view"])
+        elif doc.get("shape") != self.shape or self.view is None:
+            self.view = self.tables = None      # what it answered is of a view not held
+            return None
+        elif "readings" in doc:
+            apply_readings(self.view, self.tables, doc["readings"])
+        self.shape, self.serial = doc["shape"], doc["serial"]
+        return self.view

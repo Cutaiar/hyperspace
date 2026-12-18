@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from support.graph_edit import free_rig, panel_edit, wired_wires
 from support.graphview import views
-from support.ui_shell import _click, frame
+from support.ui_shell import _click, answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import devices as D
@@ -92,10 +92,10 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     analyzer.io = panel.audio.analyzer("analyzer")
     panel.devices = D.DeviceRegistry([], devices=[analyzer])
     frame(panel, "graph")
-    m = table.modifier(ui_graph.add_modifier(panel, "combine", at=(300, 40)))
+    m = table.modifier(answered(panel, ui_graph.add_modifier(panel, "combine", at=(300, 40))))
     view = ui_graph.view_of(panel)
     assert "macro.7" in ui_graph.macros_free(panel, view)
-    ui_graph.show_macro(panel, "macro.7", at=(600, 40))
+    answered(panel, ui_graph.show_macro(panel, "macro.7", at=(600, 40)))
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
     assert view.node(m.id).kind == "modifier" and view.node("macro.7").kind == "macro"
@@ -113,7 +113,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     assert route.source == m.address
     # a second modifier reading the first, to see it bridged too
     m2 = table.add_modifier("smooth", (m.address,), rig.reg)
-    ui_graph.remove_node(panel, m.id)
+    answered(panel, ui_graph.remove_node(panel, m.id))
     # deleting it closes the chain over it: what fed its first input feeds
     # what read it - the route and the other modifier's input
     assert table.modifier(m.id) is None and route in table.bindings
@@ -123,28 +123,28 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     m3 = table.add_modifier("smooth", (), rig.reg)
     q = _free_param(rig, centred=False)
     dormant = table.add(Binding(m3.address, q.id, "position", 0.5))
-    ui_graph.remove_node(panel, m3.id)
+    answered(panel, ui_graph.remove_node(panel, m3.id))
     assert table.modifier(m3.id) is None and dormant.source == m3.address
     # a loop through it (a -> b -> a): b is never left reading its own lane
     a = table.add_modifier("smooth", (), rig.reg)
     b = table.add_modifier("smooth", (a.address,), rig.reg)
     table.set_modifier_input(a.id, 0, b.address, rig.reg)
-    ui_graph.remove_node(panel, a.id)
+    answered(panel, ui_graph.remove_node(panel, a.id))
     assert table.modifier(b.id).inputs[0] == ""
     # a threshold makes a trigger of a value: what read its trigger is not
     # handed the value - its route is left dormant
     t = table.add_modifier("threshold", ("lane@analyzer:0",), rig.reg)
     r = _free_param(rig, centred=False)
     fires = table.add(Binding(t.address, r.id, "position", 0.5))
-    ui_graph.remove_node(panel, t.id)
+    answered(panel, ui_graph.remove_node(panel, t.id))
     assert table.modifier(t.id) is None and fires.source == t.address
-    ui_graph.remove_node(panel, "macro.7")
+    answered(panel, ui_graph.remove_node(panel, "macro.7"))
     assert "macro.7" not in table.macros
-    assert ui_graph.remove_node(panel, "device:analyzer") == (
+    assert answered(panel, ui_graph.remove_node(panel, "device:analyzer")) == (
         "device:analyzer is no interface or analyzer the device registry holds")
     # an LFO is the loadable patch's: it goes through its bank,
     # and a rig whose router steps none says so
-    assert ui_graph.remove_node(panel, "lfo.1") == graphview.NO_BANK.format(what="LFO")
+    assert answered(panel, ui_graph.remove_node(panel, "lfo.1")) == graphview.NO_BANK.format(what="LFO")
 
 
 def test_an_inserted_effect_takes_the_next_instance_and_is_switched_on(tmp_path):
@@ -206,7 +206,7 @@ def test_a_starter_lands_left_to_right_as_one_undo_step(page):
         u.tick(2.0)
         was = (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout))
         ui_graph._state(page.panel)["pan"] = (100.0, -50.0)
-        assert ui_graph.add_render(page.panel, "starter", "tracers", (400.0, 300.0)) is None
+        assert answered(page.panel, ui_graph.add_render(page.panel, "starter", "tracers", (400.0, 300.0))) is None
         lay = lib.loaded_patch.layout
         assert lay["render:delay.1"] == [300, 350]
         assert lay["render:trail.1"] == [300 + graphview.COL_W, 350]
@@ -242,7 +242,7 @@ def test_add_feedback_after_lays_the_loop_under_the_node_and_the_menus_offer_it(
         u.tick(2.0)
         was = (lib.loaded_patch.graph.spec.to_json(), dict(lib.loaded_patch.layout))
         st["pan"], st["menu_at"] = (0.0, 0.0), (400.0, 300.0)
-        assert ui_graph.add_feedback_after(page.panel, "render:scene", ("scene", ALL)) is None
+        assert answered(page.panel, ui_graph.add_feedback_after(page.panel, "render:scene", ("scene", ALL))) is None
         assert wired_wires(lib) == FED_BACK
         lay, (x, y) = lib.loaded_patch.layout, below
         assert lay["render:delay.1"] == [round(x), round(y)]
