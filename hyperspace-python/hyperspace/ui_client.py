@@ -44,8 +44,8 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   `Asked`: what the page does with the reply runs at the panel's frame after
   it lands (`frame`), so a sheet opens, or closes, when the engine says its
   question did. `would` asks a batch ``dry`` as a read, latest-wins: what
-  it says is the answer to the newest batch asked that has come back, a
-  frame or two behind the hand. `questions` are the engine's open
+  it says of a batch is its answer once that has come back, a frame or two
+  after it is first asked, and nothing until then. `questions` are the engine's open
   questions, which the panel's modal draws.
 - **GRAPH's pictures and costs** (`picture`, `ask_pictures`, `thumbnails`,
   `costs`, `effect_errors`, `wants`, `holds`, `graph_epoch`, `node_lines`): a node's
@@ -321,10 +321,17 @@ class PanelClient:
 
     def hear(self) -> None:
         """What the page asked to do with each reply that has landed since
-        the last frame (`ask`), in the order they landed."""
+        the last frame (`ask`), in the order they landed. One that raises
+        leaves the rest to run, and is raised once they have."""
         got, self.answers = self.answers, []
+        failed: Exception | None = None
         for asked, then, reply in got:
-            asked.settle(reply if then is None else then(reply))
+            try:
+                asked.settle(reply if then is None else then(reply))
+            except Exception as e:  # noqa: BLE001 — one page's follow-up never loses the others'
+                failed = failed or e
+        if failed is not None:
+            raise failed
 
     def _read_events(self, events: list[dict[str, Any]]) -> None:
         """The frame's events (read once a frame from the panel's one place in
@@ -1048,10 +1055,10 @@ class PanelClient:
 
     def would(self, *commands: Command, epoch: int | None = None) -> str | None:
         """Why `commands` as one batch would be refused, asked ``dry`` as a
-        read: nothing is written. What it says is the newest answer that has
-        come back, latest-wins (`Dry`): the answer to these very commands once
-        it has, until then the last batch's, so a frame or two behind the
-        hand. None when it would land (or ask), or nothing has come back."""
+        read: nothing is written. Latest-wins (`Dry`): the answer to these
+        very commands once it has come back, a frame or two after they are
+        first asked. None when it would land (or ask), or until its answer
+        has come back."""
         return self._dry.ask(self, tuple(commands), epoch)
 
     def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
@@ -1122,14 +1129,15 @@ class Dry:
     """`PanelClient.would`'s reads: one dry batch in flight at a time, the
     newest asked sent next (latest-wins), each answer kept by the batch it
     answers while the page goes on asking it. A frame in which nothing was
-    asked lets every answer go: the engine may have moved by the next ask."""
+    asked lets every answer go (the engine may have moved by the next ask),
+    and an answer to a batch asked before that comes to nothing."""
 
     def __init__(self) -> None:
         self.known: dict[str, str | None] = {}      # a batch's key → why it would be refused
-        self.last: str | None = None                # the newest answer that came back
         self.flying: str | None = None              # the key of the batch in flight
         self.wanted: tuple | None = None            # (key, commands, epoch) to send next
         self.asked = False                          # was anything asked this frame
+        self.age = 0                                # moved each time the answers are let go
 
     def ask(self, client: PanelClient, commands: tuple[Command, ...], epoch: int | None) -> str | None:
         key = repr(([c.to_json() for c in commands], epoch))
@@ -1140,14 +1148,16 @@ class Dry:
             self._send(client, key, commands, epoch)
         elif self.flying != key:
             self.wanted = (key, commands, epoch)
-        return self.last
+        return None
 
     def _send(self, client: PanelClient, key: str, commands: tuple[Command, ...], epoch: int | None) -> None:
-        self.flying, self.wanted = key, None
+        self.flying, self.wanted, age = key, None, self.age
 
         def answered(reply: Reply) -> None:
-            why = None if reply.ok else (reply.refusal.words if reply.refusal is not None else "")
-            self.known[key], self.last, self.flying = why, why, None
+            self.flying = None
+            if age == self.age:
+                self.known[key] = None if reply.ok else (
+                    reply.refusal.words if reply.refusal is not None else "")
             if self.wanted is not None:
                 self._send(client, *self.wanted)
         busy = client.device.send(client.me, Batch(client.me.id, commands, epoch=epoch, dry=True), answered)
@@ -1155,9 +1165,10 @@ class Dry:
             self.flying = None
 
     def frame(self) -> None:
-        if not self.asked:
+        if not self.asked and (self.known or self.wanted is not None):
             self.known.clear()
-            self.last, self.wanted = None, None
+            self.wanted = None
+            self.age += 1
         self.asked = False
 
 

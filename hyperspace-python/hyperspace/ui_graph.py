@@ -6048,16 +6048,18 @@ def _delete_render_cable(panel, st: dict, view: graphmodel.View, c) -> None:
     (any wire — the run's, the look-back's, the scene's geometry; only
     one the section does not have is refused, in words, when the reply is
     heard: the cable is drawn again). A cable of a render node this delete
-    just took out goes with it, saying nothing over the node's words."""
-    gone = st.get("dropped") or set()
-    if view is not None and gone and any(
-            view.pins.get(p, ("",))[0] in gone for p in (c.src_port, c.dst_port)):
-        ed.accept_deleted_item()
-        return
+    takes out goes with the node, saying nothing over the node's words;
+    if the engine refuses the node, the cable is taken out on its own."""
+    gone = st.get("dropped") or {}
+    node = next((gone[nid] for p in (c.src_port, c.dst_port)
+                 if (nid := view.pins.get(p, ("",))[0]) in gone), None) if view is not None else None
     if ui_client.of(panel) is None:
         ed.reject_deleted_item()
         return
-    disconnect(panel, c)
+    if node is not None:
+        node.then(lambda why: disconnect(panel, c) if why is not None else None)
+    else:
+        disconnect(panel, c)
     ed.accept_deleted_item()
 
 
@@ -6067,8 +6069,7 @@ def _delete_render_node(panel, st: dict, view: graphmodel.View, n) -> None:
     gone (said, accepted as an edit: the node stays drawn); the camera is
     the look's one, refused in words when the reply is heard (the node is
     drawn again)."""
-    delete_render_node(panel, st, n)
-    st.setdefault("dropped", set()).add(n.id)
+    st.setdefault("dropped", {})[n.id] = delete_render_node(panel, st, n)
     ed.accept_deleted_item(False)
 
 
@@ -8232,8 +8233,9 @@ def macros_free(panel, view: graphmodel.View) -> list[str]:
 def connect_refusal(panel, view: graphmodel.View, a: str, b: str) -> str | None:
     """Why a cable from pin `a` to pin `b` would be refused, asked of the
     engine ``dry`` (`PanelClient.would`) each frame the drag holds the two
-    pins over this view: the newest answer come back, a frame or two behind
-    the hand; None when it would land or ask, or nothing has come back."""
+    pins over this view: its answer once it has come back, a frame or two
+    after the drag reached them; None when it would land or ask, or until
+    then."""
     client = ui_client.of(panel)
     if client is None:
         return "no router"
@@ -8712,7 +8714,7 @@ def _delete(panel, st: dict, view: graphmodel.View) -> None:
     refusal's words stay on the footer for the frame (`st["held"]`, `_note`)."""
     if ed.begin_delete():
         names = st["names"]
-        st["dropped"] = set()           # render nodes this delete took out
+        st["dropped"] = {}              # render nodes this delete takes out → what comes of each
         st["held"] = False
         try:
             nk = ed.NodeId()

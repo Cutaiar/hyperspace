@@ -432,3 +432,36 @@ def test_two_clients_answering_one_question_are_answered_once(rig):
     assert rig.pc.questions() == [] and other.questions() == []
     _frame(rig, SETTLE)
     assert len(rig.undo.stack) == before + 1
+
+
+def test_a_dry_read_says_only_what_its_own_batch_was_answered(rig):
+    """`would` asks dry and answers a batch with its own reply once that has
+    come back: none before, never another batch's words, and none from an
+    answer to a batch asked before the asking stopped."""
+    bad = Command("set", "nope.1.x", {"norm": 0.4})
+    good = Command("set", "shape.1.bright", {"norm": 0.4})
+    assert rig.pc.would(bad) is None
+    _frame(rig)
+    assert rig.pc.would(bad) == "there is no param nope.1.x on the deck"
+    assert rig.pc.would(good) is None
+    _frame(rig)
+    assert rig.pc.would(good) is None and rig.pc.would(bad) == "there is no param nope.1.x on the deck"
+    rig.pc.frame()
+    rig.pc.frame()                      # a frame that asked nothing: every answer let go
+    assert rig.pc.would(bad) is None
+    rig.pc.frame()
+    rig.pc.frame()                      # …and again, before the batch asked has been answered
+    _frame(rig)
+    assert rig.pc.would(bad) is None    # that answer came to nothing: asked again
+    _frame(rig)
+    assert rig.pc.would(bad) == "there is no param nope.1.x on the deck"
+
+
+def test_a_follow_up_that_raises_leaves_the_others_heard_and_is_raised_after(rig):
+    def boom(reply):
+        raise RuntimeError("a page's follow-up raised")
+    first = rig.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}), heard=boom)
+    second = rig.pc.ask(Command("set", "nope.1.y", {"norm": 0.4}))
+    with pytest.raises(RuntimeError, match="follow-up raised"):
+        _frame(rig)
+    assert not first.done and second.done and not second.value.ok
