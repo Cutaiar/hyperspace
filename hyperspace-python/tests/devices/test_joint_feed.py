@@ -15,7 +15,8 @@ from hyperspace.jointfeed import JointsDevice, Layout
 
 
 class Body:
-    def __init__(self, **at: tuple[float, float, float]):
+    def __init__(self, confidence: float = 1.0, **at: tuple[float, float, float]):
+        self.confidence = confidence
         self.joints = np.full((NJ, 3), np.nan)
         self.joint_confidence = np.zeros(NJ)
         for name, p in at.items():
@@ -132,3 +133,12 @@ def test_the_role_is_the_scheme_and_the_kind_is_known():
     with pytest.raises(ValueError):
         JointsDevice("lfo", {"device": "x"}, devices.Context(devices=Registry())).open()
     assert Layout({}).joints == ("l_wrist", "r_wrist")
+
+
+def test_a_false_person_under_the_minimum_is_not_read():
+    d, reg = _device(joints=["head"])
+    reg.body_now = Body(confidence=0.04, head=(1.8, 0.5, -2.0))
+    assert _frame(d).fed["skel"] is None
+    assert d.status == "lost"
+    reg.body_now = Body(confidence=0.4, head=(0.0, 0.0, -1.0))
+    np.testing.assert_allclose(_frame(d, 0.1).fed["skel"], [0.5, 0.5])

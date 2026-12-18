@@ -19,7 +19,9 @@ up in the cloud's frame (a mirrored cloud is already turned), `centre` at
 0.5 and `centre ± reach` at 1 and 0, clamped. A route lands a lane on a
 knob as any other (`op position` over the knob's range), so a Point's X and
 Y follow a hand with a route each. A lane no joint has reached reads NaN,
-its routes dormant. A joint under `min_confidence` (default 0.2) is not seen;
+its routes dormant. A body under `min_person` (default 0.15; the pose model's false people read
+0.02–0.07, a person 0.3–0.7) is not read, and a joint under `min_confidence`
+(default 0.2) is not seen;
 with `hold` (the default) it keeps where it was last seen, and without it the
 lane reads NaN until it is found again. While no body is found at all the same
 rule applies.
@@ -43,6 +45,7 @@ from .devices import BUILTIN_SCHEMES, CLOUD_SCHEME, Base, Context, Port
 
 TIMEOUT_S = 2.0                 # a body unread this long is `lost`
 MIN_CONFIDENCE = 0.2            # a joint under this is not seen
+MIN_PERSON = 0.15               # a body under this is not read: the model finds false people
 SOURCES = ("people", "fit")
 DEFAULT_JOINTS = ("l_wrist", "r_wrist")
 AXES = ("x", "y")
@@ -85,6 +88,7 @@ class Layout:
         who = "first" if src == "people" else "fit"
         self.names = [f"{device}/{who}/{j}.{a}" for j in self.joints for a in AXES]
         self.min_confidence = _number(entry, "min_confidence", MIN_CONFIDENCE)
+        self.min_person = _number(entry, "min_person", MIN_PERSON)
 
     def lane(self, v: float, centre: float) -> float:
         """`v` metres on 0–1 about `centre`, clamped."""
@@ -201,6 +205,8 @@ class JointsDevice(Base):
         if lay is None or devices is None:
             return
         body = devices.body(self.watched, lay.source)     # DEBT: joints-asks-every-frame
+        if body is not None and float(getattr(body, "confidence", 1.0)) < lay.min_person:
+            body = None
         seen = np.zeros(len(lay.joints), bool)
         if body is not None:
             self.heard = now
