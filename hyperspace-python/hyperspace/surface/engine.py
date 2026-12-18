@@ -282,6 +282,15 @@ class Surface:
         if c is not None:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
 
+    def dropped(self, paths: list[str]) -> str | None:
+        """Files dropped on an output window: said as a ``dropped`` event
+        ``to`` the panel session that came first, whose intake puts them in
+        (`ui_media`); the id of that session, or None with no panel here."""
+        to = next((c.id for c in self.clients.values() if c.role == PANEL), None)
+        if to is not None:
+            self.watched.say({"kind": "dropped", "paths": [str(p) for p in paths], "to": to})
+        return to
+
     # ---- reading ----
 
     @property

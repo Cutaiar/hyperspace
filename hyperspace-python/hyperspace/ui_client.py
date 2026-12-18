@@ -314,9 +314,26 @@ class PanelClient:
     def _read_events(self, events: list[dict[str, Any]]) -> None:
         """The frame's events (read once a frame from the panel's one place in
         the feed, `seq` and `run`): the presses kept for the panel's own rows
-        (`take_presses`). A gap loses only presses."""
+        (`take_presses`), and the files dropped on an output window that the
+        engine handed this panel (`take_dropped`). A gap loses only those."""
         presses = self.__dict__.setdefault("presses", [])
         presses += [(e["source"], e.get("layer")) for e in events if e.get("kind") == "pressed"]
+        dropped = self.__dict__.setdefault("dropped", [])
+        dropped += [str(p) for e in events if e.get("kind") == "dropped" and e.get("to") == self.me.id
+                    for p in e.get("paths", ())]
+
+    def take_dropped(self) -> list[str]:
+        """The paths of the files dropped on an output window since the last
+        take (`Surface.dropped`), for the panel's own intake (`ui_media`)."""
+        got, self.__dict__["dropped"] = self.__dict__.get("dropped", []), []
+        return got
+
+    def keys(self, keys: dict[str, Any]) -> Refusal | None:
+        """The panel window's keys this frame (`surface.keys`, a ``keys``
+        message), the engine's next frame's to read ahead of its key rows
+        (`ClientsDevice.keys`). Why not, or None."""
+        got = self.device.keys(self.me, keys)
+        return got if isinstance(got, Refusal) else None
 
     def take_presses(self) -> list[tuple[str, str | None]]:
         """The desk notes and pad buttons pressed since the last take, as

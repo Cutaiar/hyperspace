@@ -286,6 +286,27 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `to_json`/`from_json` for `View` and what it holds, the refs as tagged objects, and the panel rebuilding its `View` from that; then the read sent only when it moved (its `epoch` and the readings' serial), its readings apart from its shape, so a frame sends kilobytes, not the whole view.
 - **Cost while it stays:** GRAPH cannot be drawn in another process, the encoded mode checks nothing of the canvas's main read, and sent whole each frame it would be the largest message a remote panel reads.
 
+### panel-keys-read-in-step-2
+
+- **Where:** `hyperspace/surface/wire/server.py:Server._handle` (its ``keys`` op), `hyperspace/app.py:Keys.begin`
+- **What it does now:** a panel in another process sends its window's keys as a ``keys`` message; the server reads it with every other request, in the scene-setter slot (`ControlDevice.poll`, step 2), and keeps it on the session; `Keys.begin` reads it at the next frame's step 1. So a key pressed in a panel window reaches the key rows up to one engine frame later than the same key in the app's own control window, which `Keys` polls at step 1.
+- **The proper fix:** read the ``keys`` messages that have arrived ahead of step 1 (a read of the command socket before the key rows, taking only ``keys`` and leaving the rest for step 2), or a socket of their own read there.
+- **Cost while it stays:** a panel process's key rows fire about a frame (16 ms at 60 Hz) later than the in-process panel's.
+
+### output-window-keys-miss-panel-rows
+
+- **Where:** `hyperspace/ui_keys.py:frame`, `hyperspace/app.py:frame` (its `ui_keys.claim(h.panel, keys)` with no panel)
+- **What it does now:** a panel in another process hears only its own window's keys: its own rows (H the panel, the number row, ``-`` and ``=``, Tab the other deck, ⌘K), its page history (⌘[ / ⌘]) and ⌘V hear nothing pressed in an output window, which in the app's own process they do, since `app.Keys` reads every window. The engine still claims ⌘V and ⌘[ / ⌘] pressed in an output window, so brightness never hears them; they do nothing.
+- **The proper fix:** the engine says the presses made in its output windows as events (key, modifiers), and the panel hears them through its client as it hears the desk's presses (`PanelClient.take_presses`), its rows and chords settled as they are for its own window's.
+- **Cost while it stays:** with the panel in its own process, a person with an output window focused must click the panel's window before its keys work.
+
+### panel-paste-writes-the-media-folder
+
+- **Where:** `hyperspace/ui_media.py:paste`, `_clipboard_job`
+- **What it does now:** ⌘V reads the clipboard in the panel's process and, for a picture, writes it as a PNG into the media folder's local folder (`MediaFolder.local`, from the media read), then sends that path as a drop. It relies on the panel and the engine sharing one disk.
+- **The proper fix:** the panel sends the picture's bytes in a command (or the engine reads the clipboard itself on the ``paste`` verb), and the engine writes the file in its own folder.
+- **Cost while it stays:** a panel on another machine could not paste a picture; on one Mac, the panel process writes into a folder the engine owns.
+
 ### shared-picture-names-per-mac
 
 - **Where:** `hyperspace/media/shared.py:PREFIX` (`Shared.__init__`'s `prefix`)

@@ -177,7 +177,8 @@ MAX_INGEST = 256           # ingest messages read a frame, every client's togeth
 INGEST_MS = 1.0            # the ingest's time a frame; one message is always read
 INGEST_HWM = 16            # ingest messages queued from one client before it waits
 KEY_LEN = 32               # an ingest key's length, in bytes (hex)
-OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "ping", "bye", "quit")
+OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "keys", "ping", "bye", "quit")
+PANEL_OPS = ("keys",)      # the ops only a ``panel`` session is offered
 
 PROTOCOL_WORDS = "this engine speaks {ours}, not {theirs!r}; update the client"
 TOKEN_WORDS = "the token is not this engine's; read it again from {path}"
@@ -600,6 +601,10 @@ class Server:
                          surface.share_picture(c, msg.get("kind"), msg.get("id", ""), msg.get("ids")))
         elif op == "batch":
             self._batch(s, ask, msg.get("batch"), clients)
+        elif op == "keys":    # DEBT: panel-keys-read-in-step-2
+            why = clients.keys(c, msg.get("keys"))
+            if why is not None:
+                self._refuse(ident, ask, why)
         elif op == "ping":
             self.send(ident, {"op": "pong", "ask": ask})
         elif op == "bye":
@@ -645,7 +650,8 @@ class Server:
         welcome = {"op": "welcome", "ask": ask, "proto": PROTOCOL, "build": __version__,
                    "client": got.id, "role": got.role, "topic": topic.decode(),
                    "events": self.addr["events"], "feed": self.addr["feed"],
-                   "ops": [o for o in OPS if owner or o != "quit"],
+                   "ops": [o for o in OPS if (owner or o != "quit")
+                           and (got.role == PANEL or o not in PANEL_OPS)],
                    "verbs": sorted(VERBS if verbs is None else verbs),
                    "max_bytes": MAX_BYTES if got.role == PANEL else MAX_REQUEST,
                    "max_commands": None if got.role == PANEL else MAX_COMMANDS}

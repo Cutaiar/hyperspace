@@ -43,6 +43,7 @@ from . import (
     ui_browse,
     ui_client,
     ui_desk,
+    ui_dialog,
     ui_displays,
     ui_feel,
     ui_fields,
@@ -3086,15 +3087,13 @@ class Panel:
                         heard=heard)
 
     def open_file_dialog(self, title: str, filters: list[str]):
-        """The native file dialog (portable_file_dialogs), or None with the
+        """The native file dialog (`ui_dialog`, opened in this process), or None with the
         reason in `self.dialog_error` — best effort: a Mac without it still
         has the rest of the page. Poll the dialog's `ready()` / `result()`
         on later frames, as the audio page's Load track does."""
         self.dialog_error = ""
         try:
-            from imgui_bundle import portable_file_dialogs as pfd
-
-            return pfd.open_file(title, "", filters)
+            return ui_dialog.open_file(title, "", filters)
         except Exception as e:  # noqa: BLE001 — dialog is best-effort
             self.dialog_error = f"file dialog unavailable: {e}"
             return None
