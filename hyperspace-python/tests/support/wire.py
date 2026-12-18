@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from hyperspace import devices, library, surface, ui_client, undo
+from hyperspace import devices, graphmodel, library, surface, ui_client, undo
 from hyperspace.surface import Batch, Client, Refusal, Reply
 from hyperspace.surface.wire import server as wire_server
 from support.undo import DT, boot
@@ -130,6 +130,9 @@ class Engine:
 # it. A read of an attribute that is no call fails: a client in another
 # process can only ask. A test that reaches the engine itself reads
 # `inner(api)`; one that writes an attribute (a spy) writes the surface's.
+# GRAPH's read crosses as a client in another process reads it: the JSON read
+# (`Surface.graph_json`) and the view held on this side (`graphmodel.Held`),
+# so the canvas draws the decoded view and is sent only what moved.
 # `EXEMPT` names the calls that cannot cross yet, each with its DEBT entry.
 # `encode_clients(monkeypatch)` makes every `PanelClient` built while it
 # holds speak through these (`tests/conftest.py`, for `tests/panel/` under
@@ -140,7 +143,6 @@ ENCODED_ENV = "HYPERSPACE_ENCODED"
 # call → the DEBT entry that says why it cannot cross the wire yet
 EXEMPT = {
     "hello": "panel-hello-in-process",
-    "graph": "graph-read-dataclasses",
 }
 
 
@@ -203,6 +205,14 @@ class Encoded:
 
     def __setattr__(self, name: str, value: Any) -> None:
         setattr(self._api, name, value)     # a test changing the engine's side (a spy)
+
+    def graph(self, by: Client, opened: Any = ()) -> Any:
+        """GRAPH's read as a client in another process makes it: the JSON
+        read (`Surface.graph_json`) saying what this side holds, its answer
+        taken into the view held here (`graphmodel.Held`)."""
+        held = self.__dict__.setdefault("held", {}).setdefault(by.id, graphmodel.Held())
+        got = self._call("graph", self._api.graph_json, (by, list(opened)), {"since": held.since()})
+        return got if isinstance(got, Refusal) else held.take(got)
 
     def _call(self, name: str, fn: Callable[..., Any], args: tuple, kwargs: dict[str, Any]) -> Any:
         t = self.traffic

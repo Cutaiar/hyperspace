@@ -595,3 +595,29 @@ def test_a_route_the_engine_asked_about_is_drawn_in_the_modal_and_answered_there
     frame(shell.panel)
     assert not ui_routing._state(shell.panel)["modal"] and not shell.learn.held
     assert ui_routing.route_asked(shell.panel) is None
+
+
+def test_a_questions_sheet_stays_drawn_until_its_answer_lands_and_a_second_click_sends_nothing(shell):
+    """The panel's answer is queued as every command is: the modal stays up,
+    the question open, until the engine lands the answer and closes it; a
+    second click while the first answer is on its way sends no second one."""
+    client = ui_client.of(shell.panel)
+    shell.table.add(Binding("hand:0", TARGET, "push", 0.25))
+    assert "question" in _route(shell, "lfo:0").results[0]
+    client.lands = False                    # the slot is polled when the test says
+    frame(shell.panel)
+    st = ui_routing._state(shell.panel)
+    assert st["modal"]
+    q = ui_routing.route_asked(shell.panel)
+    first = ui_routing.answer_route(shell.panel, q, "replace")
+    second = ui_routing.answer_route(shell.panel, q, "keep")
+    for _ in range(3):
+        frame(shell.panel)
+        assert st["modal"] and ui_routing.route_asked(shell.panel) is not None
+        assert not first.done and not second.done
+        assert shell.table.owner(TARGET).source == "hand:0"
+    client.device.poll(1 / 60, 1.0)
+    frame(shell.panel)
+    assert first.done and second.done and first.value.ok and second.value is first.value
+    assert not st["modal"] and ui_routing.route_asked(shell.panel) is None
+    assert shell.table.owner(TARGET).source == "lfo:0"

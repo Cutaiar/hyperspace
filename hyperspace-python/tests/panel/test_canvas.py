@@ -18,6 +18,7 @@ from support.node_desk import client_on, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
 from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import inner
 from wiredframe import Shows
 
 from hyperspace import devices, graphview, kinect, ui_client, ui_graph, ui_graph_layout
@@ -544,8 +545,10 @@ def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig,
     frame(panel, "graph")
     client = ui_client.of(panel)
     asks = []
-    real = client.api.graph
-    monkeypatch.setattr(client.api, "graph", lambda by, opened=(): (asks.append(1), real(by, opened))[1])
+    api = inner(client.api)                     # read whole in process, or as JSON over the wire
+    for name in ("graph", "graph_json"):
+        real = getattr(api, name)
+        monkeypatch.setattr(api, name, lambda *a, real=real, **k: (asks.append(1), real(*a, **k))[1])
     view = ui_graph.view_of(panel)
     p = next(q for q in shell_rig.reg if q.modulatable and not q.alias
              and ui_graph.view_of(panel).pins.get(f"mod:{q.id}"))

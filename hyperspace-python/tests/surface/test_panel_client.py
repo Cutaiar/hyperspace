@@ -406,3 +406,29 @@ def test_descriptions_follow_the_deck_by_its_id_and_go_when_the_panel_moves_deck
     assert over_json.api.deck_number(over_json.pc.me) == 1
     _frame(over_json)
     assert over_json.pc.described == {}
+
+
+def test_two_clients_answering_one_question_are_answered_once(rig):
+    """Two panels answer the engine's one open question in the same frame:
+    the first answer to land closes it, as one undo step; the second is
+    refused in words, and nothing of it lands."""
+    other = ui_client.PanelClient(rig.api, rig.cd)
+    rig.table.add(routing.Binding("hand:0", "shape.1.speed", "push", 0.25))
+    asked = rig.pc.ask(Command("route", "shape.1.speed", {"source": "lfo:0"}))
+    _frame(rig)
+    assert "question" in asked.value.results[0]
+    other.frame()
+    qid = asked.value.results[0]["question"]
+    assert [q["id"] for q in other.questions()] == [qid]
+    _frame(rig, 2)
+    before = len(rig.undo.stack)
+    mine = rig.pc.ask(Command("answer", qid, {"choice": "replace"}))
+    theirs = other.ask(Command("answer", qid, {"choice": "keep"}))
+    _frame(rig)
+    other.frame()
+    assert mine.done and theirs.done
+    assert mine.value.ok and not theirs.value.ok and theirs.value.refusal.words
+    assert rig.table.owner("shape.1.speed").source == "lfo:0"
+    assert rig.pc.questions() == [] and other.questions() == []
+    _frame(rig, SETTLE)
+    assert len(rig.undo.stack) == before + 1
