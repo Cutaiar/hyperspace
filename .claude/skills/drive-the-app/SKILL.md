@@ -1,6 +1,6 @@
 ---
 name: drive-the-app
-description: See a Hyperspace change working without a person at the rig — render frames offscreen, drive the real panel with the mouse and keys by control id, capture both windows, cut a demo video. Use when asked to demo, screenshot, record or check by eye a change to the renderer or the panel, in a cloud session or on the Mac.
+description: See a Hyperspace change working without a person at the Mac — render frames offscreen, drive the real panel with the mouse and keys by control id, capture both windows, cut a demo video. Use when asked to demo, screenshot, record or check by eye a change to the renderer or the panel, in a cloud session or on the Mac.
 ---
 
 # Drive the app
@@ -67,7 +67,7 @@ worked example.
   view's chip is `pane.<key>`, the sections menu's chip `pane.sections`
   (its rows are `pane.<key>` too, once it is open). A missing id raises with what was
   drawn: read it, it names the right one.
-- **There are no pages** (plan 49): GRAPH is always drawn and the rest are
+- **There are no pages**: GRAPH is always drawn and the rest are
   sections of its side pane, shown one at a time.
   `panel.reg["ui.page"].set(PAGE_KEYS.index("seq"))` shows one (GRAPH's
   slot is the selection); a node's panel is the selection, so
@@ -86,13 +86,24 @@ worked example.
 
 ## A known start
 
-- `app_driver.py` makes a fresh, empty home and a config with no devices
-  and no dream. An empty home opens an unwired preset, so the output is
-  black, by design: a script loads or builds the patch it shows.
-- A show or preset brings its own placement: set `shape.1.scale`, `yaw`,
-  `pitch`, `position.x` / `.y` in the script before judging framing (a show left zoom at
-  1.3 once and cropped every fitted field in a demo).
-- Load another preset with `panel.library.loaded_patch.load(name)`.
+- `app_driver.py` makes a fresh home (`--home` keeps one) whose
+  `machine.json` names an empty library, `<home>/library`, and turns the
+  dream off. Its meta controller has no devices of its own (no bridge, OSC,
+  MIDI-out or recorded cloud). Devices are detected, never configured: the
+  app lists whatever the buses report, which is nothing in a cloud session
+  and whatever is plugged in on the Mac. A Leap is never listed, so no hands
+  run.
+- An empty library opens the default patch: a tesseract turning in the
+  scene, no node placed on the canvas. A script loads or builds the patch
+  it shows.
+- To give a run a device the buses don't report, write it into the home
+  before the run, with the app closed: a recorded point cloud is an entry
+  of `meta.clouds` in `<home>/machine.json` (`tools/drive_body.py --home
+  <home>` writes one); a stand-in controller is patched over
+  `panel.devices.get` in the script (`tools/drive_players.py`).
+- A loadable patch brings its own placement: set `shape.1.scale`, `yaw`,
+  `pitch`, `position.x` / `.y` in the script before judging framing.
+- Load a loadable patch with `panel.library.loaded_patch.load(name)`.
 
 ## A video
 
@@ -110,7 +121,7 @@ videos out of the repository — send the file to the person.
 ## What a headless run cannot tell you
 
 - **Speed.** Off the Mac, GL is Mesa's software rasteriser: the app's FPS
-  readout (~20) and `PassTimer`'s GPU times say nothing about the rig.
+  readout (~20) and `PassTimer`'s GPU times say nothing about the show Mac.
   Measure CPU-side cost by stubbing the draw calls; leave frame rate to a
   hand check on the Mac (`docs/TESTING-GUIDE.md`).
 - **Golden frames** run on "Apple M3 Max" only and skip elsewhere.
@@ -121,11 +132,9 @@ videos out of the repository — send the file to the person.
   by label — but from Python only under imgui-bundle's own runners
   (HelloImGui, ImmApp): its scripts run on a second thread and need the GIL
   handed over from C++. Started from the app's own GLFW loop it deadlocks
-  in the first `new_frame` (tried 2026-10-30). `ui_driver` is the
-  stand-in.
-- **Coordinates and feedback loops on sliders**, the way demos were driven
-  before `ui_driver`: they miss by a row, overshoot, and break when the
-  layout moves.
+  in the first `new_frame`. `ui_driver` is the stand-in.
+- **Coordinates and feedback loops on sliders**: they miss by a row,
+  overshoot, and break when the layout moves.
 
 ## A demo of an effect
 

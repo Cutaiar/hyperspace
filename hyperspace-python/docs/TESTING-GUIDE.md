@@ -22,51 +22,31 @@ explained in the [glossary](#glossary) at the end.
 
 1. **Back up the home folder before anything else:**
    `cp -R ~/Hyperspace ~/Hyperspace-backup-<today's date>`, then make a
-   second copy to experiment on: `cp -R ~/Hyperspace ~/Hyperspace-try`.
+   second copy to experiment on: `cp -R ~/Hyperspace ~/Hyperspace-try`,
+   and a copy of the shared library for it:
+   `cp -R "<the shared Drive Hyperspace folder>" ~/Hyperspace-try-library`.
+   The copy's `library.path` names `~/Hyperspace-try-library` (L1 sets
+   it), so nothing done on the copy reaches the folder both Macs share.
 2. **Launch the app:** on branch `main` (`git checkout main`, `git pull`),
-   run `cd hyperspace-python && uv sync && uv run hyperspace`. The shape
-   entries (L48–L54, A19, D14) and the pattern entries (L55–L68, A20–A23,
-   D15) are plan 22's, which is on `main`. The party-fix entries (L69–L71,
-   A24–A32, B30–B36, C5) need plan 24, and the device entries (L72–L81,
-   A33, B37, B38, F5, G1–G6) plan 27, and the render-graph entries
-   (L82–L94, B39, B40, C6, C7, D16–D18) plan 26: until they are merged,
-   use branch `plan-24-26-27-integration`. The shader-node entries
-   (L95–L102, L129, L130, C9–C11, D19–D23) are plan 30's, and the node-editor entries
-   (L103–L128, L131–L135, A34–A36, B41–B45, C8, D24, D25) plan 28's: until they are
-   merged, use branch `plan-28-30-integration`. The instanced-field entries
-   (L136–L138: thousands of copies, the 3D lattices, Fit) are on `main`.
-   The step-sequencer entries (L139–L144) are plan 31's: use branch
-   `plan-31-integration` until it is merged. Its APC40 entries (A37–A46) need branch
-   `plan-31-a1`, which waits for Dylan's sign-off: run them with him.
-   The media entries (L145–L151) are plan 32's, and L152 is the two
-   plans together: use branch `plan-31-32-integration`, where they land
-   together, until it is merged. The free-graph entries (L153–L157, A47)
-   are plan 33's: use branch `plan-33-free-graph` (PR #235) until it is
-   merged. A free graph saves as `hyperspace.preset/5`, which an older
-   build refuses, so both Macs must run that build before L157.
-   The free-frame entries (L158–L162) are plan 35's: use branch
-   `plan-34-feedback` (PR #236) until it is merged. A frame that needs the
-   new vocabulary saves as `hyperspace.preset/6`, which an older build
-   refuses, so both Macs must run that build before L162.
-   The feedback entries (L163–L167) are plan 34's, on the same branch:
-   run them on the same build as L158–L162, after L158 (a new preset).
-   A graph with a delay, resize, echo or dream saves `/5` where its frame
-   round-trips, which a plan 33 build reads with a note, so both Macs must
-   run that build before L167.
-   The hold entries (L179–L181, A48) are plan 38's: use branch
-   `plan-38-hold`, then `plan-37-38-39-integration`, until it is merged.
+   run `cd hyperspace-python && uv sync && uv run hyperspace`.
    Two windows open: the picture (the *render window*) and the *control
    window*. **Esc** quits.
 3. **Use the copy instead of the real home folder:** in the terminal,
    `export HYPERSPACE_HOME=~/Hyperspace-try` before launching. The app
-   then reads and writes only the copy, its config file included. Open a
+   then reads and writes only the copy, its `machine.json` included. Open a
    new terminal to go back to the real home folder.
-4. **The config file** is `config.toml` in the home folder
-   (`~/Hyperspace/config.toml`, or `~/Hyperspace-try/config.toml` on the
-   copy). Every setting is explained in
-   `hyperspace-python/hyperspace/config.py`. Edit it with the app closed,
-   then launch again — except the device list (`[[devices]]`), which the
-   app re-reads while it runs; the entries that say so edit it live.
+4. **This Mac's settings** are `machine.json` in the home folder
+   (`~/Hyperspace/machine.json`, or `~/Hyperspace-try/machine.json` on the
+   copy): one JSON object per owner. The config namespaces (`output`,
+   `record`, `dream`, `trackpad`, `totem`, `segment`, `poi`, and `path` in
+   `library`) are explained in `hyperspace-python/hyperspace/config.py`;
+   `meta` is the meta controller, which saves itself (its rows on the desk
+   are `meta.desk`); `devices` holds each unit's settings on this Mac
+   (`devices.leap`, `devices.displays`, `devices.surfaces`). **Edit it by
+   hand only with the app closed**, then launch again: the app writes the
+   file while it runs, and its next write may go over an edit made then.
+   A bad value is a note on the SYSTEM page and its default stands.
+   Devices are not listed anywhere: what is plugged in is found, and is on.
 5. **The control window's pages** are the column of names down its left
    edge — OUTPUT, BITMAP, LOOKBACK, FX, AUDIO,
    ROUTING, GRAPH, LFO, SEQ, HANDS, PRESETS, SYSTEM. Click a name to open
@@ -75,110 +55,92 @@ explained in the [glossary](#glossary) at the end.
    home has one, `analyzer`) and it shows that analyzer; click the faces pattern node and it
    shows the **pattern panel** (see the glossary). Messages appear in the *footer*, the line along the bottom.
 
-Below, `<home>` means whichever home folder the app is using. ⌘ is the
+Below, `<home>` means whichever home folder the app is using, and
+`<library>` the library folder its `library.path` names (with none, the
+app has no library: it lists nothing and refuses every save). ⌘ is the
 Command key, ⇧ is Shift; "right-click" is a two-finger click on the
 trackpad. F1–F8 are the function keys (hold **fn** if your Mac's top row
 changes brightness or volume instead).
 
 > **Known risks while testing**
 >
-> 1. **For a long session with no APC40, switch MIDI off.** When the
->    APC40 is not plugged in, the app keeps looking for it: every two
->    seconds for the first ten seconds, then every ten seconds (it was
->    every two seconds all night until a fix on 2026-10-05). In rare
->    cases macOS can kill the app while it looks (seen once during
->    automated testing, never yet in the app). The risk is now smaller,
->    not gone; putting `enabled = false` under `[midi]` in the config
->    file (or on the `apc40` entry of a device list) removes it (put it
->    back before testing the desk). A desk plugged in while the app runs
->    is found within ten seconds.
-> 2. **Plug every screen in before launching.** A screen plugged in after
->    the app starts is not used until you restart it (⌘R or quit and
->    launch again).
+> 1. **Devices are found, not listed.** A desk, a pad or a Kinect plugged
+>    in while the app runs is found within a couple of seconds and is on;
+>    unplugged, its line on the SYSTEM page says it is lost and the rows on
+>    it rest until it is back. There is no switch that turns a device off.
+> 2. **A screen plugged in while the app runs** takes the job its row on
+>    the OUTPUT page remembers, after a moment to settle; unplugged, its
+>    window hides at once and comes back if the screen returns soon.
 
 ### The order to run things
 
 1. Back up and make the copy (above).
-2. **On the copy**, the first launch of this build: L1, then L2 and L3.
-   Do not launch on the real home folder before this: the first launch
-   rewrites a file there (with a backup).
-3. The rest of Part 1, in any order — but L55 and L56 first: L39–L42,
+2. **On the copy**, the migration and the first launch: L1, then L2.
+   Do not launch on the real home folder before the migration has run
+   there: the app refuses an older file in words and does not convert it.
+3. The rest of Part 1, in any order — but L55 and L56 first: L40–L42,
    L53, L55 and L59 on the copy, the others on the real home folder. L43
    (the shared library folder) needs a second Mac and a cloud folder;
    do it whenever both are to hand.
 4. Part 2 (a), the APC40. Its entries marked "on the copy" run with
    `HYPERSPACE_HOME` set to the copy. A1 before A4. A20–A23 are the
    listening session for the macro candidates: do them together. A28
-   before A29.
+   before A29. A37–A46 (the step sequencer on the desk) with Dylan.
 5. (L43, if not done yet: two Macs and a shared cloud folder.)
-6. Part 2 (b), the hand camera: **B1 (calibration) first**, with nobody
-   else in the camera's view. Leave the APC40 plugged in for the entries
+6. Part 2 (b), the hand camera, waits for the Leap to be found (see the
+   head of (b)). Once it is: **B1 (calibration) first**, with nobody
+   else in the camera's view, and the APC40 plugged in for the entries
    that need both.
 7. Part 2 (c), the projector.
-8. Part 2 (d), the glass and the projector: D1 first (it sets up two
-   outputs in the config file), D14 any time, D12 and D13 last.
+8. Part 2 (d), the glass and the projector: D1 first (it sets up the
+   two outputs and gives each screen its job), D14 any time, D12 and D13 last.
 9. Part 2 (e), a mouse, and (f), the gamepad — any time.
-10. Plan 27's device entries, on the copy: L72 first (it puts the
-    device list in the config file), then L73–L76; the FL Studio ones
-    (L77–L81) with L46; A33 with the APC40; B37, B38 with the hand
-    camera; F5 with the pad; (g) when a second controller or a phone is
-    to hand.
-11. Plan 26's render-graph entries: L82 and L83 first, on the Mac the
-    automated tests run on; then L85–L88; on the copy L89–L91, then
-    L92–L94 with the hand camera or recorded hands, and L84 after L76;
-    B39 and B40 with the hand camera; C6 and C7 on the projector; D16
-    after D2, then D17 and D18.
-12. Plan 30's shader-node entries: L95–L97 on the laptop; on the copy
-    L98 (with the hand camera or recorded hands), then L99–L102; D19–D23
-    with the glass and the projector, after D1.
-13. Plan 28's node-editor entries: L103–L116 on the laptop (L113, the
-    drag, early: everything else on the GRAPH page builds on it); on the
-    copy L117–L121; L122 with two Macs on this build (with L43); the
-    legible graph L123–L126 and L128 (the APC40 plugged in), L127 with the
-    hand camera and music on the copy; the graph by concern L131–L135 on
-    the laptop; A34–A36
-    with the APC40; B41–B45 with the hand camera (B43 before B44); C8 on
-    the projector; D24 and D25 with the glass and the projector, after
-    D1.
-14. Plan 31's step-sequencer entries: L139–L143 on the laptop (L141
-    with music), L144 with two Macs on the copy; then, on branch
-    `plan-31-a1` and with Dylan, A37 first and A38–A46 with the APC40.
-15. Plan 32's media entries: L145–L148 on the laptop (L147 with the cloud
-    and a second Mac), L149–L150 with Resolume or TouchDesigner, L151 with
-    a phone on the copy; then L152, the two plans together, with two Macs.
-16. Plan 33's free-graph entries: L153–L156 on the laptop (L156 with a
-    live source), L157 with two Macs on the copy, then A47 with the APC40.
-17. Plan 35's free-frame entries: L158, L159 and L161 on the laptop (L159
-    with a clip), L160 at the rig, L162 with two Macs on the copy.
-18. Plan 34's feedback entries, in the same sitting: L163, L164 and L165
-    on the laptop (L165 with a clip, L164 with the dream worker), L166
-    with L161 (the frame cost, the laptop and then the rig), L167 with two
+10. The device entries, on the copy: L72 first, then L73–L76; the FL
+    Studio ones (L77–L79) with L46; A33 with the APC40; F5 with the pad;
+    (g) when a second controller or a phone is to hand.
+11. The render-graph entries: L82 and L83 first, on the Mac the
+    automated tests run on; then L85–L88; on the copy L89–L91, and L84
+    after L76; C7 on the projector; D16 after D2. The entries marked
+    "(tape)" and L92–L94, B39, B40, C6, D17 and D18 need hands.
+12. The shader-node entries: L95–L97 on the laptop; on the copy L99–L102;
+    D19–D23 with the glass and the projector, after D1.
+13. The node-editor entries: L103–L116 on the laptop (L113, the drag,
+    early: everything else on the GRAPH page builds on it); on the copy
+    L117–L121; L122 with two Macs on this build (with L43); the legible
+    graph L123–L126 and L128 (the APC40 plugged in), L127 with music on
+    the copy; the graph by concern L131–L135 on the laptop; A34–A36 with
+    the APC40; C8 on the projector; D24 and D25 with the glass and the
+    projector, after D1.
+14. The step-sequencer entries: L139–L143 on the laptop (L141 with
+    music), L144 with two Macs on the copy.
+15. The media entries: L145–L148 on the laptop (L147 with the cloud and a
+    second Mac), L149–L150 with Resolume or TouchDesigner, L151 with a
+    phone on the copy; then L152 with two Macs.
+16. The free-graph entries: L153–L156 on the laptop (L156 with a live
+    source), L157 with two Macs on the copy, then A47 with the APC40.
+17. The free-frame entries: L158, L159 and L161 on the laptop (L159 with
+    a clip), L160 at the glass, L162 with two Macs on the copy.
+18. The feedback entries, in the same sitting: L163, L164 and L165 on the
+    laptop (L165 with a clip, L164 with the dream worker), L166 with L161
+    (the frame cost, the laptop and then the show Mac), L167 with two
     Macs on the copy (with L162).
-19. Row 394, last: L168 — the shared library migrated to `/6` with both
-    Macs on this build (after L162 and L167, which need an older Mac).
-20. Plan 36, the WYSIWYG graph: L169-L172 on the laptop (L171 with the
-    dream worker, L169 with the TV for two windows), then L173 with both
-    Macs on `plan-36-build` last of all, since a `/7` file is refused by
-    an older build (it supersedes L168's `/6`).
-21. Plan 37, nodes as pictures and the faces, on `plan-37-pictures`:
-    L174, L176 and L178 on the laptop, and L175 on the show Mac. L177's
-    first half, naming the face patterns to keep, is the owner's and can
-    happen any time. Its second half waits for the build that drops the
-    others.
-22. Plan 38, hold the projector: L179 and L180 on the laptop with a
-    second screen as the projector, L181 on the show Mac with music,
-    and A48 with the APC40 (Part 2).
-23. Plan 39, vision, after `uv sync` on `plan-39-vision`: L185 and L186
-    on the laptop first (a still and the camera, no person needed), then
-    L182 with the camera, L183 with a dancer on the projector, L184 with
-    the camera on a tripod and the party light, L187 on the show Mac with
-    two cameras, and L188 on the projector.
-24. Plan 40, patches, on `plan-40-build`, on the copy with its `[library]
-    path` commented out: L189 (group), then L190 (save and spawn), L191
-    (splice, with the TV or projector as a second window) and L193 (the fx
-    module presets gone) on the laptop; A49 then A50 with the APC40 (Part
-    2); then L192 (the laptop config, no Leap: it uses A49's patch) and
-    L194 (twice) last.
+19. L168, the shared library migrated, with both Macs on this build.
+20. The WYSIWYG graph: L169–L172 on the laptop (L171 with the dream
+    worker, L169 with the TV for two windows).
+21. Nodes as pictures and the faces: L174, L176 and L178 on the laptop,
+    and L175 on the show Mac. L177's first half, naming the face
+    patterns to keep, is the owner's and can happen any time.
+22. Hold the projector: L179 and L180 on the laptop with a second screen
+    as the projector, L181 on the show Mac with music, and A48 with the
+    APC40 (Part 2).
+23. Vision: L185 and L186 on the laptop first (a still and the camera, no
+    person needed), then L182 with the camera, L183 with a dancer on the
+    projector, L184 with the camera on a tripod and the party light, L187
+    on the show Mac with two cameras, and L188 on the projector.
+24. Patches, on the copy (its library the library copy): L189 (group), then L190 (save and spawn), L191
+    (splice, with the TV or projector as a second window) and L193 on the
+    laptop; A49 then A50 with the APC40 (Part 2); then L192 and L194
+    (twice) last.
 
 ## Running the automated tests (tiers)
 
@@ -230,16 +192,13 @@ libraries gets `@pytest.mark.live` as well.
 
 | Entry | What it tests | Part | Needs | Checks |
 |---|---|---|---|---|
-| L1 | First launch updates the control-mapping file, with a backup | 1 | laptop, the copy | 57, 84, 81 |
+| L1 | The migration lifts the copy, once | 1 | laptop, the copy | 57, 84, 81 |
 | L2 | Presets saved before load without a fuss | 1 | laptop, the copy | 83, 57 |
-| L3 | The page holds twenty-four presets (superseded 2026-10-28) | 1 | laptop, the copy | 81 |
-| L4 | The app starts, runs and quits; the keys (superseded 2026-10-28) | 1 | laptop | 1 |
-| L5 | A config mistake is shown, not a crash | 1 | laptop | 2 |
+| L4 | The app starts, runs and quits; the keys | 1 | laptop | 1 |
+| L5 | A config mistake is shown, not a crash | 1 | laptop, the copy | 2 |
 | L6 | Sound from the microphone | 1 | laptop, music or clapping | 3 |
 | L7 | Every page fits and reads from a distance | 1 | laptop | 4 |
 | L8 | The stall log | 1 | laptop | 44 |
-| L9 | A backup before an old mapping file is converted | 1 | laptop | 30 |
-| L10 | The older home-folder conversion lost nothing | 1 | laptop | 33 |
 | L11 | Windows reopen where you left them | 1 | laptop | 61 |
 | L12 | The effects by eye | 1 | laptop | 5 |
 | L13 | Clicking an effect's name opens it without switching it | 1 | laptop | 59 |
@@ -259,22 +218,20 @@ libraries gets `@pytest.mark.live` as well.
 | L27 | Instances down to zero | 1 | laptop | 62 |
 | L28 | Instance layouts | 1 | laptop | 97 |
 | L29 | Loading a preset resets everything it should | 1 | laptop | 38 |
-| L30 | What the show starts on (superseded 2026-10-28) | 1 | laptop | 40 |
 | L31 | Undo a slider drag | 1 | laptop | 48 |
 | L32 | Undo a preset load | 1 | laptop | 50 |
-| L33 | The Home key (superseded 2026-10-28) | 1 | laptop | 54 |
+| L33 | The Home key | 1 | laptop, the copy | 54 |
 | L34 | The key legend is off at launch | 1 | laptop | 58 |
 | L35 | One Unbind | 1 | laptop | 64 |
 | L36 | The right-click menu from labels and meters | 1 | laptop | 68 |
 | L37 | The big desk drawing | 1 | laptop | 69 |
 | L38 | The ROUTING filter | 1 | laptop | 71 |
-| L39 | Hide presets from the list (superseded 2026-10-28) | 1 | laptop, the copy | 86 |
-| L40 | Rename a preset (superseded 2026-10-28) | 1 | laptop, the copy | 87 |
+| L40 | Rename a preset | 1 | laptop, the copy | 87 |
 | L41 | The trash | 1 | laptop, the copy | 53, 88 |
-| L42 | The unsaved dot from a step back (superseded 2026-10-28) | 1 | laptop, the copy | 89 |
+| L42 | The unsaved dot from a step back | 1 | laptop, the copy | 89 |
 | L43 | The shared library folder | 1 | laptop, a second Mac, a shared cloud folder | 139–143 |
-| L44 | One output is as it was | 1 | laptop (recorded hands) | 99 |
-| L45 | The HANDS page explains a bad setting | 1 | laptop | 100 |
+| L44 | One output is as it was | 1 | laptop | 99 |
+| L45 | The HANDS page explains a bad setting (waits for the Leap) | 1 | laptop, hand camera | 100 |
 | L46 | Sending to FL Studio | 1 | laptop, FL Studio | 27 |
 | L47 | Receiving from FL Studio | 1 | laptop, FL Studio | 28 |
 | L48 | The shapes turn through 4D and never go flat | 1 | laptop | 113 |
@@ -295,22 +252,21 @@ libraries gets `@pytest.mark.live` as well.
 | L63 | Colour turning, faces apart, on the 120-cell | 1 | laptop | 124 |
 | L64 | MARBLE's frame rate | 1 | laptop | 130 |
 | L65 | KALEIDO and TRUCHET as art | 1 | laptop, music | 131 |
-| L66 | The factory presets with music (superseded 2026-10-28) | 1 | laptop, music | 132 |
+| L66 | The presets with music | 1 | laptop, music | 132 |
 | L67 | `legacy6` in silence | 1 | laptop, music | 137 |
 | L68 | WARP at full on HEX | 1 | laptop | 138 |
 | L69 | The palette fold | 1 | laptop (APC40 for the fader) | 166 |
 | L70 | A saved palette, and the palette's controls | 1 | laptop, the copy | 167 |
 | L71 | Lines and points opacity | 1 | laptop | 154 |
 | L72 | Every device on the SYSTEM page | 1 | laptop, the copy | 168 |
-| L73 | Change the device list while the app runs | 1 | laptop, the copy | 173, 174 |
-| L74 | A broken device does not stop the show | 1 | laptop, the copy | 170 |
-| L75 | The pages offer what the rig lists | 1 | laptop, the copy | 178 |
+| L73 | Plug devices in and out while the app runs | 1 | laptop, the copy, a pad | 173, 174 |
+| L74 | A broken device does not stop the picture | 1 | laptop, the copy | 170 |
+| L75 | The pages offer what is plugged in | 1 | laptop, the copy | 178 |
 | L76 | A recorded point cloud plays | 1 | laptop, the copy | 190 |
 | L77 | A setting sent to FL Studio | 1 | laptop, FL Studio, the copy | 181 |
-| L78 | The bridge's old "send" list becomes rows, once | 1 | laptop, FL Studio, the copy | 182 |
+| L78 | The bridge's "send" list becomes rows, once | 1 | laptop, FL Studio, the copy | 182 |
 | L79 | Sending a setting never asks a question | 1 | laptop, FL Studio, the copy | 183 |
-| L80 | The hands' own port, now a device | 1 | FL Studio, hand camera or a tape, the copy | 184 |
-| L81 | The hands' port in the device list | 1 | laptop, the copy | 185 |
+| L80 | The hands' own MIDI port (waits for the Leap) | 1 | FL Studio, hand camera, the copy | 184, 185 |
 | L82 | The golden pictures match (the gate Mac) | 1 | the gate Mac | 191 |
 | L83 | Every preset beside its golden picture | 1 | the gate Mac | 192 |
 | L84 | A recorded point cloud in the picture | 1 | laptop, the copy | 216, 217, 218 |
@@ -347,9 +303,7 @@ libraries gets `@pytest.mark.live` as well.
 | L115 | A wrong picture cable is refused in words | 1 | laptop, the copy | 253 |
 | L116 | Add and delete an effect on the canvas | 1 | laptop | 255 |
 | L117 | A preset holds its modifiers | 1 | laptop, the copy | 238 |
-| L118 | A desk template's modifiers | 1 | laptop, the copy | 239 |
 | L119 | Boxes stay where you put them | 1 | laptop, the copy | 244 |
-| L120 | A desk template as one box | 1 | laptop, the copy | 257 |
 | L121 | A preset from before this build loads with no note | 1 | laptop, the copy | 260 |
 | L122 | A patch shared between two Macs | 1 | two Macs on this build, a shared folder | 259 |
 | L123 | The closed graph reads at a glance | 1 | laptop (the APC40 helps) | 261 |
@@ -397,12 +351,11 @@ libraries gets `@pytest.mark.live` as well.
 | L165 | A resize into a delay with an LFO on the crop; a resize before an effect; a window resize mid-feedback | 1 | laptop, a clip, the copy | 337, 338, 339 |
 | L166 | The frame cost of a delay, a resize and echoes | 1 | laptop, then the rig | 340 |
 | L167 | A delay saved on this build, opened on a plan 33 build | 1 | two Macs, the copy | 341 |
-| L168 | The library migrated to `/6`; both Macs on this build (row 394) | 1 | two Macs, the shared library | 353 |
+| L168 | The shared library migrated; both Macs on this build | 1 | two Macs, the shared library | 353 |
 | L169 | The quick wins on GRAPH; rewire output 1; cut a bus cable; All outputs stays put (plan 36) | 1 | laptop, the TV, the copy | 354-361 |
 | L170 | A new preset shows a shape; each starter (plan 36) | 1 | laptop, a clip, the copy | 362, 363 |
 | L171 | Tracers without the dream; the dream alone; `party-wake` live (plan 36) | 1 | laptop, the copy, the dream worker | 364-366 |
 | L172 | Preset only; the nine re-recorded goldens (plan 36) | 1 | laptop, the gate Mac | 367, 369 |
-| L173 | The libraries migrated to `/7`; both Macs on this build (plan 36) | 1 | two Macs, the shared library | 368 |
 | L174 | Every node shows its picture; the tint switch (plan 37) | 1 | laptop, the copy | 370 |
 | L175 | What the pictures cost; a hidden node stops being made (plan 37) | 1 | the show Mac, the copy | 371, 374 |
 | L176 | Expand and collapse; hover a picture (plan 37) | 1 | laptop, the copy | 372, 373 |
@@ -421,7 +374,7 @@ libraries gets `@pytest.mark.live` as well.
 | L189 | Group some nodes, open them, ungroup them (plan 40) | 1 | laptop, the copy | 394 |
 | L190 | Save a group as a patch; spawn it into a new preset; wire as saved (plan 40) | 1 | laptop, the copy | 395 |
 | L191 | Drop a patch on a cable (plan 40) | 1 | laptop, a second screen, the copy | 396 |
-| L192 | A preset that wants a Leap on a rig without one (plan 40) | 1 | laptop (no Leap listed), the copy | 399 |
+| L192 | A preset that wants a Leap on a Mac without one | 1 | laptop, the copy | 399 |
 | L193 | The fx module presets are gone; the FX page is not (plan 40) | 1 | laptop | 400 |
 | L194 | The same patch twice in one preset (plan 40) | 1 | laptop, the copy | 401 |
 | L195 | A macro wired from the param menu moves the param (row 537) | 1 | laptop | 402 |
@@ -447,7 +400,7 @@ libraries gets `@pytest.mark.live` as well.
 | A9 | One knob, two directions | 2a | APC40 | 39 |
 | A10 | Undo a knob turn, and a load from the desk | 2a | APC40 | 49, 50 |
 | A11 | Undo a Learn and an Unbind | 2a | APC40 | 51 |
-| A12 | OVERDUB is Home (superseded 2026-10-28) | 2a | APC40 | 54 |
+| A12 | OVERDUB is Home | 2a | APC40 | 54 |
 | A13 | The crossfader is the master dimmer | 2a | APC40 | 55 |
 | A14 | Hold an empty pad to save a new preset into it | 2a | APC40, the copy | 56, 83 |
 | A15 | Pad rows 4 and 5 are presets | 2a | APC40, the copy | 82 |
@@ -466,7 +419,6 @@ libraries gets `@pytest.mark.live` as well.
 | A28 | The track faders belong to the preset | 2a | APC40, the copy | 152 |
 | A29 | The sound faders are under SHIFT | 2a | APC40, the copy | 153 |
 | A30 | The desk coverage report against what you see | 2a | laptop (APC40 helps) | 155 |
-| A31 | A desk template | 2a | laptop, the copy | 156 |
 | A32 | Click a control: this preset's settings first | 2a | laptop (APC40 helps) | 157 |
 | A33 | The desk plugged in after the app started | 2a | APC40 | 175 |
 | A34 | Learn from a pin, with the desk | 2a | APC40 | 248 |
@@ -522,8 +474,7 @@ libraries gets `@pytest.mark.live` as well.
 | B34 | Gap and twist | 2b | hand camera | 162 |
 | B35 | The grab | 2b | hand camera | 163 |
 | B36 | Grab to steer the shape | 2b | hand camera, the copy | 164 |
-| B37 | The hands in the device list | 2b | hand camera, the copy | 169, 180 |
-| B38 | A tracker that would not start comes up later | 2b | hand camera, a tape, the copy | 172 |
+| B37 | The hands on the SYSTEM page | 2b | hand camera, the copy | 169, 172, 180 |
 | B39 | The hands where you are, through the shape's camera | 2b | hand camera, the copy (projector helps) | 202, 203 |
 | B40 | `hands-orbit` turns only the shape | 2b | hand camera | 200 |
 | B41 | A hand on an LFO's depth acts the same frame | 2b | hand camera | 232 |
@@ -542,7 +493,7 @@ libraries gets `@pytest.mark.live` as well.
 | C9 | The whole picture as shades of one red | 2c | projector | 267 |
 | C10 | A yellow slice and its derivations | 2c | projector | 268 |
 | C11 | A slice through red; dark turned bright | 2c | projector | 269 |
-| D1 | Two outputs open where the config says | 2d | glass, projector | 101 |
+| D1 | Two outputs, each on its screen | 2d | glass, projector | 101 |
 | D2 | The eight output states | 2d | glass, projector, camera | 102 |
 | D3 | Hands over or through the effects | 2d | glass, projector, camera | 103, 47 |
 | D4 | The dims | 2d | glass, projector, APC40 | 104, 55, 43 |
@@ -590,74 +541,65 @@ by B25; check 47 is finished by D8 (with D3, D9 and B28).
 # Part 1 — the laptop alone
 
 Keyboard, trackpad, the laptop's screen and its microphone. Nothing
-plugged in. (See the known risks box about the APC40 being unplugged.)
+plugged in.
 
-## On the copy: the first launch of this build
+## On the copy: the migration and the first launch
 
-Run L1–L3 in a terminal where `HYPERSPACE_HOME` points at the copy
+Run L1 and L2 in a terminal where `HYPERSPACE_HOME` points at the copy
 (Before you start, step 3).
 
-#### L1. The first launch updates the control-mapping file, with a backup
+#### L1. The migration lifts the copy, once
 
-**Needs:** the copy, never launched on this build.
+**Needs:** the copy and the library copy (Before you start, step 1),
+made from a home an older build used (it holds `config.toml`,
+`bindings.json`, perhaps `hands.json` and `players.json`). In the copy's
+`config.toml`, make the `[library] path` line name
+`~/Hyperspace-try-library` (add the line under `[library]` if it has
+none), so the run lifts the library copy and never the shared one.
 
 **Do:**
-1. `ls -la $HYPERSPACE_HOME $HYPERSPACE_HOME/projects` and keep what it
-   prints.
-2. Launch, saving what the app prints:
-   `uv run hyperspace 2>&1 | tee ~/first-launch.txt`.
-3. PRESETS page → **show ▾** → open your own show; press F1 to F8 in
-   turn; quit.
-4. Read `~/first-launch.txt`, and run the `ls -la` again.
-5. Launch again and quit.
+1. `ls -la $HYPERSPACE_HOME` and keep what it prints.
+2. In `hyperspace-python/`: `uv run python tools/migrate_library.py`
+   (a dry run: it writes nothing but a scratch folder) and read the
+   report.
+3. `uv run python tools/migrate_library.py --apply`; note the backup
+   folders it prints.
+4. `ls -la $HYPERSPACE_HOME` again; open `$HYPERSPACE_HOME/machine.json`.
+5. Launch, look at the SYSTEM page and ROUTING's meta controller section,
+   press F1 to F8 in turn; quit.
+6. Run the dry run again.
 
 **Right if:**
-- The first launch printed one backup line, "backup: bindings.json kept
-  as bindings.json.bak-v3" (or a name with a date if that name was
-  taken), and one line per change: the crossfader moved to the master
-  dimmer (`remapped cc:0:15: overlay.bg → output.dim`), OVERDUB added as
-  Home (`added note:0:64 → preset.home`), `added key:…` lines for
-  ⌘Z, ⌘⇧Z, Ctrl+Z, Ctrl+⇧Z and Home, and sixteen `added note:…:56` /
-  `…:57 → preset.select` lines (pad rows 4 and 5; "remapped …
-  view.shape → preset.select" where your file still had the old shape
-  pads), then "updated … (N rows changed)". Lines for changes an earlier launch already made do not
-  appear.
-- On the first launch of a build with plan 24 (the party fixes), also:
-  `added note:7:52 → desk.save` (SAVE, unless that button is already
-  yours — then a "SAVE not added …" line on every launch), four `added`
-  lines for points, lines, faces and rotate on the scene-launch column,
-  and eight "moved cc:k:7 → … to the SHIFT layer" lines (the track
-  faders' audio strip). This is check 153's first step.
-- The SYSTEM page shows the same as one line: "bindings.json updated (N
-  rows changed), the old file kept as bindings.json.bak-v3 — each change
-  is on stderr".
-- `grep -c preset.select $HYPERSPACE_HOME/bindings.json` prints 24.
-- The ROUTING page's session section lists X → `output.dim`, B11 →
-  `preset.home`, G6·8 → `desk.save` and scene launch 1–4 → points,
-  lines, faces and rotate, under "invariant · both layers". The
-  clip-stop SAVE AS bar of plan 15 is gone (since 2026-10-09): an old
-  file's eight `preset.save_new` hold rows are dropped with a note.
-- Your show files have the same size and time as before.
-- A crossfader, OVERDUB, clip-stop or pad mapping you had changed by hand
-  is left as you had it.
-- The second launch prints nothing about the mapping file (except
-  "SAVE not added …" when track 8's clip stop was already yours), the
-  SYSTEM page has no other such line, and no file's time moves.
+- (2) the report lists each file and what it would become, and nothing in
+  the home changed.
+- (3)–(4) the library was backed up once (`<home>/library-backup-<stamp>/`)
+  and this Mac's files once (`<home>/machine-backup-<stamp>/`);
+  `config.toml`, `bindings.json`, `hands.json`, `players.json`,
+  `record.here.json` and the device-list copies are gone from the home;
+  `machine.json` says `"schema": "hyperspace.machine/1"` and holds
+  `library` (its `path` the library copy), the config namespaces your `config.toml` had (`output`,
+  `record`, `dream` …), `meta` (with `desk`, your rows from
+  `bindings.json`, and `bank`, the pads of the show you opened last) and,
+  with a Leap set up, `devices.leap.calibration`. In the library,
+  `presets/` is now `loadable/`, and `installs/`, `displays.json`,
+  `devices.json` and `surfaces.json` are in the hidden `.migrated/`.
+- (5) no refusal naming `tools/migrate_library.py`; F1–F8 load the
+  patches the last show's pads held; ROUTING's meta controller section
+  lists your desk rows (X → `output.dim`, B11 → `preset.home`, G6·8 →
+  `desk.save`, scene launch 1–4 → points, lines, faces and rotate) under
+  "invariant · both layers". When track 8's clip stop is mapped to
+  something of yours, the SYSTEM page says "SAVE not added …".
+- (6) nothing to do, and no new backup.
 
-**Wrong if:** the file changed with no backup; one of your own mappings
-was replaced; the same lines appear on every launch.
+**Wrong if:** a file lost with no backup; one of your own mappings
+replaced; a launch that refuses a file; the second run writing again.
 
-**Changes:** `bindings.json` is rewritten, the old one kept beside it as
-`bindings.json.bak-v3`. To put it back, copy that file over
-`bindings.json`.
+**Changes:** the copy's home and library. To start again, delete the copy
+and copy the real home folder again.
 
-**Later:** the first time you launch on the real home folder, the same
-lines and its own backup appear there: read them the same way. If your
-mapping file was itself just made from a very old `midi_map.json`, the
-OVERDUB and SAVE lines arrive on the second launch instead, and it
-says so. If you later delete the OVERDUB or the SAVE line from
-`bindings.json`, it comes back on the next launch; to switch a button
-off, keep its line and add `"enabled": false`.
+**Later:** each Mac runs the same `--apply` once on its real home, with
+the app quit on both Macs (the run refuses while Hyperspace is open on
+this one, and cannot see the other).
 
 *(check 57, 84, 81)*
 
@@ -665,7 +607,7 @@ off, keep its line and add `"enabled": false`.
 
 **Needs:** the copy; presets of your own saved on an earlier build.
 
-**Do:** `ls -l $HYPERSPACE_HOME/presets/`. Load three of your presets
+**Do:** `ls -l <library>/loadable/`. Load three of your presets
 from the preset list (PRESETS page → click the preset's name). Run the
 `ls -l` again.
 
@@ -680,39 +622,9 @@ old file to the trash.
 
 *(check 83, 57)*
 
-#### L3. The page holds twenty-four presets
-
-**Superseded (2026-10-28):** the PRESETS page has no bank pills or `more`; the pads are set on the desk only (check 403, L196).
-
-**Needs:** the copy.
-
-**Do:**
-1. PRESETS page. Under the F1–F8 buttons are sixteen smaller buttons,
-   four a row, "9" to "24", each "—" when empty (on the factory party
-   show, 9 reads TRACER). Open **more** as well.
-2. Right-click button 12 → **put preset here…** → pick one of yours.
-3. Put another preset on button 20.
-
-**Right if:** no scrollbar on the page, even with "more" open; button 12
-reads "12" and the name; the footer says "slot 12: <name>"; the
-`projects` folder now holds `<show>.hyp.json.bak-v2-bank8` (the show
-file as it was — a factory show opened as shipped has none: its first
-change makes your copy); no second backup after button 20.
-
-**Known, not a fail:** with "more" open, a warning line (press an empty
-far slot: "slot 13: an empty slot") pushes the page down 11 pixels. Say
-whether that is a nuisance.
-
-**Changes:** the show file now has 24 slots; the 8-slot version is kept
-as `.bak-v2-bank8`.
-
-*(check 81)*
-
 ## Starting, keys and settings
 
 #### L4. The app starts, runs and quits; the keys
-
-**Superseded (2026-10-28):** no party show ships or opens: a fresh library opens an unsaved show called `untitled` on a blank preset, and F1–F8 load the pads of your own library. The R, T, ⌘R and `/` steps still hold (check 403, L196).
 
 **Needs:** laptop.
 
@@ -723,11 +635,13 @@ as `.bak-v2-bank8`.
    **/**.
 
 **Right if:** step 1 exits cleanly with nothing in the terminal but
-one-line notes. In step 2 the *party show* opens (PRESETS page: SHOW
-`party`) on its first *preset*, TUMBLE; R resets the view; F1 loads
-TUMBLE; ⇧F1 saves the current look as your own TUMBLE; T does nothing
-(the see-through *overlay* mode is off unless the config has `[output]`
-`overlay = true`); ⌘R restarts the app without resetting the view first;
+one-line notes. In step 2 the app opens what the SYSTEM page's launch
+choice says (the meta controller's startup patch, by default; a fresh
+home opens a blank patch called `untitled`); R resets the view; F1 loads
+the patch on pad 1; ⇧F1 saves the current look over pad 1's patch (a new
+one, `PATCH 1`, on an empty pad); T does nothing (the see-through
+*overlay* mode is off unless `machine.json`'s `output` namespace has
+`"overlay": true`); ⌘R restarts the app without resetting the view first;
 `/` shows the key legend (the *cheat sheet*), its rows including R
 ("reset view + camera"), F1–F8 ("load preset · ⇧ saves"), a "Cmd+Z" row
 reading "undo · ⇧ redo (or Ctrl+Z)" and a "Home" row reading "home
@@ -735,35 +649,30 @@ preset (fn ←)".
 
 **Wrong if:** an error printed, the app not quitting, or a missing row.
 
-**Changes:** ⇧F1 writes your own copy of TUMBLE,
-`<home>/presets/tumble.json`, which then takes the factory one's place,
-and rewrites the show file, `<home>/projects/party.hyp.json`; remove the
-preset with × in the preset list (it goes to the trash) if you do not
-want it.
+**Changes:** ⇧F1 writes the patch in the library's `loadable/` folder
+(the old text kept in the trash) and puts it on pad 1 of the meta
+controller, which saves itself; delete the patch from the PRESETS page
+(it goes to the trash) if you do not want it.
 
 *(check 1)*
 
 #### L5. A config mistake is shown, not a crash
 
-**Needs:** laptop; a config file that still has an `[overlay]` section
-(if it already says `[output]`, skip step 1).
+**Needs:** laptop; the copy.
 
 **Do:**
-1. Launch, SYSTEM page.
-2. Quit; add a line `output = 3` as the very first line of the config
-   file (above every `[section]` line); launch; SYSTEM page.
-3. Remove that line. Move the keys under `[overlay]` to `[output]` and
-   delete `[overlay]`; launch.
+1. With the app closed, in `<home>/machine.json` give the `output`
+   namespace `"bg": "dark"` (add `"output": {"bg": "dark"}` if it has no
+   `output`); launch; SYSTEM page.
+2. Quit; take the key out again; launch.
 
-**Right if:** (1) one note asks for `[overlay]` to be renamed `[output]`.
-(2) the SYSTEM page shows the error in the warning colour ("config:
-[output] must be a table, not 3") and the app runs. (3) the note is
-gone.
+**Right if:** (1) the SYSTEM page shows the note in the warning colour
+("config: [output] bg = 'dark' is not a number — 0.0") and the app runs.
+(2) the note is gone.
 
-**Wrong if:** no note, or the app crashes on the bad line.
+**Wrong if:** no note, or the app crashes on the bad value.
 
-**Changes:** the config file; the end state (the section renamed) is the
-intended one.
+**Changes:** none once the key is out.
 
 *(check 2)*
 
@@ -774,8 +683,8 @@ intended one.
 **Do:**
 1. AUDIO page: open the input list.
 2. Press **M**. Clap.
-3. PRESETS page → show ▾ → `house`, then F1 (BIG BLUE WAVE, where sound
-   drives the spin). Clap.
+3. Load a patch where sound drives the spin (BIG BLUE WAVE, if your
+   library has it). Clap.
 4. Plug in or switch on another sound input and press **rescan** beside
    the list.
 
@@ -827,58 +736,6 @@ keep `stall.log`.
 
 *(check 44)*
 
-#### L9. A backup before an old mapping file is converted
-
-**Needs:** laptop; the old file `~/Hyperspace/bindings.json.bak-plan09`
-(made by hand some weeks ago). If you do not have it, skip this.
-
-**Do:**
-1. `mkdir -p /tmp/h && cp ~/Hyperspace/bindings.json.bak-plan09 /tmp/h/bindings.json`
-2. `HYPERSPACE_HOME=/tmp/h HYPERSPACE_FRAMES=3 uv run hyperspace`
-3. Run step 2 again.
-
-**Right if:** the first run prints what it sorted and changed,
-`backup: bindings.json kept as bindings.json.bak-v1`, and three
-`migrate:` lines; `/tmp/h/` then holds a new `bindings.json`, the old
-one as `bindings.json.bak-v1`, `presets/migrated.json` (a preset called
-MIGRATED holding the old file's routes, knobs and *macros*) and
-`projects/mine.hyp.json` (a show that starts on it). The second run makes
-no new backup and rewrites nothing. Your real home folder's hand-made
-backups are untouched.
-
-**Wrong if:** no `.bak-v1`; an existing backup overwritten.
-
-**Changes:** only `/tmp/h`; delete it afterwards.
-
-*(check 30)*
-
-#### L10. The older home-folder conversion lost nothing
-
-**Needs:** laptop; the backup from "Before you start".
-
-**Context:** a build from late September converted the home folder to
-its current layout the first time it ran. Your home folder has probably
-been converted already; then the app prints no `migrate:` lines and you
-can only check the result.
-
-**Do:** launch and read what it prints. Compare `ls -la ~/Hyperspace`
-with the backup.
-
-**Right if** (if it converts now): one `migrate:` line per rewritten
-file naming its backup (`projects/<name>.hyp.json.bak-v1`,
-`bindings.json.bak-v2`) and one per preset written. **Right if** (either
-way): `<home>/presets/` holds a preset for each filled F-key of each of
-your shows; opening a show brings back the look it had; `bindings.json`
-holds only your keys, pad and MIDI rows; your hand-learned rows and
-knobs are inside the presets (ROUTING page: the routes and the DESK
-section); the old `<home>/bindings/` folder is as it was, with a
-`NOT-READ.txt` in it; every backup file you made by hand is untouched. A
-second launch prints nothing and changes no file.
-
-**Wrong if:** a slot missing; a learned row gone; a backup overwritten.
-
-*(check 33)*
-
 #### L11. Windows reopen where you left them (laptop part)
 
 **Needs:** laptop. The projector part is C3.
@@ -910,7 +767,7 @@ after Esc. If a window ever opens out of reach, delete the `windows` key from `m
 2. While the app runs, edit any file in `hyperspace-python/hyperspace/shaders/fx/`
    (change a number) and save; then add a deliberate typo and save; then
    undo your edit (`git checkout` the file).
-3. Party show: press F6 (ACID), F7 (MANDALA), F8 (NOITA). Then switch on
+3. With ACID, MANDALA and NOITA on F6–F8, press F6, F7, F8. Then switch on
    one more effect by hand and press the same F-key.
 
 **Right if:** Effects off is the plain picture; each preset is clearly
@@ -1085,7 +942,8 @@ window.
 1. Press **F** (faces on). pattern panel: pick a pattern. shape panel: tick
    and untick **Cut-through**. Do this in a window, then with the OUTPUT
    page's **Fullscreen** on.
-2. Quit, add `overlay = true` under `[output]` in the config, launch.
+2. Quit; in `<home>/machine.json` set `"overlay": true` in the `output`
+   namespace; launch.
    Press **T**, then tick and untick Cut-through again. Press **T** again.
 
 **Right if:** (1) in a window and fullscreen the picture is solid with
@@ -1098,7 +956,7 @@ the window. Cut-through only makes a difference in this floating mode.
 **Wrong if:** the desktop shows through the faces in window or
 fullscreen; no difference at all in the floating mode.
 
-**Changes:** remove the `overlay = true` line afterwards.
+**Changes:** take the `overlay` key out afterwards.
 
 *(check 6)*
 
@@ -1129,7 +987,7 @@ reaches the mix.
 
 **Wrong if:** a jump (a seam) in the colours; the picture changes
 in step 1 or 2; S2 refused as "invariant" (the track faders are still the
-session's: see A28).
+meta controller's: see A28).
 
 *(check 166)*
 
@@ -1138,8 +996,9 @@ session's: see A28).
 **Needs:** laptop; the copy.
 
 **Do:**
-1. Copy `tests/fixtures/palettes/fx/sunset.json` into the copy's `fx/`
-   folder (`<home>/fx/`, or the shared library's).
+1. Make a palette preset called **sunset** (the fixture
+   `tests/fixtures/palettes/fx/sunset.json` is not in the repository;
+   the fx module presets are gone, L193, so this step may not apply).
 2. FX page, open Palette. Look at its controls with Mode on compress, then gradient.
 3. From the FX page's preset strip (under its title) load **sunset**.
    Change one anchor colour, save it as your own (**as**), load another
@@ -1206,8 +1065,8 @@ still switch faces, points and lines, and SYSTEM shows no error or
 
 #### L22. Tuning the dream, and the rare stall
 
-**Needs:** laptop; music; `[dream] enabled = true` in the config (the
-usual setting).
+**Needs:** laptop; music; the dream worker on (the default: no
+`"enabled": false` in `machine.json`'s `dream` namespace).
 
 **Do:**
 1. Launch normally. LOOKBACK page: the DREAM section's status names a
@@ -1316,8 +1175,9 @@ the file is not rewritten.
 
 **Needs:** laptop.
 
-**Do:** set `[dream]` `enabled = false` in the config, launch. Party
-show, F4 (WAKE). Leave it a minute; press F1–F5 and back to F4.
+**Do:** with the app closed, set `"dream": {"enabled": false}` in
+`<home>/machine.json`; launch. Load WAKE (a patch that turns the dream
+on). Leave it a minute; load other patches and WAKE again.
 
 **Right if:** the picture keeps moving the whole time — the shape turns,
 the echoes trail it; a red banner says "WAKE turns the dream on, but
@@ -1326,7 +1186,7 @@ has that warning and no "stranded target" entry.
 
 **Wrong if:** the picture freezes while the control window carries on.
 
-**Changes:** put `[dream] enabled = true` back.
+**Changes:** take `"enabled": false` out of the `dream` namespace.
 
 *(check 46)*
 
@@ -1362,7 +1222,7 @@ the picture half the time.
 7, then 19 copies, raising the count slowly; RING with 12, then
 **motion** ORBIT and RIPPLE; in each layout take the count to 1 and 0;
 ⌘Z after a layout change. Then HEX + ORBIT with **amp** about 0.35.
-Right-click the layout list and a rate cell. Then the house show's F1
+Right-click the layout list and a rate cell. Then load another patch
 and look at a rate cell.
 
 **Right if:** FIELD looks as before; the page does not scroll; one row
@@ -1372,7 +1232,7 @@ etc. HEX 7 is one in the middle and six round it, 19 two rings, and
 copies already there do not move as the count rises; RING 12 is one
 circle; ORBIT sends a wave round it, RIPPLE makes it breathe; 1 is one
 copy in the centre and 0 nothing, in every layout; ⌘Z puts the layout
-back; each right-click opens its own menu. On the house show a rate
+back; each right-click opens its own menu. On a patch with a moving field a rate
 reads `base → effective` in full. ROUTING and Learn say "Field motion",
 "Field amp", "Field rate".
 
@@ -1386,7 +1246,7 @@ reads `base → effective` in full. ROUTING and Learn say "Field motion",
 
 **Needs:** laptop.
 
-**Do:** party show, F5 (TRIP). Tap **B** eight times at about 100 a
+**Do:** F5 (TRIP). Tap **B** eight times at about 100 a
 minute. F1 (TUMBLE). Then F6 (ACID) → F1, and F8 (NOITA) → F4 (WAKE).
 
 **Right if:** after F1 every effect is off (FX page), the look-back is
@@ -1398,30 +1258,6 @@ look-back on (24 echoes, fade 0.60 s) with the dream, no extra step.
 **Wrong if:** an effect still on; the BPM reset.
 
 *(check 38)*
-
-#### L30. What the show starts on
-
-**Superseded (2026-10-28):** the PRESETS page has no "starts on" picker, no show "factory" tag and no shipped party or house show; the startup preset is read from the file and Home still loads it, but nothing on the panel sets it (L196).
-
-**Needs:** laptop.
-
-**Do:**
-1. Launch. PRESETS page: the **STARTS ON / HOME** list → WAKE (no save needed).
-2. Quit, launch.
-3. **show ▾** → `house`; quit; launch.
-4. Open `party` again and set its "starts on" back to TUMBLE.
-
-**Right if:** (1) the party show opened with its name in full, "factory"
-beside it, no unsaved dot, on TUMBLE. (2) it comes up on WAKE, with the
-desk lit for WAKE and the status line saying so. (3) the house show
-opens (the last show opened is remembered).
-
-**Wrong if:** the wrong look or show at launch; the choice not kept.
-
-**Changes:** picking "starts on" writes your own copy of the party show
-(`<home>/projects/party.hyp.json`); step 4 puts the choice back.
-
-*(check 40)*
 
 #### L31. Undo a slider drag
 
@@ -1470,21 +1306,22 @@ presses for one load; routes not back.
 
 #### L33. The Home key (laptop part)
 
-**Superseded (2026-10-28):** the "set starts on to — (none)" steps are gone: nothing on the panel sets "starts on" any more, and no show ships with one. Home loads the show's startup preset when its file names one (L196).
+**Needs:** laptop; the copy. The APC40 part is A12.
 
-**Needs:** laptop. The APC40 part is A12.
+**Do:**
+1. With the app closed, set `"startup": "TUMBLE"` (a patch of yours) in
+   the `meta` namespace of `<home>/machine.json`. Launch. Load another
+   patch, then press **fn+←** (Home). ⌘Z.
+2. Quit; take `startup` out of `meta`; launch; press fn+← twice.
 
-**Do:** party show; the PRESETS page's STARTS ON / HOME list reads TUMBLE. F3,
-then **fn+←** (Home). ⌘Z. Then set "starts on" to — (none) and press
-fn+← twice. Set it back to TUMBLE.
-
-**Right if:** fn+← loads TUMBLE; ⌘Z brings back the earlier look ("undid
-home → TUMBLE"); with no "starts on", nothing loads and each press puts "home: this
-show names no 'starts on' preset — pick one on the PRESETS page" in the
-footer; that line goes when you set it back.
+**Right if:** (1) fn+← loads TUMBLE; ⌘Z brings back the earlier look
+("undid home → TUMBLE"). (2) nothing loads, and each press puts "home:
+the meta controller names no startup patch" in the footer.
 
 **Wrong if:** fn+← does nothing (say so: the laptop may not send Home
 for fn+←, and the key can be changed).
+
+**Changes:** put `startup` back as it was.
 
 *(check 54)*
 
@@ -1527,14 +1364,13 @@ floating with a gap.
 
 #### L35. One Unbind
 
-**Needs:** laptop, APC40 unplugged, `[midi] enabled = true`.
+**Needs:** laptop, APC40 unplugged.
 
 **Do:**
 1. F1 (TUMBLE), shape panel, right-click **Speed**. Choose **Unbind** →
    **both**. Right-click Speed again. ⌘Z.
 2. Right-click **Brightness**.
-3. Set `[midi] enabled = false`, launch, repeat 1–2.
-4. AUDIO page, right-click **Input trim**.
+3. AUDIO page, right-click **Input trim**.
 
 **Right if:** (1) under the setting's name the menu lists "K2 (track knob
 2)" and the right hand's height route (if hands are on, "R height pushes
@@ -1545,12 +1381,11 @@ here…". After "both" the two lines and Unbind are gone, the preset's
 unsaved dot is lit, and the footer said "unbound shape.1.speed from K2
 (track knob 2) and R height …"; ⌘Z brings both back ("undid unbind
 shape.1.speed"). (2) lines "K1 (track knob 1)", "B16 (▲) · step +3", "B17 (▼)
-· step -3", and Unbind is a single item. (3) the same with MIDI off. (4)
-"S8 (track fader 8) · global layer", dim, and no Unbind.
+· step -3", and Unbind is a single item. (3) "S8 (track fader 8) ·
+global layer", dim, and no Unbind.
 
-**Wrong if:** no desk line with MIDI off; ⌘Z bringing back only half.
-
-**Changes:** put `[midi] enabled = true` back.
+**Wrong if:** no desk line with the desk unplugged; ⌘Z bringing back
+only half.
 
 *(check 64)*
 
@@ -1599,8 +1434,7 @@ burst glow, Hue turn paint, the bands' Scale × (Hue cycle's Spread); the track 
 are dark (TRIP binds none); in the clip-stop row only G6·8 is mapped, to
 Save (it lights only while held); names the desk keeps on every preset are
 grey, the preset's white. Pad rows 4–5: a filled slot amber at half
-strength with its name (on the factory party show G4·1 reads TRACER), an
-empty one dark with no label. Nothing overlaps, no scrollbar. The hover
+strength with its name, an empty one dark with no label. Nothing overlaps, no scrollbar. The hover
 reads like "D3 · fx.kaleido.segments · Kaleidoscope segments · preset
 layer", the device's own name, and what a click would do. With `/` the
 desk moves beside the legend.
@@ -1628,8 +1462,8 @@ px wide (drag the panel to the right edge after widening).
    inside the field.
 
 **Right if:** (1) only the kaleidoscope's lines remain (two right-hand
-routes, R depth and R roll, and desk lines D3 and D4); MACROS and
-SESSION say "no row matches"; the count reads "n of m rows" in red; a ×
+routes, R depth and R roll, and desk lines D3 and D4); MACROS and the
+meta controller section say "no row matches"; the count reads "n of m rows" in red; a ×
 appears; typed keys do nothing else. (2) one desk line; that route;
 LFO 1's route (a route from LFO 2 would also show — say if that
 matters). (3) the filter stays, now over TRIP's rows. (4) the new route
@@ -1644,55 +1478,23 @@ scrolls; a typed key also fires its shortcut.
 
 ## On the copy: tidying presets
 
-Run L39–L42 in a terminal where `HYPERSPACE_HOME` points at the copy.
-
-#### L39. Hide presets from the list
-
-**Superseded (2026-10-28):** there is no hidden list, no `hidden.json` and no "show hidden": × puts any preset in the trash (L196).
-
-**Needs:** the copy.
-
-**Do:** PRESETS page → click the preset name → the list. Click × on
-`legacy6`, on `hands-*` presets you do not want, and on one house mood.
-Click **show hidden**. Then × one of **your own** presets that sits on a
-slot, and press that slot.
-
-**Right if:** every row has ×, your own (white) also **rename**; each
-goes; the footer says "hidden legacy6 — show hidden in the list brings
-it back" (or "… — F3 still loads it" for one on a slot); the list ends
-"show hidden (n)"; `<home>/hidden.json` lists them; "show hidden" shows
-them struck through with **unhide**; an F-key or pad naming a hidden
-preset still loads it. Your own preset goes to the trash: the footer
-says in the warning colour "<name> is in the trash — F6 still names it
-…", its slot button turns the warning colour, and pressing it says "F6:
-no preset '<name>'".
-
-**Wrong if:** a hidden preset will not load from its slot.
-
-**Changes:** `<home>/hidden.json`; the trashed preset is restored in L41.
-
-*(check 86)*
+Run L40–L42 in a terminal where `HYPERSPACE_HOME` points at the copy.
 
 #### L40. Rename a preset
 
-**Superseded (2026-10-28):** there are no factory presets: rename works on every preset, and the list has no dim rows (L196).
+**Needs:** the copy; one of your presets on a pad.
 
-**Needs:** the copy; one of your presets on a slot in two of your shows.
+**Do:** in the list: **rename** → type a name → Enter. Rename it to a
+name another preset has. Rename the loaded preset while it has an
+unsaved change. Press ⌘Z.
 
-**Do:** in the list: **rename** → type a name → Enter. Open the other
-show. Rename it to a name another preset has. Look for rename on a
-factory preset. Rename the loaded preset while it has an unsaved
-change. Press ⌘Z.
+**Right if:** the footer says "renamed TRIP 3 → SUNRISE" (your names);
+the list and the pad show the new name at once; `<home>/trash/` holds the
+old file; a taken name is refused ("… that name is taken — pick
+another"); the unsaved dot stays lit; ⌘Z does not undo a rename (rename
+it back by hand).
 
-**Right if:** the footer says "renamed TRIP 3 → SUNRISE (2 shows
-updated)" (your names); the list, slot and "starts on" show the new
-name at once, in both shows; `<home>/trash/presets` and
-`<home>/trash/projects` hold the old files; a taken name is refused
-("… that name is taken — pick another"); factory presets have no rename;
-the unsaved dot stays lit; ⌘Z does not undo a rename (rename it back by
-hand).
-
-**Wrong if:** a slot saying "no preset" after a rename.
+**Wrong if:** a pad saying "no preset" after a rename.
 
 *(check 87)*
 
@@ -1703,8 +1505,8 @@ hand).
 **Do:**
 1. Load a preset of yours (or make one with **as**: "CHECK 53"). Change
    the brightness, press **save**. Press save again with no change. Then
-   open the list and × it. `ls <home>/trash/presets/`.
-2. The list → **trash (n) ▸**. Restore the preset from L39.
+   open the list and × it. `ls <home>/trash/`.
+2. The list → **trash (n) ▸**. Restore the preset from step 1.
 3. Save over one preset twice, then restore the older copy.
 4. Click **empty trash…** once and wait 4 seconds. Click it, then
    something else. Click it twice.
@@ -1731,19 +1533,15 @@ click emptying the trash.
 
 #### L42. The unsaved dot from a step back
 
-**Superseded (2026-10-28):** there is no factory preset to load and no dim row or "save copy": use one of your own presets; the dot and the save chip are as described (L196).
-
 **Needs:** the copy.
 
-**Do:** load a factory preset on a slot that you have no copy of (dim in
-the list). Stand at arm's length, move a slider. Press the save chip.
+**Do:** load one of your presets on a pad. Stand at arm's length, move a
+slider. Press the save chip.
 
 **Right if:** you can see it is unsaved without leaning in: the save
-chip solid red, a red disc by the name, a small white disc on the slot
-button; the chip reads **save copy** and there is no reset; pressing it
-makes it read "save", the dot goes, the list shows the preset once,
-white (yours). ROUTING's header shows the same disc. A preset of yours
-reads "save".
+chip solid red, a red disc by the name, a small white disc on the pad's
+button; pressing save clears the dot. ROUTING's header shows the same
+disc.
 
 **Known, not a fail:** under "more", a module strip's save chip overlaps
 the end of its name.
@@ -1754,28 +1552,30 @@ the end of its name.
 
 **Needs:** this Mac and a second one, both running this build, and a
 folder in a cloud drive shared between you (set up as in
-[`SETUP.md`](SETUP.md), "Share presets with someone"). Try the missing
-folder (step 4) on a copy: `HYPERSPACE_HOME` pointed at a scratch
-folder. **Both Macs must be on the same build** — since plans 28 and 30
-a preset can carry modifiers, box positions and picture wiring that an
-older build ignores or refuses, and an older build that saves it throws
-them away (L122).
+[`SETUP.md`](SETUP.md), "Share loadable patches with someone"). Try the missing
+folder (step 4) on a scratch home: `HYPERSPACE_HOME` pointed at an
+empty folder. **Both Macs must be on the same build**: a preset can carry
+modifiers, box positions and picture wiring that an older build ignores
+or refuses, and an older build that saves it throws them away (L122).
 
 **Do:**
-1. Both Macs pointed at the same folder (`[library] path`). On Mac A,
+1. Both Macs pointed at the same folder (`path` in the `library`
+   namespace of each Mac's `machine.json`, set with the app closed). On Mac A,
    save a new preset (**as**). Watch Mac B's PRESETS list.
 2. On Mac B, load that preset. On Mac A, change it and save it again.
-3. Check `config.toml` and `bindings.json` in each home:
-   their dates do not change on a save, and neither they nor `machine.json` are in the
-   shared folder.
-4. On the scratch home, set `path` to a folder that does not exist and
-   launch. Look at the footer and the SYSTEM page, then try a save.
+3. Look in the shared folder and in each home: each Mac's `machine.json`
+   (its settings, its meta controller, its device settings) is in its
+   own home, and the shared folder holds patches only.
+4. On the scratch home, with the app closed, write a `machine.json` of
+   `{"schema": "hyperspace.machine/1", "library": {"path": "/no/such/folder"}}`
+   and launch. Look at the footer and the SYSTEM page, then try a save.
 5. Take Mac B offline. Save the same preset on both Macs. Bring B back
    online and wait for the sync.
 
 **Right if:** (1) the preset appears on B within a couple of seconds of
 the sync, no restart. (2) B re-applies it, as a hand edit of the file
-does. (3) untouched and not shared. (4) a warning says the shared library
+does. (3) no `machine.json` and no device or display file in the shared
+folder. (4) a warning says the shared library
 was not found; the SYSTEM page's library line is red and says "NOT
 FOUND, saves are off"; the save says "not saved"; no folder is created.
 (5) both entries show in the list (one under a name like
@@ -1793,108 +1593,87 @@ the shared folder; a folder created at step 4; only one entry at step 5.
 
 #### L44. One output is as it was
 
-**Needs:** laptop; the config with no `[[output.screens]]` list. Run
-before any config change for Part 2 (d). Without the camera, use
-recorded fake hands: `uv run python tools/hands_tape.py synth
-/tmp/hands.json`, then in the config under `[hands]` set `enabled =
-true` and `tape = "/tmp/hands.json"`.
+**Needs:** laptop; `machine.json` with no `screens` in its `output`
+namespace. Run before any output change for Part 2 (d).
 
-**Do:** launch. OUTPUT page. HANDS page: tick **Ghost hands**; press F5
-(TRIP).
+**Do:** launch. OUTPUT page. Load TRIP (or any patch with a warp).
 
 **Right if:** two windows as before, the render window where it was; the
 OUTPUT page shows under **Master dim** one block "1" with **scene** and
 **hands** ticked and **through effects** unticked, no dim of its own,
-and a "shows: scene" line ("shows: scene + hands over the effects" with
-a ghost hand showing); Screen, Fullscreen and the overlay rows follow as
-before; the picture is as on earlier builds; on TRIP the ghost hands are
-clean over a warped shape.
+and a "shows: scene" line; the laptop's display row reads output 1, with
+its Fullscreen and flips, and the overlay rows follow as before; the
+picture is as on earlier builds.
 
 **Wrong if:** any difference in the picture; a dim row of its own.
-
-**Changes:** remove the `tape` line afterwards.
 
 *(check 99)*
 
 #### L45. The HANDS page explains a bad setting
 
-**Needs:** laptop. (The camera part is B20.)
-
-**Do:** in the config under `[hands]` set `tape = "/tmp/no-such-tape.json"`;
-launch.
-
-**Right if:** the SYSTEM page lists a note starting `hands: `, and the
-HANDS page shows it in the warning colour where it used to say "tracker
-off".
-
-**Changes:** remove the `tape` line.
+**Waits for the Leap:** the hands do not run until the Leap is found
+(see the head of Part 2 (b)). Once it is: give `devices.leap` in
+`machine.json` a setting the tracker cannot take, launch, and check that
+the SYSTEM page lists a note starting `hands: ` and the HANDS page shows
+it in the warning colour where it would say "tracker off". (The camera
+part is B20.)
 
 *(check 100)*
 
-## The device list (on the copy)
+## Devices (on the copy)
 
-Plan 27 (the device registry). Every device — the desk, the pad, the
-hands, the bridge, a phone — is one entry in the config file's device
-list, and one line on the SYSTEM page. These entries change the config
-file **while the app runs**: the app reads the device list again about
-half a second after you save it. The blocks to paste are in
-`hyperspace-python/docs/plans/27-device-registry.md`, "The block to
-paste".
+Every device — the desk, a pad, a Kinect, an audio interface, the
+bridge, a phone, a recorded point cloud — is one line on the SYSTEM page
+(**devices**). Nothing lists them: what is plugged in is found and is on,
+a unit's role is what it is (`apc40`, `xbox`, `kinect-one`; a second of
+one role is `<role>-2`), and the meta controller's own devices (the
+bridge, OSC, MIDI out, recorded clouds) are keys of `meta` in
+`<home>/machine.json`, set by hand with the app closed.
+`uv run python tools/device_probe.py` prints what each bus reports.
 
 #### L72. Every device on the SYSTEM page
 
 **Needs:** laptop; the copy; the APC40 and the pad plugged in if you
 have them.
 
-**Do:**
-1. Launch on the copy as it is. SYSTEM page → **devices**.
-2. Quit. In `<home>/config.toml` replace the `[midi]`, `[gamepad]`,
-   `[hands]` and `[bridge]` sections with the "today's rig" block
-   (if the hands are on, write `enabled = true` on the `leap` entry and
-   move the `[hands]` lines under it). Launch again.
+**Do:** launch on the copy. SYSTEM page → **devices**.
 
-**Right if:** (1) one line per device: `pad · gamepad …`, `apc40 · midi
-· connected · 137 sources …` (or `lost` with no desk), `leap · hands …`,
-`bridge · bridge · off …`; one grey note per old section the file has
-("config: [midi] is now a [[devices]] entry …"); everything works as
-before. (2) the same lines and no note.
+**Right if:** one line per device: the app's own (`ndi`, `syphon`,
+`camera`, `control`), `apc40 · midi · connected · … sources …` (with the
+desk in), the pad under its model's role (`xbox · gamepad · connected …`),
+the meta controller's analyzers and the audio input each taps, and, when
+`meta` sets one up, the bridge. Nothing is listed that is not plugged in
+or set up.
 
-**Wrong if:** a device missing; a note for a section the file does not
-have; a note after the paste (an old section left in the file).
-
-**Changes:** the config file; keep the copy of it you started from.
+**Wrong if:** a device missing; a line for something that is not there.
 
 *(check 168)*
 
-#### L73. Change the device list while the app runs
+#### L73. Plug devices in and out while the app runs
 
-**Needs:** laptop; the copy, with the list from L72.
+**Needs:** laptop; the copy; a pad (two, if you have them); the APC40
+helps.
 
 **Do:**
-1. With the app running, set the `bridge` entry's `enabled = true`;
-   save.
-2. Write `role = "a:b"` on any entry; save. Then put it back; save.
-3. Add a second hands device: `[[devices]]`, `role = "leap2"`, `kind =
-   "hands"`; save. Then add a second pad: `role = "pad2"`, `kind =
-   "gamepad"`; save. Then set the `leap` entry's `enabled = false`; save.
+1. With the app running and the SYSTEM page's **devices** open, plug in
+   the pad. Unplug it; plug it back.
+2. Plug in a second pad.
+3. Do the same with the APC40.
 
-**Right if:** (1) within a second "devices: bridge changed — reopened"
-on SYSTEM and the bridge line no longer says `off`. (2) one note
-"config: [[devices]] not applied — … — the old list stands" and nothing
-else changes; put back, the list is followed again. (3) `leap2 · hands ·
-error: feeds 'hand', which leap already feeds — not opened`, the hands
-unchanged; `pad2 · gamepad · lost` (or `connected · … · glfw 1` with a
-second pad in), no error — two pads may run at once since plan 27 B6
-(F6); with `leap` off, `leap2` takes over.
+**Right if:** (1) within a couple of seconds the pad's line appears,
+`connected`; unplugged it reads `lost` (its line stays for the run, and
+rows on it rest), and plugged back it is `connected` again with the same
+role. (2) the second is `<role>-2`, `connected`; both pads work at once
+(F6). (3) the same for the desk, and its lights come back on its return.
 
-**Wrong if:** nothing happens after a save; a window moves or the app
-restarts; both hands devices `connected` at once; `pad2` an `error:` line.
+**Wrong if:** nothing happens on a plug; a window moves or the app
+restarts; a returning unit takes a new role.
 
-**Changes:** put the list back as it was.
+**Changes:** none.
 
 *(checks 173, 174)*
 
-#### L74. A broken device does not stop the show
+#### L74. A broken device does not stop the picture
 
 **Needs:** laptop; the copy; a text editor on the code. The APC40
 helps.
@@ -1915,17 +1694,17 @@ clears and the line reads `connected` (or `lost`) again.
 
 *(check 170)*
 
-#### L75. The pages offer what the rig lists
+#### L75. The pages offer what is plugged in
 
-**Needs:** laptop; the copy.
+**Needs:** laptop; the copy; the pad if you have it.
 
 **Do:** ROUTING page: open a row's source list. Right-click any slider
 (Brightness) and read its menu.
 
 **Right if:** the source list has the sound bands, then LFO 1–4, then
-the pad's sticks, the hands and `ext` lanes, in the order the device
-list gives them. The menu has Learn desk, Learn hand (with a tracker on)
-and Learn pad (with a pad connected), as before.
+the pad's sticks and, with the bridge set up, the `ext` lanes, in the
+order the SYSTEM page lists the devices. The menu has Learn desk and
+Learn pad (with a pad connected), as before.
 
 **Wrong if:** a device's sources missing from the list.
 
@@ -1935,22 +1714,25 @@ and Learn pad (with a pad connected), as before.
 
 **Needs:** laptop; the copy.
 
-**Do:** copy `hyperspace-python/tests/fixtures/clouds/knot.npz` into
-`<home>/clouds/` and add the recorded-cloud block to the device list;
-save. Watch the SYSTEM page. Then rename the file, add `loop = false`
-to the entry and save; rename the file back.
+**Do:**
+1. Copy `hyperspace-python/tests/fixtures/clouds/knot.npz` into
+   `<home>/clouds/`. With the app closed, add to the `meta` namespace of
+   `<home>/machine.json`: `"clouds": {"scan": {"file": "clouds/knot.npz"}}`.
+   Launch; watch the SYSTEM page.
+2. Rename the file; watch; rename it back.
+3. Quit; add `"loop": false` to the `scan` entry; launch.
 
-**Right if:** `scan · cloud · connected · 1 source · knot.npz · frame
+**Right if:** (1) `scan · cloud · connected · 1 source · knot.npz · frame
 n/16 · … points · 12 fps`, the frame counting through 16 at 12 frames a
 second (one loop about every 1⅓ seconds) and starting over; the picture
 shows the knot as dots threaded through the shape (L84 is the drawing's
-own entry).
-Renamed: `error: FileNotFoundError …`; back: `connected` within about
-10 seconds, the frame stopping at 16/16.
+own entry). (2) renamed: `error: FileNotFoundError …`; back: `connected`
+within about 10 seconds. (3) the frame stops at 16/16.
 
 **Wrong if:** the frame number races with the app's frame rate.
 
-**Changes:** remove the entry and the file.
+**Changes:** take `clouds` out of `meta` (app closed) and delete the
+file.
 
 *(check 190)*
 
@@ -1964,27 +1746,26 @@ online", with one bus.
 
 **Needs:** FL Studio; the *IAC bus*; music playing in the app.
 
-**Do:** in the config set `[bridge]` `enabled = true` and `out = "IAC"`.
-Launch, SYSTEM page. In FL Studio, take IAC as input and put a Fruity
+**Do:** with the app closed, add to the `meta` namespace of
+`<home>/machine.json`: `"bridge": {"out": "IAC"}`. Launch, SYSTEM page. In FL Studio, take IAC as input and put a Fruity
 Formula Controller or Peak Controller on pitch bend, channel 1.
 
 **Right if:** SYSTEM's bridge line (under **devices**) reads `bridge ·
 bridge · connected · 16 sources · 1 sink ·` the port, `pitch, 16 lanes`
 and a rising `sent` count; the FL controller moves with the lowest sound
-band. With plan 27, the first launch with the bridge on also says
-"bindings: [bridge] send is now sink rows in bindings.json …" (L78).
+band.
 
 **Wrong if:** the bridge line says `lost` or `error` (check the IAC
 name); no bridge line.
 
-**Changes:** set `[bridge] enabled = false` afterwards.
+**Changes:** take `bridge` out of `meta` afterwards (app closed).
 
 *(check 27)*
 
 #### L47. Receiving from FL Studio
 
-**Needs:** as L46, plus `[bridge]` `in = "IAC"` (a second IAC bus, or
-FL's own MIDI out).
+**Needs:** as L46, plus `"in": "IAC"` on `meta.bridge` (a second IAC
+bus, or FL's own MIDI out).
 
 **Do:** ROUTING page: add a route from `ext:0` to Brightness, **push**,
 depth 0.5. Send pitch bend on channel 1 from FL. Then stop FL.
@@ -1995,7 +1776,7 @@ brightness returns to its setting within a frame.
 **Wrong if:** nothing moves (check the encoding on both ends, and that the
 row is switched on).
 
-**Changes:** delete the route; undo the `[bridge]` lines.
+**Changes:** delete the route; take `bridge` out of `meta` (app closed).
 
 *(check 28)*
 
@@ -2009,7 +1790,7 @@ ch7`. Make brightness move by itself: ROUTING → `+ route`, LFO 1 →
 Brightness. Watch channel 7 in FL. Load another preset.
 
 **Right if:** the footer says "sent shape.1.bright → bridge:6 (into
-bindings.json)"; channel 7's pitch bend follows the brightness as it
+machine.json's meta.desk)"; channel 7's pitch bend follows the brightness as it
 moves with the LFO — not just the slider — and nothing is sent while it
 holds still; the other preset leaves the sending in place.
 
@@ -2019,19 +1800,20 @@ holds still; the other preset leaves the sending in place.
 
 *(check 181)*
 
-#### L78. The bridge's old "send" list becomes rows, once
+#### L78. The bridge's "send" list becomes rows, once
 
 **Needs:** as L46; a copy whose bridge has never been switched on.
 
 **Do:**
-1. In the config set the bridge on with `send = ["lane@analyzer:*",
-   "param:shape.1.bright"]` (on `[bridge]`, or on the bridge entry); launch.
+1. With the app closed, set `meta.bridge` in `<home>/machine.json` to
+   `{"out": "IAC", "send": ["lane@analyzer:*", "param:shape.1.bright"]}`;
+   launch.
 2. Quit and launch again.
-3. ROUTING → **sinks**: × every row. Change anything in the config file,
-   save; quit and launch again.
+3. ROUTING → **sinks**: × every row. Quit and launch again.
 
 **Right if:** (1) one note "bindings: [bridge] send is now sink rows in
-bindings.json (lane@analyzer:* → bridge:0, param:shape.1.bright → bridge:6) …"; the
+the meta controller's rows (lane@analyzer:* → bridge:0,
+param:shape.1.bright → bridge:6) …"; the
 sinks section lists "every lane → bridge:0" and "param shape.1.bright →
 bridge:6"; SYSTEM: `bridge · bridge · connected · 16 sources · 2 sinks
 …`; FL gets the lanes as before and brightness on channel 7; the source
@@ -2065,45 +1847,19 @@ the preset's unsaved dot stays off.
 
 *(check 183)*
 
-#### L80. The hands' own port, now a device
+#### L80. The hands' own MIDI port
 
-**Needs:** FL Studio; the IAC bus; the copy; the hand camera, or a
-recorded hand tape (`[hands] tape`).
+**Waits for the Leap:** the hands do not run until the Leap is found
+(see the head of Part 2 (b)). Once they do: with FL Studio on the IAC
+bus, give `devices.leap` in `machine.json` `"out": "IAC"` (app closed),
+launch and raise the right hand. SYSTEM shows the leap line and under it
+`hands-daw · midi-out · connected · … · IAC … · leap's DAW out · cc …`;
+FL's knobs follow the hands; with the IAC bus taken offline for a few
+seconds the line says `lost`, and within about 2 seconds of its return
+`connected`, FL's knobs jumping to where the hands are. FL lists no
+second "Hyperspace Hands" port.
 
-**Do:** hands on with `out = "IAC"`. Launch, raise the right hand. Take
-the IAC bus offline in Audio MIDI Setup for a few seconds, then back.
-
-**Right if:** SYSTEM shows the leap line and under it `hands-daw ·
-midi-out · connected · 0 sources · 0 sinks · IAC …  · leap's DAW out ·
-cc …`; FL's knobs follow the hands; offline the line says `lost`, and
-within about 2 seconds of the bus coming back it says `connected` and
-FL's knobs jump to where the hands are. FL lists no second "Hyperspace
-Hands" port.
-
-**Wrong if:** no messages; no jump after the reconnect; a second
-"Hyperspace Hands".
-
-**Changes:** put `out` back.
-
-*(check 184)*
-
-#### L81. The hands' port in the device list
-
-**Needs:** the copy, with a device list and the hands on.
-
-**Do:** put `out = "IAC"` on the `leap` entry; launch. Then remove it
-and add an entry `role = "daw"`, `kind = "midi-out"`, `port = "IAC"`,
-`carries = "leap"`; launch.
-
-**Right if:** first: one note "config: [hands] out is now a [[devices]]
-entry (role = 'hands-daw', …)" and a `hands-daw` line naming the bus.
-Second: no `hands-daw` line; the `daw` line carries the hands.
-
-**Wrong if:** two lines both carrying the hands.
-
-**Changes:** put the entries back.
-
-*(check 185)*
+*(checks 184, 185)*
 
 ## The shapes in four dimensions
 
@@ -2457,15 +2213,12 @@ always six-sided, whatever shape a face is.
 
 *(check 131)*
 
-#### L66. The factory presets with music
-
-**Superseded (2026-10-28):** no preset ships. Run this with your own presets with faces on.
+#### L66. The presets with music
 
 **Needs:** laptop, music with quiet and loud passages.
 
-**Do:** house presets hex-engine, ember-orbit and spiral-silk; the party
-show's FACES (F2) and TRIP (F5); then one of your own presets with faces
-on.
+**Do:** hex-engine, ember-orbit, spiral-silk, FACES and TRIP where your
+library has them; then one of your own presets with faces on.
 
 **Right if:** quiet music visibly moves the faces; loud music stays
 readable, nothing stuck all white or all black (EMBER not black, SPIRAL
@@ -2516,14 +2269,16 @@ together, and the shape and the ghost hands share one camera, so the
 hands can be drawn inside the shape. A preset can say how its picture
 is wired, in its file. **No factory preset uses any of it**: these
 entries copy a test preset into the copy's library. Before any of them,
-open `~/Hyperspace-try/config.toml` and, if it has a `[library] path`
-line, delete that line (on the copy only), so the presets you copy in
-go to the copy's own `presets` folder and never to the shared Drive
-folder. A preset file in `<home>/presets/` shows in the PRESETS list by
-its file name.
+check that `library.path` in `~/Hyperspace-try/machine.json` names the
+library copy (Before you start, step 1), never the shared Drive folder.
+A preset file in `<library>/loadable/` shows in the PRESETS list by its
+file name.
 
-The test preset is `hyperspace-python/tests/fixtures/presets/hands-lines.json`.
-Some entries use a variant: copy that file into `<home>/presets/` under
+These entries start from a test preset, `hands-lines.json`, or a variant
+of it. **That fixture is not in the repository** (nor are
+`palette-hands.json`, `acid-scene.json` and `wired-outputs.json` below):
+an entry that names one has no file to start from until a preset with the
+same wiring is built on GRAPH and saved under that name. Some entries use a variant: copy that file into `<library>/loadable/` under
 the new name, open the copy in a text editor and replace the part that
 starts `"graph": {"nodes": [` and ends `]},` with the line given:
 
@@ -2537,10 +2292,9 @@ starts `"graph": {"nodes": [` and ends `]},` with the line given:
 - `two-hands.json`: `"graph": {"nodes": [{"kind": "hands", "into":
   "scene"}, {"kind": "hands", "instance": 2}]},`
 
-Entries marked "(tape)" need hands: the hand camera, or recorded fake
-hands as in L44 (`uv run python tools/hands_tape.py synth
-/tmp/hands.json`, then `enabled = true` and `tape = "/tmp/hands.json"`
-on the hands entry), with **Ghost hands** ticked on the HANDS page.
+Entries marked "(tape)" need hands, with **Ghost hands** ticked on the
+HANDS page: they wait for the Leap to be found (see the head of Part 2
+(b)).
 
 #### L82. The golden pictures match (the gate Mac)
 
@@ -2585,11 +2339,11 @@ strokes** on the shape panel is unticked).
 
 #### L84. A recorded point cloud in the picture (on the copy)
 
-**Needs:** laptop; the copy, with the device list from L72.
+**Needs:** laptop; the copy.
 
 **Do:**
-1. Add the recorded-cloud block to the device list (as L76), but do not
-   copy the file in yet; save. Watch SYSTEM's last lines.
+1. With the app closed, add the `scan` cloud to `meta` (as L76), but do
+   not copy the file in yet; launch. Watch SYSTEM's last lines.
 2. Copy `hyperspace-python/tests/fixtures/clouds/knot.npz` into
    `<home>/clouds/`. Load LEGACY 6.
 3. Roll the mouse wheel and drag to pan; select the scene node → move
@@ -2598,7 +2352,7 @@ strokes** on the shape panel is unticked).
    and Cloud colours (they have no page of their own); right-click each →
    **Learn desk** (APC40) or drag its slider on ROUTING; then load another
    preset.
-5. Remove the entry; save.
+5. Quit; take `clouds` out of `meta`; launch.
 
 **Right if:** (1) the picture is unchanged, the `scan` line says
 `error: …`, and the GPU lines include `cloud 0.00` above `scene`.
@@ -2703,7 +2457,7 @@ save a preset that uses one.
 **Needs:** laptop; the copy; hands (tape).
 
 **Do:**
-1. Copy `hands-lines.json` into `<home>/presets/`. Load PARTY WAKE and
+1. Copy `hands-lines.json` into `<library>/loadable/`. Load PARTY WAKE and
    watch the hands for a few seconds. Load HANDS-LINES. Then load TRIP,
    then press ⌘Z.
 2. LOOKBACK page with PARTY WAKE, then with HANDS-LINES.
@@ -2827,9 +2581,10 @@ of the picture's wiring, and a preset can put one somewhere other than
 the end of the chain: the colour palette on the hands only, on one
 screen only, or a second acid before the trail. **No factory preset
 does it**: these entries copy test presets into the copy's library, as
-for the render graph above (delete any `[library] path` line on the
-copy first). The test presets are in
-`hyperspace-python/tests/fixtures/presets/`:
+for the render graph above (the copy's library the library copy). **The three test presets below are not in
+`hyperspace-python/tests/fixtures/presets/`**: an entry that names one
+needs a preset with that wiring built on GRAPH and saved under that name
+first.
 
 - `palette-hands.json` — PARTY TRACER's look with the palette on the
   hands only;
@@ -2908,7 +2663,7 @@ faces row lists Warp; SYSTEM has no `warp` line.
 **Needs:** laptop; the copy; hands (the hand camera, or the recorded
 hands of L44), **Ghost hands** ticked.
 
-**Do:** copy `palette-hands.json` into `<home>/presets/` and load
+**Do:** copy `palette-hands.json` into `<library>/loadable/` and load
 PALETTE-HANDS; SYSTEM page; move the hands; then take them out of view.
 
 **Right if:** the hands turn a slice of blue-cyan (they are pale, so it
@@ -3224,7 +2979,7 @@ route on it; select its box; Delete.
 
 **Right if:** 1: the route and the macro's cable go together and ⌘Z
 brings both back; 2: the cable stays and the top line says it is the
-session's (bindings.json); 3: the macro's label and every cable from it
+meta controller's; 3: the macro's label and every cable from it
 go, the knob stays, ⌘Z puts them back; 4: the box goes, its route stays
 and does nothing.
 
@@ -3270,73 +3025,39 @@ removes them, ⌘Z brings them back; the last three are refused in words.
 **Needs:** laptop; the copy.
 
 **Do:** build two modifiers on GRAPH; save as a new preset; load
-another, then this one; open `<home>/bindings.json` and the preset's
+another, then this one; open `<home>/machine.json` and the preset's
 file in a text editor.
 
 **Right if:** the modifiers come back as they were; the preset file has
-a `"modifiers"` list after `"routes"`; `bindings.json` says nothing of
-modifiers; a factory preset loads with no note and no modifiers.
+a `"modifiers"` list after `"routes"`; `meta.desk` in `machine.json`
+says nothing of modifiers; another preset loads with no note and no
+modifiers.
 
-**Wrong if:** modifiers in `bindings.json`; a red dot on a factory
-preset just loaded.
+**Wrong if:** modifiers in `machine.json`; a red dot on a preset just
+loaded.
 
 *(check 238)*
-
-#### L118. A desk template's modifiers (on the copy)
-
-**Needs:** laptop; the copy.
-
-**Do:** copy `tests/fixtures/modifiers/desk/mod-rig.json` into
-`<home>/desk/` and `tests/fixtures/modifiers/presets/mod-templated.json`
-into `<home>/presets/`; load MOD-TEMPLATED; save a copy and give the
-copy's first modifier a longer release; save. Change the release in the
-template file and load each preset again.
-
-**Right if:** both show the template's modifiers; the copy keeps its own
-release; the template's change reaches the other.
-
-**Wrong if:** the saved copy holds every template modifier.
-
-*(check 239)*
 
 #### L119. Boxes stay where you put them (on the copy)
 
 **Needs:** laptop; the copy.
 
 **Do:** load TRIP and save it as a new preset; GRAPH. Drag the `shape`
-box; save; load another preset and this one again. Drag an LFO's box.
+box; save; load another preset and this one again. Drag the `analyzer`
+box (the meta controller's); quit and launch.
 Press **tidy**, then ⌘Z and ⇧⌘Z.
 
 **Right if:** dragging `shape` puts a red dot on the preset and it comes
 back where you dropped it; the preset file ends with a `"layout"`;
-dragging the LFO marks the show instead; **tidy** lines everything up
+dragging the analyzer puts no dot on the preset, and it is where you
+left it after the relaunch (the meta controller saves itself); **tidy** lines everything up
 left to right (controllers, LFOs, modifiers, macros, settings, the
 picture, the outputs) and is one undo step each way.
 
-**Wrong if:** a box jumps back while you drag it; a red dot on a factory
-preset just loaded.
+**Wrong if:** a box jumps back while you drag it; a red dot on a preset
+just loaded.
 
 *(check 244)*
-
-#### L120. A desk template as one box (on the copy)
-
-**Needs:** laptop; the copy. The APC40 not needed.
-
-**Do:** copy `tests/fixtures/desk-templates/desk/fixture-shape.json`
-into `<home>/desk/` and `tests/fixtures/desk-templates/presets/templated.json`
-into `<home>/presets/`; load TEMPLATED; GRAPH. Find the box *template
-fixture shape* and click its **+**. Delete D1's cable. Drag D3's pin on
-the template box onto `shape.1.speed`'s square pin. Save as a new preset
-and open its file.
-
-**Right if:** closed, the box lists 7 controls and no cables; opened, 5
-cables; the saved file says `"desk_template": "fixture shape"` and its
-`"desk"` has D1 dark and D3 on `shape.1.speed`; the template file is
-unchanged.
-
-**Wrong if:** no template box; the template file changed.
-
-*(check 257)*
 
 #### L121. A preset from before this build loads with no note (on the copy)
 
@@ -3354,8 +3075,8 @@ GRAPH draws every route; the saved file gains no `"modifiers"`,
 
 #### L122. A patch shared between two Macs
 
-**Needs:** two Macs **both on this build** (the branch above, or `main`
-once merged), sharing a library folder as in L43.
+**Needs:** two Macs **both on this build**, sharing a library folder as
+in L43.
 
 **Do:** on Mac A build B43's patch (or any two modifiers and a route),
 drag its boxes about, and save it as a new preset. Load it on Mac B;
@@ -3379,8 +3100,8 @@ ports it has, how many are wired, what is loudest right now), and **one
 wire between two boxes** however many settings are mapped between them.
 Click a box's **+** to open it (its ports, as before) — the real cables
 appear only when both boxes are open. The routes and the modifiers are
-edited on GRAPH now; ROUTING keeps the desk, the macros, the session's
-rows and the sinks, with a line at the top pointing to GRAPH.
+edited on GRAPH now; ROUTING keeps the desk, the macros, the meta
+controller's rows and the sinks, with a line at the top pointing to GRAPH.
 
 #### L123. The closed graph reads at a glance
 
@@ -3488,7 +3209,7 @@ desk line → Learn, move a knob. Click "routes and modifiers: the GRAPH
 page". Then right-click any slider → Route a lane here….
 
 **Right if:** no route rows and no MODIFIERS strip on ROUTING; the desk,
-macros, session and sinks exactly as before; the line opens GRAPH;
+macros, meta controller and sinks exactly as before; the line opens GRAPH;
 "Route a lane here…" opens GRAPH too.
 
 **Wrong if:** anything in the desk section changed.
@@ -3519,7 +3240,7 @@ The page never scrolls.
 
 **Needs:** laptop; the copy.
 
-**Do:** copy `palette-glass.json` into `<home>/presets/` as
+**Do:** copy `palette-glass.json` into `<library>/loadable/` as
 `old-glass.json`; in it replace `"fx.palette.hue_from": 170.0,
 "fx.palette.hue_to": 230.0` with `"fx.palette.centre": 200.0,
 "fx.palette.width": 60.0` (the way a preset saved before this build
@@ -3889,11 +3610,13 @@ read.
 #### L149. Syphon and NDI in
 
 **Needs:** laptop; Resolume or TouchDesigner; a second Mac for the
-network case. `kind = "syphon"` and `kind = "ndi"` in `[[devices]]`.
+network case. The `syphon` and `ndi` devices are the app's own: always
+listed, nothing to set up.
 
 **Do:** on the Live tab put a Syphon server, then a Resolume NDI sender,
 then a TouchDesigner sender from the second Mac, on the backdrop. Quit and
-restart each sender. Where mDNS is blocked, add `extra_ips`.
+restart each sender. Where mDNS is blocked, give `devices.ndi` in
+`machine.json` an `"extra_ips"` list (app closed).
 
 **Right if:** each appears in a few seconds, upright; a quit sender holds
 its last frame a second, goes black and returns by itself.
@@ -3907,9 +3630,12 @@ relaunch to return.
 
 **Needs:** laptop; Resolume or TouchDesigner; a second screen.
 
-**Do:** set `syphon = "hs"` and `ndi = "hs"` on `[output]`; receive in
-Resolume and TouchDesigner. Give output 2 `window = false`. Resize and
-move output 1's window.
+**Do:** with the app closed, set `"syphon": "hs"` and `"ndi": "hs"` in
+`machine.json`'s `output` namespace; launch; receive in Resolume and
+TouchDesigner. Quit, and replace those two keys with two outputs:
+`"screens": {"1": {"syphon": "hs", "ndi": "hs"}, "2": {"window": false}}`
+(with `screens`, each output's own entry names what it publishes);
+launch. Resize and move output 1's window.
 
 **Right if:** the picture arrives upright at the render size (not 4K);
 SYSTEM shows both publishers at about 60 fps, NDI's readback near 4 ms;
@@ -4073,15 +3799,8 @@ opening a `/5` file.
 
 ## Plan 35: the free frame (L158–L162)
 
-Plan 35's tests: the frame is wired, so **three `/6` fixtures**
-(`blank-frame`, `channel-out-only`, `through-one-output`) and **24 new
-goldens** (741; the 717 before it did not move) are in
-`tests/golden/frames/`; each golden output state (scene off, hands
-through, …) is written as that output's own wires, with the window mutes
-on; and a **signature test** (`graph.signature`, 125 cases in
-`tests/fixtures/frame-signatures.json`) proves the wired frame builds the
-node-for-node frame the deleted `default_graph` built. L82 now ends "all
-757 frames match their goldens".
+The frame is wired: each golden output state (scene off, hands through,
+…) is written as that output's own wires, with the window mutes on.
 
 #### L158. A new preset, and the owner's delete sequence
 
@@ -4292,44 +4011,40 @@ on this build it opens on both.
 
 *(check 341)*
 
-## Row 394: the library on the newest schema (L168)
+## The shared library on the newest schema (L168)
 
-The owner, 2026-10-25: old schemas get no long-term support — both Macs
-always run the newest build — so every save is `hyperspace.preset/6`, and
-the library is moved there once with `tools/migrate_library.py`. On
-`preset-schema-6`.
+Both Macs always run the newest build, and an older file is refused in
+words naming `tools/migrate_library.py`: the library is lifted once, by
+that tool, to `hyperspace.loadable/28` (the patches to the current
+`hyperspace.patch`).
 
-#### L168. The library migrated to `/6`; both Macs on this build
+#### L168. The shared library migrated; both Macs on this build
 
-**Needs:** both Macs on this build, sharing the library (`[library] path`).
+**Needs:** both Macs on this build, sharing the library (`path` in each
+Mac's `library` namespace), Hyperspace quit on both.
 
 **Do:** on one Mac, `uv run python tools/migrate_library.py` (a dry run:
 it writes nothing) and read the report; then add `--apply` and note the
-backup folder it prints. Let the cloud sync. Open `glimmer-bug`, `moo`,
-`reeeeeeeel`, a macro preset and a few others on both Macs; save one
-untouched; run the dry run again.
+backup folder it prints. Let the cloud sync. Then `--apply` on the other
+Mac, for its own home. Open `glimmer-bug`, `moo`, `reeeeeeeel`, a macro
+preset and a few others on both Macs; save one untouched; run the dry run
+again.
 
-**Right if:** every preset is listed `→ 6`, `picture: same`, `fixed point:
-yes`; after `--apply` every preset file says `hyperspace.preset/6` under
-its own name, each looks as before on both Macs, the untouched save leaves
-the file's bytes as they were, and the second dry run leaves every preset
-untouched.
+**Right if:** every patch is listed with `round-trip picture: same` and
+`fixed point: yes`; after `--apply` every file says `hyperspace.loadable/28`
+under its own name in `loadable/`, each looks as before on both Macs, the
+untouched save leaves the file's bytes as they were, and the second dry
+run finds nothing to do.
 
-**Wrong if:** a preset in the "not written" list, a look that moved, a
-renamed or missing file, or a `/6` that changes on an untouched save.
+**Wrong if:** a patch in the "not written" list, a look that moved, a
+renamed or missing file, or a file that changes on an untouched save.
 
-*(check 353)*
+*(checks 353, 368)*
 
-## Plan 36: the WYSIWYG graph (L169-L173)
+## Plan 36: the WYSIWYG graph (L169-L172)
 
-Plan 36's tests: the fast tier is 3,941 passed (2 skipped) and the goldens
-128 passed over 757 pictures, nine of them re-recorded (hand check 369 and
-register rows 405, 406, 408, 414); `tests/test_outputs_bus.py`,
-`tests/test_lookback_dream_nodes.py`, `tests/test_graph_starters.py` and
-`tests/test_graph_patch_only.py` are its own. A new preset is no longer
-black: L158 above (check 342) describes the plan 35 build, and L170 is its
-replacement. The checks are 354-369 (group AG); a `/7` file is refused by an
-older build, so L173 is last.
+A new preset is not black: L170 replaces L158 (check 342). The checks are
+354-369 (group AG).
 
 #### L169. The quick wins; rewire output 1; cut a bus cable; All outputs stays put
 
@@ -4375,7 +4090,7 @@ something you cannot see.
 
 #### L171. Tracers without the dream; the dream alone; `party-wake` live
 
-**Needs:** laptop; the copy; the dream worker on (`[dream] enabled`); a
+**Needs:** laptop; the copy; the dream worker on (the default); a
 clip.
 
 **Do:** with the tracers starter, watch the dream worker; add a dream and
@@ -4409,34 +4124,11 @@ mute is on.
 
 *(checks 367, 369)*
 
-#### L173. The libraries migrated to `/7`; both Macs on this build
-
-**Needs:** both Macs on this build, sharing the library.
-
-**Do:** as L168 with `/7`: the dry run, `--apply` (note the backup folder),
-let the cloud sync, open a handful of presets on both Macs, save one
-untouched, run the dry run again.
-
-**Right if:** every preset is listed `→ 7`, `picture: same`, `fixed point:
-yes`; every file then says `hyperspace.preset/7` under its own name; the
-untouched save changes nothing; the second dry run leaves all untouched.
-
-**Wrong if:** a preset skipped, a look moved, a file lost, or a `/7` that
-changes when saved untouched.
-
-*(check 368)*
-
 ## Plan 37: nodes as pictures, and the faces (L174-L178)
 
 On GRAPH, a node that makes a picture is now drawn as that picture: a
 small, live image under its title. The app only makes these images for
 the nodes you can see, so panning or hiding nodes makes them cheaper.
-
-Plan 37's tests: the fast tier is 4,035 passed (2 skipped) and the
-goldens 128 passed, with none of the 757 pictures moved.
-`tests/test_thumbnails.py`, `tests/test_graph_hover.py`,
-`tests/test_graph_areas.py` (the backward-wire sweep) and
-`tests/test_faces_map.py` are its own.
 
 The face patterns are not cut yet. The owner picks which stay (L177),
 and a later build drops the rest. The checks are 370–376 (group AH);
@@ -4549,11 +4241,14 @@ pattern, or white faces.
 
 #### L178. `acid-scene` draws forward
 
-**Needs:** laptop; a scratch home with no `[library]` and no devices.
+**Needs:** laptop; a scratch home (`HYPERSPACE_HOME` at an empty
+folder, its `machine.json` naming an empty scratch library in
+`library.path`); an `acid-scene` preset (the fixture is not in the
+repository: see "Shader nodes").
 
 **Do:**
-1. Copy `tests/fixtures/presets/acid-scene.json` into the scratch home's
-   `presets/`, load it, and open GRAPH.
+1. Copy `acid-scene.json` into the scratch library's `loadable/`, load
+   it, and open GRAPH.
 2. Follow the effect acid.2 from the scene into the look-back and on to
    the composite.
 3. Drag acid.2 elsewhere and reload.
@@ -4575,9 +4270,7 @@ freezes what every screen shows: the projector keeps the look it had,
 still moving with the music, while everything you do afterwards appears
 only behind GRAPH's nodes (the *preview*). A small red-framed **PROJECTOR**
 picture in the canvas's corner shows what the room sees. **take** puts the
-preview on the projector; **drop** throws it away. Its tests are in
-`tests/test_hold.py` (32; the fast tier 3,990 passed, 2 skipped; no golden
-moved). The checks are 377-383 (group AI); the desk buttons are A48 in
+preview on the projector; **drop** throws it away. The checks are 377-383 (group AI); the desk buttons are A48 in
 Part 2. These are best run with the projector or the TV as a second
 screen, so you can see the room's picture and the laptop's at once.
 
@@ -4657,18 +4350,13 @@ person's shape as a mask (`segment.1.mask`). A **matte** turns any picture
 into a mask (its bright parts, its coverage, or a colour), a **cut** cuts a
 picture by a mask, and **edges** is a new effect that draws a picture's
 outlines. A mask is a purple cable; wired straight into a window it shows
-white where it passes and black elsewhere. On `plan-39-vision`; run
-`uv sync` first (it adds Apple Vision's Python wrapper). The first time a
+white where it passes and black elsewhere. Run `uv sync` first (it adds
+Apple Vision's Python wrapper). The first time a
 camera opens, macOS asks whether the terminal may use it: allow it. A
 preset with a segment, matte or cut shows black on an older build, so
 **both Macs run this build before such a preset is shared**.
 
-Its tests: the fast tier is 4,105 passed (2 skipped) and the goldens 136
-passed over 789 pictures, 32 of them new and 8 re-recorded (the two
-backdrop fixtures, for the honest cut-through: L188). Its own files are
-`tests/render/test_effect_pass.py`, `tests/test_graph_masks.py`,
-`tests/test_graph_cut.py`, `tests/render/test_segment_and_dream_workers.py`,
-`tests/test_graph_segment.py` and `tests/test_graph_matte_cut.py`. Two tests
+Two tests
 run the real models once each on a made-up frame; they are in the `live`
 tier, so `uv run pytest -q` leaves them out: run them with
 `uv run pytest -q --all tests/render/test_segment_and_dream_workers.py` (Vision only on a Mac). The
@@ -4846,15 +4534,10 @@ preset, a sheet asks which one wins. The app also says which devices a
 preset wants that are not plugged in, and says so again when one arrives.
 The old fx "module presets" are gone; the FX page stays.
 
-Run these on the copy (`export HYPERSPACE_HOME=~/Hyperspace-try`) with the
-`[library] path` line in the copy's `config.toml` commented out, so a
-saved patch stays on the copy and never reaches the shared Drive folder. A
-preset with a group is a new file version (`/8`) that an older build will
-not open, so **both Macs run this build before such a preset is shared**.
-Its tests: the fast tier is 4,320 passed (2 skipped), the goldens 144
-passed with none moved; its own files are `tests/test_patches.py`,
-`tests/test_graph_groups.py` and `tests/test_device_wants.py`. The checks
-are 394-401 (group AK); the two with the APC40 are A49 and A50 in Part 2.
+Run these on the copy (`export HYPERSPACE_HOME=~/Hyperspace-try`), whose
+`library.path` names the library copy, so a saved patch never reaches the
+shared Drive folder. **Both Macs run this build before a
+preset with a group is shared.** The checks are 394-401 (group AK); the two with the APC40 are A49 and A50 in Part 2.
 
 #### L189. Group some nodes, open them, ungroup them
 
@@ -4888,7 +4571,7 @@ the stub.
 
 **Do:** group `warp`, `doublevision` and `fractals` in `party-noita`,
 select the group and press **save as patch…** on its side panel; name it
-"noita core" and save. Look in `~/Hyperspace-try/patches/`. Press **new**,
+"noita core" and save. Look in `<library>/patches/`. Press **new**,
 press **patches** on GRAPH's head and read the list, then right-click the
 canvas → **spawn ▸ noita core**. Drag `scene` onto the box's `in` plug and
 its `out` plug onto All outputs; then ⌘Z three times. Press **new** again,
@@ -4905,7 +4588,7 @@ scene and says "no node tripcolour" for the other. The second save is
 refused ("a patch named noita core exists …"). A click on a name in the
 PRESETS fold does nothing; rename and × work.
 
-**Wrong if:** a preset or `bindings.json` changes when you spawn; the
+**Wrong if:** a preset or the meta controller's desk rows change when you spawn; the
 spawn takes more than one ⌘Z; wire as saved plugs into a socket that
 was already in use; the second save overwrites the first.
 
@@ -4929,18 +4612,18 @@ splice takes two ⌘Z.
 
 *(check 396)*
 
-#### L192. A preset that wants a Leap on a rig without one
+#### L192. A preset that wants a Leap on a Mac without one
 
-**Needs:** laptop with no hands device in its `config.toml`; the copy; the
-acid wash patch (A49 copies it in).
+**Needs:** laptop (the Leap is never found on this build, so every Mac is
+one without it); the copy; the acid wash patch (A49 copies it in).
 
 **Do:** load a preset with acid wash in it (A49), read the group's box and
 GRAPH's head. Press **new** and spawn acid wash; read the head's line.
 Then spawn it into `party-acid` and answer **keep all existing**, Spawn.
 
-**Right if:** the box says "waits for leap (not in this rig): right hand
-y" and the grey Leap placeholder is drawn as before; both spawns end their
-line "waits for leap (not in this rig): right hand y", and the second
+**Right if:** the box says "waits for leap (not set up on this Mac): right
+hand y" and the grey Leap placeholder is drawn as before; both spawns end
+their line "waits for leap (not set up on this Mac): right hand y", and the second
 does not mention K1.
 
 **Wrong if:** a spawn says nothing about the Leap, or names K1 after you
@@ -5007,40 +4690,38 @@ the new line; the knob moves nothing; macro ▸ on the BPM.
 
 *(check 402)*
 
-## One tier: the PRESETS page (L196; plan 41)
+## One tier: the PRESETS page (L196)
 
 #### L196. The PRESETS page is the library
 
 **Needs:** laptop, the copy (on the Drive library).
 
 **Do:**
-1. Open PRESETS. Read it top to bottom: the strip, the list, the patches
-   fold, the show line.
-2. Click a preset in the list. Click **rename** on another, type a name,
-   press Enter. Click **×** on a third.
-3. Open **trash (n) ▸** at the foot of the list and take the third back.
-4. Open the **patches** fold; rename one, × one.
-5. Open **open ▾** on the show line, then **as**, name a show, and
-   **new**.
+1. Open PRESETS. Read it top to bottom: the strip, the library's notes,
+   the browser.
+2. Click a preset in the browser. Rename another, type a name, press
+   Enter. × a third.
+3. Open the trash (the archive icon) and take the third back.
+4. Open the spawnable patches (the boxes icon); rename one, × one.
+5. Quit and launch.
 6. On the desk press F1–F8 and a clip-row pad; hold an empty pad.
 
-**Right if:** (1) the strip reads ◀ name ● ▶ · new · save · as; the list
-fills the page with every preset in the library and no others; the show
-line reads "show · the desk's pads, the session, the rig's wires", then
-the show's name, a red dot while unsaved, **open ▾**, **save**, **as**,
-**new**. Nothing reads "starts on", "F1–F8", "show hidden", "factory" or
-"save copy", and no row is dim. (2) the click loads it and the strip
-names it; the rename sticks and the shows that name it follow; the × puts
-the file in the trash. (3) it is back in the list. (4) the same chips, no
-pick. (5) a new show is called `untitled` with an empty bank. (6) the
-pads still load and save; holding an empty pad saves into it.
+**Right if:** (1) the strip reads name ● · new · save · as; the browser
+fills the page with every preset in the library and no others, by
+folder. Nothing reads "show", "install", "starts on", "show hidden",
+"factory" or "save copy": the meta controller has no line here, as it
+saves itself. (2) the click loads it and the strip names it; the rename
+sticks and the pads that name it follow; the × puts the file in the
+trash. (3) it is back in the browser. (4) the same chips, no pick. (5)
+the pads hold what they held before the quit, with no save asked for.
+(6) the pads still load and save; holding an empty pad saves into it.
 
-**Wrong if:** a pill row, a "starts on" picker, a preset drop-down or a
-module-preset fold on the page; a row that cannot be renamed or deleted;
-a pad that loads nothing.
+**Wrong if:** a pill row, a "starts on" picker, a show or install line,
+or a module-preset fold on the page; a row that cannot be renamed or
+deleted; a pad that loads nothing.
 
-**Changes:** presets in your copy (renamed, trashed and restored), a new
-show file; remove them with × if you do not want them.
+**Changes:** presets in your copy (renamed, trashed and restored); remove
+them with × if you do not want them.
 
 *(check 403)*
 
@@ -5174,15 +4855,17 @@ inputs 1 and 5.
    **Listen to mic**.
 2. Pick **input 1** under the list, play into input 1; then pick
    **input 5** and play into input 5.
-3. Add to the device list an entry `role = "scarlett"`, `kind =
-   "audio-in"`, `device = "Scarlett 18i20"` (config.toml's `[[devices]]`
-   on a Mac with no list yet, else `devices.json`). Look at SYSTEM.
+3. `uv run python tools/device_probe.py` and note the role its `audio`
+   line gives the Scarlett. Quit the app; in `<home>/machine.json` add to
+   `meta` `"analyzers": {"scar-1": {"source": "<that role>", "taps": [[1, 1.0]], "name": "kick"}}`
+   (an audio interface is listed by the analyzers that tap it). Launch;
+   look at SYSTEM.
 4. Unplug the Scarlett for ten seconds, then plug it back in.
 
 **Right if:** (1) the stream opens with no error. (2) the meters move only
-for the input picked, and the switch is immediate. (3) SYSTEM says
-`scarlett  connected` and "Scarlett 18i20 · 18 ch · 48.0 kHz" (CoreAudio
-hands all 18 on one stream). (4) the line goes `lost`, "went away", and
+for the input picked, and the switch is immediate. (3) SYSTEM lists the
+Scarlett under its role, `connected`, and "Scarlett 18i20 · 18 ch ·
+48.0 kHz" (CoreAudio hands all 18 on one stream), with `kick` under it. (4) the line goes `lost`, "went away", and
 comes back `connected` within a few seconds of the plug, with no restart.
 
 **Wrong if:** fewer than 18 channels; an error opening the stream; a
@@ -5195,8 +4878,10 @@ channel's sound heard on another input; no reconnect.
 **Needs:** laptop, BlackHole 16ch installed, FL Studio with its mixer
 inserts routed to BlackHole's outputs 1–16.
 
-**Do:** list `role = "fl"`, `kind = "audio-in"`, `device = "BlackHole
-16ch"`; play a beat in FL with the kick on insert 1.
+**Do:** with the app closed, add an analyzer on BlackHole to `meta.analyzers`
+in `<home>/machine.json` (`"fl-1": {"source": "blackhole-16ch", "taps": [[1, 1.0]]}`;
+`blackhole-16ch` is its catalog role); launch; play a beat in FL with the
+kick on insert 1.
 
 **Right if:** SYSTEM says "BlackHole 16ch · 16 ch"; on AUDIO, BlackHole
 picked and **input 1** chosen, the meters follow the kick alone.
@@ -5222,32 +4907,34 @@ comes first after the analyzer devices.
 
 #### L204. Two analyzers on two inputs drive two things
 
-**Needs:** laptop, the Scarlett listed as in L201, a kick on input 1 and a
-voice on input 5.
+**Needs:** laptop, the Scarlett with `kick` as in L201, a kick on input 1
+and a voice on input 5.
 
 **Do:**
-1. List two analyzers: `role = "scar-1"`, `kind = "analyzer"`, `source =
-   "scarlett"`, `taps = [[1, 1.0]]`, `name = "kick"`; and `role = "scar-5"`,
-   the same with `taps = [[5, 1.0]]` and `name = "vox"`.
+1. On GRAPH, select the Scarlett's node and press **add**; give the new
+   analyzer input 5 and the name `vox`.
 2. On GRAPH, route `kick`'s lowest band to brightness and `vox`'s highest to
    a face pattern's knob. Play both, then only the voice.
-3. Switch to the other deck's look; save the show, quit, open it again.
+3. Switch to the other deck's look; turn `kick`'s drive; quit and launch.
 4. Unplug the Scarlett, then plug it back in.
 
-**Right if:** (1) SYSTEM lists both `connected`, "kick · scarlett:1 · 6
+**Right if:** (1) SYSTEM lists both `connected`, "kick · <role>:1 · 6
 bands". (2) brightness follows the kick alone, the knob the voice alone.
-(3) the routes still work on the other look; after reopening, both
-analyzers' tuning is as left. (4) both read "waiting for scarlett", their
+(3) the routes still work on the other look; after the relaunch, both
+analyzers and their tuning are as left, with no save asked for (the meta
+controller saves itself). (4) both read "waiting for <role>", their
 routes rest, and they come back by themselves.
 
-**Wrong if:** the kick moves the voice's knob; a look switch or a reopen
-resets an analyzer; a route stuck at its last value while unplugged.
+**Wrong if:** the kick moves the voice's knob; a look switch or a
+relaunch resets an analyzer; a route stuck at its last value while
+unplugged.
 
 **Changes:** nothing.
 
 #### L205. Spawn the Scarlett's group: the interface and its eighteen analyzers
 
-**Needs:** laptop, the Scarlett by USB, no Scarlett entries in the device list.
+**Needs:** laptop, the Scarlett by USB, no analyzer on it in the meta
+controller (take L201's out of `meta.analyzers`, app closed).
 
 **Do:**
 1. In `hyperspace-python/`: `uv run python tools/interface_groups.py --library
@@ -5256,19 +4943,24 @@ resets an analyzer; a route stuck at its last value while unplugged.
 3. Switch the panel to the other deck and spawn it again.
 4. Delete the group on one deck.
 
-**Right if:** (1) it says it wrote two patches. (2) the head says "added
-scarlett, scar-1, …"; SYSTEM lists `scarlett` and `scar-1` … `scar-18`, the
-analyzers on inputs with sound `connected`. (3) "already here: …", nothing
-listed twice, the meters undisturbed. (4) the devices stay on SYSTEM.
+**Right if:** (1) it says it wrote two patches. (2) the head says what
+landed; SYSTEM lists the Scarlett and `scar-1` … `scar-18` under it, the
+analyzers on inputs with sound `connected`. The group names the
+interface as `scarlett`: if the probe's role for it (L201) differs, the
+analyzers wait for `scarlett` — write that down. (3) the second spawn
+replaces the analyzers under the same ids, without asking; nothing listed
+twice, the meters undisturbed. (4) the analyzers leave with the group,
+and the routes on their lanes rest; one ⌘Z brings them back.
 
-**Wrong if:** a second copy of any device; an analyzer's meter reset by the
-second spawn; devices gone with the group.
+**Wrong if:** a second copy of any analyzer; an analyzer's meter reset by
+the second spawn; an analyzer left behind by the delete.
 
-**Changes:** the device list (both Macs see the new entries).
+**Changes:** the patches in the library (both Macs see them); this Mac's
+meta controller (its analyzers).
 
 #### L206. An analyzer device's pane, picker and SYSTEM line
 
-**Needs:** laptop, the Scarlett and two analyzers listed as in L204.
+**Needs:** laptop, the Scarlett and the two analyzers of L204.
 
 **Do:**
 1. GRAPH ▸ external ▸ bring on `kick`; click it.
@@ -5277,16 +4969,16 @@ second spawn; devices gone with the group.
 4. On any param, right-click ▸ **Route a lane here…** and open the source list.
 5. SYSTEM.
 
-**Right if:** (1) the pane says "listens to scarlett:1" over six meters.
+**Right if:** (1) the pane says "listens to <role>:1" over six meters.
 (2) the meters follow the kick; the knobs act and ⌘Z takes them back.
 (3) a seventh band appears and goes; routes on the first six never move.
 (4) the lanes come by analyzer name: "analyzer sub" … "analyzer air", "kick
-sub" … "kick air", then "vox …". (5) `scar-1` and `scar-5` stand indented under `scarlett`.
+sub" … "kick air", then "vox …". (5) `kick` and `vox` stand indented under the Scarlett.
 
 **Wrong if:** the pane's meters move with another analyzer; a route jumps
 band after +; the analyzers listed by id where they have a name.
 
-**Changes:** nothing (the knobs are the show's).
+**Changes:** the analyzer's tuning, which the meta controller keeps.
 
 ## (a) The APC40
 
@@ -5304,9 +4996,9 @@ control window's bottom-left corner names each control with a short code
 
 **Needs:** APC40.
 
-**Do:** house show (PRESETS → show ▾ → `house`), F1 (BIG BLUE WAVE,
-brightness 1.25×). Turn track knob 1 (Brightness, K1) to about a quarter.
-Press F2 (EMBER ORBIT, brightness 1.5×). Turn K1 a little.
+**Do:** load BIG BLUE WAVE (brightness 1.25×; any patch of yours with a
+brightness scale will do). Turn track knob 1 (Brightness, K1) to about a quarter.
+Load EMBER ORBIT (brightness 1.5×). Turn K1 a little.
 
 **Right if:** the knob's light ring jumps to the new brightness at once,
 and the next turn carries on from there — no jump back toward a quarter.
@@ -5341,7 +5033,9 @@ the knob carries on from it; a fader whose value moved does nothing
 until it passes that value, then follows. The on-screen desk lights each
 control as you use it.
 
-**Wrong if:** no lights (check `[midi] port`); a knob moving the wrong
+**Wrong if:** no lights (check that SYSTEM lists the desk as `apc40`;
+`uv run python tools/device_probe.py` prints its port name and the role
+the catalog gives it); a knob moving the wrong
 setting; a fader jumping instead of catching.
 
 *(check 10)*
@@ -5388,7 +5082,7 @@ jumping.
 
 **Needs:** APC40; music playing.
 
-**Do:** house show, F1 (BIG BLUE WAVE). Watch the track-knob rings.
+**Do:** load BIG BLUE WAVE. Watch the track-knob rings.
 Press the scene buttons for points, lines, faces and rotate. Then on the
 ROUTING page add a route from `lane@analyzer:0` to Faces, **push**.
 
@@ -5420,9 +5114,10 @@ of the band strip's list; rows 4–5 load presets 9–24 (on both layers); the
 cue knob changes the shape; STOP ALL reloads the current analyzer preset,
 and undo puts back what it replaced.
 
-**Wrong if:** METRONOME's light steady; a button doing an older job (your
-`bindings.json` kept an old line: it shows on the ROUTING page's session
-section; delete it from the file by hand).
+**Wrong if:** METRONOME's light steady; a button doing an older job (the
+meta controller kept an old row: it shows on the ROUTING page's meta
+controller section; delete it from `meta.desk` in `machine.json` by hand,
+with the app closed).
 
 *(check 12)*
 
@@ -5430,7 +5125,7 @@ section; delete it from the file by hand).
 
 **Needs:** APC40.
 
-**Do:** party show, F5 (TRIP), ROUTING page. Press H (or the APC40's
+**Do:** F5 (TRIP), ROUTING page. Press H (or the APC40's
 DEVICE ON/OFF) for the big drawing. Hold the APC40 beside the screen and
 walk every control with the pointer. Turn D1. Latch SHIFT. Pick a row in
 ROUTING's DESK section, read its code (say D4), find it on the drawing,
@@ -5539,20 +5234,19 @@ with its depth and gate; no preset file's time moved.
 
 #### A12. OVERDUB is Home
 
-**Superseded (2026-10-28):** the "set starts on to none" steps are gone: nothing on the panel sets "starts on", and no show ships with one (L196).
+**Needs:** APC40; the meta controller's startup set to TUMBLE (L33). The
+laptop part is L33.
 
-**Needs:** APC40. The laptop part is L33.
-
-**Do:** party show (home TUMBLE). F5 (TRIP), change a few things, press
-OVERDUB. ⌘Z. F7, latch SHIFT, press OVERDUB. Set "starts on" to none,
-press OVERDUB; set it back. Right-click any setting → **Learn desk**,
-press OVERDUB, then cancel the Learn from the footer.
+**Do:** F5 (TRIP), change a few things, press OVERDUB. ⌘Z. F7, latch
+SHIFT, press OVERDUB. Right-click any setting → **Learn desk**, press
+OVERDUB, then cancel the Learn from the footer. Quit, take `startup` out
+of `meta` in `machine.json`, launch, press OVERDUB; put it back.
 
 **Right if:** OVERDUB is lit; it loads TUMBLE with its desk lit; ⌘Z
 brings TRIP back with your changes ("undid home → TUMBLE"); under SHIFT
-it loads TUMBLE too and SHIFT drops; with no "starts on" its light goes
-dark and pressing it loads nothing; during a Learn it still loads the
-start preset, says nothing, and the Learn stays armed.
+it loads TUMBLE too and SHIFT drops; during a Learn it still loads the
+startup patch, says nothing, and the Learn stays armed; with no startup
+its light goes dark and pressing it loads nothing.
 
 **Wrong if:** OVERDUB dark or dead; something else under SHIFT.
 
@@ -5593,7 +5287,7 @@ under Master dim on the OUTPUT page (the graphics driver refused it).
 **Needs:** APC40; the copy.
 
 **Do:**
-1. Party show. PRESETS page: right-click F8 → **free this pad (keeps the
+1. PRESETS page: right-click F8 → **free this pad (keeps the
    preset)**.
 2. F5 (TRIP); change the look. Tap pad 8 of clip row 1 quickly.
 3. Hold pad 8 of row 1; let go after the blinking.
@@ -5610,7 +5304,7 @@ is still in the preset list". (2) the footer says F8 is an empty slot and
 to hold its pad; nothing is saved. (3) after a little over half a second
 pad 8 blinks for about 1.5 s and stays green; F8 reads **TRIP 2**, lit,
 the PRESETS strip says TRIP 2 with no dot, the footer "saved TRIP 2 → F8",
-and `<home>/presets/trip-2.json` exists. (4) your look is back. (5) pad
+and `<library>/loadable/trip-2.json` exists. (4) your look is back. (5) pad
 2's preset loads and nothing else happens: no new file, no blink. (6)
 slot 10 gets the new preset ("→ slot 10"). (7) it saves the same way on
 the SHIFT layer. (8) F8 is NOITA again and TRIP 2 etc. stay in the list;
@@ -5627,7 +5321,7 @@ clip-stop button saving.
 
 #### A15. Pad rows 4 and 5 are presets (on the copy)
 
-**Needs:** APC40; the copy, with a preset on slot 12 (L3).
+**Needs:** APC40; the copy, with a preset on slot 12 (hold its pad, A14).
 
 **Do:** look at the pad grid. Press row 4's fourth pad. Press an empty
 pad in rows 4–5. Latch SHIFT and press another filled far pad. Turn the
@@ -5645,8 +5339,8 @@ Learn the pad loads and the Learn stays armed.
 **Judge:** whether amber can be told from green on the real desk — say
 what you see.
 
-**Wrong if:** no amber; a pad changing the shape (an old line in
-`bindings.json`); nothing under SHIFT.
+**Wrong if:** no amber; a pad changing the shape (an old row in
+`meta.desk`); nothing under SHIFT.
 
 *(check 82)*
 
@@ -5678,7 +5372,7 @@ Speed; K2 goes dark; ⌘Z undoes it. (3) the page comes back by itself:
 "D6 let go — no click for 20 s"; any click restarts the count. (4) each
 lets go at once. (5) the panel returns with the shape panel dimmed; the second
 click without moving maps nothing; after moving, the click maps. (6) S2:
-"… is invariant (the session's): Audio drive", the shape panel
+"… is invariant (the meta controller's): Audio drive", the shape panel
 not dimmed, ROUTING scrolls to it; K1 under SHIFT: "… on the global
 layer … latch SHIFT off to map into the preset: Steadiness". (7)
 "learned shape.1.bright ← D7 (device knob 7) (into the preset); K1 let go",
@@ -5704,12 +5398,12 @@ Try 50 ms and 200 ms. Latch SHIFT and move S1 (a band's drive), then
 the crossfader; unlatch. Turn the cue knob,
 press a pad.
 
-**Right if:** it reads "80 ms" and the show's dot is clean; the zoom
+**Right if:** it reads "80 ms" and the preset's dot is clean; the zoom
 glides, settles within a blink when you stop, the ring sits where your
 fingers left it; a fast spin neither lags noticeably nor overshoots; the
 ring never crawls backwards and the next turn carries on from it. Off:
-the picture steps, as before, and the show's dot lights (the number is
-saved with the show). Faders and the crossfader glide too, and an
+the picture steps, as before, and still no dot lights (the number is the
+meta controller's, which saves itself). Faders and the crossfader glide too, and an
 uncaught fader still waits. Cue knob and pads: one step per click.
 
 **Judge:** whether 80 ms feels right — leave it where it feels right.
@@ -5717,7 +5411,7 @@ uncaught fader still waits. Cue knob and pads: one step per click.
 **Wrong if:** the knob fights you; a value that never settles; "off" at
 launch on a show that never saved the number.
 
-**Changes:** the number is saved with the show.
+**Changes:** the number, kept by the meta controller; put it back to 80 ms.
 
 *(check 78)*
 
@@ -5832,7 +5526,7 @@ was. SHIFT does not change any of it.
 
 **Wrong if:** the pad loads instead of saving (SAVE did not light: read
 the SYSTEM page for "SAVE not added …", which means that button was
-already yours in `bindings.json`); a preset written over or moved to
+already yours in the meta controller's rows); a preset written over or moved to
 the trash; no blink.
 
 **Changes:** ten new presets; delete them from the list afterwards.
@@ -5904,7 +5598,7 @@ line.
 
 **Do:**
 1. Copy `tests/fixtures/desk-faders/faders.json` into the copy's
-   `presets/` folder. Load FADERS from the PRESETS list.
+   `<library>/loadable/` folder. Load FADERS from the PRESETS list.
 2. Move each of the eight track faders up and down.
 3. Save it as FADERS 2 and load it again.
 4. Load TRIP (F5) and move the track faders.
@@ -5933,16 +5627,14 @@ them.
 **Needs:** APC40; the copy; A28 done.
 
 **Do:**
-1. On the copy's first launch of this build, read the SYSTEM page's
-   bindings line (or L1's terminal output).
+1. Open ROUTING's meta controller section.
 2. Load FADERS. Push S1 to the top (points fully opaque).
 3. Latch SHIFT. Pull S1 down a little; then sweep it through SUB's
    Post-drive (watch the `analyzer` node's pane on GRAPH).
 4. Unlatch SHIFT and move S1 a little.
 5. Move MASTER and the crossfader, with SHIFT up and latched.
 
-**Right if:** (1) it says `bindings.json` was updated, with
-`bindings.json.bak-v3` kept. (3) under SHIFT S1 does nothing until it
+**Right if:** (1) S1–S8 are listed under "global layer · SHIFT on". (3) under SHIFT S1 does nothing until it
 reaches SUB's value, then drives it; S7 and S8 are dynamics and trim.
 (4) the points opacity does not jump: S1 waits until it comes back to
 the opacity's value. (5) MASTER is the audio drive and the crossfader the
@@ -5977,36 +5669,6 @@ marked ✕.
 
 *(check 155)*
 
-#### A31. A desk template (on the copy)
-
-**Needs:** laptop; the copy. The APC40 shows the same lights.
-
-**Do:**
-1. Copy `tests/fixtures/desk-templates/desk/fixture-shape.json` into
-   `<home>/desk/` and `tests/fixtures/desk-templates/presets/templated.json`
-   into `<home>/presets/`. Load TEMPLATED.
-2. Save it as TEMPLATED 2 and open `<home>/presets/templated-2.json`.
-3. In the template file add a row for D5 (copy D4's line, change `19` to
-   `20` and the target); load TEMPLATED 2 again.
-4. Load TEMPLATED. In the template file change D3's target to
-   `shape.1.scale`; without reloading, save as TEMPLATED 3, open its file,
-   then load it.
-5. Move the template file out of `desk/` and load TEMPLATED.
-
-**Right if:** (1) D1 4D depth, D2 dream mix, D3 pitch, D4 pattern, K1
-brightness, K2 dark, K3 pattern mix, S1 lines opacity. (2) the file
-says `"desk_template": "fixture shape"` and holds three desk rows, not
-the seven the desk shows. (3) D5 lights. (4) TEMPLATED 3 holds the same three rows as
-TEMPLATED (none for D3); loaded, D3 is camera zoom. (5) the footer says
-"desk template 'fixture shape' not loaded …" and only D2 and K3 are lit.
-
-**Wrong if:** the saved file holds every row; D5 never appears;
-TEMPLATED 3 holds a D3 row.
-
-**Changes:** the template and three presets; delete them afterwards.
-
-*(check 156)*
-
 #### A32. Click a control: this preset's settings first
 
 **Needs:** laptop (the on-screen desk); the APC40 helps.
@@ -6039,20 +5701,20 @@ the list covering a control.
 
 #### A33. The desk plugged in after the app started
 
-**Needs:** APC40. Plan 27 (the device registry).
+**Needs:** APC40.
 
 **Do:** unplug the APC40 and launch. Look at SYSTEM → **devices**;
 click a bank pad on the on-screen desk. Plug the APC40 in and wait ten
 seconds. Move the crossfader and a knob; tap a bank pad.
 
-**Right if:** before: the apc40 line says `lost` (not an error) and the
-on-screen desk works. Within about ten seconds of plugging in, the line
-says `connected`, the desk wakes up and every light shows the loaded
+**Right if:** before: no apc40 line (a device not plugged in is not
+listed) and the on-screen desk works. Within a couple of seconds of
+plugging in, an apc40 line says `connected`, the desk wakes up and every light shows the loaded
 preset (points, lines, faces and rotate their live state), and the
 crossfader, the knobs and the pads work at once, with no restart.
 
 **Wrong if:** the line says `error`; the desk stays dark after it says
-`connected`.
+`connected`; a restart needed.
 
 *(check 175)*
 
@@ -6086,7 +5748,7 @@ the clip grid, buttons) and *apc40 (SHIFT)* (no invariant control); the
 band strip's cables leave the SHIFT box, the preset's knobs *apc40*;
 latched, the SHIFT box is bright and *apc40*'s preset pins faint, its
 invariant pins unchanged; released, back; the drag is refused ("… on the
-SHIFT node is the session's (bindings.json): map it on ROUTING"); the
+SHIFT node is the meta controller's: map it on ROUTING"); the
 desk's own rings and lights behave as before; the hands fold as axes,
 pinches, grab, presence, dance.
 
@@ -6103,20 +5765,20 @@ should be on the first only.
 Delete. 2. Select a preset knob's cable on *apc40*; Delete; ⌘Z. 3.
 Unplug the pad (or add a route from `axis@p2:LX` with no second pad).
 
-**Right if:** 1 is refused ("… is the session's (bindings.json): edit it
-on ROUTING") and `bindings.json` is untouched; 2 removes the row from
+**Right if:** 1 is refused ("… is the meta controller's: edit it
+on ROUTING") and `meta.desk` is untouched; 2 removes the row from
 the preset (red dot) and ⌘Z puts it back; 3: the row hangs off a grey
-box named by its role (`pad`, `p2`), faint; plugging the device in
+box named by its role (the pad's model, such as `xbox`, or the player,
+`p2`), faint; plugging the device in
 lights it where it is.
 
 **Wrong if:** a grey box named `axis@p2`.
 
 *(check 258)*
 
-#### The step sequencer on the desk (A37–A46; branch `plan-31-a1`, with Dylan)
+#### The step sequencer on the desk (A37–A46, with Dylan)
 
-These need branch **`plan-31-a1`**, which holds the APC40 page and waits
-for Dylan's sign-off. **SEND A** (in the track section's top-right
+**SEND A** (in the track section's top-right
 group) turns the clip-launch pads into the step grid: rows 1–5 are the
 five lanes, the clip-stop row the playhead and the length, scene launch
 1–5 pick a lane. Press SEND A again to get the bank back. Load
@@ -6127,7 +5789,7 @@ says otherwise. Run them on the copy.
 
 **Needs:** the APC40; the copy; `plan-31-a1`.
 
-**Do:** with the party show loaded, note the colours of the 24 bank pads,
+**Do:** with the party presets on the pads, note the colours of the 24 bank pads,
 SAVE (track 8's clip stop) and scene 1–4. Press SEND A; press a few grid
 pads; press SEND A again.
 
@@ -6299,11 +5961,11 @@ unpicked channel still uploading.
 
 #### A48. Hold and take on two desk buttons
 
-**Needs:** the APC40; the copy; branch `plan-38-hold` (plan 38).
+**Needs:** the APC40; the copy.
 
-**Do:** with no hold on, put `output.hold` and `output.take` on two free
-buttons as invariant rows in `bindings.json` (Learn desk refuses a meta
-param since register row 743). Press the hold button, then the take
+**Do:** with the app closed, put `output.hold` and `output.take` on two
+free buttons as invariant rows in `meta.desk` of `<home>/machine.json`
+(Learn desk refuses a meta param); launch. Press the hold button, then the take
 button. Hold again and press **drop** on GRAPH.
 
 **Right if:** both buttons light while held and go dark after take and
@@ -6315,11 +5977,10 @@ after drop.
 
 #### A49. A patch brings its knob, and a sheet asks when the knob is taken
 
-**Needs:** the APC40; the copy (with `[library] path` commented out);
-branch `plan-40-build` (plan 40).
+**Needs:** the APC40; the copy (its library the library copy).
 
 **Do:** copy `tests/fixtures/patches/acid-wash.json` from the repo into
-`~/Hyperspace-try/patches/` (acid, wobble and a delay; K1 on acid's speed;
+`<library>/patches/` (acid, wobble and a delay; K1 on acid's speed;
 the right hand's height, smoothed, on wobble's amount). Load `party-acid`
 (where K1 is the brightness) and spawn acid wash from **patches** on
 GRAPH's head. Read the sheet; press **Spawn**; turn K1; ⌘Z; turn K1. Spawn
@@ -6368,11 +6029,20 @@ or the hover reads "CC 48 ch1" instead of K1.
 
 ## (b) The hand camera
 
-Plug in the hand camera (Ultraleap Leap Motion Controller 2) by USB
-before launching; the Ultraleap Hand Tracking service must be running.
-The config has `[hands]` `enabled = true` and `mode = "desktop"`.
-**B1 first**, with nobody else in the camera's view. Leave the APC40
-plugged in for B23–B28.
+**The whole of (b) waits for the Leap to be found.** Devices are
+detected, and the device catalog has no record for the Leap yet (no
+probe of one has given its USB ids), so the app never lists it and the
+hands do not run (DEBT `leap-not-listed`). B2 runs without the app. The
+rest, and every other entry that needs hands, runs once a build's catalog
+has the Leap's record.
+
+When it does: plug in the hand camera (Ultraleap Leap Motion Controller
+2) by USB; the Ultraleap Hand Tracking service must be running. Its
+options are this Mac's device settings, `devices.leap` in
+`<home>/machine.json` (`"mode": "desktop"`, `"out"`, the degrees of
+freedom), set by hand with the app closed; its calibration is
+`devices.leap.calibration`. **B1 first**, with nobody else in the
+camera's view. Leave the APC40 plugged in for B23–B28.
 
 #### B1. Calibrate, and the box it draws — run first
 
@@ -6385,22 +6055,21 @@ plugged in for B23–B28.
    high, near to far, and each tilt end to end. Each hand must travel
    more than 12 cm in a direction for it to count.
 
-**Right if:** (1) if `<home>/hands.json` existed, the ranges are its
-ones, there is no inner rectangle, and the line under the axis's range
-reads "box open". (2) the note reads "calibrated 12 axes · box W × H × D
-mm · the old file kept as hands.json.bak-v1" (the last part only if the
-file existed); the box view now has an inner rectangle and the height
+**Right if:** (1) with a calibration already in `devices.leap`, the
+ranges are its ones; with none, there is no inner rectangle and the line
+under the axis's range reads "box open". (2) the note reads "calibrated
+12 axes · box …"; the box view now has an inner rectangle and the height
 gauge a bracket; both hands' dots stay inside it wherever you played;
-`hands.json` holds `"schema": "hyperspace.hands/2"` and a `box`; every
-axis still reaches both ends of its row.
+`devices.leap.calibration` in `machine.json` holds `"schema":
+"hyperspace.hands/3"` and a `box`; every axis still reaches both ends of
+its row.
 
 **Wrong if:** "x open (not swept)" — sweep wider on that direction and
 run it again; "box left as it was (too few palm samples)" — the camera
-barely saw a hand; no rectangle; no `.bak-v1`. A rectangle pressed
-against the view's edge is not a fail: say whether it reads.
+barely saw a hand; no rectangle. A rectangle pressed against the view's
+edge is not a fail: say whether it reads.
 
-**Changes:** `<home>/hands.json` rewritten, the old one kept as
-`hands.json.bak-v1`.
+**Changes:** `devices.leap.calibration` in `<home>/machine.json`.
 
 *(check 72, 15)*
 
@@ -6467,8 +6136,7 @@ on re-entry.
 **Do:** load `hands-play`. Raise and lower the right hand; watch
 brightness. On the HANDS page the defaults are Steadiness 1 Hz, Response
 4, Catch 150 ms, Return 500 ms, bounce 0.15, dead zone 0.04. Tune them
-until it feels right, then save from the HANDS page's strip as
-`factory`.
+until it feels right, then write down the values.
 
 **Right if:** a still hand does not shimmer, a fast one does not lag, a
 returning hand glides on rather than jumping.
@@ -6476,8 +6144,8 @@ returning hand glides on rather than jumping.
 **Wrong if:** shimmer at rest (Steadiness too high); lag (Response too
 low).
 
-**Changes:** writes `<home>/hands/factory.json`; tell the developers so
-it can be shipped.
+**Changes:** the feel is the meta controller's and saves itself; send
+the developers the values you settled on, so the defaults can follow.
 
 *(check 16)*
 
@@ -6513,13 +6181,11 @@ read (the thresholds are the same for every finger).
 
 #### B8. Learn onto a setting a hand already drives
 
-**Needs:** hand camera. (Optionally a relaunch with `[midi] enabled =
-false`.)
+**Needs:** hand camera.
 
 **Do:** load `hands-play`. shape panel: right-click Brightness → **Learn
 hand ▸ left**; move the left hand up and down. Choose **Keep**. Repeat
-and choose **Replace**. Optionally set `[midi] enabled = false`, launch
-and repeat, then put it back.
+and choose **Replace**.
 
 **Right if:** while armed, the footer reads "learning shape.1.bright — move
 the left hand…" on every page and only the left hand can complete it; a
@@ -6529,9 +6195,8 @@ PARAMETER", "Brightness is already performed by R height positions.",
 learns nothing more; Keep changes nothing (the route's row, on GRAPH);
 Replace makes the row read "L height positions", the line ends "moved from shape.1.speed"
 (the preset's own left-height row on Speed is gone), the unsaved dot
-lights, and `<home>/bindings.json` is not written. (Had a tilt moved
-most, the row would read "pushes +0.25" — also fine.) With MIDI off it
-still works.
+lights, and `meta.desk` in `<home>/machine.json` is not written. (Had a
+tilt moved most, the row would read "pushes +0.25" — also fine.)
 
 **Wrong if:** it lands with no prompt; the wrong axis learned.
 
@@ -6718,9 +6383,9 @@ whether that matters.
 
 **Needs:** hand camera.
 
-**Do:** in the config under `[hands]` set
-`dofs = ["yaw", "pitch", "roll", "y", "x", "z"]`; launch; load
-`hands-play`, then `hands-pinch`. Then set `dofs = ["x", "y", "z"]`;
+**Do:** with the app closed, give `devices.leap` in `machine.json`
+`"dofs": ["yaw", "pitch", "roll", "y", "x", "z"]`; launch; load
+`hands-play`, then `hands-pinch`. Then set `"dofs": ["x", "y", "z"]`;
 launch; `hands-play`.
 
 **Right if:** first: right height still drives brightness, left height
@@ -6732,7 +6397,7 @@ row does nothing while both heights work.
 **Wrong if:** a row moving with the wrong axis; raw `hand:<n>` in the
 lists.
 
-**Changes:** remove the `dofs` line.
+**Changes:** take `dofs` out of `devices.leap`.
 
 *(check 42)*
 
@@ -6740,7 +6405,8 @@ lists.
 
 **Needs:** hand camera.
 
-**Do:** set `[hands]` `mode = "screentop"`; launch; tick **Ghost hands**.
+**Do:** with the app closed, set `"mode": "screentop"` in `devices.leap`;
+launch; tick **Ghost hands**.
 
 **Right if:** the ghost's **more ▸** chip reads **! more ▸** in the
 warning colour, and clicking it shows "ghost axes for screentop are
@@ -6749,7 +6415,7 @@ right" (in desktop mode the chip reads **more ▸** and says nothing); the
 page does not scroll with every ghost control showing, and no control
 is drawn over another or over the **Ghost hands** label.
 
-**Changes:** put `mode = "desktop"` back.
+**Changes:** put `"mode": "desktop"` back.
 
 *(check 100)*
 
@@ -6772,7 +6438,7 @@ fills (69 copies); the ghost hands still draw at 0.
 **Needs:** hand camera; FL Studio; the IAC bus (see Part 1, FL Studio).
 
 **Do:** hands on, launch. In FL Studio look for a "Hyperspace Hands"
-input; raise the right hand. Then set `[hands] out = "IAC"` (the app's
+input; raise the right hand. Then set `"out": "IAC"` in `devices.leap` (the app's
 own virtual port never goes away, so only a named bus tests the
 rejoin), launch, take the IAC bus offline in Audio MIDI Setup while
 running, then bring it back. Put `out` back afterwards.
@@ -6841,7 +6507,7 @@ full line in its hover). (2) still armed; no new route (TUMBLE's own
 hand route still moves depth). (3) S3 moves the third band's drive and
 TAP taps, nothing said, still armed; SHIFT lights and the desk header
 says GLOBAL LAYER; K2 shows for four seconds in the warning colour "K2
-(track knob 2) is on the global layer (the session's) — latch SHIFT off
+(track knob 2) is on the global layer (the meta controller's) — latch SHIFT off
 to learn into the preset", then the red line returns — still armed —
 and K2 did not move Response. (4) "learned shape.1.depth4 ← D5 (device
 knob 5) (into the preset); D1 let go" (D1 had 4D depth), D5's ring
@@ -7052,7 +6718,7 @@ half-closed.
 **Needs:** hand camera; the copy.
 
 **Do:** copy `tests/fixtures/grab-follow/grab-follow.json` into the
-copy's `presets/` and load GRAB FOLLOW. (It holds three routes: the
+copy's `<library>/loadable/` and load GRAB FOLLOW. (It holds three routes: the
 right hand's yaw, pitch and roll onto the camera's yaw and pitch and one
 rotation plane, each only while "R grab".) Turn your open right hand
 about. Then make a fist and turn it; open it mid-turn.
@@ -7067,53 +6733,29 @@ turn of the hand should be one turn of the shape.
 
 *(check 164)*
 
-#### B37. The hands in the device list (on the copy)
+#### B37. The hands on the SYSTEM page (on the copy)
 
-**Needs:** hand camera; the copy. Plan 27.
+**Needs:** hand camera; the copy, its `devices.leap` holding a
+calibration (B1).
 
-**Do:** in the config's device list put the `[hands]` lines on the
-`leap` entry with `enabled = true` and delete the `[hands]` section.
-Launch. Look at SYSTEM and the HANDS page; move both hands; try a hand
-Learn; press ⌘R.
+**Do:** launch. Look at SYSTEM and the HANDS page; move both hands; try a
+hand Learn; press ⌘R. Unplug the camera; plug it back.
 
 **Right if:** SYSTEM: `leap · hands · connected · 42 sources · …`; the
-HANDS page shows the same axes and calibration as before; routes, a hand
-Learn and the ghost hands work as before; after ⌘R the hands come back.
+HANDS page shows the axes and calibration `devices.leap` holds; routes, a
+hand Learn and the ghost hands work; after ⌘R the hands come back;
+unplugged the line says `lost` (or the tracker's own words) and the rows
+on the hands rest; plugged back, `connected` on its own.
 
 **Wrong if:** the HANDS page shows the default axes; `error: no hands
-setup`; the ghost hands gone.
+setup`; the ghost hands gone; a new note every two seconds.
 
-*(checks 169, 180)*
-
-#### B38. A tracker that would not start comes up later (on the copy)
-
-**Needs:** hand camera; the copy; a recorded tape
-(`uv run python tools/hands_tape.py record <file>`).
-
-**Do:**
-1. On the `leap` entry set `enabled = true` and `tape = "missing.json"`
-   (no such file), and launch.
-2. After a few seconds copy your tape to `<home>/missing.json`.
-3. Remove the `tape` line and save; once the camera's hands show,
-   unplug the camera; plug it back.
-
-**Right if:** (1) the leap line says `error: …No such file…`, with one
-"hands: …" note and no more. (2) within about ten seconds it says
-`connected` and the HANDS page plays the tape, with no restart. (3)
-unplugged, the line says `error: no camera` (the tracker's own words)
-and no new note appears; plugged back, `connected` on its own.
-
-**Wrong if:** it stays `error` after the file appears; a new note every
-two seconds; the hands never come back after the replug.
-
-**Changes:** remove the tape file.
-
-*(check 172)*
+*(checks 169, 172, 180)*
 
 #### B39. The hands where you are, through the shape's camera (on the copy)
 
-**Needs:** hand camera; the copy, whose `hands.json` was written by an
-earlier build; the 1080p projector helps.
+**Needs:** hand camera; the copy, its calibration lifted by L1's
+migration; the 1080p projector helps.
 
 **Do:** launch; HANDS page → **calibrate 20 s** and sweep. Then, ghost
 hands on, reach to each corner of the box, on the laptop and on the
@@ -7121,18 +6763,18 @@ projector; compare with
 `hyperspace-python/docs/plans/assets/26-render-graph/a3-hands-moved.png`
 (before | after).
 
-**Right if:** `<home>/hands.json.bak-v2` appears, the same as the old
-file, and the new `hands.json` says `hyperspace.hands/3` with a
-`"units"` line; the ghost hands are the size and in the place they were
+**Right if:** `devices.leap.calibration` in `machine.json` says
+`hyperspace.hands/3` with a `"units"` key; the ghost hands are the size and in the place they were
 on earlier builds, the perspective a little stronger (fingers nearer
 the camera a touch bigger); reaching to the box's edges reaches the
 picture's edges on the projector.
 
-**Wrong if:** no backup; hands a third smaller than before; a hand
+**Wrong if:** hands a third smaller than before; a hand
 leaving a landscape picture. (On a portrait or square screen leaving at
 the sides is expected.)
 
-**Changes:** none to put back (the old file is the `.bak-v2`).
+**Changes:** the calibration (the migration's backup folder holds the
+old `hands.json`).
 
 *(checks 202, 203)*
 
@@ -7242,34 +6884,37 @@ the square pin is refused: "a hand sets no base; aim at mod".
 
 ## (c) One projector, or any second screen
 
-Plug it in before launching. For C1–C4 the config has no
-`[[output.screens]]` list.
+**Which display shows what** is a row per connected display on the OUTPUT
+page: its target (the control window, an output, or nothing), its
+fullscreen and its flips. The rows are this Mac's (`devices.displays` in
+`machine.json`), kept by each display's name, and a change acts at once.
+The `output` namespace's `monitor`, `control_monitor`, `fullscreen` and
+`screens` only seed the rows, once, on a Mac whose store holds none yet;
+after that a note says the config no longer decides. For C1–C4,
+`machine.json`'s `output` namespace has no `screens`.
 
 #### C1. Choosing the screen; the see-through mode locked
 
 **Needs:** projector.
 
-**Do:**
-1. OUTPUT page: open **Screen**; pick the projector; tick
-   **Fullscreen**. Press T and the APC40's MASTER button if plugged in.
-   Back to "follow window", Fullscreen off.
-2. In the config, `[output]` `monitor = 1` and `fullscreen = true`;
-   launch.
+**Do:** OUTPUT page: on the projector's row pick output 1 and tick
+**Fullscreen**. Press T and the APC40's MASTER button if plugged in. Then
+give output 1 back to the laptop's row, Fullscreen off. Quit and launch.
 
-**Right if:** the list shows "follow window" first, then each screen by
-name; the picture fills the projector at its own sharpness (edges as
-fine as on the laptop); the control window stays on the laptop; with no
-`overlay` line in the config the Overlay switch is greyed with "overlay
-off in the config: set [output] overlay = true in config.toml", and T
-and MASTER change nothing; "follow window" with fullscreen off returns a
-normal window. (2) it opens straight on the projector. (Screen and
-Fullscreen are output 1's only; with an output list they come from the
-list — see D1.)
+**Right if:** one row per display, by name; the picture fills the
+projector at its own sharpness (edges as fine as on the laptop) the
+moment you pick it; the control window stays on the laptop; with no
+`overlay` key in the `output` namespace the Overlay switch is greyed with
+"overlay off in the config: set output.overlay true in machine.json",
+and T and MASTER change nothing; back on the laptop with fullscreen off,
+a normal window. After the relaunch each display has the job you left it
+with.
 
-**Wrong if:** the wrong screen; blurry edges; the desktop showing through
-or T floating the window.
+**Wrong if:** the wrong display; blurry edges; the desktop showing
+through or T floating the window; a job forgotten by the relaunch.
 
-**Changes:** take out `monitor` and `fullscreen` (or leave them for C2).
+**Changes:** this Mac's display rows; leave the projector on output 1
+for C2.
 
 *(check 26)*
 
@@ -7293,33 +6938,33 @@ whole ground (check the OUTPUT page: is it in overlay mode?).
 
 #### C3. Windows reopen on the right screen
 
-**Needs:** projector (and unplugging it once).
+**Needs:** projector (and unplugging it once); the copy for step 3.
 
 **Do:**
-1. Drag the render window onto the projector; Esc; launch.
-2. Set `[output] fullscreen = true` (no `monitor`); launch. Esc; look at
-   `windows` in `<home>/machine.json`.
-3. Unplug the projector; launch. Put `fullscreen` back to false.
-4. Projector in. Set `monitor = 0`, `control_monitor = 1`; launch. Then
-   `monitor = 7`; launch. Then `monitor = "left"`; launch. Remove both
-   lines.
+1. Projector's row on output 1; Esc; launch.
+2. Unplug the projector while the app runs; wait ten seconds; plug it
+   back. Then unplug it, quit, and launch.
+3. On the copy, with the app closed, take `displays` out of `devices` in
+   `machine.json` and set `"monitor": 1, "control_monitor": 0` in the
+   `output` namespace; launch. Quit; set `"monitor": 7`; take `displays`
+   out again; launch. Quit; set `"monitor": "left"`; take `displays` out
+   again; launch. Take `monitor` and `control_monitor` out.
 
 **Right if:** (1) it opens on the projector, the control window on the
-laptop. (2) fullscreen on the projector with no drag; the file still
-holds the windowed size. (3) the render window opens on the laptop at
-its default spot, and the terminal and SYSTEM page name the screen it
-was last on. (4) the windows swap (render on screen 0, controls on
-screen 1); with 7, the note "monitor = 7, but 2 screens are connected
-(0–1) — using the last position"; with "left", the app still launches
-with "monitor = 'left' matches no screen (connected: …) — using the last
-position", since a string is a screen's name now (row 771).
+laptop. (2) unplugged, output 1's window hides at once; plugged back
+within a few seconds, it returns where it was; launched without the
+projector, the render window opens nowhere ("No display shows an
+output") until the projector is back, and then takes its job again.
+(3) the first seed puts output 1 on display 1 and the control window on
+display 0, and the rows say so; with 7, the note "config: output 1
+monitor = 7, but 2 connected: no display remembers it"; with "left", the
+app still launches with a note that "left" matches no screen; at a
+launch with rows in the store, a note says the config's `monitor` is no
+longer read.
 
-**Know:** a screen number that is not there at launch is ignored for the
-whole run — plug in first.
-
-**Wrong if:** a window off every screen; the wrong screen for a number;
+**Wrong if:** a window off every screen; the wrong display for a number;
 the app not launching with "left". If a window cannot be reached, delete
-the `windows` key from `machine.json`.
+the `windows` key from `machine.json` (app closed).
 
 *(check 61)*
 
@@ -7341,18 +6986,15 @@ the same number (it counts the dream's own frames, not seconds).
 
 **Needs:** projector; the hand camera; the ghost hands on (HANDS page).
 
-**Do:** in the config, give the projector an `[[output.screens]]` entry
-with `hands = true` (as in SETUP.md's example; on the party rig this is
-the owner's `config.toml.rig`). Launch, hands in the box.
+**Do:** on the OUTPUT page, give the projector's row output 1 (or the
+output whose block you will read), and tick **hands** on that output's
+block. Hands in the box.
 
 **Right if:** the ghost hands show on the projector, and the OUTPUT
 page's **hands** tick for that output is on.
 
-**Wrong if:** no hands on the projector: that entry says `hands =
-false`, the ghost hands are off, or the output is not the screen you
-think (screen numbers can move after the HDMI reconnects).
-
-**Changes:** remove the entry afterwards if this is not the rig.
+**Wrong if:** no hands on the projector: that output's **hands** is off,
+the ghost hands are off, or the projector's row has another target.
 
 *(check 165)*
 
@@ -7467,49 +7109,44 @@ bright and the bright shape dim.
 
 ## (d) The glass and the projector together
 
-*The glass* is the Pepper's Ghost screen. Plug both screens in before
-launching; read their numbers off the OUTPUT page's **Screen** list
-first (they can change when a display is plugged in). D1 sets up the
-config the rest use. Most entries also need the hand camera (calibrated,
-B1) and some the APC40. **D12 and D13 last.**
+*The glass* is the Pepper's Ghost screen. Plug both screens in; the
+OUTPUT page gives each display a row (see the head of (c)). D1 sets up
+the two outputs the rest use. Most entries also need the hand camera
+(calibrated, B1) and some the APC40. **D12 and D13 last.**
 
-#### D1. Two outputs open where the config says
+#### D1. Two outputs, each on its screen
 
 **Needs:** glass, projector.
 
-**Do:** in the config, under `[output]`, set `control_monitor` to the
-laptop's number and remove `monitor` and `fullscreen`. Below that
-section paste, with your numbers:
+**Do:** with the app closed, give the `output` namespace of
+`<home>/machine.json` two outputs (and no `monitor` or `fullscreen` of
+its own):
 
-```toml
-[[output.screens]]         # output 1: the glass — sets the frame size and pace
-name = "glass"
-monitor = 1
-fullscreen = true
-
-[[output.screens]]         # output 2: the projector
-name = "projector"
-monitor = 2
-fullscreen = true
-dim = 0.6                  # optional: its own dim at launch (never under 0.1)
+```json
+"screens": {
+  "1": {"name": "glass"},
+  "2": {"name": "projector", "dim": 0.6}
+}
 ```
 
-Launch. Quit and launch again.
+Output 1 sets the frame size and pace; `dim` is an output's own dim at
+launch (never under 0.1). Launch. On the OUTPUT page give the glass's
+row output 1 and the projector's row output 2, both **Fullscreen**, and
+the laptop's row the control window. Quit and launch again.
 
 **Right if:** the glass and the projector each go fullscreen with the
 same picture; the control window is on the laptop; SYSTEM has no config
 note; the OUTPUT page shows two blocks, "1 glass" and "2 projector",
 each with three ticks and a **dim** row (100% and 60%), and under them
 "paced by output 1 · frame W×H · below: output 1's window"; the same
-after relaunch; `<home>/machine.json`'s `windows` has two `render` entries in this
-order.
+after relaunch, each display keeping its job.
 
 **Wrong if:** one window; outputs swapped (output 1 is the first entry);
-an output on the laptop. If the screens differ in size, list the larger
-first.
+an output on the laptop. If the screens differ in size, put the larger
+on output 1.
 
-**Changes:** the config; take the `[[output.screens]]` entries out to go
-back to one output.
+**Changes:** the `output` namespace and this Mac's display rows; take
+`screens` out (app closed) to go back to one output.
 
 *(check 101)*
 
@@ -7579,7 +7216,7 @@ its "shows:" line ends in the product ("· 30%" at master 60%); left:
 both black, the footer "dim black". On the glass the ground stays solid
 black at every dim, never grey or see-through. (2) ⌘Z does not take a
 switch back; loads leave switches and dims alone. (3) master full, the
-projector's dim back to the config's 60%, switches as the config says.
+projector's dim back to its 60%, switches as `output.screens` says.
 (4) no desktop on either (every output after the first is always
 solid).
 
@@ -7687,7 +7324,7 @@ tools/hands_tape.py record tests/fixtures/hands/rig.json --seconds 6` —
 both hands, open, fist, pinches, in and out of the box — and commit it.
 
 **Right if:** every point above holds. Note which Ghost mirror setting
-the rig wants and save it in the show.
+the rig wants and save it in the presets that use the glass.
 
 **Wrong if:** swapped or mirrored hands; a finger on the wrong digit or
 bending wrongly; lag.
@@ -7743,7 +7380,7 @@ up (say which preset).
 
 **Needs:** glass, projector, hand camera, APC40.
 
-**Do:** party show. F1 TUMBLE, F2 FACES, F3 FIELD, F4 WAKE, F5 TRIP, F6
+**Do:** with the party presets on the pads: F1 TUMBLE, F2 FACES, F3 FIELD, F4 WAKE, F5 TRIP, F6
 ACID, F7 MANDALA, F8 NOITA, then TRACER from the list. The performer
 cards in `docs/plans/assets/12-presets/party-*.md` say what each hand
 does. For TRIP, first tap TAP TEMPO eight times and press METRONOME once.
@@ -7786,35 +7423,34 @@ and save the hands setup).
 
 #### D12. A screen not plugged in at launch
 
-**Needs:** glass, projector; D1's config.
+**Needs:** glass, projector; D1 done.
 
 **Do:** quit, unplug the projector, launch. Plug it in while running.
-Then ⌘R.
 
-**Right if:** only the glass opens; the OUTPUT page shows output 1's
-block and one greyed line "2 projector — screen 2 is not connected";
-SYSTEM and the terminal say "config: output 2 (projector): monitor = 2,
-but 2 screens are connected (0–1) — not opened" (your numbers); plugging
-in while running does nothing; ⌘R opens it.
+**Right if:** only the glass opens; the OUTPUT page lists the displays
+that are connected, output 2 shown by none; within a few seconds of the
+plug, the projector's row is back with its job and output 2 opens on it,
+fullscreen, with no restart.
 
-**Wrong if:** a third window on the laptop; output 2's settings present.
+**Wrong if:** a third window on the laptop; output 2 opening somewhere
+other than the projector; a restart needed.
 
 *(check 111)*
 
 #### D13. Unplug the projector mid-run — last
 
-**Needs:** glass, projector; D1's config. Last, since it may leave a
-window somewhere odd.
+**Needs:** glass, projector; D1 done. Last, since it may leave a window
+somewhere odd.
 
-**Do:** both outputs running, pull the projector's cable; wait ten
-seconds; plug it back.
+**Do:** both outputs running, pull the projector's cable; plug it back
+within a couple of seconds. Then pull it again and wait ten seconds
+before plugging it back.
 
 **Right if:** the glass never stops or freezes; the app keeps running;
-the control window names output 2 if its picture failed ("output 2
-(projector): its picture failed — …" or "… no picture for 2 s — …");
-after replugging the projector shows the picture again (or say what it
-does — it may need ⌘R). Nobody knows yet what macOS does with a
-fullscreen window whose screen disappears: note it.
+pulled, output 2's window hides at once (it never lands on the laptop's
+screen); back soon, the same window returns where it was; back after a
+longer wait, output 2 opens again on the projector, the hitch no more
+than a frame or two.
 
 **Wrong if:** the app dies; the glass freezes; a projector window ends
 up over the laptop's controls.
@@ -7904,15 +7540,15 @@ line reads "scene + hands: in the scene".
 **Do:** D17's switches. Load TWO-HANDS. On ROUTING find **Ghost 2
 hands** and switch it on (it starts off, like every new switch); set
 **Ghost 2 mirror** on and **Ghost 2 style** to CAGE. Load TRIP, then
-TWO-HANDS again. Save the show (PRESETS page), quit, launch again and
-load TWO-HANDS.
+TWO-HANDS again. Save TWO-HANDS (PRESETS page), quit, launch again and
+load it.
 
 **Right if:** the projector shows solid hands inside the shape; the
 glass shows mirrored cage hands alone; SYSTEM lists `ghost`, `scene`,
 `hands.2` and `readout`; on TRIP the glass shows the usual hands and
 `hands.2` leaves SYSTEM; back on TWO-HANDS the mirror and the cage are
 back; after the restart, on TWO-HANDS, they are still there and the
-show has no red dot.
+preset has no red dot.
 
 **Wrong if:** the same hands on both screens; the projector's hands
 mirrored too; the cage lost after the restart.
@@ -8002,7 +7638,7 @@ its trail follows the heaved shape, not a straight one; LOOKBACK reads
 
 **Needs:** glass and projector (D1); the copy.
 
-**Do:** copy `palette-glass.json` into `<home>/presets/` as
+**Do:** copy `palette-glass.json` into `<library>/loadable/` as
 `two-palettes.json` and replace its `"graph": {"nodes": [` … `]},` part
 with `"graph": {"nodes": [{"kind": "effect", "file": "palette", "into":
 "output.1"}, {"kind": "effect", "file": "palette", "instance": 2,
@@ -8049,7 +7685,7 @@ solid hands on the glass (Ghost hands 2 off); the hands doubled.
 **Needs:** glass and projector (D1); the copy.
 
 **Do:** the projector (output 2) on **through**. Copy
-`tests/fixtures/presets/wired-outputs.json` into `<home>/presets/` and
+`tests/fixtures/presets/wired-outputs.json` into `<library>/loadable/` and
 load WIRED-OUTPUTS; look at SYSTEM and FX.
 
 **Right if:** the glass shows the acid look folded to blue-cyan; the
@@ -8107,9 +7743,9 @@ pad. Then right-click Brightness → **Learn pad** and press the D-pad's
 down. Afterwards put Y back: right-click Lines → **Learn pad**, press Y.
 
 **Right if:** the footer says `learned shape.1.points ← …(into
-bindings.json); shape.1.lines let go`; Y now flips points; the D-pad's
-down still dims (one detent a press); `bindings.json` holds `pad:Y` →
-`shape.1.points`. Pressing Y during the learn did not also flip the lines.
+machine.json's meta.desk); shape.1.lines let go`; Y now flips points; the
+D-pad's down still dims (one detent a press); `meta.desk` in
+`<home>/machine.json` holds `pad:Y` → `shape.1.points`. Pressing Y during the learn did not also flip the lines.
 
 **Wrong if:** the press does nothing; Y does two things; a desk knob
 turned during the learn completes it.
@@ -8137,10 +7773,12 @@ go leaves the setting moved.
 
 #### F4. Momentary and hold on a pad button
 
-**Needs:** a pad; `bindings.json` open in an editor.
+**Needs:** a pad; the app closed and `<home>/machine.json` open in an
+editor.
 
-**Do:** change the `pad:Y` row's op to `"momentary"` and the `pad:B` row
-to `"target": "preset.list.next", "op": "hold"`. ⌘R. Afterwards put them back.
+**Do:** in `meta.desk`, change the `pad:Y` row's op to `"momentary"` and
+the `pad:B` row to `"target": "preset.list.next", "op": "hold"`; launch.
+Afterwards put them back the same way.
 
 **Right if:** lines show only while Y is held; B steps the preset only
 after about 0.6 s held, once per press; a tap does nothing.
@@ -8152,7 +7790,7 @@ repeats while held.
 
 #### F5. The pad after a restart, and its sticks
 
-**Needs:** the wired pad. Plan 27.
+**Needs:** the wired pad.
 
 **Do:** press ⌘R three times, a few seconds apart. Then repeat F1's
 sticks and triggers, with SYSTEM → gamepad → feel on follow and on
@@ -8171,29 +7809,26 @@ moves; a learned stick still orbits.
 #### F6. Two pads at once (on the copy)
 
 **Needs:** the Xbox pad paired over Bluetooth and the wired pad (the
-Afterglow) on USB. Plan 27 B6.
+Afterglow) on USB.
 
-**Do:** in the copy's `config.toml`, put the two-pads block from
-`docs/plans/27-device-registry.md` ("The block to paste") in place of
-the `pad` entry: `pad`, then `p2` (both keep `usb = true`). Save. Look at
-SYSTEM → devices. Right-click Points → **Learn pad**, press A on the
-wired pad; right-click Field amp → **Learn pad**, squeeze the wired
-pad's RT. Use both pads together. Unplug the wired pad; plug it back.
-Turn the Xbox pad off and on.
+**Do:** with both on, look at SYSTEM → devices and the players section.
+Right-click Points → **Learn pad**, press A on the wired pad; right-click
+Field amp → **Learn pad**, squeeze the wired pad's RT. Use both pads
+together. Unplug the wired pad; plug it back. Turn the Xbox pad off and
+on.
 
-**Right if:** two lines, `pad · gamepad · connected · … · glfw 0 · usb:
-lent to p2` and `p2 · gamepad · connected · … · usb: Afterglow …`; the learns say "pad A
-on p2" and "right trigger on p2"; the Xbox pad does everything it did
-(A flips faces, the sticks steer); the wired pad's A flips points, its
-RT rides Field amp and its sticks do nothing else; both at once.
-Unplugged, `p2` reads `lost` and the Xbox pad keeps working; plugged
-back, `connected` again. The Xbox pad off: `pad` reads `lost · usb:
-lent to p2`, the wired pad keeps working, and **Learn p2** on a setting
-completes from the wired pad.
+**Right if:** two lines, each pad under its model's role (`xbox` for the
+Bluetooth pad, `x360` for the wired one, read over USB), both
+`connected`; the learns name the wired pad; the Xbox pad does everything
+it did (A flips faces, the sticks steer); the wired pad's A flips points,
+its RT rides Field amp; both at once. Unplugged, the wired pad's line
+reads `lost` and the Xbox pad keeps working; plugged back, `connected`
+again under the same role. The Xbox pad off: its line reads `lost`, and
+the wired pad keeps working.
 
-**Wrong if:** `p2` reads `lost` while the Xbox pad is connected; with
-the Xbox pad off, `pad` takes the wired pad; one press does both pads' jobs; the
-wired pad's stick turns the camera.
+**Wrong if:** one pad's line takes the other unit; one press does both
+pads' jobs; the wired pad's stick turns the camera when it has another
+player's duty.
 
 *(check 219)*
 
@@ -8219,9 +7854,11 @@ it is a dial; a load on the deck off air changes how the stick on air feels.
 
 ## (g) A second controller, a phone (OSC)
 
-Plan 27. Each of these adds an entry to the config file's device list
-while the app runs (on the copy); the blocks are in
-`hyperspace-python/docs/plans/27-device-registry.md`.
+A second MIDI controller is found when it is plugged in, under the role
+its port name gives it (`uv run python tools/device_probe.py` prints
+it). A phone is the meta controller's own OSC device: an entry under
+`osc` in the `meta` namespace of `<home>/machine.json`, set by hand with
+the app closed. Run these on the copy.
 
 #### G1. A second MIDI controller learned onto a knob
 
@@ -8229,25 +7866,24 @@ while the app runs (on the copy); the blocks are in
 copy.
 
 **Do:**
-1. Plug in the second controller. Add an entry: `role = "launch"`,
-   `kind = "midi"`, `profile = "generic"`, `port = "<part of its
-   name>"`; save.
+1. Plug in the second controller. Look at SYSTEM → devices.
 2. Right-click Amplitude (an instancing node's panel) → **Learn desk**, turn a knob on the
    second controller, and sweep it through the slider's value.
 3. Turn the APC40 knob with the same number. Save the preset as a copy,
    load another, load it back.
 
-**Right if:** (1) `launch · midi · connected · 0 sources · <its port> ·
-0 bindings`; its lights do nothing new (the app sends it nothing). (2)
-the footer says "learned instances.1.amplitude ← MIDI CC n ch1 on launch (into
-the preset)"; the knob takes hold once it passes the value, then drives
-it. (3) the APC40's knob does not move it; any APC40 knob already on
-Amplitude still works; after the reload the second knob still works.
+**Right if:** (1) `<its role> · midi · connected · 0 sources · <its
+port> · 0 bindings`, within a couple of seconds; its lights do nothing
+new (the app sends it nothing). (2) the footer says "learned
+instances.1.amplitude ← MIDI CC n ch1 on <its role> (into the preset)";
+the knob takes hold once it passes the value, then drives it. (3) the
+APC40's knob does not move it; any APC40 knob already on Amplitude still
+works; after the reload the second knob still works.
 
-**Wrong if:** "error: … matches no port" (give the entry a `port`); the
-APC40's same knob moves it; the controller's lights flicker.
+**Wrong if:** no line for the controller; the APC40's same knob moves
+it; the controller's lights flicker.
 
-**Changes:** remove the entry; unbind the knob.
+**Changes:** unbind the knob.
 
 *(check 176)*
 
@@ -8279,7 +7915,9 @@ as the Mac; the copy.
 1. In the app set the host to the Mac's address (System Settings →
    Wi-Fi → Details) and the port to 9000; note its first two faders'
    addresses (TouchOSC's simple layout: `/1/fader1`, `/1/fader2`).
-2. Add the phone block with `axes = ["/1/fader1", "/1/fader2"]`; save.
+2. Quit the app. In `<home>/machine.json` add to `meta`:
+   `"osc": {"phone": {"port": 9000, "axes": ["/1/fader1", "/1/fader2"]}}`;
+   launch.
 3. Move fader 1. Right-click Yaw (shape panel) → **Learn phone**, move
    fader 1 a good way; move it again.
 
@@ -8299,11 +7937,12 @@ firewall question was denied: System Settings → Network → Firewall); no
 
 **Needs:** G3's set-up.
 
-**Do:** add the app's first button's address to `hits` (TouchOSC:
-`/1/push1`); save. Right-click **Faces** (shape panel) → **Learn phone** →
+**Do:** quit; add the app's first button's address to the phone entry's
+`hits` (TouchOSC: `"hits": ["/1/push1"]`); launch. Right-click **Faces** (shape panel) → **Learn phone** →
 press the button; then press it a few times.
 
-**Right if:** the learn lands (a row in `bindings.json`); each press
+**Right if:** the learn lands (a row in the meta controller's rows,
+`meta.desk`); each press
 flips the faces once; letting go does nothing.
 
 **Wrong if:** each press flips twice (set the button's off value to 0
@@ -8315,15 +7954,15 @@ in the app); nothing (the address is not in `hits`).
 
 **Needs:** G3's set-up, with the learned yaw.
 
-**Do:** leave the phone alone ten seconds, then move the fader. Add
-`hold = false` to the entry, save, and repeat.
+**Do:** leave the phone alone ten seconds, then move the fader. Quit, add
+`"hold": false` to the phone entry, launch, and repeat.
 
 **Right if:** about five seconds after the last message the line says
 `lost` and the yaw stays where the fader left it; the next move brings
-`connected` back and the yaw follows. With `hold = false`, after five
+`connected` back and the yaw follows. With `"hold": false`, after five
 seconds the yaw goes back to its setting.
 
-**Wrong if:** the yaw snaps back without `hold = false`; the line never
+**Wrong if:** the yaw snaps back without `"hold": false`; the line never
 says `lost` (fine if the app sends all the time, like a tilt sensor
 page).
 
@@ -8376,8 +8015,8 @@ what you want changed.
 - **The dream's look** — save two or three dream presets you like as
   candidates to ship; and whether "speed" is the speed you meant. (L22,
   L24, C4; checks 9, 96)
-- **The default hand feel** — Steadiness, Response, Catch, Return;
-  saved as `factory`. (B5; check 16)
+- **The default hand feel** — Steadiness, Response, Catch, Return,
+  once the Leap is found. (B5; check 16)
 - **The shapes, 4D and 3D** — whether the 3D shapes are lively enough
   without the W planes (plan 28), the 3D switch, and the Klein bottle's
   look. (L48–L51, D14; checks 113–116)
@@ -8391,9 +8030,9 @@ what you want changed.
   sound faders one SHIFT away, whether "dead" in the coverage report is
   what you call dark, the click-to-map list, every new hand source's
   range and the grab's thresholds on real hands, and the palette fold
-  on the projector. (A24–A32, B30–B36, L69; checks 148–167)
+  on the projector. (A24–A30, A32, B30–B36, L69; checks 148–167)
 - **The device registry's choices** — whether a second desk's rows
-  should carry its name (`cc@launch:…`) and have no SHIFT of their own;
+  should carry its role (`cc@<role>:…`) and have no SHIFT of their own;
   whether five seconds of silence is the right moment for a phone to
   read `lost`, and whether its faders should hold their place then;
   whether sending a setting out should land at once, as it does, or wait
@@ -8425,17 +8064,14 @@ width (L50; 115); presets that show a changed shape (L53; 118); whether a
 pause mid-drag should be one undo step or two (L31; 48); HEX with ORBIT
 overlapping (L28; 97); the bottom of the instances knob being nothing
 (A18; 62); the dimmed sliders of an idle effect (L14; 60); readable desk
-labels and the `◌` mark from a distance (L37, B4; 69, 73); the 11-pixel
-page shift (L3; 81); the filter's hidden new route (L38; 71).
+labels and the `◌` mark from a distance (L37, B4; 69, 73); the filter's
+hidden new route (L38; 71).
 
 ## Unclear in the source
 
 Places where the check text did not say exactly what to do; the entries
 above follow the most likely reading, flagged here.
 
-- **L10 (check 33):** written for the first launch of a build from late
-  September; whether your home folder still needs that conversion is not
-  known.
 - **L6 (check 3):** "plug in or switch on another sound input" — which second sound input
   is not said; any will do.
 
@@ -8472,14 +8108,11 @@ band produces a *lane*.
 **Band scene** — a saved set of all the sound bands' settings, picked
 from pad rows 2–3 with SHIFT latched.
 
-**Bank / slot (pads)** — a show's list of 24 numbered places for presets,
-the desk's pads: slots 1–8 are F1–F8 and pad row 1, slots 9–24 are pad
-rows 4–5. Set on the desk only (hold a pad, or SAVE + a pad); the PRESETS
-page shows none of them since 2026-10-28.
-
-**Bindings file** — `bindings.json` in the home folder: the control
-mapping that belongs to the setup rather than to any preset (keys, the
-desk's fixed buttons, faders).
+**Bank / slot (pads)** — the meta controller's list of 24 numbered
+places for presets, the desk's pads (`meta.bank` in `machine.json`):
+slots 1–8 are F1–F8 and pad row 1, slots 9–24 are pad rows 4–5. Set on
+the desk only (hold a pad, or SAVE + a pad); the PRESETS page shows none
+of them.
 
 **Bitmap** — a picture file shown inside the faces.
 
@@ -8536,12 +8169,21 @@ control does what in the loaded preset.
 on a table (desktop, the usual) or on top of a screen facing the
 performer (screentop).
 
+**Desk rows (`meta.desk`)** — the meta controller's control mapping, the
+rows that belong to this Mac rather than to any preset (the desk's fixed
+buttons, faders, pad buttons): `meta.desk` in `<home>/machine.json`,
+listed read-only in ROUTING's meta controller section.
+
 **Device knobs** — the eight lower-right knobs on the APC40 (D1–D8).
 
-**Device list** — the `[[devices]]` entries in the config file: one per
-desk, pad, hand camera, bridge, phone or recording, each with a `role`
-(its name) and a `kind`. Each has one line on the SYSTEM page:
-`connected`, `lost` (not there; it keeps looking), `off` or `error`.
+**Devices** — what the app finds plugged in (a desk, a pad, a Kinect, an
+audio interface an analyzer taps), the app's own (NDI, Syphon, the
+camera, the control window) and the meta controller's own (the bridge,
+a phone, a recording), each with a `role` (what it is: `apc40`, `xbox`,
+`kinect-one`) and a `kind`. Nothing lists them on disk. Each has one
+line on the SYSTEM page: `connected`, `lost` (unplugged; its entry stays
+for the run and its rows rest), `off` or `error`. A unit's settings on
+this Mac are `devices.<role>` in `machine.json`.
 
 **Dirty dot / unsaved dot** — the red disc that shows the loaded preset
 has changes not yet saved.
@@ -8566,8 +8208,9 @@ preset changes them.
 
 **pattern panel** — the faces pattern node's side panel (select `pattern.1` on GRAPH): its pattern, inputs and media layer.
 
-**Factory** — *superseded 2026-10-28*: nothing ships with the app any
-more. Every preset in the library is yours, listed alike.
+**Factory** — nothing ships with the app: every preset in the library
+is yours, listed alike. (A "factory row" is a desk row the app gives a
+control nothing else uses.)
 
 **FL Studio** — music software (a DAW) that the app can exchange MIDI
 with.
@@ -8614,27 +8257,27 @@ hand showing each axis as a ball or arc; tethers are lines from the
 routed axes to labels naming what they drive.
 
 **Hand camera / Leap** — the Ultraleap Leap Motion Controller 2, a small
-USB camera that tracks hands above it.
+USB camera that tracks hands above it. Not found by this build (see the
+head of Part 2 (b)); its settings are `devices.leap` in `machine.json`.
 
 **Hand presets** — `hands-play`, `hands-pinch`, `hands-fx`,
-`hands-orbit` and `lfo-breathe`: factory presets for trying the hands
-and the LFO, found in the preset list (on no F-key).
+`hands-orbit` and `lfo-breathe`: presets for trying the hands and the
+LFO, where your library has them (on no F-key).
 
 **HANDS page** — the page for hand tracking: the box view, the feel
 settings, calibration and the ghost hands.
 
-**Home** — loading the show's startup preset (fn+← or OVERDUB), the one
-its file names; nothing on the panel sets it since 2026-10-28.
+**Home** — loading the meta controller's startup preset (fn+← or
+OVERDUB), `meta.startup` in `machine.json`; nothing on the panel sets it.
 
-**Home folder** — `~/Hyperspace`, where the app keeps your config,
-presets, shows, mapping file and logs; another folder can be used with
+**Home folder** — `~/Hyperspace`, where the app keeps this Mac's
+`machine.json` (its settings, its meta controller, its device settings),
+its trash and its logs; the library is the folder `library.path` names
+(written `<library>`), never the home. Another home can be used with
 `HYPERSPACE_HOME`. Written `<home>` in this guide.
 
 **Hot reload** — the app picking up a saved code or effect file while it
 runs.
-
-**House mood** — one of the eight presets of the old `house` show
-(BIG BLUE WAVE…); gone since 2026-10-28.
 
 **IAC bus** — the Mac's built-in virtual MIDI cable (Audio MIDI Setup →
 IAC Driver), used to connect the app to FL Studio with no hardware.
@@ -8644,7 +8287,7 @@ IAC Driver), used to connect the app to FL Studio with no hardware.
 **Interaction box** — the region above the hand camera set by
 calibration; a hand outside it counts as absent.
 
-**Invariant** — a desk control whose job is fixed by the setup and is
+**Invariant** — a desk control whose job is the meta controller's and is
 the same on every preset and both layers (the master fader, the
 crossfader, OVERDUB, SAVE, the bank pads, the points / lines / faces /
 rotate buttons, TAP TEMPO); it cannot be learned.
@@ -8655,7 +8298,7 @@ y`, "R height"), or an outside source such as FL Studio (`ext:0`).
 
 **Layer (preset / global)** — the desk has two layers: normally its
 knobs do the loaded preset's jobs; with SHIFT latched (the global layer)
-they do the setup's jobs (band settings, hand feel, BPM).
+they do the meta controller's jobs (band settings, hand feel, BPM).
 
 **Learn / Unbind** — Learn assigns a desk control (**Learn desk**) or a
 hand axis (**Learn hand ▸ left / right**) to a setting by moving it;
@@ -8681,6 +8324,12 @@ own range.
 **Master dimmer (master dim)** — the overall brightness of everything
 shown, set by the crossfader; the first row of the OUTPUT page.
 
+**Meta controller** — what keeps running whatever preset is loaded:
+tempo, the hands' feel, the analyzers and their tuning, the output, the
+desk's pads, the startup preset, the desk rows. One per Mac, `meta` in
+`machine.json`; it saves itself a couple of seconds after a change, and
+has no Save and nothing to open.
+
 **MIDI** — the standard way music hardware and software send control
 messages.
 
@@ -8698,21 +8347,16 @@ sends over the network (Wi-Fi); a phone app can be a device.
 **Output** — a screen the picture is drawn on (the glass, the
 projector); each can show different layers and has its own dim.
 
-**OUTPUT page** — the page for screens, fullscreen, the master dimmer and
-each output's switches.
+**OUTPUT page** — the page for the master dimmer, a row per connected
+display (its target, fullscreen and flips), and each output's switches.
 
 **Overlay** — a mode where the render window floats see-through over the
-desktop; only possible when the config has `[output] overlay = true`.
+desktop; only possible when `machine.json`'s `output` namespace has
+`"overlay": true`.
 
 **Pad** — one of the 40 square buttons in the APC40's grid. Pad row 1
 loads presets 1–8; rows 2–3 with SHIFT open analyzer presets; rows 4–5 load
 presets 9–24.
-
-**Party show** — the show the app used to open with (F1 TUMBLE, F2
-FACES, F3 FIELD, F4 WAKE, F5 TRIP, F6 ACID, F7 MANDALA, F8 NOITA, slot 9
-TRACER); gone since 2026-10-28, with the **house show**. A
-fresh library opens an unsaved show called `untitled`; the owner's own
-shows are in the Drive library.
 
 **Patch** — a group of GRAPH boxes saved with the cables that cross its
 edge, in `patches/` in the library, to drop into any preset (plan 40).
@@ -8725,15 +8369,15 @@ move it past the current value, so the picture never jumps.
 
 **Pinch switch** — a switch that closes when thumb and a finger touch.
 
-**Point cloud** — a cloud of 3D dots from a recording (later, a depth
-sensor), listed in the device list and drawn inside the shape's world.
+**Point cloud** — a cloud of 3D dots from a Kinect or a recording (a
+`cloud` entry in `meta.clouds`), drawn inside the shape's world.
 
 **Preset** — a saved look: every performance setting, its routes and
 what the desk's knobs do.
 
-**PRESETS page** — the preset strip over a list of every preset (click
-loads; rename, ×), the trash at its foot, the patches fold and one line
-for the show (open ▾ · save · as · new).
+**PRESETS page** — the preset strip over a browser of every preset
+(click loads; rename, ×), the spawnable patches and the trash. The meta
+controller has no line here: it saves itself.
 
 **Projector** — here, any second screen.
 
@@ -8777,23 +8421,16 @@ rates, phases), look (brightness, 4D depth, points, lines, faces, 3D,
 opacities, screen strokes), fractal (only on a fractal) and copies
 (instances and the field rows). There is no VIEW, CAMERA or FRACTAL page.
 
-**Session** — the setup's own controls and settings, kept in the
-bindings file and config rather than in a preset.
-
 **Shape** — the four-dimensional object being drawn; there are 25.
 
 **SHIFT layer** — the desk's second layer, latched by pressing SHIFT once
 (its light stays on); see *Layer*.
 
-**Show (project file)** — a file in `<library>/projects/` holding the
-session, the desk's pads (a bank of preset names), the rig's wires and a
-startup preset.
-
 **Stall log** — `<home>/stall.log`, where the app writes what it was
 doing when it froze or hit a drawing error.
 
-**Starts on (startup)** — the preset a show's file names for Home and a
-launch; no longer picked on the panel (2026-10-28).
+**Startup** — the preset the meta controller names for Home and a
+launch (`meta.startup`); not picked on the panel.
 
 **Stderr** — what the app prints in the terminal it was launched from.
 
@@ -8802,19 +8439,20 @@ steadiness smooths jitter, response sets how quickly a value follows the
 hand, return how quickly it goes back when the hand leaves (see also
 *Catch*).
 
-**Synthetic tape** — a recording of made-up hand movements, played in
-place of the hand camera (`tools/hands_tape.py synth`).
+**Synthetic tape** — a recording of made-up hand movements
+(`tools/hands_tape.py synth`), used by the automated tests in place of
+the hand camera.
 
 **Sink** — a device that sends values out of the app (to FL Studio): the
-bridge, the hands' own port. A setting goes out on one by **Learn
+bridge, a MIDI out, the hands' own port. A setting goes out on one by **Learn
 sink**.
 
 **SYSTEM page** — the page for notes, errors, one line per device, the
 library status, and app-wide settings.
 
-**Tape (hand recording)** — a file of recorded hand movements that can
-be played back instead of the hand camera; a *synthetic tape* is made
-up, a real one is recorded at the rig (D8).
+**Tape (hand recording)** — a file of recorded hand movements that the
+automated tests and the golden frames play instead of the hand camera; a
+*synthetic tape* is made up, a real one is recorded at the rig (D8).
 
 **Tearing** — a horizontal break across the picture where its top and
 bottom come from different frames.
@@ -8833,8 +8471,8 @@ trim.
 APC40's clip-stop row; here they choose which sound band the device
 knobs edit (with SHIFT latched).
 
-**Trash** — `<home>/trash/`, where replaced or deleted presets and shows
-are kept; viewable from the preset list.
+**Trash** — `<home>/trash/`, this Mac's, where replaced or deleted
+presets and patches are kept; viewable from the PRESETS page.
 
 **Undo step** — one action that ⌘Z takes back as a whole.
 

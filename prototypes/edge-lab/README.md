@@ -134,16 +134,15 @@ send.
 
 **Why the outputs are separate.** A patch can't carry a sink row:
 `patches.check` refuses `param:… → edge:N` ("nothing of the patch's"), and
-sinks belong to the session anyway. So each idea takes two steps:
+sinks belong to the meta controller anyway. So each idea takes two steps:
 
 1. Copy the patch into the library's `patches/` and spawn it from GRAPH.
-2. Add its session rows: right-click the param → **Learn sink ▸** the
+2. Add its rows to the meta controller: right-click the param → **Learn sink ▸** the
    channel (and **Learn pad** for idea 13's R4). Each session-rows file lists
    them; it's one or two rows per idea.
 
-The rows say `edge:N`, after plan 42's example config (`role = "edge"`). On
-the default device list the pad's role is `pad`, so Learn sink offers
-`pad:N` instead. If a spawn renames an effect because the preset already has
+The rows say `edge:N`: the app detects a DualSense Edge with the role
+`edge` (its catalog model), so Learn sink offers `edge:N` too. If a spawn renames an effect because the preset already has
 one (`deconverge.2`), Learn the sink on the renamed param.
 
 **To vet one,** tick it or press **solo**, then play the pad or the
@@ -245,7 +244,7 @@ high 1/16. Lift a thumb and it stops. R4 latches it on.
   `view.points_alpha` 2.0: the off half blanks the shape and the on half
   leaves it as it was.
 - Out: `param:view.lines_alpha → edge:1`, so the light bar blinks with the
-  shape. The session row `pad:RP → env.6.gate` (toggle, from Learn pad) is
+  shape. The meta controller's row `pad:RP → env.6.gate` (toggle, from Learn pad) is
   the R4 latch.
 - Feel for: is the roll tight to the beat? It runs on the app's clock, so tap
   the tempo. Can you find the three heights by feel? Does the blinking bar
