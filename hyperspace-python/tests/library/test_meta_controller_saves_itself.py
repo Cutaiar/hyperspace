@@ -89,7 +89,7 @@ def test_a_write_that_fails_is_said_and_tried_again_with_the_next_offer(tmp_path
 def test_a_namespace_that_does_not_read_is_the_empty_meta_controller(tmp_path):
     assert metastore.read(tmp_path) == {"values": {}, "modules": {}, "bank": [], "startup": None,
                                         "plays": None, "layout": {}, "analyzers": {},
-                                        "groups": {}, "bridge": {}, "osc": {}, "midi_out": {}}
+                                        "groups": {}, "bridge": {}, "osc": {}, "midi_out": {}, "clouds": {}}
     machinestore.write(tmp_path, machinestore.META, {"values": [1], "bank": "x", "startup": "",
                                                      "plays": "cart", "layout": {"a": [1, 2]}})
     got = metastore.read(tmp_path)

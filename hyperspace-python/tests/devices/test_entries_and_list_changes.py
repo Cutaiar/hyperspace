@@ -11,12 +11,10 @@ from types import SimpleNamespace as NS
 import pytest
 from support.analyzer import engine
 from support.device_inputs import LAUNCH, ScriptedPad, build, entries, frame  # noqa: F401
-from support.devicelist import toml
 from support.midi import cc
 
 import hyperspace.gamepad as gp
-from hyperspace import apc40, config, devices, osc, routing
-from hyperspace.devicelist import FILE, SCHEMA, DeviceList
+from hyperspace import apc40, detected, devices, osc, routing
 from hyperspace.routing import Binding
 from hyperspace.surface import status
 from hyperspace.surface.rows import offered_sources, source_schemes
@@ -31,20 +29,6 @@ FUZZ = [{"role": 3, "kind": "gamepad"}, {"role": ["x"], "kind": []}, {"kind": "m
         {"role": "b", "kind": "midi", "port": 5, "profile": {}}, {"role": "c", "kind": "hands", "map": 3, "out": 9},
         {"role": "d", "kind": "bridge", "send": 7}, {"role": "e", "kind": "nonesuch", "enabled": "yes"},
         {"role": "f", "kind": "midi-out", "port": [], "carries": 1}, {"role": "x" * 5000, "kind": "osc"}]
-
-
-@pytest.fixture()
-def macs(tmp_path):
-    """The library, and two homes."""
-    root, one, two = tmp_path / "Drive", tmp_path / "one", tmp_path / "two"
-    for d in (root, one, two):
-        d.mkdir()
-    return root, one, two
-
-
-def lands(root, raw) -> None:
-    """Drive puts a list in the folder, from the other Mac."""
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "devices": raw}))
 
 
 def push(r, port: str, *msgs) -> None:
@@ -353,19 +337,11 @@ def test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what
 
 
 @pytest.mark.parametrize("entry", FUZZ)
-def test_no_malformed_entry_stops_a_launch_or_raises_out_of_a_watch(macs, entry):
-    root, home, _ = macs
-    lands(root, [*LIST, entry])
-    cfg = toml(home, f'[library]\npath = "{root}"\n')
-    store = DeviceList.open(cfg, home)
-    devices.DeviceRegistry(config.devices(cfg), devices.Context(), store=store)
-
-    watch_root, watch_home = root.parent / "watch_drive", root.parent / "watch_home"
-    watch_root.mkdir()
-    watch_home.mkdir()
-    store = DeviceList(watch_root, watch_home, seed=LIST)
-    reg = devices.DeviceRegistry([], devices.Context(), store=store)
-    lands(watch_root, [*LIST, entry])
-    store.sync()
+def test_no_malformed_entry_stops_a_launch_or_raises_out_of_a_watch(tmp_path, entry):
+    held: list[dict] = list(LIST)
+    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}), outputs=lambda: held)
+    reg = devices.DeviceRegistry(store.checked()[0], devices.Context(), store=store)
+    held.append(entry)
     reg.watch()         # (the old list, or a new one with a device in error: neither raises)
     assert store.look() is False
+    reg.close()

@@ -52,12 +52,11 @@ sys.path.insert(0, str(ROOT / "tests"))      # ui_driver lives beside the tests 
 
 from ui_driver import Driver
 
-from hyperspace import app, devicelist, machinestore, ui
+from hyperspace import app, machinestore, ui
 
 LIBRARY = "library"    # the driven app's library, `<home>/library`
 
 # no [[devices]] entry at all: no desk, pad, hands or bridge is opened
-DEVICES = [{"role": "none", "kind": "midi", "enabled": False}]   # the library's list
 DREAM = {"enabled": False}
 
 
@@ -79,9 +78,6 @@ def run(script, out: Path, every: int = 2, home: Path | None = None, settle: int
     if not machinestore.read(home, machinestore.LIBRARY).get("path"):
         machinestore.write(home, machinestore.LIBRARY, {"path": str(lib)})
         machinestore.write(home, "dream", DREAM)
-    if not (lib / devicelist.FILE).exists():
-        (lib / devicelist.FILE).write_text(
-            json.dumps({"schema": devicelist.SCHEMA, "devices": DEVICES}, indent=2) + "\n")
     os.environ["HYPERSPACE_HOME"] = str(home)
     os.environ.setdefault("HYPERSPACE_FRAMES", "100000")
 

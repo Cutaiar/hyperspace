@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from . import config
 from .bandrig import taps_of
-from .devicelist import free_role
+from .players import NAMES
 
 NAME_MAX = 40
 EVEN_TOL = 1e-6      # how near an even share a gain is taken to be one
@@ -103,7 +103,7 @@ def retaps(taps: Iterable | None, channels: Sequence[int], n_channels: int) -> l
 def next_role(entries: list[dict], interface_role: str) -> str:
     """The first free ``<interface_role>-1``, ``-2``, … in the whole device
     list: never a role in `entries`, a player's name or the DAW sink's
-    (`devicelist.free_role`)."""
+    (`free_role`)."""
     n = 1
     while True:
         want = f"{interface_role}-{n}"
@@ -152,3 +152,15 @@ def channel_labels(channel_names: Sequence[str] | None, n: int) -> list[str]:
     (``scarlett:3``, `AudioInDevice.channel_names`), else its number."""
     names = list(channel_names or ())
     return [str(names[k]) if k < len(names) and names[k] else str(k + 1) for k in range(n)]
+
+
+def free_role(entry: dict, raw: list[dict]) -> str:
+    """The entry's role, or its first free ``-2``, ``-3``: not one in `raw`, nor a
+    player's name (`@p2` always means player 2), nor the hands' DAW sink's."""
+    taken = {str(e.get("role", "")) for e in raw} | NAMES | {config.DAW_ROLE}
+    base, n = str(entry["role"]), 1
+    role = base
+    while role in taken:
+        n += 1
+        role = f"{base}-{n}"
+    return role
