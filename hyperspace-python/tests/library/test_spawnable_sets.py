@@ -47,16 +47,24 @@ def test_a_shipped_patch_spawns_onto_the_canvas(shell_rig, path):  # noqa: F811
     assert len(wires(shell_rig)) == before + len(doc["wires"])
 
 
+FEED = 99   # the test's own To field, numbered clear of any a patch holds
+
+
 def section_of(doc: dict) -> dict:
     """The patch as a wired frame of its own: a Wave over the scene into every
-    inlet, every outlet onto an output, the Wave onto the next."""
+    picture inlet and, read as a vector field by a To field, into every field
+    inlet; every outlet onto an output, the Wave onto the next."""
     out = [p for p in doc["ports"] if "from" in p]
     ins = [p for p in doc["ports"] if "to" in p]
-    nodes = [*doc["nodes"], {"kind": "effect", "file": "wave"}]
+    fields = any(p["type"] == G.FIELD for p in ins)
+    nodes = [*doc["nodes"], {"kind": "effect", "file": "wave"},
+             *([{"kind": "effect", "file": "tofield", "instance": FEED}] if fields else [])]
+    feed = {G.FIELD: f"tofield.{FEED}.slot.1"}
     w = [{"from": "shape.1", "to": "scene.geometry"},
          {"from": "scene", "to": "wave.1.slot.1.image"},
+         *([{"from": "wave.1.slot.1", "to": f"tofield.{FEED}.slot.1.image"}] if fields else []),
          *doc["wires"],
-         *({"from": "wave.1.slot.1", "to": p["to"]} for p in ins),
+         *({"from": feed.get(p["type"], "wave.1.slot.1"), "to": p["to"]} for p in ins),
          *({"from": p["from"], "to": f"output.{k + 1}.image"} for k, p in enumerate(out)),
          {"from": "wave.1.slot.1", "to": f"output.{len(out) + 1}.image"}]
     return {"frame": "wired", "nodes": nodes, "wires": w}
@@ -75,7 +83,10 @@ def test_a_shipped_patch_draws_a_moving_picture(ctx, path):
     r = Renderer(ctx)
     r.ghost_of("hands.1").state.on = False
     r.wiring = spec.wiring()
+    r.fx.state.hold(spec.effect_names())
     r.fx.state.values["wave.1"].update(on=True, mix=1.0, amount=0.2)
+    if f"tofield.{FEED}" in r.fx.state.values:
+        r.fx.state.values[f"tofield.{FEED}"].update(on=True, read=2)
     for pid, v in doc["values"].items():
         node, key = pid.rsplit(".", 1)
         if node in r.fx.state.values:
