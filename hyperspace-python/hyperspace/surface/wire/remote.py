@@ -22,13 +22,26 @@ in steady state, and a value is a frame or two old. A read not asked for
 (a description, `describe`) is let go too when an event may have changed it
 (`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
 
+A read that takes what it answers is never mirrored: `take_dropped` is
+asked at once, and `take_copy`'s answer is handed out once, the next ask
+answered None until a refresh brings another (`ONCE`).
+
+**GRAPH** (`graph`) reads `Surface.graph_json` and keeps the view in a
+`graphmodel.Held`: the first read, and a read of other nodes opened, waits
+for its answer; later frames return the view held, and the next `tick` asks
+for what moved since (``since``, the shape and serial held), one such read
+in flight at a time, the answer taken into the held view in place.
+
 **The rest.** The events come over the engine's event feed (`events`), the
 fast feed over the session's own topic (`take_feed`); `subscribe` asks at
-once, as does a batch that lands at once (`land`, the panel's questions and
-graph verbs). A batch sent to the device
-(`RemoteDevice.send`) goes as a ``batch`` and its reply reaches its
-``answer`` at a later `tick`. A picture is no read: the host hands the
-surface a `pictures` provider (`NoPictures`: none).
+once. A batch sent to the device (`RemoteDevice.send`) goes as a ``batch``
+and its reply reaches its ``answer`` at a later `tick`; the window's keys go
+as a ``keys`` message (`RemoteDevice.keys`), its refusal said at the next.
+A texture is no read: the host hands the client a pictures seam
+(`media.remote.Pictures`), whose asks for where a picture is published go
+over the ``picture`` op (`share_picture`): the first ask of a picture waits
+for its answer, later ones return the last answer and ask again beside it.
+A picture whose answer is numbers (``hue``) is read as any read is.
 
 **Losing the engine.** The engine sends every session a ``here`` each second
 (`server.PROBE_S`); `Connection.lost` is true once nothing has come for
@@ -51,7 +64,7 @@ from typing import Any
 
 import zmq
 
-from ...graphmodel import View
+from ...graphmodel import Held, View
 from ..clients import PANEL, Client
 from ..commands import PROTOCOL, Batch, Reply
 from ..refusal import BUSY, REFUSED, UNFIT, Refusal
@@ -60,6 +73,7 @@ from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, decode, encod
 ASK_S = 5.0            # how long a request the panel waits on may take
 LOST_S = 10.0          # nothing heard for this long (a ``here`` comes each second): the engine has gone
 EVENT_HWM = 10_000
+QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listened for
 LOG_MAX = 10_000       # events kept until the panel reads them
 FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
 # the events after which a description the panel keeps may be out of date
@@ -68,6 +82,9 @@ KEPT_BY_CLIENT = ("describe",)    # reads the panel keeps itself across frames
 # the reads asked beside a read asked for the first time, in the same request,
 # since the panel asks them next: a param's description is followed by its values
 BESIDE: dict[str, str] = {"describe": "values"}
+AT_ONCE = ("take_dropped",)      # reads that take what they answer: asked at once, never kept
+ONCE: dict[str, Any] = {"take_copy": None}   # reads whose answer is handed out once, then this
+NUMBERS = ("hue",)               # picture kinds whose answer is numbers, read over the wire
 TIMEOUT = "timeout"
 TIMEOUT_WORDS = "the engine did not answer {op} in time"
 NO_READ = "{name!r} is no read this engine answers over the wire"
@@ -149,6 +166,8 @@ class Connection:
         self.feed: dict[str, Any] = {}                 # what the feed said since the last take
         self.heard = time.monotonic()
         self.failed = False                            # the socket refused a request
+        self.unanswered: deque[int] = deque(maxlen=QUIET_KEEP)   # asks sent answered only if refused
+        self.refused: Refusal | None = None            # …the last such refusal, until taken
         self.told_bye = False
         self.requests = 0                              # requests sent, each a round trip
         try:
@@ -217,6 +236,11 @@ class Connection:
             self.failed = True
         return ask
 
+    def tell(self, msg: dict[str, Any]) -> None:
+        """`msg` sent with no answer awaited: the engine answers it only to
+        refuse it, which is kept as `refused` until taken."""
+        self.unanswered.append(self.send(msg))
+
     def ask(self, msg: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
         """`msg` sent and its answer returned, reading whatever else arrives
         meanwhile; on no answer in time, a refusal ``timeout`` (and `lost`)."""
@@ -255,6 +279,9 @@ class Connection:
                 then = self.waiting.pop(ask, None) if isinstance(ask, int) else None
                 if then is not None:
                     then(got)
+                elif got.get("op") == "refusal" and ask in self.unanswered:
+                    r = got.get("refusal")
+                    self.refused = Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, str(r))
                 elif got.get("op") == "bye":
                     self.told_bye = True
         if self.events_sock is not None and self.events_sock in ready:
@@ -337,6 +364,12 @@ class RemoteSurface:
         self.refreshes = 0                            # refresh requests sent
         self._deck: Any = None                        # the deck id the last refresh read
         self.stale_frame = -1                         # the frame what the panel keeps last went stale
+        self.held = Held()                            # GRAPH's view as the engine last said it
+        self.graph_opened: list[str] | None = None    # …for these nodes opened
+        self.graph_said: Refusal | None = None        # …or why the engine would not
+        self.graph_want: list[str] | None = None      # the nodes opened a frame read the graph for
+        self.graph_inflight = False                   # a graph read on its way
+        self.shared: dict[str, Any] = {}              # a picture's ask → the engine's last answer
 
     # ---- the frame ----
 
@@ -363,6 +396,11 @@ class RemoteSurface:
                     lambda got, rs=asked, at=self.frames: self._refreshed(rs, got, at))
                 self.sent_at, self.inflight_reads = time.monotonic(), asked
                 self.refreshes += 1
+        if self.graph_want is not None and not self.graph_inflight:
+            self.graph_inflight = True
+            want, self.graph_want = self.graph_want, None
+            self.conn.send({"op": "read", "reads": [["graph_json", [want], {"since": self.held.since()}]]},
+                           lambda got, w=want: self._graph_heard(w, got))
         if self.frames % 60 == 0:
             old = self.frames - FORGET_FRAMES
             for key in [k for k, r in self.kept.items() if r.frame < old and not r.asked]:
@@ -400,10 +438,22 @@ class RemoteSurface:
 
     # ---- reads ----
 
+    def _now(self, specs: list[list[Any]]) -> list[Any] | Refusal:
+        """`specs` read at once, waiting for the answers."""
+        got = self.conn.ask({"op": "read", "reads": specs})
+        answers = got.get("read") if got.get("op") == "read" else None
+        if not isinstance(answers, list) or len(answers) != len(specs):
+            r = got.get("refusal")
+            return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
+        return [answer_of(a) for a in answers]
+
     def _read(self, name: str, args: tuple, kwargs: dict[str, Any]) -> Any:
         sent = [a for a in args if not isinstance(a, Client)]
         named = {k: v for k, v in kwargs.items() if not isinstance(v, Client)}
         spec = [name, sent, named]
+        if name in AT_ONCE:
+            got = self._now([spec])
+            return got if isinstance(got, Refusal) else got[0]
         key = encode(spec).decode()
         r = self.kept.get(key)
         if r is not None and r.pending and r.name in KEPT_BY_CLIENT and not _holds(r.answer, sent):
@@ -411,6 +461,9 @@ class RemoteSurface:
             r = None
         if r is not None:
             r.asked, r.frame = True, self.frames
+            if name in ONCE:
+                out, r.answer = r.answer, ONCE[name]
+                return out
             return provisional(r.answer) if r.pending and r.name in KEPT_BY_CLIENT else r.answer
         self.misses += 1
         specs = [spec]
@@ -419,19 +472,52 @@ class RemoteSurface:
             also = [beside, sent, named]
             if encode(also).decode() not in self.kept:
                 specs.append(also)
-        got = self.conn.ask({"op": "read", "reads": specs})
-        answers = got.get("read") if got.get("op") == "read" else None
-        if not isinstance(answers, list) or len(answers) != len(specs):
-            r = got.get("refusal")
-            return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
+        answers = self._now(specs)
+        if isinstance(answers, Refusal):
+            return answers
         out = None
-        for one, doc in zip(specs, answers, strict=True):
-            a = answer_of(doc)
+        for one, a in zip(specs, answers, strict=True):
             out = a if out is None else out
             if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
                 r = self.kept[encode(one).decode()] = _Read(one[0], one, a, self.frames)
                 r.asked = one is not spec          # answered now: asked again from the next frame
+                if one is spec and name in ONCE:
+                    r.answer = ONCE[name]          # handed out now
         return out
+
+    def graph(self, by: Any = None, opened: Any = ()) -> Any:
+        """GRAPH's view of the deck, `opened` nodes expanded (`Surface.graph`'s
+        answer), from the view held here (see the module); a refusal in the
+        engine's words."""
+        want = sorted(str(i) for i in opened)
+        if "graph_json" not in self.conn.reads:
+            return Refusal(UNFIT, NO_READ.format(name="graph_json"))
+        if self.held.view is None or want != self.graph_opened:
+            got = self._now([["graph_json", [want], {"since": self.held.since()}]])
+            self._graph_took(want, got if isinstance(got, Refusal) else got[0])
+            return self.graph_said if self.graph_said is not None else self.held.view
+        self.graph_want = want
+        return self.graph_said if self.graph_said is not None else self.held.view
+
+    def _graph_heard(self, want: list[str], got: dict[str, Any]) -> None:
+        self.graph_inflight = False
+        answers = got.get("read")
+        if isinstance(answers, list) and len(answers) == 1:
+            a = answer_of(answers[0])
+            if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
+                self._graph_took(want, a)
+
+    def _graph_took(self, want: list[str], answer: Any) -> None:
+        if isinstance(answer, Refusal):
+            if answer.code not in (BUSY, TIMEOUT):
+                self.graph_said, self.graph_opened = answer, want
+            return
+        self.graph_said = None
+        if answer is None:                     # no router: no view
+            self.held = Held()
+            self.graph_opened = want
+            return
+        self.graph_opened = want if self.held.take(answer) is not None else None
 
     def __getattr__(self, name: str) -> Any:
         conn = self.__dict__.get("conn")
@@ -497,33 +583,41 @@ class RemoteSurface:
         self.conn.feed = {k: v for k, v in self.conn.feed.items() if k in watching}
         return sub
 
-    def land(self, batch: Batch, by: Any = None) -> Reply:
-        """`batch` landed in the engine's next frame and its reply waited for."""
-        # DEBT: panel-asks-at-once
-        got = self.conn.ask({"op": "batch", "batch": batch.to_json()})
-        if got.get("op") == "reply":
-            return Reply.from_json(got.get("reply", {}))
-        r = got.get("refusal")
-        return Reply(False, Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no reply"))
-
     # ---- pictures: the host's provider ----
 
     def share_picture(self, by: Any, kind: Any, pid: Any = "", ids: Any = None) -> dict[str, Any] | Refusal:
-        """Where picture `pid` of `kind` is published for another process, asked now over
-        the ``picture`` op (`Surface.share_picture`)."""
+        """Where picture `pid` of `kind` is published for another process
+        (`Surface.share_picture`, the ``picture`` op): the first ask of it
+        waits for the answer; later ones return the last answer and ask
+        again, its answer kept for the next."""
         msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
         if ids is not None:
-            msg["ids"] = list(ids)
-        got = self.conn.ask(msg)
+            msg["ids"] = dict(ids) if isinstance(ids, dict) else list(ids)
+        key = encode(msg).decode()
+        last = self.shared.get(key)
+        if last is not None:
+            self.conn.send(msg, lambda got, k=key: self._shared(k, got))
+            return last
+        return self._shared(key, self.conn.ask(msg))
+
+    def _shared(self, key: str, got: dict[str, Any]) -> dict[str, Any] | Refusal:
         if got.get("op") == "picture":
-            return got.get("picture", {})
+            out = got.get("picture", {})
+            self.shared[key] = out
+            return out
+        self.shared.pop(key, None)
         r = got.get("refusal")
         return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
 
     def picture(self, by: Any, kind: str, pid: str, at: float | None = None) -> Any:
+        if kind in NUMBERS and "picture" in self.conn.reads:
+            return self._read("picture", (kind, pid), {})
         return self.pictures.picture(kind, pid, at)
 
     def ask_pictures(self, by: Any, kind: str, ids: Any, play: str | None = None) -> None:
+        if kind in NUMBERS and "ask_pictures" in self.conn.reads:
+            self._read("ask_pictures", (kind, list(ids)), {})
+            return
         self.pictures.ask_pictures(kind, ids, play)
 
 
@@ -547,6 +641,14 @@ class RemoteDevice:
                              else Refusal(REFUSED, "no reply")))
         self.conn.send({"op": "batch", "batch": batch.to_json()}, heard)
         return None
+
+    def keys(self, by: Any, doc: Any) -> Refusal | None:
+        """The panel window's keys (`ClientsDevice.keys`), sent as a ``keys``
+        message and not waited for; the refusal of an earlier one, if the
+        engine refused one since the last call."""
+        said, self.conn.refused = self.conn.refused, None
+        self.conn.tell({"op": "keys", "keys": doc})
+        return said
 
     def poll(self, dt: float, now: float) -> None:
         return None

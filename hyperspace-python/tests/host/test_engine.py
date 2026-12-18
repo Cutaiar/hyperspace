@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import app, cli, daemon, machinestore
+from hyperspace import cli, daemon, machinestore
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = [sys.executable, "-c", "from hyperspace.cli import run; run()"]

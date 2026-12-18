@@ -246,6 +246,9 @@ class Surface:
     # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
     # None: no panel this engine supervises or places
     panels: Any = None
+    # panel sessions no window draws (the engine's own panel when it is drawn
+    # elsewhere or nowhere): never handed files dropped on an output window
+    undrawn: frozenset[str] = frozenset()
 
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
@@ -293,10 +296,11 @@ class Surface:
 
     def dropped(self, paths: list[str]) -> str | None:
         """Files dropped on an output window: kept for the panel session that
-        came first, whose intake puts them in (`ui_media`) once it takes them
+        came first of those a window draws (not `undrawn`), whose intake puts them in (`ui_media`) once it takes them
         (`take_dropped`), and a ``dropped`` event says to whom, never what;
         the id of that session, or None with no panel here."""
-        to = next((c.id for c in self.clients.values() if c.role == PANEL), None)
+        to = next((c.id for c in self.clients.values() if c.role == PANEL and c.id not in self.undrawn),
+                  None)
         if to is not None:
             self.__dict__.setdefault("drops", {}).setdefault(to, []).extend(str(p) for p in paths)
             self.watched.say({"kind": "dropped", "to": to})

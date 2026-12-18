@@ -134,6 +134,7 @@ from .library import host_saver as library_saver
 from .media import pool as media_pool
 from .media import proxy as media_proxy
 from .media import publish, record
+from .media import remote as remote_pictures
 from .media import shared as shared_pictures
 from .media.channels import Channels, MediaState
 from .media.folder import MediaFolder
@@ -2859,13 +2860,21 @@ def main(argv: list[str] | None = None) -> None:
     api.fade = fade                         # the SYSTEM page's GPU blocks (`status`)
     # GRAPH's canvas pictures (`pictures`): what lies behind the canvas, and the inset
     api.preview, api.monitor = getattr(panel, "preview", None), getattr(panel, "monitor", None)
-    # the pictures a client in another process asks for, published over Syphon on this Mac
-    if sys.platform == "darwin":
-        api.shared = shared_pictures.Shared(publish.SyphonOut)
+    # the pictures a client in another process asks for: published over Syphon on
+    # this Mac, kept by a stand-in elsewhere (`media.remote.engine_shared`)
+    api.shared = remote_pictures.engine_shared()
+    if not drawn:
+        # `panel:graph` is the canvas a panel process publishes, read over Syphon
+        syphon = device_reg.first("syphon")
+        api.panel_graph = PanelSource(None, remote=syphon.named(api.shared.server(shared_pictures.GRAPH))
+                                      if hasattr(syphon, "named") else None)
+        media.state.resolver.builtin[PANEL_GRAPH] = api.panel_graph
     device_reg.clients = control_api.ClientsDevice(api)
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
         held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
+    if not drawn:
+        api.undrawn = frozenset({panel.client.me.id})     # DEBT: engine-builds-panel-object
     # a save no panel asked for (the desk's, a key's, the bank's) writes this panel's layout
     library_saver(panel.client.layout)
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at

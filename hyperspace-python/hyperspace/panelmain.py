@@ -10,9 +10,20 @@ the ``panel`` role), says hello in the ``panel`` role over the wire
 GL context (shared with no other) and imgui, and builds `ui.Panel` with no
 engine handle: every page reads and writes through its client
 (`ui_client.PanelClient` over `remote.RemoteSurface` and
-`remote.RemoteDevice`). Its frame: the window's events, imgui's new frame,
-`PanelHost.keys` handed the window and the panel, the surface's `tick` (one
-read request a frame), the panel drawn, imgui rendered, the buffers swapped.
+`remote.RemoteDevice`). Its frame: a sleep until the moment output 1's
+picture is best read (`media.remote.Pictures.wait`, the window's swap not
+waiting on its display), the window's events, imgui's new frame,
+`PanelHost.keys` handed the window and the panel (`ui_keys.frame`: the
+window's keys sent as a ``keys`` message, the panel's own rows), the
+surface's `tick` (one read request a frame), the panel drawn, imgui
+rendered, the GRAPH canvas grabbed into its tap when the engine reads
+``panel:graph`` from this panel (`replay.grab`), the buffers swapped.
+
+**The engine's pictures** reach it through `media.remote.for_this_mac`, the
+client's pictures seam: output 1 and the atlases read over Syphon into this
+process's own context (a stand-in off macOS), and GRAPH's canvas published
+back while the engine reads it. Files dropped on its window are its own
+(`ui_media.on_drop`); its file dialogs are its own process's (`ui_dialog`).
 
 **Its own preferences** are this Mac's, read and written here as the
 in-process panel does: the window's place in ``machine.json``'s
@@ -30,14 +41,13 @@ out); any other end (SIGINT, SIGTERM, the engine gone or saying ``bye``, its
 stdin ended) exits 1 (`GONE`), which a supervisor reads as a panel to start
 again.
 
-The engine's pictures are the host's `pictures` provider and its keys the
-host's `keys` hook (DEBT panel-process-keys-and-pictures). A read the wire
-refuses is said in the engine's words where it would be drawn (GRAPH's canvas,
+A read the wire refuses is said in the engine's words where it would be drawn (GRAPH's canvas,
 `PanelClient.graph_refused`; a Kinect's pane, `ui_graph.KINECT_ELSEWHERE`).
 
-Imports the panel (`ui`, `ui_client`, `ui_nav`), the wire's panel side
-(`surface.wire.remote`) and the hosts' leaves (`controlwindow`, `placement`,
-`config`, `daemon`); nothing of the engine's frame."""
+Imports the panel (`ui`, `ui_client`, `ui_keys`, `ui_media`, `ui_nav`), the
+wire's panel side (`surface.wire.remote`), the pictures' (`media.remote`,
+`outputs.CanvasTap`, `replay`) and the hosts' leaves (`controlwindow`,
+`placement`, `config`, `daemon`); nothing of the engine's frame."""
 
 from __future__ import annotations
 
@@ -54,12 +64,15 @@ from pathlib import Path
 from typing import Any
 
 import glfw
+import moderngl
 from imgui_bundle import imgui
 
-from . import config, daemon, placement, ui_client, ui_nav
+from . import config, daemon, placement, replay, ui_client, ui_keys, ui_media, ui_nav
 from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .imgui_gl import ControlRenderer
 from .library import home as library_home
+from .media import remote as remote_pictures
+from .outputs import CanvasTap
 from .surface.wire.remote import Connection, EngineGone, NoPictures, RemoteDevice, RemoteSurface
 from .ui import Panel, apply_style, load_fonts
 
@@ -86,16 +99,16 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
 
 class PanelHost:
     """The panel's process: its window, imgui, the panel and its session.
-    `pictures` is handed to every `RemoteSurface` it makes (a provider of
-    the engine's pictures); `keys`, if set, is called once a frame after
-    imgui's new frame with the window and the panel; `made`, if set, is
-    handed the panel once it is built."""
+    `pictures`, a pictures seam (`media.remote.Pictures`), is handed to
+    every `PanelClient` it makes, None: no picture of the engine's; `keys`,
+    if set, is called once a frame after imgui's new frame with the window
+    and the panel; `made`, if set, is handed the panel once it is built."""
 
     def __init__(self, folder: Path, *, supervised: bool = False, pictures: Any = None,
                  keys: Callable[[Any, Panel], None] | None = None,
                  made: Callable[[Panel], None] | None = None):
         self.folder, self.supervised = folder, supervised
-        self.pictures = pictures if pictures is not None else NoPictures()
+        self.pictures = pictures
         self.keys, self.made = keys, made
         self.conn: Connection | None = None
         self.api: RemoteSurface | None = None
@@ -119,8 +132,8 @@ class PanelHost:
         except Exception as e:  # noqa: BLE001 — what the engine's files say is never the panel's end
             self.said = WAITING.format(where=self.folder, why=f"{type(e).__name__}: {e}")
             return False
-        api = RemoteSurface(conn, self.pictures)
-        client = ui_client.PanelClient(api, RemoteDevice(conn),
+        api = RemoteSurface(conn, NoPictures())
+        client = ui_client.PanelClient(api, RemoteDevice(conn), pictures=self.pictures,
                                        held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
         self.conn, self.api, self.said = conn, api, ""
         self.connects += 1
@@ -244,7 +257,16 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     home = library_home()
     win = _window(home)
     glfw.make_context_current(win)
-    glfw.swap_interval(1)
+    glfw.swap_interval(0)           # paced by the pictures (`Pictures.wait`), not the display
+    gl = moderngl.create_context()
+    tap = CanvasTap(gl)
+    pics = remote_pictures.for_this_mac(gl, tap=tap)
+    if host.pictures is None:
+        host.pictures = pics
+    if host.keys is None:
+        reader = ui_keys.Reader(win)
+        host.keys = lambda w, panel: ui_keys.frame(panel, reader, imgui.get_io())
+    glfw.set_drop_callback(win, lambda w, paths: ui_media.on_drop(w, paths))  # pyright: ignore[reportArgumentType]
     ctx = imgui.create_context()
     apply_style()
     load_fonts()
@@ -267,6 +289,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             if glfw.window_should_close(win):
                 closed = True
                 break
+            time.sleep(pics.wait())
             glfw.poll_events()
             if fronting.take():
                 with contextlib.suppress(Exception):
@@ -287,6 +310,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                     host.panel.hot_error = said
             imgui.render()
             impl.render(imgui.get_draw_data())
+            if host.panel is not None:
+                replay.grab(tap, impl, imgui.get_draw_data(), host.panel.canvas_px)
             glfw.swap_buffers(win)
             host.frames += 1
             if args.frames and host.frames >= args.frames:
@@ -305,6 +330,10 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
         if host.panel is not None:
             with contextlib.suppress(Exception):
                 host.panel.close()
+        with contextlib.suppress(Exception):
+            pics.close()
+        with contextlib.suppress(Exception):
+            tap.close()
         impl.shutdown()
         imgui.destroy_context(ctx)
         glfw.destroy_window(win)
