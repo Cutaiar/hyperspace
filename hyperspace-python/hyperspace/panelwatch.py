@@ -157,6 +157,9 @@ class Watch:
         self.last = ""             # how the last process ended, in words
         self.why = ""              # what `read` says besides: a start that failed, the cap
         self.asked: list[str] = []          # "restart", "front": asked of the thread
+        self.restarts_asked = 0    # restarts asked for (`restart`), every one
+        self.restarts_done = 0     # …of them, carried out: the panel started again for them
+        self.error = ""            # what the thread's last look raised, if it raised
         self.closing = False
         self.events: collections.deque[dict[str, Any]] = collections.deque()   # for `tick`
         self.thread: threading.Thread | None = None
@@ -178,8 +181,12 @@ class Watch:
         and any wait forgotten; the words why not, with no panel process."""
         if self.mode != PROCESS:
             return NO_PROCESS_WORDS if self.mode == HERE else NO_PANEL_WORDS
+        with self.lock:
+            self.restarts_asked += 1
         if self.thread is None and self.state == OFF:
             self.start()
+            with self.lock:
+                self.restarts_done = self.restarts_asked
             return None
         self._ask("restart")
         return None
@@ -218,14 +225,19 @@ class Watch:
         """Where the panel is and how it is: ``mode``; ``state`` (``off``,
         ``running``, ``waiting`` for a start after a crash, ``given_up``,
         ``closed``, ``stopped``); ``pid`` while one runs; ``starts``,
-        ``restarts``; ``line``, all of it in words; ``bad``, whether the line
-        is a warning."""
+        ``restarts``; ``asked`` and ``answered``, the restarts asked for and
+        those carried out, so an asker knows its own has been; ``line``, all
+        of it in words; ``bad``, whether the line is a warning."""
         with self.lock:
             return {"mode": self.mode, "state": self.state if self.mode == PROCESS else self.mode,
                     "pid": self.pid, "starts": self.starts, "restarts": self.restarts,
-                    "line": self._line(), "bad": self.state in (WAITING, GIVEN_UP)}
+                    "asked": self.restarts_asked, "answered": self.restarts_done,
+                    "line": self._line(),
+                    "bad": self.state in (WAITING, GIVEN_UP) or bool(self.error)}
 
     def _line(self) -> str:
+        if self.error:
+            return f"the watch on the panel failed: {self.error}; it looks again every {LOOK_S} s"
         if self.mode == HERE:
             return HERE_WORDS
         if self.mode == NONE:
@@ -268,8 +280,15 @@ class Watch:
 
     def _run(self) -> None:
         while True:
-            if self.step():
-                return
+            try:
+                if self.step():
+                    return
+                if self.error:
+                    with self.lock:
+                        self.error = ""
+            except Exception as e:  # noqa: BLE001 — said on SYSTEM; the watch goes on looking
+                with self.lock:
+                    self.error = f"{type(e).__name__}: {e}"[:160]
             self.wake.wait(LOOK_S)
             self.wake.clear()
 
@@ -288,7 +307,10 @@ class Watch:
                 with self.lock:
                     self.crashes.clear()
                     self.why = ""
+                    asked = self.restarts_asked
                 self._spawn(STARTED)
+                with self.lock:
+                    self.restarts_done = asked
             elif what == "front" and self.proc is not None and FRONT_SIGNAL is not None:
                 with contextlib.suppress(OSError):
                     self.kill(self.proc.pid, FRONT_SIGNAL)

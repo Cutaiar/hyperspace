@@ -248,24 +248,25 @@ def panel_line(eng: Any) -> str:
 
 def panel_restart(eng: Any, wait: float = PANEL_S) -> int:
     """The engine's panel process started again (the ``panel`` op's
-    ``restart``), then waited for until a new process runs, and said."""
+    ``restart``), then waited for until the engine says it carried this
+    restart out (its ``answered`` reaches the ``asked`` it answered with)."""
     w = wire()
     try:
-        was = eng.ask({"op": "panel", "do": "restart"})["panel"]
+        mine = int(eng.ask({"op": "panel", "do": "restart"})["panel"].get("asked", 0))
     except w.EngineError as e:
         _err(f"refused ({e.code}): {e.words}")
         return REFUSED
     end = time.monotonic() + wait
-    got = was
+    got: dict[str, Any] = {}
     while time.monotonic() < end:
         got = eng.ask({"op": "panel"})["panel"]
-        if got.get("state") == "running" and got.get("starts", 0) > was.get("starts", 0):
-            _say(f"panel: {got.get('line', '')}")
-            return OK
-        if got.get("state") == "given_up":
-            break
+        if int(got.get("answered", 0)) >= mine:
+            if got.get("state") == "running":
+                _say(f"panel: {got.get('line', '')}")
+                return OK
+            break                       # started for this restart, and already gone again
         time.sleep(PANEL_LOOK_S)
-    _err(f"the panel did not start again: {got.get('line', '')}")
+    _err(f"the panel did not start again: {got.get('line', 'no answer')}")
     return REFUSED
 
 

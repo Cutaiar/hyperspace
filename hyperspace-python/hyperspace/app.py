@@ -1857,6 +1857,9 @@ class Host:
     # the world objects (world.py): the shape and the hands, stepped
     # once a frame after the integrator (`_step_world`). None: no world step
     world: worlds.World | None = None
+    # whether the panel is drawn in this process's control window: False, the
+    # window stays hidden and nothing asks it to the front
+    panel_drawn: bool = True
 
     @property
     def adapters(self) -> tuple:
@@ -2152,7 +2155,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         ui_nav.keys(h.panel, edges, beside=_key_chords(on_keys.router))
         # the palette's field is typed into, and a chord pressed in a render
         # window leaves the keyboard there
-        if ui_command.asked(h.panel):
+        if ui_command.asked(h.panel) and h.panel_drawn:
             _quiet(lambda: glfw.focus_window(keys.ctrl_win))
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
@@ -2448,6 +2451,9 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
                         "output 1 is drawn all the same, for a recording or a publisher")
     panelwatch.flags(p)
     args = p.parse_args(argv)
+    if args.panel == panelwatch.PROCESS and not args.engine:
+        p.error("--panel process runs the engine, whose folder the panel finds it by: give --engine "
+                "too, or `hyperspace engine start --panel process`")
     args.panel = args.panel or panelwatch.DEFAULT_MODE
     if args.no_window and not args.engine:
         p.error("--no-window runs the engine: give --engine too")
@@ -2495,11 +2501,8 @@ def main(argv: list[str] | None = None) -> None:
     scans = {"pads": detected.glfw_scan}
     scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
     # the app's own: the engine's control server on, with an owner token, for this run
-    # (a panel process says hello in the panel's role, so its engine's server writes an owner's token)
-    own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else
-                (*o, {"enabled": True, "owner": True})
-                if panel_mode == panelwatch.PROCESS and o[1] == "control" else o
-                for o in detected.OWN)
+    # (the engine's owner token is also what its panel process says hello with)
+    own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)
     device_set = detected.DeviceSet(detected.Detector(home, scans=scans),
                                     analyzers=lambda: library.meta_state.analyzers, own=own,
                                     outputs=lambda: library.meta_state.device_entries())
@@ -2529,7 +2532,7 @@ def main(argv: list[str] | None = None) -> None:
                                None if args.laptop or windowless else home, root_win, want,
                                shown=not windowless and drawn)
     render_win = slots[0].win                 # None when no display shows output 1
-    if args.laptop:
+    if args.laptop and drawn:
         glfw.focus_window(ctrl_win)       # the controls in front of the render window
 
     # the render side: moderngl on the root's context — it renders every
@@ -3034,7 +3037,7 @@ def main(argv: list[str] | None = None) -> None:
                 outputs=_outputs_now(slots), deck=deck,
                 off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,
                 panel_pointer=meta.panel_pointer, keys_pointer=meta.pointer(KEYS), meta=meta,
-                world=world)
+                world=world, panel_drawn=drawn)
 
     def rewired() -> None:
         # what holds a window, as the displays came or went (`hotplug.py`)

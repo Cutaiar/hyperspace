@@ -282,25 +282,65 @@ class FakeEngine:
         return {"op": "panel", "panel": got}
 
 
-def test_panel_restart_asks_then_waits_for_a_new_process_and_says_it(capsys, monkeypatch):
+def test_panel_restart_asks_then_waits_until_its_own_restart_is_carried_out(capsys, monkeypatch):
     monkeypatch.setattr(cli, "PANEL_LOOK_S", 0.0)
-    eng = FakeEngine([{"state": "running", "starts": 1, "line": "old"},
-                      {"state": "running", "starts": 1, "line": "old"},
-                      {"state": "running", "starts": 2, "line": "its own process, pid 7"}])
+    eng = FakeEngine([{"state": "given_up", "asked": 2, "answered": 1, "line": "old"},
+                      {"state": "given_up", "asked": 2, "answered": 1, "line": "old"},
+                      {"state": "running", "asked": 2, "answered": 2, "line": "its own process, pid 7"}])
     assert cli.panel_restart(eng) == cli.OK
     assert eng.asked[0] == {"op": "panel", "do": "restart"}
     assert capsys.readouterr().out.strip() == "panel: its own process, pid 7"
 
 
-def test_panel_restart_refused_or_given_up_is_said_and_exits_1(capsys, monkeypatch):
+def test_panel_restart_refused_or_gone_again_is_said_and_exits_1(capsys, monkeypatch):
     monkeypatch.setattr(cli, "PANEL_LOOK_S", 0.0)
     no = cli.wire().EngineError("refused", panelwatch.NO_PROCESS_WORDS)
     assert cli.panel_restart(FakeEngine([no])) == cli.REFUSED
     assert panelwatch.NO_PROCESS_WORDS in capsys.readouterr().err
-    eng = FakeEngine([{"state": "running", "starts": 1, "line": ""},
-                      {"state": "given_up", "starts": 6, "line": "crashed 5 times"}])
+    eng = FakeEngine([{"state": "running", "asked": 1, "answered": 0, "line": ""},
+                      {"state": "waiting", "asked": 1, "answered": 1, "line": "crashed (exit 1)"}])
     assert cli.panel_restart(eng) == cli.REFUSED
-    assert "did not start again: crashed 5 times" in capsys.readouterr().err
+    assert "did not start again: crashed (exit 1)" in capsys.readouterr().err
+
+
+def test_a_restart_is_counted_when_asked_and_when_carried_out():
+    r = Bench()
+    r.w.start(thread=False)
+    assert r.w.restart() is None
+    got = r.w.read()
+    assert (got["asked"], got["answered"]) == (1, 0)
+    r.w.step()
+    got = r.w.read()
+    assert (got["asked"], got["answered"]) == (1, 1) and got["state"] == RUNNING
+    w = Watch(panelwatch.PROCESS, ["x"], spawn=Bench().spawn)
+    try:
+        w.restart()                                   # never started: the restart starts it
+        assert (w.read()["asked"], w.read()["answered"]) == (1, 1) and w.read()["state"] == RUNNING
+    finally:
+        w.stop_s = (0.0, 0.0, 0.0)
+        w.close()
+
+
+def test_a_look_that_raises_is_said_and_the_watch_goes_on_looking(monkeypatch):
+    r = Bench()
+    r.w.start(thread=False)
+    calls = []
+
+    def step():
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("a typo saved")
+        return len(calls) > 2
+
+    monkeypatch.setattr(r.w, "step", step)
+    monkeypatch.setattr(panelwatch, "LOOK_S", 0.0)
+    seen = []
+    real = r.w.wake.wait
+    r.w.wake.wait = lambda t: seen.append(r.w.read()) or real(0)
+    r.w._run()
+    assert len(calls) == 3
+    assert seen[0]["bad"] and "the watch on the panel failed: RuntimeError: a typo saved" in seen[0]["line"]
+    assert not seen[1]["bad"]
 
 
 def test_the_status_line_is_the_engines_words_or_why_none():
@@ -321,6 +361,9 @@ def test_the_engine_and_the_app_take_the_panels_place_alike():
 
     assert app._args(["--no-panel"]).panel == panelwatch.NONE
     assert app._args([]).panel == panelwatch.DEFAULT_MODE == panelwatch.HERE
+    assert app._args(["--engine", "--panel", "process"]).panel == panelwatch.PROCESS
+    with pytest.raises(SystemExit):
+        app._args(["--panel", "process"])                 # its panel finds the engine's folder
 
 
 def test_engine_start_hands_the_panels_place_to_the_engine(monkeypatch, tmp_path):
