@@ -22,6 +22,10 @@
   ``desk_rows`` the same as data (`desk_log_rows`).
 - ``vision``: Apple Vision's people trackers and the hardware it runs on
   (`vision`), None while no listed device has a people tracker.
+- ``panel``: where the panel is drawn and, for a panel process the engine
+  supervises, how it is (`panelwatch.Watch.read`: its ``mode``, ``state``,
+  ``pid``, ``line`` and whether the line is a warning, ``bad``); None when
+  the app handed over no watch.
 
 `wants(surface, deck)` is what the loaded patch wants that this Mac
 lacks, as the footer, the PRESET strip and OUTPUT say it: ``chip``, "2
@@ -37,7 +41,8 @@ to dismiss. `dismiss(surface, deck)` is the ``dismiss`` verb's landing: the
 render watch lets its kept lines go, a live error or stall staying.
 `dream_rate(deck)` is the dream worker's steps a second, 0.0 with none.
 
-The reloader, the watchdog, the frame-time ring, the render watch and the fade are the app's, handed to the surface
+The reloader, the watchdog, the frame-time ring, the render watch, the fade
+and the panel watch are the app's, handed to the surface
 (`Surface.reloader` …); a surface of one deck and no meta controller reads
 the deck's own. Imports `devices`, `graphview`, `media.publish`, `pointer`, the
 package's `media` (`handle`) and `refusal`; the watchers, renderers and the device registry are
@@ -261,7 +266,21 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:  # DEBT: system-status-line
         "desk_log": desk_log_lines(midi),
         "desk_rows": desk_log_rows(midi),
         "vision": None if registry is None else vision(registry),
+        "panel": _panel(handle(surface, deck, "panels")),
     }
+
+
+def _panel(watch: Any) -> dict[str, Any] | None:
+    """The panel's line (`panelwatch.Watch.read`); None with no watch, or
+    one that raises: the status read never takes the page down."""
+    read = getattr(watch, "read", None)
+    if read is None:
+        return None
+    try:
+        return dict(read())
+    except Exception as e:  # noqa: BLE001 — said as the line, never raised into the page
+        return {"mode": "", "state": "", "pid": None, "line": f"panel watch: {type(e).__name__}: {e}"[:160],
+                "bad": True}
 
 
 def wants(surface: Any, deck: Any) -> dict[str, Any]:

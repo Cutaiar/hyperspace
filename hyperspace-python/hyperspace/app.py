@@ -92,6 +92,7 @@ from . import (
     grip,
     lfo,
     node_desk,
+    panelwatch,
     placement,
     playlist,
     poi,
@@ -316,7 +317,7 @@ def _install_quit_signals(quitting: Quit | None = None, *, clock=time.perf_count
     return quitting
 
 
-FRONT_SIGNAL = getattr(signal, "SIGURG", None)   # ignored by default: harmless to a build without the handler
+FRONT_SIGNAL = panelwatch.FRONT_SIGNAL   # SIGURG, ignored by default: harmless to a build without the handler
 
 
 class Front:
@@ -537,6 +538,10 @@ def _destroy_windows(windows) -> None:
     for w in windows:
         if w:
             _quiet(lambda w=w: glfw.destroy_window(w))
+
+
+def _no_panel(dt: float, fps: float) -> None:
+    """The panel's draw when it is drawn elsewhere or nowhere: nothing."""
 
 
 def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
@@ -2441,7 +2446,9 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-window", action="store_true",
                    help="with --engine: no window is shown, neither the controls nor an output; "
                         "output 1 is drawn all the same, for a recording or a publisher")
+    panelwatch.flags(p)
     args = p.parse_args(argv)
+    args.panel = args.panel or panelwatch.DEFAULT_MODE
     if args.no_window and not args.engine:
         p.error("--no-window runs the engine: give --engine too")
     return args
@@ -2468,11 +2475,15 @@ def main(argv: list[str] | None = None) -> None:
     if isinstance(held, str):
         raise SystemExit(held)
     windowless = args.no_window       # DEBT: engine-draws-hidden-panel
+    # where the panel is drawn (`panelwatch.MODES`): here, in the control window; or
+    # not here at all, a process of its own or none, the panel built but never drawn
+    panel_mode = args.panel
+    drawn = panel_mode == panelwatch.HERE      # DEBT: engine-builds-undrawn-panel
     # before GLFW too: a Ctrl-C during the seconds of startup below is a quit,
     # not a traceback out of half-built windows. SIGTERM is the kernel's, and
     # stays the kernel's: see `_install_quit_signals`
     quitting = _install_quit_signals()
-    fronting = Front() if windowless else Front().install()
+    fronting = Front() if windowless and panel_mode != panelwatch.PROCESS else Front().install()
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise") if args.engine
                          else "GLFW failed to initialise")
@@ -2484,7 +2495,11 @@ def main(argv: list[str] | None = None) -> None:
     scans = {"pads": detected.glfw_scan}
     scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
     # the app's own: the engine's control server on, with an owner token, for this run
-    own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)
+    # (a panel process says hello in the panel's role, so its engine's server writes an owner's token)
+    own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else
+                (*o, {"enabled": True, "owner": True})
+                if panel_mode == panelwatch.PROCESS and o[1] == "control" else o
+                for o in detected.OWN)
     device_set = detected.DeviceSet(detected.Detector(home, scans=scans),
                                     analyzers=lambda: library.meta_state.analyzers, own=own,
                                     outputs=lambda: library.meta_state.device_entries())
@@ -2512,7 +2527,7 @@ def main(argv: list[str] | None = None) -> None:
     # DEBT: engine-needs-window-server
     slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg,
                                None if args.laptop or windowless else home, root_win, want,
-                               shown=not windowless)
+                               shown=not windowless and drawn)
     render_win = slots[0].win                 # None when no display shows output 1
     if args.laptop:
         glfw.focus_window(ctrl_win)       # the controls in front of the render window
@@ -2816,9 +2831,16 @@ def main(argv: list[str] | None = None) -> None:
     device_reg.listeners.append(lambda: meta.reseat())    # the list can change who holds a role
     for on in meta.decks:
         on.learn.mapped = lambda b, on=on: device_reg.mapped(on, b)
+    # the panel's process, when it has one: started once the frames run, watched
+    # off the frame, said on the event feed and SYSTEM (`panelwatch`)
+    served = getattr(device_reg.first("control"), "io", None)
+    panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder)
+                                  if served is not None else [])
+    api.panels = panel_watch
     # the live objects that get re-classed on a hot reload; re-evaluated
     # each swap so recreated ones (an analyzer's trackers at a new rate) count
     reloader = HotReloader(targets=lambda: [
+        *panel_watch.targets(),
         # the deck's objects (deck.py): the renderer and its
         # parts, the view state, the registry and every param, the marks,
         # undo, the router, the loadable patches, learn and the banks
@@ -2998,8 +3020,8 @@ def main(argv: list[str] | None = None) -> None:
                 clock=clock, lfos=deck.lfos, keys=keys, mouse=mouse, output=output,
                 renderer=deck.renderer, panel=panel, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
-                draw_render=draw_render, draw_panel=draw_panel,
-                restart=lambda: _restart(audio, (watchdog, awake, panel, canvas_tap,
+                draw_render=draw_render, draw_panel=draw_panel if drawn else _no_panel,
+                restart=lambda: _restart(audio, (watchdog, panel_watch, awake, panel, canvas_tap,
                                                  *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
@@ -3028,6 +3050,12 @@ def main(argv: list[str] | None = None) -> None:
     # smoke-test escape hatch: HYPERSPACE_FRAMES=n closes after n frames
     frames_left = int(os.environ.get("HYPERSPACE_FRAMES", "0")) or None
 
+    if panel_mode == panelwatch.PROCESS:
+        if served is None:
+            panel_watch.why = "no control server to attach to"
+            print(f"panel: not started: {panel_watch.why}", file=sys.stderr, flush=True)
+        else:
+            panel_watch.start()
     watchdog.start()          # last, so startup is not a stall
     # and the handler again: anything opened above (PortAudio, a driver) may
     # have installed its own SIGINT handler over ours
@@ -3059,25 +3087,30 @@ def main(argv: list[str] | None = None) -> None:
             if surface_list is not None:
                 surface_list.look()
             glfw.poll_events()
-            if fronting.take():
-                _quiet(lambda: glfw.focus_window(ctrl_win))   # activates the app too
+            if fronting.take() and not panel_watch.front():
+                # activates the app too; with no panel here, output 1's window
+                front = ctrl_win if drawn else slots[0].win
+                if front is not None:
+                    _quiet(lambda w=front: glfw.focus_window(w))
+            panel_watch.tick(api)           # what the panel's watch saw: the event feed, the log
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame
             # the control window's imgui frame starts BEFORE input handling:
             # with the 1.87+ event queue, want_capture_keyboard only holds this
             # frame's value once new_frame() has run — reading it earlier sees
             # last frame's. The render window has no imgui to defer to.
-            imgui.set_current_context(ui_ctx)
-            impl.process_inputs()
-            imgui.new_frame()
-            # a menu's search field takes characters with no ImGui text item
-            # active, so `want_capture_keyboard` does not cover it and a
-            # letter typed into the field would fire the key row learned
-            # onto that letter as well (`ui_kit.typing_in_menu`)
-            # …and the command palette's field is a text item, but Tab is read
-            # through one (`Keys.THROUGH`) and is the palette's own while it is up
-            keys.menu = ui_kit.typing_in_menu(panel) or ui_command.is_open(panel)
-            keys.typing = io.want_capture_keyboard or keys.menu
+            if drawn:
+                imgui.set_current_context(ui_ctx)
+                impl.process_inputs()
+                imgui.new_frame()
+                # a menu's search field takes characters with no ImGui text item
+                # active, so `want_capture_keyboard` does not cover it and a
+                # letter typed into the field would fire the key row learned
+                # onto that letter as well (`ui_kit.typing_in_menu`)
+                # …and the command palette's field is a text item, but Tab is read
+                # through one (`Keys.THROUGH`) and is the palette's own while it is up
+                keys.menu = ui_kit.typing_in_menu(panel) or ui_command.is_open(panel)
+                keys.typing = io.want_capture_keyboard or keys.menu
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()
@@ -3095,12 +3128,13 @@ def main(argv: list[str] | None = None) -> None:
             panel.hot_error = reloader.error or reloader.runtime_error or ""
             frame(host, now, dt, fps)
 
-            imgui.render()
-            impl.render(imgui.get_draw_data())
-            # the GRAPH canvas into its tap, from the lists just drawn, on a frame
-            # a channel asked for `panel:graph` (replay.py)
-            replay.grab(panel.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
-            glfw.swap_buffers(ctrl_win)
+            if drawn:
+                imgui.render()
+                impl.render(imgui.get_draw_data())
+                # the GRAPH canvas into its tap, from the lists just drawn, on a frame
+                # a channel asked for `panel:graph` (replay.py)
+                replay.grab(panel.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
+                glfw.swap_buffers(ctrl_win)
             root.pacer.end_frame()     # the floor: a swap that didn't wait can't run the loop away
             watchdog.pet(now)          # a frame completed: one float write
 
@@ -3120,7 +3154,8 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, awake, panel, canvas_tap, *host.adapters, publishers, segmenters)
+    close_all(audio, watchdog, panel_watch, awake, panel, canvas_tap, *host.adapters, publishers,
+              segmenters)
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()

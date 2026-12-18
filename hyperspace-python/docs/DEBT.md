@@ -169,10 +169,17 @@ fix deletes the entry and its pointers.
 
 ### engine-draws-hidden-panel
 
-- **Where:** `hyperspace/app.py:main` (`--no-window`)
-- **What it does now:** the engine with no window shown builds the panel and draws it every frame into the hidden control window, as the app with windows does.
-- **The proper fix:** an engine with no panel of its own; a panel attaches to it as a client when one is wanted (`hyperspace panel`).
-- **Cost while it stays:** the panel's frame (imgui's build and draw, its reads of the surface) is spent every frame for a window no one sees.
+- **Where:** `hyperspace/app.py:main` (`--no-window` with the panel `here`, the default)
+- **What it does now:** the engine with no window shown and the panel left `here` builds the panel and draws it every frame into the hidden control window, as the app with windows does. `--no-panel` (or `--panel process`) draws none.
+- **The proper fix:** `--no-window` implies no panel here: `hyperspace engine start --no-window` passes `--panel none` unless told another, once the owner has decided the default place of the panel.
+- **Cost while it stays:** the panel's frame (imgui's build and draw, its reads of the surface) is spent every frame for a window no one sees, unless the engine is started with `--no-panel`.
+
+### engine-builds-undrawn-panel
+
+- **Where:** `hyperspace/app.py:main` (`drawn`, `_no_panel`)
+- **What it does now:** with the panel not `here` (`--panel process`, `--no-panel`) the app still builds the in-process panel, its control window (hidden), imgui's context and its renderer, and the panel's `PanelClient` says hello as `panel`; it is never drawn: no imgui frame, no swap, `Host.draw_panel` a no-op. The frame still reads the panel object where it reads it (its key rows, `restart_requested`, the GRAPH backdrop's and inset's `Preview`s it owns, which the render draws only when asked).
+- **The proper fix:** `app.main` split into an engine main and a panel main, the engine's building no panel, no control window and no imgui when the panel is not `here`; what the frame reads of the panel object (its navigation keys, the previews) moved to the engine or to the panel client.
+- **Cost while it stays:** memory and startup time for a panel no one sees, one idle `panel` session that takes the client id `panel` (the panel process's is `panel.2`), and the hidden control window on macOS's window list.
 
 ### cli-publish-unconfirmed
 

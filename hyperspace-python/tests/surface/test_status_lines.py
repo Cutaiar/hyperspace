@@ -196,3 +196,18 @@ def test_a_performer_may_not_read_the_status_lines():
     api, _ = _api(_deck())
     got = api.status(api.hello("desk"))
     assert isinstance(got, Refusal) and got.code == ROLE
+
+
+def test_the_panel_says_where_it_is_and_a_watch_that_raises_is_said_not_raised():
+    from hyperspace import panelwatch, ui_system
+
+    api, me = _api(_deck())
+    assert api.status(me)["panel"] is None
+    api.panels = panelwatch.Watch(panelwatch.NONE)
+    got = api.status(me)["panel"]
+    assert got["line"] == panelwatch.NONE_WORDS and not got["bad"]
+    api.panels = NS(read=lambda: 1 / 0)
+    got = api.status(me)["panel"]
+    assert got["bad"] and "ZeroDivisionError" in got["line"]
+    panel = NS(library_lines=list, config_error="", dream_error="")
+    assert ui_system.loud_lines(panel, {"panel": got}) == [f"panel: {got['line']}"]

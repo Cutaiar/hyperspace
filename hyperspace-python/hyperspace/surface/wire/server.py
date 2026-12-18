@@ -16,7 +16,11 @@ is ZeroMQ"), and a fourth for what clients feed:
 
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
   `describe` (with ``ids``, a list of param ids: only those, with what a
-  control drawing each needs, `Surface.describe`), `subscribe`, `picture`, `batch`, `ping`, `bye`, and the owner's `quit`. A ``picture``
+  control drawing each needs, `Surface.describe`), `subscribe`, `picture`, `batch`, `ping`, `bye`, the owner's `quit`, and
+  a ``panel`` session's `panel`: how the panel process the engine supervises
+  is (`panelwatch.Watch.read`), with ``"do": "restart"`` started again
+  first (`Watch.restart`), refused in words when the engine supervises none
+  (`Surface.panels`). A ``picture``
   (``kind``, ``id``, and for a node atlas ``ids``) is answered with where
   the client reads it from the GPU (`Surface.share_picture`), never a
   texture of this process; asked again before its ``hold`` runs out, it
@@ -177,7 +181,8 @@ MAX_INGEST = 256           # ingest messages read a frame, every client's togeth
 INGEST_MS = 1.0            # the ingest's time a frame; one message is always read
 INGEST_HWM = 16            # ingest messages queued from one client before it waits
 KEY_LEN = 32               # an ingest key's length, in bytes (hex)
-OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "ping", "bye", "quit")
+OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "ping", "bye", "quit",
+       "panel")
 
 PROTOCOL_WORDS = "this engine speaks {ours}, not {theirs!r}; update the client"
 TOKEN_WORDS = "the token is not this engine's; read it again from {path}"
@@ -188,6 +193,9 @@ HELLO_FIRST = "say hello first"
 INSTANCE_WORDS = "an instance is 1 to 32 letters, digits, '_' or '-', not {instance!r}"
 QUIT_OWNER = "only the engine's owner may stop it: `hyperspace engine stop`"
 QUIT_NONE = "this engine is not stopped over the wire: quit it where it runs"
+PANEL_ROLE = "a {role} client may not ask after the panel"
+PANEL_NONE = "this engine supervises no panel process"
+PANEL_DO = "a panel op does nothing or \"restart\", not {do!r}"
 
 
 @dataclass
@@ -607,6 +615,8 @@ class Server:
             self.send(ident, {"op": "bye", "ask": ask})
         elif op == "quit":
             self._quit(s, ask)
+        elif op == "panel":
+            self._panel(s, ask, msg.get("do"), surface)
         else:
             self._refuse(ident, ask, Refusal(BAD_COMMAND, f"no op {op!r}: the ops are {', '.join(OPS)}"))
 
@@ -645,7 +655,7 @@ class Server:
         welcome = {"op": "welcome", "ask": ask, "proto": PROTOCOL, "build": __version__,
                    "client": got.id, "role": got.role, "topic": topic.decode(),
                    "events": self.addr["events"], "feed": self.addr["feed"],
-                   "ops": [o for o in OPS if owner or o != "quit"],
+                   "ops": [o for o in OPS if (owner or o != "quit") and (got.role == PANEL or o != "panel")],
                    "verbs": sorted(VERBS if verbs is None else verbs),
                    "max_bytes": MAX_BYTES if got.role == PANEL else MAX_REQUEST,
                    "max_commands": None if got.role == PANEL else MAX_COMMANDS}
@@ -686,6 +696,23 @@ class Server:
             return
         self.send(s.ident, {"op": "quitting", "ask": ask, "pid": os.getpid()})
         door()
+
+    def _panel(self, s: Session, ask: Any, do: Any, surface: Any) -> None:
+        if s.client.role != PANEL:
+            self._refuse(s.ident, ask, Refusal(ROLE, PANEL_ROLE.format(role=s.client.role)))
+            return
+        if do not in (None, "restart"):
+            self._refuse(s.ident, ask, Refusal(BAD_COMMAND, PANEL_DO.format(do=do)))
+            return
+        watch = getattr(surface, "panels", None)
+        if watch is None:
+            self._refuse(s.ident, ask, Refusal(REFUSED, PANEL_NONE))
+            return
+        why = watch.restart() if do == "restart" else None
+        if why is not None:
+            self._refuse(s.ident, ask, Refusal(REFUSED, why))
+            return
+        self._answer(s.ident, ask, "panel", watch.read())
 
     def _replier(self, ident: bytes, ask: Any) -> Callable[[Reply], None]:
         return lambda reply: self.send(ident, {"op": "reply", "ask": ask, "reply": reply.to_json()})

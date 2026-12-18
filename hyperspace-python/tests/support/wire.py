@@ -30,7 +30,9 @@ class Engine:
     over the defaults), then `more`, with the `ClientsDevice` last; `quit` is
     the host's door out an owner's ``quit`` asks. `start` runs frames on
     a thread at about `hz` (frame time advances `DT` a frame whatever the
-    wall clock does); `held` stops them while a test reads the engine."""
+    wall clock does); `held` stops them while a test reads the engine.
+    `panels`, a `panelwatch.Watch` a test hands over, is ticked each frame,
+    as the app's loop ticks it; `stamps` is each frame's wall clock."""
 
     def __init__(self, home: Path, *, patch: Path | None = KINETIC_TUNNEL, entry: dict | None = None,
                  more: list[dict] | None = None, quit: Callable[[], None] | None = None):
@@ -57,6 +59,9 @@ class Engine:
         self.ingest_costs: list[float] = []     # its ingest, ms a frame
         self.landing: list[float] = []          # the clients device's poll, ms a frame
         self.errors: list[str] = []
+        self.stamps: list[float] = []           # each frame's end, `time.perf_counter`
+        self.panels: Any = None
+        self.said: list[str] = []               # what the panel watch said for the log
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -80,6 +85,9 @@ class Engine:
             r.meta_undo.tick(r.t)
             r.router.modulate()
             r.reg.apply()
+            if self.panels is not None:
+                self.panels.tick(self.api, log=self.said.append)
+            self.stamps.append(time.perf_counter())
 
     def start(self, hz: float = 1000.0) -> Engine:
         def run() -> None:

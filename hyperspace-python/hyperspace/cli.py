@@ -3,8 +3,10 @@ engine (`daemon`); with none, or with the app's own flags, it is the app
 (`app.run`), as it always was.
 
     hyperspace engine start [--no-window]     # this user's engine, in the background
-    hyperspace engine status                  # whether one runs: its pid, endpoint, clients
+    hyperspace engine start --no-panel        # …with no panel (--panel process: one of its own)
+    hyperspace engine status                  # whether one runs: its pid, endpoint, clients, panel
     hyperspace engine stop                    # asked to quit; a signal only if it won't
+    hyperspace panel restart                  # the engine's panel process, started again
     hyperspace load kinetic/kinetic-tunnel    # a loadable patch, by its library name
     hyperspace set kaleido.1.zoom 40%         # any param the API takes (40%: a norm)
     hyperspace record --format hd --for 30s   # output 1 to a file, waiting until it is saved
@@ -42,7 +44,7 @@ from typing import Any
 from . import daemon
 
 OK, REFUSED, USAGE, NO_ENGINE = 0, 1, 2, 3
-VERBS = ("engine", "load", "record", "publish", "set")
+VERBS = ("engine", "load", "record", "publish", "set", "panel")
 NAME = "cli"                # the client name the command line says hello as
 ROLE = "panel"
 LOADABLE = "loadable"       # the library's group of loadable patches
@@ -53,6 +55,8 @@ QUIT_S = 30.0               # how long `engine stop` waits for a quit it asked f
 SIGNAL_S = 10.0             # …and for a quit a signal asked for
 RECORD_START_S = 10.0       # how long `record` waits for the recorder to start
 RECORD_SAVE_S = 120.0       # …and for its file to be finished
+PANEL_S = 15.0              # how long `panel restart` waits for the panel to run again
+PANEL_LOOK_S = 0.2          # …asking this often
 LOG_TAIL = 20               # lines of the log said when the engine would not start
 
 WIRE = Path(__file__).resolve().parent / "surface" / "wire" / "client.py"
@@ -125,7 +129,7 @@ def connect(base: Path | None = None, timeout: float = ASK_S) -> Any:
         raise Unreachable(f"the engine (pid {pid}) did not take the hello: {e.words}", REFUSED) from None
 
 
-def start(base: Path, no_window: bool, wait: float = START_S) -> int:
+def start(base: Path, no_window: bool, wait: float = START_S, panel: str | None = None) -> int:
     pid = daemon.holder(base)
     if pid is not None:
         _err(daemon.TAKEN_WORDS.format(pid=pid))
@@ -133,7 +137,8 @@ def start(base: Path, no_window: bool, wait: float = START_S) -> int:
     if not base.exists():
         base.mkdir(parents=True, mode=0o700)
     log = daemon.log_path(base)
-    cmd = [*launcher(), "--engine", *(["--no-window"] if no_window else [])]
+    cmd = [*launcher(), "--engine", *(["--no-window"] if no_window else []),
+           *(["--panel", panel] if panel is not None else [])]
     env = dict(os.environ, **{daemon.ENV: str(base), "PYTHONUNBUFFERED": "1"})
     with os.fdopen(os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as out:
         proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
@@ -218,6 +223,7 @@ def status(base: Path) -> int:
         return e.code
     try:
         clients = [c for c in (eng.snapshot().get("clients") or []) if c.get("id") != eng.id]
+        panel = panel_line(eng)
     except wire().EngineError as e:
         _err(f"the engine did not say who is connected: {e.words}")
         return REFUSED
@@ -227,7 +233,40 @@ def status(base: Path) -> int:
     _say(f"clients: {len(clients)}")
     for c in clients:
         _say(f"  {c.get('id')} ({c.get('role')}) on {c.get('deck')}")
+    _say(f"panel: {panel}")
     return OK
+
+
+def panel_line(eng: Any) -> str:
+    """The engine's panel in its words (the ``panel`` op), or the engine's
+    words why it says none."""
+    try:
+        return str(eng.ask({"op": "panel"})["panel"].get("line", ""))
+    except wire().EngineError as e:
+        return e.words
+
+
+def panel_restart(eng: Any, wait: float = PANEL_S) -> int:
+    """The engine's panel process started again (the ``panel`` op's
+    ``restart``), then waited for until a new process runs, and said."""
+    w = wire()
+    try:
+        was = eng.ask({"op": "panel", "do": "restart"})["panel"]
+    except w.EngineError as e:
+        _err(f"refused ({e.code}): {e.words}")
+        return REFUSED
+    end = time.monotonic() + wait
+    got = was
+    while time.monotonic() < end:
+        got = eng.ask({"op": "panel"})["panel"]
+        if got.get("state") == "running" and got.get("starts", 0) > was.get("starts", 0):
+            _say(f"panel: {got.get('line', '')}")
+            return OK
+        if got.get("state") == "given_up":
+            break
+        time.sleep(PANEL_LOOK_S)
+    _err(f"the panel did not start again: {got.get('line', '')}")
+    return REFUSED
 
 
 # ---- the verbs ----
@@ -431,8 +470,15 @@ def parser() -> argparse.ArgumentParser:
                         "a publisher")
     s.add_argument("--wait", type=float, default=START_S, metavar="S",
                    help=f"how long to wait for it to serve (default {START_S:.0f} s)")
+    from .panelwatch import flags  # (here: the verbs that need no engine import none of it)
+
+    flags(s)
     ev.add_parser("stop", help="ask the engine to quit; a signal only if it does not")
-    ev.add_parser("status", help="whether an engine runs: its pid, its endpoint, its clients")
+    ev.add_parser("status", help="whether an engine runs: its pid, its endpoint, its clients, "
+                                 "its panel")
+    pa = verbs.add_parser("panel", help="the engine's panel process")
+    pa.add_subparsers(dest="what", required=True).add_parser(
+        "restart", help="start the engine's panel process again, closed, crashed or running")
     lo = verbs.add_parser("load", help="load a loadable patch, by its library name")
     lo.add_argument("name", help="its name in the library, folders and all: kinetic/kinetic-tunnel")
     lo.add_argument("--air", action="store_true",
@@ -463,7 +509,7 @@ def main(argv: list[str]) -> int:
     base = daemon.folder()
     if args.verb == "engine":
         if args.what == "start":
-            return start(base, args.no_window, args.wait)
+            return start(base, args.no_window, args.wait, args.panel)
         return stop(base) if args.what == "stop" else status(base)
     try:
         eng = connect(base)
@@ -477,6 +523,8 @@ def main(argv: list[str]) -> int:
             return do_load(eng, args.name, args.air)
         if args.verb == "publish":
             return do_publish(eng, args.kind, args.state == "on", args.output)
+        if args.verb == "panel":
+            return panel_restart(eng)
         return do_record(eng, args.preset, args.sound, args.length)
     except wire().EngineError as e:
         _err(f"the engine did not answer: {e.words}")
