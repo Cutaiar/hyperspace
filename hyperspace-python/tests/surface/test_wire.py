@@ -24,6 +24,7 @@ import pytest
 import zmq
 from support.wire import Engine as Rig
 
+from hyperspace import surface
 from hyperspace.media import shared
 from hyperspace.surface import PROTOCOL, Batch, Command, Refusal, Reply
 from hyperspace.surface import device as client_device
@@ -1304,3 +1305,31 @@ def test_a_batch_reads_back_as_it_was_sent():
     assert Batch.from_json(wire_server.decode(wire_server.encode(b.to_json()))) == b
 
 
+# ---- the DAW plugin ----
+
+
+def test_a_plugin_reads_the_patch_hears_an_edit_and_hands_its_blob_back_as_one_undo_step(rig):
+    with Engine.connect(rig.dir, name="daw", role="plugin") as daw:
+        loaded = daw.state["loaded"]
+        assert loaded["name"] == "kinetic/kinetic-tunnel" and loaded["dirty"] is False
+        assert isinstance(daw.state["lanes"], dict)
+        shown = daw.describe(["shape.1.bright"])["shape.1.bright"]
+        assert shown["kind"] == "continuous" and shown["writable"] is True and "ends" in shown
+        out = daw.patch_out()
+        assert out.ok, out.refusal
+        blob = out.results[0]["patch"]
+        assert out.results[0]["name"] == "kinetic/kinetic-tunnel"
+        was = _value(rig, "shape.1.bright")
+        with rig.held():
+            panel = rig.api.hello("panel", role=surface.PANEL)
+            rig.clients.send(panel, surface.Batch(panel.id, (surface.Command(
+                "set", "shape.1.bright", {"value": 2.0}),)), lambda reply: None)
+        e = _until(daw, lambda e: e["kind"] == "edited")
+        assert e["dirty"] is True and e["name"] == "kinetic/kinetic-tunnel"
+        assert _value(rig, "shape.1.bright") == pytest.approx(2.0)
+        back = daw.patch_in(blob, air=True)
+        assert back.ok, back.refusal
+        assert _value(rig, "shape.1.bright") == pytest.approx(was)
+        undone = daw.undo()
+        assert undone.ok and undone.results[0]["step"] == "daw: patch_in kinetic/kinetic-tunnel"
+        assert _value(rig, "shape.1.bright") == pytest.approx(2.0)

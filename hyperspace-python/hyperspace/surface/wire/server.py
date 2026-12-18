@@ -13,7 +13,8 @@ imports no `zmq`. The entry opens three sockets (DECISIONS, "The transport
 is ZeroMQ"), and a fourth for what clients feed:
 
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
-  `describe`, `subscribe`, `picture`, `batch`, `ping`, `bye`, and the owner's `quit`. A ``picture``
+  `describe` (with ``ids``, a list of param ids: only those, with what a
+  control drawing each needs, `Surface.describe`), `subscribe`, `picture`, `batch`, `ping`, `bye`, and the owner's `quit`. A ``picture``
   (``kind``, ``id``, and for a node atlas ``ids``) is answered with where
   the client reads it from the GPU (`Surface.share_picture`), never a
   texture of this process; asked again before its ``hold`` runs out, it
@@ -571,7 +572,7 @@ class Server:
         if op == "snapshot":
             self._answer(ident, ask, "snapshot", surface.snapshot(c))
         elif op == "describe":
-            self._answer(ident, ask, "describe", surface.describe(c))
+            self._answer(ident, ask, "describe", surface.describe(c, msg.get("ids")))
         elif op == "subscribe":
             got = surface.subscribe(c, msg.get("ids"))
             if not isinstance(got, Refusal):

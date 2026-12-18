@@ -12,7 +12,9 @@ A **role** grants verbs and params (DECISIONS, "The control API"):
   analyzers, the bank, the panel's own), files, devices and outputs are
   refused in words.
   Its undo and redo reach only a step it made itself.
-- ``plugin`` (the DAW plugin): as ``performer``, less the graph's verbs.
+- ``plugin`` (the DAW plugin): as ``performer``, less the graph's verbs,
+  and with the loaded patch as one blob, out and back in (``patch_out``,
+  ``patch_in``: `blob`).
 
 The allowlist lives here, in the engine, so no client's copy of it can drift:
 a client's grammar may mirror it, never stand in for it.
@@ -40,7 +42,8 @@ VERBS_OF: dict[str, frozenset[str] | None] = {
     PANEL: None,
     PERFORMER: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo",
                           "wire", "unwire", "drop", "picture", "select"}),
-    PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo", "select"}),
+    PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo", "select",
+                       "patch_out", "patch_in"}),
 }
 
 # the knobs that can cost a frame, by id: taps, iterations, copy counts,

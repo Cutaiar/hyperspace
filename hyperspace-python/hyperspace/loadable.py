@@ -973,12 +973,14 @@ class LoadedPatch:
         dot compares against; None: nothing to compare (nothing loaded)."""
         return self.landing[1]
 
-    def is_dirty(self) -> bool:
+    def is_dirty(self, signature: tuple | None = None) -> bool:
         """Has the live look moved off what the loaded patch produced?
         Within undo's tolerance (`undo.alike`); nothing loaded is clean, a
-        new loadable patch never saved (`land_unsaved`'s ()) is dirty."""
+        new loadable patch never saved (`land_unsaved`'s ()) is dirty.
+        `signature`: the live look's, when the caller has just taken it."""
         ref = self.loaded
-        return ref is not None and not undo.alike(self.signature(), ref)
+        return ref is not None and not undo.alike(
+            self.signature() if signature is None else signature, ref)
 
     @property
     def bus_cuts(self) -> BusCuts:

@@ -13,6 +13,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   lands the batches clients sent, capped per frame.
 - `library`: the library's verbs (load, step, reset, new, save, save_as)
   and the read a strip shows, through `Library`'s own calls.
+- `blob`: the loaded patch as one blob, out and back in (patch_out,
+  patch_in), and what a client draws of it (`loaded`).
 - `pictures`: pictures by name, and the effect files a client can add.
 - `costs`: what each render node costs on the GPU, as copies of the
   renderer's last frame.
