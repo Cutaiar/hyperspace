@@ -18,7 +18,8 @@ what changed:
    that name). A group's record in a loadable patch keeps naming the ids.
 3. **The device list's analyzers as one group** (`device_list_group`),
    ``patches/from-device-list.json``, so they can be spawned on either Mac.
-4. **``installs/`` and ``displays.json`` moved out of the app's sight**, into
+4. **``installs/``, ``displays.json``, ``surfaces.json`` and ``devices.json``
+   moved out of the app's sight**, into
    ``<library>/.migrated/`` (`MOVED`), a hidden folder the app never reads,
    so the other Mac's run still finds its last install and its display rows
    there; the run's library backup holds them too. Every patch an install's
@@ -36,7 +37,10 @@ what changed:
    first of a kind ``kinect-360`` or ``kinect-one``, the next ``…-2``), where
    this Mac has none for that role: detection lists the Kinects now, and the
    list's entries of their kinds are no longer read.
-6. ``devices``: the Leap's ``hands.json`` (``hyperspace.hands/3``) as
+6. ``devices``: the displays' surfaces (``surfaces.json`` and this Mac's
+   ``surfaces.last.json``, the later of each row) as ``devices.surfaces``; the
+   device list's copies here (``devices.last.json``, ``devices.here.json``) backed
+   up and removed; the Leap's ``hands.json`` (``hyperspace.hands/3``) as
    ``devices.leap.calibration``, and the display rows of ``displays.json`` as
    ``devices.displays``, where the store holds none yet; each old file backed
    up into ``<home>/machine-backup-<stamp>/`` and removed.
@@ -77,9 +81,13 @@ from . import machine as machine_files
 ROLE_RENAMES = {"room": "kinect-360", "room2": "kinect-one"}
 DEVICE_LIST = "devices.json"
 DISPLAYS = "displays.json"
+SURFACES = "surfaces.json"            # the displays' surfaces, both Macs' (`surfaces/3`)
+SURFACES_COPY = "surfaces.last.json"  # this Mac's copy of them
+DEVICES_COPY = "devices.last.json"    # this Mac's copy of the device list
+SURFACES_SCHEMA = "surfaces/3"
 HANDS = "hands.json"
 HERE = "devices.here.json"        # this Mac's on and off for the device list's entries
-OUTPUT_KINDS = {"bridge": "bridge", "osc": "osc", "midi-out": "midi_out"}
+OUTPUT_KINDS = {"bridge": "bridge", "osc": "osc", "midi-out": "midi_out", "cloud": "clouds"}
 RECORD_HERE = "record.here.json"
 PLAYERS = "players.json"
 PLAYERS_SCHEMA = "players/1"
@@ -191,9 +199,9 @@ class LibraryPlan:
 
 
 def meta_outputs(device_list: Any, here: Any) -> dict[str, dict]:
-    """The device list's bridge, OSC and MIDI-out entries as the meta controller
-    holds them (``bridge``: the bridge's fields; ``osc``, ``midi_out``: each
-    entry's fields by role), each ``enabled`` as `here` (``devices.here.json``)
+    """The device list's bridge, OSC, MIDI-out and recorded cloud entries as the
+    meta controller holds them (``bridge``: the bridge's fields; ``osc``,
+    ``midi_out``, ``clouds``: each entry's fields by role), each ``enabled`` as `here` (``devices.here.json``)
     says for this Mac, else as the entry says; {} with none."""
     entries = device_list.get("devices") if isinstance(device_list, dict) else None
     on = here.get("on") if isinstance(here, dict) and isinstance(here.get("on"), dict) else {}
@@ -235,6 +243,27 @@ def kinect_settings(device_list: Any) -> dict[str, dict]:
     return out
 
 
+def surface_rows(shared_doc: Any, copy_doc: Any) -> dict[str, dict]:
+    """The displays' surfaces as this Mac's ``devices.surfaces``: the shared file's rows
+    and this Mac's copy's, the later of each (its ``at``), the shared file's on a tie. Only
+    the current schema's: an older one is the earlier step's to lift."""
+    def rows(doc: Any) -> dict[str, dict]:
+        if not isinstance(doc, dict) or doc.get("schema") != SURFACES_SCHEMA:
+            return {}
+        got = doc.get("displays")
+        return {str(t): dict(e) for t, e in got.items() if isinstance(e, dict)} \
+            if isinstance(got, dict) else {}
+
+    def at(e: dict) -> float:
+        v = e.get("at")
+        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
+    out = rows(shared_doc)
+    for tag, e in rows(copy_doc).items():
+        if tag not in out or at(e) > at(out[tag]):
+            out[tag] = e
+    return out
+
+
 def _read(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -262,15 +291,16 @@ def library_plan(library: Path) -> LibraryPlan:
                 said += more
             if said:
                 out.writes.append((path, _text(new), said))
-    group = device_list_group(_read(library / DEVICE_LIST))
+    group = device_list_group(_read(shared(library, DEVICE_LIST)))
     dest = library / "patches" / f"{FROM_LIST}.json"
     if group is not None and not dest.exists():
         ids = ", ".join(group[patches.ANALYZERS])
         out.writes.append((dest, _text(group), [f"the device list's analyzers: {ids}"]))
     if (library / INSTALLS).is_dir():
         out.moves.append(library / INSTALLS)
-    if (library / DISPLAYS).is_file():
-        out.moves.append(library / DISPLAYS)
+    for name in (DISPLAYS, SURFACES, DEVICE_LIST):
+        if (library / name).is_file():
+            out.moves.append(library / name)
     return out
 
 
@@ -365,7 +395,7 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
     """Steps 5 to 7 on this Mac's `home`, planned: nothing is written."""
     out = HomePlan()
     meta = machinestore.read(home, machinestore.META)
-    group = device_list_group(_read(library / DEVICE_LIST)) if library is not None else None
+    group = device_list_group(_read(shared(library, DEVICE_LIST))) if library is not None else None
     if group is not None:
         have = meta.get("analyzers") if isinstance(meta.get("analyzers"), dict) else {}
         add = {k: v for k, v in group[patches.ANALYZERS].items() if k not in have}
@@ -374,7 +404,7 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
             out.meta = {"analyzers": {**have, **add},
                         "groups": {**groups, FROM_LIST: {"patch": FROM_LIST, "members": list(add)}}}
             out.said.append(f"the meta controller's analyzers: {', '.join(add)}")
-    outputs = meta_outputs(_read(library / DEVICE_LIST) if library is not None else None,
+    outputs = meta_outputs(_read(shared(library, DEVICE_LIST)) if library is not None else None,
                            _read(home / HERE))
     if outputs and not any(meta.get(k) for k in OUTPUT_KINDS.values()):
         out.meta = {**out.meta, **{k: outputs.get(k, {}) for k in OUTPUT_KINDS.values()}}
@@ -382,7 +412,7 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
                         + ", ".join(k for k, v in outputs.items() if v))
     devices = machinestore.read(home, machinestore.DEVICES)
     for role, options in kinect_settings(
-            _read(library / DEVICE_LIST) if library is not None else None).items():
+            _read(shared(library, DEVICE_LIST)) if library is not None else None).items():
         if role not in devices:
             out.devices[role] = options
             out.said.append(f"the device list's {role} settings → devices.{role}")
@@ -402,6 +432,16 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
         if isinstance(rows, dict):
             out.devices["displays"] = rows
             out.said.append(f"the display rows: {', '.join(rows) or 'none'} → devices.displays")
+    if "surfaces" not in devices:
+        rows = surface_rows(_read(shared(library, SURFACES)) if library is not None else None,
+                            _read(home / SURFACES_COPY))
+        if rows:
+            out.devices["surfaces"] = rows
+            out.said.append(f"the displays' surfaces: {', '.join(rows)} → devices.surfaces")
+    for name in (SURFACES_COPY, DEVICES_COPY, HERE):
+        if (home / name).is_file():
+            out.files.append(home / name)
+            out.said.append(f"{name}: the device list's and surfaces' copy here, kept in the backup")
     cfg = home / config.FILE
     if cfg.is_file():
         sections, options, why = config_sections(cfg)

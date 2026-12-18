@@ -848,6 +848,7 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         self.bridge: dict[str, Any] = {}
         self.osc: dict[str, dict] = {}
         self.midi_out: dict[str, dict] = {}
+        self.clouds: dict[str, dict] = {}     # the recorded point clouds by role
         self.active = -1          # the slot last loaded, -1 until one is
         self.bank_error = ""
         self._saved: tuple = ([None] * SLOTS, None)   # bank and startup as on disk
@@ -896,16 +897,20 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
         self.osc = {str(k): dict(v) for k, v in (meta.get("osc") or {}).items() if isinstance(v, dict)}
         self.midi_out = {str(k): dict(v) for k, v in (meta.get("midi_out") or {}).items()
                          if isinstance(v, dict)}
+        self.clouds = {str(k): dict(v) for k, v in (meta.get("clouds") or {}).items()
+                       if isinstance(v, dict)}
 
     def device_entries(self) -> list[dict[str, Any]]:
-        """The meta controller's own outputs as the registry's entries: the bridge
-        (role ``bridge``), then each OSC and each MIDI-out entry by its role."""
+        """The meta controller's own devices as the registry's entries: the bridge
+        (role ``bridge``), then each OSC, each MIDI-out and each recorded cloud's
+        entry by its role."""
         out: list[dict[str, Any]] = []
         bridge = getattr(self, "bridge", None) or {}
         if bridge:
             out.append({**copy.deepcopy(bridge), "role": "bridge", "kind": "bridge"})
         for kind, held in (("osc", getattr(self, "osc", None) or {}),
-                           ("midi-out", getattr(self, "midi_out", None) or {})):
+                           ("midi-out", getattr(self, "midi_out", None) or {}),
+                           ("cloud", getattr(self, "clouds", None) or {})):
             out += [{**copy.deepcopy(v), "role": role, "kind": kind} for role, v in held.items()]
         return out
 
@@ -939,7 +944,8 @@ class MetaState:  # DEBT: meta-state-in-an-install-files-shape
                 "groups": copy.deepcopy(getattr(self, "meta_groups", {})),
                 "bridge": copy.deepcopy(getattr(self, "bridge", {})),
                 "osc": copy.deepcopy(getattr(self, "osc", {})),
-                "midi_out": copy.deepcopy(getattr(self, "midi_out", {}))}
+                "midi_out": copy.deepcopy(getattr(self, "midi_out", {})),
+                "clouds": copy.deepcopy(getattr(self, "clouds", {}))}
 
     @property
     def stem(self) -> str:

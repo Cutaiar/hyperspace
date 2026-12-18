@@ -34,20 +34,26 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a SYSTEM page section per namespace that edits its keys through `machinestore.write`, checked as `config.load` checks them, each saying whether it applies now or at the next launch.
 - **Cost while it stays:** changing a config key means quitting the app and editing JSON by hand.
 
-### clouds-in-the-device-list
+### leap-not-listed
 
-- **Where:** `hyperspace/devices.py:CloudDevice`, `<library>/devices.json`, `loadable/clouds/`
-- **What it does now:** a recorded point cloud plays as a `cloud` entry of the shared device list, which `detected.DeviceSet` passes through unchanged.
-- **The proper fix:** a recorded cloud is a media source of the patch that plays it (a cloud node naming its file), so the device list need not hold it and goes when the meta controller holds the bridge, OSC and MIDI-out.
-- **Cost while it stays:** a cloud is set up in a file the rest of the devices no longer use.
+- **Where:** `hyperspace/detected.py:DeviceSet`, `hyperspace/devicecatalog.py:MODELS`
+- **What it does now:** the registry lists detected hardware, the app's own devices and the meta controller's; the Leap is none of these (the catalog has no USB ids for it), so it is never listed and the hands do not run.
+- **The proper fix:** the Leap's USB ids in the catalog, read off the unit, so detection lists it as it lists the Kinects; its options and calibration are already `devices.leap` in `machine.json`.
+- **Cost while it stays:** no hands.
 
-### deviceset-over-device-list
+### clouds-in-the-meta-controller
 
-- **Where:** `hyperspace/detected.py:DeviceSet` (`__getattr__`), `hyperspace/devicelist.py`
-- **What it does now:** the registry's store is a `DeviceSet`: detected hardware, the app's own and the meta controller's analyzers over `<library>/devices.json`, whose entries of detected and own kinds it drops. The list still holds what is none of those: the Leap (not detected until its USB ids are in the catalog; the Kinects are detected), recorded clouds (DEBT `clouds-in-the-device-list`), and the interfaces a spawn's device members or an interface's edit adds (`DeviceList.adopt`). Its per-Mac on/off (`devices.here.json`) and its last copy (`devices.last.json`) stay with it. The player board's tray and its `adopt` and `here` verbs are gone.
-- **The proper fix:** the Leap detected by its USB ids; clouds as a patch's media source; then the device list and its files deleted, and `DeviceSet` answering the registry alone.
-- **Cost while it stays:** a reader meets two lists, and the shared list's file and its worker stay for a handful of entries.
+- **Where:** `hyperspace/library.py:MetaState.clouds`, `hyperspace/devices.py:CloudDevice`
+- **What it does now:** a recorded point cloud plays as a `cloud` entry the meta controller holds (``meta.clouds`` in `machine.json`, role → its fields), set by a hand edit of that file with the app closed.
+- **The proper fix:** a recorded cloud is a media source of the patch that plays it (a cloud node naming its file), so no device entry holds it.
+- **Cost while it stays:** a cloud is set up by editing JSON, on each Mac.
 
+### spawn-device-fields-beyond-an-analyzers
+
+- **Where:** `hyperspace/graphview.py:land_spawn_devices`, `hyperspace/detected.py:DeviceSet.update`, `hyperspace/patches.py:DEVICE_FIELDS`
+- **What it does now:** a patch's device members (its `devices` key) land as the meta controller's analyzers; an interface is listed only by the analyzers that tap it, by its catalog role. Taking a group's setup sets an analyzer's `source`, `taps` and `name`; a differing interface's `device` or `channels` is not applied.
+- **The proper fix:** drop the `devices` key from the patch schema (the migration already rewrites it as `analyzers`), and with it `device_plan`, `land_spawn_devices` and the question that offers a group's setup.
+- **Cost while it stays:** a reader meets two ways a group carries analyzers, and one question whose interface half does nothing.
 ### meta-state-in-an-install-files-shape
 
 - **Where:** `hyperspace/library.py:MetaState` (`_take`, `write`, `mark`), the install file's constants beside it (`INSTALL_SCHEMA`, `INSTALLS`, `install_refusal`, `install_stem`, `installs`)
@@ -131,13 +137,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** the control server makes one token at each open and writes it to `control.json`; any client holding it may say hello in any role the `control` entry's `roles` admit (`performer` and `plugin` by default; `panel` only when listed). The token proves the client is this user's, not which role it was granted.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
 - **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
-
-### device-list-edit-lost-without-library
-
-- **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
-- **What it does now:** an `update` or `remove` is held in memory and merged into the shared file by the worker. This Mac's copy (`devices.last.json`) keeps the edited list but not the pending edit, so an edit still unwritten at quit is lost: the library was unreachable and did not come back, or a cycle was out and the final cycle failed or took longer than `CLOSE_S`, whether the library is mounted or not. At the next launch the library's entry returns.
-- **The proper fix:** persist pending edits in `devices.last.json`, as `unwritten` does for adopts. That is a file-format change: a backup before the first rewrite, a mapping that reads an old copy, and a test that opens an old file end to end.
-- **Cost while it stays:** the edit is made again.
 
 ### interface-fold-session-only
 

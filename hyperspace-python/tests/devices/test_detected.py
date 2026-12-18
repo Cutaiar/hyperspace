@@ -20,26 +20,6 @@ ONE = cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_ONE, serial="
 ADAPTOR = cat.Found(cat.USB, detected.ADAPTOR, kinectspec.USB_VENDOR, kinectspec.USB_ONE_ADAPTOR)
 
 
-class Rest:
-    """A list holding what is not hardware, as `devicelist.DeviceList` answers the registry."""
-
-    def __init__(self, entries):
-        self.entries, self.changed, self.closed = list(entries), False, False
-
-    def look(self):
-        changed, self.changed = self.changed, False
-        return changed
-
-    def checked(self):
-        return [dict(e) for e in self.entries], [], []
-
-    def take_renames(self):
-        return []
-
-    def close(self):
-        self.closed = True
-
-
 def _detector(home=None, **scans) -> Detector:
     return Detector(home, scans=scans, usb=None, clock=lambda: 0.0)
 
@@ -103,26 +83,50 @@ def test_midi_lists_no_port_of_our_own_nor_a_sinks(monkeypatch):
         == ["IAC Bridge"]
 
 
-def test_the_set_is_the_lists_entries_of_kinds_not_detected_then_the_detected():
-    rest = Rest([{"role": "pad", "kind": "gamepad"}, {"role": "apc40", "kind": "midi"},
-                 {"role": "bridge", "kind": "bridge", "enabled": False},
-                 {"role": "edge", "kind": "analyzer", "source": "audio"}])
+def test_the_set_is_the_meta_controllers_devices_then_the_detected_then_its_analyzers():
+    mine = [{"role": "bridge", "kind": "bridge", "enabled": False}]
+    held = {"kick": {"source": "audio", "taps": [[1, 1.0]]}}
     d = _detector()
     d.take([_edge(), cat.Found(cat.MIDI, "Akai APC40")])
-    entries, problems, _notes = DeviceSet(rest, d).checked()
+    entries, problems, _notes = DeviceSet(d, analyzers=lambda: held, outputs=lambda: mine).checked()
     got = _roles(entries)
-    assert problems == [] and set(got) == {"bridge", "edge", "apc40"}
-    assert got["edge"]["kind"] == "analyzer", "a role the list holds is the list's"
+    assert problems == [] and [e["role"] for e in entries] == [
+        "bridge", "edge", "apc40", "audio", "kick"]
+    assert got["kick"]["kind"] == "analyzer" and got["edge"]["kind"] == "gamepad"
     assert got["apc40"]["kind"] == "midi" and got["apc40"]["enabled"] is True
-    s = DeviceSet(rest, d)
-    s.close()
-    assert rest.closed
+    assert got["audio"]["kind"] == "audio-in", "the interface an analyzer taps is listed"
+
+
+def test_an_analyzer_edit_is_the_meta_controllers_and_the_next_look_relists():
+    held = {"kick": {"source": "audio", "taps": [[1, 1.0]]}}
+    s = DeviceSet(_detector(), analyzers=lambda: held)
+    s.checked()
+    assert s.look() is False
+    assert s.update("kick", taps=[[2, 1.0]], name="Kick") is True
+    assert held["kick"] == {"source": "audio", "taps": [[2, 1.0]], "name": "Kick"}
+    assert s.update("audio", taps=[[1, 1.0]]) is False, "an interface is no analyzer"
+    assert s.adopt({"role": "snare", "kind": "analyzer", "source": "audio",
+                    "taps": [[3, 1.0]]}) == "snare" and "snare" in held
+    assert s.look() is True
+    assert s.remove_many(["kick", "nobody", "kick"]) == ["kick"] and set(held) == {"snare"}
+    s.checked()
+    assert [e["role"] for e in s.raw] == ["audio", "snare"] and s.is_on("snare")
+    assert not s.is_on("kick")
+
+
+def test_with_no_meta_controller_yet_there_is_nothing_to_edit():
+    def none():
+        raise AttributeError("meta_state")
+    s = DeviceSet(_detector(), analyzers=none)
+    assert s.checked()[0] == [] and s.update("kick", name="x") is False
+    assert s.remove_many(["kick"]) == []
 
 
 def test_a_unit_plugged_in_is_listed_by_the_registry_with_no_adopt():
     plugged: list = []
     d = _detector(pads=lambda: list(plugged))
-    store = DeviceSet(Rest([{"role": "bridge", "kind": "bridge", "enabled": False}]), d)
+    mine = [{"role": "bridge", "kind": "bridge", "enabled": False}]
+    store = DeviceSet(d, outputs=lambda: mine)
     reg = devices.DeviceRegistry(store.checked()[0], devices.Context(), store=store)
     assert [x.role for x in reg] == ["bridge"]
     plugged.append(_edge())
@@ -145,42 +149,27 @@ def test_every_detected_kind_is_one_the_set_takes_from_detection(found, kind):
 
 
 def test_the_apps_own_are_always_listed_and_this_macs_settings_turn_one_off(tmp_path):
-    rest = Rest([{"role": "cam", "kind": "camera", "enabled": False},
-                 {"role": "bridge", "kind": "bridge", "enabled": False}])
-    entries, problems, _notes = DeviceSet(rest, _detector(tmp_path), own=detected.OWN).checked()
+    entries, problems, _notes = DeviceSet(_detector(tmp_path), own=detected.OWN).checked()
     got = _roles(entries)
-    assert problems == [] and "cam" not in got, "a list's entry of an own kind is not read"
+    assert problems == []
     assert {role: (got[role]["kind"], got[role]["enabled"]) for role, _ in detected.OWN} == {
         "ndi": ("ndi", True), "syphon": ("syphon", True), "camera": ("camera", True),
         "control": ("control", True)}
     devicesettings.keep(tmp_path, "control", {"enabled": False})
-    entries, _p, _n = DeviceSet(rest, _detector(tmp_path), own=detected.OWN).checked()
+    entries, _p, _n = DeviceSet(_detector(tmp_path), own=detected.OWN).checked()
     assert _roles(entries)["control"]["enabled"] is False
 
 
-def test_a_listed_device_takes_this_macs_options_for_its_role_but_never_a_document(tmp_path):
-    devicesettings.keep(tmp_path, devicesettings.LEAP,
-                        {"mode": "screentop", "calibration": {"schema": "x"}})
-    rest = Rest([{"role": "leap", "kind": "hands", "enabled": False, "mode": "desktop"}])
-    entries, problems, _notes = DeviceSet(rest, _detector(tmp_path)).checked()
-    (leap,) = entries
-    assert problems == [] and leap["mode"] == "screentop" and leap["kind"] == "hands"
-    assert "calibration" not in leap or leap["calibration"] != {"schema": "x"}
-    assert devicesettings.over(None, {"role": "leap", "mode": "desktop"})["mode"] == "desktop"
-
-
-def test_the_meta_controllers_own_outputs_are_listed_from_it_and_the_lists_are_not_read():
-    rest = Rest([{"role": "bridge", "kind": "bridge", "enabled": False, "out": "Old"},
-                 {"role": "phone", "kind": "osc", "port": 9000},
-                 {"role": "leap", "kind": "hands", "enabled": False}])
+def test_the_meta_controllers_own_devices_are_listed_from_it():
     mine = [{"role": "bridge", "kind": "bridge", "enabled": True, "out": "IAC Bridge"},
-            {"role": "daw", "kind": "midi-out", "port": "IAC Out"}]
-    entries, problems, _notes = DeviceSet(rest, _detector(), outputs=lambda: mine).checked()
+            {"role": "daw", "kind": "midi-out", "port": "IAC Out"},
+            {"role": "room", "kind": "cloud", "file": "clouds/room.npz"}]
+    entries, problems, _notes = DeviceSet(_detector(), outputs=lambda: mine).checked()
     got = _roles(entries)
-    assert problems == [] and set(got) == {"bridge", "daw", "leap"}
+    assert problems == [] and set(got) == {"bridge", "daw", "room"}
     assert got["bridge"]["out"] == "IAC Bridge" and got["bridge"]["enabled"] is True
     assert got["daw"]["kind"] == "midi-out"
-    s = DeviceSet(rest, _detector(), outputs=lambda: mine)
+    s = DeviceSet(_detector(), outputs=lambda: mine)
     s.checked()
     mine.append({"role": "phone2", "kind": "osc", "port": 9001})
     assert s.look() is True, "a change to them is a change to the list"
@@ -204,18 +193,10 @@ def test_an_xbox_one_kinect_is_opened_by_its_serial_and_keeps_its_seat_by_it(tmp
     assert bare.entries[0]["index"] == 0 and "serial" not in bare.entries[0]
 
 
-def test_a_kinect2_entry_in_the_list_is_not_read(tmp_path):
-    rest = Rest([{"role": "room2", "kind": "kinect2", "near": 1.0}])
-    d = _detector(tmp_path)
-    d.take([ONE])
-    entries, _problems, _notes = DeviceSet(rest, d).checked()
-    assert [e["role"] for e in entries] == ["kinect-one"]
-
-
 def test_an_adaptor_with_no_sensor_behind_it_is_said_once_each_time(tmp_path):
     seen = [ADAPTOR]
     d = Detector(tmp_path, usb=lambda: list(seen), start=False)
-    store = DeviceSet(Rest([]), d)
+    store = DeviceSet(d)
     reg = devices.DeviceRegistry(store.checked()[0], devices.Context(), store=store)
     d.scan_usb()
     reg.watch()

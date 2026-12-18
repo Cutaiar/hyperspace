@@ -15,7 +15,10 @@
   ``source`` a device catalog role, ``taps`` ``[channel, gain]`` pairs
   (their tuning is in ``values``, ``band.<id>.*``);
 - ``groups``: each spawned group's meta members, by the group's patch name,
-  ``{"patch", "members"}`` (`groupmeta`).
+  ``{"patch", "members"}`` (`groupmeta`);
+- ``bridge``, ``osc``, ``midi_out``: its own outputs, the bridge's fields and
+  each OSC and MIDI-out entry's by role;
+- ``clouds``: each recorded point cloud's entry (kind ``cloud``) by role.
 
 A key the namespace lacks, or one that does not read as its type, is its
 empty value (`read`): a fresh Mac starts on the defaults.
@@ -49,10 +52,10 @@ SAVE_S = 2.0            # a change is written this long after the last one
 JOIN_S = 2.0            # how long a flush waits for a write under way
 WORDS = {machinestore.META: "the meta controller", machinestore.DEVICES: "this Mac's device settings"}
 KEYS = ("values", "modules", "bank", "startup", "plays", "layout", "analyzers", "groups",
-        "bridge", "osc", "midi_out")
+        "bridge", "osc", "midi_out", "clouds")
 _EMPTY: dict[str, Any] = {"values": {}, "modules": {}, "bank": [], "startup": None,
                           "plays": None, "layout": {}, "analyzers": {}, "groups": {},
-                          "bridge": {}, "osc": {}, "midi_out": {}}
+                          "bridge": {}, "osc": {}, "midi_out": {}, "clouds": {}}
 
 
 def read(machine: Path) -> dict[str, Any]:

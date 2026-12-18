@@ -13,14 +13,13 @@ fit costs in the app.
     uv run python tools/app_driver.py tools/drive_body.py --out <scratch>/run --home <home>
 """
 
-import json
 import math
 import sys
 from pathlib import Path
 
 from support.graph_edit import panel_edit
 
-from hyperspace import devicelist, machinestore, ui_client
+from hyperspace import machinestore, ui_client
 
 ROLE = "rec"
 
@@ -79,9 +78,8 @@ def _write(home: Path) -> None:
                                "mirror": 1, "step": 2},
                          accel=[(0.0, 9.8, 0.0)] * len(pts))
     machinestore.write(home, machinestore.LIBRARY, {"path": str(home / "library")})
-    (home / "library" / devicelist.FILE).write_text(json.dumps({
-        "schema": devicelist.SCHEMA,
-        "devices": [{"role": ROLE, "kind": "cloud", "file": "clouds/person.npz"}]}, indent=2) + "\n")
+    machinestore.write(home, machinestore.META,
+                       {"clouds": {ROLE: {"file": "clouds/person.npz"}}})
     print("wrote", home)
 
 

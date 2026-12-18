@@ -191,14 +191,15 @@ def cloud_roles_of(library: Path, home: Path, planned: bytes | None = None
     loadable patch from before ``/13`` drew a point cloud for in its scene
     (`graphmigrate.thirteen`). None found is none. `planned`: the device list
     this run would write there and hasn't (a dry run's seed), read in its place."""
-    from hyperspace import config, devicelist
+    from hyperspace import config
     from hyperspace.graph import CLOUD_DEVICES
+    from tools.migration import devicelistfile as devicelist
     from tools.migration import machine
     entries: list[dict] | None = None
     listed = library / "devices.json"
     if planned is not None or listed.is_file():
         try:
-            raw, _ = devicelist._parse(planned if planned is not None else listed.read_bytes())
+            raw, _ = devicelist.parse(planned if planned is not None else listed.read_bytes())
             entries = config.listed_devices(raw, home)[0]
         except (OSError, ValueError):
             entries = None
@@ -1339,8 +1340,9 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print("the other Mac can't be seen from here: it must be closed too, and stay closed "
               "until this finishes")
     # a device of the person's own already named `analyzer`: refused before any file is written
-    from hyperspace import config, devicelist
+    from hyperspace import config
     from tools.migration import analyzerids
+    from tools.migration import devicelistfile as devicelist
     merged = analyzerids.collision(home, library if has_library else None, devicelist.FILE,
                                    devicelist.COPY, config.FILE)
     if merged is not None:

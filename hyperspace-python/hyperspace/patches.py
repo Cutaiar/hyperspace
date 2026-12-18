@@ -966,13 +966,13 @@ class DevicePlan:
     @property
     def offered(self) -> dict[str, tuple[dict, dict]]:
         """The differing roles the group's setup can be taken for: one of
-        the fields `DeviceList.update` sets differs. The rest keep the
+        the fields `detected.DeviceSet.update` sets differs. The rest keep the
         environment's, with no question."""
         return {r: v for r, v in self.differ.items() if _changes(*v)[0]}
 
     def fields(self, role: str) -> dict:
         """The group's values of the fields of `role` that differ
-        (`differing`), what `DeviceList.update` sets to take its setup."""
+        (`differing`), what `detected.DeviceSet.update` sets to take its setup."""
         return self.differing(role)[1]
 
     def differing(self, role: str) -> tuple[dict, dict]:
@@ -1007,9 +1007,8 @@ class DevicePlan:
 
 DIFFER_WORDS = "{roles} set up differently here: kept as this environment has them"
 TAKEN_WORDS = "{roles} set up differently here: now as the group has them"
-# the entry's own fields `DeviceList.update` sets (restated: a leaf;
-# `devicelist.EDITABLE`); a spawn takes the group's but the name, which is
-# the environment's to give
+# the entry's own fields a spawn can take (`detected.DeviceSet.update`); it
+# takes the group's but the name, which is the environment's to give
 DEVICE_FIELDS = ("name", "taps", "source", "device", "channels")
 
 
