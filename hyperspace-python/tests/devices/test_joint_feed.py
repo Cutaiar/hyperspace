@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from hyperspace.bodyspec import J, NJ
+from hyperspace.bodyspec import NJ, J
 from hyperspace.jointfeed import JointLanes
 from hyperspace.kinect2 import Kinect2Device
 from hyperspace.kinect2spec import Options

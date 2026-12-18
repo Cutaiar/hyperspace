@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .bodyspec import J, JOINTS
+from .bodyspec import JOINTS, J
 from .devices import Port
 
 MIN_PERSON = 0.15       # a body under this confidence is not read

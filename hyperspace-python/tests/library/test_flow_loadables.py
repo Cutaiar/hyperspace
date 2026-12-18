@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from support.graph_faces import _fbo, _px
-from support.graph_segment import FakeWorker, _draw, _s, _sources
+from support.graph_segment import FakeWorker, _s, _sources
 
 from hyperspace import graph as G
 from hyperspace.outputs import OutputDraw, Switches
