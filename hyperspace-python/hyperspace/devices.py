@@ -2851,6 +2851,9 @@ class DeviceRegistry:
         if store is not None:
             try:
                 changed = store.look()
+                fresh = getattr(store, "fresh_notes", None)
+                for note in fresh() if fresh is not None else ():
+                    self._note(note)            # what the store found to say since it was asked
                 # (asked whether or not the list moved: a launch's rename left no change behind)
                 renames = store.take_renames()
                 for old, new in renames:

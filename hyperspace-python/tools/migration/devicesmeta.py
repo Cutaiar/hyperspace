@@ -8,7 +8,8 @@ what changed:
 1. **Device roles in every loadable patch and group rewritten**
    (`ROLE_RENAMES`): a Kinect's ``room`` is ``kinect-360`` and ``room2``
    ``kinect-one``, wherever a patch names it — a node's ``device``, a source
-   ``cloud:room`` or ``kinect:room/depth``, a row's ``@room`` — and the file
+   ``cloud:room``, ``kinect:room/depth`` or ``kinect2:room2/ir``, a row's
+   ``@room`` — and the file
    keeps its name.
 2. **A group's ``devices`` becomes ``analyzers``** (`group_analyzers`): its
    interface entries (``audio-in``) are dropped, and each analyzer's
@@ -30,6 +31,11 @@ what changed:
    Its bridge, OSC and MIDI-out entries are the meta controller's own outputs
    (``bridge``, ``osc``, ``midi_out``), each on or off as this Mac had it
    (``devices.here.json``), where the meta controller holds none of them.
+   Its Kinects' options (``near``, ``far``, ``step``, ``pipeline`` …) are this
+   Mac's settings for the role detection gives each (`kinect_settings`: the
+   first of a kind ``kinect-360`` or ``kinect-one``, the next ``…-2``), where
+   this Mac has none for that role: detection lists the Kinects now, and the
+   list's entries of their kinds are no longer read.
 6. ``devices``: the Leap's ``hands.json`` (``hyperspace.hands/3``) as
    ``devices.leap.calibration``, and the display rows of ``displays.json`` as
    ``devices.displays``, where the store holds none yet; each old file backed
@@ -82,7 +88,7 @@ INSTALLS = "installs"
 FROM_LIST = "from-device-list"
 MOVED = ".migrated"         # where step 4 puts what the app no longer reads
 BACKUP_PREFIX = "machine-backup-"
-_SOURCE = re.compile(r"^(kinect|cloud):(room2?)(?=/|$)")
+_SOURCE = re.compile(r"^(kinect2?|cloud):(room2?)(?=/|$)")
 _ROW = re.compile(r"@(room2?)(?=:|$)")
 
 
@@ -204,6 +210,28 @@ def meta_outputs(device_list: Any, here: Any) -> dict[str, dict]:
             out["bridge"] = fields
         else:
             out.setdefault(key, {})[role] = fields
+    return out
+
+
+KINECT_ROLES = {"kinect": "kinect-360", "kinect2": "kinect-one"}
+# what tells a Kinect apart is detection's now (`detected.identity`), never a setting
+KINECT_NOT_SETTINGS = ("role", "kind", "enabled", "index", "serial")
+
+
+def kinect_settings(device_list: Any) -> dict[str, dict]:
+    """The device list's Kinect entries as this Mac's settings, by the role
+    detection gives each (`KINECT_ROLES`, seated in the list's order); {} with none."""
+    entries = device_list.get("devices") if isinstance(device_list, dict) else None
+    out: dict[str, dict] = {}
+    seen: dict[str, int] = {}
+    for e in entries if isinstance(entries, list) else []:
+        base = KINECT_ROLES.get(e.get("kind")) if isinstance(e, dict) else None
+        if base is None:
+            continue
+        seen[base] = n = seen.get(base, 0) + 1
+        options = {k: v for k, v in e.items() if k not in KINECT_NOT_SETTINGS}
+        if options:
+            out[cat.seat(base, n)] = options
     return out
 
 
@@ -353,6 +381,11 @@ def home_plan(home: Path, library: Path | None) -> HomePlan:
         out.said.append("the meta controller's own outputs: "
                         + ", ".join(k for k, v in outputs.items() if v))
     devices = machinestore.read(home, machinestore.DEVICES)
+    for role, options in kinect_settings(
+            _read(library / DEVICE_LIST) if library is not None else None).items():
+        if role not in devices:
+            out.devices[role] = options
+            out.said.append(f"the device list's {role} settings → devices.{role}")
     cal = home / HANDS
     if cal.is_file():
         doc = _read(cal)

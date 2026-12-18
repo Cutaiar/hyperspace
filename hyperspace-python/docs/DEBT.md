@@ -44,7 +44,7 @@ fix deletes the entry and its pointers.
 ### deviceset-over-device-list
 
 - **Where:** `hyperspace/detected.py:DeviceSet` (`__getattr__`), `hyperspace/devicelist.py`
-- **What it does now:** the registry's store is a `DeviceSet`: detected hardware, the app's own and the meta controller's analyzers over `<library>/devices.json`, whose entries of detected and own kinds it drops. The list still holds what is none of those: the Leap (not detected until its USB ids are in the catalog), recorded clouds (DEBT `clouds-in-the-device-list`), and the interfaces a spawn's device members or an interface's edit adds (`DeviceList.adopt`). Its per-Mac on/off (`devices.here.json`) and its last copy (`devices.last.json`) stay with it. The player board's tray and its `adopt` and `here` verbs are gone.
+- **What it does now:** the registry's store is a `DeviceSet`: detected hardware, the app's own and the meta controller's analyzers over `<library>/devices.json`, whose entries of detected and own kinds it drops. The list still holds what is none of those: the Leap (not detected until its USB ids are in the catalog; the Kinects are detected), recorded clouds (DEBT `clouds-in-the-device-list`), and the interfaces a spawn's device members or an interface's edit adds (`DeviceList.adopt`). Its per-Mac on/off (`devices.here.json`) and its last copy (`devices.last.json`) stay with it. The player board's tray and its `adopt` and `here` verbs are gone.
 - **The proper fix:** the Leap detected by its USB ids; clouds as a patch's media source; then the device list and its files deleted, and `DeviceSet` answering the registry alone.
 - **Cost while it stays:** a reader meets two lists, and the shared list's file and its worker stay for a handful of entries.
 

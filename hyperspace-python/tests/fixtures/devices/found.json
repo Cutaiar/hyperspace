@@ -14,5 +14,6 @@
  {"found": {"bus": "audio", "name": "AORUS + FLX4", "inputs": 2}, "model": "audio", "role": "aorus-flx4"},
  {"found": {"bus": "audio", "name": "BlackHole 16ch", "inputs": 16}, "model": "blackhole-16ch", "role": "blackhole-16ch"},
  {"found": {"bus": "audio", "name": "BlackHole 2ch", "inputs": 2}, "model": "audio", "role": "blackhole-2ch"},
- {"found": {"bus": "audio", "name": "Xbox NUI Sensor", "inputs": 4}, "model": "audio", "role": "xbox-nui-sensor"}
+ {"found": {"bus": "audio", "name": "Xbox NUI Sensor", "inputs": 4}, "model": "audio", "role": "xbox-nui-sensor"},
+ {"found": {"bus": "usb", "vid": "045e", "pid": "02c4", "serial": "155853135147"}, "model": "kinect-one", "role": "kinect-one"}
 ]

@@ -188,15 +188,17 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
 def test_a_role_is_rewritten_wherever_a_patch_names_it():
     doc = {"nodes": [{"kind": "cloud", "device": "room"}, {"kind": "cloud", "device": "room2"},
                      {"kind": "cloud", "device": "scan"}],
-           "wires": [{"from": "kinect:room/depth", "to": "channel.a"}],
+           "wires": [{"from": "kinect:room/depth", "to": "channel.a"},
+                     {"from": "kinect2:room2/ir", "to": "channel.b"}],
            "routes": [{"source": "cloud:room2", "target": "x"}, {"source": "cc@room:1", "target": "y"}],
            "note": "the room is dark"}
     new, said = dm.rewrite_roles(doc)
     assert [n["device"] for n in new["nodes"]] == ["kinect-360", "kinect-one", "scan"]
     assert new["wires"][0]["from"] == "kinect:kinect-360/depth"
+    assert new["wires"][1]["from"] == "kinect2:kinect-one/ir"
     assert new["routes"][0]["source"] == "cloud:kinect-one"
     assert new["routes"][1]["source"] == "cc@kinect-360:1"
-    assert new["note"] == "the room is dark" and len(said) == 5
+    assert new["note"] == "the room is dark" and len(said) == 6
     assert dm.rewrite_roles(new)[1] == []
 
 
@@ -211,3 +213,15 @@ def test_the_lists_outputs_are_each_macs_own_on_or_off_as_it_had_them():
         "bridge": {"enabled": True, "out": "IAC"}, "osc": {"phone": {"port": 9000}},
         "midi_out": {"daw": {"port": "IAC Out"}}}
     assert dm.meta_outputs(None, None) == {} == dm.meta_outputs({"devices": "x"}, [])
+
+
+def test_the_lists_kinects_options_are_each_macs_settings_by_their_detected_roles():
+    listed = {"schema": "devices/1", "devices": [
+        {"role": "room", "kind": "kinect", "index": 0, "near": 0.8, "far": 3.0},
+        {"role": "room2", "kind": "kinect2", "serial": "155853135147", "enabled": True,
+         "pipeline": "cpu", "colors": True},
+        {"role": "back", "kind": "kinect", "index": 1},
+        {"role": "leap", "kind": "hands"}]}
+    assert dm.kinect_settings(listed) == {
+        "kinect-360": {"near": 0.8, "far": 3.0}, "kinect-one": {"pipeline": "cpu", "colors": True}}
+    assert dm.kinect_settings(None) == {} == dm.kinect_settings({"devices": "x"})

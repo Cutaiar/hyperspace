@@ -10,8 +10,9 @@ role (`role_of`), the same on every Mac.
 
 **Seats.** Two units of one role are ``<role>`` and ``<role>-2``
 (`devicecatalog.seat`), in the bus's order: pads are alike, so first found
-is fine; a MIDI port keeps the seat it took for the run; a Kinect's seat is
-its place in libusb's order, which is libfreenect's index.
+is fine; a MIDI port keeps the seat it took for the run; an Xbox 360
+Kinect's seat is its place in libusb's order, which is libfreenect's index; an
+Xbox One Kinect's (`SERIAL_KINDS`) is its USB serial, by which `kinect2` opens it.
 
 **A unit seen stays for the run.** Unplugged, its entry stays and its device
 says it is lost, so the rows on it rest until it is back; nothing about
@@ -34,18 +35,24 @@ import copy
 import threading
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from . import devicecatalog as cat
-from . import devicesettings
+from . import devicesettings, kinectspec
 
 # the device kinds this module lists: an entry of one of these in `rest` is not read
-DETECTED = ("midi", "gamepad", "kinect")
+DETECTED = ("midi", "gamepad", "kinect", "kinect2")
 # the meta controller's own outputs (`MetaState.device_entries`): a list's entry of these is not read
 META_KINDS = ("bridge", "osc", "midi-out")
 # the app's own: (role, kind), always listed (`DeviceSet`'s `own`)
 OWN = (("ndi", "ndi"), ("syphon", "syphon"), ("camera", "camera"), ("control", "control"))
+# an Xbox One Kinect's adaptor (a hub) with no sensor behind it, said on SYSTEM
+ADAPTOR_ALONE = ("devices: an Xbox One Kinect's adaptor is plugged in, but no sensor is behind "
+                 "it — the sensor's cable to the adaptor, or the adaptor's power")
+SERIAL_KINDS = ("kinect2",)       # told apart by their USB serial (`usb_scan` reads it)
+ADAPTOR = "NuiSensor Adaptor"     # the name a found Xbox One Kinect adaptor is given
 LOOK_S = 1.0             # the main thread's buses are looked at this often
 USB_S = 2.0              # the USB bus is scanned this often, on its worker
 OURS = "hyperspace"      # a virtual port of our own is listed as an input too: never a desk
@@ -93,6 +100,18 @@ def _xinput(dev) -> bool:
         return False
 
 
+def _serial(dev: Any) -> str:
+    """A USB device's serial-number string: a descriptor read, which opens the
+    device for a moment and claims no interface, so a sensor another thread
+    holds goes on streaming; "" where it gives none."""
+    try:
+        import usb.util
+        index = int(dev.iSerialNumber)
+        return str(usb.util.get_string(dev, index) or "").strip() if index else ""
+    except Exception:  # noqa: BLE001 — no serial read: the unit is told by its place
+        return ""
+
+
 def usb_scan() -> list[cat.Found]:
     """Every USB device a model knows by its id, and a wired 360 pad by its
     interface: descriptors only. [] where libusb cannot be had."""
@@ -112,8 +131,13 @@ def usb_scan() -> list[cat.Found]:
         return []
     for dev in devs:
         found = cat.Found(cat.USB, "", int(dev.idVendor), int(dev.idProduct))
-        if cat.candidates(found):
+        models = cat.candidates(found)
+        if models and any(m.kind in SERIAL_KINDS for m in models):
+            found = replace(found, serial=_serial(dev))
+        if models:
             out.append(found)
+        elif (found.vid, found.pid) == (kinectspec.USB_VENDOR, kinectspec.USB_ONE_ADAPTOR):
+            out.append(replace(found, name=ADAPTOR))      # no model: `Detector` says it, alone
         if _xinput(dev):
             out.append(cat.Found(cat.PAD, "", int(dev.idVendor), int(dev.idProduct),
                                  traits=frozenset({cat.XINPUT})))
@@ -136,6 +160,9 @@ def identity(model: cat.Model, found: cat.Found, n: int) -> dict[str, Any]:
         return {"controller": "generic"}
     if model.kind == "kinect":
         return {"index": n}
+    if model.kind in SERIAL_KINDS:
+        # libfreenect2's order of its sensors is libusb's, which a replug can change
+        return {"serial": found.serial} if found.serial else {"index": n}
     return {}
 
 
@@ -160,6 +187,8 @@ class Detector:
         self._seats: dict[tuple[str, str], str] = {}    # (bus, what tells the unit) → its role
         self._entries: dict[str, dict] = {}             # role → entry, every unit seen this run
         self._failed: set[str] = set()                  # buses whose look raised, said once
+        self._adaptor_alone = False                     # said once each time it comes about
+        self._told = 0                                  # `notes` handed out (`fresh_notes`)
         self._thread: threading.Thread | None = None
         if usb is not None and start:
             self._thread = threading.Thread(target=self._run, name="detect-usb", daemon=True)
@@ -181,6 +210,11 @@ class Detector:
             return
         with self._usb_lock:
             self._usb_found = list(got)
+        alone = (any(f.name == ADAPTOR for f in got)
+                 and not any(m.kind in SERIAL_KINDS for f in got for m in cat.candidates(f)))
+        if alone and not self._adaptor_alone:
+            self.notes.append(ADAPTOR_ALONE)
+        self._adaptor_alone = alone
 
     def close(self) -> None:
         self._stop.set()
@@ -224,7 +258,10 @@ class Detector:
             base = cat.role_of(model, f)
             n = counts.get(base, 0)
             counts[base] = n + 1
-            key = (f.bus, f.name if f.bus == cat.MIDI else f"{base}#{n}")
+            # a MIDI port keeps its seat by name, a unit with a serial by its serial,
+            # any other by its place among its role's units on the bus
+            key = (f.bus, f.name if f.bus == cat.MIDI else
+                   f"{base}@{f.serial}" if f.serial else f"{base}#{n}")
             role = self._seats.get(key)
             if role is None:
                 taken = set(self._seats.values())
@@ -315,10 +352,17 @@ class DeviceSet:  # DEBT: deviceset-over-device-list
         raw = raw_outputs + raw
         base = self.detector.home if self.detector.home is not None else Path(".")
         added, why, said = config.listed_devices(raw, base)
+        self.detector._told = len(self.detector.notes)
         return kept + added, [*problems, *why], [*notes, *said, *self.detector.notes]
 
     def take_renames(self) -> list[tuple[str, str]]:
         return self.rest.take_renames() if self.rest is not None else []
+
+    def fresh_notes(self) -> list[str]:
+        """What detection found to say since it was last asked (here or by `checked`)."""
+        notes = self.detector.notes
+        fresh, self.detector._told = notes[self.detector._told:], len(notes)
+        return list(fresh)
 
     def close(self) -> None:
         self.detector.close()

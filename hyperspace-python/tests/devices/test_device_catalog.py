@@ -168,9 +168,14 @@ def test_the_role_finder_reads_rows_and_kinect_sources():
     assert _named_roles(text) == {"apc40", "kinect-360"}
 
 
-def test_an_xbox_one_kinect_is_no_model_until_a_kind_reads_it():
-    """Its USB id is known (a probe's), but no device kind drives it yet: it is
-    not taken for a 360's, and its microphones are a plain audio input."""
+def test_an_xbox_one_kinect_is_its_model_by_either_product_and_its_adaptor_none():
+    """The retail sensor and the Kinect for Windows v2 are `kinect-one`, opened by
+    the `kinect2` kind; the adaptor they sit behind is a hub, no device."""
     from hyperspace import kinectspec
-    one = cat.Found(cat.USB, "Xbox NUI Sensor", kinectspec.USB_VENDOR, kinectspec.USB_ONE)
-    assert cat.candidates(one) == () and cat.recognise(one) is None
+    for pid in (kinectspec.USB_ONE, kinectspec.USB_ONE_WINDOWS):
+        unit = cat.Found(cat.USB, "", kinectspec.USB_VENDOR, pid)
+        (model,) = cat.candidates(unit)
+        assert (model.id, model.kind, cat.role_of(model, unit)) == ("kinect-one", "kinect2",
+                                                                    "kinect-one")
+    adaptor = cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_ONE_ADAPTOR)
+    assert cat.recognise(adaptor) is None

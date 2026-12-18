@@ -123,6 +123,11 @@ def usb_id(vid: int, pid: int) -> Callable[[Found], bool]:
     return lambda f: f.vid == vid and f.pid == pid
 
 
+def usb_ids(vid: int, *pids: int) -> Callable[[Found], bool]:
+    """Matches a unit of vendor `vid` with any of these products."""
+    return lambda f: f.vid == vid and f.pid in pids
+
+
 def port_has(text: str) -> Callable[[Found], bool]:
     """Matches a unit whose name holds `text`, in any case."""
     low = text.lower()
@@ -165,6 +170,9 @@ MODELS: tuple[Model, ...] = (
           "blackhole-16ch", inputs=16),
     Model("kinect-360", "Xbox 360 Kinect", "kinect", USB,
           usb_id(kinectspec.USB_VENDOR, kinectspec.USB_CAMERA), "kinect-360", positional=True),
+    Model("kinect-one", "Xbox One Kinect", "kinect2", USB,
+          usb_ids(kinectspec.USB_VENDOR, kinectspec.USB_ONE, kinectspec.USB_ONE_WINDOWS),
+          "kinect-one", positional=True),
 )
 
 GENERIC: dict[str, Model] = {m.bus: m for m in (

@@ -213,7 +213,7 @@ and the file is left as it is (`older_form`).
                             # on a USB 3 port and tools/build_freenect2.sh run
                             # once): cloud:<role>, and the pictures
                             # kinect2:<role>/depth and …/color or …/ir:
-                            #   [[devices]]  role = "room2"  kind = "kinect2"
+                            #   [[devices]]  role = "kinect-one"  kind = "kinect2"
                             #                serial = ""  (or the sensor's, with two)
                             #                near = 0.5  far = 4.5  centre = 2.0
                             #                step = 2  mirror = true  colors = false

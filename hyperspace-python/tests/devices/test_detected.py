@@ -16,6 +16,8 @@ def _edge():
 
 
 KINECT = cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_CAMERA)
+ONE = cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_ONE, serial="155853135147")
+ADAPTOR = cat.Found(cat.USB, detected.ADAPTOR, kinectspec.USB_VENDOR, kinectspec.USB_ONE_ADAPTOR)
 
 
 class Rest:
@@ -133,7 +135,7 @@ def test_a_unit_plugged_in_is_listed_by_the_registry_with_no_adopt():
     reg.close()
 
 
-@pytest.mark.parametrize("found, kind", [(_edge(), "gamepad"), (KINECT, "kinect"),
+@pytest.mark.parametrize("found, kind", [(_edge(), "gamepad"), (KINECT, "kinect"), (ONE, "kinect2"),
                                          (cat.Found(cat.MIDI, "Akai APC40"), "midi")])
 def test_every_detected_kind_is_one_the_set_takes_from_detection(found, kind):
     assert kind in detected.DETECTED
@@ -182,3 +184,51 @@ def test_the_meta_controllers_own_outputs_are_listed_from_it_and_the_lists_are_n
     s.checked()
     mine.append({"role": "phone2", "kind": "osc", "port": 9001})
     assert s.look() is True, "a change to them is a change to the list"
+
+
+def test_an_xbox_one_kinect_is_opened_by_its_serial_and_keeps_its_seat_by_it(tmp_path):
+    devicesettings.keep(tmp_path, "kinect-one", {"near": 0.8})
+    other = cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_ONE_WINDOWS,
+                      serial="000222333444")
+    d = _detector(tmp_path)
+    d.take([ONE])
+    assert _roles(d.entries)["kinect-one"] == {"near": 0.8, "role": "kinect-one",
+                                               "kind": "kinect2", "serial": "155853135147"}
+    d.take([other, ONE])                 # libusb's order moved: the seats did not
+    got = _roles(d.entries)
+    assert got["kinect-one"]["serial"] == "155853135147"
+    assert got["kinect-one-2"]["serial"] == "000222333444"
+    # with no serial read, it is told by its place, as libfreenect2's index
+    bare = _detector()
+    bare.take([cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_ONE)])
+    assert bare.entries[0]["index"] == 0 and "serial" not in bare.entries[0]
+
+
+def test_a_kinect2_entry_in_the_list_is_not_read(tmp_path):
+    rest = Rest([{"role": "room2", "kind": "kinect2", "near": 1.0}])
+    d = _detector(tmp_path)
+    d.take([ONE])
+    entries, _problems, _notes = DeviceSet(rest, d).checked()
+    assert [e["role"] for e in entries] == ["kinect-one"]
+
+
+def test_an_adaptor_with_no_sensor_behind_it_is_said_once_each_time(tmp_path):
+    seen = [ADAPTOR]
+    d = Detector(tmp_path, usb=lambda: list(seen), start=False)
+    store = DeviceSet(Rest([]), d)
+    reg = devices.DeviceRegistry(store.checked()[0], devices.Context(), store=store)
+    d.scan_usb()
+    reg.watch()
+    assert reg.notes.count(detected.ADAPTOR_ALONE) == 1
+    d.scan_usb()
+    reg.watch()
+    assert reg.notes.count(detected.ADAPTOR_ALONE) == 1, "said once, not every look"
+    seen.append(ONE)                     # the sensor's power back: nothing to say
+    d.scan_usb()
+    reg.watch()
+    seen.remove(ONE)                     # and gone again: said again (the SYSTEM list holds a line once)
+    d.scan_usb()
+    reg.watch()
+    assert d.notes.count(detected.ADAPTOR_ALONE) == 2
+    assert d.take(d.found()) is False, "the adaptor is no unit"
+    reg.close()
