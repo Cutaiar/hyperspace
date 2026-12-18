@@ -50,10 +50,10 @@ from fake_hands import hand
 
 from hyperspace import hands, lfo, tempo, undo
 from hyperspace.audio import AudioEngine
-from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.hands.core import features
+from hyperspace.headless import ANALYZER
 from hyperspace.learn import Learn
 from hyperspace.library import LOADABLE, TRASH, Library, Marks
 from hyperspace.loadable import LoadedPatch
@@ -131,7 +131,7 @@ def boot() -> SimpleNamespace:
     r = SimpleNamespace(t=0.0)
     # no audio device: the engine with a fresh home's one analyzer
     audio = AudioEngine()
-    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    audio.add_analyzer(ANALYZER, "audio")
     control = Control(audio)
     view = ViewState()
     lib = Library(HOME, period=0.0)

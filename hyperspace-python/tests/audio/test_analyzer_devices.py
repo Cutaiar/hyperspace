@@ -137,14 +137,12 @@ def test_the_audio_source_is_what_audio_picks_as_one_mono_channel(fake_sd):
     assert not a.live
 
 
-def test_the_default_entries_hold_one_analyzer_on_the_audio_source(tmp_path):
-    from hyperspace import config
-    # DEBT: config-default-device-list
-    cfg = config.read_toml(tmp_path / "config.toml")
-    analyzers = [e for e in config.devices(cfg) if e["kind"] == "analyzer"]
-    assert [(e["role"], e["source"]) for e in analyzers] == [("analyzer", "audio")]
+def test_an_analyzer_on_the_audio_source_waits_for_it(tmp_path):
+    from hyperspace import deviceentry
+    (entry,), _, _ = deviceentry.checked([{"role": "analyzer", "kind": "analyzer", "source": "audio"}],
+                                         tmp_path)
     eng = AudioEngine()
-    d = D.make(analyzers[0], D.Context(audio=eng))
+    d = D.make(entry, D.Context(audio=eng))
     d.open()
     assert [lst.id for lst in eng.listed()] == ["analyzer"]
     assert d.last == "waiting for audio"

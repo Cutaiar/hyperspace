@@ -304,7 +304,6 @@ class DeviceSet:
         self.analyzers = analyzers if analyzers is not None else dict
         self.own = own
         self.outputs = outputs
-        self.said = ""
         self._had: Any = None
 
     def _held(self) -> dict | None:
@@ -348,13 +347,13 @@ class DeviceSet:
 
     def checked(self) -> tuple[list[dict], list[str], list[str]]:
         """(entries, problems, notes), each entry checked
-        (`config.listed_devices`)."""
-        from . import config
+        (`deviceentry.checked`)."""
+        from . import deviceentry
         meta, outputs = self._meta(), self._outputs()
         self._had = (meta, outputs)
         home = self.detector.home
         base = home if home is not None else Path(".")
-        added, why, said = config.listed_devices(self._listed(meta, outputs), base)
+        added, why, said = deviceentry.checked(self._listed(meta, outputs), base)
         self.detector._told = len(self.detector.notes)
         return added, why, [*said, *self.detector.notes]
 
@@ -400,9 +399,6 @@ class DeviceSet:
         dropped = {r for r in asked if held.pop(r, None) is not None}
         left = {str(d.get("source")) for d in held.values()}
         return [r for r in asked if r in dropped or (r in tapped and r not in left)]
-
-    def take_renames(self) -> list[tuple[str, str]]:
-        return []
 
     def fresh_notes(self) -> list[str]:
         """What detection found to say since it was last asked (here or by `checked`)."""

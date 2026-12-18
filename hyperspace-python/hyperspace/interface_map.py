@@ -1,6 +1,6 @@
 """An audio interface's analyzers as a map of its channels: which channels
 each analyzer taps, a new analyzer's entry, the next free role. Pure
-functions over device-list entries; no I/O, no drawing.
+functions over device entries; no I/O, no drawing.
 
 An analyzer entry is ``{"role", "kind": "analyzer", "source", "taps", "name"}``
 where `source` is the interface's role and `taps` is a list of
@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from . import config
+from . import deviceentry
 from .bandrig import taps_of
 from .players import NAMES
 
@@ -128,11 +128,11 @@ def name_is_cut(name: str) -> bool:
 
 def analyzer_entry(interface_role: str, role: str, name: str = "",
                    channels: Sequence[int] = (1,)) -> dict:
-    """A new analyzer entry in `config.ANALYZER`'s shape, listening to
+    """A new analyzer entry in `deviceentry.ANALYZER`'s shape, listening to
     `interface_role` on `channels` at an even share. The channels are not
     range-checked here (`taps_for` does that against the interface's count)."""
     taps = taps_of(tuple(channels))
-    return {**config.ANALYZER, "role": role, "kind": "analyzer", "source": interface_role,
+    return {**deviceentry.ANALYZER, "role": role, "kind": "analyzer", "source": interface_role,
             "taps": taps, "name": validate_name(name)}
 
 
@@ -157,7 +157,7 @@ def channel_labels(channel_names: Sequence[str] | None, n: int) -> list[str]:
 def free_role(entry: dict, raw: list[dict]) -> str:
     """The entry's role, or its first free ``-2``, ``-3``: not one in `raw`, nor a
     player's name (`@p2` always means player 2), nor the hands' DAW sink's."""
-    taken = {str(e.get("role", "")) for e in raw} | NAMES | {config.DAW_ROLE}
+    taken = {str(e.get("role", "")) for e in raw} | NAMES | {deviceentry.DAW_ROLE}
     base, n = str(entry["role"]), 1
     role = base
     while role in taken:

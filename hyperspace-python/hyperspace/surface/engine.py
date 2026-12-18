@@ -1187,7 +1187,7 @@ class Surface:
         """The undo stack of `part` ("deck" or "meta") for a client on `deck`."""
         if part == "deck":
             return getattr(deck, "undo", None) or undo.watching(deck.reg)
-        return undo.installed_meta()
+        return undo.meta_stack()
 
     def _gesture_of(self, c: Client, batch: Batch) -> Hold | Refusal | None:
         """The hold a gesture's batch lands under: a new one for ``begin``,
@@ -1669,7 +1669,7 @@ class Surface:
         if which not in STACKS:
             return Refusal(BAD_VALUE, f"a stack is {' or '.join(STACKS)}, not {which!r}")
         stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if which == "deck"
-                 else undo.installed_meta())
+                 else undo.meta_stack())
         where = self.words(deck) if which == "deck" else "the meta controller"
         if stack is None:
             return Refusal(NOTHING, f"{where} keeps no undo stack")

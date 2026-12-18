@@ -122,8 +122,8 @@ def page(layout: str = "hex", motion: str = "circle", name: str = "view-page-lay
     from hyperspace import ui_graph, ui_instances
     from hyperspace.app import CONTROL_SIZE
     from hyperspace.audio import AudioEngine
-    from hyperspace.config import DEFAULT_ANALYZER
     from hyperspace.control import Control
+    from hyperspace.headless import ANALYZER
     from hyperspace.library import Library
     from hyperspace.params import build_registry, declare_nodes
     from hyperspace.ui import Panel, apply_style, load_fonts
@@ -147,7 +147,7 @@ def page(layout: str = "hex", motion: str = "circle", name: str = "view-page-lay
     impl = GlfwRenderer(win)
 
     audio = AudioEngine()
-    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    audio.add_analyzer(ANALYZER, "audio")
     control = Control(audio)
     v = ViewState()
     lib = Library(demo.HOME, period=0.0)

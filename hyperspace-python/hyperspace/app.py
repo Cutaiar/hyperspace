@@ -1343,17 +1343,16 @@ def _desk_table(reg: Registry, table: Bindings) -> Bindings:
     return table
 
 
-def _hand_settings(reg: Registry, cfg: dict, home: Path | None = None):
+def _hand_settings(reg: Registry, home: Path | None = None):
     """The hands setup as `hands.*` params — registered whether or not the
-    tracker is on, so a loadable patch carries it either way: the built-in
-    hands entry (`config.devices`) with this Mac's options for it laid over
-    (`devicesettings.over`).
+    tracker is on, so a loadable patch carries it either way: the Leap's
+    options on this Mac (`devicesettings.settings`, ``devices.leap``) over the
+    hands' defaults (`hands.core.filled_config`).
     hands/core.py imports the SDK only inside LeapSource, so this costs nothing."""
     try:
         from . import hands
-        listed = next((e for e in config.devices(cfg) if e.get("kind") == "hands"), None)
-        entry = None if listed is None else {
-            k: v for k, v in devicesettings.over(home, listed).items() if k not in ("role", "kind")}
+        mine = devicesettings.settings(home, devicesettings.LEAP)
+        entry = {k: v for k, v in mine.items() if k not in devicesettings.DOCUMENTS}
         settings = hands.HandSettings.from_config(entry)
         hands.register(reg, settings)
         return settings
@@ -1362,30 +1361,25 @@ def _hand_settings(reg: Registry, cfg: dict, home: Path | None = None):
         return None
 
 
-def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
-                  clock=time.monotonic,
-                  store: detected.DeviceSet | None = None) -> devices.DeviceRegistry:
-    """The device registry (devices.py) over the device entries — with a
-    `store`, what it lists; else the config's built-in entries
-    (`config.devices`) — every device opened behind its own entry. One that would not open (no `leap` package, a
-    hands device's `tape` that is missing) is said on stderr and in
-    `cfg["notes"]`, which the SYSTEM page lists and the HANDS page shows
-    in place of "tracker off", and is tried again on
-    the Ports schedule. With a `store` (`detected.DeviceSet`, `main`'s) the
-    registry lists what is plugged in from the first frame and watches the
-    store for units arriving and the meta controller's devices changing. The first look for MIDI ports is made here,
+def _open_devices(cfg: dict, ctx: devices.Context, store: detected.DeviceSet,
+                  clock=time.monotonic) -> devices.DeviceRegistry:
+    """The device registry (devices.py) over what `store` lists — what is
+    plugged in, the app's own and the meta controller's — from the first
+    frame, every device opened behind its own entry, and watching the store
+    for units arriving and the meta controller's devices changing. One that
+    would not open (no `leap` package, a hands device's `tape` that is
+    missing) is said on stderr and in `cfg["notes"]`, which the SYSTEM page
+    lists and the HANDS page shows in place of "tracker off", and is tried
+    again on the Ports schedule. The first look for MIDI ports is made here,
     before any frame, as it takes up to a second."""
-    entries = config.devices(cfg)
-    if isinstance(store, detected.DeviceSet):     # what is plugged in now, from the first frame
-        store.detector.scan_usb()
-        store.detector.look()
-        entries, problems, said = store.checked()
-        cfg.setdefault("notes", []).extend([*problems, *said])
+    store.detector.scan_usb()
+    store.detector.look()
+    entries, problems, said = store.checked()
+    cfg.setdefault("notes", []).extend([*problems, *said])
     reg = devices.DeviceRegistry(entries, ctx, clock=clock,
                                  notes=cfg.setdefault("notes", []), store=store)
     reg.open_all()
-    if not cfg.get("no_midi_look"):
-        port_names()
+    port_names()
     return reg
 
 
@@ -1416,25 +1410,6 @@ def _open_dream(cfg: dict) -> tuple[object | None, str]:
     except Exception as e:  # noqa: BLE001 — no torch, no GPU: the plain tracer runs
         print(f"dream: {e}", file=sys.stderr)
         return None, dream_error(e)
-
-
-def _dial_launch(cfg: dict) -> dict[str, str]:
-    """Each stick's dial reading at launch, {"L": …, "R": …}: the first enabled gamepad
-    entry's `dial_left` / `dial_right` (`config.devices`), else `gamepad.DIAL_DEFAULT`. What a loadable patch naming none gets. A
-    reading is a deck's, not a pad's, so there is one pair: a later entry's that differs
-    is said (`cfg["notes"]`, the SYSTEM page) and not read."""
-    out = dict(gamepad.DIAL_DEFAULT)
-    pads = [e for e in config.devices(cfg) if e.get("kind") == "gamepad" and e.get("enabled", True)]
-    keys = (("L", "dial_left"), ("R", "dial_right"))
-    for stick, key in keys:
-        if pads and pads[0].get(key) in gamepad.DIAL_MODES:
-            out[stick] = pads[0][key]
-    for e in pads[1:]:
-        if any(e.get(key) in gamepad.DIAL_MODES and e[key] != out[stick] for stick, key in keys):
-            cfg.setdefault("notes", []).append(
-                f"config: {e.get('role')}: dial_left / dial_right are read on the first "
-                "enabled pad only; a loadable patch's own readings win")
-    return out
 
 
 class Awake:
@@ -2463,8 +2438,7 @@ def main(argv: list[str] | None = None) -> None:
     home = library_home()                 # the folder config.load has just ensured
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
-    if not cfg.get("no_midi_look"):
-        scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
+    scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
     device_set = detected.DeviceSet(detected.Detector(home, scans=scans),
                                     analyzers=lambda: library.meta_state.analyzers, own=detected.OWN,
                                     outputs=lambda: library.meta_state.device_entries())
@@ -2573,7 +2547,7 @@ def main(argv: list[str] | None = None) -> None:
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
     def hands_setup(reg: Registry):
-        return _hand_settings(reg, cfg, home)   # before attach: "default" includes them
+        return _hand_settings(reg, home)        # before attach: "default" includes them
 
     plug: Hotplug | None = None         # displays coming and going; made once the panel is
 
@@ -2601,8 +2575,7 @@ def main(argv: list[str] | None = None) -> None:
         # attach for the same reason: the desk's shared meta param,
         # `desk.slew`, is the table's, at the app's default until the meta
         # controller's values say otherwise
-        mc = cfg.get("midi", {})
-        return _desk_table(reg, Bindings.load(bindings_path(home), mc.get("profile", "apc40")))
+        return _desk_table(reg, Bindings.load(bindings_path(home)))
 
     def panel_setup(reg: Registry, s: ViewState, *, clock, lfos, envs, seq,
                     output) -> Panel:
@@ -2657,7 +2630,7 @@ def main(argv: list[str] | None = None) -> None:
                                                  audio=audio, hand_settings=hand_settings,
                                                  notes=cfg.setdefault("notes", []), home=home,
                                                  players=players),
-                            home, store=device_set)
+                            device_set)
 
         def point_at_devices() -> None:
             panel.midi = device_reg.adapter("midi")         # the first desk listed: the APC40's page
@@ -2701,7 +2674,7 @@ def main(argv: list[str] | None = None) -> None:
     # the meta controller's params, with what any deck's registry reads as it is built
     meta_reg = build_meta(control, audio, restart, media=media.state)
     worlds.register(meta_reg, world)          # `world.reset`: one world, every deck
-    meta_reg.dial_launch = _dial_launch(cfg)
+    meta_reg.dial_launch = dict(gamepad.DIAL_DEFAULT)
     deck = Deck.build(library=library, control=control, audio=audio, table=load_table,
                       renderer=renderer, media=media.state, restart=restart, meta_reg=meta_reg,
                       hands=hands_setup, outputs=outputs_setup, panel=panel_setup,
@@ -2778,7 +2751,6 @@ def main(argv: list[str] | None = None) -> None:
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
     meta.on_players.append(lambda: device_reg.apply(device_reg.entries))
-    device_reg.renamed = meta.rename_controller
     meta.presence = lambda role: device_reg.presence(role)        # what an undo of a move asks
     device_reg.listeners.append(lambda: meta.reseat())    # the list can change who holds a role
     for on in meta.decks:
@@ -2850,7 +2822,7 @@ def main(argv: list[str] | None = None) -> None:
     if router.table.said:                       # what the launch found in meta.desk
         cfg["notes"].append(router.table.said)
     # the panel's own rows (navigation.json): its keys, and its desk buttons
-    panel.nav = ui_nav.Table.load(home / ui_nav.FILE, cfg.get("midi", {}).get("profile", "apc40"))
+    panel.nav = ui_nav.Table.load(home / ui_nav.FILE)
     if panel.nav.said:
         cfg["notes"].append(panel.nav.said)
     # …or that wants a key renamed, and what the device registry did since

@@ -42,7 +42,6 @@ def test_the_players_read_says_who_holds_what_and_where(rig):
     assert got["decks"] == {"on_air": 1, "off_air": 2}
     assert got["devices"]["hands"]["kind"] == "hands"
     assert got["devices"]["p2"]["pad"] and got["devices"]["p2"]["qualifier"] == "p2"
-    assert got["list"] is None, "a registry with no device store"
     assert got["error"] == ""
 
 

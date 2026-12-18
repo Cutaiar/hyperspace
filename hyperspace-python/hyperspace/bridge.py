@@ -91,7 +91,7 @@ import time
 import mido
 import numpy as np
 
-from .config import DEFAULTS
+from .deviceentry import BRIDGE
 from .midi import RECONNECT_S, Ports, retry_after
 from .midiports import port_names
 from .params import Kind, Registry
@@ -148,8 +148,8 @@ class Sender:
     @classmethod
     def of(cls, cfg: dict | None, clock=time.monotonic, *, who: str = "bridge") -> Sender:
         """One from an entry's encoding / channel / cc / rate (the
-        bridge's defaults, `config.DEFAULTS`, fill what it leaves out)."""
-        c = {**DEFAULTS["bridge"], **(cfg or {})}
+        bridge's defaults, `deviceentry.BRIDGE`, fill what it leaves out)."""
+        c = {**BRIDGE, **(cfg or {})}
         return cls(c["encoding"], c["channel"], c["cc"], c["rate"], clock, who=who)
 
     @property
@@ -341,7 +341,7 @@ class Bridge:
     def __init__(self, registry: Registry, cfg: dict | None = None, *,
                  inp=None, out=None, clock=time.monotonic):
         self.reg = registry
-        c = {**DEFAULTS["bridge"], **(cfg or {})}
+        c = {**BRIDGE, **(cfg or {})}
         self.sender = Sender.of(c, clock)        # the outbound gate (raises on a bad encoding)
         self.encoding, self.channel, self.cc = (self.sender.encoding, self.sender.channel,
                                                 self.sender.cc)

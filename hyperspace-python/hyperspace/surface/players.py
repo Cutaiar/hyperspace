@@ -61,7 +61,6 @@ def players(meta: Any, regs: Any) -> dict[str, Any] | None:
                     "active": any(r in known for r in holds),
                     "deck": _deck_no(meta, meta.deck_of_player(p.number))})
     moves = getattr(getattr(meta, "undo", None), "moves", None)
-    store = getattr(regs, "store", None)
     return {
         "players": out,
         "decks": {d.value: _deck_no(meta, meta.deck_for(d)) for d in Duty},
@@ -70,9 +69,6 @@ def players(meta: Any, regs: Any) -> dict[str, Any] | None:
         "heard": getattr(moves, "heard", None),
         "devices": None if regs is None else {
             r: device(d, r) for r in roles if (d := regs.get(r)) is not None},
-        "list": None if store is None else {
-            "said": store.said, "roles": [str(e.get("role", "")) for e in store.raw],
-            "on": {str(e.get("role", "")): store.is_on(str(e.get("role", ""))) for e in store.raw}},
     }
 
 

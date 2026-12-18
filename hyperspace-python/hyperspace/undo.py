@@ -1518,11 +1518,6 @@ def installed() -> Undo | None:
     return _installed
 
 
-def installed_meta() -> Undo | None:
-    """The meta controller's stack (`install_meta`), or None."""
-    return _meta
-
-
 def _guarded(what: str, fn, on: Undo | None = None) -> None:
     """The safety net must not be what breaks a load or a frame: a raise
     in here is said (stderr, the status line) and the caller goes on. `on`:

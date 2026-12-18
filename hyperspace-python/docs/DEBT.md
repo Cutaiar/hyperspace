@@ -23,7 +23,7 @@ fix deletes the entry and its pointers.
 ### config-toml-reader
 
 - **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, `OLDER_SECTIONS`, `OLDER_KEYS`, `OLDER_SCREEN_KEYS`, `FILE`; the tests that build a config from TOML text (`config.loads`, `config.read_toml`)
-- **What it does now:** the app reads its config from the machine store alone (`config.load`), but the TOML reader and the older-form checks stay in `config.py`, because `tools/migration` lifts an older `config.toml` through them and many tests write a config, or a `[[devices]]` list, as TOML text (the list `config-default-device-list` describes).
+- **What it does now:** the app reads its config from the machine store alone (`config.load`), but the TOML reader and the older-form checks stay in `config.py`, because `tools/migration` lifts an older `config.toml` through them and several tests write a config as TOML text (`tests/library/test_config.py`, and the output, dream, trackpad and placement tests). No device list is read from it: an older config's `[[devices]]` is the migration's (`tools/migration/machine.py:config_devices`).
 - **The proper fix:** move `read_toml`, `loads`, `older_form` and the older-form constants into `tools/migration/machine.py`; give the tests a helper that builds a config from a dict through `config.from_sections`.
 - **Cost while it stays:** `config.py` carries a reader the app never calls, and a reader of it meets two forms of one config.
 
@@ -55,56 +55,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a SYSTEM page section per namespace that edits its keys through `machinestore.write`, checked as `config.load` checks them, each saying whether it applies now or at the next launch.
 - **Cost while it stays:** changing a config key means quitting the app and editing JSON by hand.
 
-### config-default-device-list
-
-The largest piece of the old device model still in the code, and the next piece of work after the docs were brought in line with the detected-devices model: there is no list of devices on disk, but `config.py` still builds one in memory at every launch, and several readers take facts from it that belong elsewhere. A reader who meets it cannot tell which devices are real. Until it is fixed, treat `cfg["devices"]`, `config.devices`, `DEFAULT_DEVICES` and the `midi` / `gamepad` / `bridge` config sections as legacy: build nothing new on them.
-
-- **Where:**
-  - **The list itself:** `hyperspace/config.py`. It is built by `DEFAULT_DEVICES` (a `pad`, an `apc40`, a `leap` that is off, a `bridge` that is off, an `analyzer` on `audio`), `DEFAULT_ANALYZER`, `_devices`, `take_devices`, `devices`, `hands_entry` and `DEVICE_TABLES` / `DEVICE_KEYS`. It is checked by `_device`, `_pad_keys`, `_daw` and `listed_devices`, with defaults from `_kind_defaults`, `MIDI_OUT`, `NDI`, `AUDIO_IN`, `ANALYZER`, `DAW_ROLE`, `JOYSTICKS` and `DEFAULTS`' `midi`, `gamepad` and `bridge` sections.
-  - **The keys it sets on the config:** `cfg["devices"]`, `device_seed`, `device_seed_listed`, `device_here`, `no_midi_look`, and the first gamepad, MIDI and bridge entries folded into `cfg["gamepad"]`, `cfg["midi"]` and `cfg["bridge"]`.
-  - **Readers in the app:**
-    - `hyperspace/app.py`: `_hand_settings` (the `leap` entry), `_dial_launch` (the `pad` entry's `dial_left` / `dial_right`), `_open_devices` (`config.devices(cfg)`, opened as devices when no `DeviceSet` store is given, and the `no_midi_look` gate), `main` (`no_midi_look`; `cfg["midi"]["profile"]` for `load_table` and `ui_nav.Table.load`).
-    - `hyperspace/detected.py:DeviceSet.checked`: every live entry, detected or the meta controller's, is checked by `config.listed_devices`, so the live registry's entry rules and kind defaults live in `config.py`.
-    - `hyperspace/devices.py:DeviceRegistry._seed_sinks`: a bridge entry's `send` from `DEFAULTS["bridge"]` (`lane@analyzer:*`) seeds sink rows once.
-    - `hyperspace/bridge.py`: `DEFAULTS["bridge"]` under the bridge's own fields.
-    - `hyperspace/headless.py`: the headless engine lists `DEFAULT_ANALYZER` on `audio` "as a fresh home does", which a fresh home no longer does.
-    - `hyperspace/interface_map.py` (`config.DAW_ROLE`) and `hyperspace/hands/core.py` (`DEFAULTS`, filled into a hands entry through `_kind_defaults`).
-  - **Tools:** `tools/hands_probe.py` and `tools/hands_tape.py` (`config.hands_entry`, always `{}`); `tools/migrate_library.py` and `tools/migration/devicelistfile.py` (the old list's defaults).
-  - **Tests** that read or build the list (`config.devices`, `DEFAULT_DEVICES`, `device_seed`, `device_here`, `no_midi_look`, `hands_entry`, `take_devices`): `tests/library/test_config.py`, `tests/audio/test_analyzer_devices.py`, `tests/devices/test_pad_roles.py`, `test_osc.py`, `test_point_clouds.py`, `test_hands_daw.py`, `tests/media/test_live_feeds.py`, `tests/host/test_boundary.py`, `tests/graph/test_save_and_load.py`, `tests/support/analyzer.py` and `tests/support/app_boundary.py`. Most write the list as TOML (DEBT `config-toml-reader`).
-- **What it does now:**
-  - **At launch,** with no `devices` in the store, `config.load` runs `_devices` over `DEFAULT_DEVICES`. Every launch therefore has a five-entry list in `cfg["devices"]` that no file, person or detection made. The first `pad`, `apc40` and `bridge` entries are folded into the `gamepad`, `midi` and `bridge` sections.
-  - **What the app takes from that list:**
-    - The hands setup: `_hand_settings` takes the `leap` entry and lays `devices.leap` over it. A Leap that detection never lists (DEBT `leap-not-listed`) still gets a hands setup from this phantom entry.
-    - The sticks' dial readings: `_dial_launch` takes the `pad` entry.
-    - The desk profile: `cfg["midi"]["profile"]`, from the `apc40` entry, which decides the meta controller's table and the panel's navigation rows whether or not an APC40 is plugged in.
-    - Whether MIDI is looked for at all: `no_midi_look`, which only an old TOML list could make true.
-  - **What the live registry opens comes from the `DeviceSet`,** but every entry it lists is checked and given its kind's defaults by the same `config.py` code. Without a store (tests and tools), `_open_devices` opens the phantom list as real devices: a `pad`, an `apc40` and an `analyzer` that no detection found.
-  - **Dead keys:** `device_seed`, `device_seed_listed` and `device_here` are written for an on/off-per-Mac model that is gone, and only tests read them.
-  - **Mismatch with a fresh Mac:** the headless engine and the default list each give an `analyzer` on `audio`, but a fresh Mac's meta controller holds no analyzer. A route named `lane@analyzer:…` behaves differently headless and in the app.
-- **The proper fix** (a change of its own, with tests at each step):
-  1. **Inventory:** list every reader of `cfg["devices"]`, `config.devices`, `hands_entry`, `cfg["midi"]`, `cfg["gamepad"]`, `cfg["bridge"]`, `no_midi_look` and `device_*`; the Where above is the starting list. Grep again.
-  2. **Move the entry checker out of `config.py`:** move `listed_devices`, `_device`, `_pad_keys`, `_daw`, `_kind_defaults`, `MIDI_OUT`, `NDI`, `AUDIO_IN`, `ANALYZER`, `DAW_ROLE` and `JOYSTICKS` into a device-entry module beside `detected.py` (or into `detected.py`). Point `DeviceSet.checked` at it. Kind defaults then belong with the kinds, the catalog's `Model.defaults` where a model exists.
-  3. **Read each launch fact where it is defined:**
-     - `_hand_settings` reads `devicesettings.settings(home, "leap")` over `hands.core.DEFAULTS`.
-     - `_dial_launch` reads `gamepad.DIAL_DEFAULT` and any `devices.<pad role>` setting.
-     - The desk profile comes from the detected desk's catalog model (`apc40`'s `defaults["profile"]`), else `generic`, re-read when the desk arrives or goes, not fixed at launch.
-  4. **Make `_open_devices` take a `DeviceSet` always.** Tests and tools that need devices build a `Detector` fed `Found`s (as `tests/devices/test_detected.py` does) or hand the registry ready-made entries explicitly. `tests/support` gets one helper for it.
-  5. **Delete** `DEFAULT_DEVICES`, `DEFAULT_ANALYZER` (headless lists only what the caller asks for), `_devices`, `take_devices`, `devices`, `hands_entry`, `DEVICE_TABLES`, `DEVICE_KEYS`, the `midi`, `gamepad` and `bridge` sections of `config.DEFAULTS` (the bridge's defaults move to `bridge.py` / `meta.bridge`), and the `device_seed`, `device_seed_listed`, `device_here` and `no_midi_look` keys.
-  6. **Fold the old-TOML tests** into the migration's tests or rewrite them over dicts (with DEBT `config-toml-reader`), and lower `tests/contracts/test_retired_files.py:KNOWN`.
-  7. **Update** ARCHITECTURE (the config and devices rows, §5 "Devices"), DECISIONS ("There is no list of devices on disk"; "There is no main analyzer") and ENGINEERING §5, and delete this entry.
-- **Cost while it stays:**
-  - The code holds a device list that contradicts the model every doc describes. An agent or a person reading `config.py` or `app.py` sees `[[devices]]`-shaped entries, a default `apc40` and a default `analyzer`, and reasonably concludes there is a list to append to. That is the confusion the retired-files rule exists to stop.
-  - Launch facts (the hands setup, the dial, the desk profile) come from entries nobody wrote, so changing a default means finding which of three tables holds it.
-  - Tests that pass a list exercise a road the app never takes, and a key added to a kind's defaults in one place and not another reaches only some readers.
-  - The headless engine and the app disagree about whether an `analyzer` exists.
-
-### device-rename-hook-unreachable
-
-- **Where:** `hyperspace/devices.py:DeviceRegistry.renamed` (and its calls in `relist` and `watch`), `hyperspace/detected.py:DeviceSet.take_renames`, `hyperspace/app.py:main` (`device_reg.renamed = meta.rename_controller`), `hyperspace/deck.py:MetaController.rename_controller`
-- **What it does now:** the registry asks its store for renames on every relist and every watch, and hands each to the meta controller's `rename_controller`, which moves a controller's holder, seat and pointer to its new role. `DeviceSet.take_renames` always returns `[]`: a role is what a device is (`devicecatalog.role_of`, `seat`) and nothing renames one, so the hook never fires.
-- **The proper fix:** delete `take_renames`, `DeviceRegistry.renamed` and its calls, the app's hook, and `rename_controller` with the tests that drive it (`tests/routing/test_players.py`, the stub store in `tests/devices/test_entries_and_list_changes.py`), unless a seat change (`<role>-2` becoming `<role>`) is meant to move a holder, in which case `DeviceSet` reports that.
-- **Cost while it stays:** a call into a hook that cannot fire at every watch of the device set, and a path through the registry, the meta controller and the players that no run takes, kept in step by its tests.
-
 ### leap-not-listed
 
 - **Where:** `hyperspace/detected.py:DeviceSet`, `hyperspace/devicecatalog.py:MODELS`
@@ -122,7 +72,7 @@ The largest piece of the old device model still in the code, and the next piece 
 ### spawn-device-fields-beyond-an-analyzers
 
 - **Where:** `hyperspace/graphview.py:land_spawn_devices`, `hyperspace/detected.py:DeviceSet.update`, `hyperspace/patches.py:DEVICE_FIELDS`
-- **What it does now:** a patch's device members (its `devices` key) land as the meta controller's analyzers; an interface is listed only by the analyzers that tap it, by its catalog role. Taking a group's setup sets an analyzer's `source`, `taps` and `name`; a differing interface's `device` or `channels` is not applied.
+- **What it does now:** nothing in the build writes a group's `devices` key any more (the band rig and the interface groups write `analyzers`), but a group file that has one still reads: its device members land as the meta controller's analyzers; an interface is listed only by the analyzers that tap it, by its catalog role. Taking a group's setup sets an analyzer's `source`, `taps` and `name`; a differing interface's `device` or `channels` is not applied.
 - **The proper fix:** drop the `devices` key from the patch schema (the migration already rewrites it as `analyzers`), and with it `device_plan`, `land_spawn_devices` and the question that offers a group's setup.
 - **Cost while it stays:** a reader meets two ways a group carries analyzers, and one question whose interface half does nothing.
 

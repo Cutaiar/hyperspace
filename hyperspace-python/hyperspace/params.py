@@ -1437,7 +1437,7 @@ class MetaRegistry(Registry):
     here is added to or removed from every deck at once, in the order it
     came. A patch param is refused: it is a deck's."""
 
-    # the launch readings of the sticks' dials ({"L": …, "R": …}; `app._dial_launch`), set
+    # the launch readings of the sticks' dials ({"L": …, "R": …}; `gamepad.DIAL_DEFAULT`, app.py), set
     # before any deck's registry is built: where each deck's start, and so the fresh values
     # a loadable patch naming none gets. None: `DIAL_SIDES`'s defaults
     dial_launch: dict[str, str] | None = None

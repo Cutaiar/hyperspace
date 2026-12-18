@@ -117,13 +117,13 @@ from hyperspace import envelope, lfo, sequencer, tempo
 from hyperspace.analyzer import Analyzer, legacy_layout
 from hyperspace.audio import AudioEngine
 from hyperspace.bands import default_params
-from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.ghost import GhostState, OneTracker
 from hyperspace.graph import read_graph
 from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands.core import features, skeleton
+from hyperspace.headless import ANALYZER
 from hyperspace.library import Library
 from hyperspace.loadable import LoadedPatch
 from hyperspace.media import ids as media_ids
@@ -241,7 +241,7 @@ class Rig:
         self.view, self.fx = ViewState(), FxState()
         # a fresh home's one analyzer, on the legacy layout
         audio = AudioEngine(48_000)
-        lst = audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+        lst = audio.add_analyzer(ANALYZER, "audio")
         lst.chain = Analyzer(lst.an, default_params(), layout=legacy_layout())
         audio.analyzers_changed()
         # the channels the `media.*` params write and the loadable patch's

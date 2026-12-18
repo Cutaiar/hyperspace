@@ -2119,7 +2119,7 @@ def primaries_of(entries: list[dict]) -> dict[str, str]:
 
 def make(entry: dict, ctx: Context | None = None, claimed: dict[str, str] | None = None,
          qualifiers: dict[str, str] | None = None) -> Base:
-    """A device for one checked device entry (`config.listed_devices`):
+    """A device for one checked device entry (`deviceentry.checked`):
     `OffDevice` when it is not enabled, `UnknownDevice` for a kind the
     table lacks, `RefusedDevice` on a true collision — an earlier enabled
     entry of the same role, or one that already **feeds** one of its
@@ -2182,7 +2182,7 @@ def _err(where: str, e: Exception) -> str:
 class DeviceRegistry:
     """The devices, in the device set's order: opened each behind its
     own entry (`open_all`), polled in order each frame, closed in one
-    list (reverse order). `entries` are checked entries (`config.listed_devices`);
+    list (reverse order). `entries` are checked entries (`deviceentry.checked`);
     `devices` may be given ready-made (tests, the frame-order stubs).
     `store` is the list it watches and `relist`s from (`detected.DeviceSet`); with none, the list is the one given. `clock` is the retry clock
     (monotonic, as midi.Ports'). `listeners` are called after any open
@@ -2205,14 +2205,6 @@ class DeviceRegistry:
     def said(self, role: str, before: str | None, after: str) -> None:
         """The status-change hook: a no-op until the app sets
         an instance's own (`device_reg.said = …`, app.py)."""
-
-    def renamed(self, old: str, new: str) -> None:
-        """Controller `old` is called `new` from here on, as the store's `take_renames`
-        says (the device set never renames one). A hook the app sets to the meta
-        controller's (`rename_controller`), so who holds it follows; with none, the players'."""
-        players = getattr(self.ctx, "players", None)
-        if players is not None:
-            players.rename(old, new)
 
     def __init__(self, entries: list[dict] | None = None, ctx: Context | None = None, *,
                  devices: list | None = None,
@@ -2835,8 +2827,6 @@ class DeviceRegistry:
         store = self.__dict__.get("store")
         if store is None:
             return False
-        for old, new in store.take_renames():
-            self.renamed(old, new)
         entries, problems, _notes = store.checked()
         for why in problems:
             self._note(why)
@@ -2853,11 +2843,7 @@ class DeviceRegistry:
                 fresh = getattr(store, "fresh_notes", None)
                 for note in fresh() if fresh is not None else ():
                     self._note(note)            # what the store found to say since it was asked
-                # (asked whether or not the list moved)
-                renames = store.take_renames()
-                for old, new in renames:
-                    self.renamed(old, new)
-                if not changed and not renames:
+                if not changed:
                     return False
                 entries, problems, _notes = store.checked()
                 if problems:
