@@ -229,6 +229,9 @@ class Surface:
     # app hands them over, None: the one deck's own
     preview: Any = None
     monitor: Any = None
+    # the pictures handed to clients in other processes (`media.shared.Shared`,
+    # `pictures.share`); the app hands it over where it can publish them, None: none
+    shared: Any = None
     # the render window's health (`watchdog.RenderWatch`): the red banner's lines
     # (`alerts`) and their ``dismiss``; the app hands it over, None: the one deck's own
     render_watch: Any = None
@@ -269,6 +272,8 @@ class Surface:
     def bye(self, cid: str) -> None:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
+        if self.shared is not None:
+            self.shared.forget(cid)
         self._end_gestures(cid)
         self._let_claims_go(cid)
         if c is not None:
@@ -387,6 +392,12 @@ class Surface:
         """Picture `pid` of `kind` by name (`pictures.picture`): its texture's
         handle on the render context and its cell; None while not made yet."""
         return pictures.picture(self, by, kind, pid, at)
+
+    def share_picture(self, by: Client, kind: Any, pid: Any = "",
+                      ids: Any = None) -> dict[str, Any] | Refusal:
+        """A picture published for `by` in another process while it asks
+        (`pictures.share`): the server's name, its size and frame count."""
+        return pictures.share(self, by, kind, pid, ids)
 
     def ask_pictures(self, by: Client, kind: str, ids: Any, play: str | None = None) -> Refusal | None:
         """`by` shows these pictures this frame, and plays `play`'s loop (`pictures.ask`)."""

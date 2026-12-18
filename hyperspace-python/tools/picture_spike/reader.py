@@ -34,6 +34,7 @@ def parse(argv=None):
     ap.add_argument("--tag", default="ps")
     ap.add_argument("--window", choices=("auto", "on", "off"), default="auto")
     ap.add_argument("--timing", choices=C.TIMINGS, default="query")
+    ap.add_argument("--read", choices=("every", "signal"), default="every")
     return ap.parse_args(argv)
 
 
@@ -68,7 +69,7 @@ def run(a) -> dict:
         descs = wait(conn, gl, 30.0)["descs"]
         try:
             for name, desc in descs.items():
-                ins[name] = T.inp(a.option, desc, ctx, poll=gl.poll)
+                ins[name] = T.inp(a.option, desc, ctx, poll=gl.poll, every_frame=a.read == "every")
         except Exception as e:
             conn.send({"error": f"{type(e).__name__}: {e}"})
             raise

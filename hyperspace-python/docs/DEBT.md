@@ -249,6 +249,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `to_json`/`from_json` for `View` and what it holds, the refs as tagged objects, and the panel rebuilding its `View` from that; then the read sent only when it moved (its `epoch` and the readings' serial), its readings apart from its shape, so a frame sends kilobytes, not the whole view.
 - **Cost while it stays:** GRAPH cannot be drawn in another process, the encoded mode checks nothing of the canvas's main read, and sent whole each frame it would be the largest message a remote panel reads.
 
+### shared-atlas-copies
+
+- **Where:** `hyperspace/media/shared.py:Shared._draw`
+- **What it does now:** the node atlas a client in another process reads is made by copying the deck's thumbnail textures (`outputs.PreviewTextures`, a texture per node) into its cells, a draw per cell whose thumbnail was copied since the atlas's last publish, at most `NODES_HZ` a second. The thumbnails themselves are still made one texture each, as the in-process panel reads them.
+- **The proper fix:** `PreviewTextures` draws each thumbnail straight into its cell of one atlas texture and hands out a cell (texture and rectangle) instead of a texture per node; the in-process panel draws its cell, the shared atlas is that texture, and `_draw` goes.
+- **Cost while it stays:** one more draw per changed thumbnail at up to 15 Hz while a client holds the atlas (all 40 cells: about 2 ms a publishing frame on llvmpipe; the spike measured the whole atlas's Syphon publish at 0.05 ms on the Mac), and a texture per node besides the atlas.
+
 ### kinect-pane-device-object
 
 - **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`)

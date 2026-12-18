@@ -8,8 +8,10 @@ receives the first two and sends the third.
 - ``s1``, Syphon: the sending end is the app's own `media.publish.SyphonOut`
   (the texture handed to a Syphon server, copied on the GPU into the server's
   IOSurface); the receiving end is the app's own `media.syphon.SyphonSource`
-  (a Syphon client's rectangle texture). The server is found by name in
-  Syphon's directory while the processes set up.
+  (a Syphon client's rectangle texture), reading the server's frame at
+  every reader frame or only on Syphon's new-frame signal (`run`'s
+  ``--read``). The server is found by name in Syphon's directory while the
+  processes set up.
 - ``s2``, raw IOSurface: the sending end makes a global IOSurface and sends
   its id; each frame its picture is blitted into the surface, or drawn into
   it directly when the sender draws there (`Out.fbo`, the thumbnail atlas),
@@ -117,11 +119,14 @@ def find_syphon(name: str, poll, timeout: float = 10.0):
 
 
 class SyphonIn(In):
-    def __init__(self, desc, ctx, poll=lambda: None, **_):
+    """`every_frame`: the frame read at every `frame()`, not only on Syphon's signal."""
+
+    def __init__(self, desc, ctx, poll=lambda: None, every_frame=False, **_):
         from hyperspace.media.syphon import SyphonSource
 
         found = find_syphon(desc["syphon"], poll)
-        self.src = SyphonSource(f"syphon:spike/{desc['syphon']}", lambda: found)
+        self.src = SyphonSource(f"syphon:spike/{desc['syphon']}", lambda: found,
+                                every_frame=every_frame)
         self.src._opened()
 
     def frame(self):

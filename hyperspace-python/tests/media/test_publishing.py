@@ -224,6 +224,37 @@ def test_a_publish_only_output_draws_offscreen_at_the_render_cap():
         app.glfw = app_glfw
 
 
+def test_output_1s_picture_rides_its_view_only_while_a_client_holds_it():
+    """`_draw_render` with the shared pictures: nobody asking, output 1's view
+    carries no rider and no tap; once a client asks, the shared picture rides
+    output 1's view as one more publisher with its own tap, and the atlases
+    are done after the draw."""
+    from support.app_boundary import _Ctx, _Pres, _Renderer, _rig_root, _rig_slots, _SwapGlfw
+
+    from hyperspace.media.shared import Shared
+
+    log: list[str] = []
+    g = _SwapGlfw(log, {"w1": (800, 500)})
+    app_glfw, app.glfw = app.glfw, g
+    try:
+        slots = _rig_slots("one", presenter=lambda sl: _Pres(log, sl.name))
+        r = _Renderer(log)
+        root = _rig_root(log, slots, g)
+        sh = Shared(lambda name, ctx: Grab(name))
+        frames = []
+        sh.frame = lambda ctx: frames.append(len(r.calls))
+        app._draw_render(r, _Ctx(log), object(), slots, root, flush=lambda: None, shared=sh)
+        assert r.calls[0][0].publish == [] and r.calls[0][0].tap is None and frames == [1]
+        sh.ask_onair("telephone")
+        app._draw_render(r, _Ctx(log), object(), slots, root, flush=lambda: None, shared=sh)
+        v = r.calls[1][0]
+        rider = sh.pics["onair"]
+        assert v.publish == [rider] and v.tap is rider.tap is not None and frames == [1, 2]
+        assert rider.out.name == "hyperspace onair"
+    finally:
+        app.glfw = app_glfw
+
+
 @pytest.mark.slow
 def test_each_published_output_hands_its_picture_to_its_publishers(ctx):
     """After the frame, each published view's picture goes to its

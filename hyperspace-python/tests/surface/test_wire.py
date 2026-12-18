@@ -17,12 +17,14 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import zmq
 from support.wire import Engine as Rig
 
+from hyperspace.media import shared
 from hyperspace.surface import PROTOCOL, Batch, Command, Refusal, Reply
 from hyperspace.surface import device as client_device
 from hyperspace.surface.wire import client as wire_client
@@ -660,6 +662,126 @@ def test_a_refused_subscription_keeps_the_feed_it_had(rig, eng):
     with rig.held():
         s = next(iter(rig.control.io.sessions.values()))
         assert s.client.feed is not None and set(s.client.feed.ids) == {"shape.1.bright", "shape.1.speed"}
+
+
+# ---- pictures for another process ----
+
+
+class _Pub:
+    """A stand-in publisher: what it was handed, and whether it was closed."""
+
+    kind = "stand-in"
+
+    def __init__(self, name, ctx):
+        self.name, self.status, self.frames, self.closed = name, "waiting", 0, False
+
+    def publish(self, tex, t):
+        self.frames += 1
+
+    def close(self):
+        self.closed = True
+
+
+def _sharing(rig):
+    made: list[_Pub] = []
+    with rig.held():
+        rig.api.shared = shared.Shared(lambda name, ctx: made.append(_Pub(name, ctx)) or made[-1],
+                                       kind="stand-in")
+    return made
+
+
+def _render_frame(rig, frames: int = 1):
+    """What the render frame does with the shared pictures: output 1's rider
+    handed a picture, then the atlases and the letting go."""
+    with rig.held():
+        for _ in range(frames):
+            rider = rig.api.shared.onair(None, lambda ctx: None)
+            if rider is not None:
+                rider.publish(SimpleNamespace(size=(1920, 1080)), 0.0)
+            rig.api.shared.frame(None)
+
+
+def test_a_client_is_told_which_server_to_read_output_1_from_and_a_second_adds_no_server(rig, eng):
+    made = _sharing(rig)
+    got = eng.picture("output", "1")
+    assert got == {"transport": "stand-in", "server": "hyperspace onair", "size": None,
+                   "frame": 0, "hold": shared.HOLD_S}
+    _render_frame(rig, 3)
+    assert [p.name for p in made] == ["hyperspace onair"]
+    got = eng.picture("output", "1")
+    assert got["size"] == [1920, 1080] and got["frame"] == 3
+    other = Engine.connect(rig.dir, name="plugin", role="plugin")
+    try:
+        assert other.picture("output", "1")["server"] == "hyperspace onair"
+        _render_frame(rig)
+        assert len(made) == 1 and made[0].frames == 4
+    finally:
+        other.close()
+
+
+class _Thumbs:
+    """The deck's thumbnails: shape.1's and kaleido.1's (kept under its slot 1) copied."""
+
+    def __init__(self):
+        self.wants: list[dict] = []
+
+    def want(self, how):
+        self.wants.append(dict(how))
+
+    def get(self, name):
+        return SimpleNamespace(size=(192, 108), glo=1) if name in ("shape.1", "kaleido.1.slot.1") else None
+
+    def shade(self, name):
+        return 1.0
+
+
+def test_the_node_atlas_holds_the_nodes_that_have_pictures_and_says_their_cells(rig, eng):
+    _sharing(rig)
+    th = _Thumbs()
+    with rig.held():
+        rig.r.deck.renderer = SimpleNamespace(thumbs=th)
+    ids = ["shape.1", "kaleido.1", "lfo.1", "effect.42"]
+    got = eng.picture("node", ids=ids)
+    assert got["server"] == "hyperspace nodes 1" and got["rate"] == shared.NODES_HZ
+    with rig.held():
+        assert rig.api.shared.named["nodes 1"]["telephone"] == {
+            "shape.1": ("shape.1", "scene"), "kaleido.1": ("kaleido.1.slot.1", "picture"),
+            "effect.42": ("effect.42.slot.1", "picture")}
+    _render_frame(rig)
+    assert th.wants[-1] == {"shape.1": "scene", "kaleido.1.slot.1": "picture", "effect.42.slot.1": "picture"}
+    got = eng.picture("node", ids=ids)
+    assert set(got["cells"]) == {"shape.1", "kaleido.1"}
+    assert got["cells"]["shape.1"]["rect"] == [0, 0, 192, 108]
+    assert got["cells"]["kaleido.1"]["rect"] == [192, 0, 192, 108]
+
+
+def test_publishing_stops_when_the_client_says_bye(rig):
+    made = _sharing(rig)
+    e = Engine.connect(rig.dir, name="telephone")
+    e.picture("output", "1")
+    _render_frame(rig)
+    e.close()
+    _render_frame(rig)
+    assert made[0].closed
+    with rig.held():
+        assert rig.api.shared.pics == {} and rig.api.shared.onair(None, lambda ctx: None) is None
+
+
+def test_a_picture_that_cannot_be_shared_is_refused_in_words(rig, eng):
+    with pytest.raises(EngineError) as e:
+        eng.picture("output", "1")
+    assert e.value.code == "refused" and "Syphon" in e.value.words
+    _sharing(rig)
+    for args, code in ((("glyph", "3"), "bad-command"), (("output", "2"), "bad-command")):
+        with pytest.raises(EngineError) as e:
+            eng.picture(*args)
+        assert e.value.code == code
+    with pytest.raises(EngineError) as e:
+        eng.ask({"op": "picture", "kind": "node", "ids": "shape.1"})
+    assert e.value.words == "a node picture's ids are a list of node names"
+    with pytest.raises(EngineError) as e:
+        eng.picture("node", ids=[f"effect.{k}" for k in range(shared.CELLS + 1)])
+    assert e.value.words == "a node picture names at most 40 nodes, the atlas's cells"
 
 
 def test_closing_the_device_ends_every_session_and_removes_its_files(tmp_path):

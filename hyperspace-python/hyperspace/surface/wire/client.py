@@ -52,7 +52,13 @@ newest message unsent, and each message carries every lane this client
 has fed, so a lane's value is never lost to another's. `at` is when the
 value was read, on this machine's monotonic clock in seconds
 (``time.monotonic()``); the engine never lets an older `at` replace a
-newer one. A ``performer`` or a ``plugin`` may ingest."""
+newer one. A ``performer`` or a ``plugin`` may ingest.
+
+**Pictures.** `picture("output", "1")`, or `picture("node", ids=[...])` for
+the deck's node thumbnails as one atlas, names the server the picture is
+published under (``transport``: ``syphon``), its ``size``, its ``frame``
+count and, for the atlas, each node's ``cells``. The engine publishes it
+only while asked: ask again within the answer's ``hold`` seconds."""
 
 from __future__ import annotations
 
@@ -314,6 +320,14 @@ class Engine:
         self.watching = frozenset(got["ids"])
         self.feed = {k: v for k, v in self.feed.items() if k in self.watching}
         return got
+
+    def picture(self, kind: str, pid: str = "", ids: list[str] | None = None) -> dict[str, Any]:
+        """Where picture `pid` of `kind` is published (see the module), and
+        kept published for the answer's ``hold`` seconds."""
+        msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
+        if ids is not None:
+            msg["ids"] = list(ids)
+        return self.ask(msg)["picture"]
 
     @property
     def epoch(self) -> int | None:
