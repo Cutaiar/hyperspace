@@ -5,7 +5,7 @@ and publishes one output lane under the scheme ``mod`` (``mod:<n>`` for
 ``mod.<n>``), so a route may say ``"source": "mod:2"`` and the Router,
 Learn, the referee and ROUTING's source combo need no new path. They
 live in the loadable patch beside its routes (`loadable.MODIFIERS_KEY`)
-and never in `bindings.json`.
+and never in `meta.desk`.
 
   kind       inputs  params                            out
   curve      1       shape −1…1 (0 linear), invert     value

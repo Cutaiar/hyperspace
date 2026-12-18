@@ -28,7 +28,7 @@ def rig(tmp_path):
     audio, _ = engine()
     control = Control(audio)
     lib = Library(tmp_path)
-    reg = build_registry(ViewState(), control, audio, lib.install)
+    reg = build_registry(ViewState(), control, audio, lib.meta_state)
     table = Bindings.load(tmp_path / "bindings.json")
     return NS(reg=reg, control=control, table=table, learn=Learn(reg, table))
 

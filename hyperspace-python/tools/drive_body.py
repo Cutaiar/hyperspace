@@ -2,24 +2,25 @@
 played as a cloud device, drawn in the scene, and a body mask cutting the
 scene to the polygon their hands and feet make.
 
-Needs a home whose config.toml lists the recording as a cloud device, role
-``rec``, at ``<home>/clouds/person.npz``. Run with ``--home <home>`` it
+Needs a home whose library's device list holds the recording as a cloud
+device, role ``rec``, at ``<home>/clouds/person.npz``. Run with ``--home <home>`` it
 writes one: a synthetic person waving and swaying, with depth pictures. A
 real recording (`tools/kinect_record.py`) copied there in its place, with
-that config, drives the same demo. Prints what the mask says and what the
+that list, drives the same demo. Prints what the mask says and what the
 fit costs in the app.
 
     uv run python tools/drive_body.py --home <home>
     uv run python tools/app_driver.py tools/drive_body.py --out <scratch>/run --home <home>
 """
 
+import json
 import math
 import sys
 from pathlib import Path
 
 from support.graph_edit import panel_edit
 
-from hyperspace import ui_client
+from hyperspace import devicelist, machinestore, ui_client
 
 ROLE = "rec"
 
@@ -77,9 +78,10 @@ def _write(home: Path) -> None:
                          view={"focal": 575.0, "width": 640, "height": 480, "centre": 2.0,
                                "mirror": 1, "step": 2},
                          accel=[(0.0, 9.8, 0.0)] * len(pts))
-    (home / "config.toml").write_text(
-        f'[[devices]]\nrole = "{ROLE}"\nkind = "cloud"\nfile = "clouds/person.npz"\n\n'
-        f'[library]\npath = "{home / "library"}"\n')
+    machinestore.write(home, machinestore.LIBRARY, {"path": str(home / "library")})
+    (home / "library" / devicelist.FILE).write_text(json.dumps({
+        "schema": devicelist.SCHEMA,
+        "devices": [{"role": ROLE, "kind": "cloud", "file": "clouds/person.npz"}]}, indent=2) + "\n")
     print("wrote", home)
 
 

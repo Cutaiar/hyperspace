@@ -64,9 +64,11 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     gs = getattr(lp, "graph", None)
     spec = getattr(gs, "spec", None)
     groups = getattr(lp, "groups", None)
+    meta_groups = getattr(getattr(getattr(lp, "lib", None), "meta_state", None), "meta_groups", None) or {}
     opened = frozenset(opened)
     open_ids = graphview.interfaces(devices, opened)
-    key = (graphview.key(table, reg, router, devices, render, spec), graphview.groups_key(groups), open_ids)
+    key = (graphview.key(table, reg, router, devices, render, spec), graphview.groups_key(groups), open_ids,
+           repr(sorted(meta_groups.items())))
     kept = surface.__dict__.setdefault("graph_reads", {})
     at = (by.id, id(deck))
     held = kept.get(at)
@@ -74,7 +76,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     if held is None or held[0] != key or held[3] is not deck:
         slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
         view = graphview.build(table, reg, router, devices, render, spec, slots=slots or (),
-                               groups=groups, open_clusters=open_ids)
+                               groups=groups, open_clusters=open_ids, meta_groups=meta_groups)
         clouds = rgraph.cloud_roles(getattr(getattr(gs, "renderer", None), "cloud_source", None))
         held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck), clouds=clouds),
                 deck)
@@ -89,7 +91,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         graphview.refresh(held[1], reg, router, lambda nid: nid not in opened)
         graphview.refresh_values(held[2], held[1])
     held[2].epoch = surface.epoch_of(deck)
-    held[2].layouts = (layout_map(lp), layout_map(getattr(getattr(lp, "lib", None), "install", None)))
+    held[2].layouts = (layout_map(lp), layout_map(getattr(getattr(lp, "lib", None), "meta_state", None)))
     held[2].landing = (_deck_no(surface, by, deck), (getattr(lp, "landing", None) or (None,))[0])
     return held[2]
 

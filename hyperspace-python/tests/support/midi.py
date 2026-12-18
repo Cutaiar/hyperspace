@@ -51,7 +51,7 @@ def rig(tmp_path):
     control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path)
-    project = lib.install
+    project = lib.meta_state
     reg = build_registry(view, control, audio, project)
     declare_nodes(reg, "pattern", [PATTERN])      # the faces pattern node: the map's rows reach it
     declare_nodes(reg, "instances", ["instances.1"])   # and the shape's copies'

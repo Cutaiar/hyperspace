@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import config, surfacelist
+from hyperspace import config, machinestore, surfacelist
 from hyperspace.hands import HandSettings, HandsIO
 from hyperspace.hands import core as hc
 from hyperspace.surfaces import WHOLE, Slice
@@ -111,9 +111,9 @@ path = "lib"
 def test_the_lifted_config_reads_as_the_old_one_did(tmp_path):
     p = tmp_path / "config.toml"
     p.write_text(OLD_CONFIG)
-    assert "older form" in config.load(p)["error"]
+    assert "older form" in config.read_toml(p)["error"]
     p.write_text(machine.config_text(OLD_CONFIG)[0])
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert "error" not in cfg and "notes" not in cfg
     assert (cfg["output"]["on_start"], cfg["output"]["bg"]) == (True, 0.3)
     got = {e["role"]: e for e in config.devices(cfg)}
@@ -216,9 +216,12 @@ def test_the_tool_lifts_this_macs_files_and_backs_them_up(tmp_path, monkeypatch,
     assert (backup / "home" / "config.toml").read_text() == OLD_CONFIG
     assert (backup / "library" / surfacelist.FILE).read_bytes() == before[
         f"lib/{surfacelist.FILE}"][0]
-    cfg = config.load(home / "config.toml")
+    cfg = config.load(home)
     assert "error" not in cfg and cfg["library"]["path"] == str(lib.resolve())
-    assert json.loads((home / "hands.json").read_text())["schema"] == hc.CAL_SCHEMA
+    assert not (home / "config.toml").exists(), "this Mac's config is its store's"
+    assert not (home / "hands.json").exists(), "this Mac's calibration is its device setting"
+    leap = machinestore.read(home, machinestore.DEVICES)["leap"]
+    assert leap["calibration"]["schema"] == hc.CAL_SCHEMA
     for path in (home / surfacelist.COPY, lib / surfacelist.FILE):
         assert json.loads(path.read_text())["schema"] == surfacelist.SCHEMA
     # a second run finds nothing to do, and makes no second backup
@@ -229,7 +232,8 @@ def test_the_tool_lifts_this_macs_files_and_backs_them_up(tmp_path, monkeypatch,
 
 def test_every_hands_calibration_is_lifted_and_kept_apart(tmp_path, monkeypatch):
     """The home's hands.json, one the config names elsewhere in the home, and one only the
-    shared device list names: each lifted, each backed up under its own path."""
+    shared device list names: each lifted, each backed up under its own path; the home's
+    then this Mac's device setting."""
     tool = _tool()
     home, lib = tmp_path / "machine", tmp_path / "Drive"
     (lib / "loadable").mkdir(parents=True)
@@ -248,9 +252,12 @@ def test_every_hands_calibration_is_lifted_and_kept_apart(tmp_path, monkeypatch)
         p.write_text(text)
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     (backup,) = [p for p in home.iterdir() if p.name.startswith(machine.BACKUP_PREFIX)]
+    stored = machinestore.read(home, machinestore.DEVICES)["leap"]["calibration"]
     for p, text in old.items():
-        assert json.loads(p.read_text())["schema"] == hc.CAL_SCHEMA
+        doc = json.loads(p.read_text()) if p.exists() else stored
+        assert doc["schema"] == hc.CAL_SCHEMA
         assert (backup / "home" / p.relative_to(home)).read_text() == text
+    assert not (home / "hands.json").exists()
 
 
 def test_this_macs_files_are_lifted_with_the_library_away(tmp_path, monkeypatch):
@@ -261,14 +268,14 @@ def test_this_macs_files_are_lifted_with_the_library_away(tmp_path, monkeypatch)
     gone = tmp_path / "gone"
     (home / "config.toml").write_text(f'[library]\npath = "{gone}"\n[overlay]\nbg = 0.3\n')
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 2
-    assert "error" not in config.load(home / "config.toml")
+    assert "error" not in config.read_toml(home / "config.toml")
     assert [p for p in home.iterdir() if p.name.startswith(machine.BACKUP_PREFIX)]
 
 
 def test_a_config_in_another_encoding_is_the_defaults_with_the_error_said(tmp_path):
     p = tmp_path / "config.toml"
     p.write_bytes("[output]\nmonitor = 1\n".encode("utf-16"))
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert cfg["error"].startswith("config:") and cfg["output"] == config.DEFAULTS["output"]
     assert machine.read_config(p)["error"].startswith("config:")
 
@@ -299,7 +306,7 @@ def test_the_tool_seeds_the_shared_list_with_only_what_the_old_tables_changed(
                       {"role": "analyzer", "kind": "analyzer", "source": "audio"}]
     here = json.loads((home / devicelist.HERE).read_text())
     assert here == {"schema": devicelist.HERE_SCHEMA, "on": {"apc40": False}}
-    cfg = config.load(home / "config.toml")
+    cfg = config.read_toml(home / "config.toml")
     assert "error" not in cfg
     store = DeviceList.open(cfg, home)
     store.sync()
@@ -420,7 +427,7 @@ def test_a_seed_whose_shared_write_fails_is_done_whole_by_the_next_run(tmp_path,
     assert tool.main(["--apply", "--closed"], picture=same_picture, running=_closed) == 0
     roles = {e["role"]: e for e in json.loads((lib / devicelist.FILE).read_text())["devices"]}
     assert roles["apc40"]["port"] == "Box" and (home / devicelist.HERE).exists()
-    assert "error" not in config.load(home / "config.toml")
+    assert "error" not in config.load(home) and not (home / "config.toml").exists()
 
 
 def test_the_seed_goes_only_to_the_library_the_config_names(tmp_path, monkeypatch, capsys):

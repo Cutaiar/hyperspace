@@ -95,6 +95,8 @@ from .kinectspec import (
     LEDS,
     RADAR_COLS,
     TILT_MAX,
+    USB_CAMERA,
+    USB_VENDOR,
     H,
     Options,
     W,
@@ -119,7 +121,6 @@ RADAR_BAND = 60          # …in the rows this far above and below the optical a
 WATCH_S = 2.0            # the pane's measures are made only while it has looked this lately
 TILT_POLL_S = 0.3    # the motor's state is read this often at most (a blocking control transfer)
 REQUESTS_PER_READ = 8    # requests served between two reads: the events keep being pumped
-USB_VENDOR, USB_CAMERA = 0x045E, 0x02AE      # the Xbox NUI Camera
 BCD_1414 = 267                               # its bcdDevice on a model 1414
 # the sink channels, `<role>:<k>`: a saved row names the number, so this list is append-only
 SINK_CHANNELS = (("ir", "infrared brightness"), ("exposure", "exposure time"))

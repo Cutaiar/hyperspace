@@ -191,6 +191,19 @@ def test_the_sensor_opens_as_its_entry_says_and_reads_its_calibration(shim):
     assert s.exposure is None and s.gain == pytest.approx(1.0)   # automatic: no time to show; the gain read back
 
 
+def test_an_open_and_a_close_take_turns_on_libfreenect2s_one_context(shim):
+    """Two sensors' threads never use the shared context at once: a close of one
+    while the other enumerates and opens is what crashed in ~hs_f2."""
+    held = []
+    real_open = shim.hs_f2_open
+    shim.hs_f2_open = lambda *a: (held.append(("open", kinect2.CONTEXT.locked())), real_open(*a))[1]
+    shim.hs_f2_close = lambda dev: held.append(("close", kinect2.CONTEXT.locked()))
+    s = kinect2.Sensor(kinect2spec.Options())
+    s.open()
+    s.close()
+    assert held == [("open", True), ("close", True)] and not kinect2.CONTEXT.locked()
+
+
 def test_a_sensor_that_will_not_open_says_why(monkeypatch):
     for said, words in (("", "no Kinect v2 found"), ("LIBUSB_ERROR_ACCESS", "another app")):
         s = Shim(opens=False, said=said)
