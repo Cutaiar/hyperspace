@@ -64,7 +64,7 @@ import time
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -478,7 +478,7 @@ class Kinect2Device(KinectDevice):
     def _lane_set(self) -> JointLanes | None:
         """The joint lanes this run's options say (`Options.lanes`), None while
         they are off; made again when the middle or the reach moves."""
-        o = self._o
+        o = cast(Options, self._o)
         if not o.lanes:
             self._lanes = None
             return None
