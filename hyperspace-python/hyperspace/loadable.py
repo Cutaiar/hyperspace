@@ -894,11 +894,11 @@ class LoadedPatch:
         self.lib = lib = on_deck(self) if on_deck is not None else lib
         base = getattr(lib, "base", lib)
         # the patch groups' landings (`Library._labels`) and the bank's
-        # lit slot (`Install.active`) on this deck
+        # lit slot (`MetaState.active`) on this deck
         self.labels: dict[str, tuple] = {}
         first = getattr(base, "loaded_patch", None) is None
-        self.active_slot = (getattr(base.install, "__dict__", {}).get("active", -1)
-                            if first and hasattr(base, "install") else -1)
+        self.active_slot = (getattr(base.meta_state, "__dict__", {}).get("active", -1)
+                            if first and hasattr(base, "meta_state") else -1)
         self.note = ""
         self.notes: list[str] = []       # step 1's notes from the last load
         self.desk_notes: list[str] = []  # the desk rows the last load dropped (set_desk)
@@ -1003,7 +1003,7 @@ class LoadedPatch:
 
     def new(self, at: tuple[float, float] = (0.0, 0.0)) -> list[str]:
         """A new loadable patch: the library's fresh values
-        for every patch group (the reset `Install.new` uses, so
+        for every patch group (the reset `MetaState.new` uses, so
         nothing of the loadable patch loaded before survives), no routes, the desk
         written out as the default patch layer (a file with no `desk` key
         gets that layer and `"desk": []` an empty one — the blank loadable patch
@@ -1870,7 +1870,7 @@ class LoadedPatch:
         a file edited on disk); a loadable patch the bank does not name lights none.
         A save lands here too: either way the loadable patch is no longer `unsaved`."""
         self.unsaved = False
-        self.lib.install.follow()
+        self.lib.meta_state.follow()
         for fn in getattr(self, "listeners", ()):
             try:
                 fn(name)

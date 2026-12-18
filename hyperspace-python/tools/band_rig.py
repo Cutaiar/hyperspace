@@ -55,7 +55,7 @@ def library_root(given: Path | None) -> Path:
         Path(config.load()["library"]["path"]).expanduser() if config.load()["library"]["path"]
         else None)
     if root is None:
-        raise SystemExit("no library: give --library, or set [library] path in config.toml")
+        raise SystemExit("no library: give --library, or set library.path in machine.json")
     if not root.is_dir():
         raise SystemExit(f"{root} is not there: not created, nothing written")
     if root.resolve() == library.home().resolve():

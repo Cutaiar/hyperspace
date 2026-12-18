@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import library
+from hyperspace import library, machinestore
 
 from . import _3 as readme_copy
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ["ci_shard", "wait_green", "type_ratchet", "retaper_routes", "migrate_library",
-         "move_library", "suite_audit", "tooltip_audit"]
+         "move_library", "suite_audit", "tooltip_audit", "device_probe", "group_check"]
 
 KINETIC = readme_copy.ROOT / "loadable" / "kinetic"
 README = KINETIC / "README.md"
@@ -137,7 +137,8 @@ def test_migrate_library_knows_when_the_app_is_open_and_says_when_it_cant_tell(t
 
 
 def _jsons(root: Path) -> list[Path]:
-    return sorted(root.rglob("*.json"))
+    """Every JSON file under `root` but the store the run's home was given."""
+    return sorted(p for p in root.rglob("*.json") if p.name != machinestore.FILE)
 
 
 def _library(tmp_path: Path) -> tuple[Path, Path]:
@@ -149,7 +150,7 @@ def _library(tmp_path: Path) -> tuple[Path, Path]:
 @pytest.mark.parametrize(
     ("where", "said"),
     [
-        pytest.param(None, "no [library] path", id="no library set"),
+        pytest.param(None, "no library path", id="no library set"),
         pytest.param(".", "home, never a library", id="the machine home"),
         pytest.param("Shared drives/Hyperspce", "is not there", id="a folder that is not there"),
     ],

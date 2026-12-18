@@ -35,9 +35,9 @@ The verbs (`commands.MEDIA_VERBS`), the ``panel`` role's alone:
   This Mac); no undo step.
 - ``copy_shared``: file `id` copied into the shared folder on the media
   pool (`MediaFolder.copy_to_shared`); `take_copy` says how it went.
-- ``find_ndi``: this Mac looks for NDI senders, ``on`` or not: the shared
-  device list gets an ``ndi`` entry the first time (`DeviceStore.adopt`),
-  turned on or off here alone (`set_here`), and the list read again.
+- ``find_ndi``: this Mac looks for NDI senders, ``on`` or not: the app's own
+  ``ndi`` receiver (`detected.OWN`) on or off in this Mac's settings
+  (`devicesettings.keep`, ``devices.ndi.enabled``), and the list read again.
 - ``send_ndi``: output `id` (its number) sends over NDI, ``on`` or not
   (`publish.ask_ndi`); the next frame makes it so.
 - ``record_as``: the recorder's ``preset`` and or ``audio`` for the next
@@ -65,7 +65,7 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import Future
 from typing import Any
 
-from .. import undo
+from .. import devicesettings, undo
 from ..graph import channel_name, key_state_id
 from ..media import ids, pool, publish, record
 from ..media.channels import BIN
@@ -73,12 +73,12 @@ from .clients import PANEL
 from .refusal import BAD_VALUE, BUSY, NOTHING, REFUSED, ROLE, Refusal
 
 BIN_VERBS = ("bin_add", "bin_remove")
-NDI_ENTRY = {"role": "ndi", "kind": "ndi", "enabled": True}
+NDI_ROLE = "ndi"          # the app's own NDI receiver (`detected.OWN`)
 SHOWN = ("still", "video")       # the folder's kinds a library lists
 THUMBS_KEPT = 512                # decoded thumbnails held for the renderer
 DECODES = 4                      # thumbnail decodes on the media pool at once, at most
 UPLOADS = 4                      # thumbnails handed to the renderer an ask, at most
-NO_SHARED = "no shared folder: set [library] path in config.toml"
+NO_SHARED = "no shared folder: set library.path in machine.json"
 
 Landing = Callable[[], dict[str, Any]]
 
@@ -180,18 +180,12 @@ def feeds(surface: Any, by: Any) -> dict[str, Any] | Refusal:
             "ndi": _listening(devices)}
 
 
-def _ndi_role(store: Any) -> str | None:
-    """The role of the device list's NDI entry, None with none."""
-    for e in getattr(store, "raw", ()) or ():
-        if e.get("kind") == "ndi":
-            return str(e.get("role", ""))
-    return None
-
-
 def _listening(devices: Any) -> bool:
-    store = getattr(devices, "store", None)
-    role = _ndi_role(store)
-    return role is not None and store is not None and store.is_on(role)
+    """Is the app's own NDI receiver listed and on here?"""
+    get = getattr(devices, "get", None)
+    d = get(NDI_ROLE) if get is not None else None
+    entry = getattr(d, "entry", None) or {}
+    return d is not None and entry.get("enabled", True) is not False
 
 
 def outputs(surface: Any, by: Any) -> list[dict[str, Any]] | Refusal:
@@ -350,17 +344,12 @@ def _copy(folder: Any, held: dict, cid: str, sid: str) -> Landing:
 
 
 def _find_ndi(devices: Any, on: bool) -> Landing | Refusal:
-    store = getattr(devices, "store", None)
-    if devices is None or store is None:
-        return Refusal(REFUSED, "no device list")
+    home = getattr(getattr(devices, "ctx", None), "home", None)
+    if devices is None or home is None:
+        return Refusal(REFUSED, "no device settings on this Mac")
 
     def land() -> dict[str, Any]:
-        role = _ndi_role(store)
-        if role is None:
-            if not on:
-                return {"verb": "find_ndi", "on": on, "said": ""}
-            role = store.adopt(dict(NDI_ENTRY))
-        store.set_here(role, on)
+        devicesettings.keep(home, NDI_ROLE, {"enabled": on})
         devices.relist()
         return {"verb": "find_ndi", "on": on,
                 "said": ("looking for NDI senders — they list here as ndi:<name>" if on

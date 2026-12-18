@@ -27,7 +27,7 @@ PROJECTOR = Screen("Projector", 3648, 0, 1920, 1080, (3648, 0))
 def rig(tmp_path):
     """Three displays: the control window on the laptop, output 1 on the TV and
     the projector, its first window on the TV."""
-    store = DisplayList(tmp_path, None, seed={
+    store = DisplayList(None, seed={
         "Built-in": row(CONTROL), "TV": row("output.1", flip_x=True), "Projector": row("output.1")})
     store.sync()
     one, two = Slot(1, "Stage"), Slot(2, "Floor")
@@ -63,7 +63,7 @@ def test_the_read_is_each_connected_display_across_the_desk_and_what_it_may_choo
     assert pr["output"] and not pr["flip_x"]
     assert got["choices"] == [["", "nothing"], [CONTROL, "control window"],
                               ["output.1", "output 1 (Stage)"], ["output.2", "output 2 (Floor)"]]
-    assert got["renders"] and got["notes"] == [] and got["others"] == [] and not got["surfaces"]
+    assert got["renders"] and got["notes"] == [] and not got["surfaces"]
 
 
 def test_a_tick_reads_the_open_window_as_the_desk_moved_it(rig):
@@ -105,7 +105,6 @@ def test_a_window_opened_for_another_target_is_left_alone(rig):
     (Command("display_tick", "Built-in", {"tick": "flip_x", "on": True}), "refused"),
     (Command("display_tick", "TV", {"tick": "floats_control", "on": True}), "bad-value"),
     (Command("display_tick", "TV", {"tick": "flip_x", "on": 1}), "bad-value"),
-    (Command("display_take"), "refused"),
 ])
 def test_what_cannot_be_is_refused_in_words_and_changes_nothing(rig, cmd, code):
     before = dict(rig.store.current)
@@ -119,15 +118,9 @@ def test_a_dry_verb_changes_nothing(rig):
     assert reply.ok and _row(rig, "TV")["target"] == "output.1"
 
 
-def test_what_the_other_mac_chose_is_taken_by_the_panel(rig):
-    taken = []
-    rig.run.plug = SimpleNamespace(lines=lambda: ["TV has gone"], others_chose=lambda: [("TV", "output.2")],
-                                   take_others=lambda: taken.append(1))
-    got = rig.api.displays(rig.panel)
-    assert got["lines"] == ["TV has gone"] and got["others"] == [["TV", "output.2"]]
-    assert _land(rig, Command("display_take")).ok and taken == [1]
-    reply = _land(rig, Command("display_take", "TV"))
-    assert reply.refusal.code == "bad-value" and taken == [1], "it takes them all, or none"
+def test_the_read_says_what_the_running_app_says_of_displays(rig):
+    rig.run.plug = SimpleNamespace(lines=lambda: ["TV has gone"])
+    assert rig.api.displays(rig.panel)["lines"] == ["TV has gone"]
 
 
 def test_a_display_verb_is_a_batch_of_its_own(rig):
@@ -146,12 +139,11 @@ def test_a_performer_neither_reads_nor_edits_the_rows(rig):
 def test_with_no_rows_the_read_is_none_and_a_verb_is_refused(rig):
     rig.api.deck.displays = None
     assert rig.api.displays(rig.panel) is None
-    assert _land(rig, Command("display_take")).refusal.code == "refused"
+    assert _land(rig, Command("display_target", "TV", {"target": ""})).refusal.code == "refused"
 
 
 def test_the_protocol_reads_a_display_verb_and_refuses_one_missing_its_arguments():
     got = Command.from_json({"verb": "display_tick", "id": "TV", "tick": "flip_x", "on": True})
     assert got == Command("display_tick", "TV", {"tick": "flip_x", "on": True})
     assert Command.from_json({"verb": "display_tick", "id": "TV", "tick": "flip_x"}).code == "bad-command"
-    assert Command.from_json({"verb": "display_take"}) == Command("display_take")
     assert Command.from_json({"verb": "display_target", "id": "TV"}).code == "bad-command"

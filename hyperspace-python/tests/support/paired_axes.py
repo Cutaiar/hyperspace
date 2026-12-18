@@ -39,7 +39,7 @@ def rig(tmp_path):
     audio, _ = engine()
     control = Control(audio)
     lib = Library(tmp_path)
-    reg = build_registry(ViewState(), control, audio, lib.install)
+    reg = build_registry(ViewState(), control, audio, lib.meta_state)
     declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
     path = tmp_path / "bindings.json"
     table = Bindings.load(path)

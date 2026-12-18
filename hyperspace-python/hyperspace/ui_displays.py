@@ -2,9 +2,9 @@
 targets it, with its fullscreen and flips, and its surface (`ui_surface`). Not a dropdown
 of screens.
 
-What the rows are, and the file they go to, is `displays.py`. The page reads them through the
+What the rows are, and where they are kept, is `displays.py`. The page reads them through the
 panel's client (`PanelClient.displays`, the engine's `surface.displays`) and changes them with its
-display verbs (``display_target``, ``display_tick``, ``display_take``). A change of target acts at
+display verbs (``display_target``, ``display_tick``). A change of target acts at
 once (`hotplug.py`, at the next frame), and so do fullscreen and flips on a window that's open
 there. Nothing here touches the disk or a window system's list; the read asks `Running.screens`,
 only while the section is drawn.
@@ -25,9 +25,7 @@ TIP_FULLSCREEN = ("Borderless, covering this display. No video-mode switch. It c
                   "window too, if that's on this display.")
 TIP_FLIP = ("Mirrors the whole picture on this display, for a glass that reflects it. Each display "
             "of an output has its own.")
-TIP_TAKE = "What the other Mac chose for a display here. It waits for you, as it would move a window."
 NO_RENDER = "No display shows an output: the picture is only on graph."
-OTHER_MAC = "The other Mac chose: "
 
 
 def words(target: str, picks: list) -> str:
@@ -100,10 +98,4 @@ def section(panel) -> None:
         _warn(note)
     for line in got["lines"]:
         _warn(line)
-    if got["others"]:
-        _warn(OTHER_MAC + ", ".join(f"{tag} shows {words(t, picks)}" for tag, t in got["others"]))
-        if ui.chip("take it##display.others") and client is not None:
-            client.send(Command("display_take"), label="take what the other Mac chose")
-        if imgui.is_item_hovered():
-            ui.tooltip(TIP_TAKE)
     imgui.dummy(imgui.ImVec2(0, 2))
