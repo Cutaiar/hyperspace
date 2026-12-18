@@ -115,6 +115,7 @@ from . import world as worlds
 from .audio import AudioEngine
 from .bands import CEIL
 from .control import Control
+from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .deck import KEYS, MOUSE, Deck, DeckHooksMade, Fade, MetaController, Mix, register_xfade
 from .deck import dreams as deck_dreams
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
@@ -172,17 +173,11 @@ from .ui import Panel, apply_style, go_view, load_fonts, view_of
 from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
-TITLE = "Hyperspace"
 # the library's name when the config didn't read and nothing says where it is: never a
 # folder, so nothing is listed and every save is refused in words (`Library.missing`)
 CONFIG_UNREAD = "(the config did not read)"
 RENDER_SIZE = (1280, 820)
 ROOT_SIZE = (64, 64)     # the hidden window that holds the render context: never drawn on
-# two 4:3 panes side by side: the desk diagram on the left, the panel on
-# the right, the same size (ui.panel_w splits it). 900 tall is what every
-# page is laid out to fit; on a screen narrower than this the window opens
-# as wide as the screen and the desk gives up the width (placement.default_rect)
-CONTROL_SIZE = (2372, 900)
 
 # 4D perspective hold keys move depth4 in the taper's own log space —
 # octaves of (depth − 1) — so travel feels even across the whole throw.
@@ -316,43 +311,8 @@ def _install_quit_signals(quitting: Quit | None = None, *, clock=time.perf_count
     return quitting
 
 
-FRONT_SIGNAL = getattr(signal, "SIGURG", None)   # ignored by default: harmless to a build without the handler
-
-
-class Front:
-    """A request, from outside, that the app come to the front: `FRONT_SIGNAL`
-    sent to the process (the Raycast command, on a press while the app is up).
-
-    The app fronts itself because nothing else reliably can: macOS refuses an
-    activation asked for by a background process, and scripting System Events
-    needs an Automation permission per sender. `take` is read once a frame."""
-
-    def __init__(self) -> None:
-        self.asked = False
-        self.before: Any = None
-        self.installed = False
-
-    def install(self) -> Front:
-        if FRONT_SIGNAL is not None:
-            try:
-                self.before = signal.signal(FRONT_SIGNAL, self._heard)
-                self.installed = True
-            except (OSError, ValueError):   # not the main thread: no handler, no fronting
-                pass
-        return self
-
-    def _heard(self, *_a) -> None:
-        self.asked = True
-
-    def take(self) -> bool:
-        asked, self.asked = self.asked, False
-        return asked
-
-    def restore(self) -> None:
-        sig = FRONT_SIGNAL
-        if self.installed and sig is not None:
-            self.installed = False
-            _quiet(lambda: signal.signal(sig, self.before))
+IN_PROCESS, NO_PANEL = "here", "none"     # `--panel`: the control window drawn here, or none
+PANEL_MODES = (IN_PROCESS, NO_PANEL)
 
 
 def _restore_quit_signals(quitting: Quit) -> None:
@@ -576,12 +536,13 @@ def _save_windows(home, render_win, ctrl_win, output, more=(), slots=(), away=No
     None for one not opened this run — its old entry is
     kept, as a minimised window's is. `slots`: every window's spot again, by
     the display it's on (`placement.spot`). `render_win` None: output 1 has
-    no display this run. `away`: where windows closed or held were (`Hotplug.away_spots`)."""
+    no display this run. `away`: where windows closed or held were (`Hotplug.away_spots`).
+    `ctrl_win` None: no control window was drawn here, and its kept place stays."""
     def minimised(win) -> bool:
         return bool(glfw.get_window_attrib(win, glfw.ICONIFIED))
 
     control = None
-    if not minimised(ctrl_win):
+    if ctrl_win is not None and not minimised(ctrl_win):
         control = (*glfw.get_window_pos(ctrl_win), *glfw.get_window_size(ctrl_win))
     def rect_of(o) -> tuple | None:
         return None if o is None or o.win is None or minimised(o.win) else o.windowed_rect()
@@ -2427,8 +2388,8 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     """The command line. ``--laptop`` (or ``--single``): no projector on
     this machine — config.laptop reads the performance Mac's config for one screen."""
     p = argparse.ArgumentParser(prog="hyperspace", description="Real-time 4D polytope visualizer.",
-                                epilog="hyperspace engine | load | set | record | publish: this "
-                                       "user's engine from the command line (`hyperspace engine -h`)")
+                                epilog=("hyperspace engine | load | set | record | publish | panel: this "
+                                        "user's engine from the command line (`hyperspace engine -h`)"))
     p.add_argument("--laptop", "--single", action="store_true",
                    help="one screen, no projector: the render output is a plain window "
                         "(no fullscreen, no overlay, no later outputs) and the controls "
@@ -2441,9 +2402,15 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--no-window", action="store_true",
                    help="with --engine: no window is shown, neither the controls nor an output; "
                         "output 1 is drawn all the same, for a recording or a publisher")
+    p.add_argument("--panel", choices=PANEL_MODES, default=IN_PROCESS,
+                   help="where the control window is: 'here', drawn by this process (the default), "
+                        "or 'none', with --engine: no control window (`hyperspace panel` opens one "
+                        "in a process of its own); --no-window has none")
     args = p.parse_args(argv)
     if args.no_window and not args.engine:
         p.error("--no-window runs the engine: give --engine too")
+    if args.panel == NO_PANEL and not args.engine:
+        p.error("--panel none runs the engine for a panel in its own process: give --engine too")
     return args
 
 
@@ -2467,12 +2434,14 @@ def main(argv: list[str] | None = None) -> None:
     held = daemon.hold() if args.engine else None
     if isinstance(held, str):
         raise SystemExit(held)
-    windowless = args.no_window       # DEBT: engine-draws-hidden-panel
+    windowless = args.no_window
+    # the control window drawn here, or none: a panel in its own process (`panelmain`) may attach
+    drawn = args.panel == IN_PROCESS and not windowless
     # before GLFW too: a Ctrl-C during the seconds of startup below is a quit,
     # not a traceback out of half-built windows. SIGTERM is the kernel's, and
     # stays the kernel's: see `_install_quit_signals`
     quitting = _install_quit_signals()
-    fronting = Front() if windowless else Front().install()
+    fronting = Front().install() if drawn else Front()
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise") if args.engine
                          else "GLFW failed to initialise")
@@ -2512,9 +2481,9 @@ def main(argv: list[str] | None = None) -> None:
     # DEBT: engine-needs-window-server
     slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg,
                                None if args.laptop or windowless else home, root_win, want,
-                               shown=not windowless)
+                               shown=drawn)
     render_win = slots[0].win                 # None when no display shows output 1
-    if args.laptop:
+    if args.laptop and drawn:
         glfw.focus_window(ctrl_win)       # the controls in front of the render window
 
     # the render side: moderngl on the root's context — it renders every
@@ -2918,7 +2887,9 @@ def main(argv: list[str] | None = None) -> None:
 
     def draw_panel(dt: float, fps: float) -> None:
         # the control window: black ground, then the imgui frame opened
-        # before the frame's input handling
+        # before the frame's input handling; with no control window here, nothing
+        if not drawn:
+            return
         glfw.make_context_current(ctrl_win)
         ui_gl.clear(0.0, 0.0, 0.0, 1.0)
         panel.draw(dt, fps)
@@ -2990,7 +2961,8 @@ def main(argv: list[str] | None = None) -> None:
     def save_windows() -> None:           # both exits: quit below, ⌘R in _restart
         if args.laptop or windowless:     # the kept places stay as they were
             return
-        _save_windows(home, slots[0].win, ctrl_win, output, [sl.output for sl in slots[1:]], slots,
+        _save_windows(home, slots[0].win, ctrl_win if drawn else None, output,
+                      [sl.output for sl in slots[1:]], slots,
                       plug.away_spots() if plug is not None else None)
 
     # the flat handles are the deck's, so `frame` is unchanged
@@ -3096,11 +3068,12 @@ def main(argv: list[str] | None = None) -> None:
             frame(host, now, dt, fps)
 
             imgui.render()
-            impl.render(imgui.get_draw_data())
-            # the GRAPH canvas into its tap, from the lists just drawn, on a frame
-            # a channel asked for `panel:graph` (replay.py)
-            replay.grab(panel.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
-            glfw.swap_buffers(ctrl_win)
+            if drawn:
+                impl.render(imgui.get_draw_data())
+                # the GRAPH canvas into its tap, from the lists just drawn, on a frame
+                # a channel asked for `panel:graph` (replay.py)
+                replay.grab(panel.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
+                glfw.swap_buffers(ctrl_win)
             root.pacer.end_frame()     # the floor: a swap that didn't wait can't run the loop away
             watchdog.pet(now)          # a frame completed: one float write
 

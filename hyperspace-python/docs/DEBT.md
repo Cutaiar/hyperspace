@@ -162,17 +162,17 @@ fix deletes the entry and its pointers.
 
 ### engine-needs-window-server
 
-- **Where:** `hyperspace/app.py:main` (`--no-window`: `_root_window`, `_windows(shown=False)`), `hyperspace/daemon.py:no_display`
+- **Where:** `hyperspace/app.py:main` (`--no-window` and `--panel none`: `_root_window`, `_windows(shown=False)`), `hyperspace/daemon.py:no_display`
 - **What it does now:** the engine with no window shown still makes GLFW windows, hidden: the root window that holds the render context and the control window. On macOS any GLFW window needs a logged-in session's window server, so an engine started over SSH with no one logged in does not start; it says so in words.
 - **The proper fix:** a render context with no window at all (CGL on macOS, EGL on Linux) when no window is shown, and the control window not made.
 - **Cost while it stays:** the Mac must be logged in for the engine to run, even headless.
 
-### engine-draws-hidden-panel
+### engine-builds-panel-object
 
-- **Where:** `hyperspace/app.py:main` (`--no-window`)
-- **What it does now:** the engine with no window shown builds the panel and draws it every frame into the hidden control window, as the app with windows does.
-- **The proper fix:** an engine with no panel of its own; a panel attaches to it as a client when one is wanted (`hyperspace panel`).
-- **Cost while it stays:** the panel's frame (imgui's build and draw, its reads of the surface) is spent every frame for a window no one sees.
+- **Where:** `hyperspace/app.py:main` (`panel_setup`, `draw_panel`, the loop's imgui frame; `--panel none` and `--no-window`)
+- **What it does now:** an engine with no control window drawn here (`--panel none`, `--no-window`) does not draw the panel, but still builds `ui.Panel`, its in-process `PanelClient` session, the imgui context and the hidden control window, and runs an empty imgui frame each frame: the engine's own objects hang off the panel (the displays' rows, the outputs, the recorder, GRAPH's preview and monitor, the canvas tap, the playlist) and `app.frame` reads it (the panel's key rows, ⌘[ / ⌘], a paste).
+- **The proper fix:** those objects on an engine-side holder that the surface reads, `frame`'s panel reads moved to the panel's own process (its keys, sent as events), and no `ui.Panel` built at all with no panel drawn here.
+- **Cost while it stays:** the engine imports and builds the panel whether or not it draws it, and `hyperspace engine status` lists the engine's own panel session though nothing draws it.
 
 ### cli-publish-unconfirmed
 
@@ -242,7 +242,28 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/library.py:host_saver`, `saving`, `written_layout`; `hyperspace/app.py:main` (its `library_saver` call)
 - **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the meta controller's own save of its GRAPH positions, `MetaState.to_meta`, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`) writes the layout of the host's panel, `app.main`'s, set by `host_saver`, read in process through the object itself.
 - **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `host_saver` goes.
-- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included), and the meta controller's positions whoever moved them, write the first panel's positions; and a panel in another process cannot have its layout saved by those roads.
+- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included), and the meta controller's positions whoever moved them, write the first panel's positions; and a panel in another process (`hyperspace panel`) cannot have its layout saved by those roads.
+
+### panel-first-reads-wait
+
+- **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`
+- **What it does now:** a panel in its own process answers a read it has asked before from its mirror at once, but the first ask of a read (a param's description and values, a section's reads) waits for its answer, a round trip of up to an engine frame each. Measured on Linux against an engine at 60 Hz: opening the SEQ page the first time asks 73 such reads (a description and its values asked together, `BESIDE`) and takes about 1.3 s, OUTPUT 23 and about 0.4 s, SYSTEM 7 and about 0.1 s; warm, a frame of any of them takes 1–3 ms and sends one request. A load or a gap does not wait: the last description is used, marked provisional, until the fresh one arrives.
+- **The proper fix:** a page's first reads asked together: a `ParamView` that draws while its description is on its way (a placeholder widget for a frame), or a page that names its ids before it draws, so a frame's first asks are one request.
+- **Cost while it stays:** the first visit to a page full of params stalls the panel's own window for up to a second or so (never the engine's frames); a visit within `FORGET_FRAMES` (about ten seconds) is free.
+
+### panel-process-keys-and-pictures
+
+- **Where:** `hyperspace/panelmain.py:PanelHost` (`keys`, `pictures`)
+- **What it does now:** the panel's own process draws no picture of the engine's (its pictures provider is `remote.NoPictures`: no node thumbnails, no backdrop, no inset) and sends no key: its widgets take what imgui gives them, but its own key rows (`ui_nav`), ⌘[ / ⌘] and the table's key rows hear nothing from its window, and GRAPH's canvas is published as `panel:graph` by no one.
+- **The proper fix:** a pictures provider that reads the engine's shared pictures (Syphon on the Mac) and a `keys` hook that sends the window's keys to the engine as events landing ahead of step 1; then `panel:graph` published by the panel process.
+- **Cost while it stays:** a panel in its own process draws no pictures and takes no key chords; the in-process panel (`--panel here`, the default) has both.
+
+### two-panel-hosts
+
+- **Where:** `hyperspace/app.py:main` (the in-process panel's window, imgui context, `ControlRenderer` and frame), `hyperspace/panelmain.py:main`, `_monitor`
+- **What it does now:** the control window has two hosts: `app.main` draws the panel in the engine's own process (`--panel here`, the default), and `panelmain.main` in a process of its own. Each makes its own imgui context, backend and frame loop.
+- **The proper fix:** one panel host, the panel's own process, once the owner chooses it as the default; `app.main` then draws no panel and the in-process road goes.
+- **Cost while it stays:** a change to how the panel's window or frame is set up (error recovery, fonts, a backend flag) is made twice; and the panel's own process opens its window where it was kept, else on the config's `output.control_monitor` (`panelmain._monitor`), never where the display rows put the controls (`displays.Wanted.control`), which are the engine's.
 
 ### panel-local-client
 
@@ -253,10 +274,10 @@ fix deletes the entry and its pointers.
 
 ### panel-asks-at-once
 
-- **Where:** `hyperspace/ui_client.py:PanelClient.ask`, `PanelClient.would`; `hyperspace/ui_graph.py:_node_said`
+- **Where:** `hyperspace/ui_client.py:PanelClient.ask`, `PanelClient.would`; `hyperspace/ui_graph.py:_node_said`; `hyperspace/surface/wire/remote.py:RemoteSurface.land`
 - **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``), and GRAPH's node verbs (``add_node``, ``set_node``, ``drop``, a picture cable's ``wire``, and the dry ``wire`` a drag asks each frame), lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
 - **The proper fix:** queue these too, and let the panel's modal and head follow the reply when it arrives (`ClientsDevice.send`'s answer): the sheet stays drawn until the engine says the question opened or closed. Required once the panel runs in its own process.
-- **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the meta controller's analyzers) lands after the frame's devices rather than in step 2, as the panel's own writes did before; the panel cannot ask or answer over a transport.
+- **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the meta controller's analyzers) lands after the frame's devices rather than in step 2, as the panel's own writes did before; a panel in its own process sends such a batch over the wire and waits for its reply (`RemoteSurface.land`), up to an engine frame, in its draw, and a drag that asks dry each frame waits each frame.
 
 ### wire-spectrum-whole
 
@@ -272,17 +293,10 @@ fix deletes the entry and its pointers.
 - **The proper fix:** every client that ingests says an instance it keeps across runs, as the DAW plugin does; then a hello without one can be refused for ingest.
 - **Cost while it stays:** two clients named alike that say no instance feed `name` and `name.2` in the order they said hello, so a saved row may follow the other one next run; such a client that reconnects before the engine has found its old peer gone (up to `PROBE_S`, or libzmq's heartbeat timeout over TCP) feeds under its id for that session, and its rows read nothing until it connects again.
 
-### panel-hello-in-process
-
-- **Where:** `hyperspace/ui_client.py:PanelClient.__init__` (its `Surface.hello`); `tests/support/wire.py:EXEMPT`
-- **What it does now:** the panel says hello in process, handing `Surface.hello` the deck pointer it lands through (`MetaController.panel_pointer`, a live object) and keeping the `Client` it is answered with as its session. The panel suite's encoded mode passes this call as it is, by name.
-- **The proper fix:** the engine makes the panel's session on its own side, on the meta controller's panel pointer, when a connection says hello in the panel's role (which the server admits only when its entry lists it); the panel then holds the welcome's client id and its feed topic, as `wire.client.Engine` does.
-- **Cost while it stays:** the panel cannot say hello over a transport, and the encoded mode checks nothing of the hello.
-
 ### graph-read-dataclasses
 
-- **Where:** `hyperspace/surface/engine.py:Surface.graph` (`graphread.read`, `graphview.values`); `hyperspace/ui_client.py:PanelClient.graph`; `tests/support/wire.py:EXEMPT`
-- **What it does now:** GRAPH's read hands the panel a `graphmodel.View`: dataclasses (`VNode`, `VCable`, `VPort`, `VGroup`, `LayoutMap`) whose refs are frozen dataclasses (`NodeRef`, `RowRef`, `ModRef`, `WireRef`), with tuples and sets inside, which the panel reads by attribute. JSON has no form for any of it, so the panel suite's encoded mode passes this call as it is, by name. Measured with every page of the panel drawn, the view is about 230 KB as JSON (through `dataclasses.asdict`), read once a frame.
+- **Where:** `hyperspace/surface/engine.py:Surface.graph` (`graphread.read`, `graphview.values`); `hyperspace/ui_client.py:PanelClient.graph`; `tests/support/wire.py:EXEMPT`; `hyperspace/surface/wire/server.py:Server._one_read`
+- **What it does now:** GRAPH's read hands the panel a `graphmodel.View`: dataclasses (`VNode`, `VCable`, `VPort`, `VGroup`, `LayoutMap`) whose refs are frozen dataclasses (`NodeRef`, `RowRef`, `ModRef`, `WireRef`), with tuples and sets inside, which the panel reads by attribute. JSON has no form for any of it, so the panel suite's encoded mode passes this call as it is, by name, and the wire's `read` refuses it `unfit` (after building it): a panel in its own process draws GRAPH's sections and says, where the canvas would be, that the graph's answer cannot cross the wire. Measured with every page of the panel drawn, the view is about 230 KB as JSON (through `dataclasses.asdict`), read once a frame.
 - **The proper fix:** a `to_json`/`from_json` for `View` and what it holds, the refs as tagged objects, and the panel rebuilding its `View` from that; then the read sent only when it moved (its `epoch` and the readings' serial), its readings apart from its shape, so a frame sends kilobytes, not the whole view.
 - **Cost while it stays:** GRAPH cannot be drawn in another process, the encoded mode checks nothing of the canvas's main read, and sent whole each frame it would be the largest message a remote panel reads.
 
@@ -305,7 +319,7 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`)
 - **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device registry (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`; the people tracker's `want()`, `reset()` and `settings.max_people`, and the device's `body_from`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device registry, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
 - **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device.
-- **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
+- **Cost while it stays:** the pane cannot be drawn in another process (a panel in its own process says so in words where the pane would be, `ui_graph.KINECT_ELSEWHERE`), and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
 ### desk-words-for-the-pad
 

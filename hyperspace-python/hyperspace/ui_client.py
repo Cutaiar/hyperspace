@@ -267,6 +267,13 @@ class PanelClient:
         d.setdefault("_decks", ())              # (the decks as this client sees them,) …
         d.setdefault("_wants", ())              # (what the loaded patch wants and lacks,) …
         d.setdefault("_groups", {})             # (read, group id) → a group read, this frame
+        d.setdefault("graph_refused", "")       # why the last graph read was refused, in the engine's words
+
+    @property
+    def remote(self) -> bool:
+        """Is this the client of a panel in a process of its own (`surface.wire.remote`),
+        which can hold no device object and no texture of the engine's?"""
+        return getattr(self.api, "remote", False) is True
 
     # ---- the frame ----
 
@@ -510,6 +517,8 @@ class PanelClient:
                 self._seen = (self.api.deck_id(self.me), self.seq, self.run)
             read = self.api.describe(self.me, [pid])
             got = read.get(pid) if isinstance(read, dict) else None
+            if got is not None and got.get("provisional"):
+                return got                  # the last answer while a fresh one is asked: not kept
             if got is None:
                 self.described.pop(pid, None)
                 self._missing.add(pid)
@@ -750,6 +759,7 @@ class PanelClient:
         if not held or held[0][0] != asked:
             got = self.api.graph(self.me, sorted(asked))
             self._graph = ((asked, None if isinstance(got, Refusal) else got),)
+            self.graph_refused = got.words if isinstance(got, Refusal) else ""
         return self._graph[0][1]
 
     def node_menu(self, nid: str) -> dict[str, Any] | None:

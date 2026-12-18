@@ -1,0 +1,553 @@
+"""The panel's side of the wire: a `Surface` and a `ClientsDevice` that speak
+``hyperspace.control/1`` to an engine in another process, for
+`ui_client.PanelClient` in the panel's own process (`panelmain`).
+
+    conn = Connection.connect(folder)              # hello in the ``panel`` role
+    api, device = RemoteSurface(conn), RemoteDevice(conn)
+    client = PanelClient(api, device)
+    while drawing:
+        api.tick()                                 # once a panel frame, before the panel draws
+        panel.draw(dt, fps)
+
+**Reads.** A `Surface` read the panel makes (`RemoteSurface.<name>`, each a
+name the welcome lists, `server.READS`) is answered from a read-through
+mirror: the first time a read (its name and arguments) is asked it waits for
+its answer, a round trip; from then on it returns the last answer at once,
+and every read asked in a panel frame is asked again together, in one
+``read`` request, at the next `tick`. One request is in flight at a time: a
+frame whose `tick` finds the last still unanswered sends none, and its reads
+are asked with the next. So a panel frame costs at most about one round trip
+in steady state, and a value is a frame or two old. A read not asked for
+`FORGET_FRAMES` frames is let go. What the panel keeps itself across frames
+(a description, `describe`) is let go too when an event may have changed it
+(`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
+
+**The rest.** The events come over the engine's event feed (`events`), the
+fast feed over the session's own topic (`take_feed`); `subscribe` asks at
+once, as does a batch that lands at once (`land`, the panel's questions and
+graph verbs). A batch sent to the device
+(`RemoteDevice.send`) goes as a ``batch`` and its reply reaches its
+``answer`` at a later `tick`. A picture is no read: the host hands the
+surface a `pictures` provider (`NoPictures`: none).
+
+**Losing the engine.** The engine sends every session a ``here`` each second
+(`server.PROBE_S`); `Connection.lost` is true once nothing has come for
+`LOST_S` (longer than a frame stalled by a load or a shader's build), or the
+socket refused a request. A request that waited in vain is answered
+``timeout``, and a refresh unanswered for `ASK_S` is asked again. An unasked ``bye`` from the engine
+sets `Connection.told_bye`. The host then makes a new connection (`panelmain`).
+
+Imports `zmq`, the package's `commands`, `clients`, `refusal` and the
+server's JSON (`encode`, `decode`)."""
+
+from __future__ import annotations
+
+import json
+import time
+from collections import deque
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import zmq
+
+from ...graphmodel import View
+from ..clients import PANEL, Client
+from ..commands import PROTOCOL, Batch, Reply
+from ..refusal import BUSY, REFUSED, UNFIT, Refusal
+from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, decode, encode
+
+ASK_S = 5.0            # how long a request the panel waits on may take
+LOST_S = 10.0          # nothing heard for this long (a ``here`` comes each second): the engine has gone
+EVENT_HWM = 10_000
+LOG_MAX = 10_000       # events kept until the panel reads them
+FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
+# the events after which a description the panel keeps may be out of date
+STALE = ("graph", "params", "patch", "gap")
+KEPT_BY_CLIENT = ("describe",)    # reads the panel keeps itself across frames
+# the reads asked beside a read asked for the first time, in the same request,
+# since the panel asks them next: a param's description is followed by its values
+BESIDE: dict[str, str] = {"describe": "values"}
+TIMEOUT = "timeout"
+TIMEOUT_WORDS = "the engine did not answer {op} in time"
+NO_READ = "{name!r} is no read this engine answers over the wire"
+
+
+def _decoders() -> dict[str, Callable[[Any], Any]]:
+    """Each answer type the panel reads back from its ``to_json``, by name."""
+    out: dict[str, Callable[[Any], Any]] = {
+        "Refusal": Refusal.from_json, "Reply": Reply.from_json, "Batch": Batch.from_json}
+    view = getattr(View, "from_json", None)
+    if callable(view):
+        out["View"] = view
+    return out
+
+
+def answer_of(doc: Any) -> Any:
+    """One read's answer (`server.Server._one_read`'s form) as the panel reads it."""
+    if not isinstance(doc, dict):
+        return Refusal(REFUSED, "the engine's answer did not read")
+    if "r" in doc:
+        r = doc["r"]
+        return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, str(r))
+    t = doc.get("t")
+    if t is None:
+        return doc.get("v")
+    fn = _decoders().get(t)
+    if fn is None:
+        return Refusal(REFUSED, f"this panel cannot read a {t} the engine sent")
+    return fn(doc.get("v"))
+
+
+def provisional(answer: Any) -> Any:
+    """A description's last answer, each param in it marked ``provisional``."""
+    if not isinstance(answer, dict):
+        return answer
+    return {k: {**v, "provisional": True} if isinstance(v, dict) else v for k, v in answer.items()}
+
+
+def found(folder: str | Path | None = None) -> dict[str, Any]:
+    """The engine's endpoints and the token a panel says hello with: the
+    owner's (`owner.json`), which admits the ``panel`` role, when this user
+    may read it, else `control.json`'s, which admits it only when the
+    control entry lists ``panel``. Raises FileNotFoundError when no engine
+    serves from `folder`."""
+    base = Path(folder if folder is not None else DIR).expanduser()
+    doc = json.loads((base / DISCOVERY).read_text())
+    try:
+        owner = json.loads((base / OWNER).read_text())
+    except (OSError, ValueError):
+        owner = None
+    if isinstance(owner, dict) and owner.get("pid") == doc.get("pid") and owner.get("token"):
+        doc = {**doc, "token": owner["token"]}
+    return doc
+
+
+class EngineGone(RuntimeError):
+    """The engine refused the hello or did not answer it: `code` and `words`."""
+
+    def __init__(self, code: str, words: str):
+        super().__init__(f"{code}: {words}")
+        self.code, self.words = code, words
+
+
+class Connection:
+    """One panel session with the engine over ZeroMQ: a DEALER for the
+    requests (several may be in flight, each answer handed to its own
+    callback), a SUB on the events and a conflating SUB on the session's
+    feed topic. `pump` reads what has arrived; nothing here starts a thread."""
+
+    def __init__(self, doc: dict[str, Any], *, name: str = "panel", timeout: float = ASK_S,
+                 build: str | None = None):
+        self.doc, self.timeout = doc, timeout
+        self.ctx = zmq.Context()
+        self.events_sock = self.feed_sock = None
+        self.asked = 0
+        self.waiting: dict[int, Callable[[dict[str, Any]], None]] = {}
+        self.got: dict[int, dict[str, Any]] = {}       # answers to asks waited on now
+        self.log: deque[dict[str, Any]] = deque(maxlen=LOG_MAX)
+        self.feed: dict[str, Any] = {}                 # what the feed said since the last take
+        self.heard = time.monotonic()
+        self.failed = False                            # the socket refused a request
+        self.told_bye = False
+        self.requests = 0                              # requests sent, each a round trip
+        try:
+            self.dealer = self._socket(zmq.DEALER)
+            self.dealer.connect(doc["cmd"])
+            w = self.ask({"op": "hello", "proto": PROTOCOL, "name": name, "role": PANEL,
+                          "token": doc.get("token", ""), **({"build": build} if build else {})})
+            if w.get("op") == "refusal":
+                r = w.get("refusal", {})
+                raise EngineGone(r.get("code", ""), r.get("words", ""))
+            if w.get("op") != "welcome":
+                raise EngineGone(REFUSED, f"the engine answered the hello with {w.get('op')!r}")
+            self.welcome = w
+            self.id, self.role = w["client"], w["role"]
+            self.reads = frozenset(w.get("reads", ()))
+            self.events_sock = self._socket(zmq.SUB, RCVHWM=EVENT_HWM)
+            self.events_sock.connect(w["events"])
+            self.events_sock.setsockopt(zmq.SUBSCRIBE, EVENT_TOPIC)
+            self.topic = w["topic"].encode()
+            self.feed_sock = self._socket(zmq.SUB, CONFLATE=1)
+            self.feed_sock.connect(w["feed"])
+            self.feed_sock.setsockopt(zmq.SUBSCRIBE, self.topic)
+        except BaseException:
+            self.ctx.destroy(linger=0)
+            raise
+
+    @classmethod
+    def connect(cls, folder: str | Path | None = None, **kw: Any) -> Connection:
+        """A panel session with the engine serving from `folder` (`found`)."""
+        try:
+            doc = found(folder)
+        except (OSError, ValueError) as e:
+            raise EngineGone("no-engine", f"no engine serves control from {folder or DIR}: {e}") from None
+        if not isinstance(doc, dict) or not isinstance(doc.get("cmd"), str):
+            raise EngineGone("no-engine", f"{Path(folder or DIR).expanduser() / DISCOVERY} names no endpoint")
+        try:
+            return cls(doc, **kw)
+        except zmq.ZMQError as e:
+            raise EngineGone("no-engine", f"the engine's endpoint would not open: {e}") from None
+
+    def _socket(self, kind: int, **opts: int) -> Any:
+        s = self.ctx.socket(kind)
+        s.setsockopt(zmq.LINGER, 0)
+        for k, v in opts.items():
+            s.setsockopt(getattr(zmq, k), v)
+        return s
+
+    @property
+    def lost(self) -> bool:
+        """Nothing heard from the engine for `LOST_S`, or the socket refused a request."""
+        return self.failed or time.monotonic() - self.heard > LOST_S
+
+    # ---- requests ----
+
+    def send(self, msg: dict[str, Any], then: Callable[[dict[str, Any]], None] | None = None) -> int:
+        """`msg` sent, its answer handed to `then` when a `pump` reads it; its ask."""
+        self.asked += 1
+        ask = self.asked
+        if then is not None:
+            self.waiting[ask] = then
+        self.requests += 1
+        try:
+            self.dealer.send(encode({**msg, "ask": ask}), zmq.NOBLOCK)
+        except zmq.ZMQError:
+            self.waiting.pop(ask, None)
+            self.failed = True
+        return ask
+
+    def ask(self, msg: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
+        """`msg` sent and its answer returned, reading whatever else arrives
+        meanwhile; on no answer in time, a refusal ``timeout`` (and `lost`)."""
+        box: list[dict[str, Any]] = []
+        self.send(msg, box.append)
+        end = time.monotonic() + (self.timeout if timeout is None else timeout)
+        ask = self.asked
+        while not box:
+            left = end - time.monotonic()
+            if left <= 0 or self.failed:
+                self.waiting.pop(ask, None)
+                return {"op": "refusal", "refusal": Refusal(TIMEOUT, TIMEOUT_WORDS.format(
+                    op=msg.get("op"))).to_json()}
+            self.pump(left)
+        return box[0]
+
+    def pump(self, wait: float = 0.0) -> None:
+        """What has arrived on the three sockets, waiting up to `wait` s for any."""
+        poller = zmq.Poller()
+        for s in (self.dealer, self.events_sock, self.feed_sock):
+            if s is not None:
+                poller.register(s, zmq.POLLIN)
+        ready = dict(poller.poll(max(0, int(wait * 1000))))
+        if self.dealer in ready:
+            while True:
+                try:
+                    got = decode(self.dealer.recv(zmq.NOBLOCK))
+                except zmq.Again:
+                    break
+                except ValueError:
+                    continue
+                self.heard = time.monotonic()
+                if not isinstance(got, dict):
+                    continue
+                ask = got.get("ask")
+                then = self.waiting.pop(ask, None) if isinstance(ask, int) else None
+                if then is not None:
+                    then(got)
+                elif got.get("op") == "bye":
+                    self.told_bye = True
+        if self.events_sock is not None and self.events_sock in ready:
+            while True:
+                try:
+                    data = self.events_sock.recv(zmq.NOBLOCK)
+                except zmq.Again:
+                    break
+                self.log.append(decode(data[len(EVENT_TOPIC):]))
+        if self.feed_sock is not None and self.feed_sock in ready:
+            while True:
+                try:
+                    data = self.feed_sock.recv(zmq.NOBLOCK)
+                except zmq.Again:
+                    break
+                said = decode(data[len(self.topic):]).get("ids", {})
+                if isinstance(said, dict):
+                    self.feed.update(said)
+
+    def close(self) -> None:
+        """Say bye and close the sockets."""
+        try:
+            if not self.failed and not self.dealer.closed:
+                self.ask({"op": "bye"}, timeout=0.5)
+        finally:
+            self.ctx.destroy(linger=0)
+
+
+class NoPictures:
+    """No pictures: what a panel host with no way to read the engine's GPU hands
+    `RemoteSurface`. A provider answers `picture` and `ask_pictures` as
+    `Surface` does (`ui_client.PanelClient.picture`)."""
+
+    def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
+        return None
+
+    def ask_pictures(self, kind: str, ids: Any, play: str | None = None) -> None:
+        return None
+
+
+def _holds(answer: Any, args: list[Any]) -> bool:
+    """Does a description's `answer` hold every id its read asked (its first argument)?"""
+    ids = args[0] if args and isinstance(args[0], list) else []
+    return isinstance(answer, dict) and all(i in answer for i in ids)
+
+
+def _unfit(answer: Any) -> bool:
+    """Is `answer` the engine saying the read cannot cross the wire? Never asked again."""
+    return isinstance(answer, Refusal) and answer.code == UNFIT
+
+
+class _Read:
+    """A read as the panel last asked it: its request and its answer."""
+
+    __slots__ = ("answer", "asked", "frame", "name", "pending", "spec")
+
+    def __init__(self, name: str, spec: list[Any], answer: Any, frame: int):
+        self.name, self.spec, self.answer, self.frame = name, spec, answer, frame
+        self.asked = True
+        self.pending = False            # its answer is a stand-in until the refresh brings it
+
+
+class RemoteSurface:
+    """A `Surface` reached over `conn` (see the module). The panel's session
+    is the connection's: `hello` hands back `me`, and a `Client` among a
+    read's arguments is not sent."""
+
+    remote = True                 # a panel in its own process: no device object, no texture of the engine's
+
+    def __init__(self, conn: Connection, pictures: Any = None):
+        self.conn = conn
+        self.pictures = pictures if pictures is not None else NoPictures()
+        self.me = Client(conn.id, conn.role)
+        self.kept: dict[str, _Read] = {}
+        self.frames = 0
+        self.inflight: int | None = None             # the ask of the refresh not yet answered
+        self.inflight_reads: list[_Read] = []         # …the reads it asks
+        self.sent_at = 0.0                            # …and when it went
+        self.misses = 0                               # reads asked for the first time, each a wait
+        self.refreshes = 0                            # refresh requests sent
+        self._deck: Any = None                        # the deck id the last refresh read
+        self.stale_frame = -1                         # the frame what the panel keeps last went stale
+
+    # ---- the frame ----
+
+    def tick(self) -> None:
+        """Once a panel frame, before the panel draws: what has arrived read,
+        and every read asked since the last refresh sent was answered asked
+        again, in one request, unless the last is still on its way."""
+        self.conn.pump(0.0)
+        self.frames += 1
+        if self.inflight is not None and time.monotonic() - self.sent_at > ASK_S:
+            self.conn.waiting.pop(self.inflight, None)       # its answer lost: asked again
+            for r in self.inflight_reads:
+                r.asked = True
+            self.inflight = None
+        if self.inflight is None:
+            most = int(self.conn.welcome.get("max_reads", MAX_READS))
+            asked = [r for r in self.kept.values() if r.asked and not _unfit(r.answer)][:most]
+            if asked:
+                for r in asked:
+                    r.asked = False
+                specs = [r.spec for r in asked]
+                self.inflight = self.conn.send(
+                    {"op": "read", "reads": specs},
+                    lambda got, rs=asked, at=self.frames: self._refreshed(rs, got, at))
+                self.sent_at, self.inflight_reads = time.monotonic(), asked
+                self.refreshes += 1
+        if self.frames % 60 == 0:
+            old = self.frames - FORGET_FRAMES
+            for key in [k for k, r in self.kept.items() if r.frame < old and not r.asked]:
+                del self.kept[key]
+
+    def _refreshed(self, reads: list[_Read], got: dict[str, Any], sent: int) -> None:
+        self.inflight, self.inflight_reads = None, []
+        answers = got.get("read")
+        if not isinstance(answers, list) or len(answers) != len(reads):
+            for r in reads:
+                r.asked = True
+            return
+        for r, doc in zip(reads, answers, strict=True):
+            a = answer_of(doc)
+            if isinstance(a, Refusal) and a.code == BUSY:
+                r.asked = True                      # not reached: asked again with the next
+                continue
+            if r.pending and r.name in KEPT_BY_CLIENT and sent <= self.stale_frame:
+                r.asked = True                      # read before what made it stale was heard
+                continue
+            r.answer, r.pending = a, False
+            if r.name == "deck_id" and a != self._deck:
+                if self._deck is not None:
+                    self._forget_kept()
+                self._deck = a
+
+    def _forget_kept(self) -> None:
+        """What the panel keeps itself may have changed: until a fresh answer
+        comes, a read of it is answered with the last, marked provisional
+        (`provisional`), which the panel uses and does not keep."""
+        self.stale_frame = self.frames
+        for r in self.kept.values():
+            if r.name in KEPT_BY_CLIENT:
+                r.pending = True
+
+    # ---- reads ----
+
+    def _read(self, name: str, args: tuple, kwargs: dict[str, Any]) -> Any:
+        sent = [a for a in args if not isinstance(a, Client)]
+        named = {k: v for k, v in kwargs.items() if not isinstance(v, Client)}
+        spec = [name, sent, named]
+        key = encode(spec).decode()
+        r = self.kept.get(key)
+        if r is not None and r.pending and r.name in KEPT_BY_CLIENT and not _holds(r.answer, sent):
+            del self.kept[key]               # what it lacked may be there now: asked afresh
+            r = None
+        if r is not None:
+            r.asked, r.frame = True, self.frames
+            return provisional(r.answer) if r.pending and r.name in KEPT_BY_CLIENT else r.answer
+        self.misses += 1
+        specs = [spec]
+        beside = BESIDE.get(name)
+        if beside is not None and beside in self.conn.reads:
+            also = [beside, sent, named]
+            if encode(also).decode() not in self.kept:
+                specs.append(also)
+        got = self.conn.ask({"op": "read", "reads": specs})
+        answers = got.get("read") if got.get("op") == "read" else None
+        if not isinstance(answers, list) or len(answers) != len(specs):
+            r = got.get("refusal")
+            return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
+        out = None
+        for one, doc in zip(specs, answers, strict=True):
+            a = answer_of(doc)
+            out = a if out is None else out
+            if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
+                r = self.kept[encode(one).decode()] = _Read(one[0], one, a, self.frames)
+                r.asked = one is not spec          # answered now: asked again from the next frame
+        return out
+
+    def __getattr__(self, name: str) -> Any:
+        conn = self.__dict__.get("conn")
+        if name.startswith("_") or conn is None or name not in conn.reads:
+            raise AttributeError(NO_READ.format(name=name))
+        return lambda *args, **kwargs: self._read(name, args, kwargs)
+
+    # ---- the session, the events and the feed ----
+
+    def hello(self, name: str, role: str = PANEL, **said: Any) -> Client | Refusal:
+        """The connection's session: it said hello when it connected."""
+        if role != PANEL:
+            return Refusal(REFUSED, f"this connection is a panel's, not a {role}'s")
+        return self.me
+
+    def events(self, since: int, run: str | None = None) -> dict[str, Any]:
+        """The events after `since` in the log named `run`, as the event feed
+        brought them; a lone ``gap`` when it lost some or the log is another
+        (`Surface.events`). With no place yet (`since` below 0), the engine's
+        own answer, asked now."""
+        if since < 0 or run is None:
+            got = self.conn.ask({"op": "read", "reads": [["events", [since], {}]]})
+            answers = got.get("read")
+            a = answer_of(answers[0]) if isinstance(answers, list) and answers else None
+            if isinstance(a, dict):
+                return a
+            return {"seq": since, "run": run, "events": [{"seq": since, "kind": "gap"}]}
+        self.conn.pump(0.0)
+        log, seq, out, gap = self.conn.log, since, [], False
+        while log:
+            e = log.popleft()
+            s = e.get("seq")
+            if not isinstance(s, int):
+                continue
+            if e.get("run") != run:
+                gap, run, seq = True, e.get("run"), s
+                continue
+            if s <= seq:
+                continue                      # read before
+            if s != seq + 1:
+                gap = True
+            seq = s
+            out.append({k: v for k, v in e.items() if k != "run"})
+        if gap or any(e.get("kind") in STALE for e in out):
+            self._forget_kept()
+        if gap:
+            return {"seq": seq, "run": run, "events": [{"seq": seq, "kind": "gap"}]}
+        return {"seq": seq, "run": run, "events": out}
+
+    def take_feed(self, by: Any = None) -> dict[str, dict[str, Any]]:
+        """What the session's fast feed said since the last take."""
+        self.conn.pump(0.0)
+        got, self.conn.feed = self.conn.feed, {}
+        return got
+
+    def subscribe(self, by: Any, ids: Any) -> dict[str, Any] | Refusal:
+        """The session's fast feed watches `ids`, asked now."""
+        got = self.conn.ask({"op": "subscribe", "ids": list(ids)})
+        if got.get("op") == "refusal":
+            return Refusal.from_json(got.get("refusal", {}))
+        sub = got.get("subscribed", {})
+        watching = set(sub.get("ids", ())) if isinstance(sub, dict) else set()
+        self.conn.feed = {k: v for k, v in self.conn.feed.items() if k in watching}
+        return sub
+
+    def land(self, batch: Batch, by: Any = None) -> Reply:
+        """`batch` landed in the engine's next frame and its reply waited for."""
+        # DEBT: panel-asks-at-once
+        got = self.conn.ask({"op": "batch", "batch": batch.to_json()})
+        if got.get("op") == "reply":
+            return Reply.from_json(got.get("reply", {}))
+        r = got.get("refusal")
+        return Reply(False, Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no reply"))
+
+    # ---- pictures: the host's provider ----
+
+    def share_picture(self, by: Any, kind: Any, pid: Any = "", ids: Any = None) -> dict[str, Any] | Refusal:
+        """Where picture `pid` of `kind` is published for another process, asked now over
+        the ``picture`` op (`Surface.share_picture`)."""
+        msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
+        if ids is not None:
+            msg["ids"] = list(ids)
+        got = self.conn.ask(msg)
+        if got.get("op") == "picture":
+            return got.get("picture", {})
+        r = got.get("refusal")
+        return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
+
+    def picture(self, by: Any, kind: str, pid: str, at: float | None = None) -> Any:
+        return self.pictures.picture(kind, pid, at)
+
+    def ask_pictures(self, by: Any, kind: str, ids: Any, play: str | None = None) -> None:
+        self.pictures.ask_pictures(kind, ids, play)
+
+
+class RemoteDevice:
+    """A `ClientsDevice` reached over `conn`: a batch sent as a ``batch``,
+    its reply handed to its ``answer`` when it arrives. The engine's own
+    frame lands it; `poll` does nothing."""
+
+    def __init__(self, conn: Connection):
+        self.conn = conn
+
+    def send(self, by: Any, batch: Batch, answer: Callable[[Reply], object] | None = None) -> Refusal | None:
+        def heard(got: dict[str, Any]) -> None:
+            if answer is None:
+                return
+            if got.get("op") == "reply":
+                answer(Reply.from_json(got.get("reply", {})))
+            else:
+                r = got.get("refusal")
+                answer(Reply(False, Refusal.from_json(r) if isinstance(r, dict)
+                             else Refusal(REFUSED, "no reply")))
+        self.conn.send({"op": "batch", "batch": batch.to_json()}, heard)
+        return None
+
+    def poll(self, dt: float, now: float) -> None:
+        return None
+

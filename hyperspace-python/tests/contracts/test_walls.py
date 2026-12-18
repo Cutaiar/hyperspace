@@ -77,7 +77,7 @@ PATCH_MODULES = _mods(
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
-    "hotreload", "watchdog", "daemon", "cli", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "hotreload", "watchdog", "daemon", "cli", "controlwindow", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
     "osc", "ingest", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
@@ -88,8 +88,10 @@ BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "
                     "learnspec", "undospec")
 # above both: the panel, the edit layer, the control API and the headless tools, which may
 # read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
-# the package's; `browser`: the browser bridge, a process of its own importing none of it)
-ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "surface", "browser")
+# the package's; `browser`: the browser bridge, a process of its own importing none of it;
+# `panelmain`: the panel's own process, which reaches the engine over the wire alone)
+ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "surface", "browser",
+              "panelmain")
 
 # The named surface: every way a patch module reaches a module of the meta controller's today,
 # (module, what it imports, the names) and why. A new crossing fails the wall until it is named

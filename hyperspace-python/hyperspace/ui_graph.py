@@ -370,6 +370,9 @@ PATCH_W = 232.0          # the patch's block on the head (`_patch_block`)
 CANVAS_W = 232.0         # …and the canvas's (`_canvas_block`)
 PATCH_NAME_Y = 20.0      # px from a block's top to the row under its title
 NO_PATCH = "no patch loaded"
+KINECT_KINDS = ("kinect", "kinect2")     # the device kinds whose panes drive the device itself
+KINECT_ELSEWHERE = ("this Kinect's controls read the device itself, so only a panel in the engine's "
+                    "own process draws them")
 RAIL_PAD = 8.0           # px between the rail's edge and its cards
 RAIL_LIFT = 2.0          # px the rail's child starts over its first card (`_rail`)
 RAIL_ID = "graph.rail.toggle"       # the rail's shut / open button
@@ -1065,7 +1068,10 @@ def page(panel, dt: float) -> None:
     view = view_of(panel)
     st = _state(panel)
     if view is None:            # no canvas without a router; the sections all the same
-        imgui.text_disabled("no router attached")
+        client = ui_client.of(panel)
+        imgui.push_text_wrap_pos(0.0)
+        imgui.text_disabled((client.graph_refused if client is not None else "") or "no router attached")
+        imgui.pop_text_wrap_pos()
         st["sel_page"] = None
         if st["machine"] is None:
             st["machine"] = machine_of(panel)
@@ -6580,6 +6586,13 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
             ui._micro("dials")
             panel._dials()
         return                                  # — the picture says what the port lines would
+    client = ui_client.of(panel)
+    if (client is not None and client.remote and n.kind == "device"
+            and getattr(n.ref, "kind", "") in KINECT_KINDS):
+        imgui.push_text_wrap_pos(0.0)
+        imgui.text_disabled(KINECT_ELSEWHERE)   # DEBT: kinect-pane-device-object
+        imgui.pop_text_wrap_pos()
+        return
     found = _kinect_of(panel, n)
     if found is not None:                       # a Kinect's controls and telemetry
         pane, kinect = found
