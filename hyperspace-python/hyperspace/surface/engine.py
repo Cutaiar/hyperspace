@@ -333,8 +333,8 @@ class Surface:
 
     def lines(self, by: Client, *, dirty: bool = True) -> dict[str, Any] | Refusal:
         """The library's warning, error and status lines on `by`'s deck, and
-        its install as the panel shows it (`library.lines`), whether the
-        install moved off its file only with `dirty`. Cheap enough to read a
+        the meta controller's as the panel shows it (`library.lines`), with
+        `dirty` whether it has changes not yet saved. Cheap enough to read a
         frame."""
         if not isinstance(dirty, bool):
             return Refusal(BAD_VALUE, f"lines takes dirty as true or false, not {dirty!r}")
@@ -815,13 +815,6 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the players")
         return players.players(*self._held(self.deck_of(by)))
-
-    def loose(self, by: Client) -> dict[str, Any] | Refusal:
-        """What the Mac sees that no entry reads (`players.loose`). It looks at the
-        hardware: asked once a second at most. The ``panel`` role's alone."""
-        if by.role != PANEL:
-            return Refusal(ROLE, f"a {by.role} client may not read the devices")
-        return players.loose(self._held(self.deck_of(by))[1])
 
     def status(self, by: Client) -> dict[str, Any] | Refusal:
         """The SYSTEM page's status lines on `by`'s deck: the hot reloader's,
@@ -1570,7 +1563,7 @@ class Surface:
         e = graphview.Edit(table, deck.reg, getattr(deck, "router", None), profile=profile,
                            graph=getattr(lp, "graph", None), push=push)
         e.loaded_patch = lp
-        e.show = getattr(getattr(lp, "lib", None), "install", None)
+        e.show = getattr(getattr(lp, "lib", None), "meta_state", None)
         store = getattr(self.devices, "store", None)
         e.device_entries = (lambda: list(store.raw)) if store is not None else (lambda: ())
         return e

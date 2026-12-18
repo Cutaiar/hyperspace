@@ -7,7 +7,7 @@ from types import SimpleNamespace as NS
 
 from imgui_bundle import imgui
 
-from hyperspace import ui_graph, ui_media
+from hyperspace import devicesettings, ui_graph, ui_media
 from hyperspace.media.folder import Entry
 from support.loadable import have_channels
 from support.media_channels import EIGHT
@@ -47,31 +47,20 @@ class FakeFolder:
         return f
 
 
-class FakeStore:
-    """The shared device list's face NDI's Find reads and writes: its entries, who is on
-    here, adopt."""
-
-    def __init__(self, raw=()):
-        self.raw, self.here = list(raw), {}
-
-    def adopt(self, entry):
-        self.raw.append(entry)
-        return entry["role"]
-
-    def is_on(self, role):
-        return self.here.get(role, True)
-
-    def set_here(self, role, on):
-        self.here[role] = on
-
-
 class FakeDevices:
-    """The device list's face the library reads: the live feeds it found, its shared list
-    (`store`) and its relist; no devices of its own."""
+    """The device registry's face the library reads: the live feeds it found, the
+    app's own NDI receiver as this Mac's settings under `home` list it, and its
+    relist; no other device."""
 
-    def __init__(self, feeds=None, store=None):
-        self.feeds, self.store = dict(feeds or {}), store
+    def __init__(self, feeds=None, home=None):
+        self.feeds, self.ctx = dict(feeds or {}), NS(home=home)
         self.relisted: list[int] = []
+
+    def get(self, role):
+        if role != "ndi" or self.ctx.home is None:
+            return None
+        return NS(entry=devicesettings.over(self.ctx.home, {"role": "ndi", "kind": "ndi",
+                                                            "enabled": True}))
 
     def __iter__(self):
         return iter(())
@@ -93,14 +82,14 @@ def entry(sid, status="ready", kind="still"):
     return Entry(sid, None, kind, 1, 1.0, "", status)
 
 
-def attach(rig, folder=None, feeds=None, store=None):
+def attach(rig, folder=None, feeds=None, home=None):
     """The library's inputs as app.py gives them: the folder and the channels (`panel.media`),
-    and the device list the engine reaches (`Surface.devices`): the live feeds it found
-    (`feeds`) and its shared list (`store`); the patch holding channels a–h."""
+    and the device registry the engine reaches (`Surface.devices`): the live feeds it found
+    (`feeds`) and this Mac's settings (`home`); the patch holding channels a–h."""
     state = rig.reg.media
     have_channels(rig, EIGHT)
     rig.panel.media = NS(folder=folder, state=state)
-    rig.api.devices = FakeDevices(feeds, store)
+    rig.api.devices = FakeDevices(feeds, home)
     return state
 
 

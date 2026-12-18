@@ -52,14 +52,16 @@ second, never driven: a tilt, an LED colour or an infrared brightness is
 sent only for a `request`, and a request that was waiting when the sensor
 went away or the device closed is dropped, not sent to the next connection.
 The entry's `near`, `far`, `centre`, `step` and `mirror` can be changed for
-this run (`place`); they are never written back (`devicelist` keeps a
-role's entry as it is).
+this run (`place`); they are never written back.
 
 A stream that starts may say nothing at all, with no error: with both on,
 the colour (or the depth, if it starts second) came up in about 4 of 10
 tries on a 1414 under macOS 26, in libfreenect's own example too. Stopping
 and starting the silent stream brings it up, so `Sensor` does that every
 `QUIET_S` until it speaks.
+
+**People.** The 360 finds none: the frame loop's `_find_people` does
+nothing here, and the Kinect v2 (`kinect2`) gives it its own.
 
 libfreenect is not a Python package (``brew install libfreenect``); it is
 loaded inside the thread, so importing the app needs none of it."""
@@ -75,7 +77,9 @@ import queue
 import sys
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from typing import Any
 
 import numpy as np
 
@@ -90,6 +94,8 @@ from .kinectspec import (
     LEDS,
     RADAR_COLS,
     TILT_MAX,
+    USB_CAMERA,
+    USB_VENDOR,
     H,
     Options,
     W,
@@ -110,17 +116,18 @@ _RES_MEDIUM, _VIDEO_RGB, _VIDEO_IR_8BIT, _DEPTH_REGISTERED, _DEPTH_MM = 1, 0, 2,
 _MOTOR, _CAMERA, _LOG_ERROR = 0x01, 0x02, 1
 IR_H = 488           # libfreenect's 8-bit infrared picture is 640 × 488
 STATS_S = 0.25       # the telemetry is made this often at most
-RADAR_ROWS = (180, 300)  # …in this band of rows round the optical axis: a slice, not the floor or the ceiling
+RADAR_BAND = 60          # …in the rows this far above and below the optical axis: a slice, not the floor or the ceiling
 WATCH_S = 2.0            # the pane's measures are made only while it has looked this lately
 TILT_POLL_S = 0.3    # the motor's state is read this often at most (a blocking control transfer)
 REQUESTS_PER_READ = 8    # requests served between two reads: the events keep being pumped
-USB_VENDOR, USB_CAMERA = 0x045E, 0x02AE      # the Xbox NUI Camera
 BCD_1414 = 267                               # its bcdDevice on a model 1414
 # the sink channels, `<role>:<k>`: a saved row names the number, so this list is append-only
 SINK_CHANNELS = (("ir", "infrared brightness"), ("exposure", "exposure time"))
 SINK_S = 0.2         # a sink's value is sent at most this often, and only when it changed
 TILT_STATUS = {0: "stopped", 1: "limit", 4: "moving"}
 _FAR_GREY, _NEAR_GREY = 40, 255     # the depth picture's shades at `far` and at `near`
+
+
 
 
 class Fault(Exception):
@@ -152,15 +159,16 @@ def deproject(depth: np.ndarray, focal: float, o: Options,
 
 
 def radar_profile(depth: np.ndarray) -> tuple[int, ...]:
-    """The radar's data, straight from libfreenect's millimetres: the nearest
-    reading in each of `RADAR_COLS` columns (every 8th), over the band of rows
-    `RADAR_ROWS` round the optical axis; 0 where a column read nothing. About
-    10 000 pixels and no trigonometry: the pane turns a column and its depth
-    into a point (lateral = (x − W/2) · z / focal, forward = z). Left to right
-    in the picture's own order; the pane mirrors as `deproject` does."""
-    w = depth.shape[1]
+    """The radar's data, straight from the sensor's millimetres: the nearest
+    reading in each of `RADAR_COLS` columns (every `w // RADAR_COLS`-th), over
+    the `RADAR_BAND` rows either side of the optical axis; 0 where a column
+    read nothing. About 10 000 pixels and no trigonometry: the pane turns a
+    column and its depth into a point (lateral = (x − W/2) · z / focal,
+    forward = z). Left to right in the picture's own order; the pane mirrors
+    as `deproject` does."""
+    h, w = depth.shape
     step = w // RADAR_COLS
-    band = depth[RADAR_ROWS[0]:RADAR_ROWS[1], step // 2::step]
+    band = depth[h // 2 - RADAR_BAND:h // 2 + RADAR_BAND, step // 2::step][:, :RADAR_COLS]
     near = np.where(band == 0, np.uint16(65535), band).min(axis=0)
     return tuple(int(v) if v != 65535 else 0 for v in near)
 
@@ -695,6 +703,8 @@ class Telemetry:
     said: str = ""                   # the last request's outcome
     can: dict = field(default_factory=dict)      # control → why not ("" it can)
     focal: float = FOCAL             # the depth camera's, pixels (the radar's fan)
+    size: tuple = (W, H)             # the depth picture's width and height, pixels
+    gain: float | None = None        # the colour camera's analog gain, where it says
     radar: tuple | None = None       # `radar_profile` of the last measure, mm a column (None until measured)
     radar_kept: tuple | None = None  # …of the cropped picture (None: no crop, every reading kept)
 
@@ -703,8 +713,8 @@ class Picture(SharedSource):
     """One of the sensor's pictures as a media source: the device's thread
     fills it while a channel holds it."""
 
-    def __init__(self, sid: str, clock=time.monotonic):
-        super().__init__(sid, kind="kinect", clock=clock)
+    def __init__(self, sid: str, clock=time.monotonic, kind: str = "kinect"):
+        super().__init__(sid, kind=kind, clock=clock)
         self._n = 0
 
     def put(self, px: np.ndarray) -> None:
@@ -715,13 +725,35 @@ class Picture(SharedSource):
 class KinectDevice(devices.Base):
     """A Kinect (see the module docstring). `sensor` makes the thing with
     `open`, `read`, `close` and `focal` (and, to be steered, `apply`, `poll`
-    and `info`); a test passes its own."""
+    and `info`); a test passes its own.
+
+    What is the model's and not the thread's is on the class: the kind and
+    the media kind of its pictures, the depth picture's size, a focal length
+    to start from, its sink channels, its entry's `Options`, and how a
+    request and a placement are checked. `kinect2.Kinect2Device` is another
+    model by these alone."""
 
     kind = "kinect"
     kind_words = "Kinect"
+    join_s = JOIN_S                     # how long a close waits for the device's thread
+    media = "kinect"                    # its pictures' media kind: ``<media>:<role>/depth``
+    size = (W, H)                       # the full depth picture, pixels
+    focal_guess = FOCAL                 # until the sensor says
+    sink_channels = SINK_CHANNELS
+    options_type = Options
+
+    @staticmethod
+    def check_request(kind: str, value) -> tuple[object, str]:
+        """A request's value made right, or why it is refused (`kinectspec.check`)."""
+        return check(kind, value)
+
+    @staticmethod
+    def check_place(o, changes: dict):
+        """`o` placed by `changes`, or why not (`kinectspec.placed`)."""
+        return placed(o, changes)
 
     def __init__(self, role: str, entry: dict | None = None,
-                 ctx: devices.Context | None = None, *, io=None, sensor=Sensor):
+                 ctx: devices.Context | None = None, *, io=None, sensor: Callable[..., Any] = Sensor):
         super().__init__(role, entry, ctx, io=io)
         self._make = sensor
         self.cloud: devices.PointCloud | None = None
@@ -734,7 +766,7 @@ class KinectDevice(devices.Base):
         self._live = False
         self._fps = 0.0
         self._shown: np.ndarray | None = None     # the video picture published last
-        self._o = Options()                       # this run's: the entry's, and what `place` changed
+        self._o = self.options_type()              # this run's: the entry's, and what `place` changed
         self._crop: tuple[crops.CropQuad, ...] = ()   # the on-air patch's (`set_crop`)
         self._tele = Telemetry()
         self.tracker: bodytrack.BodyTracker | None = None
@@ -754,24 +786,24 @@ class KinectDevice(devices.Base):
         self._radar: tuple | None = None
         self._radar_kept: tuple | None = None
         self._watched = float("-inf")
-        self._focal = FOCAL
+        self._focal = self.focal_guess
         self._look: tuple[float | None, float | None, float | None] = (None, None, None)
         self._said = ""
 
     def open(self) -> None:
         """The entry checked and the thread started; nothing here waits."""
-        o = self._o = Options.of(self.entry)
-        names = ("depth", "color") if o.colors else ("depth",)
-        self._pictures = {f"kinect:{self.role}/{n}": Picture(f"kinect:{self.role}/{n}")
-                          for n in names}
+        o = self._o = self.options_type.of(self.entry)
+        names = ("depth", o.video) if o.video != "off" else ("depth",)
+        self._pictures = {sid: Picture(sid, kind=self.media)
+                          for sid in (f"{self.media}:{self.role}/{n}" for n in names)}
         self._fault, self._live, self.cloud, self._fresh, self._fps = "", False, None, None, 0.0
         self._reset_counts()
-        self._tele = Telemetry()
-        self.tracker = devices._new_tracker(self.tracker, f"kinect-{self.role}")
+        self._tele = Telemetry(focal=self.focal_guess, size=self.size)
+        self._new_trackers()
         prev, self._stop = self._thread, threading.Event()
         q = self._requests = queue.SimpleQueue()
         self._thread = threading.Thread(target=self._run, args=(o, self._stop, prev, q),
-                                        name=f"kinect-{self.role}", daemon=True)
+                                        name=f"{self.kind}-{self.role}", daemon=True)
         self._thread.start()
 
     @property
@@ -801,7 +833,7 @@ class KinectDevice(devices.Base):
         time, as sink ports ``<role>:<k>``. The tilt, the LED and the streams are the
         pane's alone: a motor is not for a modulator to move."""
         return tuple(devices.Port(str(k), label, group="camera", scheme=self.role)
-                     for k, (_, label) in enumerate(SINK_CHANNELS))
+                     for k, (_, label) in enumerate(self.sink_channels))
 
     @property
     def driven(self) -> frozenset[str]:
@@ -814,20 +846,23 @@ class KinectDevice(devices.Base):
         no more often than `SINK_S`. With no row on a channel nothing is sent, so the
         pane's slider stays the only hand on it. A request refused (no sensor, auto
         exposure on) is tried again, and said in the telemetry."""
+        chans = self.sink_channels
+        if not chans:
+            return
         rows = getattr(self.table, "sinks", None)
         vals: dict[int, float] = {}
         if rows is not None:
             from .routing import sink_values
             vals = sink_values(rows(self.role), reg, analyzer)
-        self._driven = frozenset(SINK_CHANNELS[k][0] for k in vals if 0 <= k < len(SINK_CHANNELS))
+        self._driven = frozenset(chans[k][0] for k in vals if 0 <= k < len(chans))
         now = time.monotonic()
-        for kind in (c for c, _ in SINK_CHANNELS if c not in self._driven):
+        for kind in (c for c, _ in chans if c not in self._driven):
             self._confirmed.pop(kind, None)     # a row that stopped driving it: back on the route, it is sent again
             self._tried.pop(kind, None)
         for k, u in vals.items():
-            if not 0 <= k < len(SINK_CHANNELS):
+            if not 0 <= k < len(chans):
                 continue
-            kind = SINK_CHANNELS[k][0]
+            kind = chans[k][0]
             v = sink_value(kind, u)
             # asked again until the sensor has TAKEN it (a refusal is not that: auto exposure on, no sensor),
             # and not before `SINK_S` after the last ask
@@ -840,6 +875,20 @@ class KinectDevice(devices.Base):
     def body(self) -> skeleton.Body | None:
         """The newest body fitted to this Kinect's cloud (`bodytrack`), or None."""
         return None if self.tracker is None else self.tracker.body
+
+    def _new_trackers(self) -> None:
+        """The trackers that read this sensor's frames, made again before its
+        thread starts (each keeps its settings): the body fit's."""
+        self.tracker = devices._new_tracker(self.tracker, f"{self.kind}-{self.role}")
+
+    def _close_trackers(self) -> None:
+        if self.tracker is not None:
+            self.tracker.close()
+
+    def _find_people(self, s, rgb: np.ndarray | None, depth: np.ndarray, t: float, n: int,
+                     view: skeleton.View, o: Options) -> None:
+        """Offer a frame to the people tracker, on the device's thread. The
+        360 finds no people: nothing."""
 
     @property
     def telemetry(self) -> Telemetry:
@@ -856,7 +905,7 @@ class KinectDevice(devices.Base):
         this run (`placed`): "" when it took, else why not. The entry is not
         written — it is the device list's, which a role's is never rewritten
         in — so opening the device again starts from the entry."""
-        o, why = placed(self._o, changes)
+        o, why = self.check_place(self._o, changes)
         if o is not None:
             self._o = o
         return why
@@ -877,7 +926,7 @@ class KinectDevice(devices.Base):
         between two reads; the outcome is `telemetry.said`. Asked of no
         connected sensor, it is refused, and what was waiting when a sensor
         went away is dropped, never sent to the next one."""
-        v, why = check(kind, value)
+        v, why = self.check_request(kind, value)
         if why:
             return why
         if self._thread is None or self._stop.is_set() or not self._live:
@@ -894,20 +943,19 @@ class KinectDevice(devices.Base):
             self.cloud = devices.PointCloud(pts, now, n, cols)
 
     def close(self) -> None:
-        """The thread stopped and waited for within `JOIN_S`: a sensor left
+        """The thread stopped and waited for within `join_s`: a sensor left
         streaming may need its power pulled. Requests still waiting are
         dropped."""
         self._stop.set()
         t = self._thread
         if t is not None:
-            t.join(JOIN_S)
+            t.join(self.join_s)
             if not t.is_alive():
                 self._thread = None
         self._drop(self._requests)
         self._live, self.cloud, self._fresh, self._pictures = False, None, None, {}
         self._tele = replace(self._tele, live=False, depth_fps=0.0, video_fps=0.0, can={})
-        if self.tracker is not None:
-            self.tracker.close()
+        self._close_trackers()
         super().close()
 
     # -- the thread ----------------------------------------------------------
@@ -997,7 +1045,7 @@ class KinectDevice(devices.Base):
             except Exception as e:  # noqa: BLE001 — a request that failed is said, not fatal
                 said = f"{kind}: {type(e).__name__}: {e}"
             self._said = said or f"sent {kind}{'' if value is None else f' {value}'}"
-            if not said and kind in ("ir", "exposure") and value is not None:
+            if not said and kind in dict(self.sink_channels) and value is not None:
                 self._confirmed[kind] = int(value)      # the sensor took it (a manual one too)
             if kind == "video" and not said:
                 self._video_began(s)
@@ -1013,9 +1061,9 @@ class KinectDevice(devices.Base):
         self._shown = None
         pics = self._pictures
         want = {"color": "color", "ir": "ir"}.get(o.video)
-        sid = f"kinect:{self.role}/{want}"
+        sid = f"{self.media}:{self.role}/{want}"
         if want and sid not in pics:
-            self._pictures = {**pics, sid: Picture(sid)}
+            self._pictures = {**pics, sid: Picture(sid, kind=self.media)}
 
     def _publish(self, s, t: float, force: bool = False) -> None:
         """The telemetry, at most every `STATS_S` (and at once after a request)."""
@@ -1046,7 +1094,8 @@ class KinectDevice(devices.Base):
             target=info.get("target"), ir=info.get("ir"), exposure=info.get("exposure"),
             flags=info.get("flags", {}), video=info.get("video", self._o.video),
             log=info.get("log", ""), said=self._said, can=info.get("can", {}),
-            focal=self._focal, radar=self._radar, radar_kept=self._radar_kept)
+            focal=self._focal, size=self.size, gain=info.get("gain"), radar=self._radar,
+            radar_kept=self._radar_kept)
 
     def watch(self) -> None:
         """The pane looked just now. The share, the nearest and median depth and
@@ -1054,14 +1103,14 @@ class KinectDevice(devices.Base):
         (`WATCH_S`): a Kinect nobody is looking at pays for none of it."""
         self._watched = time.monotonic()
 
-    def _measure(self, depth: np.ndarray, focal: float = FOCAL,
+    def _measure(self, depth: np.ndarray, focal: float | None = None,
                  cut: np.ndarray | None = None) -> None:
         """What the depth picture reads, a few times a second: the share of
         pixels with a reading, and the nearest and median of those, metres
         (a view filled by something very close reads as a share that falls),
         and the radar's profile; `cut`, the picture the crop left, its
         profile too (`Telemetry.radar_kept`)."""
-        self._focal = focal if focal and focal > 0 else FOCAL
+        self._focal = focal if focal and focal > 0 else self.focal_guess
         self._radar = radar_profile(depth)
         self._radar_kept = None if cut is None or cut is depth else radar_profile(cut)
         read = depth[depth > 0]
@@ -1070,8 +1119,10 @@ class KinectDevice(devices.Base):
 
     def _made(self, n: int, s, o: Options, depth: np.ndarray, rgb: np.ndarray | None) -> None:
         raw, quads = depth, self._crop
+        focal = float(s.focal or self.focal_guess)
+        w, h = self.size
         if quads:
-            lim = crops.limits(quads, float(s.focal or FOCAL), (depth.shape[0], depth.shape[1]), (W, H))
+            lim = crops.limits(quads, focal, (depth.shape[0], depth.shape[1]), (w, h))
             depth = crops.cut(depth, lim)
         video = rgb is not None and rgb.ndim == 3
         pts, cols = deproject(depth, s.focal, o, rgb if o.colors and video else None)
@@ -1082,11 +1133,12 @@ class KinectDevice(devices.Base):
         self._points = len(pts)
         t = time.monotonic()
         tr = self.tracker
+        view = skeleton.View(focal, w, h, o.centre, o.mirror, o.step)
         if tr is not None and tr.wanted:
             depth.flags.writeable = False
-            tr.offer(pts, t, n, depth=depth,
-                     view=skeleton.View(s.focal or FOCAL, W, H, o.centre, o.mirror, o.step),
+            tr.offer(pts, t, n, depth=depth, view=view,
                      up=skeleton.up_from_accel(self._tele.accel, o.mirror))
+        self._find_people(s, rgb, depth, t, n, view, o)
         if t - self._measured >= STATS_S and t - self._watched < WATCH_S:
             self._measured = t
             self._measure(raw, s.focal, depth)     # as the sensor gave it, and cropped

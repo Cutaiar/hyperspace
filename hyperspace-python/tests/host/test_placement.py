@@ -455,13 +455,13 @@ def test_settle_turns_names_into_indices_once_and_places_there(monkeypatch, tmp_
     # the list's first entry there, so a name given only in `[[output.screens]]` reaches it
     p = tmp_path / "config.toml"
     p.write_text('[[output.screens]]\nmonitor = "MStar #2"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     g, (slots, _) = _open_twins(monkeypatch, cfg, tmp_path, LAPTOP_MON, MSTAR_RIGHT, MSTAR_LEFT)
     assert g.pos[slots[0].win] == (3648 + 16, 16) and slots[0].monitor == 1
     assert "notes" not in cfg
     # a name no screen has: -1, as output 1 always opens, and said once
     p.write_text('[[output.screens]]\nmonitor = "nothing"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     g, (slots, _) = _open_twins(monkeypatch, cfg, tmp_path, LAPTOP_MON, MSTAR_LEFT)
     assert slots[0].opened and slots[0].monitor == -1
     assert cfg["notes"] == [("config: [output] monitor = 'nothing' matches no screen "

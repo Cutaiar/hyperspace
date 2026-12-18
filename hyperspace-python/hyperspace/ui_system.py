@@ -4,7 +4,7 @@ attention, read at a glance from across a room.
 Top to bottom (`page`):
 
 - **the loud lines**: a failed hot reload, a restart needed, a shared library
-  missing, config.toml unread, the dream worker off — one amber card, large,
+  missing, the config unread, the dream worker off — one amber card, large,
   never folded away (`loud`);
 - **performance**: the frame-time card (the mean and its jitter as large
   numbers, the last seconds as a trace against a dashed 60 fps line, its
@@ -12,6 +12,10 @@ Top to bottom (`page`):
   a frame, the stalls), the deck card (the deck on air's GPU cost per node as
   one stacked bar, what the deck off air costs, what its draws raised), and
   the panel's own cost under a closed fold;
+- **Apple Vision**, while a listed Kinect v2 finds people: three small cards
+  (`vision_card`): Vision's cost per picture and what it runs on, the Neural
+  Engine's power (`hwload`: no busy share is readable without root), the
+  GPU's busy share and power;
 - **devices**: a tile per listed device (`tiles`) — its role, its state as a
   word in a chip, its kind and its last words; a state differs in border and
   brightness as well as colour; analyzers inside their source's tile; a
@@ -24,7 +28,7 @@ Top to bottom (`page`):
 - **gamepad**: the sticks' feel and its plot;
 - **setup & files**: a closed fold titled with the hot reload's state — the
   switches, Restart, what a launch opens (`launch`), where the library is,
-  the install, config's notes.
+  a meta controller save that failed, config's notes.
 
 Everything is read through the panel's client (`PanelClient.status`,
 `surface.status.read`) and drawn on the window's draw list as cards, in the
@@ -82,7 +86,7 @@ GPU_WARN = 0.9          # the GPU's share of a frame over this is amber
 LAUNCH_WORDS = ("the startup patch", "the latest patch", "the start screen")
 LAUNCH_LABEL = "a launch opens"
 LAUNCH_W = 200.0        # px: its drop-down, at most
-LAUNCH_TIP = ("What this Mac opens when the app starts: the install's startup patch; the patch "
+LAUNCH_TIP = ("What this Mac opens when the app starts: the meta controller's startup patch; the patch "
               "loaded or saved last on this Mac; or the startup patch with a start screen of the "
               "recent patches over the panel. It takes hold at the next launch.")
 RECENT_PRESSES = 3      # the desk's presses shown as rows; the rest under the fold
@@ -90,12 +94,12 @@ RECENT_PRESSES = 3      # the desk's presses shown as rows; the rest under the f
 LEARN_TIP = "right-click any control to learn or unbind"
 STALL_TIP = ("a frame took over 2 s, or kill -USR1 asked for a dump: every thread's stack, "
              "newest at the end")
-LIBRARY_TIP = ("patches and installs as JSON, in the [library] path folder alone; edit a file "
+LIBRARY_TIP = ("patches as JSON, in the [library] path folder alone; edit a file "
                "and the app follows")
-MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, hands.json, "
-               "machine.json (what this Mac remembers), logs")
+MACHINE_TIP = ("this machine's own files: machine.json (what this Mac remembers, and its "
+               "meta controller, its rows among it), logs")
 NO_REGISTRY = "no device registry"
-NO_DEVICES = "no devices — drag one from the player board's tray"
+NO_DEVICES = "no devices — plug one in"
 
 
 def said(text: str, colour: imgui.ImVec4) -> None:
@@ -265,7 +269,7 @@ def _status(panel) -> dict:
 
 def loud_lines(panel, st: dict) -> list[str]:
     """What must not hide in a fold, in this order: the hot reload's error and
-    its restart, a shared library missing, config.toml's error, why the
+    its restart, a shared library missing, the config's error, why the
     dream worker is off."""
     out: list[str] = []
     rel = st.get("reload")
@@ -480,6 +484,63 @@ def small_cards(st: dict) -> None:
         _wide_line(stall["error"], ui.CAUTION_TEXT, ui.CAUTION)
     elif stall is not None and stall.get("line"):
         _wide_line(stall["line"], ui.CAUTION_TEXT, None)
+
+
+VISION_TIP = ("Apple Vision finds the people on a Kinect v2's infrared. Its cost is a picture's, "
+              "on the hardware it was put on. The Neural Engine's figure is its power over the last "
+              "second: macOS keeps no busy share for it that a program can read without root, and its "
+              "power is about 0 W idle. The GPU's is the share of the last second it was awake, "
+              "and its power.")
+ANE_NO_SHARE = "power: no busy share without root"
+
+
+def vision_cards(v: dict) -> list[tuple[str, str, tuple[str, ...]]]:
+    """The Vision card's three figures from the status read's ``vision``
+    (`surface.status.vision`): (title, value, its words under it from
+    longest to shortest). The tracker shown is the first one asked for, else
+    the first listed."""
+    ts = v.get("trackers") or []
+    t = next((t for t in ts if t["wanted"]), ts[0] if ts else None)
+    if t is None or not t["wanted"]:
+        vis = ("Vision", "—", ("not asked: find people on a Kinect v2", "not asked"))
+    elif t["said"] or not t["device"]:
+        vis = ("Vision", "—", (t["said"] or "starting", "waiting"))
+    else:
+        vis = ("Vision", f"{t['ms']:.1f} ms",
+               (f"{t['device']} · {t['rate']:.0f} /s · {t['role']}", f"{t['device']} · {t['rate']:.0f} /s",
+                t["device"]))
+    ane, gpu_w, busy = v.get("ane_w"), v.get("gpu_w"), v.get("gpu_busy")
+    ne = ("Neural Engine", "—" if ane is None else f"{ane:.1f} W", (ANE_NO_SHARE, "power"))
+    gw = "" if gpu_w is None else f" · {gpu_w:.1f} W"
+    gpu = ("GPU", "—" if busy is None else f"{busy * 100:.0f}%", (f"busy{gw}", "busy"))
+    return [vis, ne, gpu]
+
+
+def vision_card(st: dict) -> None:
+    """Apple Vision and the hardware it runs on (`vision_cards`): three small
+    cards abreast, or stacked where one would be under `SMALL_MIN_W`; why
+    the load is unknown under them. Nothing while no Kinect finds people."""
+    from . import ui
+    v = st.get("vision")
+    if not v:
+        return
+    heading("Apple Vision", tip=VISION_TIP)
+    cards = vision_cards(v)
+    dl, x, y, w = _block()
+    line = measure("0", "ui", TEXT_PX).y
+    h = PAD + line + measure("0", "num", NUM_PX).y + line + PAD
+    cw = (w - 2 * GAP) / 3
+    if cw >= SMALL_MIN_W:
+        for i, (title, value, subs) in enumerate(cards):
+            _small(dl, x + i * (cw + GAP), y, cw, h, title, value, subs, ui.TEXT, None)
+        _advance(w, h)
+    else:
+        for title, value, subs in cards:
+            dl, x, y, w = _block()
+            _small(dl, x, y, w, h, title, value, subs, ui.TEXT, None)
+            _advance(w, h)
+    if v.get("load_said"):
+        _wide_line(v["load_said"], ui.SOFT, None)
 
 
 def _wide_line(text: str, colour: imgui.ImVec4, border: imgui.ImVec4 | None) -> None:
@@ -1059,8 +1120,9 @@ def launch(panel, lines: dict | None) -> None:
 def setup(panel, st: dict) -> None:
     """A fold closed until opened, titled with the hot reload's state: the
     switches, Restart, where the library is (a missing one is a loud line
-    instead), what a launch opens, the install and config's notes."""
-    from . import ui, ui_client, ui_knob_lab, ui_loadable, ui_nav
+    instead), what a launch opens, a meta controller save that failed and
+    config's notes."""
+    from . import ui, ui_client, ui_knob_lab, ui_nav
     rel = st.get("reload")
     title = "Setup & files" + (f" · hot reload {rel['status'] or 'watching'}"
                                if rel is not None else "")
@@ -1087,10 +1149,9 @@ def setup(panel, st: dict) -> None:
         imgui.text_colored(ui.SOFT, text)
         if imgui.is_item_hovered():
             ui.tooltip(MACHINE_TIP if text.startswith("machine:") else LIBRARY_TIP)
-    imgui.pop_text_wrap_pos()
-    if lines is not None:
-        ui_loadable.show_line(panel, lines)      # the install: the rig's, so it is here
-    imgui.push_text_wrap_pos(0.0)
+    if lines is not None and lines.get("meta"):
+        said(lines["meta"], ui.RED)              # the meta controller's save failed
+        imgui.text_colored(ui.RED, lines["meta"])
     for note in panel.config_notes:
         said(note, ui.SOFT)
         imgui.text_colored(ui.SOFT, note)
@@ -1108,6 +1169,7 @@ def page(panel, dt: float) -> None:
     small_cards(st)
     deck_card(st)
     panel_cost(panel)
+    vision_card(st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))
     devices(st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))

@@ -162,7 +162,7 @@ def bank_rig(tmp_path):
     control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
-    reg = build_registry(view, control, audio, lib.install)
+    reg = build_registry(view, control, audio, lib.meta_state)
     clock = tempo.Clock(now=lambda: 0.0)
     lfos = lfo.LFOs(seed=2)
     envs = envelope.Envelopes()
@@ -172,7 +172,7 @@ def bank_rig(tmp_path):
     envelope.register(reg, envs, clock)
     sequencer.register(reg, seq, clock)
     lib.attach(reg)
-    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
     panel.clock, panel.view, panel.envs, panel.seq = clock, view, envs, seq
     try:
         yield NS(panel=panel, reg=reg, clock=clock, lfos=lfos, envs=envs, seq=seq)

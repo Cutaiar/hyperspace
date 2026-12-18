@@ -202,7 +202,8 @@ class Rig:
         monkeypatch.setattr(app.Presenter, "release", release)
         (tmp_path / "Drive").mkdir(exist_ok=True)
         (tmp_path / "home").mkdir(exist_ok=True)
-        self.store = DisplayList(tmp_path / "Drive", tmp_path / "home", seed=rows)
+        (tmp_path / "home").mkdir(exist_ok=True)
+        self.store = DisplayList(tmp_path / "home", seed=rows)
         self.store.sync()
         scr = placement.screens(g)
         cfg = {"output": dict(config.DEFAULTS["output"])}

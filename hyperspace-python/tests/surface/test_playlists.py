@@ -103,20 +103,12 @@ def test_create_makes_and_opens_a_list_and_never_empties_another(rig):
     assert rig.playing.key == "second" and _file(rig, "second") == []
 
 
-def test_play_at_launch_writes_the_open_list_into_the_install(rig):
-    rig.lib.install.save("Cart install")
+def test_play_at_launch_keeps_the_open_list_in_the_meta_controller(rig):
     assert _send(rig, _do("choose", name="cart")).ok
     assert _send(rig, _do("play_at_launch", on=True)).ok
-    assert rig.lib.install.plays == "cart" and rig.api.playlist(rig.panel)["at_launch"]
+    assert rig.lib.meta_state.plays == "cart" and rig.api.playlist(rig.panel)["at_launch"]
     assert _send(rig, _do("play_at_launch", on=False)).ok
-    assert rig.lib.install.plays is None
-
-
-def test_an_install_never_saved_is_said_and_refused_at_landing(rig):
-    assert _send(rig, _do("choose", name="cart")).ok
-    got = _send(rig, _do("play_at_launch", on=True))
-    assert not got.ok and "save the install first" in got.refusal.words
-    assert getattr(rig.lib.install, "plays", None) is None
+    assert rig.lib.meta_state.plays is None
 
 
 @pytest.mark.parametrize("cmd, code", [

@@ -1,20 +1,21 @@
 """Watch the Ultraleap axes in a terminal, calibrate the box, map a DAW.
 
     uv run python tools/hands_probe.py                    # live table
-    uv run python tools/hands_probe.py --calibrate 20     # sweep, write hands.json
+    uv run python tools/hands_probe.py --calibrate 20     # sweep, write the calibration
     uv run python tools/hands_probe.py --solo right.pitch # only that axis to the DAW
 
 The same thing the HANDS page shows, without the app: per axis the native
 reading (mm / degrees / 0–1), the output y after shaping and dynamics,
-and the value on its MIDI out. Uses [hands] in config.toml and the
-default setup (the app's saved setups live in its library).
+and the value on its MIDI out. Uses the device list's hands entry with this
+Mac's ``devices.leap`` laid over it (`devicesettings.over`), and the default
+setup (the app's saved setups live in its library).
 
 --calibrate N runs the page's sweep: for N seconds move each hand through
 everything it should reach; each axis's range becomes what it covered
 (2nd–98th percentile) and is written to the calibration file.
 
 The DAW port is carried here as the app's `hands-daw` sink carries it
-(`HandsIO` opens none): a `bridge.OutPort` on `[hands] out`, looked
+(`HandsIO` opens none): a `bridge.OutPort` on the entry's `out`, looked
 for again when it goes, the DAW brought up to date when it comes back.
 """
 
@@ -25,7 +26,7 @@ import sys
 import time
 from pathlib import Path
 
-from hyperspace import bridge, config
+from hyperspace import bridge, config, devicesettings, library
 from hyperspace.hands import FEATURES, PINCHES, SIDES, HandSettings, HandsIO
 
 FPS = 60
@@ -40,11 +41,14 @@ def main() -> None:
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after (0 = Ctrl-C)")
     args = ap.parse_args()
 
-    hc = dict(config.load()["hands"])
+    home = library.home()
+    entry = {"role": devicesettings.LEAP, **(config.hands_entry(config.load()) or {})}
+    hc = {k: v for k, v in devicesettings.over(home, entry).items() if k != "role"}
     for k in ("mode", "out"):
         if getattr(args, k):
             hc[k] = getattr(args, k)
-    cal = Path(hc["calibration"])
+    cal = (Path(hc["calibration"]) if hc.get("calibration") else
+           devicesettings.Place(home, devicesettings.LEAP, devicesettings.CALIBRATION))
     try:
         io = HandsIO(HandSettings.from_config(hc), hc, cal_path=cal)
     except ImportError as e:

@@ -52,8 +52,9 @@ class Source:
     def __iter__(self):
         return iter(self.devices)
 
-    def body(self, role):
+    def body(self, role, source="fit"):
         self.asked.append(role)
+        self.sources = [*getattr(self, "sources", []), source]
         return self._body
 
 
@@ -130,11 +131,14 @@ def _node(r) -> G.BodyMaskNode:
 def test_the_mask_passes_inside_the_bodys_polygon_where_the_cloud_is_drawn(ctx):
     """Wired from a cloud whose device has a body, the mask passes inside
     the polygon its hands and feet make where the shared camera draws the
-    cloud (one copy at the cloud's scale), and asks the device for the body."""
+    cloud (one copy at the cloud's scale), and asks the device for the body
+    it follows: the first person found unless set to the fitted skeleton."""
     src = Source(_body())
     r = _renderer(ctx, src)
+    _draw(ctx, r, _s(body=1), frames=1)
+    assert src.sources[-1] == "fit"
     _draw(ctx, r, _s())
-    assert "rec" in src.asked
+    assert "rec" in src.asked and src.sources[-1] == "people"
     m = _mask(r)
     scale = CloudState().scale
     vp = eye_matrix(*SIZE)
@@ -190,3 +194,24 @@ def test_a_body_mask_round_trips_and_takes_only_a_cloud():
     took = G.BODYMASK_TAKES_CLOUD.format(dst="bodymask.1.cloud")
     assert bad.notes == (f"wire hands.1 → bodymask.1.cloud — {took}",)
     assert not G._PLACE_EFFECT.fullmatch("bodymask")
+
+
+def test_a_body_missing_some_joints_makes_its_polygon_of_those_found_and_none_under_three():
+    """A person from the pose model may lack a joint (a wrist over the
+    background): the polygon is made of the joints found, if three are."""
+    body = _body()
+
+    class Missing:
+        confidence = body.confidence
+
+        def __init__(self, gone):
+            self.gone = gone
+
+        def joint(self, name):
+            return np.full(3, np.nan) if name in self.gone else body.joint(name)
+
+    whole = G.body_polygon(body, 0, FLAT, np.eye(3), (0, 0, 1, 1), (200, 100))[0]
+    one = G.body_polygon(Missing({"l_wrist"}), 0, FLAT, np.eye(3), (0, 0, 1, 1), (200, 100))
+    assert one[0] is not None and len(one[0]) == len(whole) - 1 and one[2] == ""
+    two = G.body_polygon(Missing({"l_wrist", "r_wrist"}), 0, FLAT, np.eye(3), (0, 0, 1, 1), (200, 100))
+    assert two == (None, 0.0, G.BODYMASK_TOO_FEW)

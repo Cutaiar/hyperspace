@@ -46,10 +46,9 @@ def media_dir(shared: bool) -> Path:
     home = Path(library.home())
     if not shared:
         return home / MEDIA
-    cfg_path = home / config.FILE
-    lp = config.load(cfg_path).get("library", {}).get("path", "") if cfg_path.is_file() else ""
+    lp = config.load(home).get("library", {}).get("path", "")
     if not lp:
-        sys.exit(f"no shared folder: set [library] path in {cfg_path}")
+        sys.exit(f"no shared folder: set library.path in {home / 'machine.json'}")
     return Path(lp) / MEDIA
 
 

@@ -20,12 +20,74 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### config-toml-reader
+
+- **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, the template in its docstring; the tests that build a config from TOML text (`config.read_toml`)
+- **What it does now:** the app reads its config from the machine store alone (`config.load`), but the TOML reader and the older-form checks stay in `config.py`, because `tools/migration` lifts an older `config.toml` through them and many tests write a config, or a `[[devices]]` list, as TOML text. The module docstring still writes the keys in the file's older form.
+- **The proper fix:** move `read_toml`, `loads`, `older_form` and the template into `tools/migration/machine.py`; give the tests a helper that builds a config from a dict through `config.from_sections`; write the docstring's keys as the store's.
+- **Cost while it stays:** `config.py` carries a reader the app never calls, and a reader of it meets two forms of one config.
+
+### config-keys-not-on-the-system-page
+
+- **Where:** `hyperspace/ui_system.py`, `hyperspace/config.py:load`
+- **What it does now:** the config's keys (`output`, `record`'s folder, `dream`, `trackpad`, `totem`, `segment`, `poi`, `library.path`) are set by a hand edit of `machine.json` with the app closed; the SYSTEM page shows the config's notes and error but edits none of the keys.
+- **The proper fix:** a SYSTEM page section per namespace that edits its keys through `machinestore.write`, checked as `config.load` checks them, each saying whether it applies now or at the next launch.
+- **Cost while it stays:** changing a config key means quitting the app and editing JSON by hand.
+
+### leap-not-listed
+
+- **Where:** `hyperspace/detected.py:DeviceSet`, `hyperspace/devicecatalog.py:MODELS`
+- **What it does now:** the registry lists detected hardware, the app's own devices and the meta controller's; the Leap is none of these (the catalog has no USB ids for it), so it is never listed and the hands do not run.
+- **The proper fix:** the Leap's USB ids in the catalog, read off the unit, so detection lists it as it lists the Kinects; its options and calibration are already `devices.leap` in `machine.json`.
+- **Cost while it stays:** no hands.
+
+### clouds-in-the-meta-controller
+
+- **Where:** `hyperspace/library.py:MetaState.clouds`, `hyperspace/devices.py:CloudDevice`
+- **What it does now:** a recorded point cloud plays as a `cloud` entry the meta controller holds (``meta.clouds`` in `machine.json`, role → its fields), set by a hand edit of that file with the app closed.
+- **The proper fix:** a recorded cloud is a media source of the patch that plays it (a cloud node naming its file), so no device entry holds it.
+- **Cost while it stays:** a cloud is set up by editing JSON, on each Mac.
+
+### spawn-device-fields-beyond-an-analyzers
+
+- **Where:** `hyperspace/graphview.py:land_spawn_devices`, `hyperspace/detected.py:DeviceSet.update`, `hyperspace/patches.py:DEVICE_FIELDS`
+- **What it does now:** a patch's device members (its `devices` key) land as the meta controller's analyzers; an interface is listed only by the analyzers that tap it, by its catalog role. Taking a group's setup sets an analyzer's `source`, `taps` and `name`; a differing interface's `device` or `channels` is not applied.
+- **The proper fix:** drop the `devices` key from the patch schema (the migration already rewrites it as `analyzers`), and with it `device_plan`, `land_spawn_devices` and the question that offers a group's setup.
+- **Cost while it stays:** a reader meets two ways a group carries analyzers, and one question whose interface half does nothing.
+### meta-state-in-an-install-files-shape
+
+- **Where:** `hyperspace/library.py:MetaState` (`_take`, `write`, `mark`), the install file's constants beside it (`INSTALL_SCHEMA`, `INSTALLS`, `install_refusal`, `install_stem`, `installs`)
+- **What it does now:** the meta controller's state is `MetaState` (`lib.meta_state`), saved in the machine store (`metastore`), but it still takes that state as a document in the old install file's shape (`_take` over an `INSTALL_SCHEMA` dict, which `tools/migrate_library.py` also feeds it), and keeps that file's in-memory fields a launch never sets now (`name`, `note`, `path`, `stem`, `ident`, the mark's head), so an undo mark keeps its shape.
+- **The proper fix:** `MetaState` takes the store's namespace directly; drop the fields no launch sets and the mark's head that carries them; move the install file's constants and its reader into `tools/migration/shows.py`.
+- **Cost while it stays:** a reader of `MetaState` meets the old file's schema and fields; the dead fields cost a few bytes in every undo mark.
+
 ### command-palette-commands-by-hand
 
 - **Where:** `hyperspace/ui_command.py:command_entries` (and `node_entries`, `patch_entries`, `_row`, `_cards`)
 - **What it does now:** the palette's commands are a list written out in the palette: each names its words, its icon, the key it repeats and a function that pokes the page that owns the action (`ui_graph._state(...)["tidy"]`, `ui_nav.put`, `ui_pane.show`). Nothing that writes the engine is on it (new, save, the crossfade). It also reads three pages through their private names (`ui_graph._state`, `ui_loadable._loaded`, `ui_media._image_cover`, `ui_patch_browser._card`).
 - **The proper fix:** one registry of the panel's actions (an id, its words, its key from the live tables, whether it can run now, what it does), which the palette lists, the cheat sheet prints and the key rows fire, so an action is declared once by the page that owns it; and public reads on the three pages for what the palette draws.
 - **Cost while it stays:** a new action or a moved key reaches the palette only when someone edits its list, so the list and the key hints drift from the app; a hint is wrong on a Mac whose `navigation.json` or bindings moved the key.
+
+### relief-mesh-shapes-only
+
+- **Where:** `hyperspace/render.py:Renderer._draw_cells` (its cover closure), `Renderer._draw_relief`
+- **What it does now:** `scene.relief` draws the faces of mesh shapes only; a fractal's faces are drawn from its cells on the GPU (`fractal_gl`), and its cover closure draws nothing into the relief, so a Drape over a fractal shows nothing.
+- **The proper fix:** a relief program for the cells (`fractal_gl.FACE_VS`'s placement, `render.RELIEF_VS`'s height, the cell's own centre and reach) drawn by the same closure with `relief=True`.
+- **Cost while it stays:** a fractal can't be draped; the Drape over one is transparent.
+
+### upright-faces-mesh-only
+
+- **Where:** `hyperspace/render.py:Renderer.pose_shape` (`face_turns`, `turn_uv`, `FaceTurns`, `_screen_px`)
+- **What it does now:** `shape.1.face_turn` turns each face's uvs on the CPU, every pose, from the face's map to the screen through the shape's own centre. A fractal's faces are placed on the GPU (`_draw_cells`) and are not turned; every copy of a field takes the turn measured at the shape's centre, not its own place.
+- **The proper fix:** measure the turn per copy and per fractal cell, in the face vertex shader (`render.FACE_VS`, `fractal_gl.FACE_VS`) from the projected corners of each triangle's face, or hand it a per-face angle texture.
+- **Cost while it stays:** on a fractal the switch does nothing; on a wide field under a near camera, far copies read slightly off upright.
+
+### face-handoff-one-camera
+
+- **Where:** `hyperspace/render.py:FaceTurns`, `FaceIds`, `handoff_seen`, held per shape node on the `Renderer` (`_face_turns`, `_face_ids`)
+- **What it does now:** the hand-off's held turns are one set per shape, stepped by the first pose at each clock time; a second camera's pose at the same time reuses them though it sees the faces at other turns. With the faces at any opacity, how much each face is seen mixes in its screen coverage from an id pass drawn through the first camera that draws the pose, read on the next frame — one frame late, and one id target for every shape, so with two hand-off shapes each reads the other's pass and falls back to its depth cue. A held front face that turns over in 4D keeps the way round it had, so it reads mirrored until it falls back from the front.
+- **The proper fix:** hold the turns and draw the id pass per (shape, camera), one id target each; for a front face that turns over, cross-fade the two ways round instead of holding one.
+- **Cost while it stays:** a scene through a second camera hands off at the first camera's front; two opaque hand-off shapes at once see no coverage; a see-through hand-off still jumps at about one front change in ten (a mirrored front face). The id pass is one more draw of the faces at FACE_ID_PX² and a 36 KB read a frame while opaque faces hand off, unmeasured on the Mac.
 
 ### system-status-lines-unread
 
@@ -76,13 +138,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
 - **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
 
-### device-list-edit-lost-without-library
-
-- **Where:** `hyperspace/devicelist.py:DeviceList.update`, `hyperspace/devicelist.py:DeviceList.remove`, `hyperspace/devicelist.py:DeviceList.close`
-- **What it does now:** an `update` or `remove` is held in memory and merged into the shared file by the worker. This Mac's copy (`devices.last.json`) keeps the edited list but not the pending edit, so an edit still unwritten at quit is lost: the library was unreachable and did not come back, or a cycle was out and the final cycle failed or took longer than `CLOSE_S`, whether the library is mounted or not. At the next launch the library's entry returns.
-- **The proper fix:** persist pending edits in `devices.last.json`, as `unwritten` does for adopts. That is a file-format change: a backup before the first rewrite, a mapping that reads an old copy, and a test that opens an old file end to end.
-- **Cost while it stays:** the edit is made again.
-
 ### interface-fold-session-only
 
 - **Where:** `hyperspace/ui_graph.py:view_of`, `hyperspace/graphview.py:interfaces`
@@ -120,15 +175,15 @@ fix deletes the entry and its pointers.
 
 ### player-steps-unlabelled
 
-- **Where:** `hyperspace/surface/players.py` (`move_player`, `register`, `adopt`)
+- **Where:** `hyperspace/surface/players.py` (`move_player`, `register`)
 - **What it does now:** the undo step a player verb lands in is the one `MetaController.move_player` or `register` pushes, labelled as the meta controller labels it ("player 2 to off air"), not with the client that sent it; the surface closes it when the verb lands.
 - **The proper fix:** the meta controller's pushes take a label from their caller, and the control API passes `<client>: <label>`, keeping the words the board's ⌘Z line says.
 - **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
 ### layout-saver-by-host
 
 - **Where:** `hyperspace/library.py:install_saver`, `saving`
-- **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `install_saver`, read in process through the object itself.
-- **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `install_saver` goes.
+- **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the bank's autosave of the show, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`, `install_save`) writes the layout of the host's panel, `app.main`'s, set by `host_saver`, read in process through the object itself.
+- **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `host_saver` goes.
 - **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included) writes the first panel's positions; and a panel in another process cannot have its layout saved by those roads.
 
 ### panel-local-client
@@ -161,9 +216,9 @@ fix deletes the entry and its pointers.
 
 ### kinect-pane-device-object
 
-- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)
-- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device list, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
-- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`)
+- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`; the people tracker's `want()`, `reset()` and `settings.max_people`, and the device's `body_from`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device list, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
+- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
 ### desk-words-for-the-pad
@@ -328,6 +383,41 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a background learned per pixel (the farthest depth seen while the person moves) beside the parts, so nothing has to be placed by hand.
 - **Cost while it stays:** each room's furniture has to be cropped in the Kinect pane, in each patch that fits a body there; uncropped, about a second of no body each time the person brushes a couch's arm, and none while they sit on it.
 
+### kinect2-body-fit-tuned-on-the-360
+
+- **Where:** `hyperspace/skeleton.py` (`JUMP`, `JUMP_Z2`, the flying-pixel ramp, `FLOOR_*`), reached from `hyperspace/kinect2.py` through `KinectDevice._made`
+- **What it does now:** the Kinect v2's cloud is fitted with the thresholds measured on the 360's structured-light depth: its depth step grows with distance squared (`JUMP_Z2`), and its flying pixels are ramps. A time-of-flight sensor's noise is another shape (flying pixels along every edge, multipath on shiny surfaces, a near limit of 0.5 m), and it has no accelerometer, so `skeleton.up_from_accel` gives the fit no up and it finds up from the floor alone.
+- **The proper fix:** give the fit an up for a sensor with no accelerometer (the floor's normal found once and held, or a placement), then fit the v2's recordings (`tools/kinect2_probe.py record`, then `tools/body_replay.py`) and give the fit's thresholds per sensor, carried on the cloud's view, as the focal length already is. Several people are found by another tracker beside the fit (`peopletrack`), which is not this.
+- **Cost while it stays:** measured, the body fit does not work on a Kinect v2. On a 30 s take in a furnished room it held a door jamb at the picture's edge as the person (tracking 1.00) and touched the person in one frame of 20; with that strip cropped it found nobody. The take is on the owner's Mac (`~/Hyperspace/kinect2-spike/take.npz`, 329 MB).
+
+### people-depth-from-a-window
+
+- **Where:** `hyperspace/people.py:lift` (`window_depths`, `Settings.window`, `Settings.depth_gate`)
+- **What it does now:** a joint's depth is the median of the readings in a 7 × 7 square of the depth picture round it. A joint at a limb's edge (a wrist, an ankle, a hand against the body) can take its square's median from what is behind or in front of it; only a depth more than `depth_gate` (1 m) off the torso's is dropped.
+- **The proper fix:** take each joint's depth from the person's own pixels: the nearest cluster of the square's readings, or a person mask (Vision's instance mask stops at four people, so a depth segmentation seeded at the torso), then measure on recorded takes of real people against a tape.
+- **Cost while it stays:** a limb's joint can sit up to a metre behind or in front of where it is, on the edge of an arm or a leg; a body mask's polygon and anything reading that joint jump with it. Unmeasured on real people.
+
+### people-identity-by-nearest-centroid
+
+- **Where:** `hyperspace/people.py:Tracks.step`
+- **What it does now:** each person found is given the number of the nearest track by the centroid of their joints, greedily, nearest pair first, never across 0.6 m; one not matched starts a new number, and a track not seen coasts 0.5 s.
+- **The proper fix:** predict each track forward by its speed before matching, match by an optimal assignment over a cost of the whole pose (not one point), and keep a lost track's number for someone who comes back where it was lost; measured on takes of people crossing.
+- **Cost while it stays:** two people crossing or passing close can swap numbers, and one who leaves and comes back (or is hidden for more than half a second) gets a new number. Nothing reads a number yet but the pane and `people.first`, whose body changes person when its holder is lost.
+
+### hwload-private-ioreport
+
+- **Where:** `hyperspace/hwload.py:_IOReport`
+- **What it does now:** reads the Neural Engine's and GPU's energy and the GPU's residency through `libIOReport.dylib`, a private macOS library with no headers, declared by hand over ctypes, its channel names (`ANE…`, `GPU Energy`, `GPUPH`) as an M3 Max on macOS 26 names them.
+- **The proper fix:** none public gives this without root; check the channel names on each new chip and macOS, or read them from a table keyed by the chip when they differ.
+- **Cost while it stays:** a macOS update or another chip can rename or drop a channel; the card then shows "—" with the reason, and nothing else depends on it.
+
+### kinect2-opencl-deprecated
+
+- **Where:** `hs_freenect2.cpp` ("auto": OpenCL, then the CPU)
+- **What it does now:** the Kinect v2's depth is decoded by OpenCL, which Apple deprecated in 2018 and still ships in macOS 26.
+- **The proper fix:** libfreenect2's depth kernels ported to Metal; nobody has done it.
+- **Cost while it stays:** none until a macOS drops OpenCL; then "auto" falls back to the CPU: 15 fps at 0.55 cores.
+
 ### kinect-crop-on-the-cloud
 
 - **Where:** `graph.CloudAt.crop` (a cloud node's `"crop"` key), `crops.py`, the Kinect device's depth cut
@@ -380,14 +470,14 @@ fix deletes the entry and its pointers.
 
 - **Where:** the stored ids and the wide code-only names below
 - **What it does now:** the code-only meanings each have their own name (DECISIONS, "One meaning per word in code"). These still carry two: **shape**: the grip's inertia factor (`grip.shape`, `grip.shape_clutch`, `GripState.shape`, `Joint.shape`, `world.shaped_inertia`), and a generic desk's file of heard controls (`desk_heard.FILE`, `desk-shapes.json`, schema `desk-shapes/1`). **hands**: the hands node `hands.<n>` and the Leap tracker's settings (`hands.<setting>`, group `hands`) share the head. **geometry**: a port type, the scene's `geometry` port (which takes many), and `geometry.py`, which holds the catalog and the projection both. **eye**: the hands' reference eye and the camera's `geometry.eye_matrix` / `EYE_*`. **instances**: the instancing node's kind (`instances.<n>`) beside a numbered node's `"instance"` key in a graph entry. **layer**: a routing table's layer (`"global"` / `"preset"`), a compound form's `Layer`s and a saved spin's `layers`, `dream.layer`. **frame**: a time step, the graph section (`"frame": "wired"`), `graph.Frame` (one evaluation), a media frame. **preset**: module presets (`hyperspace.preset`, `presets/`), the bank's `preset.*` params, the routing layer `"preset"`. **view**: `graphview.View` (the canvas's) and `skeleton.View` (a depth camera's intrinsics) beside `ViewState`. **orbit**: the catalog's "Orbit" form (a great circle) beside the camera's orbit.
-- **The proper fix:** one name each, a stored one through one migration step: `grip.heft` / `grip.heft_clutch` (loadable values and references, patches, `bindings.json`, device sends, the `grip` group's presets); `tracker.<setting>` for the tracker's settings (`bindings.json`, `bindings.default.json`, installs, learn tables); `desk-controls.json` moved by the machine step; `geometry.py` split into the catalog and the projection; the camera's constants and matrix as `CAMERA_*` / `camera_matrix`; the routing layers as `"shared"` / `"patch"`; the bank's params as `bank.*`; the compound form's parts as `parts`; the graph section's key and `graph.Frame` under words that do not say frame.
+- **The proper fix:** one name each, a stored one through one migration step: `grip.heft` / `grip.heft_clutch` (loadable values and references, patches, `meta.desk`, device sends, the `grip` group's presets); `tracker.<setting>` for the tracker's settings (`meta.desk`, `bindings.default.json`, installs, learn tables); `desk-controls.json` moved by the machine step; `geometry.py` split into the catalog and the projection; the camera's constants and matrix as `CAMERA_*` / `camera_matrix`; the routing layers as `"shared"` / `"patch"`; the bank's params as `bank.*`; the compound form's parts as `parts`; the graph section's key and `graph.Frame` under words that do not say frame.
 - **Cost while it stays:** a reader meets one word for two things at these sites, and a rename of one meaning risks hitting the other. Each stored one moves a schema of every library file or machine table it touches, for no change in behaviour.
 
 ### lfo-trigger-id
 
 - **Where:** `hyperspace/lfo.py:register` (`lfo.trigger`, group `lfo`), `hyperspace/graphview.py:ON_GROUP`, `hyperspace/ui_tempo.py:TRIGGER`
 - **What it does now:** the global trigger, which sets the meta controller's downbeat, keeps the id `lfo.trigger` and the patch group `lfo`, and each deck registers its own copy, because it also restarts that deck's synced LFOs and their per-LFO reset offsets. The panel draws it with the clock's controls and GRAPH puts it on the tempo node by name.
-- **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `bindings.json` end to end.
+- **The proper fix:** a shared meta param `tempo.trigger` that only calls `Clock.trigger`, with each LFO dropping its reset offset when it sees `clock.epoch` move and holding a late trigger itself; the bindings file, the APC40's map, ⇧B and any loadable patch route renamed through a mapping that reads an old file as it was, with a backup before the first rewrite and a test that opens an old `meta.desk` end to end.
 - **Cost while it stays:** the trigger's id and group say LFO, so a param list, ROUTING and a Learn message name an LFO control for what is the clock's; a route onto it is a patch's row on each deck rather than one meta row; and a special case in `graphview` moves its port onto the tempo node.
 
 ### hands-overlay-by-group-name
@@ -470,7 +560,7 @@ fix deletes the entry and its pointers.
 ### bindings-factory-by-hand-lists
 
 - **Where:** `hyperspace/routing.py:seed_factory` (`APC_NEW_ROWS`, `META_CONTROLS`, `KEY_NEW_ROWS`), `Bindings`' load and save
-- **What it does now:** `bindings.json` is the whole table. A factory row reaches a machine that already has the file only if it is in one of three hand-kept lists, added in memory where its control or chord is free; a factory pad row, any other factory desk row and a changed default on a control in use never arrive, and a seeded row the owner deletes is added again at the next load.
+- **What it does now:** `meta.desk` is the whole table. A factory row reaches a machine that already has the file only if it is in one of three hand-kept lists, added in memory where its control or chord is free; a factory pad row, any other factory desk row and a changed default on a control in use never arrive, and a seeded row the owner deletes is added again at the next load.
 - **The proper fix:** the file as an overlay on the factory table, as `navigation.json` is (`ui_nav.merged`): the factory rows always load, the file holds differences. The app writes the table on every edit, so this takes differences-only saving, a deleted factory row recorded as one switched off, and a schema bump with a migration of the files in use.
 - **Cost while it stays:** every new factory row needs an entry in one of the lists or it reaches no machine that has a file; a default cannot be changed for such a machine; a deleted factory key or desk row of those lists cannot stay deleted.
 

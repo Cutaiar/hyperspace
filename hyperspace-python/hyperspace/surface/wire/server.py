@@ -22,9 +22,17 @@ is ZeroMQ"), and a fourth for what clients feed:
   (`read.Watch`), once, in order, with its ``seq`` and the log's ``run``. A
   client that sees a ``seq`` that is not its last plus one, or another
   ``run``, has missed some and reads a snapshot.
-- **PUB** for the fast feeds: topic the session's own, so a client receives
+- **XPUB** for the fast feeds: topic the session's own, so a client receives
   only its own; each message is every id it watches as last read, so its
-  conflating SUB, which keeps only the newest message, loses nothing.
+  conflating SUB, which keeps only the newest message, loses nothing. A
+  PUB drops what it sends to a topic no subscription has reached yet, and a
+  SUB's subscription travels on its own after the `hello` that named the
+  topic; the XPUB hands the server each subscription as it arrives, so a
+  session's feed is held until its subscriber has joined and sent whole
+  at each subscription. XPUB_VERBOSE passes a subscription the socket
+  already holds: a conflating SUB's pipe keeps only its newest message, so
+  a leave and a rejoin can reach the server as the rejoin alone, and a
+  reconnect's subscription can arrive before its old connection's goes.
 - **PULL** for **ingest**: a performer's input as fast as its source moves
   it (a DAW's host lanes at 60–120 Hz, an XY pad under a finger), never a
   command. It writes no base: each value goes to a lane of
@@ -152,8 +160,10 @@ HELLO_FIRST = "say hello first"
 class Session:
     """One connection that said hello: its ROUTER identity, its surface
     `client`, its feed topic, its feed's ids as last read (`feed`), sent
-    whole, its ingest `key` (empty: its role may not ingest) and the
-    `prefix` its lanes are named under."""
+    whole, its ingest `key` (empty: its role may not ingest), the
+    `prefix` its lanes are named under, whether its subscriber has joined
+    the topic (`joined`) and whether it has been sent `feed` since it
+    joined (`told`)."""
 
     ident: bytes
     client: Any
@@ -161,6 +171,8 @@ class Session:
     feed: dict[str, Any] = field(default_factory=dict)
     key: bytes = b""
     prefix: str = ""
+    joined: bool = False
+    told: bool = False
 
 
 def _number(x: Any) -> float | None:
@@ -295,7 +307,7 @@ class Server:
         self.router = self._socket(zmq.ROUTER, ROUTER_MANDATORY=1, MAXMSGSIZE=MAX_BYTES,
                                    HEARTBEAT_IVL=HEARTBEAT_MS[0], HEARTBEAT_TIMEOUT=HEARTBEAT_MS[1])
         self.events = self._socket(zmq.PUB, SNDHWM=EVENT_HWM)
-        self.feeds = self._socket(zmq.PUB, SNDHWM=FEED_HWM)
+        self.feeds = self._socket(zmq.XPUB, SNDHWM=FEED_HWM, XPUB_VERBOSE=1)
         self.pull = self._socket(zmq.PULL, RCVHWM=INGEST_HWM, MAXMSGSIZE=MAX_REQUEST)
         self.addr: dict[str, str] = {}
         try:
@@ -393,13 +405,39 @@ class Server:
             for e in reversed(new):
                 self._pub(self.events, EVENT_TOPIC + _encode({"run": run, **e}))
             self.sent = w.seq
+        self._joins()
         for s in self.sessions.values():
             if getattr(s.client, "feed", None) is None:
                 continue
             got = surface.take_feed(s.client)
             if got:
                 s.feed.update(got)
+            if s.joined and s.feed and (got or not s.told):
                 self._pub(self.feeds, s.topic + _encode({"ids": s.feed}))
+                s.told = True
+
+    def _joins(self) -> None:
+        """The feed subscriptions that arrived, at most `MAX_MESSAGES`: a
+        session whose topic is subscribed, even again, has joined and is
+        told its feed whole; one unsubscribed (its last subscriber gone)
+        has left."""
+        zmq = self.zmq
+        if self.feeds.type != zmq.XPUB:      # a PUB opened before a reload: subscriptions unseen
+            for s in self.sessions.values():
+                s.joined = True
+            return
+        by_topic = None
+        for _ in range(MAX_MESSAGES):
+            try:
+                msg = self.feeds.recv(zmq.NOBLOCK)
+            except zmq.Again:
+                return
+            if by_topic is None:
+                by_topic = {s.topic: s for s in self.sessions.values()}
+            s = by_topic.get(msg[1:])
+            if s is not None and msg[:1] in (b"\x00", b"\x01"):
+                s.joined = msg[:1] == b"\x01"
+                s.told = False
 
     # ---- ingest ----
 
