@@ -51,7 +51,8 @@ whichever deck the client is on, by the meta controller's road
 (`DeckMetaState.load_named`, a pad's): refused while the crossfader is between
 its ends or fading, and where there is no deck off air; the library says what
 loaded on its status line. With no meta controller it loads onto the
-client's one deck, as a pick always could.
+client's one deck, as a pick always could. A ``load``'s reply names the deck it landed
+on (``deck``, the panel's words for it) where there are two.
 
 Each is a batch of its own, in no gesture, and is the ``panel`` role's only
 (`clients.VERBS_OF`). Its undo step is the library's, where the library has
@@ -361,7 +362,10 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
         name = args["name"]
         if name not in lib.list(group):
             return Refusal(NOTHING, f"no patch {name!r} in {group}")
-        return _landing(lib, verb, group, lambda: lib.load(group, name), name)
+        land = _landing(lib, verb, group, lambda: lib.load(group, name), name)
+        if surface.meta is None:
+            return land
+        return lambda: {**land(), "deck": words}
     if verb == "step":
         by = args["by"]
         if by not in (1, -1) or isinstance(by, bool):

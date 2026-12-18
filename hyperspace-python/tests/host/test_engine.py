@@ -91,10 +91,10 @@ def test_an_engine_starts_takes_the_verbs_and_stops_leaving_nothing(rig):
 
     got = hs("load", "kinetic/kinetic-tunnel")                  # as a pad loads it: off air
     assert got.returncode == cli.OK, got.stderr
-    assert got.stdout.strip() == "loaded kinetic/kinetic-tunnel off air"
+    assert got.stdout.strip().endswith("off air"), got.stdout
     got = hs("load", "--air", "kinetic/kinetic-tunnel")
     assert got.returncode == cli.OK, got.stderr
-    assert got.stdout.strip() == "loaded kinetic/kinetic-tunnel on air"
+    assert got.stdout.strip().endswith("on air"), got.stdout
     got = hs("load", "kinetic/no-such-patch")
     assert got.returncode == cli.REFUSED
     assert got.stderr.strip() == "refused (nothing): no patch 'kinetic/no-such-patch' in loadable"

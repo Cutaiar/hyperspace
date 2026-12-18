@@ -296,14 +296,16 @@ def do_set(eng: Any, pid: str, raw: str, form: str | None) -> int:
 
 
 def do_load(eng: Any, name: str, air: bool) -> int:
-    """`name` loaded onto the deck off air, as a pad loads it; with `air`, onto the
-    deck on air, the look the room sees."""
+    """`name` loaded onto the deck off air, as a pad loads it; with `air`, onto
+    this session's deck even while it is on air. Says the deck it landed on,
+    as the engine names it."""
     w = wire()
     where = {"air": True} if air else {"off_air": True}
     r = _batch(eng, [w.command("load", LOADABLE, name=name, **where)], f"load {name}")
     if not r.ok:
         return REFUSED
-    _say(f"loaded {name} {'on air' if air else 'off air'}")
+    deck = _landed(r).get("deck")
+    _say(f"loaded {name} on {deck}" if deck else f"loaded {name} {'on air' if air else 'off air'}")
     return OK
 
 
@@ -361,7 +363,8 @@ def do_record(eng: Any, preset: str | None, sound: str | None, length: float | N
         return _batch(eng, [w.command("set", RECORD_ON, on=False)], "record").ok
 
     try:
-        began = _recorder_event(eng, lambda e: True, RECORD_START_S)
+        began = _recorder_event(eng, lambda e: bool(e.get("on") or e.get("error")),
+                               RECORD_START_S)
     except KeyboardInterrupt:
         stop()
         _err("stopped before the recorder started")
