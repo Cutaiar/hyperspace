@@ -142,23 +142,9 @@ def test_a_group_naming_no_catalog_role_is_refused_and_nothing_lands(rig):
 
 # ---------------------------------------------------------------- listed, waiting, listening
 
-class _Rest:
-    def look(self):
-        return False
-
-    def checked(self):
-        return [], [], []
-
-    def take_renames(self):
-        return []
-
-    def close(self):
-        pass
-
-
 def test_the_registry_lists_the_analyzers_and_the_interface_they_listen_to(catalog):
     held = {"kick": groupmeta.definition(BAND["kick"])}
-    store = DeviceSet(_Rest(), Detector(None, usb=None, start=False), analyzers=lambda: held)
+    store = DeviceSet(Detector(None, usb=None, start=False), analyzers=lambda: held)
     entries = store.checked()[0]
     assert [(e["role"], e["kind"]) for e in entries] == [("test-18", "audio-in"), ("kick", "analyzer")]
     assert entries[0]["catalog"] is True and entries[1]["source"] == "test-18"

@@ -3,7 +3,6 @@ decks with two players' pads and a hands device, a registry over a shared
 controller list, and a pair of decks behind a meta controller."""
 
 from types import SimpleNamespace as NS
-from typing import ClassVar
 
 import pytest
 from support.analyzer import engine
@@ -12,12 +11,11 @@ from support.totem import FakePad
 from support.undo import boot
 
 import hyperspace.gamepad as gp
-from hyperspace import devicelist, devices, gamepad, lfo, undo
+from hyperspace import devices, gamepad, lfo, undo
 from hyperspace.control import Control
 from hyperspace.deck import Deck, MetaController
 from hyperspace.library import Library
 from hyperspace.params import build_registry, declare_nodes
-from hyperspace.players import Players
 from hyperspace.render import ViewState
 from hyperspace.routing import Binding, Bindings, Router
 
@@ -162,46 +160,3 @@ def swap_step(players, pads):
     names = [d.qualifier for d in made]
     assert len(names) == len(set(names))        # no two on one lane
     return {d.role: d.qualifier for d in made}
-
-
-class Counted(devices.Base):
-    """A controller that says when it is opened and closed."""
-
-    kind = "counted"
-    feeds = ()
-    log: ClassVar[list[str]] = []
-
-    def open(self):
-        self.io = object()
-        Counted.log.append(f"open {self.role}")
-
-    def close(self):
-        self.io = None
-        Counted.log.append(f"close {self.role}")
-
-    @property
-    def status(self):
-        return "connected" if self.io is not None else "lost"
-
-
-def listed(tmp_path, monkeypatch):
-    """A real registry over a real list, in a scratch library, on stand-in controllers."""
-    Counted.log = []
-    real = devices.kinds
-    monkeypatch.setattr(devices, "kinds", lambda: {**real(), "gamepad": Counted, "midi": Counted})
-    root, home = tmp_path / "Drive", tmp_path / "home"
-    root.mkdir()
-    home.mkdir()
-    seed = [{"role": "pad", "kind": "gamepad"}, {"role": "apc40", "kind": "midi"}]
-    store = devicelist.DeviceList(root, home, seed=seed)
-    ctx = devices.Context(players=Players(home))
-    reg = devices.DeviceRegistry(store.checked()[0], ctx, store=store)
-    reg.open_all()
-    Counted.log.clear()
-    return NS(root=root, store=store, reg=reg, players=ctx.players)
-
-
-def watched(r):
-    """A whole cycle of the list's worker, then the registry's look."""
-    r.store.sync()
-    return r.reg.watch()

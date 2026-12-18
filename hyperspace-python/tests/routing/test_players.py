@@ -2,12 +2,11 @@
 
 # ruff: noqa: F811
 
-import json
 from types import SimpleNamespace
 
 import pytest
 
-from hyperspace import devicelist, devices, graphview, machinestore
+from hyperspace import devices, graphview, machinestore
 from hyperspace.deck import MetaController
 from hyperspace.players import KEY, Duty, Players, qualifier_of
 
@@ -15,15 +14,12 @@ from ._5 import (
     PX,
     PY,
     TWO_STICK,
-    Counted,
     Stick,
     cable,
-    listed,
     pad_role,
     routes,
     swap_step,
     swapped,
-    watched,
 )
 from ._5 import players_rig as rig  # noqa: F401
 
@@ -200,56 +196,3 @@ def test_registering_goes_to_that_players_deck_and_tells_the_list(rig):
     rig.meta.move_player(3, Duty.OFF_AIR)
     rig.meta.register("hands", 3)
     assert rig.meta.pointer("hands").deck is rig.two and told == [1]
-
-
-def _lands(root, raw):
-    (root / devicelist.FILE).write_text(json.dumps({"schema": devicelist.SCHEMA, "devices": raw}))
-
-
-def test_the_registry_follows_the_shared_controller_list(tmp_path, monkeypatch):
-    (tmp_path / "landing").mkdir()
-    r = listed(tmp_path / "landing", monkeypatch)
-    _lands(r.root, [*r.store.raw, {"role": "xbox", "kind": "gamepad", "controller": "xbox"}])
-    assert watched(r)
-    assert [d.role for d in r.reg] == ["pad", "apc40", "xbox"]
-    assert Counted.log == ["open xbox"], "what was there is not touched"
-    assert not watched(r)
-
-    (tmp_path / "unread").mkdir()
-    r = listed(tmp_path / "unread", monkeypatch)
-    (r.root / devicelist.FILE).write_text('{"schema": "devices/1", "dev')
-    assert not watched(r)
-    assert [d.role for d in r.reg] == ["pad", "apc40"] and not Counted.log
-    assert r.reg.get("pad").io is not None
-
-    (tmp_path / "drive").mkdir()
-    r = listed(tmp_path / "drive", monkeypatch)
-    (r.root / devicelist.FILE).unlink()
-    r.root.rmdir()
-    for _ in range(3):
-        assert not watched(r)
-    assert [d.role for d in r.reg] == ["pad", "apc40"] and not Counted.log
-    assert "isn't there" in r.store.said
-
-    (tmp_path / "bad").mkdir()
-    r = listed(tmp_path / "bad", monkeypatch)
-    _lands(r.root, [*r.store.raw, {"role": "no:colon", "kind": "gamepad"}])
-    assert not watched(r)
-    assert [d.role for d in r.reg] == ["pad", "apc40"] and not Counted.log
-    assert any("the old list stands" in n for n in r.reg.notes)
-
-    (tmp_path / "adopt").mkdir()
-    r = listed(tmp_path / "adopt", monkeypatch)
-    role = r.store.adopt({"role": "xbox", "kind": "gamepad", "controller": "xbox"})
-    r.players.hold(role, 2)
-    assert r.reg.relist()
-    r.store.sync()
-    assert Counted.log == ["open xbox"]
-    assert [d.role for d in r.reg] == ["pad", "apc40", "xbox"]
-    # the other Mac's copy, from before the adopt, lands with its own new one
-    _lands(r.root, [{"role": "pad", "kind": "gamepad"}, {"role": "apc40", "kind": "midi"},
-                    {"role": "edge", "kind": "gamepad", "controller": "edge"}])
-    assert watched(r)
-    assert {d.role for d in r.reg} == {"pad", "apc40", "xbox", "edge"}, "the adopt stands"
-    assert "close xbox" not in Counted.log
-    assert not watched(r), "and nobody takes turns"

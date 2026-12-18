@@ -52,8 +52,7 @@ second, never driven: a tilt, an LED colour or an infrared brightness is
 sent only for a `request`, and a request that was waiting when the sensor
 went away or the device closed is dropped, not sent to the next connection.
 The entry's `near`, `far`, `centre`, `step` and `mirror` can be changed for
-this run (`place`); they are never written back (`devicelist` keeps a
-role's entry as it is).
+this run (`place`); they are never written back.
 
 A stream that starts may say nothing at all, with no error: with both on,
 the colour (or the depth, if it starts second) came up in about 4 of 10

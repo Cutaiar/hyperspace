@@ -1,14 +1,13 @@
 """An interface's pane on GRAPH: its channels, its analyzers as rows (name, channels, band
 patch, delete) and adding one. Every edit is a command the panel's client sends, landed
-through the shared device list's own call, so it outlasts a relaunch and reaches the other
-Mac."""
+in the meta controller's analyzers, which it saves."""
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
 import pytest
-from devices._13 import Clock, homes, lands
+from devices._13 import analyzer_set
 from support import band_presets
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
@@ -16,7 +15,6 @@ from ui_driver import Driver
 from hyperspace import devices as D
 from hyperspace import interface_map, ui_interface, ui_routing
 from hyperspace.audio import AudioEngine, Bus
-from hyperspace.devicelist import DeviceList
 from hyperspace.surface import analyzers
 
 NODE = "device:scarlett"
@@ -35,14 +33,12 @@ def test_a_toggle_picks_a_channel_or_drops_it():
     assert ui_interface.toggled([2], 2) == []
 
 
-# ---- over a real list, registry and panel ----
+# ---- over the meta controller's analyzers, a registry and the panel ----
 
 @pytest.fixture()
 def rig(tmp_path, monkeypatch):
-    root, home, _ = homes(tmp_path)
-    lands(root, KIT)
-    store = DeviceList(root, home, seed=[], clock=Clock())
-    store.sync()
+    (tmp_path / "home").mkdir()
+    store = analyzer_set(tmp_path / "home", KIT)
     eng = AudioEngine()
     bus = Bus(4, 48_000.0)
     eng.attach_bus("scarlett", bus)
@@ -135,7 +131,7 @@ def test_add_lists_a_new_analyzer_on_the_next_free_role_with_its_patch(rig):
     d.run(d.pick("interface.scarlett.newpreset", 1), d.wait(2))
     chosen = ui_interface.state(rig.panel)["preset"]["scarlett"]
     d.run(d.click("interface.scarlett.add"), d.park(), d.wait(3))
-    assert _roles(rig) == ["scarlett", "scarlett-1", "scarlett-2", "vox", "scarlett-3"]
+    assert _roles(rig) == ["scarlett", "mic", "scarlett-1", "scarlett-2", "vox", "scarlett-3"]
     made = _entry(rig, "scarlett-3")
     assert made["source"] == "scarlett" and made["taps"] == [[3, 1.0]]
     assert rig.eng.analyzer("scarlett-3") is not None
@@ -157,20 +153,11 @@ def test_the_x_asks_the_removal_question_for_that_analyzer_alone(rig):
     d.run(d.click("interface.scarlett-2.remove"), d.park(), d.wait(2))
     sheet = ui_routing.removal_sheet(rig.panel)
     assert sheet is not None and sheet[0].roles == ("scarlett-2",)
-    assert _roles(rig) == ["scarlett", "scarlett-1", "scarlett-2", "vox"]
+    assert _roles(rig) == ["scarlett", "mic", "scarlett-1", "scarlett-2", "vox"]
     ui_routing.settle_removal(rig.panel, True)
     d.run(d.wait(3))
-    assert _roles(rig) == ["scarlett", "scarlett-1", "vox"]
+    assert _roles(rig) == ["scarlett", "mic", "scarlett-1", "vox"]
     assert "interface.scarlett-2.name" not in d.rects
-
-
-def test_an_edit_reaches_the_shared_file_for_the_other_mac(rig):
-    d = rig.d
-    d.run(d.click("interface.scarlett-1.ch.2"), d.park(), d.wait(2))
-    rig.store.sync()
-    other = DeviceList(rig.store.root, rig.store.root.parent / "two", seed=[], clock=Clock())
-    other.sync()
-    assert next(e for e in other.raw if e["role"] == "scarlett-1")["taps"] == [[1, 0.5], [2, 0.5]]
 
 
 def test_a_lost_interface_lists_its_rows_with_no_channels_to_pick_from(rig):

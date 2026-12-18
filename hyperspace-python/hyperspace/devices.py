@@ -1,5 +1,5 @@
 """The device registry: every input or output the meta controller has,
-listed in the library's ``devices.json`` (`devicelist`), opened behind its own entry,
+detected, the app's own or the meta controller's (`detected.DeviceSet`), opened behind its own entry,
 polled in order each frame, and closed in one list.
 
 A *device* is anything that satisfies the `Device` protocol below:
@@ -70,7 +70,7 @@ schedule — today's adapters do (`midi.Ports.retry`, the pad's GLFW poll
 and USB rescan, the hands' Leap thread and DAW port), and any new
 device must too; the registry never closes or reopens a `lost` device
 (a `Ports` of its own inside `poll` is the pattern). The registry asks the list
-(`devicelist.DeviceList`, whose worker does the disk) every `WATCH_FRAMES` frames
+(`detected.DeviceSet`) every `WATCH_FRAMES` frames
 whether it changed, closing what left and opening what arrived; a bad list is a note
 and the old one stands.
 
@@ -2184,8 +2184,7 @@ class DeviceRegistry:
     own entry (`open_all`), polled in order each frame, closed in one
     list (reverse order). `entries` are checked entries (config.devices);
     `devices` may be given ready-made (tests, the frame-order stubs).
-    `store` is the list it watches and `relist`s from (`detected.DeviceSet`,
-    `devicelist.DeviceList`); with none, the list is the one given. `clock` is the retry clock
+    `store` is the list it watches and `relist`s from (`detected.DeviceSet`); with none, the list is the one given. `clock` is the retry clock
     (monotonic, as midi.Ports'). `listeners` are called after any open
     or close, so the host can re-point what holds an adapter (the panel,
     the ghost renderer).
@@ -2845,8 +2844,7 @@ class DeviceRegistry:
     def watch(self) -> bool:
         """Re-read the store's list when it moved; True when the list changed. A
         list with a bad entry is a note and the old list stands, with every device
-        still running (`DeviceList.look`: the other Mac's change lands here, and no
-        local adopt is lost to it). With no store, nothing is watched."""
+        still running. With no store, nothing is watched."""
         store = self.__dict__.get("store")
         if store is not None:
             try:

@@ -2756,8 +2756,8 @@ def resting_words(n: int) -> str:
 
 
 def unlist_devices(registry, roles: Iterable[str], control=None) -> list[str]:
-    """Take `roles` out of the shared device list in one edit
-    (`DeviceList.remove_many`) and apply it once (`DeviceRegistry.relist`).
+    """Take `roles` out of the device list in one edit
+    (`detected.DeviceSet.remove_many`: the meta controller's analyzers) and apply it once (`DeviceRegistry.relist`).
     The roles are worked out again from the list as it is now: an analyzer of
     a removed interface that arrived since the question was asked goes with
     it, and none is left listening to an interface that is gone. `control`'s
@@ -6179,7 +6179,7 @@ def conflict_words(c, glyph=None) -> tuple[str, str, str]:
 
 def device_differs(store, landing) -> dict[str, tuple[dict, dict]]:
     """The landing's device members the environment's list (`store`, a
-    `DeviceList`) holds set up differently in a field the group's setup can be
+    `detected.DeviceSet`) holds set up differently in a field the group's setup can be
     taken for (`patches.DevicePlan.offered`); {} with no list."""
     if store is None or not landing.devices:
         return {}
@@ -6225,11 +6225,11 @@ NO_META_FOR = "no meta controller here: {ids} not landed"
 def land_spawn_devices(registry, landing, sides=None) -> str:
     """A landing's device members into the environment's device list
     (`patches.device_plan` against it): each new role adopted
-    (`DeviceList.adopt`) and the list applied once (`DeviceRegistry.relist`);
+    (`detected.DeviceSet.adopt`) and the list applied once (`DeviceRegistry.relist`);
     a role listed already is used, not copied. One set up differently keeps
     the environment's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
     question's) answers the group's: its own fields then replace the entry's
-    (`DeviceList.update`). What to say ("" for a patch with none). The devices
+    (`detected.DeviceSet.update`). What to say ("" for a patch with none). The devices
     land whatever the patch then does: removing a group leaves its devices
     too."""
     if not landing.devices:
