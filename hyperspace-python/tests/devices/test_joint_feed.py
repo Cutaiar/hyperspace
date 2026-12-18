@@ -64,7 +64,7 @@ def test_a_joint_lands_its_place_on_0_to_1_about_the_centre():
     d, reg = _device(joints=["r_wrist"], centre=[0.0, 1.0], reach=0.5)
     reg.body_now = Body(r_wrist=(0.25, 1.0, 2.0))
     r = _frame(d)
-    assert r.names["skel"] == {"r_wrist.x": 0, "r_wrist.y": 1}
+    assert r.names["skel"] == {"room2/first/r_wrist.x": 0, "room2/first/r_wrist.y": 1}
     assert r.rests["skel"] == [0.5, 0.5]
     np.testing.assert_allclose(r.fed["skel"], [0.75, 0.5])
     assert reg.asked == [("room2", "people")]
@@ -109,7 +109,11 @@ def test_it_is_connected_while_a_body_is_read_and_lost_after_the_timeout():
 def test_the_sources_are_a_port_a_lane():
     d, _ = _device(joints=["l_wrist", "r_wrist"])
     assert [p.address for p in d.sources] == [
-        "skel:l_wrist.x", "skel:l_wrist.y", "skel:r_wrist.x", "skel:r_wrist.y"]
+        "skel:room2/first/l_wrist.x", "skel:room2/first/l_wrist.y",
+        "skel:room2/first/r_wrist.x", "skel:room2/first/r_wrist.y"]
+    assert {p.group for p in d.sources} == {"l_wrist", "r_wrist"}
+    fit, _ = _device(joints=["head"], source="fit")
+    assert fit.sources[0].address == "skel:room2/fit/head.x"
 
 
 @pytest.mark.parametrize("entry", [

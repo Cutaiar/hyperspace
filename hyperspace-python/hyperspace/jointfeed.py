@@ -3,7 +3,7 @@ reads the body of a depth sensor and feeds each chosen joint's place under its
 own role, so a route can drive any knob from a wrist or a head.
 
     [[devices]]
-    role = "skel"             # the scheme: skel:r_wrist.x, skel:r_wrist.y
+    role = "people"           # the scheme: people:room2/first/r_wrist.x
     kind = "joints"
     device = "room2"          # the depth sensor whose body it reads
     source = "people"         # "people": the first person a pose model finds
@@ -13,7 +13,9 @@ own role, so a route can drive any knob from a wrist or a head.
     reach = 1.0               # metres either side of it that reach 0 and 1
     hold = true               # a joint not seen keeps its last place
 
-**The lanes** are `<joint>.x` and `<joint>.y`, each 0–1: x to the right and y
+**The lanes** are `<device>/<who>/<joint>.x` and `.y` (`people:room2/first/r_wrist.y`;
+`<who>` is `first` for the pose model's first person and `fit` for the fitted
+body), each 0–1: x to the right and y
 up in the cloud's frame (a mirrored cloud is already turned), `centre` at
 0.5 and `centre ± reach` at 1 and 0, clamped. A route lands a lane on a
 knob as any other (`op position` over the knob's range), so a Point's X and
@@ -60,6 +62,7 @@ class Layout:
     A bad entry is a ValueError naming the key."""
 
     def __init__(self, entry: dict):
+        device = entry.get("device", "")
         raw = entry.get("joints", list(DEFAULT_JOINTS))
         if not isinstance(raw, list) or not raw:
             raise ValueError(f"joints = {raw!r} is not a list of joint names")
@@ -69,7 +72,6 @@ class Layout:
         if len(set(raw)) != len(raw):
             raise ValueError("joints: a joint is listed twice")
         self.joints: tuple[str, ...] = tuple(raw)
-        self.names = [f"{j}.{a}" for j in self.joints for a in AXES]
         c = entry.get("centre", [0.0, 0.0])
         if not isinstance(c, list | tuple) or len(c) != 2 \
                 or any(isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v)
@@ -81,6 +83,8 @@ class Layout:
         if src not in SOURCES:
             raise ValueError(f"source = {src!r} is not one of {', '.join(SOURCES)}")
         self.source = src
+        who = "first" if src == "people" else "fit"
+        self.names = [f"{device}/{who}/{j}.{a}" for j in self.joints for a in AXES]
         self.min_confidence = _number(entry, "min_confidence", MIN_CONFIDENCE)
 
     def lane(self, v: float, centre: float) -> float:
@@ -185,7 +189,7 @@ class JointsDevice(Base):
             lay = self.layout or Layout(self.entry)
         except ValueError:
             return ()
-        return tuple(Port(n, n, rest=0.5, group=n.rsplit(".", 1)[0], scheme=self.role)
+        return tuple(Port(n, n, rest=0.5, group=n.rsplit(".", 1)[0].rsplit("/", 1)[1], scheme=self.role)
                      for n in lay.names)
 
     # ---- the frame ----

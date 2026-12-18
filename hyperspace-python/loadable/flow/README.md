@@ -9,7 +9,7 @@ uv run python tools/copy_patches.py flow
 
 The camera is cut into you and what is behind you (`segment`, person mode).
 The background goes through a Mosh, dragged along a vector field that is
-the sum of three of the force patches' parts:
+the sum of the camera's motion and two of the force patches, each a folded group (`force gravity`, `force well`; open one on GRAPH to change it):
 
 - **Flow** of the camera, so your own motion stirs the background;
 - **force-gravity**: Line → Scale → Accumulate, a push that builds up (Keep
@@ -17,7 +17,7 @@ the sum of three of the force patches' parts:
 - **force-well**: a pull toward a Point, strongest at the Point and gone
   0.4 frame heights out.
 
-The sum is then multiplied by 1 − your matte (`segment.1.mask` → To field →
+The sum is then multiplied by 1 − your matte (the `obstacle` group: `segment.1.mask` → To field →
 Scale × −1, + 1 → Combine multiply), so **the push stops where you stand**: the
 background pools and wakes round you, and you are laid over the result
 untouched (`segment.1.fg` on the Composite's over). The Segment's `feather`
@@ -42,7 +42,7 @@ sensor and feeds each joint's x and y as 0–1 lanes under its role. In
 
 ```toml
 [[devices]]
-role = "skel"
+role = "people"
 kind = "joints"
 device = "room2"          # the kinect2 entry's role
 source = "people"         # the pose model's first person; "fit" is the fitted body
@@ -51,7 +51,7 @@ centre = [0.0, 0.0]       # metres in the cloud's frame that read 0.5
 reach = 1.0               # metres to either end of the lane
 ```
 
-The patch routes `skel:r_wrist.x` and `skel:r_wrist.y` onto `point.1.x` and
+The patch routes `people:room2/first/r_wrist.x` and `.y` onto `point.1.x` and
 `point.1.y` by position. The lanes are in the cloud's frame, in metres about
 `centre`: if the Point lands off your hand, move `centre` (its y is the height
 of the sensor's optical axis, not the floor) and shrink or grow `reach`. Turn

@@ -1,7 +1,7 @@
 {
  "schema": "hyperspace.loadable/28",
  "name": "flow-obstacle-skeleton",
- "note": "The background flows and you are in the way. The camera is cut into you and everything behind you (Segment, person). What is behind you is dragged by a Mosh along a field made of the camera's own motion (Flow), a fall that builds up (force-gravity: Line, Scale, Accumulate) and a pull toward the Point (force-well). That field is multiplied by 1 minus your matte, so the push stops where you stand and the stuff piles and wakes round you. You are laid over the result untouched. The Point follows your right wrist, read from a Kinect v2's pose (devices.json: a kinect2 role room2 and a joints entry, see README). The picture is the Kinect's colour, so the wrist and the matte are the same eye.",
+ "note": "The background flows and you are in the way. The camera is cut into you and everything behind you (Segment, person). What is behind you is dragged by a Mosh along a field made of the camera's own motion (Flow), the force-gravity patch (a push that builds up) and the force-well patch (a pull toward its Point). That field is multiplied by 1 minus your matte (the obstacle group), so the push stops where you stand and the stuff piles and wakes round you. You are laid over the result untouched. The Point follows your right wrist, read from a Kinect v2's pose through a joints device (see README). The picture is the Kinect's colour, so the wrist and the matte are the same eye.",
  "values": {
   "line.1.on": true,
   "line.1.out": 1,
@@ -53,13 +53,13 @@
  },
  "routes": [
   {
-   "source": "skel:r_wrist.x",
+   "source": "people:room2/first/r_wrist.x",
    "target": "point.1.x",
    "op": "position",
    "value": 1.0
   },
   {
-   "source": "skel:r_wrist.y",
+   "source": "people:room2/first/r_wrist.y",
    "target": "point.1.y",
    "op": "position",
    "value": 1.0
@@ -271,5 +271,45 @@
     "to": "output.all.image"
    }
   ]
- }
+ },
+ "groups": [
+  {
+   "id": "group.1",
+   "name": "force gravity",
+   "nodes": [
+    "render:line.1",
+    "render:scale.1",
+    "render:accumulate.1",
+    "render:combine.1"
+   ],
+   "open": false,
+   "patch": "force-gravity"
+  },
+  {
+   "id": "group.2",
+   "name": "force well",
+   "nodes": [
+    "render:point.1",
+    "render:rings.1",
+    "render:rings.2",
+    "render:scale.2",
+    "render:combine.2",
+    "render:combine.3",
+    "render:scale.3",
+    "render:combine.4"
+   ],
+   "open": false,
+   "patch": "force-well"
+  },
+  {
+   "id": "group.3",
+   "name": "obstacle",
+   "nodes": [
+    "render:tofield.1",
+    "render:scale.4",
+    "render:combine.5"
+   ],
+   "open": false
+  }
+ ]
 }
