@@ -258,6 +258,9 @@ class Context:
     # who holds which controller (players.Players), which names a pad's
     # rows; None: every pad is its kind's primary or its role
     players: object | None = None
+    # the host's door out, which a control client's ``quit`` asks
+    # (`surface.wire.server`); None: no client can stop the engine
+    quit: Any = None
 
 
 class Base:

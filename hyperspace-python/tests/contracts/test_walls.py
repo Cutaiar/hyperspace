@@ -77,7 +77,7 @@ PATCH_MODULES = _mods(
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
-    "hotreload", "watchdog", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "hotreload", "watchdog", "daemon", "cli", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
     "osc", "ingest", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
@@ -102,6 +102,7 @@ SURFACE = {
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
     ("media.record", "machinestore"): ({"*"}, "this Mac's preset and sound: the store's `record`"),
+    ("media.publish", "machinestore"): ({"*"}, "this Mac's Syphon choice: the store's `output.syphon_chosen`"),
     ("loadable", "graphview"): ({"*"}, "LISTED, should not cross: a new look's chain, the panel's model"),
     ("view", "world"): ({"Pose", "qmul", "rot3", "qexp", "qlog", "W_PLANES", "pair_matrix",
                          "pair_power", "pair_turn", "plane_turn", "three_part"},

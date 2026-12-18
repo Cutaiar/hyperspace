@@ -110,9 +110,88 @@ def test_a_client_says_hello_and_reads_the_snapshot(rig, eng):
 
 def test_the_welcome_names_the_ops_and_the_verbs_the_role_may_send(rig, eng):
     w = eng.welcome
-    assert w["ops"] == list(wire_server.OPS)
+    assert w["ops"] == [o for o in wire_server.OPS if o != "quit"]       # quit is the owner's
     assert "set" in w["verbs"] and "load" not in w["verbs"] and w["verbs"] == sorted(w["verbs"])
     assert w["max_commands"] == wire_server.MAX_COMMANDS and w["max_bytes"] == wire_server.MAX_REQUEST
+
+
+# ---- the owner ----
+
+
+@pytest.fixture()
+def owned(tmp_path):
+    asked = []
+    r = Rig(tmp_path / "home", entry={"owner": True}, quit=lambda: asked.append("quit")).start()
+    r.asked = asked
+    yield r
+    r.close()
+
+
+def _owner(rig) -> dict:
+    return json.loads((rig.dir / wire_server.OWNER).read_text())
+
+
+def test_the_owners_token_is_in_a_file_of_its_own_and_goes_with_the_server(owned):
+    found, mine = wire_client.discovery(owned.dir), _owner(owned)
+    assert stat.S_IMODE((owned.dir / wire_server.OWNER).stat().st_mode) == 0o600
+    assert mine["pid"] == os.getpid() and mine["cmd"] == found["cmd"]
+    assert mine["proto"] == PROTOCOL and len(mine["token"]) == 32 and mine["token"] != found["token"]
+    assert "owner" not in found and mine["token"] not in json.dumps(found)
+    owned.close()
+    assert not (owned.dir / wire_server.OWNER).exists()
+
+
+def test_no_owner_file_without_the_entry_asking(rig):
+    assert not (rig.dir / wire_server.OWNER).exists()
+
+
+def test_the_owners_token_admits_the_panel_role_and_control_jsons_does_not(owned):
+    with pytest.raises(EngineError) as e:
+        Engine.connect(owned.dir, role="panel")
+    assert e.value.code == "role"
+    with Engine(_owner(owned), name="cli", role="panel", read=False) as eng:
+        assert eng.role == "panel" and eng.welcome["ops"] == list(wire_server.OPS)
+        r = eng.batch([command("set", "output.dim", value=0.5)], epoch=None)    # the meta controller's
+        assert r.ok, r.refusal
+
+
+def test_quit_is_the_owners_alone_and_asks_the_hosts_door(owned):
+    with Engine.connect(owned.dir, name="telephone", read=False) as eng:
+        assert "quit" not in eng.welcome["ops"]
+        with pytest.raises(EngineError) as e:
+            eng.ask({"op": "quit"})
+        assert e.value.code == "role" and e.value.words == wire_server.QUIT_OWNER
+    assert owned.asked == []
+    with Engine(_owner(owned), name="cli", role="panel", read=False) as eng:
+        got = eng.ask({"op": "quit"})
+        assert got["op"] == "quitting" and got["pid"] == os.getpid()
+    assert owned.asked == ["quit"]
+
+
+def test_a_server_from_before_a_hot_reload_has_no_owner_and_still_serves(rig):
+    io = rig.control.io
+    with rig.held():
+        for name in ("owner_token", "owner_path", "quit"):
+            io.__dict__.pop(name)
+    with Engine.connect(rig.dir, name="telephone", read=False) as eng:
+        with pytest.raises(EngineError) as e:
+            eng.ask({"op": "quit"})
+        assert e.value.code == "role"
+        assert eng.set("shape.1.speed", value=0.25).ok
+    with rig.held():
+        rig.control.close()
+    assert not (rig.dir / wire_server.DISCOVERY).exists()
+
+
+def test_an_owner_with_no_door_out_is_refused_in_words(tmp_path):
+    r = Rig(tmp_path / "home", entry={"owner": True}).start()
+    try:
+        with Engine(_owner(r), name="cli", role="panel", read=False) as eng:
+            with pytest.raises(EngineError) as e:
+                eng.ask({"op": "quit"})
+            assert e.value.code == "refused" and e.value.words == wire_server.QUIT_NONE
+    finally:
+        r.close()
 
 
 # ---- a language controller's values, over the socket ----

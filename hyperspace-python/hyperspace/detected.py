@@ -289,7 +289,8 @@ class Detector:
 
 class DeviceSet:
     """What the device registry watches (its `store`): the app's own (`own`,
-    `OWN` in the app), the meta controller's own devices (`outputs`, a call:
+    `OWN` in the app; a (role, kind, settings) laying `settings` over this
+    Mac's for that run, as the engine's control server's, `daemon.control`), the meta controller's own devices (`outputs`, a call:
     `MetaState.device_entries`), the detected ones, then the meta controller's
     analyzers (`analyzers`, a call: id → its definition, `groupmeta`) and the
     audio interfaces they listen to. An analyzer edit (`update`, `adopt`,
@@ -298,7 +299,7 @@ class DeviceSet:
 
     def __init__(self, detector: Detector,
                  analyzers: Callable[[], dict] | None = None,
-                 own: tuple[tuple[str, str], ...] = (),
+                 own: tuple[tuple, ...] = (),
                  outputs: Callable[[], list] | None = None):
         self.detector = detector
         self.analyzers = analyzers if analyzers is not None else dict
@@ -339,8 +340,9 @@ class DeviceSet:
         home = self.detector.home
         raw = [e for e in outputs if str(e.get("role")) not in meta]
         roles = {str(e.get("role")) for e in raw}
-        raw += [devicesettings.over(home, {"role": role, "kind": kind, "enabled": True})
-                for role, kind in self.own if role not in roles]
+        raw += [{**devicesettings.over(home, {"role": role, "kind": kind, "enabled": True}), **over}
+                for role, kind, *more in self.own if role not in roles
+                for over in [more[0] if more else {}]]
         roles |= {e["role"] for e in raw}
         raw += [e for e in self.detector.entries if e["role"] not in roles]
         roles |= {e["role"] for e in raw}

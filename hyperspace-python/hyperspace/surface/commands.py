@@ -204,6 +204,7 @@ The verbs and their arguments (`VERBS`):
   the media folder's books; ``copy_shared``: file `id` copied into the
   shared folder; ``find_ndi`` (``on``), named by no id: this Mac looks for
   NDI senders; ``send_ndi`` (``on``): output `id` sends over NDI;
+  ``send_syphon`` (``on``): output `id` publishes as a Syphon server;
   ``record_as`` (``preset``, ``audio``), named by no id: the next
   recording's. The media verbs (`media`, which says what each does), the
   ``panel`` role's alone.
@@ -331,6 +332,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "copy_shared": ((), ()),
     "find_ndi": (("on",), ()),
     "send_ndi": (("on",), ()),
+    "send_syphon": (("on",), ()),
     "record_as": ((), ("preset", "audio")),
     "add_band": ((), ()),
     "remove_band": (("band",), ()),
@@ -388,7 +390,7 @@ NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "rec
          *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
-         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
+         "copy_shared", "find_ndi", "send_ndi", "send_syphon", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
          *DECK_VERBS, *NODE_MODE_VERBS)
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
@@ -407,7 +409,8 @@ TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "l
                "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
                "remove_modifier")
 MODIFIER_VERBS = ("add_modifier", "modifier_input", "remove_modifier")   # named by no param
-MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
+MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "send_syphon",
+               "record_as")
 BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
