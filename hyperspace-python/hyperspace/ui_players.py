@@ -323,9 +323,9 @@ def _heard_undo(view: dict, st: dict) -> None:
     """What a ⌘Z over the board said (`undo._heard`), on the line under the lanes, once: an
     undo or a refusal must not leave the line saying what it took back. A refusal, or a
     file that did not follow, is in the warning colour. Nothing pressed elsewhere is here."""
-    heard = view["heard"]
-    if heard is not None and heard is not st.get("heard"):
-        st["heard"] = heard
+    heard, n = view["heard"], view["heard_n"]
+    if heard is not None and n != st.get("heard_n"):
+        st["heard_n"] = n
         st["said"], st["said_warn"] = heard
 
 

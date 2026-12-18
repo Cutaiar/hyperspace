@@ -243,6 +243,20 @@ def _write_private(path: Path, text: str) -> None:
     os.replace(tmp, path)
 
 
+# ---- the wire's JSON ----
+#
+# `encode` is what the server sends: strict JSON, never raising. A float JSON
+# cannot hold (NaN, ±inf) goes as null, an array (a stream's spectrum) as its
+# list, and anything else JSON cannot hold as its words; a dict's keys go as
+# words and a tuple as a list. `decode` reads it back. `unfit` names the
+# first place in a message where JSON has no form for what is there (a set,
+# a dataclass, an enum member, bytes, a callable, a live object, a key that
+# is not words); NaN, ±inf, tuples and arrays are carried as `encode` says.
+# None of these needs `zmq`: the panel suite's encoded mode reads them too.
+
+SEPARATORS = (",", ":")
+
+
 def _finite(x: Any) -> Any:
     """`x` with every float JSON cannot hold (NaN, ±inf) as None, an array
     (a stream's spectrum) as its list, and anything else it cannot hold as
@@ -267,12 +281,42 @@ def _listed(x: Any) -> Any:
     raise TypeError(type(x).__name__)
 
 
-def _encode(doc: dict[str, Any]) -> bytes:
+def encode(doc: Any) -> bytes:
     """`doc` as strict JSON; never raises: what JSON cannot hold is made so (`_finite`)."""
     try:  # DEBT: wire-spectrum-whole
-        return json.dumps(doc, separators=(",", ":"), allow_nan=False, default=_listed).encode()
+        return json.dumps(doc, separators=SEPARATORS, allow_nan=False, default=_listed).encode()
     except (ValueError, TypeError):
-        return json.dumps(_finite(doc), separators=(",", ":"), allow_nan=False).encode()
+        return json.dumps(_finite(doc), separators=SEPARATORS, allow_nan=False).encode()
+
+
+def decode(data: bytes | str) -> Any:
+    """A message `encode` wrote, read back; raises ValueError on one that is not JSON."""
+    return json.loads(data)
+
+
+def unfit(x: Any, at: str = "") -> str | None:
+    """Where in `x` JSON has no form for what is there, and what it is
+    (``answer.rows[2].kind: Kind``); None when `encode` carries all of it
+    (see the module for what it changes on the way)."""
+    if x is None or isinstance(x, (str, bool, int, float)):
+        return None
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if not isinstance(k, str):
+                return f"{at}[{k!r}]: a {type(k).__name__} key"
+            got = unfit(v, f"{at}.{k}" if at else k)
+            if got is not None:
+                return got
+        return None
+    if isinstance(x, (list, tuple)):
+        for i, v in enumerate(x):
+            got = unfit(v, f"{at}[{i}]")
+            if got is not None:
+                return got
+        return None
+    if hasattr(x, "tolist") and hasattr(x, "dtype"):
+        return None
+    return f"{at or 'the value'}: {type(x).__name__}"
 
 
 class Server:
@@ -413,7 +457,7 @@ class Server:
                 new.append(e)
             run = w.run
             for e in reversed(new):
-                self._pub(self.events, EVENT_TOPIC + _encode({"run": run, **e}))
+                self._pub(self.events, EVENT_TOPIC + encode({"run": run, **e}))
             self.sent = w.seq
         self._joins()
         for s in self.sessions.values():
@@ -423,7 +467,7 @@ class Server:
             if got:
                 s.feed.update(got)
             if s.joined and s.feed and (got or not s.told):
-                self._pub(self.feeds, s.topic + _encode({"ids": s.feed}))
+                self._pub(self.feeds, s.topic + encode({"ids": s.feed}))
                 s.told = True
 
     def _joins(self) -> None:
@@ -505,7 +549,7 @@ class Server:
 
     def _handle(self, ident: bytes, data: bytes, clients: Any, surface: Any) -> None:
         try:
-            msg = json.loads(data)
+            msg = decode(data)
         except ValueError as e:
             self._refuse(ident, None, Refusal(BAD_COMMAND, f"a message is one JSON object: {e}"))
             return
@@ -625,7 +669,7 @@ class Server:
     def send(self, ident: bytes, doc: dict[str, Any]) -> None:
         """`doc` to the peer `ident`, now or never: a full peer's answer is
         counted, a gone peer's session ended."""
-        data = _encode(doc)
+        data = encode(doc)
         zmq = self.zmq
         try:
             self.router.send_multipart([ident, data], zmq.NOBLOCK)

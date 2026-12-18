@@ -377,8 +377,8 @@ class Surface:
                 return Refusal(BAD_COMMAND, f"the modifiers {what} are a list of names")
         return key_fires(self, by, key, held, beside)
 
-    def key_chords(self, by: Client) -> list[tuple[str, frozenset[str]]]:
-        """`by`'s deck's key rows as (key name, modifiers) (`read.key_chords`):
+    def key_chords(self, by: Client) -> list[list[Any]]:
+        """`by`'s deck's key rows as [key name, [modifiers]] (`read.key_chords`):
         what a client's own key rows settle a chord with."""
         return key_chords(self, by)
 
@@ -1031,6 +1031,12 @@ class Surface:
         deck = self.deck_of(by)
         decks = list(getattr(self.meta, "decks", None) or ())
         return next((k for k, d in enumerate(decks, 1) if d is deck), 1)
+
+    def deck_id(self, by: Client) -> int:
+        """Which deck `by` is on, as a number no other deck has while this one
+        lives (its `id`): what a client keeps to see it moved decks, whether
+        or not a meta controller lists them."""
+        return id(self.deck_of(by))
 
     def words(self, deck: Any) -> str:
         """`deck` as the panel says it ("deck 1 · on air")."""

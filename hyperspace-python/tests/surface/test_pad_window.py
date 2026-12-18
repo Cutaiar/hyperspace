@@ -84,11 +84,12 @@ def test_the_read_says_each_row_as_data_and_scans_no_row_until_the_table_moves()
     got = api.pad(me)
     assert got["pad"] is None and got["model"] is None and got["table"]
     row = got["rows"]["pad:LB"]
-    assert row == {"source": "pad:LB", "bare": "pad:LB", "scheme": "pad", "target": "shape.1.form",
+    assert row == {"row": row["row"], "source": "pad:LB", "bare": "pad:LB", "scheme": "pad", "target": "shape.1.form",
                    "op": "step", "value": -1.0, "words": "", "describe": row["describe"],
                    "own": False, "node": False, "poles": None}
     assert row["describe"] == next(b for b in table.bindings if b.source == "pad:LB").describe()
     assert got["rows"]["hat:N"] is got["rows"]["hat:S"]
+    assert got["rows"]["hat:N"]["row"] == got["rows"]["hat:S"]["row"] != row["row"]   # one row, one number
     assert got["rows"]["hat:N"]["poles"] == ["hat:N", "hat:S"]
     assert got["lanes"]["pair:hat.N/hat.S"] is got["rows"]["hat:N"]
     assert got["filled"] == 0 and got["away"] is False
@@ -97,8 +98,10 @@ def test_the_read_says_each_row_as_data_and_scans_no_row_until_the_table_moves()
     table.of = lambda *s: (seen.append(s), real_of(*s))[1]
     again = api.pad(me)
     assert not seen and again["rows"] is got["rows"]             # nothing moved: no scan
+    assert again["made"] == got["made"]
     b = table.add(Binding("pad:RFN", "shape.1.scale", "push", 0.5))
-    assert api.pad(me)["rows"]["pad:RFN"]["target"] == "shape.1.scale"
+    moved = api.pad(me)
+    assert moved["rows"]["pad:RFN"]["target"] == "shape.1.scale" and moved["made"] != got["made"]
     table.enable(b, False)
     assert "pad:RFN" not in api.pad(me)["rows"]
     table.enable(b, True)

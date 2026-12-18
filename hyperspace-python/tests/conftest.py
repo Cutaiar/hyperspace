@@ -467,3 +467,19 @@ def undo_oracle():
     yield unmarked
     undo.oracle = None
     assert not unmarked, f"written with no mark (hyperspace/writes.py): {unmarked[:8]}"
+
+
+# ---------------------------------------------------------------- the encoded panel
+# With ``HYPERSPACE_ENCODED=1`` every panel client a test in tests/panel/
+# builds reaches the control API as a client in another process would: each
+# call and answer through the wire's JSON (`support.wire.Encoded`). CI's
+# fast tier runs so; a local `pytest` calls the API directly, as the app does.
+
+_PANEL = Path(__file__).resolve().parent / "panel"
+
+
+@pytest.fixture(autouse=True)
+def encoded_panel(request, monkeypatch):
+    if os.environ.get("HYPERSPACE_ENCODED") == "1" and _PANEL in Path(request.node.path).parents:
+        from support.wire import encode_clients
+        encode_clients(monkeypatch)

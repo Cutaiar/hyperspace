@@ -97,7 +97,7 @@ KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE, NODE, HUE, CANVAS, PA
 PANEL_KINDS = (CHANNEL, THUMB, NODE, HUE, CANVAS, PATCH)       # the ``panel`` role's alone
 BACKDROP, OUTPUT, ON_AIR = "backdrop", "output", "on_air"
 CANVAS_IDS = (BACKDROP, OUTPUT, ON_AIR)
-GL_UP = ((0.0, 1.0), (1.0, 0.0))        # a texture's cell, GL's rows bottom first
+GL_UP = ([0.0, 1.0], [1.0, 0.0])        # a texture's cell, GL's rows bottom first
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
@@ -250,9 +250,9 @@ def _node(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
     if tex is None and made_from is None:
         return None
     glo = int(getattr(tex, "glo", 0) or 0) if tex is not None else 0
-    size = tuple(int(v) for v in tex.size) if tex is not None and glo else None
-    return {"glo": glo, "uv0": GL_UP[0], "uv1": GL_UP[1], "size": size,
-            "made_from": tuple(made_from) if made_from is not None else None,
+    size = [int(v) for v in tex.size] if tex is not None and glo else None
+    return {"glo": glo, "uv0": list(GL_UP[0]), "uv1": list(GL_UP[1]), "size": size,
+            "made_from": list(made_from) if made_from is not None else None,
             "shade": float(th.shade(name))}
 
 
@@ -285,7 +285,7 @@ def _canvas(surface: Any, by: Any, pid: str) -> dict[str, Any] | None | Refusal:
     glo = int(getattr(tex, "glo", 0) or 0) if tex is not None else 0
     if tex is None or not glo:
         return None
-    return {"glo": glo, "uv0": GL_UP[0], "uv1": GL_UP[1], "size": tuple(int(v) for v in tex.size)}
+    return {"glo": glo, "uv0": list(GL_UP[0]), "uv1": list(GL_UP[1]), "size": [int(v) for v in tex.size]}
 
 
 def thumbnails(surface: Any, by: Any) -> dict[str, int] | None:

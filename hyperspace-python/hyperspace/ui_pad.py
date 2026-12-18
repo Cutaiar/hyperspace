@@ -109,7 +109,7 @@ _BLACK = imgui.ImVec4(0, 0, 0, 1)              # ink on a held control
 
 # the read with no client to ask: no pad, no table
 _NONE: dict[str, Any] = {
-    "pad": None, "model": None, "role": "", "here": True, "table": False, "rows": {},
+    "pad": None, "model": None, "role": "", "here": True, "table": False, "made": 0, "rows": {},
     "lanes": {}, "dialed": [], "filled": 0, "away": False, "dials": None,
     "quiet": [], "no_job": [], "empty": [], "dial_ids": {}, "totem": None, "poi": None,
 }
@@ -162,25 +162,24 @@ def _params(panel) -> _Params:
 
 
 def _wrapped(panel) -> dict[str, Any]:
-    """The read's rows as `Row`s, made again only when the read's rows are
-    other ones or the pad moved between decks: {"rows", "lanes"} by source,
+    """The read's rows as `Row`s, made again only when the read's rows were
+    made again (its ``made``) or the pad moved between decks: {"rows", "lanes"} by source,
     and "filled", node mode's rows by `id` with whether each is away
     (`ui_desk._edge`)."""
     got = _read(panel)
     st = _state(panel)
     w = st.get("wrapped")
-    if (w is None or w["from"][0] is not got["rows"] or w["from"][1] is not got["lanes"]
-            or w["from"][2] != got["away"]):
+    if w is None or w["from"] != (got["made"], got["away"]):
         made: dict[int, Row] = {}
 
         def one(rec: dict[str, Any]) -> Row:
-            r = made.get(id(rec))
+            r = made.get(rec["row"])
             if r is None:
-                r = made[id(rec)] = Row(rec, got["away"])
+                r = made[rec["row"]] = Row(rec, got["away"])
             return r
         rows_ = {s: one(r) for s, r in got["rows"].items()}
         lanes = {s: one(r) for s, r in got["lanes"].items()}
-        w = st["wrapped"] = {"from": (got["rows"], got["lanes"], got["away"]), "rows": rows_,
+        w = st["wrapped"] = {"from": (got["made"], got["away"]), "rows": rows_,
                              "lanes": lanes,
                              "filled": {id(r): r.node for r in made.values() if r.node is not None}}
     return w

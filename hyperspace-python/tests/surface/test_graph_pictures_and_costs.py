@@ -71,12 +71,12 @@ def api():
 
 def test_a_node_picture_is_its_thumbnail_handle_its_sizes_and_its_shade(api):
     got = api.picture(api.me, pictures.NODE, "acid.1.slot.1")
-    assert got == {"glo": 11, "uv0": (0.0, 1.0), "uv1": (1.0, 0.0), "size": (96, 54),
-                   "made_from": (1920, 1080), "shade": 1.0}
+    assert got == {"glo": 11, "uv0": [0.0, 1.0], "uv1": [1.0, 0.0], "size": [96, 54],
+                   "made_from": [1920, 1080], "shade": 1.0}
     # copied once, its texture let go since: its size and its shade, no handle
     assert api.picture(api.me, pictures.NODE, "scene") == {
-        "glo": 0, "uv0": (0.0, 1.0), "uv1": (1.0, 0.0), "size": None,
-        "made_from": (640, 360), "shade": 0.45}
+        "glo": 0, "uv0": [0.0, 1.0], "uv1": [1.0, 0.0], "size": None,
+        "made_from": [640, 360], "shade": 0.45}
     assert api.picture(api.me, pictures.NODE, "nothing.1") is None
     assert api.picture(api.me, pictures.HUE, "acid.1.slot.1") == {"hue": (0.25, 0.8)}
     assert api.picture(api.me, pictures.HUE, "scene") is None
@@ -97,7 +97,7 @@ def test_a_node_ask_names_how_each_is_found_and_a_hue_ask_switches_the_hues(api)
 def test_the_canvas_pictures_are_the_panel_windows_previews(api):
     assert api.picture(api.me, pictures.CANVAS, "backdrop")["glo"] == 7
     assert api.picture(api.me, pictures.CANVAS, "on_air") == {
-        "glo": 9, "uv0": (0.0, 1.0), "uv1": (1.0, 0.0), "size": (1280, 720)}
+        "glo": 9, "uv0": [0.0, 1.0], "uv1": [1.0, 0.0], "size": [1280, 720]}
     assert api.picture(api.me, pictures.CANVAS, "output")["glo"] == 7
     # the backdrop the Canvas node's own picture: output 1 is what is on air's
     api.preview.own = True

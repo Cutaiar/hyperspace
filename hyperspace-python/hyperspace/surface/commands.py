@@ -581,6 +581,14 @@ class Reply:
             out["dry"] = True
         return out
 
+    @classmethod
+    def from_json(cls, doc: dict[str, Any]) -> Reply:
+        """A reply as the engine wrote it (`to_json`)."""
+        r = doc.get("refusal")
+        return cls(bool(doc.get("ok")), Refusal.from_json(r) if isinstance(r, dict) else None,
+                   list(doc.get("results", [])), str(doc.get("deck", "")), int(doc.get("epoch", 0)),
+                   int(doc.get("serial", 0)), bool(doc.get("dry", False)))
+
 
 def finite(v: Any) -> bool:
     """A number JSON can carry and a param can take: not a bool, not NaN or ±inf."""

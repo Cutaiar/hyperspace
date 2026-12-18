@@ -4,12 +4,15 @@ its frame, and a drag is one gesture, one undo step, ended when let go."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
+from support import wire
 from support.undo import DT, SETTLE, boot, labels
 
-from hyperspace import surface, ui_client, undo
+from hyperspace import routing, surface, ui_client, undo
 from hyperspace.geometry import shape_index
-from hyperspace.surface import Command
+from hyperspace.surface import Command, Refusal
 
 
 @pytest.fixture()
@@ -329,3 +332,74 @@ def test_a_text_params_view_reads_its_words_and_what_this_frame_set(rig):
     assert rig.pc.view("grip.target").base == "shape.1"          # what this frame wrote
     _frame(rig, 2, read=("grip.target",))
     assert rig.reg["grip.target"].base == "shape.1" and rig.pc.view("grip.target").base == "shape.1"
+
+
+# ---- the client over the wire's JSON (`support.wire.Encoded`), as the panel
+# suite runs on CI: every call and answer crosses as the server would send
+# it, and what cannot cross fails the call by name ----
+
+
+@pytest.fixture()
+def over_json(tmp_path):
+    r = boot(tmp_path / "home")
+    r.table.set_routes([])
+    undo.install(r.undo)
+    r.api = surface.Surface(deck=r.deck)
+    r.cd = surface.ClientsDevice(r.api)
+    r.down = False
+    r.traffic = wire.Traffic()
+    r.pc = ui_client.PanelClient(wire.Encoded(r.api, r.traffic), wire.EncodedDevice(r.cd, r.traffic),
+                                 held=lambda: r.down)
+    yield r
+    undo.install(None)
+
+
+def test_reads_feeds_and_a_drag_cross_as_json_and_land_as_one_step(over_json):
+    p = over_json.reg["shape.1.bright"]
+    _frame(over_json, 2, read=["shape.1.bright"])
+    over_json.down = True
+    for i in range(5):
+        over_json.pc.drag("knob", Command("set", "shape.1.bright", {"norm": 0.2 + i / 20}), label="bright")
+        _frame(over_json, read=["shape.1.bright"])
+    over_json.down = False
+    _frame(over_json, SETTLE, read=["shape.1.bright"])
+    assert p.norm == pytest.approx(0.4)
+    assert over_json.pc.entry("shape.1.bright")["norm"] == pytest.approx(0.4)
+    assert labels(over_json).count("panel: bright") == 1
+    assert over_json.traffic.by["batch"] > 0 and over_json.traffic.by["take_feed"] > 0
+
+
+def test_a_refused_batch_comes_back_as_a_refusal_the_client_says(over_json):
+    over_json.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
+    _frame(over_json)
+    assert over_json.pc.said == "there is no param nope.1.x on the deck"
+    reply = over_json.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))
+    assert not reply.ok and isinstance(reply.refusal, Refusal) and reply.refusal.code == "no-param"
+    assert reply.refusal.at == 0
+
+
+def test_a_read_of_what_is_no_call_fails_by_name(over_json):
+    with pytest.raises(wire.Unfit, match="Surface.watched is no call"):
+        over_json.pc.api.watched  # noqa: B018
+
+
+def test_an_answer_json_cannot_carry_fails_naming_the_call(over_json, monkeypatch):
+    monkeypatch.setattr(over_json.api, "key_chords", lambda by: [("O", frozenset({"SUPER"}))])
+    with pytest.raises(wire.Unfit, match=r"Surface.key_chords's answer: JSON cannot carry \[0\]\[1\]: frozenset"):
+        over_json.pc.key_chords()
+
+
+def test_the_key_rows_cross_as_lists_and_the_client_reads_them_as_chords(over_json):
+    over_json.table.add(routing.Binding("key:SUPER+O", "shape.1.points", "toggle"))
+    assert ("O", frozenset({"SUPER"})) in over_json.pc.key_chords()
+
+
+def test_descriptions_follow_the_deck_by_its_id_and_go_when_the_panel_moves_deck(over_json):
+    assert over_json.pc.describe("shape.1.bright") is not None
+    assert over_json.pc._seen[0] == over_json.api.deck_id(over_json.pc.me) == id(over_json.deck)
+    _frame(over_json)
+    assert "shape.1.bright" in over_json.pc.described
+    over_json.pc.me.pointer = SimpleNamespace(deck=SimpleNamespace())     # no meta controller: deck 1 either way
+    assert over_json.api.deck_number(over_json.pc.me) == 1
+    _frame(over_json)
+    assert over_json.pc.described == {}
