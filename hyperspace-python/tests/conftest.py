@@ -226,6 +226,21 @@ def _library_home(tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def _the_landing_never_runs_out_of_time(monkeypatch):
+    """The control API's drain stops landing other clients' batches once a
+    frame has spent `surface.device.BUDGET_MS` on them, and its server stops
+    reading once it has spent `wire.server.READ_MS`, which a loaded machine
+    can pass in a test that sends a few a frame. Tests are about what lands
+    and what is read, so both clocks stand still; the tests of the budgets
+    give them clocks of their own."""
+    from hyperspace.surface import device
+    from hyperspace.surface.wire import server
+
+    monkeypatch.setattr(device, "_clock", lambda: 0.0)
+    monkeypatch.setattr(server, "_clock", lambda: 0.0)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_process_list(monkeypatch):
     """No test reads the machine's process list: `ps -axo …` answers with no
     rows, unless the test patches `subprocess.run` itself (a later setattr
@@ -452,3 +467,23 @@ def undo_oracle():
     yield unmarked
     undo.oracle = None
     assert not unmarked, f"written with no mark (hyperspace/writes.py): {unmarked[:8]}"
+
+
+# ---------------------------------------------------------------- the encoded panel
+# With ``HYPERSPACE_ENCODED=1`` every panel client a test in tests/panel/
+# builds reaches the control API as a client in another process would: each
+# call and answer through the wire's JSON (`support.wire.Encoded`). CI's
+# fast tier runs so; a local `pytest` calls the API directly, as the app does.
+# tests/panel/test_direct_calls.py is never encoded: its handful keep the
+# direct path run on CI too.
+
+_PANEL = Path(__file__).resolve().parent / "panel"
+_DIRECT = _PANEL / "test_direct_calls.py"
+
+
+@pytest.fixture(autouse=True)
+def encoded_panel(request, monkeypatch):
+    path = Path(request.node.path)
+    if os.environ.get("HYPERSPACE_ENCODED") == "1" and _PANEL in path.parents and path != _DIRECT:
+        from support.wire import encode_clients
+        encode_clients(monkeypatch)

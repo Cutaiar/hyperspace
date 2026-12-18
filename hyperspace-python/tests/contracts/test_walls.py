@@ -77,8 +77,8 @@ PATCH_MODULES = _mods(
 # what is set for a performance or an install
 META_MODULES = _mods(
     "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
-    "hotreload", "watchdog", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
-    "osc", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
+    "hotreload", "watchdog", "daemon", "cli", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "osc", "ingest", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
@@ -88,8 +88,8 @@ BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "
                     "learnspec", "undospec")
 # above both: the panel, the edit layer, the control API and the headless tools, which may
 # read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
-# the package's)
-ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "surface")
+# the package's; `browser`: the browser bridge, a process of its own importing none of it)
+ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "surface", "browser")
 
 # The named surface: every way a patch module reaches a module of the meta controller's today,
 # (module, what it imports, the names) and why. A new crossing fails the wall until it is named
@@ -102,7 +102,8 @@ SURFACE = {
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
     ("media.record", "machinestore"): ({"*"}, "this Mac's preset and sound: the store's `record`"),
-    ("media.publish", "machinestore"): ({"*"}, "this Mac's NDI choice per output: the store's `publish`"),
+    ("media.publish", "machinestore"): ({"*"}, ("this Mac's NDI and Syphon choices per output: "
+                                                 "the store's `publish` and `output.syphon_chosen`")),
     ("loadable", "graphview"): ({"*"}, "LISTED, should not cross: a new look's chain, the panel's model"),
     ("view", "world"): ({"Pose", "qmul", "rot3", "qexp", "qlog", "W_PLANES", "pair_matrix",
                          "pair_power", "pair_turn", "plane_turn", "three_part"},

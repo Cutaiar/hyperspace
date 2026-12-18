@@ -82,7 +82,13 @@ jobs:
       - name: Fast tier
         # --timeout: a hung test fails and names itself; under --dist load a
         # crashed worker's queue goes to its replacement, up to four, then
-        # the run ends (the same values as pyproject's addopts)
+        # the run ends (the same values as pyproject's addopts).
+        # HYPERSPACE_ENCODED: tests/panel/ runs once, its client's every call
+        # and answer through the wire's JSON (tests/conftest.py), but for
+        # tests/panel/test_direct_calls.py, a handful run with direct calls as
+        # the app makes them; a local `pytest` runs it all with direct calls
+        env:
+          HYPERSPACE_ENCODED: "1"
         run: >
           xvfb-run -a -s "-screen 0 1920x1080x24"
           uv run pytest -q -rs --dist load --timeout 120 --max-worker-restart=4 --durations=10

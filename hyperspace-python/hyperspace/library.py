@@ -2746,6 +2746,12 @@ class Library:
             hook(self.current(group))
         return missing
 
+    def land_doc(self, group: str, name: str, doc: dict) -> list[str]:
+        """Apply `doc`, a document no file holds (a client's blob), as the
+        group's current loadable patch `name`: the one road in (`_apply_doc`,
+        no path), clean against what it landed. Returns the unknown ids."""
+        return self._apply_doc(group, name, doc)
+
     def land_unsaved(self, group: str, name: str, doc: dict) -> list[str]:
         """Apply `doc` as the group's current loadable patch `name` that no file
         holds (`LoadedPatch.new`): the one road in (`_apply_doc`,
@@ -3784,7 +3790,9 @@ class Library:
 
     def poll(self, now: float | None = None) -> bool:
         """Re-apply whatever is loaded from a file that changed on disk, and
-        follow a patch moved between folders by hand (`_hand_moves`)."""
+        follow a patch moved between folders by hand (`_hand_moves`). A
+        loadable patch no file opened (`unsaved`: a new one, a client's blob)
+        is left alone whatever file shares its name."""
         now = time.monotonic() if now is None else now
         if now < self._next:
             return False
@@ -3806,7 +3814,8 @@ class Library:
         try:
             for group in sorted(self.landed_groups()):
                 name, _loaded, reapply = self.landed(group)
-                if name is not None and self.path_of(group, name, loose=True) in changed:
+                if (name is not None and not self.unsaved(group)
+                        and self.path_of(group, name, loose=True) in changed):
                     if reapply is not None:            # by the road it came in
                         reapply()
                     else:

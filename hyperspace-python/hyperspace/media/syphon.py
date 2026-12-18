@@ -16,7 +16,13 @@ work on two threads:
   render context current — the renderer's `MediaTextures` calls it): the
   client is made there on the first call, and `new_frame_image` /
   `textureName()` are read there, as Syphon requires. The client's
-  new-frame callback runs on a Syphon thread and only sets a flag. The
+  new-frame callback runs on a Syphon thread and only sets a flag and
+  counts (`signalled`). The frame is read when that flag is up, or, for a
+  source made `every_frame`, at every `gl_poll`. A reader that reads only
+  on the signal can miss a frame the server replaced before the reader's
+  next poll; one that reads every poll takes whatever the server's surface
+  holds then. Each poll then hands over a new frame, which `MediaTextures`
+  copies again. The
   image object is kept while its texture may be sampled. Letting the
   client go (`release`, `inline`) runs on the frame thread too, in the
   kind's `poll`, so the context is never used from two threads.
@@ -37,13 +43,18 @@ RUN_LOOP_S = 0.05     # how long one directory ask spins the scan thread's run l
 
 class SyphonSource(live.LiveSource):
     """One Syphon server, read by `gl_poll` on the frame thread. `lookup()`
-    is the server's description from the last scan (None while gone)."""
+    is the server's description from the last scan (None while gone).
+    `every_frame`: read the server's frame at every poll, not only once it
+    signalled a new one (see the module)."""
 
     inline = True
 
-    def __init__(self, sid: str, lookup, *, clock=time.monotonic):
+    def __init__(self, sid: str, lookup, *, clock=time.monotonic, every_frame: bool = False):
         super().__init__(sid, None, kind="syphon", clock=clock)
         self.lookup = lookup
+        self.every_frame = every_frame
+        self.signalled = 0          # new frames the server signalled, counted on Syphon's thread
+        self._signal_at = 0.0       # when this thread last saw a signal
         self._client = None
         self._uuid = ""
         self._img = None
@@ -64,8 +75,9 @@ class SyphonSource(live.LiveSource):
             live._quiet(cl.stop)
 
     def _flag(self, _client) -> None:
-        """Syphon's thread: a new frame is there. A flag, nothing else."""
+        """Syphon's thread: a new frame is there. A flag and a count, nothing else."""
         self._new = True
+        self.signalled += 1
 
     def gl_poll(self) -> MediaFrame | None:
         """The frame thread, the render context current: the newest frame
@@ -86,14 +98,19 @@ class SyphonSource(live.LiveSource):
                     self._fault = live._said(e)
                     self._retry_at = now + live.RETRY_S
         cl = self._client
-        if cl is not None and self._new:
+        if cl is not None and (self._new or self.every_frame):
+            if self._new:
+                self._signal_at = self.clock()
             self._new = False
             img = cl.new_frame_image
             if img is not None:
                 sz = img.textureSize()
                 self._img = img
                 self._n += 1
-                self._latest.put(MediaFrame(None, self.clock(), self._n,
+                # read every poll, a frame is as old as the server's last signal,
+                # so a server that stopped sending is still held only `HOLD_S`
+                t = self._signal_at if self.every_frame else self.clock()
+                self._latest.put(MediaFrame(None, t, self._n,
                                             texture=int(img.textureName()),
                                             tex_size=(int(sz.width), int(sz.height)),
                                             tex_target=TEX_RECT))   # an IOSurface's

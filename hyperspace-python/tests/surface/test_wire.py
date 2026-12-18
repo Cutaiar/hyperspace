@@ -7,19 +7,27 @@ it."""
 
 from __future__ import annotations
 
+import enum
 import json
+import math
 import os
 import stat
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import zmq
 from support.wire import Engine as Rig
 
-from hyperspace.surface import PROTOCOL
+from hyperspace import surface
+from hyperspace.media import shared
+from hyperspace.surface import PROTOCOL, Batch, Command, Refusal, Reply
+from hyperspace.surface import device as client_device
 from hyperspace.surface.wire import client as wire_client
 from hyperspace.surface.wire import server as wire_server
 from hyperspace.surface.wire.client import Engine, EngineError, command
@@ -105,6 +113,92 @@ def test_a_client_says_hello_and_reads_the_snapshot(rig, eng):
     assert rows["hueturn.1.speed"]["text"] == "+0.10×" and rows["hueturn.1.speed"]["writable"]
     assert rows["output.dim"]["writable"] is False
     assert list(rig.api.clients) == ["telephone"]
+
+
+def test_the_welcome_names_the_ops_and_the_verbs_the_role_may_send(rig, eng):
+    w = eng.welcome
+    assert w["ops"] == [o for o in wire_server.OPS if o != "quit"]       # quit is the owner's
+    assert "set" in w["verbs"] and "load" not in w["verbs"] and w["verbs"] == sorted(w["verbs"])
+    assert w["max_commands"] == wire_server.MAX_COMMANDS and w["max_bytes"] == wire_server.MAX_REQUEST
+
+
+# ---- the owner ----
+
+
+@pytest.fixture()
+def owned(tmp_path):
+    asked = []
+    r = Rig(tmp_path / "home", entry={"owner": True}, quit=lambda: asked.append("quit")).start()
+    r.asked = asked
+    yield r
+    r.close()
+
+
+def _owner(rig) -> dict:
+    return json.loads((rig.dir / wire_server.OWNER).read_text())
+
+
+def test_the_owners_token_is_in_a_file_of_its_own_and_goes_with_the_server(owned):
+    found, mine = wire_client.discovery(owned.dir), _owner(owned)
+    assert stat.S_IMODE((owned.dir / wire_server.OWNER).stat().st_mode) == 0o600
+    assert mine["pid"] == os.getpid() and mine["cmd"] == found["cmd"]
+    assert mine["proto"] == PROTOCOL and len(mine["token"]) == 32 and mine["token"] != found["token"]
+    assert "owner" not in found and mine["token"] not in json.dumps(found)
+    owned.close()
+    assert not (owned.dir / wire_server.OWNER).exists()
+
+
+def test_no_owner_file_without_the_entry_asking(rig):
+    assert not (rig.dir / wire_server.OWNER).exists()
+
+
+def test_the_owners_token_admits_the_panel_role_and_control_jsons_does_not(owned):
+    with pytest.raises(EngineError) as e:
+        Engine.connect(owned.dir, role="panel")
+    assert e.value.code == "role"
+    with Engine(_owner(owned), name="cli", role="panel", read=False) as eng:
+        assert eng.role == "panel" and eng.welcome["ops"] == list(wire_server.OPS)
+        r = eng.batch([command("set", "output.dim", value=0.5)], epoch=None)    # the meta controller's
+        assert r.ok, r.refusal
+
+
+def test_quit_is_the_owners_alone_and_asks_the_hosts_door(owned):
+    with Engine.connect(owned.dir, name="telephone", read=False) as eng:
+        assert "quit" not in eng.welcome["ops"]
+        with pytest.raises(EngineError) as e:
+            eng.ask({"op": "quit"})
+        assert e.value.code == "role" and e.value.words == wire_server.QUIT_OWNER
+    assert owned.asked == []
+    with Engine(_owner(owned), name="cli", role="panel", read=False) as eng:
+        got = eng.ask({"op": "quit"})
+        assert got["op"] == "quitting" and got["pid"] == os.getpid()
+    assert owned.asked == ["quit"]
+
+
+def test_a_server_from_before_a_hot_reload_has_no_owner_and_still_serves(rig):
+    io = rig.control.io
+    with rig.held():
+        for name in ("owner_token", "owner_path", "quit"):
+            io.__dict__.pop(name)
+    with Engine.connect(rig.dir, name="telephone", read=False) as eng:
+        with pytest.raises(EngineError) as e:
+            eng.ask({"op": "quit"})
+        assert e.value.code == "role"
+        assert eng.set("shape.1.speed", value=0.25).ok
+    with rig.held():
+        rig.control.close()
+    assert not (rig.dir / wire_server.DISCOVERY).exists()
+
+
+def test_an_owner_with_no_door_out_is_refused_in_words(tmp_path):
+    r = Rig(tmp_path / "home", entry={"owner": True}).start()
+    try:
+        with Engine(_owner(r), name="cli", role="panel", read=False) as eng:
+            with pytest.raises(EngineError) as e:
+                eng.ask({"op": "quit"})
+            assert e.value.code == "refused" and e.value.words == wire_server.QUIT_NONE
+    finally:
+        r.close()
 
 
 # ---- a language controller's values, over the socket ----
@@ -421,6 +515,111 @@ def test_a_flood_is_read_at_most_max_messages_a_frame_and_refused_busy(rig, eng)
         ctx.destroy(linger=0)
 
 
+def test_a_batch_over_the_wire_holds_at_most_max_commands_and_more_is_refused_whole(rig, eng):
+    before = _value(rig, "shape.1.speed")
+    n = wire_server.MAX_COMMANDS + 1
+    r = eng.batch([command("set", "shape.1.speed", norm=0.5)] * n)
+    assert not r.ok and r.refusal.code == "bad-command"
+    assert r.refusal.words == (f"a batch holds at most {wire_server.MAX_COMMANDS} commands over the "
+                               f"wire, not {n}; send them as more batches")
+    assert _value(rig, "shape.1.speed") == before
+    assert eng.batch([command("set", "shape.1.speed", norm=0.5)] * (n - 1)).ok
+
+
+def test_a_request_over_max_request_is_refused_in_words_unread_and_the_session_goes_on(rig, eng):
+    ctx, sock = _raw(rig, "big")
+    try:
+        assert sock.poll(5000)
+        sock.recv()                                      # its welcome
+        msg = json.dumps({"op": "ping", "ask": 7, "pad": "x" * wire_server.MAX_REQUEST}).encode()
+        sock.send(msg)
+        sock.send(json.dumps({"op": "ping", "ask": 8}).encode())
+        got = []
+        end = time.monotonic() + 5
+        while len(got) < 2 and time.monotonic() < end:
+            if sock.poll(100):
+                m = json.loads(sock.recv())
+                if m["op"] in ("refusal", "pong"):
+                    got.append(m)
+        assert got[0] == {"op": "refusal", "ask": 7, "refusal": {
+            "code": "bad-command", "words": f"a request holds at most {wire_server.MAX_REQUEST} "
+                                           f"bytes over the wire, not {len(msg)}; send less in each"}}
+        assert got[1] == {"op": "pong", "ask": 8}
+        assert eng.set("shape.1.bright", value=2.0).ok
+        assert not rig.errors
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_client_asking_too_much_is_told_so_in_the_engines_words_not_timed_out(rig, eng):
+    with pytest.raises(EngineError) as e:
+        eng.ask({"op": "ping", "pad": "x" * wire_server.MAX_REQUEST}, timeout=5)
+    assert e.value.code == "bad-command" and "bytes over the wire" in e.value.words
+    assert wire_server._ask_of(b'{"ask": "a-1", "pad": "' + b"x" * 1000 + b'"}') == "a-1"
+    assert wire_server._ask_of(b"x" * 1000) is None
+
+
+def test_the_reading_stops_once_it_has_spent_its_time_a_frame(rig, eng, monkeypatch):
+    ticks = iter(range(10**9))
+    step = wire_server.READ_MS * 0.6 / 1000.0
+    monkeypatch.setattr(wire_server, "_clock", lambda: next(ticks) * step)   # 0.6 READ_MS a look
+    k = rig.frames(1, lambda _r: len(rig.reads))
+    ctx, sock = _raw(rig, "pings")
+    try:
+        for i in range(200):
+            sock.send(json.dumps({"op": "ping", "ask": 100 + i}).encode())
+        answered = set()
+        end = time.monotonic() + 10
+        while len(answered) < 200 and time.monotonic() < end:
+            if sock.poll(100):
+                got = json.loads(sock.recv())
+                if got.get("op") == "pong":
+                    answered.add(got["ask"])
+        assert set(range(100, 300)) <= answered
+        with rig.held():
+            assert max(rig.reads[k:]) == 2                # one, and one more inside READ_MS
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_flood_of_the_largest_batches_lands_within_the_budget_and_holds_no_one_up(
+        rig, eng, monkeypatch):
+    """A client that sends the largest batch the wire takes as fast as it can:
+    the landing stops each frame once its budget is spent, here two batches
+    a frame, and another client's batch still lands within a few frames."""
+    spent = {"t": 0.0}
+    land = rig.api.land
+
+    def landing(batch, by):                     # each batch spends 0.6 of the budget
+        spent["t"] += client_device.BUDGET_MS * 0.6 / 1000.0
+        return land(batch, by)
+
+    monkeypatch.setattr(rig.api, "land", landing)
+    monkeypatch.setattr(client_device, "_clock", lambda: spent["t"])
+    big = [command("set", "shape.1.speed", norm=(i % 50) / 100) for i in range(wire_server.MAX_COMMANDS)]
+    ctx, sock = _raw(rig, "flood", rcvhwm=1)
+    try:
+        doc = {"client": "flood", "commands": big}
+        for i in range(400):
+            sock.send(json.dumps({"op": "batch", "ask": i + 1, "batch": doc}).encode())
+        rig.frames(5)
+
+        def count(_r):
+            return len(rig.landing), rig.clients.__dict__.get("landings", 0)
+
+        f0, n0 = rig.frames(1, count)
+        assert eng.set("shape.1.bright", value=2.0).ok
+        f1, _ = rig.frames(1, count)
+        f2, n2 = rig.frames(10, count)
+        assert f1 - f0 <= 6, f1 - f0
+        assert _value(rig, "shape.1.bright") == pytest.approx(2.0)
+        # the flood still waiting, and each frame lands what fits in the budget, two
+        assert f2 - f0 < n2 - n0 <= 2 * (f2 - f0), (n2 - n0, f2 - f0)
+        assert not rig.errors
+    finally:
+        ctx.destroy(linger=0)
+
+
 def test_a_client_that_goes_without_bye_ends_its_session(rig):
     """Its peer gone, the next probe cannot reach it, and the session ends."""
     e = Engine.connect(rig.dir, name="gone")
@@ -466,6 +665,126 @@ def test_a_refused_subscription_keeps_the_feed_it_had(rig, eng):
         assert s.client.feed is not None and set(s.client.feed.ids) == {"shape.1.bright", "shape.1.speed"}
 
 
+# ---- pictures for another process ----
+
+
+class _Pub:
+    """A stand-in publisher: what it was handed, and whether it was closed."""
+
+    kind = "stand-in"
+
+    def __init__(self, name, ctx):
+        self.name, self.status, self.frames, self.closed = name, "waiting", 0, False
+
+    def publish(self, tex, t):
+        self.frames += 1
+
+    def close(self):
+        self.closed = True
+
+
+def _sharing(rig):
+    made: list[_Pub] = []
+    with rig.held():
+        rig.api.shared = shared.Shared(lambda name, ctx: made.append(_Pub(name, ctx)) or made[-1],
+                                       kind="stand-in")
+    return made
+
+
+def _render_frame(rig, frames: int = 1):
+    """What the render frame does with the shared pictures: output 1's rider
+    handed a picture, then the atlases and the letting go."""
+    with rig.held():
+        for _ in range(frames):
+            rider = rig.api.shared.onair(None, lambda ctx: None)
+            if rider is not None:
+                rider.publish(SimpleNamespace(size=(1920, 1080)), 0.0)
+            rig.api.shared.frame(None)
+
+
+def test_a_client_is_told_which_server_to_read_output_1_from_and_a_second_adds_no_server(rig, eng):
+    made = _sharing(rig)
+    got = eng.picture("output", "1")
+    assert got == {"transport": "stand-in", "server": "hyperspace onair", "size": None,
+                   "frame": 0, "hold": shared.HOLD_S}
+    _render_frame(rig, 3)
+    assert [p.name for p in made] == ["hyperspace onair"]
+    got = eng.picture("output", "1")
+    assert got["size"] == [1920, 1080] and got["frame"] == 3
+    other = Engine.connect(rig.dir, name="plugin", role="plugin")
+    try:
+        assert other.picture("output", "1")["server"] == "hyperspace onair"
+        _render_frame(rig)
+        assert len(made) == 1 and made[0].frames == 4
+    finally:
+        other.close()
+
+
+class _Thumbs:
+    """The deck's thumbnails: shape.1's and kaleido.1's (kept under its slot 1) copied."""
+
+    def __init__(self):
+        self.wants: list[dict] = []
+
+    def want(self, how):
+        self.wants.append(dict(how))
+
+    def get(self, name):
+        return SimpleNamespace(size=(192, 108), glo=1) if name in ("shape.1", "kaleido.1.slot.1") else None
+
+    def shade(self, name):
+        return 1.0
+
+
+def test_the_node_atlas_holds_the_nodes_that_have_pictures_and_says_their_cells(rig, eng):
+    _sharing(rig)
+    th = _Thumbs()
+    with rig.held():
+        rig.r.deck.renderer = SimpleNamespace(thumbs=th)
+    ids = ["shape.1", "kaleido.1", "lfo.1", "effect.42"]
+    got = eng.picture("node", ids=ids)
+    assert got["server"] == "hyperspace nodes 1" and got["rate"] == shared.NODES_HZ
+    with rig.held():
+        assert rig.api.shared.named["nodes 1"]["telephone"] == {
+            "shape.1": ("shape.1", "scene"), "kaleido.1": ("kaleido.1.slot.1", "picture"),
+            "effect.42": ("effect.42.slot.1", "picture")}
+    _render_frame(rig)
+    assert th.wants[-1] == {"shape.1": "scene", "kaleido.1.slot.1": "picture", "effect.42.slot.1": "picture"}
+    got = eng.picture("node", ids=ids)
+    assert set(got["cells"]) == {"shape.1", "kaleido.1"}
+    assert got["cells"]["shape.1"]["rect"] == [0, 0, 192, 108]
+    assert got["cells"]["kaleido.1"]["rect"] == [192, 0, 192, 108]
+
+
+def test_publishing_stops_when_the_client_says_bye(rig):
+    made = _sharing(rig)
+    e = Engine.connect(rig.dir, name="telephone")
+    e.picture("output", "1")
+    _render_frame(rig)
+    e.close()
+    _render_frame(rig)
+    assert made[0].closed
+    with rig.held():
+        assert rig.api.shared.pics == {} and rig.api.shared.onair(None, lambda ctx: None) is None
+
+
+def test_a_picture_that_cannot_be_shared_is_refused_in_words(rig, eng):
+    with pytest.raises(EngineError) as e:
+        eng.picture("output", "1")
+    assert e.value.code == "refused" and "Syphon" in e.value.words
+    _sharing(rig)
+    for args, code in ((("glyph", "3"), "bad-command"), (("output", "2"), "bad-command")):
+        with pytest.raises(EngineError) as e:
+            eng.picture(*args)
+        assert e.value.code == code
+    with pytest.raises(EngineError) as e:
+        eng.ask({"op": "picture", "kind": "node", "ids": "shape.1"})
+    assert e.value.words == "a node picture's ids are a list of node names"
+    with pytest.raises(EngineError) as e:
+        eng.picture("node", ids=[f"effect.{k}" for k in range(shared.CELLS + 1)])
+    assert e.value.words == "a node picture names at most 40 nodes, the atlas's cells"
+
+
 def test_closing_the_device_ends_every_session_and_removes_its_files(tmp_path):
     rig = Rig(tmp_path / "home").start()
     try:
@@ -496,12 +815,515 @@ def test_a_folder_this_engine_serves_from_is_refused_and_left_as_it_is(rig, eng)
     assert (rig.dir / "cmd.sock").exists() and eng.set("shape.1.bright", value=2.0).ok
 
 
+def test_the_lanes_are_control_whatever_the_control_entry_is_called_and_no_osc_device_takes_it():
+    from hyperspace import osc
+    from hyperspace.ingest import SCHEME
+
+    assert SCHEME == "control"
+    for role in ("control", "server", "lfo"):
+        assert wire_server.ControlDevice.publishes(role) == (("control",), ("control",), ())
+    with pytest.raises(ValueError, match="is a scheme the app already reads"):
+        osc.OscDevice("control", {"port": 0, "axes": ["/x"]}).open()
+
+
 def test_a_folder_others_can_read_is_refused(tmp_path):
     folder = tmp_path / "c"
     folder.mkdir(mode=0o755)
     folder.chmod(0o755)
     with pytest.raises(ValueError, match="can be read by other users"):
         wire_server.ControlDevice("control", {"dir": str(folder)}).open()
+
+
+# ---- ingest: a performer's input into a lane ----
+
+
+def _lanes(r):
+    """The lanes clients feed as the deck's router reads them: name → value."""
+    vec, names = r.router.feeds.get("control"), r.router.names.get("control") or {}
+    return {} if vec is None else {n: float(vec[i]) for n, i in names.items()}
+
+
+def _arrived(rig, wait: float = 5.0) -> None:
+    """Until the server's ingest socket holds a message, the frames held
+    meanwhile, so the next frame reads it."""
+    sock = rig.control.io.pull
+    end = time.monotonic() + wait
+    while time.monotonic() < end and not sock.poll(10):
+        pass
+
+
+def _pusher(rig):
+    """A raw PUSH on the ingest socket, and its context: what any process
+    on this machine may send there."""
+    found = wire_client.discovery(rig.dir)
+    ctx = zmq.Context()
+    sock = ctx.socket(zmq.PUSH)
+    sock.setsockopt(zmq.LINGER, 0)
+    sock.connect(found["ingest"])
+    return ctx, sock
+
+
+def _send(sock, key: str, lanes: dict) -> None:
+    sock.send(key.encode() + json.dumps({"lanes": lanes}).encode())
+
+
+@pytest.fixture()
+def daw(rig):
+    e = Engine.connect(rig.dir, name="daw", role="plugin")
+    yield e
+    e.close()
+
+
+def test_the_welcome_hands_a_performer_and_a_plugin_their_ingest_and_the_discovery_file_names_it(
+        rig, eng, daw):
+    found = wire_client.discovery(rig.dir)
+    for e in (eng, daw):
+        w = e.welcome
+        assert w["ingest"] == found["ingest"] and w["scheme"] == "control"
+        assert len(w["ingest_key"]) == wire_server.KEY_LEN and w["max_lanes"] == wire_server.MAX_LANES
+    assert eng.welcome["ingest_key"] != daw.welcome["ingest_key"]
+    assert eng.welcome["ingest_key"] not in json.dumps(found)
+
+
+def test_a_value_fed_lands_in_its_lane_by_the_next_frame(rig, daw):
+    with rig.held() as r:
+        assert _lanes(r) == {}
+        daw.ingest("cutoff", 0.25)
+        _arrived(rig)
+    assert rig.frames(1, _lanes) == {"daw.cutoff": pytest.approx(0.25)}
+    with rig.held():
+        assert [p.address for p in rig.control.sources] == ["control:daw.cutoff"]
+
+
+def test_a_row_on_a_lane_moves_the_params_effective_value_and_never_its_base(rig, daw):
+    from hyperspace.routing import Binding
+
+    with rig.held() as r:
+        r.table.add(Binding("control:daw.x", "shape.1.bright", "push"))
+    base, steps = rig.frames(1, lambda r: (r.reg["shape.1.bright"].base, len(r.undo.stack)))
+    seen = []
+    for v in (0.1, 0.9):
+        with rig.held():
+            daw.ingest("x", v)
+            _arrived(rig)
+        seen.append(rig.frames(2, lambda r: (r.reg["shape.1.bright"].base, r.reg["shape.1.bright"].value)))
+    assert [b for b, _ in seen] == [pytest.approx(base, rel=1e-9)] * 2     # a base under a lane is kept as its norm
+    lo, hi = (v for _, v in seen)
+    assert hi > lo
+    assert rig.frames(30, lambda r: len(r.undo.stack)) == steps      # a lane's value is never an undo step
+
+
+def test_a_lane_is_stale_past_stale_s_without_a_value_and_once_gone():
+    from hyperspace import ingest
+
+    lanes = ingest.Lanes()
+    assert lanes.stale("daw.x", now=0.0)                                 # never fed
+    lanes.put("a", "daw", "x", 0.5, None, now=10.0)
+    assert not lanes.stale("daw.x", now=10.0 + ingest.STALE_S)
+    assert lanes.stale("daw.x", now=10.0 + ingest.STALE_S + 0.01)
+    lanes.put("a", "daw", "x", 0.6, None, now=20.0)
+    assert not lanes.stale("daw.x", now=20.5)
+    lanes.drop("a")
+    assert lanes.stale("daw.x", now=20.5)
+
+
+def test_a_route_on_a_lane_its_client_stopped_feeding_or_left_reads_stale(rig, daw, monkeypatch):
+    """The routing read the panel draws marks the route: fresh while its
+    client feeds, stale once no value has reached the lane for STALE_S, and
+    stale once the client has gone."""
+    from hyperspace import ingest, surface
+    from hyperspace.routing import Binding
+
+    monkeypatch.setattr(ingest, "STALE_S", 0.2)
+    with rig.held() as r:
+        r.table.add(Binding("control:daw.x", "shape.1.bright", "push"))
+        rig.api.devices = rig.devices                         # as the app hands its registry over
+        panel = rig.api.hello("panel", role=surface.PANEL)
+
+    def stale() -> dict[str, bool]:
+        with rig.held():
+            return {x["source"]: x["stale"] for x in rig.api.routing(panel)["routes"]}
+    with rig.held():
+        daw.ingest("x", 0.5)
+        _arrived(rig)
+    rig.frames(1)
+    assert stale()["control:daw.x"] is False and not any(stale().values())
+    time.sleep(0.3)
+    assert stale()["control:daw.x"] is True                  # stopped sending
+    with rig.held():
+        daw.ingest("x", 0.6)
+        _arrived(rig)
+    rig.frames(2)
+    assert stale()["control:daw.x"] is False
+    daw.close()
+    deadline = time.monotonic() + 5.0
+    while not stale()["control:daw.x"] and time.monotonic() < deadline:
+        rig.frames(1)
+    assert stale()["control:daw.x"] is True                  # gone
+
+
+def test_a_lane_moved_while_a_learn_is_armed_lands_a_route_on_it(rig, daw):
+    with rig.held():
+        daw.ingest("x", 0.1)
+        _arrived(rig)
+    rig.frames(2)
+    with rig.held() as r:
+        r.learn.arm("shape.1.bright")
+    daw.ingest("x", 0.2)                        # not far enough
+    rig.frames(5)
+    with rig.held() as r:
+        assert r.learn.learning == "shape.1.bright"
+    daw.ingest("x", 0.8)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        with rig.held() as r:
+            if r.learn.learning is None:
+                break
+        time.sleep(0.01)
+    with rig.held() as r:
+        assert [b.source for b in r.table.routes() if b.target == "shape.1.bright"] == ["control:daw.x"]
+        assert "control:daw.x" not in json.dumps(r.table.to_json())    # the patch's row, not the meta controller's desk
+
+
+FLOOD = """
+import json, sys, time, zmq
+endpoint, key, n = sys.argv[1], sys.argv[2].encode(), int(sys.argv[3])
+ctx = zmq.Context()
+sock = ctx.socket(zmq.PUSH)
+sock.connect(endpoint)
+for i in [*range(n), None]:
+    lanes = {"x": i / n} if i is not None else {"x": 0.5, "y": 0.75}
+    while True:
+        try:
+            sock.send(key + json.dumps({"lanes": lanes}).encode(), zmq.NOBLOCK)
+            break
+        except zmq.Again:
+            time.sleep(0.0002)
+sys.stdin.read()
+ctx.destroy(linger=0)
+"""
+
+
+def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, daw, monkeypatch):
+    """10k values on one lane from another process that never conflates:
+    the frame stops reading once it has spent `INGEST_MS`, at least one
+    message a frame, and the lane ends at the last value sent. The clock
+    here moves 0.3 of `INGEST_MS` with each look, so the bound is the count
+    it allows, four a frame."""
+    ticks = iter(range(10**9))
+    step = wire_server.INGEST_MS * 0.3 / 1000.0
+    monkeypatch.setattr(wire_server, "_clock", lambda: next(ticks) * step)
+    with rig.held():
+        t0 = len(rig.costs)
+    sender = subprocess.Popen([sys.executable, "-c", FLOOD, daw.welcome["ingest"],
+                               daw.welcome["ingest_key"], "10000"], stdin=subprocess.PIPE)
+    try:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and rig.frames(1, _lanes) != {"daw.x": 0.5, "daw.y": 0.75}:
+            pass
+    finally:
+        sender.communicate(timeout=10)                  # its stdin closed: it ends
+    assert sender.returncode == 0
+    with rig.held() as r:
+        assert _lanes(r) == {"daw.x": 0.5, "daw.y": 0.75}
+        read = rig.ingested[t0:]
+        assert sum(read) > 1000
+    assert max(read) == 4, max(read)                 # one, then three more inside INGEST_MS
+    assert not rig.errors
+
+
+def test_an_older_host_time_never_replaces_a_newer_one(rig, daw):
+    ctx, sock = _pusher(rig)
+    key = daw.welcome["ingest_key"]
+    try:
+        with rig.held():
+            _send(sock, key, {"x": [0.8, 10.0]})
+            _send(sock, key, {"x": [0.2, 5.0]})      # read later, said earlier
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.8)}
+        with rig.held():
+            assert rig.control.io.lanes.late == 1
+            _send(sock, key, {"x": [0.4, 11.0]})
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.4)}
+        with rig.held():
+            _send(sock, key, {"x": 0.3})             # no host time: it stands, the lane's stays 11
+            _send(sock, key, {"x": [0.2, 5.0]})
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": pytest.approx(0.3)}
+        with rig.held():
+            assert rig.control.io.lanes.late == 2
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_wrong_or_stale_key_is_dropped_and_counted(rig, eng, daw):
+    stale = Engine.connect(rig.dir, name="stale")
+    key = stale.welcome["ingest_key"]
+    stale.close()
+    ctx, sock = _pusher(rig)
+    try:
+        with rig.held():
+            _send(sock, key, {"x": 0.5})
+            _send(sock, "0" * wire_server.KEY_LEN, {"x": 0.5})
+            _send(sock, daw.welcome["ingest_key"][:-1], {"x": 0.5})     # a key one byte short
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {}
+        with rig.held():
+            assert rig.control.io.unkeyed == 3
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_client_feeds_only_lanes_of_its_own(rig, eng, daw):
+    """A lane's name has no dot, so ``telephone`` cannot reach ``daw``'s
+    lanes nor another client's by a dotted name; past `MAX_LANES` no lane
+    is made, and a message naming more than that is dropped whole."""
+    ctx, sock = _pusher(rig)
+    try:
+        with rig.held():
+            daw.ingest("x", 0.5)
+            _send(sock, eng.welcome["ingest_key"],
+                  {"x": 0.1, "../daw.x": 0.9, "daw.x": 0.9, "a:b": 0.9, "": 0.9, "y": "loud",
+                   "z": None})
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": 0.5, "telephone.x": pytest.approx(0.1)}
+        with rig.held():
+            assert rig.control.io.unread == 6
+            key, most = eng.welcome["ingest_key"], wire_server.MAX_LANES
+            _send(sock, key, {f"l{i}": 0.5 for i in range(most + 1)})
+            time.sleep(0.1)
+        assert rig.frames(1, _lanes) == {"daw.x": 0.5, "telephone.x": pytest.approx(0.1)}
+        with rig.held():
+            assert rig.control.io.unread == 7
+            _send(sock, key, {f"l{i}": 0.5 for i in range(most - 1)})
+            _send(sock, key, {f"m{i}": 0.5 for i in range(4)})
+            time.sleep(0.1)
+        got = rig.frames(1, _lanes)
+        assert len([n for n in got if n.startswith("telephone.")]) == most
+        assert "telephone.m0" not in got and "telephone.l0" in got
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_the_client_refuses_a_lane_the_engine_would_drop_and_keeps_feeding_the_rest(rig, daw):
+    """A bad name, or one lane past the welcome's ``max_lanes``, is refused in
+    words at the client, so the lanes it already feeds keep landing."""
+    from hyperspace import ingest
+
+    assert wire_client.LANE.pattern == ingest.LANE.pattern
+    with pytest.raises(EngineError) as bad:
+        daw.ingest("x.y", 0.5)
+    assert bad.value.code == "bad-value"
+    most = daw.welcome["max_lanes"]
+    for i in range(most):
+        daw.ingest(f"a{i}", 0.25)
+    with pytest.raises(EngineError) as more:
+        daw.ingest("one-more", 0.5)
+    assert more.value.code == "refused" and str(most) in str(more.value)
+    daw.ingest("a0", 0.75)
+    end = time.monotonic() + 5.0                  # the messages before it may still be on their way
+    while (got := rig.frames(1, _lanes)).get("daw.a0") != pytest.approx(0.75) and time.monotonic() < end:
+        pass
+    assert len([n for n in got if n.startswith("daw.")]) == most
+    assert got["daw.a0"] == pytest.approx(0.75)
+
+
+def test_a_clients_lanes_go_when_its_session_ends_and_the_others_stay(rig, eng, daw):
+    with rig.held():
+        eng.ingest("a", 0.25)
+        daw.ingest("b", 0.75)
+        time.sleep(0.1)
+    assert rig.frames(1, _lanes) == {"telephone.a": 0.25, "daw.b": 0.75}
+    eng.close()
+    assert rig.frames(1, _lanes) == {"daw.b": 0.75}
+    daw.ctx.destroy(linger=0)                       # gone without bye: the probe ends it
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and rig.frames(1, _lanes):
+        time.sleep(0.01)
+    with rig.held() as r:
+        assert _lanes(r) == {} and "control" not in r.router.names
+
+
+def test_a_message_too_deep_to_read_is_counted_and_the_frame_goes_on(rig, daw):
+    ctx, sock = _pusher(rig)
+    try:
+        with rig.held():
+            sock.send(daw.welcome["ingest_key"].encode() + b"[" * 60_000)
+            daw.ingest("x", 0.5)
+            time.sleep(0.1)
+        assert rig.frames(2, _lanes) == {"daw.x": 0.5}
+        with rig.held():
+            assert rig.control.io.unread == 1
+        assert not rig.errors
+    finally:
+        ctx.destroy(linger=0)
+
+
+def test_a_client_that_connects_again_feeds_the_lanes_its_name_gave_it(rig, daw):
+    """Its lanes are named by the name it says hello with, so a row on them
+    reads it again; a second live session of that name feeds its id's."""
+    daw.ingest("x", 0.25)
+    first = daw.welcome["client"]
+    daw.close()
+    with Engine.connect(rig.dir, name="daw", role="plugin") as again:
+        assert again.welcome["client"] != first
+        with Engine.connect(rig.dir, name="daw", role="plugin") as twin:
+            with rig.held():
+                again.ingest("x", 0.5)
+                twin.ingest("x", 0.75)
+                time.sleep(0.1)
+            got = rig.frames(1, _lanes)
+            assert got == {"daw.x": 0.5, f"{twin.welcome['client']}.x": 0.75}
+
+
+def test_two_plugins_named_alike_keep_their_instances_lanes_whatever_the_order(rig):
+    """With an ``instance`` the lanes are named by it, not by who said hello
+    first; the same instance again ends the session it had."""
+    def feed(order):
+        got = {}
+        engines = [Engine.connect(rig.dir, name="daw", role="plugin", instance=i) for i in order]
+        try:
+            with rig.held():
+                for e, i in zip(engines, order, strict=True):
+                    e.ingest("x", 0.25 if i == "aa" else 0.75)
+                time.sleep(0.1)
+            got = rig.frames(1, _lanes)
+            assert [e.welcome["prefix"] for e in engines] == [f"daw-{i}" for i in order]
+        finally:
+            for e in engines:
+                e.close()
+        return got
+    want = {"daw-aa.x": 0.25, "daw-bb.x": 0.75}
+    assert feed(["aa", "bb"]) == want and feed(["bb", "aa"]) == want
+
+
+def test_the_same_instance_again_takes_its_lanes_over_and_a_bad_one_is_refused(rig):
+    with Engine.connect(rig.dir, name="daw", role="plugin", instance="aa") as old:
+        old.ingest("x", 0.25)
+        rig.frames(1, _lanes)
+        with Engine.connect(rig.dir, name="daw", role="plugin", instance="aa") as new:
+            with rig.held():
+                new.ingest("x", 0.5)
+                time.sleep(0.1)
+            assert rig.frames(1, _lanes) == {"daw-aa.x": 0.5}
+            with rig.held():
+                held = [x.client.id for x in rig.control.io.sessions.values()]
+            assert new.welcome["client"] in held and old.welcome["client"] not in held
+    with pytest.raises(EngineError) as bad:
+        Engine.connect(rig.dir, name="daw", role="plugin", instance="a.b")
+    assert bad.value.code == "bad-value"
+
+
+def test_a_learn_armed_again_reads_where_the_lanes_are_afresh(rig, daw):
+    with rig.held():
+        daw.ingest("x", 0.1)
+        _arrived(rig)
+    rig.frames(2)
+    with rig.held() as r:
+        r.learn.arm("shape.1.bright")
+    daw.ingest("x", 0.3)
+    rig.frames(5)
+    with rig.held() as r:
+        r.learn.arm("shape.1.speed")                # armed again with the lane at 0.3
+    daw.ingest("x", 0.4)                            # 0.3 from where the first arm read it
+    rig.frames(5)
+    with rig.held() as r:
+        assert r.learn.learning == "shape.1.speed"
+        assert not [b for b in r.table.routes() if b.source == "control:daw.x"]
+
+
+def test_a_session_gone_mid_frame_keeps_what_the_other_lanes_did_this_frame(rig, eng, daw):
+    with rig.held():
+        eng.ingest("a", 0.25)
+        daw.ingest("b", 0.75)
+        time.sleep(0.1)
+    rig.frames(1)
+    with rig.held():
+        io = rig.control.io
+        lanes = io.lanes
+        lanes.moved = {lanes.names["daw.b"]}
+        gone = next(s for s in io.sessions.values() if s.client.id == "telephone")
+        io._forget(gone)
+        assert lanes.moved == {lanes.names["daw.b"]} == {0}
+
+
+def test_a_server_from_a_build_without_ingest_serves_on_after_a_reload(rig, eng):
+    """A live `Server` re-classed by a hot reload keeps its own fields and
+    lacks the new ones: it reads the class's, takes no ingest, and serves."""
+    with rig.held():
+        io = rig.control.io
+        for name in ("pull", "keys", "lanes", "ingested", "ingest_cost", "unkeyed", "unread"):
+            io.__dict__.pop(name)
+        for s in io.sessions.values():
+            del s.key, s.prefix
+    eng.ingest("x", 0.5)
+    rig.frames(3)
+    assert eng.set("shape.1.bright", value=2.0).ok
+    with Engine.connect(rig.dir, name="later") as later:
+        assert "ingest_key" not in later.welcome
+    eng.close()
+    with rig.held() as r:
+        assert _lanes(r) == {} and not rig.errors and list(rig.api.clients) == []
+
+
+def test_an_osc_device_whose_role_is_client_keeps_its_scheme_and_its_rows(tmp_path):
+    """The lanes clients feed are under the control entry's own role, so a
+    device another entry names (an OSC role ``client``, ``host``) opens as
+    it always did and a row saved on its scheme reads it, not an ingest lane."""
+    from pythonosc.udp_client import SimpleUDPClient
+
+    from hyperspace.routing import Binding
+
+    osc = {"role": "client", "kind": "osc", "enabled": True, "host": "127.0.0.1", "port": 0, "axes": ["/x"]}
+    rig = Rig(tmp_path / "home", more=[osc]).start()
+    try:
+        phone = rig.devices.get("client")
+        assert phone.error == "" and phone.io is not None and phone.feeds == ("client",)
+        assert rig.control.feeds == ("control",)
+        with rig.held() as r:
+            r.table.add(Binding("client:x", "shape.1.bright", "position"))
+        with Engine.connect(rig.dir, name="x", role="plugin") as daw:
+            assert daw.welcome["scheme"] == "control"
+            daw.ingest("x", 0.9)
+            SimpleUDPClient("127.0.0.1", phone.io.port).send_message("/x", 0.25)
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                got = rig.frames(1, lambda r: (_lanes(r), r.router.feeds.get("client"),
+                                               r.reg["shape.1.bright"].eff_norm))
+                if got[0] and got[1] is not None:
+                    break
+        lanes, fed, eff = got
+        assert lanes == {"x.x": pytest.approx(0.9)}
+        assert list(fed) == [pytest.approx(0.25)] and eff == pytest.approx(0.25, abs=1e-6)
+        assert not rig.errors
+    finally:
+        rig.close()
+
+
+def test_a_panel_over_the_wire_is_given_no_ingest(tmp_path):
+    rig = Rig(tmp_path / "home", entry={"roles": ["performer", "panel"]}).start()
+    try:
+        with Engine.connect(rig.dir, name="desk", role="panel") as e:
+            assert "ingest" not in e.welcome and "ingest_key" not in e.welcome
+            with pytest.raises(EngineError):
+                e.ingest("x", 0.5)
+    finally:
+        rig.close()
+
+
+def test_closing_the_device_takes_its_lanes_away(tmp_path):
+    rig = Rig(tmp_path / "home").start()
+    try:
+        e = Engine.connect(rig.dir, name="daw", role="plugin")
+        e.ingest("x", 0.5)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not rig.frames(1, _lanes):
+            time.sleep(0.01)
+        e.ctx.destroy(linger=0)
+    finally:
+        rig.close()
+    assert "control" not in rig.r.router.feeds and "control" not in rig.r.router.names
 
 
 @pytest.mark.slow
@@ -536,3 +1358,131 @@ def test_the_client_imports_nothing_of_the_engines():
             assert n.level == 0, "a relative import"
             heads.add((n.module or "").split(".")[0])
     assert "hyperspace" not in heads and heads <= set(sys.stdlib_module_names) | {"zmq"}
+
+
+# ---- the wire's JSON: what it carries, what it changes on the way, what it has no form for ----
+
+
+class _Mode(enum.Enum):
+    ON = "on"
+
+
+@dataclass
+class _Spot:
+    x: int
+
+
+def test_a_message_reads_back_with_tuples_as_lists_and_keys_as_words():
+    got = wire_server.decode(wire_server.encode({"size": (160, 90), "cells": {"a": [1, 2.5, None, True]}}))
+    assert got == {"size": [160, 90], "cells": {"a": [1, 2.5, None, True]}}
+
+
+def test_what_json_cannot_hold_is_made_so_and_never_raises():
+    doc = {"nan": math.nan, "inf": -math.inf, "spectrum": np.arange(3, dtype=np.float32),
+           "mode": _Mode.ON, 3: "three"}
+    got = wire_server.decode(wire_server.encode(doc))
+    assert got == {"nan": None, "inf": None, "spectrum": [0.0, 1.0, 2.0], "mode": "_Mode.ON", "3": "three"}
+
+
+@pytest.mark.parametrize(("doc", "named"), [
+    ({"held": frozenset({"SUPER"})}, "held: frozenset"),
+    ({"rows": [{"kind": _Mode.ON}]}, "rows[0].kind: _Mode"),
+    ([_Spot(1)], "[0]: _Spot"),
+    ({"by": {1: "one"}}, "by[1]: a int key"),
+    ({"bytes": b"x"}, "bytes: bytes"),
+    ({"call": len}, "call: builtin_function_or_method"),
+    (Refusal("busy", "later"), "the value: Refusal"),
+])
+def test_unfit_names_where_json_has_no_form_for_what_is_there(doc, named):
+    assert wire_server.unfit(doc) == named
+
+
+def test_unfit_passes_what_encode_carries_as_it_says():
+    assert wire_server.unfit({"a": (1, 2), "b": math.nan, "c": np.zeros(2), "d": np.float32(1.5),
+                        "e": [None, True, "x", 3]}) is None
+
+
+def test_a_reply_reads_back_as_the_engine_wrote_it():
+    r = Reply(False, Refusal("stale", "the graph moved", at=1), [{"id": "x"}], "deck 1", 4, 9, True)
+    assert Reply.from_json(wire_server.decode(wire_server.encode(r.to_json()))) == r
+    ok = Reply(True, results=[{"id": "shape.1.bright", "norm": 0.4}], deck="deck 2", epoch=2, serial=3)
+    assert Reply.from_json(wire_server.decode(wire_server.encode(ok.to_json()))) == ok
+
+
+def test_a_batch_reads_back_as_it_was_sent():
+    b = Batch("panel", (Command("set", "shape.1.bright", {"norm": 0.4}),), "bright", 3,
+              gesture="knob#1", phase="begin")
+    assert Batch.from_json(wire_server.decode(wire_server.encode(b.to_json()))) == b
+
+
+# ---- the DAW plugin ----
+
+
+def test_a_plugin_reads_the_patch_hears_an_edit_and_hands_its_blob_back_as_one_undo_step(rig):
+    with Engine.connect(rig.dir, name="daw", role="plugin") as daw:
+        loaded = daw.state["loaded"]
+        assert loaded["name"] == "kinetic/kinetic-tunnel" and loaded["dirty"] is False
+        assert isinstance(daw.state["lanes"], dict)
+        shown = daw.describe(["shape.1.bright"])["shape.1.bright"]
+        assert shown["kind"] == "continuous" and shown["writable"] is True and "ends" in shown
+        out = daw.patch_out()
+        assert out.ok, out.refusal
+        blob = out.results[0]["patch"]
+        assert out.results[0]["name"] == "kinetic/kinetic-tunnel"
+        was = _value(rig, "shape.1.bright")
+        with rig.held():
+            panel = rig.api.hello("panel", role=surface.PANEL)
+            rig.clients.send(panel, surface.Batch(panel.id, (surface.Command(
+                "set", "shape.1.bright", {"value": 2.0}),)), lambda reply: None)
+        e = _until(daw, lambda e: e["kind"] == "edited")
+        assert e["dirty"] is True and e["name"] == "kinetic/kinetic-tunnel"
+        assert _value(rig, "shape.1.bright") == pytest.approx(2.0)
+        back = daw.patch_in(blob, air=True)
+        assert back.ok, back.refusal
+        assert _value(rig, "shape.1.bright") == pytest.approx(was)
+        undone = daw.undo()
+        assert undone.ok and undone.results[0]["step"] == "daw: patch_in kinetic/kinetic-tunnel"
+        assert _value(rig, "shape.1.bright") == pytest.approx(2.0)
+
+
+# ---- two outside clients and the panel ----
+
+
+def test_two_outside_clients_drive_the_engine_while_the_panel_reads_their_writes(rig, eng, daw):
+    """A language controller sets a value, a DAW plugin sets another, keeps
+    its patch as a blob and plays a lane a route makes a performer of a third,
+    and the panel in the engine's process reads every write and who made it."""
+    from support.undo import DT
+
+    from hyperspace.routing import Binding
+    from hyperspace.surface.engine import SNAPSHOT_S
+
+    with rig.held() as r:
+        panel = rig.api.hello("panel", role=surface.PANEL)
+        r.table.add(Binding(f"{daw.welcome['scheme']}:daw.x", "shape.1.bright", "push"))
+
+    def rows(_r):
+        s = rig.api.snapshot(panel)
+        cols = s["values"]["columns"]
+        return {row[0]: dict(zip(cols, row, strict=True)) for row in s["values"]["rows"]}
+
+    before = rig.frames(1, rows)
+    assert eng.set("shape.1.speed", value=0.25).ok
+    assert daw.set("hueturn.1.speed", norm=0.8).ok
+    blob = daw.patch_out()
+    assert blob.ok and blob.results[0]["patch"]
+    for v in (0.1, 0.9):
+        with rig.held():
+            daw.ingest("x", v)
+            _arrived(rig)
+        rig.frames(2)
+    rig.frames(int(SNAPSHOT_S / DT) + 1)        # the panel's snapshots are paced
+    after = rig.frames(1, rows)
+    assert after["shape.1.speed"]["text"] != before["shape.1.speed"]["text"]
+    assert after["hueturn.1.speed"]["text"] != before["hueturn.1.speed"]["text"]
+    with rig.held() as r:
+        assert r.reg["shape.1.speed"].base == pytest.approx(0.25)
+        assert r.reg["shape.1.bright"].value != pytest.approx(r.reg["shape.1.bright"].base)
+        writers = {e.get("by") for e in rig.api.watched.log if e.get("kind") == "written"}
+        assert {"telephone", "daw"} <= writers, writers
+    assert not rig.errors

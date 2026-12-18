@@ -187,7 +187,7 @@ MODULE_CLASS = {
     "playlist": "library/file", "filework": "library/file", "config": "library/file",
     "schema": "library/file", "offline": "library/file",
     "devices": "device", "midi": "device", "midiports": "device",
-    "osc": "device", "hands": "device", "gamepad": "device", "kinect": "device",
+    "osc": "device", "ingest": "device", "hands": "device", "gamepad": "device", "kinect": "device",
     "apc40": "device", "poi": "device", "poi_guide": "device", "totem": "device",
     "bridge": "device", "pads": "device", "desk_heard": "device", "node_desk": "device",
     "generic": "device", "multitouch": "device", "displays": "device", "hotplug": "device",

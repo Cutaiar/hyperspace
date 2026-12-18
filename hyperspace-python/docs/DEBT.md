@@ -146,6 +146,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the hid reader notes each button's presses per report on its own thread, as it sums the gyro (`hid.Turn`), and `Pad.poll` takes them, so a press seen by any report is a press for one frame.
 - **Cost while it stays:** at 60 frames a second a tap under about 17 ms is lost, and one under a slow frame's length when the app stutters; the performer taps again. GLFW pads have the same limit and no reader thread to fix it on.
 
+### bridge-session-polls
+
+- **Where:** `hyperspace/browser/bridge.py:Session._run`
+- **What it does now:** each browser's session thread takes its queued requests, then waits on the engine with `Engine.poll(TICK_S)`, in turn: a request from the browser waits up to `TICK_S` (10 ms) before its thread takes it, and an idle session wakes a hundred times a second.
+- **The proper fix:** the session thread waits on one `zmq.Poller` over its engine sockets and an inproc socket the HTTP threads signal when they queue a request, so a request wakes it at once and an idle session sleeps; the client's `_read` taking a poller of the caller's would let it.
+- **Cost while it stays:** up to 10 ms on each request a browser sends, and a wake every 10 ms for each open session (`MAX_SESSIONS` at most).
+
 ### client-batch-joins-held-step
 
 - **Where:** `hyperspace/surface/engine.py:Surface._push`
@@ -153,12 +160,40 @@ fix deletes the entry and its pointers.
 - **The proper fix:** let a held step and a client's own step coexist: the batch's step pushed beside the held one without closing it (a stack holding more than one open step), or the batch's writes recorded as a step of their own once the hold lets go.
 - **Cost while it stays:** the per-command rule (DECISIONS, "Interpolation is the engine's alone, and undo is per command") has this exception: a command sent during someone else's held gesture is not its sender's own step.
 
+### engine-needs-window-server
+
+- **Where:** `hyperspace/app.py:main` (`--no-window`: `_root_window`, `_windows(shown=False)`), `hyperspace/daemon.py:no_display`
+- **What it does now:** the engine with no window shown still makes GLFW windows, hidden: the root window that holds the render context and the control window. On macOS any GLFW window needs a logged-in session's window server, so an engine started over SSH with no one logged in does not start; it says so in words.
+- **The proper fix:** a render context with no window at all (CGL on macOS, EGL on Linux) when no window is shown, and the control window not made.
+- **Cost while it stays:** the Mac must be logged in for the engine to run, even headless.
+
+### engine-draws-hidden-panel
+
+- **Where:** `hyperspace/app.py:main` (`--no-window`)
+- **What it does now:** the engine with no window shown builds the panel and draws it every frame into the hidden control window, as the app with windows does.
+- **The proper fix:** an engine with no panel of its own; a panel attaches to it as a client when one is wanted (`hyperspace panel`).
+- **Cost while it stays:** the panel's frame (imgui's build and draw, its reads of the surface) is spent every frame for a window no one sees.
+
+### cli-publish-unconfirmed
+
+- **Where:** `hyperspace/cli.py:do_publish`
+- **What it does now:** `hyperspace publish` reports that the ask landed and the name the output will publish under. The publisher is made at the next frame; if it fails there (Syphon's server, an NDI sender), the failure is said only on the engine's log, its SYSTEM page and the publisher's line, not to the command line.
+- **The proper fix:** an event when an output's publishers change or fail, which the command line waits for as `record` waits for `recorder`.
+- **Cost while it stays:** a publish that fails at the frame reads as done from the command line.
+
 ### control-token-names-no-role
 
 - **Where:** `hyperspace/surface/wire/server.py:Server._hello`
-- **What it does now:** the control server makes one token at each open and writes it to `control.json`; any client holding it may say hello in any role the `control` entry's `roles` admit (`performer` and `plugin` by default; `panel` only when listed). The token proves the client is this user's, not which role it was granted.
+- **What it does now:** the control server makes one token at each open and writes it to `control.json`; any client holding it may say hello in any role the `control` entry's `roles` admit (`performer` and `plugin` by default; `panel` only when listed). The token proves the client is this user's, not which role it was granted. The per-user engine's entry (`owner = true`) adds an owner's token, written only to `owner.json` (mode 0600), which admits any role and alone may send `quit`: the command line says hello with it as `panel`.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
-- **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar), but an entry that admits `panel` admits it to every reader of the file.
+- **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar, the `plugin` role adding a whole patch out and in: `patch_out`, and `patch_in` off air unless it says `air`, which lands the blob's graph and frame-cost knobs as any load does, though the role's own `set` and graph verbs are refused them), but an entry that admits `panel` admits it to every reader of the file.
+
+### edited-compares-the-whole-patch
+
+- **Where:** `hyperspace/surface/read.py:Watch._edited`
+- **What it does now:** the `edited` event is found by comparing the deck's whole loaded patch (`LoadedPatch.signature`, about 1 ms on Linux for `kinetic-tunnel`) against the one last said: at most every `EDITED_S` (1 s) of frame time once the write serial, the graph epoch or the table moved, every `EDITED_IDLE_S` (5 s) otherwise, and only while a client other than a panel is connected. A move the frame's marks do not see (a node dragged on GRAPH, which is the panel's layout) is said up to 5 s late, and any write (a meta param, a crossfade) triggers a compare even when the patch did not change.
+- **The proper fix:** a dirty mark the patch's own writers move (a serial per part of the loaded patch: its values, rows, graph section, layout, groups, bins), so `edited` and the strip's dirty dot read a number, and the signature is compared only when that number moved.
+- **Cost while it stays:** while a plugin or a performer is connected, one frame a second spends about one signature (1–2 ms on Linux, more on a large patch) while anything is being written, and one every five seconds when idle.
 
 ### interface-fold-session-only
 
@@ -225,10 +260,45 @@ fix deletes the entry and its pointers.
 
 ### wire-spectrum-whole
 
-- **Where:** `hyperspace/surface/wire/server.py:_encode` (`_listed`)
+- **Where:** `hyperspace/surface/wire/server.py:encode` (`_listed`)
 - **What it does now:** a client over the wire that watches an analyzer's spectrum (`spectrum@<id>`, `surface.streams`) is sent the whole 240 × 256 history in dB as JSON lists, and the server republishes a session's whole feed whenever anything in it changed, so at 60 Hz that is about 600 KB encoded on the frame thread a frame. The panel reads it in process, as arrays, and pays nothing of this.
 - **The proper fix:** send a spectrum as the columns written since the client's last (a ring delta) or pooled, in a binary frame, encoded off the frame thread, and publish only the ids that changed.
 - **Cost while it stays:** a remote client watching a spectrum costs the engine's frame several milliseconds, so none should until a remote panel needs one.
+
+### ingest-lanes-by-session-id
+
+- **Where:** `hyperspace/surface/wire/server.py:Server._hello` (`Session.prefix`), `hyperspace/ingest.py:Lanes.put`
+- **What it does now:** a client that says an `instance` in its hello feeds `control:<name>-<instance>.<lane>`, the same at every run. One that says none feeds under the name it said hello with, or under its session's id (`name.2`, …) when another live session already feeds under that name. A row saved on a lane (a patch's route, or a desk row in `meta.desk`) names that prefix.
+- **The proper fix:** every client that ingests says an instance it keeps across runs, as the DAW plugin does; then a hello without one can be refused for ingest.
+- **Cost while it stays:** two clients named alike that say no instance feed `name` and `name.2` in the order they said hello, so a saved row may follow the other one next run; such a client that reconnects before the engine has found its old peer gone (up to `PROBE_S`, or libzmq's heartbeat timeout over TCP) feeds under its id for that session, and its rows read nothing until it connects again.
+
+### panel-hello-in-process
+
+- **Where:** `hyperspace/ui_client.py:PanelClient.__init__` (its `Surface.hello`); `tests/support/wire.py:EXEMPT`
+- **What it does now:** the panel says hello in process, handing `Surface.hello` the deck pointer it lands through (`MetaController.panel_pointer`, a live object) and keeping the `Client` it is answered with as its session. The panel suite's encoded mode passes this call as it is, by name.
+- **The proper fix:** the engine makes the panel's session on its own side, on the meta controller's panel pointer, when a connection says hello in the panel's role (which the server admits only when its entry lists it); the panel then holds the welcome's client id and its feed topic, as `wire.client.Engine` does.
+- **Cost while it stays:** the panel cannot say hello over a transport, and the encoded mode checks nothing of the hello.
+
+### graph-read-dataclasses
+
+- **Where:** `hyperspace/surface/engine.py:Surface.graph` (`graphread.read`, `graphview.values`); `hyperspace/ui_client.py:PanelClient.graph`; `tests/support/wire.py:EXEMPT`
+- **What it does now:** GRAPH's read hands the panel a `graphmodel.View`: dataclasses (`VNode`, `VCable`, `VPort`, `VGroup`, `LayoutMap`) whose refs are frozen dataclasses (`NodeRef`, `RowRef`, `ModRef`, `WireRef`), with tuples and sets inside, which the panel reads by attribute. JSON has no form for any of it, so the panel suite's encoded mode passes this call as it is, by name. Measured with every page of the panel drawn, the view is about 230 KB as JSON (through `dataclasses.asdict`), read once a frame.
+- **The proper fix:** a `to_json`/`from_json` for `View` and what it holds, the refs as tagged objects, and the panel rebuilding its `View` from that; then the read sent only when it moved (its `epoch` and the readings' serial), its readings apart from its shape, so a frame sends kilobytes, not the whole view.
+- **Cost while it stays:** GRAPH cannot be drawn in another process, the encoded mode checks nothing of the canvas's main read, and sent whole each frame it would be the largest message a remote panel reads.
+
+### shared-picture-names-per-mac
+
+- **Where:** `hyperspace/media/shared.py:PREFIX` (`Shared.__init__`'s `prefix`)
+- **What it does now:** a picture a client asks for is published under a name fixed per Mac: `hyperspace onair` for output 1, `hyperspace nodes <deck>` for a deck's node atlas.
+- **The proper fix:** the name says which engine publishes it as well, from `publish.machine_name()` and the engine's pid, and the `picture` reply names it as it does now, so a client reads the one it asked.
+- **Cost while it stays:** two engines on one Mac publish under the same Syphon names, and a client may read the other engine's picture.
+
+### shared-atlas-copies
+
+- **Where:** `hyperspace/media/shared.py:Shared._draw`
+- **What it does now:** the node atlas a client in another process reads is made by copying the deck's thumbnail textures (`outputs.PreviewTextures`, a texture per node) into its cells, a draw per cell whose thumbnail was copied since the atlas's last publish, at most `NODES_HZ` a second. The thumbnails themselves are still made one texture each, as the in-process panel reads them.
+- **The proper fix:** `PreviewTextures` draws each thumbnail straight into its cell of one atlas texture and hands out a cell (texture and rectangle) instead of a texture per node; the in-process panel draws its cell, the shared atlas is that texture, and `_draw` goes.
+- **Cost while it stays:** one more draw per changed thumbnail at up to 15 Hz while a client holds the atlas (all 40 cells: about 2 ms a publishing frame on llvmpipe; the spike measured the whole atlas's Syphon publish at 0.05 ms on the Mac), and a texture per node besides the atlas.
 
 ### kinect-pane-device-object
 

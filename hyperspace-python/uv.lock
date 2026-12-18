@@ -564,6 +564,7 @@ dependencies = [
     { name = "sounddevice" },
     { name = "soundfile" },
     { name = "syphon-python", extra = ["opengl"], marker = "sys_platform == 'darwin'" },
+    { name = "websockets" },
 ]
 
 [package.dev-dependencies]
@@ -615,6 +616,7 @@ requires-dist = [
     { name = "sounddevice", specifier = ">=0.5.6" },
     { name = "soundfile", specifier = ">=0.14.0" },
     { name = "syphon-python", extras = ["opengl"], marker = "sys_platform == 'darwin'", specifier = ">=0.2" },
+    { name = "websockets", specifier = ">=13" },
 ]
 
 [package.metadata.requires-dev]

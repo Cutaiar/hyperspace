@@ -60,6 +60,10 @@ dependencies = [
     # `[[devices]] kind = "control"`. Imported only when that entry opens, so
     # importing app pulls none of it
     "pyzmq>=27",
+    # the browser bridge (hyperspace/browser/bridge.py), a process of its own:
+    # its WebSocket's handshake and frames. Pure Python, no dependencies; never
+    # imported by the app
+    "websockets>=13",
 ]
 
 [dependency-groups]
@@ -146,7 +150,7 @@ target-version = "py312"
 extend-exclude = ["vendor/", "docs/plans/assets/"]
 
 [project.scripts]
-hyperspace = "hyperspace.app:run"
+hyperspace = "hyperspace.cli:run"
 
 [tool.pyright]
 # The ratchet's settings (tools/type_ratchet.py, ENGINEERING): the app only,

@@ -20,8 +20,9 @@ no generic model: an unknown USB device is not one.
 **The role is what the device is**, the same on every Mac (`role_of`): a
 specific model's `role`; with a generic model, the slug of the unit's name
 (a pad with no name, its USB id as ``pad-vvvv-pppp``). A slug that a model
-or a player already uses takes its bus as a prefix (``midi-p2``), so a
-generic unit never answers to a role it is not. The second unit of a role
+or a player already uses, or `CONTROL` (the control server's lanes), takes
+its bus as a prefix (``midi-p2``), so a generic unit never answers to a role
+it is not. The second unit of a role
 sits at ``<role>-2`` (`seat`).
 
 **The records' rules**, held by `tests/devices/test_device_catalog.py`:
@@ -49,6 +50,7 @@ BUSES = (MIDI, PAD, AUDIO, USB, CAMERA, DISPLAY)
 XINPUT = "xinput"       # a trait: a pad read over libusb's XInput interface, not as HID
 ROLE_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 PLAYER_NAMES = frozenset(f"p{n}" for n in NUMBERS[1:])     # as `players.NAMES`: `@p2` is player 2
+CONTROL = "control"     # the scheme the control server's clients feed (`ingest.SCHEME`): no unit's role
 
 
 @dataclass(frozen=True)
@@ -219,7 +221,7 @@ def role_of(model: Model, found: Found) -> str:
         base = f"{found.bus}-{found.vid:04x}-{found.pid:04x}"
     if not base:
         return model.role
-    if base in ROLES or base in PLAYER_NAMES or base in GENERIC:
+    if base in ROLES or base in PLAYER_NAMES or base in GENERIC or base == CONTROL:
         return f"{found.bus}-{base}"
     return base
 

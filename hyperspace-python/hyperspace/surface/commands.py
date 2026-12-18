@@ -204,6 +204,7 @@ The verbs and their arguments (`VERBS`):
   the media folder's books; ``copy_shared``: file `id` copied into the
   shared folder; ``find_ndi`` (``on``), named by no id: this Mac looks for
   NDI senders; ``send_ndi`` (``on``): output `id` sends over NDI;
+  ``send_syphon`` (``on``): output `id` publishes as a Syphon server;
   ``record_as`` (``preset``, ``audio``), named by no id: the next
   recording's. The media verbs (`media`, which says what each does), the
   ``panel`` role's alone.
@@ -226,6 +227,12 @@ The verbs and their arguments (`VERBS`):
   deck's patch; ``leave_node_mode``: controller `id` off its node. Node
   mode's verbs (`nodemodes`), each a batch of its own and one step on the
   deck's stack, in the ``panel`` role alone.
+- ``patch_out``, named by no id: the client's deck's loaded patch as one
+  blob, its file's text and schema, in the reply's result; ``patch_in``
+  (``patch``, that text; ``air``): it loaded on the client's deck, off air
+  unless it says ``air``, one undo step. The blob verbs (`blob`, which says
+  what each does), each a batch of its own, in the ``panel`` and ``plugin``
+  roles.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -331,6 +338,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "copy_shared": ((), ()),
     "find_ndi": (("on",), ()),
     "send_ndi": (("on",), ()),
+    "send_syphon": (("on",), ()),
     "record_as": ((), ("preset", "audio")),
     "add_band": ((), ()),
     "remove_band": (("band",), ()),
@@ -359,6 +367,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "point": ((), ()),
     "enter_node_mode": ((), ("role",)),
     "leave_node_mode": ((), ()),
+    "patch_out": ((), ()),
+    "patch_in": ((), ("patch", "air")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
@@ -383,13 +393,15 @@ SOURCE_VERBS = ("play_file",)
 DECK_VERBS = ("crossfade", "copy_on_air", "point")
 # node mode's verbs (`nodemodes`)
 NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
+# the loaded patch as one blob, out and in (`blob`)
+BLOB_VERBS = ("patch_out", "patch_in")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
-         *SOURCE_VERBS)
+         *SOURCE_VERBS, *BLOB_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
-         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
-         *DECK_VERBS, *NODE_MODE_VERBS)
+         "copy_shared", "find_ndi", "send_ndi", "send_syphon", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
+         *DECK_VERBS, *NODE_MODE_VERBS, *BLOB_VERBS)
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
@@ -407,7 +419,8 @@ TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "l
                "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
                "remove_modifier")
 MODIFIER_VERBS = ("add_modifier", "modifier_input", "remove_modifier")   # named by no param
-MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
+MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "send_syphon",
+               "record_as")
 BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
@@ -432,7 +445,7 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "leave": ("moves",), "take_over": ("cuts", "wires"),
                                      "insert_modifier": ("kind",),
                                      "put_onto": ("node",), "depth": ("depth",),
-                                     "enter_node_mode": ("role",)}
+                                     "enter_node_mode": ("role",), "patch_in": ("patch",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -577,6 +590,14 @@ class Reply:
         if self.dry:
             out["dry"] = True
         return out
+
+    @classmethod
+    def from_json(cls, doc: dict[str, Any]) -> Reply:
+        """A reply as the engine wrote it (`to_json`)."""
+        r = doc.get("refusal")
+        return cls(bool(doc.get("ok")), Refusal.from_json(r) if isinstance(r, dict) else None,
+                   list(doc.get("results", [])), str(doc.get("deck", "")), int(doc.get("epoch", 0)),
+                   int(doc.get("serial", 0)), bool(doc.get("dry", False)))
 
 
 def finite(v: Any) -> bool:

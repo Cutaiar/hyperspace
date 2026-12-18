@@ -249,7 +249,7 @@ class PanelClient:
         d.setdefault("described", {})           # id → its description, kept
         d.setdefault("_live", set())            # described ids whose choices move
         d.setdefault("_fresh", set())           # …of those, the ones asked again this frame
-        d.setdefault("_seen", (None, -1, None))  # (deck, event seq, run) the frame last saw
+        d.setdefault("_seen", (None, -1, None))  # (deck id, event seq, run) the frame last saw
         d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
         d.setdefault("_playlist", ())           # (the playlist's read,) once read this frame
@@ -401,7 +401,8 @@ class PanelClient:
 
     def key_chords(self) -> list[tuple[str, frozenset[str]]]:
         """The live table's key rows as (key name, modifiers) (`Surface.key_chords`)."""
-        return self.api.key_chords(self.me)
+        got = self.api.key_chords(self.me)
+        return [(k, frozenset(m)) for k, m in got] if isinstance(got, list) else []
 
     def warn(self, words: str) -> None:
         """A page's warning, for the footer (`ui.Panel._message`)."""
@@ -506,8 +507,7 @@ class PanelClient:
             return None
         if got is None or (pid in self._live and pid not in self._fresh):
             if self._seen[0] is None:       # the first description: the events from here on
-                w = self.api.watched
-                self._seen = (self.api.deck_of(self.me), w.seq, w.run)
+                self._seen = (self.api.deck_id(self.me), self.seq, self.run)
             read = self.api.describe(self.me, [pid])
             got = read.get(pid) if isinstance(read, dict) else None
             if got is None:
@@ -820,8 +820,8 @@ class PanelClient:
         """Forget the descriptions this frame's events may have changed, or
         all of them when the panel is on another deck."""
         self._fresh = set()
-        deck = self.api.deck_of(self.me)
-        if deck is not self._seen[0] or any(e.get("kind") in STALE for e in events):
+        deck = self.api.deck_id(self.me)
+        if deck != self._seen[0] or any(e.get("kind") in STALE for e in events):
             self.described.clear()
             self._live.clear()
             self._missing.clear()

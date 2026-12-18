@@ -41,12 +41,32 @@ told otherwise (``epoch=None`` sends none), so ids read before a graph
 change are refused ``stale-epoch`` rather than land on another node.
 
 **The fast feed.** `subscribe(ids)` asks for the ids' values each frame
-they change; `feed` is the newest of them, latest-wins."""
+they change; `feed` is the newest of them, latest-wins.
+
+**Ingest.** `ingest(lane, value, at=None)` feeds this client's lane
+``<scheme>:<prefix>.<lane>`` (the `welcome`'s ``scheme`` and ``prefix``: the
+name it said hello with, or ``<name>-<instance>`` with `Engine`'s
+``instance``, an id the client keeps across runs so its lanes keep their
+names; a lane name of letters, digits, ``_`` and ``-``) a value
+on 0–1, as a performer's input, never a command: a routing row on the lane
+makes it a performer of a param. It never waits: the socket keeps only the
+newest message unsent, and each message carries every lane this client
+has fed, so a lane's value is never lost to another's. `at` is when the
+value was read, on this machine's monotonic clock in seconds
+(``time.monotonic()``); the engine never lets an older `at` replace a
+newer one. A ``performer`` or a ``plugin`` may ingest.
+
+**Pictures.** `picture("output", "1")`, or `picture("node", ids=[...])` for
+the deck's node thumbnails as one atlas, names the server the picture is
+published under (``transport``: ``syphon``), its ``size``, its ``frame``
+count and, for the atlas, each node's ``cells``. The engine publishes it
+only while asked: ask again within the answer's ``hold`` seconds."""
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -71,6 +91,13 @@ class EngineError(RuntimeError):
     def __init__(self, code: str, words: str):
         super().__init__(f"{code}: {words}")
         self.code, self.words = code, words
+
+
+# a lane's name as the engine takes it (`ingest.LANE`): a message naming one
+# it refuses, or more than the welcome's ``max_lanes``, is dropped whole
+LANE = re.compile(r"[A-Za-z0-9_-]{1,32}")
+LANE_WORDS = "a lane is named by 1 to 32 letters, digits, '_' or '-', not {lane!r}"
+LANES_WORDS = "a client feeds at most {most} lanes; {lane!r} would be one more"
 
 
 @dataclass(frozen=True)
@@ -124,12 +151,13 @@ class Engine:
 
     def __init__(self, found: dict[str, Any], *, name: str = "telephone", role: str = "performer",
                  timeout: float = TIMEOUT_S, token: str | None = None,
-                 refuse_questions: bool = True, read: bool = True):
+                 refuse_questions: bool = True, read: bool = True, instance: str | None = None):
         self.found, self.timeout = found, timeout
         self.ctx = zmq.Context()
         self.dealer = self._socket(zmq.DEALER)
         self.dealer.connect(found["cmd"])
-        self.events_sock = self.feed_sock = None
+        self.events_sock = self.feed_sock = self.ingest_sock = None
+        self.lanes: dict[str, list[float | None]] = {}   # every lane fed, as last fed
         self.asked = 0
         self.kept: deque[dict[str, Any]] = deque()       # events arrived, for `poll`
         self.held: deque[dict[str, Any]] = deque(maxlen=EVENT_HWM)   # events before a snapshot
@@ -145,7 +173,8 @@ class Engine:
         try:
             hello = self.ask({"op": "hello", "proto": PROTOCOL, "name": name, "role": role,
                               "token": found.get("token", "") if token is None else token,
-                              "refuse_questions": refuse_questions})
+                              "refuse_questions": refuse_questions,
+                              **({} if instance is None else {"instance": instance})})
             self.welcome = hello
             self.id, self.role = hello["client"], hello["role"]
             self.events_sock = self._socket(zmq.SUB, RCVHWM=EVENT_HWM)
@@ -155,6 +184,10 @@ class Engine:
             self.feed_sock.connect(hello["feed"])
             self.feed_sock.setsockopt(zmq.SUBSCRIBE, hello["topic"].encode())
             self.topic = hello["topic"].encode()
+            if hello.get("ingest"):
+                self.ingest_key = hello["ingest_key"].encode()
+                self.ingest_sock = self._socket(zmq.PUSH, CONFLATE=1)
+                self.ingest_sock.connect(hello["ingest"])
             if read:
                 self.snapshot()
         except BaseException:
@@ -278,9 +311,14 @@ class Engine:
             self._event(e)
         return got
 
-    def describe(self) -> dict[str, Any]:
-        """Every param of the client's deck as the parameter surface describes it."""
-        return self.ask({"op": "describe"})["describe"]
+    def describe(self, ids: list[str] | None = None) -> dict[str, Any]:
+        """Every param of the client's deck as the parameter surface describes
+        it; with `ids`, only those, by id, each with what a control drawing it
+        needs (its fader marks, its readouts at its ends, a taper's detents)."""
+        msg: dict[str, Any] = {"op": "describe"}
+        if ids is not None:
+            msg["ids"] = list(ids)
+        return self.ask(msg)["describe"]
 
     def subscribe(self, ids: list[str]) -> dict[str, Any]:
         """The fast feed watches `ids` (none: nothing); `feed` holds their
@@ -298,6 +336,14 @@ class Engine:
         self.watching = frozenset(got["ids"])
         self.feed = {k: v for k, v in self.feed.items() if k in self.watching}
         return got
+
+    def picture(self, kind: str, pid: str = "", ids: list[str] | None = None) -> dict[str, Any]:
+        """Where picture `pid` of `kind` is published (see the module), and
+        kept published for the answer's ``hold`` seconds."""
+        msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
+        if ids is not None:
+            msg["ids"] = list(ids)
+        return self.ask(msg)["picture"]
 
     @property
     def epoch(self) -> int | None:
@@ -339,6 +385,34 @@ class Engine:
         """The step this client's last undo on `stack` took back, landed again
         (a ramp's target at once)."""
         return self.batch([command("redo", stack=stack)], epoch=None)
+
+    def ingest(self, lane: str, value: float, at: float | None = None) -> None:
+        """`lane` fed `value` (0–1), read at `at` on this machine's
+        monotonic clock (None: unsaid); never waits (see the module)."""
+        if self.ingest_sock is None:
+            raise EngineError("role", f"a {self.role} client may not ingest")
+        if lane not in self.lanes:
+            if not LANE.fullmatch(lane):
+                raise EngineError("bad-value", LANE_WORDS.format(lane=lane))
+            most = int(self.welcome.get("max_lanes", 0))
+            if len(self.lanes) >= most:
+                raise EngineError("refused", LANES_WORDS.format(most=most, lane=lane))
+        self.lanes[lane] = [float(value), None if at is None else float(at)]
+        try:
+            self.ingest_sock.send(self.ingest_key + json.dumps({"lanes": self.lanes}).encode(), zmq.NOBLOCK)
+        except zmq.Again:
+            pass                             # the next message carries this lane too
+
+    def patch_out(self) -> Reply:
+        """The client's deck's loaded patch as one blob: the result's
+        ``patch`` (its file's text), ``schema``, ``name``, ``dirty`` and
+        ``unsaved``."""
+        return self.batch([command("patch_out")], epoch=None)
+
+    def patch_in(self, patch: str, *, air: bool = False) -> Reply:
+        """`patch`, the text `patch_out` gave, loaded on the client's deck as
+        one undo step; refused on a deck on air unless `air`."""
+        return self.batch([command("patch_in", patch=patch, air=air)], epoch=None)
 
     # ---- the stream ----
 

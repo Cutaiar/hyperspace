@@ -40,6 +40,9 @@ The verbs (`commands.MEDIA_VERBS`), the ``panel`` role's alone:
   (`devicesettings.keep`, ``devices.ndi.enabled``), and the devices read again.
 - ``send_ndi``: output `id` (its number) sends over NDI, ``on`` or not
   (`publish.ask_ndi`); the next frame makes it so.
+- ``send_syphon``: output `id` publishes as a Syphon server, ``on`` or not
+  (`publish.ask_syphon`), this Mac's choice kept in its store's ``output``
+  namespace for the next launch; the next frame makes it so.
 - ``record_as``: the recorder's ``preset`` and or ``audio`` for the next
   recording (`Recorder.choose`).
 
@@ -276,18 +279,24 @@ def check(surface: Any, c: Any, deck: Any, cmd: Any) -> Landing | Refusal:
             return Refusal(REFUSED, f"a copy of {held[c.id][0]} is still running")
         return _copy(folder, held, c.id, cmd.id)
     on = args.get("on")
-    if verb in ("find_ndi", "send_ndi") and not isinstance(on, bool):
+    if verb in ("find_ndi", "send_ndi", "send_syphon") and not isinstance(on, bool):
         return Refusal(BAD_VALUE, f"{verb} takes on as true or false, not {on!r}")
     if verb == "find_ndi":
         return _find_ndi(handle(surface, deck, "devices"), bool(on))
-    if verb == "send_ndi":
+    if verb in ("send_ndi", "send_syphon"):
         slots = list(handle(surface, deck, "outputs") or ())
         slot = next((sl for sl in slots if str(sl.n) == cmd.id), None)
         if slot is None:
             return Refusal(NOTHING, f"no output {cmd.id}")
+        kind = "NDI" if verb == "send_ndi" else "Syphon"
         if not publish.can_ask(slot):
-            return Refusal(REFUSED, f"output {cmd.id} has no window: its NDI is the config's")
+            return Refusal(REFUSED, f"output {cmd.id} has no window: its {kind} is the config's")
         home = handle(surface, deck, "home")
+        if verb == "send_syphon":
+            if on and (why := publish.syphon_missing()):
+                return Refusal(REFUSED, why)
+            return lambda: {"verb": verb, "id": cmd.id,
+                            "name": publish.ask_syphon(slot, bool(on), home, slots)}
 
         def send() -> dict[str, Any]:
             name = publish.ask_ndi(slot, bool(on), home, slots)
