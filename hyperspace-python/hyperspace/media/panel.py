@@ -34,7 +34,8 @@ first frame the page is back.
 ``remote``: a source of the panel process's canvas as it publishes it
 (`media.syphon.SyphonSource` on its server, `SyphonKind.named`; any source
 with `gl_poll`). `gl_poll` notes that the canvas is read (`asked_at`) and
-hands on the remote's newest frame; `wanted` is what the control API tells
+hands on the remote's newest frame (the remote opened by the source's
+first holder and closed by its last); `wanted` is what the control API tells
 that panel (`surface.pictures.share`, ``graph``), so it publishes its canvas
 only while a channel reads it, and has stopped `HOLD_S` after the last
 read."""
@@ -67,6 +68,15 @@ class PanelSource(SharedSource):
         self.remote = remote
         self.asked_at: float | None = None      # when a channel last read the remote canvas
         self.on_page = on_page if on_page is not None else (lambda: True)
+
+    def _opened(self) -> None:
+        """The first holder: the remote canvas is held as well."""
+        if self.tap is None and self.remote is not None and hasattr(self.remote, "open"):
+            self.remote.open()
+
+    def _closed(self) -> None:
+        if self.tap is None and self.remote is not None and hasattr(self.remote, "close"):
+            self.remote.close()
 
     def wanted(self) -> bool:
         """Has a channel read the remote canvas in the last `HOLD_S`?"""

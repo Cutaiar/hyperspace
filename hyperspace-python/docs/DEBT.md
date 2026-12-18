@@ -304,8 +304,8 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/media/remote.py:Pictures.picture`, `for_this_mac`
 - **What it does now:** a panel in a process of its own draws output 1's picture (the inset, the GRAPH backdrop and output 1's node), the node thumbnails, the effect picker's tiles and the media folder's thumbnails from what the engine publishes. A swatch, a shape's wireframe, a glyph, a loadable patch's picture and a media channel's live picture answer None there, so their pages draw them empty; the backdrop is always output 1's picture, where the in-process panel shows the Canvas node's own picture or, off air, its deck's. Off macOS the pictures are a stand-in: one published in the same process is read as it is, one from another process is a test pattern at its size.
-- **The proper fix:** each of those kinds published as an atlas or a picture of its own (`share`'s kinds, additive), a ``canvas`` share that answers the backdrop and the off-air deck's output as the in-process answer does, and off macOS a transport that crosses processes (shared memory, as the spike's S3).
-- **Cost while it stays:** in a panel process the pattern, shape map and patch browser pages and a channel's MEDIA preview draw no pictures, an off-air panel's backdrop shows what is on air, and on Linux a panel process shows test patterns.
+- **The proper fix:** each of those kinds published as an atlas or a picture of its own (`share`'s kinds, additive), an atlas that grows past 40 cells or a second atlas for the rest, a ``canvas`` share that answers the backdrop and the off-air deck's output as the in-process answer does, and off macOS a transport that crosses processes (shared memory, as the spike's S3).
+- **Cost while it stays:** in a panel process the pattern, shape map and patch browser pages and a channel's MEDIA preview draw no pictures, a page showing more than an atlas's 40 pictures at once (the effect picker unfiltered, GRAPH zoomed far out) draws the rest empty, an off-air panel's backdrop shows what is on air, and on Linux a panel process shows test patterns.
 
 ### kinect-pane-device-object
 

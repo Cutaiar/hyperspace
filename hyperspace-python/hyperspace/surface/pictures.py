@@ -85,8 +85,8 @@ before that) and ``error`` while the server failed. Any role may ask:
   `media.shared.NODES_HZ` a second. A node gets its cell once its thumbnail
   is first copied; a name with no picture (a text node, an id the graph
   lacks) gets none. ``ids`` may instead map each thumbnail's name (a
-  ``node`` picture's id) to how it is found (`graphview.THUMBS`), as a
-  ``node`` ask does.
+  ``node`` picture's id) to how it is found (`graphview.THUMBS`, the test
+  card's `graphmodel.CARD_PIC`, `UNWIRED_PIC`), as a ``node`` ask does.
 - ``effect``, with ``ids`` effect files: their picker tiles as one atlas,
   as ``node``'s, each its still, and file `pid` (when given) its loop's
   frame at the time it is drawn once the loop is whole.
@@ -235,9 +235,9 @@ def share(surface: Any, by: Any, kind: Any, pid: Any = "",
         remote = getattr(reads, "remote", None) is not None
         return pics.ask_graph(by.id, bool(remote and reads.wanted()))
     if isinstance(ids, Mapping) and kind == NODE:
-        if not all(isinstance(k, str) and v in graphview.THUMBS.values() for k, v in ids.items()):
-            return Refusal(BAD_COMMAND, "a node picture's mapping is of thumbnail names to how each is "
-                                        f"found: {', '.join(sorted(set(graphview.THUMBS.values())))}")
+        if not all(isinstance(k, str) and isinstance(v, str) and v for k, v in ids.items()):
+            return Refusal(BAD_COMMAND, "a node picture's mapping is of thumbnail names to words, "
+                                        "how each is found")
         names = list(ids)
     elif isinstance(ids, (list, tuple)) and all(isinstance(i, str) for i in ids):
         names = list(ids)

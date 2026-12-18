@@ -133,6 +133,7 @@ class SyphonKind(live.LiveKind):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self._dir = None
+        self._named: set[str] = set()     # the sources `named` made, kept past the scans
 
     def discover(self) -> dict[str, object]:
         syphon = live.need(self.lib)
@@ -152,9 +153,17 @@ class SyphonKind(live.LiveKind):
         """A source on the server called `server`, whichever app publishes
         it (the first the last scan found): a picture published under a
         name the control API handed out (`media.shared`), the GRAPH canvas
-        of a panel in another process among them (`media.panel`)."""
-        return SyphonSource(f"syphon:{server}", lambda: self.by_name(server), clock=self.clock,
-                            every_frame=every_frame)
+        of a panel in another process among them (`media.panel`). One per
+        name, kept among the kind's sources, so it is opened by its
+        holders and let go by the kind's `poll` as a scanned one is."""
+        sid = f"syphon:{server}"
+        with self._lock:
+            src = self._sources.get(sid)
+            if src is None:
+                src = self._sources[sid] = SyphonSource(
+                    sid, lambda: self.by_name(server), clock=self.clock, every_frame=every_frame)
+            self._named.add(sid)
+        return src
 
     def by_name(self, server: str):
         """The last scan's description of the server called `server`, or None."""

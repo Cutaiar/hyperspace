@@ -453,7 +453,7 @@ def test_a_node_ask_may_name_each_thumbnail_with_how_it_is_found(ctx):
     assert th.wants[-1] == {"fx.1.slot.1": "picture"}
     got = P.share(surface, _panel(), "node", "", {"fx.1.slot.1": "picture"})
     assert _cell_px(loop.servers["hyperspace nodes 1"], "fx.1.slot.1", got["cells"]) == (255, 0, 0, 255)
-    bad = P.share(surface, _panel(), "node", "", {"fx.1.slot.1": "sideways"})
+    bad = P.share(surface, _panel(), "node", "", {"fx.1.slot.1": 3})
     assert isinstance(bad, Refusal)
 
 
@@ -507,3 +507,65 @@ def test_the_panel_publishes_its_canvas_only_while_wanted(seam, ctx):
     seam.eng.wanted = False
     _frames(seam, int(R.ASK_PART * 3.0 / PERIOD) + 1)
     assert "hyperspace panel graph" not in seam.loop.servers
+
+
+def test_a_node_ask_takes_the_test_cards_words_as_the_in_process_ask_does(ctx):
+    loop, clock = R.Loopback(), Clock(100.0)
+    sh = S.Shared(loop.out, kind="loopback", clock=clock)
+    th = Thumbs(ctx)
+    surface = _surface(sh, SimpleNamespace(renderer=SimpleNamespace(thumbs=th)))
+    got = P.share(surface, _panel(), "node", "", {"fx.1.slot.1": "card", "fx.2.slot.1": "unwired",
+                                                   "shape.1": "scene"})
+    assert not isinstance(got, Refusal)
+    sh.frame(ctx)
+    assert th.wants[-1] == {"fx.1.slot.1": "card", "fx.2.slot.1": "unwired", "shape.1": "scene"}
+
+
+def test_a_page_asking_more_than_an_atlas_holds_asks_its_cells_first_and_no_more(seam):
+    names = [f"fx{k}" for k in range(S.CELLS + 12)]
+    shown = list(names)
+
+    def page():
+        seam.pics.ask("effect", shown)
+
+    page()
+    _frames(seam, 1, pages=page)
+    assert seam.eng.asked[-1][2] == names[:S.CELLS]
+    seam.eng.cells = {n: S.cell_answer(0, None, 1.0) for n in names[37:40]}
+    _frames(seam, int(R.CELLS_S / PERIOD) + 1, pages=page)
+    shown[:] = names[S.CELLS:] + names[:S.CELLS]            # the page scrolled: its last tiles first
+    _frames(seam, int(R.CHANGED_S / PERIOD) + 1, pages=page)
+    kind, _, ids = seam.eng.asked[-1]
+    assert kind == "effect" and len(ids) == S.CELLS
+    assert ids[:3] == names[37:40] and ids[3:15] == names[S.CELLS:]
+    n = len(seam.eng.asked)
+    _frames(seam, int(R.CHANGED_S / PERIOD) + 1, pages=page)
+    assert len(seam.eng.asked) == n             # the same capped names: not asked again at once
+
+
+def test_the_remote_canvas_is_opened_by_the_channels_first_hold_and_closed_by_its_last():
+    held = []
+    remote = SimpleNamespace(gl_poll=lambda: None, open=lambda: held.append("open"),
+                             close=lambda: held.append("close"))
+    reads = PanelSource(None, remote=remote)
+    reads.open()
+    reads.open()
+    reads.close()
+    assert held == ["open", "open"]
+    reads.close()
+    assert held == ["open", "open", "close"]
+
+
+def test_a_named_syphon_source_is_one_per_server_and_outlives_the_scans():
+    from hyperspace.media.syphon import SyphonKind
+
+    kind = SyphonKind("syphon")
+    src = kind.named("hyperspace panel graph")
+    assert kind.named("hyperspace panel graph") is src
+    kind._on = True
+    kind.poll(0.0, 0.0)
+    assert kind._sources["syphon:hyperspace panel graph"] is src
+    kind._handles = {"syphon:Python/hyperspace panel graph": SimpleNamespace(name="hyperspace panel graph")}
+    assert kind.by_name("hyperspace panel graph").name == "hyperspace panel graph"
+    src.open()
+    assert src.running

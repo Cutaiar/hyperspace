@@ -378,7 +378,8 @@ class LiveKind(devices.Base):
                     _quiet(work)
                 else:
                     pool.submit(work)
-            if sid not in self._handles and not src.held and not src.running:
+            if (sid not in self._handles and sid not in getattr(self, "_named", ())
+                    and not src.held and not src.running):
                 with self._lock:
                     if self._sources.get(sid) is src:
                         del self._sources[sid]

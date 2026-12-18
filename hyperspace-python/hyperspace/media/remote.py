@@ -14,8 +14,9 @@ words (``glo``, ``uv0``, ``uv1``, ``size``, a node's ``made_from`` and
   control API's ``output`` ``1`` (`surface.pictures.share`): the inset, the
   backdrop and output 1's node are one picture.
 - ``node``, ``effect`` and ``thumb``: a cell of the engine's atlas of that
-  kind, every name the pages asked for in a frame (`ask`) asked of one
-  atlas, the played effect tile (``play``) its loop.
+  kind, the names the pages asked for in a frame (`ask`) asked of one atlas,
+  at most its `media.shared.CELLS`, those holding a cell first; the played
+  effect tile (``play``) its loop.
 - Any other kind (a swatch, a wireframe, a glyph, a patch's picture, a
   channel's): None, a picture the pages draw as empty.
 
@@ -76,6 +77,7 @@ import numpy as np
 
 from . import live
 from .frame import TEX_2D, MediaFrame
+from .shared import CELLS
 
 FRAME_S = 1.0 / 60.0      # the period `Pace` assumes before it has heard two signals
 KEEP = 32                 # the signals `Pace` reads the phase from (about half a second)
@@ -378,7 +380,7 @@ class Pictures:
         hold = float(w.answer.get("hold") or 1.0)
         if w.kind not in ATLAS_KINDS:
             return now - w.at >= ASK_PART * hold
-        if w.names != w.asked or w.play != w.asked_play:
+        if self._capped(w) != w.asked or w.play != w.asked_play:
             return now - w.at >= CHANGED_S
         cells = w.answer.get("cells") or {}
         every = CELLS_S if any(n not in cells for n in w.names) else ATLAS_S
@@ -391,16 +393,24 @@ class Pictures:
         if w.kind == ONAIR:
             got = self.share("output", "1", None)
         else:
-            names = w.names
+            names = self._capped(w)
             hows = {n: h for n, h in names.items() if h}
             ids: Any = hows if w.kind == NODE and hows else list(names)
             got = self.share(w.kind, w.play or "", ids)
-            w.asked, w.asked_play = dict(names), w.play
+            w.asked, w.asked_play = names, w.play
         self.asks += 1
         if isinstance(got, dict):
             w.answer, w.error = got, str(got.get("error", ""))
         else:
             w.answer, w.error = None, str(getattr(got, "words", got) or "refused")
+
+    @staticmethod
+    def _capped(w: _Wish) -> dict[str, str]:
+        """`w`'s names, at most an atlas's cells: those holding a cell first,
+        then the rest in the order the pages asked."""
+        cells = (w.answer or {}).get("cells") or {}
+        order = [n for n in w.names if n in cells] + [n for n in w.names if n not in cells]
+        return {n: w.names[n] for n in order[:CELLS]}
 
     def _ask_graph(self, now: float) -> None:
         g = self.graph
