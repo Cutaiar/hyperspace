@@ -159,7 +159,7 @@ class SyphonKind(live.LiveKind):
         sid = f"syphon:{server}"
         with self._lock:
             src = self._sources.get(sid)
-            if src is None:
+            if not isinstance(src, SyphonSource):
                 src = self._sources[sid] = SyphonSource(
                     sid, lambda: self.by_name(server), clock=self.clock, every_frame=every_frame)
             self._named.add(sid)

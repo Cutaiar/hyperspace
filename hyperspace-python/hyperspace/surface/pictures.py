@@ -232,8 +232,8 @@ def share(surface: Any, by: Any, kind: Any, pid: Any = "",
         return pics.ask_onair(by.id)
     if kind == GRAPH:
         reads = getattr(surface, "panel_graph", None)
-        remote = getattr(reads, "remote", None) is not None
-        return pics.ask_graph(by.id, bool(remote and reads.wanted()))
+        read = reads is not None and getattr(reads, "remote", None) is not None and reads.wanted()
+        return pics.ask_graph(by.id, bool(read))
     if isinstance(ids, Mapping) and kind == NODE:
         if not all(isinstance(k, str) and isinstance(v, str) and v for k, v in ids.items()):
             return Refusal(BAD_COMMAND, "a node picture's mapping is of thumbnail names to words, "

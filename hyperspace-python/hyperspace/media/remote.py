@@ -304,7 +304,9 @@ class Pictures:
 
     def _cell(self, w: _Wish, name: str) -> dict[str, Any] | None:
         cell = ((w.answer or {}).get("cells") or {}).get(name)
-        tex = self._texture(w) if cell is not None else None
+        if cell is None:
+            return None
+        tex = self._texture(w)
         if tex is None:
             return None
         _x, _y, cw, ch = cell["rect"]
@@ -352,7 +354,7 @@ class Pictures:
             if w.kind in ATLAS_KINDS:
                 w.names, w.play = {}, None
         if self.graph is not None:
-            self._ask_graph(now)
+            self._ask_graph(self.graph, now)
         servers = {s for w in self.wishes.values()
                    if isinstance(s := (w.answer or {}).get("server"), str)}
         for server in [s for s in self.feeds if s not in servers]:
@@ -412,8 +414,7 @@ class Pictures:
         order = [n for n in w.names if n in cells] + [n for n in w.names if n not in cells]
         return {n: w.names[n] for n in order[:CELLS]}
 
-    def _ask_graph(self, now: float) -> None:
-        g = self.graph
+    def _ask_graph(self, g: GraphOut, now: float) -> None:
         hold = float((g.answer or {}).get("hold") or 1.0)
         try:
             if self.share is not None and now - self._graph_at >= ASK_PART * hold:
