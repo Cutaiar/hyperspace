@@ -5,6 +5,7 @@ frames all the while. Each test opens a real GLFW window (xvfb on CI)."""
 
 from __future__ import annotations
 
+import io
 import os
 import subprocess
 import sys
@@ -94,6 +95,12 @@ def test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits(
             served.close()                 # the engine stops: no more answers, its files removed
 
     host = panelmain.PanelHost(served.dir, supervised=True, keys=keys)
-    assert panelmain.main(["--dir", str(served.dir), "--frames", "100000"], host=host) == 0
+    assert panelmain.main(["--dir", str(served.dir), "--frames", "100000"], host=host) == panelmain.GONE
     assert gone and host.quitting and host.frames < 100000
     assert host.said == panelmain.LOST
+
+
+def test_a_supervised_panel_hears_its_supervisor_go_when_its_stdin_ends():
+    heard = []
+    panelmain._until_eof(io.StringIO("anything the supervisor wrote"), lambda: heard.append(True))
+    assert heard == [True]

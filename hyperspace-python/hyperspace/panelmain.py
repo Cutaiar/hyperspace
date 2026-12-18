@@ -24,7 +24,11 @@ the machine home (`library.home`).
 the panel says so on its window and connects again once an engine serves
 from the folder, as a new session; ``--supervised`` (an engine that started
 this process) exits instead, as it does when the engine says ``bye``
-unasked. Closing the window, SIGINT and SIGTERM say ``bye`` and exit 0.
+unasked, and when its stdin ends (the supervisor holds it). It says ``bye``
+and exits 0 (`CLOSED`) only when its window is closed (or ``--frames`` ran
+out); any other end (SIGINT, SIGTERM, the engine gone or saying ``bye``, its
+stdin ended) exits 1 (`GONE`), which a supervisor reads as a panel to start
+again.
 
 The engine's pictures are the host's `pictures` provider and its keys the
 host's `keys` hook (DEBT panel-process-keys-and-pictures). A read the wire
@@ -42,6 +46,7 @@ import contextlib
 import os
 import signal
 import sys
+import threading
 import time
 import traceback
 from collections.abc import Callable
@@ -60,6 +65,7 @@ from .ui import Panel, apply_style, load_fonts
 
 NAME = "panel"             # the name the panel says hello as
 ID_ENV = "HYPERSPACE_PANEL_ID"   # a supervisor's number for this panel, said in the title
+CLOSED, GONE = 0, 1         # the exit codes: the window closed (or --frames ran out); anything else
 RETRY_S = 0.5              # how often a panel that lost its engine looks for one
 FLOOR_S = 1 / 240          # a frame's least time: a swap that does not wait never runs the loop away
 WAITING = "waiting for the engine at {where}: {why}"
@@ -211,6 +217,14 @@ def _save_place(home: Path, win: Any) -> None:
     placement.save(home, rect, [], placement.screens(glfw))
 
 
+def _until_eof(stream: Any, then: Callable[[], None]) -> None:
+    """Read `stream` until its end, then call `then`."""
+    with contextlib.suppress(Exception):
+        while stream.read(4096):
+            pass
+    then()
+
+
 def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int:
     """Run the panel until its window closes, it is told to go, or `--frames` run out; the exit code."""
     args = _args(argv)
@@ -222,6 +236,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
         stop["asked"] = True
 
     before = {s: signal.signal(s, asked) for s in (signal.SIGINT, signal.SIGTERM)}
+    if args.supervised:             # the supervisor holds our stdin: its end is the supervisor's
+        threading.Thread(target=_until_eof, args=(sys.stdin, asked), name="supervisor", daemon=True).start()
     fronting = Front().install()
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise"))
@@ -245,8 +261,12 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     host.connect()
     last = time.perf_counter()
     frame_s = 0.0
+    closed = False
     try:
-        while not (stop["asked"] or host.quitting or glfw.window_should_close(win)):
+        while not (stop["asked"] or host.quitting):
+            if glfw.window_should_close(win):
+                closed = True
+                break
             glfw.poll_events()
             if fronting.take():
                 with contextlib.suppress(Exception):
@@ -271,6 +291,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             host.frames += 1
             if args.frames and host.frames >= args.frames:
                 print(f"panel: {host.frames} frames, connected {host.connects}×", flush=True)
+                closed = True
                 break
             spare = FLOOR_S - (time.perf_counter() - now)
             if spare > 0:
@@ -291,7 +312,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
         fronting.restore()
         for s, h in before.items():
             signal.signal(s, h)
-    return 0
+    return CLOSED if closed else GONE
 
 
 def run() -> None:
