@@ -133,9 +133,9 @@ language client uses) what the plugin's window draws:
   deck's live routing table, never a file. A lane is read only by routes,
   and a route is the loaded patch's: a slot's mapping travels with the
   patch, and no row of the meta controller's desk (`meta.desk`) reads a
-  lane. The host's own scheme is
-  made by the fast ingest channel (R3, below). Until it lands there is no
-  `host` scheme; draw the slots unlabelled.
+  lane. The plugin's own lanes are in the `control` scheme (R3, below),
+  labelled by their names (`daw.1`); a slot the plugin has not yet fed has
+  no lane, so draw it unlabelled.
 - **`seq` and `run`:** the event feed's place when the snapshot was built.
   Drop events with `seq` ≤ it.
 
@@ -259,16 +259,38 @@ ring while `modulated`, `text` as its readout. A drag is a gesture: the
 first batch says `"gesture": "<id>", "phase": "begin"`, the moves `perform`,
 the release `end`, so the drag is one undo step.
 
+## The host's lanes (R3)
+
+The DAW's automation reaches the engine as **ingest**, a performer's input,
+never a command: it feeds a lane, and a route on that lane (the patch's,
+made by a Learn on the panel or by hand) makes it a param's performer, as an
+OSC lane is. It never writes a base and is never an undo step. The lane
+itself is never saved.
+
+- **Where to send.** The `welcome` of a `plugin` (or `performer`) session
+  carries `ingest` (the endpoint of a ZeroMQ `PULL`), `ingest_key` (32 hex
+  characters, this session's alone), `scheme` (`control`), `max_lanes` and
+  `clock` (the engine's monotonic clock when it said welcome).
+- **What to send.** Open one `PUSH` with `ZMQ_CONFLATE` set, connected to
+  `ingest`. Once a host tick (60–120 Hz) send one message: the key's 32
+  bytes, then `{"lanes": {"1": [v, at], "2": [v, at], …}}`, every slot the
+  plugin has fed, each `v` on 0–1 and `at` the time it was read on the
+  machine's monotonic clock in seconds (see the clock, below). CONFLATE
+  keeps only the newest message unsent, and since each message carries
+  every slot, no slot's value is lost. Sending never waits.
+- **The lanes.** Each slot `n` is the lane `control:<name>.<n>`
+  (`control:daw.1`), `<name>` the name the plugin said hello with; another
+  live session holding that name gets its session id instead. A lane is
+  made by its first value, holds its last until the session ends, and feeds
+  every deck. An older `at` never replaces a newer one.
+- **The clock.** macOS has monotonic clocks that do and do not count the
+  Mac's sleep, so the engine's (Python's `time.monotonic()`) and the
+  plugin's may not agree. Compare the welcome's `clock` with your own at
+  hello and keep the difference, rather than assuming they match; check it
+  again after a sleep.
+
 ## 7. What is not on the engine side yet
 
-- **R3, the host's fast lane feed** (the DAW's automation into the slots, at
-  60–120 Hz, latest-wins, with host timestamps, R5): another item, built on
-  branch `claude/p2-ingest`: the host's lanes pushed to a ZeroMQ `PULL`
-  socket and fed into the router (`Router.feed`) as the host's lane scheme,
-  whose labels and routes then appear in the snapshot's `lanes`. Read that
-  branch (or its merged ARCHITECTURE row) for the socket, its endpoint in
-  the discovery file and the message. Until it lands, the slots have no
-  lanes to drive.
 - **R4, audio from the host** into the engine's analyzers: not built and not
   in this phase.
 - **The "Open the panel" button** (plan 104 §3.12, D): needs the panel as its

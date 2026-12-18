@@ -957,10 +957,13 @@ ctx.destroy(linger=0)
 
 def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, daw, monkeypatch):
     """10k values on one lane from another process that never conflates:
-    the frame reads at most `MAX_INGEST` a frame for about `INGEST_MS`, and
-    the lane ends at the last value sent."""
-    monkeypatch.setattr(wire_server, "_clock", time.perf_counter)     # the bound is time: a real clock
-    idle = sorted(rig.frames(60, lambda _r: rig.costs[-60:]))
+    the frame stops reading once it has spent `INGEST_MS`, at least one
+    message a frame, and the lane ends at the last value sent. The clock
+    here moves 0.3 of `INGEST_MS` with each look, so the bound is the count
+    it allows, four a frame."""
+    ticks = iter(range(10**9))
+    step = wire_server.INGEST_MS * 0.3 / 1000.0
+    monkeypatch.setattr(wire_server, "_clock", lambda: next(ticks) * step)
     with rig.held():
         t0 = len(rig.costs)
     sender = subprocess.Popen([sys.executable, "-c", FLOOD, daw.welcome["ingest"],
@@ -974,12 +977,9 @@ def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, 
     assert sender.returncode == 0
     with rig.held() as r:
         assert _lanes(r) == {"daw.x": 0.5, "daw.y": 0.75}
-        during = sorted(rig.costs[t0:])
-        most, spent = max(rig.ingested[t0:]), sorted(rig.ingest_costs[t0:])
-        assert sum(rig.ingested[t0:]) > 1000
-    assert most <= wire_server.MAX_INGEST
-    assert spent[len(spent) * 9 // 10] < wire_server.INGEST_MS + 0.5, spent[-10:]
-    assert during[len(during) // 2] < idle[30] + 1.0, (idle[30], during[len(during) // 2])
+        read = rig.ingested[t0:]
+        assert sum(read) > 1000
+    assert max(read) == 4, max(read)                 # one, then three more inside INGEST_MS
     assert not rig.errors
 
 
@@ -1333,3 +1333,46 @@ def test_a_plugin_reads_the_patch_hears_an_edit_and_hands_its_blob_back_as_one_u
         undone = daw.undo()
         assert undone.ok and undone.results[0]["step"] == "daw: patch_in kinetic/kinetic-tunnel"
         assert _value(rig, "shape.1.bright") == pytest.approx(2.0)
+
+
+# ---- two outside clients and the panel ----
+
+
+def test_two_outside_clients_drive_the_engine_while_the_panel_reads_their_writes(rig, eng, daw):
+    """A language controller sets a value, a DAW plugin sets another, keeps
+    its patch as a blob and plays a lane a route makes a performer of a third,
+    and the panel in the engine's process reads every write and who made it."""
+    from support.undo import DT
+
+    from hyperspace.routing import Binding
+    from hyperspace.surface.engine import SNAPSHOT_S
+
+    with rig.held() as r:
+        panel = rig.api.hello("panel", role=surface.PANEL)
+        r.table.add(Binding(f"{daw.welcome['scheme']}:daw.x", "shape.1.bright", "push"))
+
+    def rows(_r):
+        s = rig.api.snapshot(panel)
+        cols = s["values"]["columns"]
+        return {row[0]: dict(zip(cols, row, strict=True)) for row in s["values"]["rows"]}
+
+    before = rig.frames(1, rows)
+    assert eng.set("shape.1.speed", value=0.25).ok
+    assert daw.set("hueturn.1.speed", norm=0.8).ok
+    blob = daw.patch_out()
+    assert blob.ok and blob.results[0]["patch"]
+    for v in (0.1, 0.9):
+        with rig.held():
+            daw.ingest("x", v)
+            _arrived(rig)
+        rig.frames(2)
+    rig.frames(int(SNAPSHOT_S / DT) + 1)        # the panel's snapshots are paced
+    after = rig.frames(1, rows)
+    assert after["shape.1.speed"]["text"] != before["shape.1.speed"]["text"]
+    assert after["hueturn.1.speed"]["text"] != before["hueturn.1.speed"]["text"]
+    with rig.held() as r:
+        assert r.reg["shape.1.speed"].base == pytest.approx(0.25)
+        assert r.reg["shape.1.bright"].value != pytest.approx(r.reg["shape.1.bright"].base)
+        writers = {e.get("by") for e in rig.api.watched.log if e.get("kind") == "written"}
+        assert {"telephone", "daw"} <= writers, writers
+    assert not rig.errors
