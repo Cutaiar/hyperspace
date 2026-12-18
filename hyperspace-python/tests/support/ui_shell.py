@@ -203,7 +203,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     live = {} if renderer is None else {"fx": renderer.fx.state}
-    reg = build_registry(view, control, audio, lib.install, **live)
+    reg = build_registry(view, control, audio, lib.meta_state, **live)
     # the rig has everything app.py gives the panel, so every page is
     # measured full: a hands setup over a tracker that sees no hands, an
     # Output, the factory table in a Router, the clock and the LFOs
@@ -227,7 +227,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     table = Bindings.factory(path=tmp_path / "bindings.json")
     routing.register_desk(reg, table)
     lib.attach(reg)
-    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
     # the launch defaults (GRAPH, no desk) asserted once, by
     # test_controls_fills_the_window_or_sits_right_of_the_column; the rig keeps the
     # desk up

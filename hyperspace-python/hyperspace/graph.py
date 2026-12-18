@@ -137,13 +137,16 @@ from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
 from .nodespec import (
     ALL_OUTPUTS,
     CANVAS,
+    FACE_PORTS,
     FED_BY_NOTHING,
     GROUND,
     SWITCH_PORTS,
     WIRE_ITS_INPUT,
+    face_table,
 )
 from .outputs import OutputDraw
 from .view import (
+    BODYMASK_BODIES,
     BODYMASK_FEATHER,
     BODYMASK_GROW,
     BODYMASK_QUADS,
@@ -261,6 +264,7 @@ MEDIA_CHANNELS = "abcdefghijklmnopqrstuvwxyz"
 # (`wired_hands_name`), its guide `hands.<n>.guide`, a
 # channel `channel.a`
 COVER = "scene(cover)"
+RELIEF = "scene(relief)"
 # the side, in texels, of the picture the faces show while something other
 # than the pattern is wired into them (the size `shape.faces` asks of what
 # feeds it, `Node.size_for`): square, fixed, a
@@ -495,8 +499,8 @@ def node_number(name: Any) -> tuple[str, int] | None:
 
 _SCENE = re.compile(rf"scene\.{_INSTANCE}")             # `scene.2` …
 # a scene's pins — its faces' cover and its depth
-# (`scene.cover`, `scene.2.depth` …)
-_SCENE_PIN = re.compile(rf"(scene(?:\.{_INSTANCE})?)\.(cover|depth)")
+# (`scene.cover`, `scene.2.depth`, `scene.relief` …)
+_SCENE_PIN = re.compile(rf"(scene(?:\.{_INSTANCE})?)\.(cover|depth|relief)")
 # a scene's geometry port, the one port several wires go into (`MANY_PORTS`)
 _SCENE_GEOMETRY = re.compile(rf"scene(?:\.{_INSTANCE})?\.geometry")
 # a segment's pins — its foreground, its background, its matte
@@ -838,7 +842,7 @@ NODE_KINDS["cut"] = _cut_entry
 
 
 # a point cloud's device word on its entry — a role this Mac's device
-# list may hold (`[[devices]]`, a `cloud` or `kinect` kind), or "" for none
+# list may hold (`[[devices]]`, a `cloud`, `kinect` or `kinect2` kind), or "" for none
 CLOUD_DEVICE_KEY = "device"
 CLOUD_CROP_KEY = "crop"         # its crop quads (`crops.py`), the patch's
 
@@ -1165,13 +1169,15 @@ SINK_PORTS = ("output", CANVAS)
 # A segment has three — its foreground and background pictures and its
 # matte (`segment.1.fg`, `segment.2.fg` …: `_SEGMENT_PIN`); unlike the scene's, each
 # goes wherever its type is taken
-PINS = {"scene.cover": "scene", "scene.depth": "scene"}
+PINS = {"scene.cover": "scene", "scene.depth": "scene", "scene.relief": "scene"}
 DEPTH_PORT = "depth"
 # the pin kinds a segment's pins are (`_wired_kind`): what each makes
 SEGMENT_PINS = {"fg": IMAGE, "bg": IMAGE, "mask": MASK}
 PIN_WORDS = {"scene.cover": "the scene's faces' coverage mask: it goes into a mask port (a "
                             "cut's mask)",
-             "scene.depth": "the scene's depth: it goes into a composite's depth"}
+             "scene.depth": "the scene's depth: it goes into a composite's depth",
+             "scene.relief": "the scene's faces' relief, a picture: it goes into a picture "
+                             "port (a Drape's aux)"}
 SEGMENT_IS_ITS_PINS = ("{name} makes its pictures on its pins: {name}.fg (the foreground), "
                        "{name}.bg (the background), {name}.mask (the matte)")
 DEPTH_TAKES = ("{dst} takes the scene's depth (scene.depth), for what it lays over "
@@ -1212,7 +1218,7 @@ def entry_declares(kind: Any, n: Any = 1) -> bool:
 
 
 def pin_node(name: Any) -> str | None:
-    """The node pin `name` (`scene.cover`, `scene.depth`, `segment.2.fg`) is
+    """The node pin `name` (`scene.cover`, `scene.depth`, `scene.relief`, `segment.2.fg`) is
     an output of, or None for a name that is no pin."""
     if not isinstance(name, str):
         return None
@@ -1224,7 +1230,7 @@ def pin_node(name: Any) -> str | None:
 
 
 def scene_pin(name: Any) -> tuple[str, str] | None:
-    """A scene's pin → (the scene, which: cover or depth) — `scene.2.depth` →
+    """A scene's pin → (the scene, which: cover, depth or relief) — `scene.2.depth` →
     ("scene.2", "depth"), `scene.cover` → ("scene", "cover"); None for any
     other name."""
     m = _SCENE_PIN.fullmatch(name) if isinstance(name, str) else None
@@ -1239,6 +1245,11 @@ def scene_name(n: int) -> str:
 def cover_name(scene: str) -> str:
     """Scene `scene`'s cover's render node: `scene(cover)` (`COVER`), `scene.2(cover)` …"""
     return COVER if scene == "scene" else f"{scene}(cover)"
+
+
+def relief_name(scene: str) -> str:
+    """Scene `scene`'s relief's render node: `scene(relief)` (`RELIEF`), `scene.2(relief)` …"""
+    return RELIEF if scene == "scene" else f"{scene}(relief)"
 
 
 def segment_pin(name: Any) -> tuple[str, str] | None:
@@ -1464,7 +1475,7 @@ def _wired_kind(name: str) -> str | None:
     if name in ("scene", "frame", "fx", GROUND, CANVAS):
         return name
     if name in PINS or _SEGMENT_PIN.fullmatch(name) or _SCENE_PIN.fullmatch(name):
-        # each scene's mask and depth pins; a segment's fg, bg and mask
+        # each scene's mask, depth and relief pins; a segment's fg, bg and mask
         return name.rpartition(".")[2]
     if _SLOT.fullmatch(name):
         return "slot"                        # an effect's slot
@@ -1475,7 +1486,7 @@ def _wired_kind(name: str) -> str | None:
                       ("output", _OUTPUT), ("channel", _CHANNEL), ("scene", _SCENE)):
         if pat.fullmatch(name):
             return kind
-    if name != "cover" and _PLACE_EFFECT.fullmatch(name):
+    if name not in ("cover", "relief") and _PLACE_EFFECT.fullmatch(name):
         return "effect"
     return None
 
@@ -1551,10 +1562,18 @@ class _NumberedFrameAt(_FrameAt):
 
 @dataclass(frozen=True)
 class ShapeAt(_NumberedFrameAt):
-    """A polytope, `shape.<n>`, its faces the pattern or what is wired into
-    `faces`; its state its own (`view.ShapeState` under its id)."""
+    """A polytope, `shape.<n>`, its faces the pattern or the pictures wired
+    into `faces` … `faces4` (spread over them by `shape.<n>.face_inputs`);
+    its state its own (`view.ShapeState` under its id)."""
 
     KIND: ClassVar[str] = SHAPE_KIND
+
+
+def face_pic_key(name: str, port: str) -> str:
+    """The key of shape `name`'s picture for face port `port` among the
+    renderer's face pictures: the shape's own id for `faces`, else
+    `<name>.<port>`."""
+    return name if port == FACE_PORTS[0] else f"{name}.{port}"
 
 
 @dataclass(frozen=True)
@@ -1709,7 +1728,7 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY,
                "composite": IMAGE, "pattern": IMAGE, "switch": IMAGE, "delay": IMAGE,
                "resize": IMAGE,
                # the scene's pins (`PINS`)
-               "cover": MASK, DEPTH_PORT: IMAGE,
+               "cover": MASK, DEPTH_PORT: IMAGE, "relief": IMAGE,
                # a matte makes a mask of its picture; a cut, its picture cut by
                # a mask; a segment, nothing of its own — its foreground,
                # background and matte are its pins
@@ -1726,10 +1745,10 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY,
                INSTANCES_KIND: GEOMETRY}
 # every edge a port — a guide's hands and camera, a composite's depth
 WIRED_TAKES: dict[str, dict[str, str]] = {
-    "scene": {"geometry": GEOMETRY, "camera": CAMERA}, "shape": {"faces": IMAGE},
+    "scene": {"geometry": GEOMETRY, "camera": CAMERA}, "shape": {p: IMAGE for p in FACE_PORTS},
     "hands": {}, "guide": {"hands": GEOMETRY, "camera": CAMERA},
     "channel": {},
-    GROUND: {}, "cover": {}, DEPTH_PORT: {},
+    GROUND: {}, "cover": {}, DEPTH_PORT: {}, "relief": {},
     "slot": {"image": IMAGE, "aux": IMAGE},
     "output": {"image": IMAGE},
     CANVAS: {"image": IMAGE},
@@ -1759,7 +1778,7 @@ WIRED_TO_WORDS = ("output.1.image …, output.all.image, canvas.image, "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
                   "matte's or a segment's image, a cut's image / mask, a hand mask's hands, a body "
                   "mask's cloud or an instancing node's geometry")
-WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, shape.1, hands.1 …, "
+WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, scene.relief, shape.1, hands.1 …, "
                     "hands.1.guide …, pattern.1, "
                     "an effect's slot (acid.1.slot.1 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
@@ -1822,10 +1841,12 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
             return KNOB_FIELDS_MOST.format(node=node, most=_fx.KNOB_UNITS)
     # a pin goes where its kind is taken, a depth port takes the scene's
     # depth alone, a layer's or a guide's hands a hands node (the cover goes
-    # into any mask port — a cut's mask, a mask's)
+    # into any mask port — a cut's mask, a mask's; the relief into any
+    # picture port)
     pin = scene_pin(w.src)
     if pin is not None and not (src_kind == "cover" and want == MASK) and not (
-            src_kind == DEPTH_PORT and port == DEPTH_PORT):
+            src_kind == DEPTH_PORT and port == DEPTH_PORT) and not (
+            src_kind == "relief" and want == IMAGE and port != DEPTH_PORT):
         words = PIN_WORDS[f"scene.{pin[1]}"]
         if pin[0] != "scene":          # (another scene's pin)
             words = words.replace("the scene's", f"{pin[0]}'s", 1)
@@ -1879,7 +1900,7 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
         if k in SEGMENT_PINS and segment_pin(name) is not None:
             # a segment's pin is its segment's: that one declared
             name, k = segment_pin(name)[0], "segment"
-        spin = scene_pin(name) if k in ("cover", DEPTH_PORT) else None
+        spin = scene_pin(name) if k in ("cover", DEPTH_PORT, "relief") else None
         if spin is not None:
             # a scene's pin is its scene's: that one declared
             name, k = spin[0], "scene"
@@ -2370,7 +2391,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
 
 # the ports a picture goes into (a geometry port or the history's cover is no
 # picture): what `reaches` follows
-_PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", "faces",
+_PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", *FACE_PORTS,
                             STACK_PORT, *SWITCH_PORTS})
 
 
@@ -3033,22 +3054,23 @@ class Shape(Node):
     wires lead back to, if any."""
 
     KIND = "geometry"
-    INPUTS: ClassVar[dict[str, str]] = {"faces": IMAGE}
+    INPUTS: ClassVar[dict[str, str]] = {p: IMAGE for p in FACE_PORTS}
     OUTPUT = GEOMETRY
     TIMED = False
-    SIZED: ClassVar[frozenset[str]] = frozenset({"faces"})
+    SIZED: ClassVar[frozenset[str]] = frozenset(FACE_PORTS)
 
     def size_for(self, port: str, frame: Frame) -> tuple[int, int]:
-        if port == "faces":
+        if port in FACE_PORTS:
             return (FACE_PIC, FACE_PIC)
         return super().size_for(port, frame)
 
-    def faces(self, frame: Frame) -> Node | None:
-        """What the faces' picture is painted from this frame, or None —
-        the faces draw the pattern per face: unwired, the pattern itself
-        (or effects of it each off this frame), or a picture that reads
-        nothing — a switch at off, or picking an unwired input, among them."""
-        src = self.inputs.get("faces")
+    def faces(self, frame: Frame, port: str = FACE_PORTS[0]) -> Node | None:
+        """What face port `port`'s picture is painted from this frame, or
+        None — the faces showing that input draw the pattern per face:
+        unwired, the pattern itself (or effects of it each off this frame),
+        or a picture that reads nothing — a switch at off, or picking an
+        unwired input, among them."""
+        src = self.inputs.get(port)
         head = src
         while True:
             if isinstance(head, Effect) and not head.on(frame):
@@ -3059,7 +3081,7 @@ class Shape(Node):
                 break
         if head is None or isinstance(head, PatternNode):
             return None
-        at = frame.at(self.size_for("faces", frame))
+        at = frame.at(self.size_for(port, frame))
         return src if src.reads(at) else None
 
     def pattern(self, frame: Frame | None = None) -> PatternNode | None:
@@ -3096,7 +3118,8 @@ class Shape(Node):
         try:
             self._prepare(frame)
         finally:
-            frame.root.data[key] = (r._pic, r._face_layer, r._face_plain, r._face_pattern)
+            frame.root.data[key] = (r._pic, r._face_layer, r._face_plain, r._face_pattern,
+                                    r._pics_more, r._face_table)
 
     def _hand(self, frame: Frame) -> None:
         """This frame's faces (`prepare`) handed to the scene pass, for this
@@ -3104,31 +3127,49 @@ class Shape(Node):
         got = frame.root.data.get(self.name + "#prepared")
         if got is not None:
             r = frame.r
-            r._pic, r._face_layer, r._face_plain, r._face_pattern = got
+            (r._pic, r._face_layer, r._face_plain, r._face_pattern, r._pics_more,
+             r._face_table) = got
 
     def _prepare(self, frame: Frame) -> None:
         r = frame.r
         pattern = self.pattern(frame)
         r._face_layer = None
-        r._face_plain = self.inputs.get("faces") is None
+        r._face_plain = self.inputs.get(FACE_PORTS[0]) is None
         r._face_pattern = pattern.name if isinstance(pattern, PatternNode) else None
+        r._pics_more = ()
+        # the wired inputs spread over the faces (`nodespec.face_table`); an
+        # input the table leaves out is not painted
+        table = face_table(_face_spread(frame.s, self.name),
+                           [k for k, p in enumerate(FACE_PORTS, 1) if self.inputs.get(p) is not None])
+        r._face_table = table
         try:
             # (the layer read only for faces that draw: a channel nothing
             # shows is not read)
             if isinstance(pattern, PatternNode) and _faces_on(frame.s, self.name):
                 r._face_layer = pattern.layer(frame)
-            src = self.faces(frame)
+            ports = [p for k, p in enumerate(FACE_PORTS, 1) if k == 1 or k in table]
+            srcs = {p: self.faces(frame, p) for p in ports}
         except Exception as e:  # noqa: BLE001 — the faces' picture must not take the frame down
             r.face_error = f"faces: {type(e).__name__}: {e}"[:160]
             r._pic = None
             return
-        paint = None
-        if src is not None:
-            at = frame.at(self.size_for("faces", frame))
+        got = []
+        for port in FACE_PORTS:
+            src = srcs.get(port)
+            paint = None
+            if src is not None:
+                at = frame.at(self.size_for(port, frame))
 
-            def paint(dst: moderngl.Framebuffer, src: Node = src, at: Frame = at) -> None:
-                src.paint(at, dst)
-        r._pic = r._face_picture(frame.s, frame.t, paint, self.name)
+                def paint(dst: moderngl.Framebuffer, src: Node = src, at: Frame = at) -> None:
+                    src.paint(at, dst)
+            if port == FACE_PORTS[0] or paint is None:
+                got.append(r._face_picture(frame.s, frame.t, paint, self.name)
+                           if port == FACE_PORTS[0] else None)
+            else:
+                got.append(r._face_picture(frame.s, frame.t, paint, self.name,
+                                           key=face_pic_key(self.name, port)))
+        r._pic = got[0]
+        r._pics_more = tuple(got[1:]) if any(x is not None for x in got[1:]) else ()
 
     def posed(self, frame: Frame):
         """This frame's pose of the shape (`Renderer.pose_shape`) for the
@@ -3164,6 +3205,8 @@ class Shape(Node):
                              name=self.name, **more)
         finally:
             frame.r._pic = None          # handed to that one draw only
+            frame.r._pics_more = ()
+            frame.r._face_table = ()
             frame.r._face_layer = False  # (and the layer: outside a frame, the wiring's)
             frame.r._face_plain = False  # (and plain faces: outside a frame, as ever)
             frame.r._face_pattern = False   # (and the pattern: outside a frame, PATTERN)
@@ -3262,8 +3305,8 @@ class Hands(Node):
 
 # the node kind (a declared kind, `CloudAt`)
 CLOUD_KIND = "cloud"
-# the device kinds that publish a cloud: a recording, a Kinect
-CLOUD_DEVICES = ("cloud", "kinect")
+# the device kinds that publish a cloud: a recording, a Kinect, a Kinect v2
+CLOUD_DEVICES = ("cloud", "kinect", "kinect2")
 
 CLOUD_EYE_W = f"{EYE_NEAR * 1.2:.6f}"    # render.EYE_W: a point behind the eye is dropped
 
@@ -3703,6 +3746,8 @@ class Scene(Node):
             # `prepare` set are this pass's alone — a solid's draw that
             # raises before the shape's own draw must not leave them stale)
             r._pic = None
+            r._pics_more = ()
+            r._face_table = ()
             r._face_layer = False
             r._face_pattern = False
 
@@ -4737,12 +4782,14 @@ BODYMASK_NO_BODY = "no body found in {role}'s points — no mask passes"
 BODYMASK_NO_CLOUD = "{cloud} has no points — no mask passes"
 BODYMASK_OFF_SCREEN = "{cloud} is drawn nowhere on screen — no mask passes"
 BODYMASK_BEHIND = "a joint behind the eye — no mask passes"
+BODYMASK_TOO_FEW = "fewer than three of its joints found — no mask passes"
 
 
 def body_polygon(body: Any, quad: int, vp: np.ndarray, turn: np.ndarray, copy,
                  size: tuple[int, int]) -> tuple[np.ndarray | None, float, str]:
     """The body mask's polygon: ``(points, strength, why)`` — `points` the
-    joints of quad `quad` (`BODYMASK_QUADS`) of `body` as (k, 2) pixels of a
+    joints of quad `quad` (`BODYMASK_QUADS`) of `body` that were found (a
+    person's may lack some: NaN), at least three, as (k, 2) pixels of a
     frame `size`, first row at the bottom (GL's), in order round their
     centre; `strength` the body's confidence (the mask fades as the fit
     does); `why` empty, or why there is none. Each joint goes through the
@@ -4750,6 +4797,9 @@ def body_polygon(body: Any, quad: int, vp: np.ndarray, turn: np.ndarray, copy,
     eye's view-projection `vp`."""
     _, names = BODYMASK_QUADS[_pick(range(len(BODYMASK_QUADS)), quad)]
     q = np.array([body.joint(n) for n in names], dtype=np.float64)
+    q = q[np.isfinite(q).all(axis=1)]
+    if len(q) < 3:
+        return None, 0.0, BODYMASK_TOO_FEW
     cx, cy, k = float(copy[0]), float(copy[1]), float(copy[2])
     world = (q @ turn.T) * k + np.array([cx, cy, 0.0])
     clip = np.c_[world, np.ones(len(world))] @ np.asarray(vp, dtype=np.float64).T
@@ -4802,7 +4852,8 @@ class BodyMaskNode(Node):
         return True               # (a mask is made every frame: nothing, with no body)
 
     def body(self, frame: Frame):
-        """The body fitted to the wired cloud's device, asked for this frame
+        """The wired cloud's device's body this mask follows (`body`: the
+        first person found, or the fitted skeleton), asked for this frame
         (`DeviceRegistry.body`), or None."""
         cloud = self.inputs["cloud"]
         role = getattr(cloud, "role", "")
@@ -4810,8 +4861,9 @@ class BodyMaskNode(Node):
         ask = getattr(src, "body", None)
         if not role or ask is None:
             return None
+        source = _pick(BODYMASK_BODIES, self.state(frame).body)[1]
         try:
-            return ask(role)
+            return ask(role, source)
         except Exception:  # noqa: BLE001 — a source that raises is a body not there
             return None
 
@@ -5549,6 +5601,20 @@ class Cover(Node):
         return frame.root.data.get(self.name + "#mask")
 
 
+class Relief(Cover):
+    """The faces' relief (`render.ReliefTarget`), `scene.relief`: the
+    scene's faces again, solid and depth-tested, each pixel its height
+    toward the eye, a picture — made only where a wire takes it (a Drape's
+    aux). Reads the face buffer the scene pass left, as the cover does."""
+
+    OUTPUT = IMAGE
+
+    def run(self, frame: Frame) -> None:
+        with frame.timed(self.name), _in_pass(frame.r, self.of()):
+            got = frame.r._draw_relief(frame.w, frame.h)
+        frame.root.data[self.name + "#mask"] = got
+
+
 # (the values of a guide whose params are not declared yet — `ghost.GuideState`'s
 # defaults: read, never written)
 _GUIDE_DEFAULT = SimpleNamespace(show=0, tethers=False)
@@ -6208,6 +6274,13 @@ class Effect(Node):
         said = getattr(frame.r.fx, "said", None)       # (a hook's words)
         if isinstance(said, dict) and self.effect in said:
             self.said = said[self.effect]
+
+
+def _face_spread(s, name: str) -> int:
+    """How shape node `name` of view state `s` spreads its wired face inputs
+    over its faces (`<name>.face_inputs`, `nodespec.FACE_SPREADS`); all on
+    every face for a state with no such node."""
+    return int(getattr(getattr(s, "nodes", {}).get(name), "face_inputs", 0))
 
 
 def _faces_on(s, name: str) -> bool:
@@ -6973,8 +7046,9 @@ class _Build:
         self.built: list[Node] = []                  # every node made, in order
         # each point cloud the section declares, by name → the device it names
         self.cloud_roles = {c.name: c.device for c in getattr(wiring, "clouds", ())}
-        # each scene's cover, by its scene
+        # each scene's cover and relief, by its scene
         self.covers: dict[str, Cover] = {}
+        self.reliefs: dict[str, Relief] = {}
         self.ends: list[Shown] = []
         self._ends: dict[int, Shown] = {}
         self._names: set[str] = set()
@@ -7042,7 +7116,7 @@ class _Build:
 
     def _unique(self, name: str) -> str:
         out = name
-        while out in self._names or out == COVER:
+        while out in self._names or out in (COVER, RELIEF):
             out = f"fx.{out}"
         self._names.add(out)
         return out
@@ -7113,7 +7187,7 @@ class _Build:
     def _make(self, name: str) -> Node | None:
         kind = _kind(name)
         if kind == SHAPE_KIND:
-            return self._keep(Shape(name, faces=self._from(f"{name}.faces")))
+            return self._keep(Shape(name, **{p: self._from(f"{name}.{p}") for p in FACE_PORTS}))
         if kind == "hands":
             n = split_instance(name)[1]
             return self._keep(Hands(wired_hands_name(n)))
@@ -7141,6 +7215,14 @@ class _Build:
                 if scene is not None:
                     self.covers[of] = self._keep(Cover(cover_name(of), of=of, scene=scene))
             return self.covers.get(of)
+        if pin is not None and pin[1] == "relief":
+            # a scene's faces' relief, made once (each scene its own)
+            of = pin[0]
+            if of not in self.reliefs:
+                scene = self.node(of)
+                if scene is not None:
+                    self.reliefs[of] = self._keep(Relief(relief_name(of), of=of, scene=scene))
+            return self.reliefs.get(of)
         if pin is not None:
             return self.node(pin[0])              # (a depth is its scene's: `Node.depth`)
         if kind == "scene":
@@ -7368,9 +7450,9 @@ class _Build:
                                     *sorted((n for n in self.built if isinstance(n, Shape)),
                                             key=_number_order)]
         roots += [n for n in self.built if isinstance(n, Hands)]
-        # (each scene, by number, then its cover)
+        # (each scene, by number, then its cover and its relief)
         for scene in sorted((n for n in self.built if isinstance(n, Scene)), key=_number_order):
-            roots += [scene, self.covers.get(scene.name)]
+            roots += [scene, self.covers.get(scene.name), self.reliefs.get(scene.name)]
         roots += [n for n in self.built if isinstance(n, MediaNode) and n.alpha_of]
         roots += [n for n in self.built if isinstance(n, HandsGuide)]
         # (each end right after its chain: an effect placed into an output

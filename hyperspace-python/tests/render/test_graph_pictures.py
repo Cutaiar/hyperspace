@@ -316,6 +316,7 @@ def test_a_failing_flip_read_costs_one_thumbnail_not_the_frames_end(ctx, monkeyp
     """`_thumbnails` never raises: a mask's flag is read inside the per-node
     guard, so the others are copied and `end_frame` still runs."""
     r = _mask_renderer(ctx, _sources(), FG_ONLY, worker=FakeWorker(_top()))
+    r.thumbs.clock = Clock()       # a slow frame must not age the wish out (`THUMB_DROP_S`)
 
     def boom(node, frame):
         raise RuntimeError("no flag")

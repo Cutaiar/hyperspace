@@ -1,19 +1,18 @@
-"""Deleting an interface or an analyzer on GRAPH: what a delete takes out of the shared
-device list, the sheet that asks first, and the routes that rest while a device is gone."""
+"""Deleting an interface or an analyzer on GRAPH: what a delete takes out of the meta
+controller's analyzers, the sheet that asks first, and the routes that rest while a device is gone."""
 
 from __future__ import annotations
 
 from types import SimpleNamespace
 
 import pytest
-from devices._13 import Clock, homes, lands
+from devices._13 import analyzer_set
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import devices as D
 from hyperspace import graphview, ui_graph, ui_routing
 from hyperspace.audio import AudioEngine
-from hyperspace.devicelist import DeviceList
 from hyperspace.routing import Binding
 
 BOARD = {"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20"}
@@ -88,10 +87,7 @@ def test_asking_changes_nothing():
 
 @pytest.fixture()
 def rig(shell_rig, tmp_path):  # noqa: F811
-    root, home, _ = homes(tmp_path)
-    lands(root, KIT)
-    store = DeviceList(root, home, seed=[], clock=Clock())
-    store.sync()
+    store = analyzer_set(tmp_path, KIT)
     eng = AudioEngine()
     reg = D.DeviceRegistry(store.checked()[0], D.Context(audio=eng), store=store)
     reg.open_all()
@@ -109,9 +105,8 @@ def _roles(rig):
     return [d.role for d in rig.panel.devices]
 
 
-def _settle(store):
-    for _ in range(6):
-        store.sync()
+# the interfaces first, each listed by the analyzers that tap it
+ALL = ["scarlett", "mic", "scar-1", "scar-2", "vox"]
 
 
 def _asked(rig):
@@ -130,27 +125,26 @@ def test_the_sheet_names_the_devices_and_counts_the_routes_then_cancel_changes_n
     removal, names = _asked(rig)
     assert removal.roles == ("scarlett", "scar-1", "scar-2") and removal.dormant == 2
     assert names["scarlett"] == "scarlett (interface)" and names["scar-1"] == "scar-1 (analyzer)"
-    assert _roles(rig) == ["scarlett", "scar-1", "scar-2", "vox"]    # nothing yet
+    assert _roles(rig) == ALL    # nothing yet
     ui_routing.settle_removal(rig.panel, False)
     assert ui_routing.removal_sheet(rig.panel) is None
-    assert _roles(rig) == ["scarlett", "scar-1", "scar-2", "vox"]
-    assert [e["role"] for e in rig.panel.devices.store.raw] == [e["role"] for e in KIT]
+    assert _roles(rig) == ALL
+    assert [e["role"] for e in rig.panel.devices.store.raw] == ALL
 
 
 def test_remove_takes_the_interface_and_its_analyzers_out_of_the_list_for_good(rig):
     store = rig.panel.devices.store
     ui_graph.remove_devices(rig.panel, "device:scarlett")
     ui_routing.settle_removal(rig.panel, True)
-    _settle(store)
-    assert _roles(rig) == ["vox"]
-    assert [e["role"] for e in store.raw] == ["vox"]
+    assert _roles(rig) == ["mic", "vox"]
+    assert [e["role"] for e in store.raw] == ["mic", "vox"]
     assert "scarlett, scar-1, scar-2" in ui_graph._state(rig.panel)["said"]
 
 
 def test_remove_on_an_analyzer_takes_just_that_one(rig):
     ui_graph.remove_devices(rig.panel, "device:scar-2")
     ui_routing.settle_removal(rig.panel, True)
-    assert _roles(rig) == ["scarlett", "scar-1", "vox"]
+    assert _roles(rig) == ["scarlett", "mic", "scar-1", "vox"]
 
 
 def _lanes_fed(rig):
@@ -164,7 +158,6 @@ def test_the_routes_rest_while_the_device_is_gone_and_wake_when_its_role_returns
     assert _lanes_fed(rig) == {"lane@scar-1", "lane@scar-2", "lane@vox"}
     ui_graph.remove_devices(rig.panel, "device:scar-1")
     ui_routing.settle_removal(rig.panel, True)
-    _settle(store)
     assert _lanes_fed(rig) == {"lane@scar-2", "lane@vox"}
     assert _sources(rig) == rows and all(b.enabled for b in rig.router.table.bindings)
     store.adopt(dict(KIT[1]))
@@ -184,7 +177,7 @@ def test_delete_on_an_interface_node_keeps_it_and_asks(rig, monkeypatch):
     assert ui_graph.DELETE_NODE["device"] is ui_graph._device_node_cut
     assert rejected == [1]
     assert _asked(rig)[0].roles == ("scarlett", "scar-1", "scar-2")
-    assert _roles(rig) == ["scarlett", "scar-1", "scar-2", "vox"]
+    assert _roles(rig) == ALL
 
 
 def test_the_sheet_is_drawn_until_it_is_answered(rig):
@@ -207,7 +200,7 @@ def test_with_no_device_list_there_is_no_sheet_only_a_note(rig):
     rig.panel.devices.store = None
     assert ui_graph.remove_devices(rig.panel, "device:scar-1") == ui_graph.NO_REMOVE
     assert ui_routing.removal_sheet(rig.panel) is None
-    assert _roles(rig) == ["scarlett", "scar-1", "scar-2", "vox"]
+    assert _roles(rig) == ALL
     assert ui_graph._state(rig.panel)["note"] == ui_graph.NO_REMOVE
 
 
@@ -233,9 +226,8 @@ def test_an_analyzer_that_arrived_since_the_sheet_went_up_goes_with_its_interfac
     ui_graph.remove_devices(rig.panel, "device:scarlett")
     store.adopt({"role": "late", "kind": "analyzer", "source": "scarlett", "taps": [[3, 1.0]]})
     ui_routing.settle_removal(rig.panel, True)
-    _settle(store)
-    assert _roles(rig) == ["vox"]
-    assert [e["role"] for e in store.raw] == ["vox"]
+    assert _roles(rig) == ["mic", "vox"]
+    assert [e["role"] for e in store.raw] == ["mic", "vox"]
 
 
 def test_the_removal_is_one_edit_of_the_list(rig, monkeypatch):
@@ -243,7 +235,6 @@ def test_the_removal_is_one_edit_of_the_list(rig, monkeypatch):
     calls = []
     real = store.remove_many
     monkeypatch.setattr(store, "remove_many", lambda roles: calls.append(list(roles)) or real(roles))
-    monkeypatch.setattr(store, "remove", lambda role: pytest.fail("one at a time"))
     ui_graph.remove_devices(rig.panel, "device:scarlett")
     ui_routing.settle_removal(rig.panel, True)
     assert len(calls) == 1 and set(calls[0]) == {"scarlett", "scar-1", "scar-2"}

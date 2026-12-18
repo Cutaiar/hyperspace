@@ -45,9 +45,6 @@ def test_a_new_patch_is_build_values_no_routes_and_the_visible_scene_chain(tmp_p
     reg["late.alpha"].set_value(0.25)
     assert lib.is_dirty("late")
     assert lib.reset("late") is None and late.alpha == 1.0 and not lib.is_dirty("late")
-    reg["late.alpha"].set_value(0.5)
-    lib.install.new()                                  # a fresh project: fresh values everywhere
-    assert late.alpha == 1.0
 
 
 def test_the_default_patch_is_a_new_patch_named_hypercube_with_no_undo_step(rig):

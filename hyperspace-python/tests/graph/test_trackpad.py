@@ -439,6 +439,6 @@ def test_a_value_that_is_not_a_switch_leaves_the_private_framework_alone(tmp_pat
 
     path = tmp_path / "config.toml"
     path.write_text('[trackpad]\nmultitouch = "yes"\n')
-    cfg = config.load(path)
+    cfg = config.read_toml(path)
     assert cfg["trackpad"]["multitouch"] is False
     assert any("multitouch" in n for n in cfg.get("notes", []))

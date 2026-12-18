@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hyperspace import library, loadable
+from hyperspace import loadable, machinestore
 from hyperspace.library import group_folder
 
 # the six analyzer bands, lanes 0-5, each pushing one rotation plane
@@ -100,17 +100,15 @@ def put(home: Path, *docs: dict, folder: str | None = None) -> list[Path]:
     return out
 
 
-def show(name: str, bank: list[str | None], startup: str | None = None) -> dict:
-    """A show document named `name`: `bank` its slots in order (None for an
-    empty one), `startup` the patch a launch and Home bring up."""
-    return {"schema": library.INSTALL_SCHEMA, "name": name, "startup": startup,
-            "bank": list(bank)}
+def meta(bank: list[str | None], startup: str | None = None) -> dict:
+    """The meta controller's state as its store holds it: `bank` its slots in
+    order (None for an empty one), `startup` the patch a launch and Home bring up."""
+    return {"bank": list(bank), "startup": startup}
 
 
-def put_show(home: Path, doc: dict) -> Path:
-    """Write show document `doc` into `home`'s library as `<name>.json`."""
-    base = Path(home) / library.INSTALLS
-    base.mkdir(parents=True, exist_ok=True)
-    p = base / f"{doc['name']}.json"
-    p.write_text(json.dumps(doc, indent=1) + "\n")
-    return p
+def put_meta(home: Path, state: dict) -> Path:
+    """Write the meta controller's `state` into `home`'s store, as a launch reads it."""
+    home = Path(home)
+    home.mkdir(parents=True, exist_ok=True)
+    machinestore.write(home, machinestore.META, state)
+    return home / machinestore.FILE

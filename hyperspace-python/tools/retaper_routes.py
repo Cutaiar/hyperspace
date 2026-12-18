@@ -231,7 +231,7 @@ def json_files(folder: Path) -> list[Path]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--library", type=Path, default=None,
-                    help="the library folder (default: config.toml's [library] path, else the home)")
+                    help="the library folder (default: machine.json's library.path, else the home)")
     ap.add_argument("--write", action="store_true",
                     help="write the files (after a backup); the default is a dry run")
     ap.add_argument("--rows", action="store_true", help="say every row that moves")

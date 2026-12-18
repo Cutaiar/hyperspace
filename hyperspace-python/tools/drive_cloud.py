@@ -1,7 +1,7 @@
 """The point-cloud demo (tools/app_driver.py's script): a point cloud added on GRAPH, its
 device named, wired into the scene, then four copies of it on the shape's lattice.
 
-Needs a home whose config.toml lists the fixture as a cloud device, role ``scan``
+Needs a home whose library's device list holds the fixture as a cloud device, role ``scan``
 (``tests/fixtures/clouds/knot.npz`` copied to ``<home>/clouds/``):
 
     uv run python tools/app_driver.py tools/drive_cloud.py --out <scratch>/run --home <home>
