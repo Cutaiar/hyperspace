@@ -249,7 +249,7 @@ class Encoded:
 
 class EncodedDevice:
     """A `ClientsDevice` reached as over the wire: a batch sent, its reply
-    and a refusal read back (see the module). `poll` is the engine's frame,
+    and a refusal read back, a panel's keys sent (see the module). `poll` is the engine's frame,
     which the test stands in for, and passes as it is."""
 
     def __init__(self, device: Any, traffic: Traffic):
@@ -262,6 +262,12 @@ class EncodedDevice:
             lambda r: answer(crossed(r, "a batch's reply", t, "reply")))
         got = self.device.send(by, crossed(batch, "a batch", t, "batch"), heard)
         return None if got is None else crossed(got, "a batch's refusal", t, "batch")
+
+    def keys(self, by: Client, doc: Any) -> Any:
+        t = self.traffic
+        t.calls += 1
+        got = self.device.keys(by, crossed(doc, "a keys message", t, "keys"))
+        return None if got is None else crossed(got, "a keys message's refusal", t, "keys")
 
     def poll(self, dt: float, now: float) -> None:
         self.device.poll(dt, now)

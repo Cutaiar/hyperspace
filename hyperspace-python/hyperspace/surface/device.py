@@ -30,6 +30,11 @@ to the `answer` it was sent with, in the frame it lands. A landing, an answer,
 a ramp or the events' reading that raises is this device's error line, never the frame's end:
 the batch is answered `failed`, and the rest of the queue and the ramps go on.
 
+A ``panel`` session's keys (`keys.PanelKeys`) are kept here too, by client id:
+`keys` takes a panel's ``keys`` message as it arrives, and `panel_keys` hands
+the host's key source every live panel session's, ahead of the frame's key
+rows; a session that has ended holds none.
+
 Imports the package's `clients`, `commands`, `engine` and `refusal`; names no
 transport."""
 
@@ -43,13 +48,17 @@ from typing import Any
 from .clients import PANEL, Client
 from .commands import Batch, Reply
 from .engine import Surface
-from .refusal import BUSY, FAILED, Refusal
+from .keys import PanelKeys, read
+from .refusal import BUSY, FAILED, ROLE, Refusal
 
 MAX_BATCHES = 16      # batches landed a frame, every client's together
 BUDGET_MS = 4.0       # the drain's time a frame, every client's together; one batch always lands
 QUEUE = 64            # batches one client may have waiting
 
 _clock = time.perf_counter
+_keys_clock = time.monotonic     # when a panel's keys arrived, and whether they went stale
+
+KEYS_ROLE = "only a panel sends its keys, not a {role}"
 
 Answer = Callable[[Reply], Any]
 
@@ -85,6 +94,29 @@ class ClientsDevice:
             return Refusal(BUSY, f"{by.id} has {QUEUE} batches waiting; wait for their replies")
         self.waiting.append((by, batch, answer))
         return None
+
+    def keys(self, by: Client, doc: Any, now: float | None = None) -> Refusal | None:
+        """Session `by`'s ``keys`` message (`keys.read`), kept as its keys
+        now; why not: `by` is no panel, or the message does not read."""
+        if by.role != PANEL:
+            return Refusal(ROLE, KEYS_ROLE.format(role=by.role))
+        got = read(doc)
+        if isinstance(got, Refusal):
+            return got
+        held = self.__dict__.setdefault("held_keys", {})
+        held.setdefault(by.id, PanelKeys()).take(got, _keys_clock() if now is None else now)
+        return None
+
+    def panel_keys(self) -> list[PanelKeys]:
+        """Every live panel session's keys, in the order they first sent
+        some; a session that has ended is let go here."""
+        held = self.__dict__.get("held_keys")
+        if not held:
+            return []
+        live = self.surface.clients
+        for cid in [c for c in held if c not in live]:
+            del held[cid]
+        return list(held.values())
 
     def _next(self, panel_only: bool) -> int | None:
         """The index in `waiting` of the batch to land next: the oldest

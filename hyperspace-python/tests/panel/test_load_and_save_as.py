@@ -236,15 +236,16 @@ def _taken_name(tmp_path, monkeypatch):
 
 def _location_names(tmp_path, monkeypatch):
     from hyperspace import ui_browse
+    from hyperspace.surface.library import save_name
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         base = lib.home / "loadable"
-        assert ui_browse.save_name(base, base / "top.json") == "top"
-        assert ui_browse.save_name(
+        assert save_name(base, base / "top.json") == "top"
+        assert save_name(
             base, base / "party" / "deep" / "Last One.json") == "party/deep/Last One"
-        assert ui_browse.save_name(base, base / "plain") == "plain"          # no suffix typed
-        assert ui_browse.save_name(base, tmp_path / "Desktop" / "x.json") is None
-        assert ui_browse.save_name(base, base.parent / "installs" / "x.json") is None
+        assert save_name(base, base / "plain") == "plain"          # no suffix typed
+        assert save_name(base, tmp_path / "Desktop" / "x.json") is None
+        assert save_name(base, base.parent / "installs" / "x.json") is None
         # a new folder made in the dialog: saved there, loaded, on a pad
         (base / "new era").mkdir(parents=True)
         assert ui_browse.save_at(r.panel, base / "new era" / "opener.json") == "new era/opener"

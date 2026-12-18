@@ -56,6 +56,10 @@ value was read, on this machine's monotonic clock in seconds
 (``time.monotonic()``); the engine never lets an older `at` replace a
 newer one. A ``performer`` or a ``plugin`` may ingest.
 
+**Keys.** A ``panel`` session sends its window's keys with `keys` once a
+frame; the engine reads them ahead of its next frame's key rows and keeps
+none past the session.
+
 **Pictures.** `picture("output", "1")`, or `picture("node", ids=[...])` for
 the deck's node thumbnails as one atlas, names the server the picture is
 published under (``transport``: ``syphon``), its ``size``, its ``frame``
@@ -402,6 +406,14 @@ class Engine:
             self.ingest_sock.send(self.ingest_key + json.dumps({"lanes": self.lanes}).encode(), zmq.NOBLOCK)
         except zmq.Again:
             pass                             # the next message carries this lane too
+
+    def keys(self, keys: dict[str, Any]) -> None:
+        """A panel's keys this frame (``keys``: what its window holds down,
+        what went down since the last, its typing and menu flags, what ⌘Z
+        goes by), the engine's next frame's to read. It never waits: the
+        engine answers only a refusal, which is dropped."""
+        self.asked += 1
+        self.dealer.send(json.dumps({"op": "keys", "ask": self.asked, "keys": keys}).encode())
 
     def patch_out(self) -> Reply:
         """The client's deck's loaded patch as one blob: the result's

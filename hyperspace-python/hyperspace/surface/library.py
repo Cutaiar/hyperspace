@@ -291,7 +291,10 @@ def files(surface: Any, by: Any, group: str, *, off_air: bool = False,
     name; for the loadable patches ``save_name``, the name a one-press save of
     the client's deck would give (`MetaState.next_save_name`); and with `at`, a
     file's path, ``at``: the name that file is listed by (`Library.name_at`),
-    None for a file that is no patch of the group."""
+    None for a file that is no patch of the group, ``there``: whether a file is
+    there, and ``save_name``'s for it, ``saves_as``: the name a save at that
+    place takes, None for a place outside the group's folder. So a dialog's
+    pick is read where the library is, never by the panel's process."""
     if (why := bad_group(group)) is not None:
         return why
     if not isinstance(off_air, bool):
@@ -325,7 +328,25 @@ def files(surface: Any, by: Any, group: str, *, off_air: bool = False,
         out["save_name"] = own.meta_state.next_save_name()
     if at is not None:
         out["at"] = lib.name_at(Path(at), group)
+        out["there"] = Path(at).exists()
+        out["saves_as"] = save_name(home, Path(at))
     return out
+
+
+def save_name(home: Path, path: Path) -> str | None:
+    """The patch name a file picked in a save dialog stands for: its folder under
+    the group's folder `home` and its file name less ``.json`` (``party/moo final``);
+    None for a place outside that folder."""
+    path = Path(path)
+    stem = path.name[:-5] if path.name.lower().endswith(".json") else path.name
+    try:
+        rel = path.parent.resolve().relative_to(Path(home).resolve())
+    except (ValueError, OSError):
+        return None
+    folder = rel.as_posix()
+    if not stem.strip():
+        return None
+    return stem if folder in ("", ".") else f"{folder}/{stem}"
 
 
 def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:

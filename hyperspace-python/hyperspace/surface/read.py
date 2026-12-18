@@ -29,7 +29,9 @@ feed, and the fast feeds it subscribed to.
   went or selected another node, a question opened or was answered, a desk
   note or a pad button was pressed (``pressed``: its source as a row names it
   and the layer up on its desk, whatever rows took it, so a client's own
-  bindings hear it), the recorder tried a start, stopped, failed or
+  bindings hear it), files were dropped on an output window (``dropped``:
+  ``to`` the panel session that takes them in, which reads their paths by
+  `Surface.take_dropped`), the recorder tried a start, stopped, failed or
   finished a file (``recorder``: whether it runs, the files it has finished,
   whether its last start failed (``error``), its line, the name of the file it records, and the names of the files it
   finished last, so a client finds its own; the surface's `recorder`), a deck's loaded patch was edited (``edited``: its

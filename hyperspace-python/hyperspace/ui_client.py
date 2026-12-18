@@ -353,9 +353,28 @@ class PanelClient:
     def _read_events(self, events: list[dict[str, Any]]) -> None:
         """The frame's events (read once a frame from the panel's one place in
         the feed, `seq` and `run`): the presses kept for the panel's own rows
-        (`take_presses`). A gap loses only presses."""
+        (`take_presses`), and whether the engine kept files dropped on an
+        output window for this panel (`take_dropped`). A gap loses only those."""
         presses = self.__dict__.setdefault("presses", [])
         presses += [(e["source"], e.get("layer")) for e in events if e.get("kind") == "pressed"]
+        if any(e.get("kind") == "dropped" and e.get("to") == self.me.id for e in events):
+            self.__dict__["dropped"] = True
+
+    def take_dropped(self) -> list[str]:
+        """The paths of the files dropped on an output window that the engine
+        kept for this panel (`Surface.take_dropped`), asked only once an event
+        said there are some, for the panel's own intake (`ui_media`)."""
+        if not self.__dict__.pop("dropped", False):
+            return []
+        got = self.api.take_dropped(self.me)
+        return [str(p) for p in got] if isinstance(got, list) else []
+
+    def keys(self, keys: dict[str, Any]) -> Refusal | None:
+        """The panel window's keys this frame (`surface.keys`, a ``keys``
+        message), the engine's next frame's to read ahead of its key rows
+        (`ClientsDevice.keys`). Why not, or None."""
+        got = self.device.keys(self.me, keys)
+        return got if isinstance(got, Refusal) else None
 
     def take_presses(self) -> list[tuple[str, str | None]]:
         """The desk notes and pad buttons pressed since the last take, as

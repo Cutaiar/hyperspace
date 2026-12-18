@@ -279,12 +279,29 @@ class Surface:
     def bye(self, cid: str) -> None:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
+        self.__dict__.get("drops", {}).pop(cid, None)
         if self.shared is not None:
             self.shared.forget(cid)
         self._end_gestures(cid)
         self._let_claims_go(cid)
         if c is not None:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
+
+    def dropped(self, paths: list[str]) -> str | None:
+        """Files dropped on an output window: kept for the panel session that
+        came first, whose intake puts them in (`ui_media`) once it takes them
+        (`take_dropped`), and a ``dropped`` event says to whom, never what;
+        the id of that session, or None with no panel here."""
+        to = next((c.id for c in self.clients.values() if c.role == PANEL), None)
+        if to is not None:
+            self.__dict__.setdefault("drops", {}).setdefault(to, []).extend(str(p) for p in paths)
+            self.watched.say({"kind": "dropped", "to": to})
+        return to
+
+    def take_dropped(self, by: Client) -> list[str]:
+        """The paths dropped on an output window kept for `by` (`dropped`)
+        since its last take; taken."""
+        return self.__dict__.get("drops", {}).pop(by.id, [])
 
     # ---- reading ----
 

@@ -538,7 +538,13 @@ def _add_files(client, st: dict, paths: list[str]) -> None:
 # ---- drop and paste (a file onto the window, an image from the clipboard) ----
 
 MEDIA_EXT = frozenset(STILL_EXT) | frozenset(VIDEO_EXT)
-DROPPED: list[str] = []      # paths the windows' drop callback leaves for the frame loop
+DROPPED: list[str] = []      # paths the panel window's drop callback leaves for the frame loop
+
+
+def on_drop(_win, paths) -> None:
+    """The panel window's drop callback (GLFW's, ``(window, paths)``): the
+    files go in at the next `poll_intake`."""
+    DROPPED.extend(str(p) for p in paths)
 
 
 def media_paths(paths) -> list[str]:
@@ -633,7 +639,7 @@ def _put(panel, st: dict, client, files: list[str]) -> str:
     return st["said"]
 
 
-def _clipboard_job(local_dir) -> list[str]:
+def _clipboard_job(local_dir) -> list[str]:  # DEBT: panel-paste-writes-the-media-folder
     """Off the UI thread: the clipboard's files, or its image written as a
     PNG in the local media folder. [] when it holds neither."""
     from PIL import ImageGrab
@@ -672,10 +678,15 @@ def paste(panel) -> None:
 
 
 def poll_intake(panel) -> None:
-    """Once a frame: the drop callback's paths and a finished paste go in."""
+    """Once a frame: the files dropped on the panel window (`on_drop`) and
+    those the engine handed this panel from an output window
+    (`PanelClient.take_dropped`), then a finished paste, go in."""
     st = _state(panel)
-    if DROPPED:
-        paths, DROPPED[:] = list(DROPPED), []
+    client = panel.__dict__.get("client")
+    take = getattr(client, "take_dropped", None)
+    handed = take() if take is not None else []
+    if DROPPED or handed:
+        paths, DROPPED[:] = [*DROPPED, *handed], []
         intake(panel, paths)
     fut = st.get("paste")
     if fut is not None and fut.done():

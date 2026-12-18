@@ -103,6 +103,7 @@ from . import (
     totem,
     ui_client,
     ui_command,
+    ui_keys,
     ui_kit,
     ui_media,
     ui_nav,
@@ -167,9 +168,10 @@ from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
+from .surface import keys as panel_keys
 from .surfacelist import Kept, SurfaceList
 from .surfaces import Surface
-from .ui import Panel, apply_style, go_view, load_fonts, view_of
+from .ui import Panel, apply_style, load_fonts
 from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
@@ -1482,46 +1484,129 @@ class FrameKeys:
 
 
 class Keys:
-    """Edge detection and hold timing over polled key state, across both windows.
+    """Edge detection and hold timing over polled key state, across the
+    windows and the panel sessions.
 
-    A key counts as down when it is down in the render window, or in the
+    A key counts as down when it is down in a render window, in the
     control window while imgui is not typing (`typing` is io.want_capture_
-    keyboard, set each frame after new_frame()). A key of `THROUGH` (Tab:
-    no field takes it) is read while a text field is typed into too, though
-    not while a menu's search has the keyboard (`menu`), whose Tab is its
-    own. This is the `keys` the
-    router's key rows read: pressed() is an edge, shift() / super() /
-    control() the modifier state a "key:SHIFT+B" or "key:CONTROL+Z" row
-    needs (routing.MODIFIERS). A key that went down while imgui had the
-    keyboard is no edge when imgui lets go of it: that press was the field's. R and F1–F8 / ⇧F1–F8 are
-    table rows; Cmd+R and ↑ / ↓ stay in the
-    loop (`frame`), Cmd+R claiming R's edge before the table reads it.
+    keyboard, set each frame after new_frame()), or in a panel window in
+    another process by what its session last said (`panels`, read once a
+    frame by `begin`, ahead of the key rows: `surface.keys`). A key of
+    `THROUGH` (Tab: no field takes it) is read while a text field is typed
+    into too, though not while a menu's search has the keyboard (`menu`),
+    whose Tab is its own; a panel session's message carries its own typing
+    and menu flags and is read by the same rule. A key a panel session
+    pressed and let go between two frames is still pressed once. This is
+    the `keys` the router's key rows read: pressed() is an edge, shift() /
+    super() / control() the modifier state a "key:SHIFT+B" or
+    "key:CONTROL+Z" row needs (routing.MODIFIERS). A key that went down
+    while imgui had the keyboard is no edge when imgui lets go of it: that
+    press was the field's. R and F1–F8 / ⇧F1–F8 are table rows; Cmd+R and ↑
+    / ↓ stay in the loop (`frame`), Cmd+R claiming R's edge before the table
+    reads it.
     """
 
     THROUGH = frozenset((glfw.KEY_TAB,))
 
-    def __init__(self, render_win, ctrl_win, more=()):
+    def __init__(self, render_win, ctrl_win, more=(), panels: Callable[[], list] | None = None):
         self.render_win, self.ctrl_win = render_win, ctrl_win
         self.more = tuple(more)     # every other render window
+        self.panels = panels        # every live panel session's keys (`ClientsDevice.panel_keys`)
         self.typing = False
         self.menu = False           # a menu's search field has the keyboard
         self.prev: dict[int, bool] = {}
         self.down_since: dict[int, float] = {}
+        self._clear()
 
-    def _down(self, key: int) -> bool:
+    def _clear(self) -> None:
+        self.from_panels: frozenset[int] = frozenset()      # down in a panel window, and counting
+        self.in_panels: frozenset[int] = frozenset()        # down in a panel window at all
+        self.panel_presses: dict[int, int] = {}             # key → mods, pressed there since the last frame
+        self.panel_mods = 0             # the modifiers of the panel press read last, else every one's
+        self.panel_chords: list[tuple[str, frozenset[str]]] = []
+        self.panel_where: bool | str | None = False
+        self.from_panel = False         # the last press read was a panel session's
+
+    def begin(self, now: float | None = None) -> None:
+        """Once a frame, before any key is read: what every panel session
+        holds down and pressed since the last frame (`PanelKeys`), its
+        presses taken."""
+        self.from_panel = False
+        panels = getattr(self, "panels", None)
+        got = panels() if panels is not None else []
+        if not got:
+            if getattr(self, "in_panels", None) is None or self.in_panels or self.panel_presses:
+                self._clear()
+            return
+        at = time.monotonic() if now is None else now
+        down: set[int] = set()
+        raw: set[int] = set()
+        presses: dict[int, int] = {}
+        chords: list[tuple[str, frozenset[str]]] = []
+        where, latest = False, -1.0
+        for k in got:
+            counts, held = k.held(at)
+            down |= counts
+            raw |= held
+            for key, mods in k.take_presses():
+                presses[key] = presses.get(key, 0) | mods
+            chords += k.chords
+            if k.at > latest:
+                where, latest = k.where, k.at
+        self.from_panels, self.in_panels = frozenset(down), frozenset(raw)
+        self.panel_presses = presses
+        # until a press is read, the modifiers every press was made with
+        mods = -1
+        for m in presses.values():
+            mods &= m
+        self.panel_mods = max(mods, 0)
+        self.panel_chords, self.panel_where = chords, where
+
+    def where(self, here: Callable[[], Any] | None = None) -> bool | str | None:
+        """What ⌘Z goes by (`undo.where`): where the panel session heard
+        last said it was, when the last press read came from a panel
+        session or there is no `here` to ask (no panel in this process);
+        else `here()`, the in-process panel's own answer. False with none."""
+        if here is None or getattr(self, "from_panel", False):
+            return getattr(self, "panel_where", False)
+        return here()
+
+    def chords(self) -> list[tuple[str, frozenset[str]]]:
+        """The panel sessions' own key rows as (key name, modifiers), for
+        the engine's rows to settle a chord with (`Router.keys`)."""
+        return getattr(self, "panel_chords", [])
+
+    def _here(self, key: int) -> bool:
+        """Down in one of this process's windows, and counting."""
         if self.render_win is not None and glfw.get_key(self.render_win, key) == glfw.PRESS:
             return True
         for win in getattr(self, "more", ()):
             if glfw.get_key(win, key) == glfw.PRESS:
                 return True
+        if self.ctrl_win is None:
+            return False
         free = not self.typing or (key in self.THROUGH and not getattr(self, "menu", False))
         return free and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
 
+    def _down(self, key: int) -> bool:
+        return self._here(key) or key in getattr(self, "from_panels", ())
+
     def pressed(self, key: int) -> bool:
-        down = self._down(key)
+        """An edge: down now in a window here and not at the last ask, or
+        pressed in a panel window since the last frame (a panel session's
+        press is its own edge, never its held keys')."""
+        here = self._here(key)
         was = self.prev.get(key, False)
-        self.prev[key] = down or glfw.get_key(self.ctrl_win, key) == glfw.PRESS
-        return down and not was
+        self.prev[key] = (here or key in getattr(self, "in_panels", ())
+                          or (self.ctrl_win is not None and glfw.get_key(self.ctrl_win, key) == glfw.PRESS))
+        mods = getattr(self, "panel_presses", {}).pop(key, None)
+        if here and not was:
+            self.from_panel = False
+            return True
+        if mods is not None:
+            self.from_panel, self.panel_mods = True, mods
+            return True
+        return False
 
     def held(self, key: int, now: float) -> float:
         """Seconds the key has been continuously down at the frame's `now`;
@@ -1534,15 +1619,20 @@ class Keys:
     def down(self, *keys: int) -> bool:
         return any(self._down(k) for k in keys)
 
-    # the modifier state the routing table's key rows read ("key:SHIFT+B")
+    def _mod(self, bit: int, *keys: int) -> bool:
+        return self.down(*keys) or bool(getattr(self, "panel_mods", 0) & bit)
+
+    # the modifier state the routing table's key rows read ("key:SHIFT+B"); a
+    # panel session's press counts with the modifiers it was made with: the
+    # last one read's, or before any is read, those every one of them held
     def shift(self) -> bool:
-        return self.down(glfw.KEY_LEFT_SHIFT, glfw.KEY_RIGHT_SHIFT)
+        return self._mod(panel_keys.MOD_SHIFT, glfw.KEY_LEFT_SHIFT, glfw.KEY_RIGHT_SHIFT)
 
     def super(self) -> bool:  # the modifier's name, as the table spells it
-        return self.down(glfw.KEY_LEFT_SUPER, glfw.KEY_RIGHT_SUPER)
+        return self._mod(panel_keys.MOD_SUPER, glfw.KEY_LEFT_SUPER, glfw.KEY_RIGHT_SUPER)
 
     def control(self) -> bool:  # either Control key (Ctrl+Z)
-        return self.down(glfw.KEY_LEFT_CONTROL, glfw.KEY_RIGHT_CONTROL)
+        return self._mod(panel_keys.MOD_CONTROL, glfw.KEY_LEFT_CONTROL, glfw.KEY_RIGHT_CONTROL)
 
 
 TURN_PER_PX = 0.005       # radians the mouse's drag turns its target a logical px
@@ -2073,7 +2163,12 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         h.render_current()
     reloader.poll()     # its own throttle clock (monotonic): a file watch, not a frame clock
 
-    # ---- polled keys, from either window ----
+    # ---- polled keys, from every window and every panel session ----
+    # what each panel in another process said of its window since the last
+    # frame lands first, ahead of every key read (`Keys.begin`)
+    begin = getattr(keys, "begin", None)
+    if begin is not None:
+        begin()
     # No bare letter quits, Esc included: they are all too easy to hit
     # mid-show, and every letter is a key a row can be learned onto. The
     # window's close button and Ctrl+C ask the loop to quit; ⌘Q is the
@@ -2083,27 +2178,18 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # (shape.1.reset) never hears it — a press with ⌘ held is the loop's
     if keys.super() and keys.pressed(glfw.KEY_R):
         h.restart()
-    # ⌘[ / ⌘] go back / forward through the side pane's views, as a browser
-    # does — a section, or the selection with the node it showed; they claim
-    # [ and ]'s edge the same way, so brightness (the table's bare [ ]) never
-    # hears them
-    # ⌘V pastes the clipboard's picture into the selected channel's next empty
-    # cell; a file dropped on a window goes the same road (ui_media.intake)
-    if keys.super() and keys.pressed(glfw.KEY_V):
-        ui_media.paste(h.panel)
-    ui_media.poll_intake(h.panel)
-    hist = getattr(h.panel, "history", None)    # (a panel from before a hot reload)
-    if hist is not None:
-        hist.note(view_of(h.panel))             # however the view changed since
-        if keys.super():
-            for key, by in ((glfw.KEY_LEFT_BRACKET, -1), (glfw.KEY_RIGHT_BRACKET, 1)):
-                if keys.pressed(key) and (view := hist.step(by)) is not None:
-                    go_view(h.panel, view)
+    # the panel's chords claim their edges the same way (`ui_keys.claim`):
+    # ⌘V pastes, ⌘[ / ⌘] step the side pane's history, so brightness (the
+    # table's bare [ ]) never hears them; and a file dropped goes in
+    ui_keys.claim(h.panel, keys)
     # key rows: the table's (B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest) and the
     # panel's own (H, the number row, - and =: `ui_nav`), over one frame's edges
-    # so a key both name is pressed for both, settled as one chord
+    # so a key both name is pressed for both, settled as one chord; a panel
+    # in another process hears its own window's presses itself, its rows
+    # handed here with its keys
     edges = FrameKeys(keys)
-    on_keys.router.keys(edges, beside=ui_nav.key_chords(h.panel))
+    panel_chords = getattr(keys, "panel_chords", ())
+    on_keys.router.keys(edges, beside=[*ui_nav.key_chords(h.panel), *panel_chords])
     if h.panel is not None:
         ui_nav.keys(h.panel, edges, beside=_key_chords(on_keys.router))
         # the palette's field is typed into, and a chord pressed in a render
@@ -2750,9 +2836,6 @@ def main(argv: list[str] | None = None) -> None:
     meta.playing = panel.playing = playlist.Playing(meta, library, fade)
     playlist.register(deck.reg, meta.playing)
     playlist.at_launch(meta.playing, library.meta_state)     # `plays` in the meta controller
-    # what ⌘Z goes by; read off the class each time, as a reloaded
-    # `ui.py` re-classes the panel and a bound method would keep the old function
-    undos.where(lambda: panel.in_meta_section())
     device_reg.point(meta.pointer, meta.panel_pointer)
     # the control API: a client's batches land after every listed device, in the
     # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
@@ -2860,15 +2943,25 @@ def main(argv: list[str] | None = None) -> None:
     panel.config_notes = cfg["notes"]
     panel.start_screen = library.launch == LAUNCH_SCREEN
     # keys from every window (`hotplug.py` points them at what's open, as is the mouse)
-    keys = Keys(render_win, ctrl_win, [w for w in _slot_windows(slots) if w is not render_win])
-    def on_drop(_win: Any, paths: Any) -> None:    # (pyGLFW passes the list of paths)
-        ui_media.DROPPED.extend(paths)
+    # …and from every panel session in another process, as each last said (`surface.keys`)
+    keys = Keys(render_win, ctrl_win, [w for w in _slot_windows(slots) if w is not render_win],
+                panels=lambda: device_reg.clients.panel_keys())   # (read off the class: a reload)
 
-    for _w in (ctrl_win, render_win):       # a file dropped on either window → a media cell
-        if _w is None:                      # (no display shows output 1)
-            continue
-        # (pyGLFW's stub types the callback (window, int, str); it is called (window, paths))
-        glfw.set_drop_callback(_w, on_drop)  # pyright: ignore[reportArgumentType]
+    # what ⌘Z goes by: the panel's place under the mouse, or a panel process's
+    # when the press came from its window (`Keys.where`); read off the class each
+    # time, as a reloaded `ui.py` re-classes the panel and a bound method would
+    # keep the old function
+    undos.where(lambda: keys.where(lambda: panel.in_meta_section()))
+
+    def on_drop(_win: Any, paths: Any) -> None:    # (pyGLFW passes the list of paths)
+        api.dropped(list(paths))                    # the first panel's to take in
+
+    # a file dropped on the control window is the panel's own (`ui_media.on_drop`);
+    # on output 1's, the engine hands it to a panel (`Surface.dropped`): a media cell
+    # (pyGLFW's stub types the callback (window, int, str); it is called (window, paths))
+    glfw.set_drop_callback(ctrl_win, lambda w, paths: ui_media.on_drop(w, paths))  # pyright: ignore[reportArgumentType]
+    if render_win is not None:              # (no display shows output 1)
+        glfw.set_drop_callback(render_win, on_drop)  # pyright: ignore[reportArgumentType]
     mouse = Mouse(render_win, reg, s, slots[0].switches,          # the mouse: output 1 only
                   pointer=meta.pointer(MOUSE),
                   surface=(None if surface_list is None else

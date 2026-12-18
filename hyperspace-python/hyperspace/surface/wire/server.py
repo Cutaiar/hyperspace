@@ -200,8 +200,8 @@ MAX_INGEST = 256           # ingest messages read a frame, every client's togeth
 INGEST_MS = 1.0            # the ingest's time a frame; one message is always read
 INGEST_HWM = 16            # ingest messages queued from one client before it waits
 KEY_LEN = 32               # an ingest key's length, in bytes (hex)
-OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "ping", "bye", "read", "quit")
-PANEL_OPS = ("read",)       # the ops a panel's session alone may send
+OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "keys", "ping", "bye", "read", "quit")
+PANEL_OPS = ("read", "keys")  # the ops a panel's session alone may send
 MAX_READS = 512            # the reads one ``read`` request names
 READS_MS = 4.0             # a read request's time; the reads not reached are answered ``busy``
 # the `Surface` reads a panel may name in a ``read``: the ones `ui_client.PanelClient` calls.
@@ -661,6 +661,10 @@ class Server:
                          surface.share_picture(c, msg.get("kind"), msg.get("id", ""), msg.get("ids")))
         elif op == "batch":
             self._batch(s, ask, msg.get("batch"), clients)
+        elif op == "keys":    # DEBT: panel-keys-read-in-step-2
+            why = clients.keys(c, msg.get("keys"))
+            if why is not None:
+                self._refuse(ident, ask, why)
         elif op == "ping":
             self.send(ident, {"op": "pong", "ask": ask})
         elif op == "bye":
