@@ -239,7 +239,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
 
     def made(panel: Panel) -> None:
         panel.graph_start_zoom = placement.window_zoom(glfw, win)
-        panel.nav = ui_nav.Table.load(home / ui_nav.FILE)    # the panel's own rows
+        panel.__dict__["nav"] = ui_nav.Table.load(home / ui_nav.FILE)    # its own rows (`ui_nav.table_of`)
 
     host.made = made
     host.connect()

@@ -251,7 +251,8 @@ class Connection:
                 self.heard = time.monotonic()
                 if not isinstance(got, dict):
                     continue
-                then = self.waiting.pop(got.get("ask"), None)
+                ask = got.get("ask")
+                then = self.waiting.pop(ask, None) if isinstance(ask, int) else None
                 if then is not None:
                     then(got)
                 elif got.get("op") == "bye":
@@ -433,7 +434,8 @@ class RemoteSurface:
         return out
 
     def __getattr__(self, name: str) -> Any:
-        if name.startswith("_") or name not in self.__dict__.get("conn").reads:
+        conn = self.__dict__.get("conn")
+        if name.startswith("_") or conn is None or name not in conn.reads:
             raise AttributeError(NO_READ.format(name=name))
         return lambda *args, **kwargs: self._read(name, args, kwargs)
 
