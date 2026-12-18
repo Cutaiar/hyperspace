@@ -819,6 +819,9 @@ BODYMASK_QUADS = (("hands and feet", ("l_wrist", "r_wrist", "r_ankle", "l_ankle"
                   ("shoulders and hips", ("l_shoulder", "r_shoulder", "r_hip", "l_hip")),
                   ("hands and shoulders", ("l_wrist", "l_shoulder", "r_shoulder", "r_wrist")),
                   ("head, hands and feet", ("head", "l_wrist", "l_ankle", "r_ankle", "r_wrist")))
+# (its words, the source `DeviceRegistry.body` is asked for): what a body mask follows. A
+# device that finds no people (the 360) answers with its fitted skeleton for either.
+BODYMASK_BODIES = (("the first person found", "people"), ("the fitted skeleton", "fit"))
 BODYMASK_GROW = 64.0      # the most px a body mask grows (or shrinks) its polygon by
 BODYMASK_FEATHER = 32.0   # the most px a body mask's soft edge spans
 
@@ -828,11 +831,13 @@ class BodyMaskState:
     """One body mask's values (`bodymask.<n>.*`: `params.declare_nodes`),
     read once a frame by the renderer (`ViewState.nodes`,
     `graph.Frame.state`): `quad` an index into `BODYMASK_QUADS` (which
-    joints the polygon is made of), `grow` px the polygon is pushed out
+    joints the polygon is made of), `body` an index into `BODYMASK_BODIES`
+    (whose body: the first person found, or the fitted skeleton), `grow` px the polygon is pushed out
     (negative: pulled in), `feather` the soft edge's width in px (0: a
     one-pixel anti-aliased edge), `invert`. A value, never a rebuild."""
 
     quad: int = 0
+    body: int = 0
     grow: float = 0.0
     feather: float = 0.0
     invert: bool = False

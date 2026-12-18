@@ -146,6 +146,7 @@ from .nodespec import (
 )
 from .outputs import OutputDraw
 from .view import (
+    BODYMASK_BODIES,
     BODYMASK_FEATHER,
     BODYMASK_GROW,
     BODYMASK_QUADS,
@@ -4851,7 +4852,8 @@ class BodyMaskNode(Node):
         return True               # (a mask is made every frame: nothing, with no body)
 
     def body(self, frame: Frame):
-        """The body fitted to the wired cloud's device, asked for this frame
+        """The wired cloud's device's body this mask follows (`body`: the
+        first person found, or the fitted skeleton), asked for this frame
         (`DeviceRegistry.body`), or None."""
         cloud = self.inputs["cloud"]
         role = getattr(cloud, "role", "")
@@ -4859,8 +4861,9 @@ class BodyMaskNode(Node):
         ask = getattr(src, "body", None)
         if not role or ask is None:
             return None
+        source = _pick(BODYMASK_BODIES, self.state(frame).body)[1]
         try:
-            return ask(role)
+            return ask(role, source)
         except Exception:  # noqa: BLE001 — a source that raises is a body not there
             return None
 

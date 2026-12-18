@@ -15,7 +15,6 @@ from hyperspace import (
     devices,
     graphview,
     kinect,
-    kinect2,
     kinect2spec,
     ui_client,
     ui_graph,
@@ -162,7 +161,6 @@ def _with_trackers(dev):
                                "coasting", 7, 1.0, 12, pix, True))
     pt.found, pt.ms, pt.device = 2, 6.4, "Neural Engine"
     dev.people_tracker = pt
-    dev.body_from = "fit"
     return dev
 
 
@@ -192,13 +190,13 @@ def test_the_body_fit_and_the_people_are_closed_folds_at_the_end_that_move_nothi
     assert all(d.rects.get(k, (0, None))[1] == y for k, y in tops.items())
 
 
-def test_the_people_fold_asks_only_while_on_chooses_the_body_and_keeps_its_settings(
+def test_the_people_fold_asks_only_while_on_and_keeps_its_settings(
         rig, monkeypatch):
     """Find people: on, the pane asks the tracker each frame, the fold open
     or closed; off, it asks nothing. Each person is listed by number; the
-    body's choice is the device's for this run (the device's own two
-    words); the most kept is the tracker's, and forget starts the numbers
-    again. Nothing is asked of the sensor."""
+    most kept is the tracker's, and forget starts the numbers again.
+    Nothing is asked of the sensor. Which body a body mask follows is not
+    the pane's."""
     said = _said_words(monkeypatch)
     shown = []
     real = imgui.text_colored
@@ -213,9 +211,6 @@ def test_the_people_fold_asks_only_while_on_chooses_the_body_and_keeps_its_setti
     assert pt.wanted
     text = "\n".join(shown)
     assert "#1" in text and "#4" in text and "coasting" in text and "Neural Engine" in text
-    assert [k for k, _ in ui_kinect2.BODY_FROM] == list(kinect2.BODY_FROM)
-    d.run(d.pick("kinect.people.body", 1))
-    assert dev.body_from == "people"
     d.run(d.enter("kinect.people.max", 3))
     assert pt.settings.max_people == 3
     d.run(d.click("kinect.people.reset"), d.park())

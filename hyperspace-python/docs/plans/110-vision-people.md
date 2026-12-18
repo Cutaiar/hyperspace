@@ -194,8 +194,13 @@ D4 wait for answers. The options as first put:
   both sit at the very end of the pane's scroll, so opening or resizing them
   moves nothing above.
 - **D2: up to six people.**
-- **D3: per body mask.** Which person a body mask follows is the mask's,
-  not the Kinect's (the owner, 2026-12-17, answered later the same day).
+- **D3: per body mask, the first person by default, saved** (the owner,
+  2026-12-17, answered later the same day; after seeing the mask follow them: "make that the default and then have that save"). Built:
+  `bodymask.<n>.body` (the first person found, or the fitted skeleton), a
+  value saved with the patch; the Kinect's `body_from` and the pane's
+  choice are gone. A device that finds no people (the 360) answers either
+  with its fit, so saved 360 patches are unchanged; a patch with no value
+  for it reads as the default, so no migration.
 - **D4: a people node, designed first.** The owner, 2026-12-17: "We need to
   be able to pull out the crowd mask as a whole … the individual masks for
   each subject, and … the individual skeletons to be able to control stuff
@@ -282,16 +287,26 @@ drawing. Each passes or fails as written.
 | 7 | the pane says "Neural Engine"; the segment-node part not yet run |
 | 8 | the live tests pass (Vision on the Neural Engine; 1,000 runs grow the process < 3 MB); the hour in the app not yet run |
 | 9 | frame cost "looks fine" to the owner; not measured against the pass line |
-| 2, 10, 12, 13 | pending, with the test patches below |
+| 10 | the body mask follows the owner once the body is the first person found (after two fixes, below) |
+| 2, 12, 13 | not run |
+
+**What the first run of check 10 found.** The mask did not follow the
+owner. Two captures of the v2's infrared and the people the tracker kept
+(a probe outside the repository) showed: the person's joints sit 1–8 cm
+from the cloud's points (no frame mismatch); the polygon needed all four
+of its joints and the wrists were missing in every frame, so it passed
+nothing; and Vision finds the office chair as a person at low confidence
+now and then, which, as the lowest number in view, could hold the body.
+Fixed: the polygon is made of the joints found, at least three; the first
+person is the one in view found in the most frames. The owner then saw the mask follow them.
 
 **Test patches** (in the library's `loadable/kinect/`, not in the repository):
 `kinect2-people-test` and `kinect2-people-test-crop`: a cloud on `room2`,
 its body mask (hands and shoulders) cutting the scene, added back over the
 dimmed scene so the person inside the mask is bright from across the room;
 looks 2 and 3 the whole cloud and the raw depth. The crop one adds a 2 × 3 m
-quad 1.5 m out on the sensor's right. Each says what to do in its note. The
-body must be set to "the first person found" on the pane each run (D3 is
-not built).
+quad 1.5 m out on the sensor's right. Each says what to do in its note; the
+mask's body is the first person found (D3).
 
 ## 7. Left as debt
 
@@ -332,6 +347,26 @@ with pins that it cannot be worked with.
 6. Where the people tracker lives once a node asks for it: still the
    device's (the node a view of it), or the node's own worker on the
    infrared picture (as the segment worker is).
-7. The body mask's person (D3): a param on `bodymask.<n>` naming fit /
-   first / second … is a schema bump with a migration; or the body mask
-   becomes one of the pick nodes of question 1.
+7. A body mask naming a person by number (second, third …) beyond D3's
+   first person or fit: a further choice on `bodymask.<n>.body`, or the
+   body mask becomes one of the pick nodes of question 1.
+
+## 9. Next: the infrared cut by the depth before Vision (the owner's)
+
+Not built: a follow-on plan. Vision on a monocular infrared picture finds
+people in a busy background (the office chair, above). The owner's idea:
+cut the infrared to what the depth says is in front before Vision sees it.
+
+- A pixel of the infrared is kept only where the depth under it, and every
+  depth pixel in a small kernel round it, reads within the clip (nearer
+  than a far plane, say 3 m, and past `near`); the rest is set to black. A
+  bitwise AND of the infrared with an eroded in-range mask of the depth:
+  a procedural foreground cut, no model, on the device's thread.
+- The infrared and the depth are one camera's on the v2, pixel for pixel
+  (§4), so the mask needs no registration.
+- Questions: the kernel's size (a hand's edge must survive); whether black
+  outside or the mean grey reads better to Vision; whether a person's own
+  missing-depth pixels (hair, dark cloth) punch holes that cost joints; the
+  clip as the entry's `far` or a value of its own; the cost (one numpy
+  comparison and an erosion on 512 × 424, under 1 ms expected, to measure);
+  and a hand check that the chair is gone while a person at 3 m is kept.

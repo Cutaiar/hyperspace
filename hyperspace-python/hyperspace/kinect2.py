@@ -42,10 +42,9 @@ everyone in the sensor's infrared picture while asked (`people`,
 `DeviceRegistry.people`). While they are asked for, the sensor reads the
 infrared with every depth picture, shown or not (`Sensor.ir_wanted`): it
 comes out of the same undistortion and resample as the depth, so it is the
-depth's own frame pixel for pixel (`people_picture`). `body_from`, this
-run's, says whether `body` (`DeviceRegistry.body`, what a body mask reads)
-is the fitted skeleton ("fit", the default) or the first person found
-("people").
+depth's own frame pixel for pixel (`people_picture`). Which a body mask
+follows, the fit or the first person, is the mask's (`bodymask.<n>.body`,
+`DeviceRegistry.body`).
 
 **What it has and has not.** No motor, no tilt and no accelerometer: the body
 fit finds up from the floor alone. The colour camera's exposure (automatic
@@ -93,8 +92,6 @@ SHIM_NAMES = ("libhs_freenect2.dylib", "libhs_freenect2.so")
 BUILD_HINT = "hs_freenect2 is not built (tools/build_freenect2.sh)"
 BLINK_MS = 500       # the LED's blink, on and off
 PEOPLE_IR_STARTING = "the infrared starts with the next frame"
-# what a Kinect v2's `body` is: the body fitted to its cloud, or the first person found in its picture
-BODY_FROM = ("fit", "people")
 
 
 # ---------------------------------------------------------------- the picture
@@ -447,7 +444,6 @@ class Kinect2Device(KinectDevice):
 
     def __init__(self, role: str, entry: dict | None = None, ctx=None, *, io=None, sensor=Sensor):
         self.people_tracker: peopletrack.PeopleTracker | None = None
-        self.body_from = BODY_FROM[0]     # this run's: what `body` is, the fit or the first person
         super().__init__(role, entry, ctx, io=io, sensor=sensor)
 
     def _new_trackers(self) -> None:

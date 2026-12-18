@@ -399,7 +399,7 @@ class _Fit:
         self.asked += 1
 
 
-def test_the_body_is_the_fit_unless_this_run_chose_the_first_person(shim):
+def test_the_body_is_the_first_person_or_the_fit_as_the_asker_says(shim):
     from types import SimpleNamespace as NS
     d = kinect2.Kinect2Device("room", {})
     rig = devices.DeviceRegistry(devices=[d])
@@ -408,14 +408,14 @@ def test_the_body_is_the_fit_unless_this_run_chose_the_first_person(shim):
         fitted = NS(state="tracking")
         first = NS(id=2, state="tracking", seen=30)
         d.tracker, d.people_tracker = _Fit(fitted), _People([NS(id=3, state="tracking", seen=30), first])
-        assert d.body_from == "fit"
-        assert rig.body("room") is fitted
+        assert rig.body("room", "fit") is fitted
         assert (d.tracker.asked, d.people_tracker.asked) == (1, 0)   # the people are never asked
-        d.body_from = "people"
-        assert rig.body("room") is first
+        assert rig.body("room", "people") is first
         assert (d.tracker.asked, d.people_tracker.asked) == (1, 1)   # nor the fit
         assert rig.people("room") == d.people_tracker.people and d.people_tracker.asked == 2
         assert rig.people("nobody") == () and rig.body("nobody") is None
+        d.people_tracker = None                                      # a device that finds no people (the 360)
+        assert rig.body("room", "people") is fitted
     finally:
         d.tracker = d.people_tracker = None
         rig.close()

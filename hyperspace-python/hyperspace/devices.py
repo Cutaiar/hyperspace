@@ -2465,18 +2465,19 @@ class DeviceRegistry:
             except Exception as e:  # noqa: BLE001 — one device's fault, said on its line
                 d.error = f"crop: {type(e).__name__}: {e}"
 
-    def body(self, role: str) -> skeleton.Body | Person | None:
+    def body(self, role: str, source: str = "fit") -> skeleton.Body | Person | None:
         """The body of device `role`, asking for it, or None: no such device
-        open, none with a cloud, or no person found yet. It is the body fitted
-        to the device's cloud (`bodytrack.BodyTracker.want`: a device fits a
-        body only while something has asked lately), or, on a device whose
-        `body_from` is "people", the first person found in its picture
-        (`people.first` of `people`): either is read by `joint(name)`,
+        open, none with a cloud, or no person found yet. `source` "people",
+        on a device that finds people (a `people_tracker`), is the first
+        person found in its picture (`people.first` of `people`), and the
+        fit is not asked; otherwise it is the body fitted to the device's
+        cloud (`bodytrack.BodyTracker.want`: a device fits a body only while
+        something has asked lately). Either is read by `joint(name)`,
         `confidence`, `joints`, `joint_confidence` and `state`."""
         if role not in self._opened:
             return None
         d = self.get(role)
-        if getattr(d, "body_from", "fit") == "people":
+        if source == "people" and getattr(d, "people_tracker", None) is not None:
             return first_person(self.people(role))
         tr = getattr(d, "tracker", None)
         if tr is None:

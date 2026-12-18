@@ -189,7 +189,6 @@ def test_a_kinect2_offers_its_infrared_with_its_depth_only_while_asked():
     dev.open()
     try:
         pt = dev.people_tracker
-        assert dev.body_from == "fit"
         pt.offer = lambda *a, **k: offered.append((a, k))
         assert until(lambda: dev._made_n >= 1)
         assert offered == [] and sensor.ir_wanted is False        # nobody asked: no infrared read
@@ -228,7 +227,7 @@ def test_a_kinect2_s_people_are_found_from_its_frames_and_the_fit_is_not_asked()
 
 def test_the_360_finds_no_people():
     dev = kinect.KinectDevice("room", {})
-    assert not hasattr(dev, "people_tracker") and not hasattr(dev, "body_from")
+    assert not hasattr(dev, "people_tracker")
 
 
 # ---------------------------------------------------------------- Apple Vision, on a Mac

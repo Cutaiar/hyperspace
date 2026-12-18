@@ -18,13 +18,11 @@ place of the motor, the LED colours and the infrared brightness:
 **People** (the device's `people_tracker`, `peopletrack.PeopleTracker`), a
 fold after the body fit's at the very end of the pane, closed until opened:
 *find people* asks for everyone in the infrared while the pane is open, the
-fold open or closed (a body mask asks too, when the body is the first
-person); whether this Kinect's body (`body_from`, what a body mask reads) is
-the fitted skeleton or the first person found; how many were seen and kept,
-what the pose model runs on and costs; each person's number, state,
-confidence, joints and place; everyone seen from the front; the most kept;
-**forget** (everyone gets new numbers). The body's choice and the most kept
-are this run's and not saved.
+fold open or closed (a body mask following the first person asks too,
+`bodymask.<n>.body`); how many were seen and kept, what the pose model runs
+on and costs; each person's number, state, confidence, joints and place;
+everyone seen from the front; the most kept; **forget** (everyone gets new
+numbers). The most kept is this run's and not saved.
 
 Each control above is a ``request`` command through the panel's client (`surface.kinects`),
 served on the device's own thread. Ids are `kinect.*`, as the 360's pane's:
@@ -61,14 +59,10 @@ CROWD_FLOOR = 1.2                   # metres below the sensor's axis the crowd v
 PEOPLE_TIP = ("Finds everyone in the sensor's infrared picture with Apple Vision's body pose, each "
               "joint placed by the depth under it, and keeps each person's number while they stay "
               "in view.")
-# (the device's `body_from` value, its label): what a body mask and anything else reading the body sees
-BODY_FROM = (("fit", "body: the fitted skeleton"), ("people", "body: the first person found"))
-BODY_FROM_TIP = ("What this Kinect's body is, for a body mask and anything else that reads it: the "
-                 "skeleton fitted to the cloud, or the person in view found in the most frames (a "
-                 "chair the pose model finds now and then never gathers them)")
 CROWD_TIP = ("Everyone found, seen from the sensor and mirrored as the cloud: bright while in view, "
              "faint while they coast; each with their number and their left hand ringed.")
-PEOPLE_NOT_SAVED = "the body's choice and the most kept are this run's: they are not saved"
+PEOPLE_NOT_SAVED = ("the most kept is this run's: it is not saved. Which body a body mask "
+                    "follows is the mask's own (its body)")
 
 VIDEO_TIPS = ("no video picture",
               ("the colour camera, registered onto the depth (it joins the cloud's colours; "
@@ -175,9 +169,8 @@ def _video(panel, dev, t, st: dict, why) -> None:
 
 def _people(panel, dev, pt, st: dict) -> None:
     """Everyone the pose model finds in the infrared, folded: on or off for
-    the pane (asked while on, the fold open or not), what the body is (the
-    fit or the first person), how many and what it costs, each person, all
-    of them from the front, and the most kept."""
+    the pane (asked while on, the fold open or not), how many and what it
+    costs, each person, all of them from the front, and the most kept."""
     if st["people"]:
         pt.want()
     title = "people" + (f" · {len(pt.people)} kept" if st["people"] else "")
@@ -189,12 +182,6 @@ def _people(panel, dev, pt, st: dict) -> None:
         if on:
             pt.want()
     K._tip(PEOPLE_TIP)
-    names = [label for _, label in BODY_FROM]
-    keys = [k for k, _ in BODY_FROM]
-    now = str(getattr(dev, "body_from", keys[0]))
-    i = K._choice(panel, "people.body", names, keys.index(now) if now in keys else 0, BODY_FROM_TIP)
-    if i is not None and keys[i] != now:
-        dev.body_from = keys[i]
     ps = tuple(pt.people)
     if not pt.wanted:
         K._why("not finding: nothing asks for the people")

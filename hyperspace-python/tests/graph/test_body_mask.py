@@ -52,8 +52,9 @@ class Source:
     def __iter__(self):
         return iter(self.devices)
 
-    def body(self, role):
+    def body(self, role, source="fit"):
         self.asked.append(role)
+        self.sources = [*getattr(self, "sources", []), source]
         return self._body
 
 
@@ -130,11 +131,14 @@ def _node(r) -> G.BodyMaskNode:
 def test_the_mask_passes_inside_the_bodys_polygon_where_the_cloud_is_drawn(ctx):
     """Wired from a cloud whose device has a body, the mask passes inside
     the polygon its hands and feet make where the shared camera draws the
-    cloud (one copy at the cloud's scale), and asks the device for the body."""
+    cloud (one copy at the cloud's scale), and asks the device for the body
+    it follows: the first person found unless set to the fitted skeleton."""
     src = Source(_body())
     r = _renderer(ctx, src)
+    _draw(ctx, r, _s(body=1), frames=1)
+    assert src.sources[-1] == "fit"
     _draw(ctx, r, _s())
-    assert "rec" in src.asked
+    assert "rec" in src.asked and src.sources[-1] == "people"
     m = _mask(r)
     scale = CloudState().scale
     vp = eye_matrix(*SIZE)
