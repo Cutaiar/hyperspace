@@ -131,7 +131,7 @@ def test_add_lists_a_new_analyzer_on_the_next_free_role_with_its_patch(rig):
     d.run(d.pick("interface.scarlett.newpreset", 1), d.wait(2))
     chosen = ui_interface.state(rig.panel)["preset"]["scarlett"]
     d.run(d.click("interface.scarlett.add"), d.park(), d.wait(3))
-    assert _roles(rig) == ["scarlett", "mic", "scarlett-1", "scarlett-2", "vox", "scarlett-3"]
+    assert _roles(rig) == ["scarlett", "scarlett-1", "scarlett-2", "vox", "scarlett-3"]
     made = _entry(rig, "scarlett-3")
     assert made["source"] == "scarlett" and made["taps"] == [[3, 1.0]]
     assert rig.eng.analyzer("scarlett-3") is not None
@@ -153,10 +153,10 @@ def test_the_x_asks_the_removal_question_for_that_analyzer_alone(rig):
     d.run(d.click("interface.scarlett-2.remove"), d.park(), d.wait(2))
     sheet = ui_routing.removal_sheet(rig.panel)
     assert sheet is not None and sheet[0].roles == ("scarlett-2",)
-    assert _roles(rig) == ["scarlett", "mic", "scarlett-1", "scarlett-2", "vox"]
+    assert _roles(rig) == ["scarlett", "scarlett-1", "scarlett-2", "vox"]
     ui_routing.settle_removal(rig.panel, True)
     d.run(d.wait(3))
-    assert _roles(rig) == ["scarlett", "mic", "scarlett-1", "vox"]
+    assert _roles(rig) == ["scarlett", "scarlett-1", "vox"]
     assert "interface.scarlett-2.name" not in d.rects
 
 

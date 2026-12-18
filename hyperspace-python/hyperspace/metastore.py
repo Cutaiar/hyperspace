@@ -12,7 +12,7 @@
 - ``plays``: the playlist a launch starts, or null;
 - ``layout``: GRAPH's positions of the meta controller's nodes;
 - ``analyzers``: the analyzers by id, each ``{"source", "taps", "name"}``:
-  ``source`` a device catalog role, ``taps`` ``[channel, gain]`` pairs
+  ``source`` an audio input's role (`groupmeta`), ``taps`` ``[channel, gain]`` pairs
   (their tuning is in ``values``, ``band.<id>.*``);
 - ``groups``: each spawned group's meta members, by the group's patch name,
   ``{"patch", "members"}`` (`groupmeta`);

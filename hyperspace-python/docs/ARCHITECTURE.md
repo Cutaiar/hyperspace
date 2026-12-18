@@ -2101,9 +2101,15 @@ beside its look members, are the meta controller's, never a deck's. The form:
 }
 ```
 
-An id is a role; `source` a device catalog role with audio inputs (never a
-Mac's own name for its interface); `taps` `[channel, gain]`, the channel
-within the model's inputs; `tuning` what `band.<id>.<key>` holds (`layout` a
+An id is a role; `source` the role detection gives an audio input on every
+Mac: a catalog model's (`blackhole-16ch`), else, for any interface the catalog
+has no record of, the slug of its name (`scarlett-18i20-usb`,
+`devicecatalog.role_of`), or one of the engine's own sources
+(`groupmeta.ENGINE_SOURCES`: `mic`, `file`, `mix`, `audio`); never a Mac's own
+name for its interface. No catalog record is needed for a group to work on an
+interface: a record adds a name and an input count to check taps against.
+`taps` `[channel, gain]`, the channel 1-based, within the model's inputs where
+the catalog knows them; `tuning` what `band.<id>.<key>` holds (`layout` a
 band layout object). `groupmeta.refusals` checks it at a spawn, and
 `tools/group_check.py` checks a file with no device present. A spawn
 (`graphview.land_spawn_meta`, a step on the meta controller's stack) puts each
@@ -2121,7 +2127,8 @@ takes the other). A spawn's two steps are linked the same way. **Update patch**
 writes the members as they run, tuning included (`groupmeta.members_doc`), with
 the loaded patch's group of that patch if there is one, else into the file's
 ``analyzers`` alone, the rest of the file as it was. The registry lists the analyzers and, for each
-source no device is listed as, an `audio-in` by its catalog role
+source no device is listed as and the engine doesn't run itself, an
+`audio-in` by its role
 (`groupmeta.entries`, through `detected.DeviceSet`), which opens the input
 whose role it is (`devices.find_role`) and waits ("waiting for <role>")
 while none is plugged in.
