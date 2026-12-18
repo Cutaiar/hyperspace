@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Write the band rig (`hyperspace.bandrig`) into a library: node groups that
-bring the interface and an analyzer per microphone, and the loadable patch
-that drives the shape from them.
+"""Write the band rig (`hyperspace.bandrig`) into a library: groups that carry
+an analyzer per microphone, and the loadable patch that drives the shape from
+them.
 
   uv run python tools/band_rig.py --list-devices                 # what is plugged in
   uv run python tools/band_rig.py                                # into library.path
   uv run python tools/band_rig.py --library ~/Drive/Hyperspace
-  uv run python tools/band_rig.py --device AudioBox --move vox=1,gtr=2
+  uv run python tools/band_rig.py --device 'AudioBox USB 96' --move vox=1,gtr=2
   uv run python tools/band_rig.py --rehearse                     # FL Studio via BlackHole
   uv run python tools/band_rig.py --sheet                        # FL insert → channel table
 
 `--rehearse` writes the groups again as "(BlackHole)" ones whose analyzers listen to one
 BlackHole 16ch, stereo inserts tapped on both sides: the same ids and look, so the
-rows read them unchanged. `--device` is a part of the interface's name as `--list-devices` shows it, for
-rehearsing on another interface; `--move` re-taps analyzers onto the inputs
+rows read them unchanged. `--device` is the interface's name as `--list-devices` shows it, or its role,
+for rehearsing on another interface; `--move` re-taps analyzers onto the inputs
 that exist (id=input, 1-based), so two mics on a two-input interface can stand
 in for the band. A group already in the library with the same text is left as
 it is; a different one is kept in the library's trash before it is written
@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent.parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from hyperspace import bandrig, config, library
+from hyperspace import bandrig, config, devicecatalog, library
 
 
 def moves(text: str) -> dict[str, int]:
@@ -95,15 +95,15 @@ def list_devices() -> None:
     import sounddevice as sd
     for d in sd.query_devices():
         if d["max_input_channels"] > 0:
-            print(f"{d['max_input_channels']:3} in  {d['name']}")
+            print(f"{d['max_input_channels']:3} in  {d['name']}  (role {devicecatalog.audio_role(d['name'])})")
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--library", type=Path, help="the library folder (default: library.path in machine.json)")
     ap.add_argument("--device", default=None,
-                    help="the band's interface, a part of its name (default: the Scarlett, "
-                         "or BlackHole 16ch with --rehearse)")
+                    help="the band's interface: its name as --list-devices shows it, or its role "
+                         "(default: the Scarlett, or BlackHole 16ch with --rehearse)")
     ap.add_argument("--rehearse", action="store_true",
                     help="every analyzer on one BlackHole 16ch, FL Studio's inserts")
     ap.add_argument("--sheet", action="store_true", help="print FL's routing table and stop")
