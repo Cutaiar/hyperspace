@@ -47,6 +47,10 @@ class Options:
     colors: bool = False
     pipeline: str = "auto"
     filters: bool = True
+    lanes: bool = False         # publish the first person's joints as route lanes (`jointfeed`); asks for the people
+    lanes_x: float = 0.0        # metres, the cloud's x that reads 0.5 on a lane
+    lanes_y: float = 0.0        # metres, the cloud's y that reads 0.5 on a lane
+    lanes_reach: float = 1.0    # metres from the middle to either end of a lane
     infrared: bool = False      # not the entry's: this run's video choice (`colors` and this exclude each other)
 
     @property
@@ -84,7 +88,11 @@ class Options:
         o = cls(whole("index", 0, 0, 15), word("serial", ""), number("near", 0.5),
                 number("far", 4.5), number("centre", 2.0), whole("step", 2, 1, 16),
                 flag("mirror", True), flag("colors", False),
-                word("pipeline", "auto", PIPELINES), flag("filters", True))
+                word("pipeline", "auto", PIPELINES), flag("filters", True),
+                lanes=flag("lanes", False), lanes_x=number("lanes_x", 0.0),
+                lanes_y=number("lanes_y", 0.0), lanes_reach=number("lanes_reach", 1.0))
+        if o.lanes_reach <= 0.0:
+            raise ValueError(f"lanes_reach = {o.lanes_reach:g} is not a positive number of metres")
         if not 0.0 <= o.near < o.far:
             raise ValueError(f"near = {o.near:g} and far = {o.far:g}: 0 <= near < far")
         return o
