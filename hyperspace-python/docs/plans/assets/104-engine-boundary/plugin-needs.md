@@ -67,7 +67,7 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
 
 ```json
 {"op": "hello", "ask": 1, "proto": "hyperspace.control/1", "token": "5f5d…",
- "name": "daw", "role": "plugin", "refuse_questions": true}
+ "name": "daw", "role": "plugin", "instance": "7f3a9c2e", "refuse_questions": true}
 ```
 
 ```json
@@ -79,6 +79,12 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
 - `client` is your id for this session (`daw`, or `daw.2` when another
   instance holds `daw`). Every batch names it, and every undo step you make is
   labelled `daw: …`.
+- `instance` (**required of the plugin**): an id of 1 to 32 letters, digits,
+  `_` or `-`, made once when the plugin is first inserted and kept in the
+  DAW project's state, so it is the same at every run. The plugin's lanes are
+  named by it (see the host's lanes, below), so two instances named `daw`
+  never swap their lanes, and the same instance saying hello again ends its
+  older session. A bad one is refused (`bad-value`).
 - `refuse_questions: true`: where a command would ask the person a question
   (a Replace/Keep), it is refused instead. The plugin has no sheet to ask
   with.
@@ -269,7 +275,8 @@ itself is never saved.
 
 - **Where to send.** The `welcome` of a `plugin` (or `performer`) session
   carries `ingest` (the endpoint of a ZeroMQ `PULL`), `ingest_key` (32 hex
-  characters, this session's alone), `scheme` (`control`), `max_lanes` and
+  characters, this session's alone), `scheme` (`control`), `prefix` (what
+  its lanes are named under), `max_lanes` and
   `clock` (the engine's monotonic clock when it said welcome).
 - **What to send.** Open one `PUSH` with `ZMQ_CONFLATE` set, connected to
   `ingest`. Once a host tick (60–120 Hz) send one message: the key's 32
@@ -278,9 +285,11 @@ itself is never saved.
   machine's monotonic clock in seconds (see the clock, below). CONFLATE
   keeps only the newest message unsent, and since each message carries
   every slot, no slot's value is lost. Sending never waits.
-- **The lanes.** Each slot `n` is the lane `control:<name>.<n>`
-  (`control:daw.1`), `<name>` the name the plugin said hello with; another
-  live session holding that name gets its session id instead. A lane is
+- **The lanes.** Each slot `n` is the lane `control:<prefix>.<n>`
+  (`control:daw-7f3a9c2e.1`), `<prefix>` the welcome's: `<name>-<instance>`.
+  A client that says no instance is named by its hello's name, or by its
+  session id when another live session holds that name, so its saved routes
+  may follow another instance next run. A lane is
   made by its first value, holds its last until the session ends, and feeds
   every deck. An older `at` never replaces a newer one.
 - **The clock.** macOS has monotonic clocks that do and do not count the

@@ -44,8 +44,10 @@ change are refused ``stale-epoch`` rather than land on another node.
 they change; `feed` is the newest of them, latest-wins.
 
 **Ingest.** `ingest(lane, value, at=None)` feeds this client's lane
-``<scheme>:<name>.<lane>`` (the `welcome`'s ``scheme``, the name it said hello
-with; a lane name of letters, digits, ``_`` and ``-``) a value
+``<scheme>:<prefix>.<lane>`` (the `welcome`'s ``scheme`` and ``prefix``: the
+name it said hello with, or ``<name>-<instance>`` with `Engine`'s
+``instance``, an id the client keeps across runs so its lanes keep their
+names; a lane name of letters, digits, ``_`` and ``-``) a value
 on 0–1, as a performer's input, never a command: a routing row on the lane
 makes it a performer of a param. It never waits: the socket keeps only the
 newest message unsent, and each message carries every lane this client
@@ -149,7 +151,7 @@ class Engine:
 
     def __init__(self, found: dict[str, Any], *, name: str = "telephone", role: str = "performer",
                  timeout: float = TIMEOUT_S, token: str | None = None,
-                 refuse_questions: bool = True, read: bool = True):
+                 refuse_questions: bool = True, read: bool = True, instance: str | None = None):
         self.found, self.timeout = found, timeout
         self.ctx = zmq.Context()
         self.dealer = self._socket(zmq.DEALER)
@@ -171,7 +173,8 @@ class Engine:
         try:
             hello = self.ask({"op": "hello", "proto": PROTOCOL, "name": name, "role": role,
                               "token": found.get("token", "") if token is None else token,
-                              "refuse_questions": refuse_questions})
+                              "refuse_questions": refuse_questions,
+                              **({} if instance is None else {"instance": instance})})
             self.welcome = hello
             self.id, self.role = hello["client"], hello["role"]
             self.events_sock = self._socket(zmq.SUB, RCVHWM=EVENT_HWM)

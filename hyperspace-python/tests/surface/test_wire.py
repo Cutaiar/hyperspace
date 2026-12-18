@@ -1126,6 +1126,44 @@ def test_a_client_that_connects_again_feeds_the_lanes_its_name_gave_it(rig, daw)
             assert got == {"daw.x": 0.5, f"{twin.welcome['client']}.x": 0.75}
 
 
+def test_two_plugins_named_alike_keep_their_instances_lanes_whatever_the_order(rig):
+    """With an ``instance`` the lanes are named by it, not by who said hello
+    first; the same instance again ends the session it had."""
+    def feed(order):
+        got = {}
+        engines = [Engine.connect(rig.dir, name="daw", role="plugin", instance=i) for i in order]
+        try:
+            with rig.held():
+                for e, i in zip(engines, order, strict=True):
+                    e.ingest("x", 0.25 if i == "aa" else 0.75)
+                time.sleep(0.1)
+            got = rig.frames(1, _lanes)
+            assert [e.welcome["prefix"] for e in engines] == [f"daw-{i}" for i in order]
+        finally:
+            for e in engines:
+                e.close()
+        return got
+    want = {"daw-aa.x": 0.25, "daw-bb.x": 0.75}
+    assert feed(["aa", "bb"]) == want and feed(["bb", "aa"]) == want
+
+
+def test_the_same_instance_again_takes_its_lanes_over_and_a_bad_one_is_refused(rig):
+    with Engine.connect(rig.dir, name="daw", role="plugin", instance="aa") as old:
+        old.ingest("x", 0.25)
+        rig.frames(1, _lanes)
+        with Engine.connect(rig.dir, name="daw", role="plugin", instance="aa") as new:
+            with rig.held():
+                new.ingest("x", 0.5)
+                time.sleep(0.1)
+            assert rig.frames(1, _lanes) == {"daw-aa.x": 0.5}
+            with rig.held():
+                held = [x.client.id for x in rig.control.io.sessions.values()]
+            assert new.welcome["client"] in held and old.welcome["client"] not in held
+    with pytest.raises(EngineError) as bad:
+        Engine.connect(rig.dir, name="daw", role="plugin", instance="a.b")
+    assert bad.value.code == "bad-value"
+
+
 def test_a_learn_armed_again_reads_where_the_lanes_are_afresh(rig, daw):
     with rig.held():
         daw.ingest("x", 0.1)

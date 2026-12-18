@@ -55,9 +55,14 @@ is ZeroMQ"), and a fourth for what clients feed:
   monotonic clock in seconds when it read the value. A lane is made by its
   first value (a name of `LANE` form, at most `MAX_LANES` a client); it
   holds its last value, as an OSC axis does, and goes when its session
-  ends. ``<client>`` is the name the session said hello with, so a client
-  that connects again feeds the lanes its rows name, unless another live
-  session holds that name: then it is the session's id. Latest wins per
+  ends. ``<client>`` is the welcome's ``prefix``. A hello may say an
+  ``instance`` (`LANE` form; a plugin keeps it in its DAW project): the
+  prefix is then ``<name>-<instance>``, the same at every run, so two
+  plugins named alike never swap, and a newer session of that instance
+  ends an older one still held. Without one it is the name the session
+  said hello with, so a client that connects again feeds the lanes its
+  rows name, unless another live session holds that name: then it is the
+  session's id (`ingest-lanes-by-session-id`). Latest wins per
   lane: of the values read for a lane, the last read stands, except that
   one whose `at` is older than the newest `at` the lane has had never
   replaces it (a value with no `at` stands and leaves that `at` as it was). The key is minted at each hello and handed only in
@@ -137,10 +142,19 @@ from typing import Any
 from ... import __version__
 from ...daemon import alive
 from ...devices import Base, Port
-from ...ingest import MAX_LANES, SCHEME, Lanes, unpublish
+from ...ingest import LANE, MAX_LANES, SCHEME, Lanes, unpublish
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
-from ..refusal import BAD_COMMAND, BAD_TOKEN, NO_CLIENT, REFUSED, ROLE, WRONG_PROTOCOL, Refusal
+from ..refusal import (
+    BAD_COMMAND,
+    BAD_TOKEN,
+    BAD_VALUE,
+    NO_CLIENT,
+    REFUSED,
+    ROLE,
+    WRONG_PROTOCOL,
+    Refusal,
+)
 
 DIR = "~/.hyperspace/control"
 DISCOVERY = "control.json"
@@ -171,6 +185,7 @@ ROLE_WORDS = "this engine admits {roles} over the wire, not {role!r}"
 COMMANDS_WORDS = "a batch holds at most {most} commands over the wire, not {n}; send them as more batches"
 REQUEST_WORDS = "a request holds at most {most} bytes over the wire, not {n}; send less in each"
 HELLO_FIRST = "say hello first"
+INSTANCE_WORDS = "an instance is 1 to 32 letters, digits, '_' or '-', not {instance!r}"
 QUIT_OWNER = "only the engine's owner may stop it: `hyperspace engine stop`"
 QUIT_NONE = "this engine is not stopped over the wire: quit it where it runs"
 
@@ -607,6 +622,10 @@ class Server:
         if not owner and not secrets.compare_digest(token, self.token.encode()):
             self._refuse(ident, ask, Refusal(BAD_TOKEN, TOKEN_WORDS.format(path=self.path)))
             return
+        instance = msg.get("instance")
+        if instance is not None and (not isinstance(instance, str) or not LANE.fullmatch(instance)):
+            self._refuse(ident, ask, Refusal(BAD_VALUE, INSTANCE_WORDS.format(instance=instance)))
+            return
         role = msg.get("role", PERFORMER)
         if role not in (ROLES if owner else self.roles):
             self._refuse(ident, ask, Refusal(ROLE, ROLE_WORDS.format(roles=", ".join(self.roles), role=role)))
@@ -635,10 +654,15 @@ class Server:
             s.key = secrets.token_hex(KEY_LEN // 2).encode()
             self.keys[s.key] = s
             name = msg.get("name", "")
-            held = {o.prefix for o in self.sessions.values() if o is not s}
-            s.prefix = name if name not in held else got.id
+            if instance is not None:
+                s.prefix = f"{name}-{instance}"
+                for o in [o for o in self.sessions.values() if o is not s and o.prefix == s.prefix]:
+                    self._end(o, surface)          # the same instance again: the newer session has it
+            else:
+                held = {o.prefix for o in self.sessions.values() if o is not s}
+                s.prefix = name if name not in held else got.id
             welcome.update(ingest=self.addr["ingest"], ingest_key=s.key.decode(), scheme=lanes.scheme,
-                           max_lanes=MAX_LANES, clock=time.monotonic())
+                           prefix=s.prefix, max_lanes=MAX_LANES, clock=time.monotonic())
         self.send(ident, welcome)
 
     def _batch(self, s: Session, ask: Any, doc: Any, clients: Any) -> None:
