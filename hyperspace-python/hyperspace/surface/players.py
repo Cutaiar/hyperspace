@@ -9,8 +9,8 @@ select screen.
   each controller's pointer is on; what the players' file said
   (`Players.error`); what ⌘Z over the board last said (`MetaPlayers.heard`,
   the same object until the next press); each listed controller as the
-  board draws it (`device`), by the roles the players hold; and the shared list's state (`DeviceList`: its
-  words, its roles and which are on here), None with no list.
+  board draws it (`device`), by the roles the players hold; and the device list's state (`detected.DeviceSet`:
+  its words, its roles and which are on here), None with no list.
 
 **Verbs**, each a batch of its own, named by the player's number as its id:
 

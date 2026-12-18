@@ -216,16 +216,18 @@ def test_a_role_is_rewritten_wherever_a_patch_names_it():
     assert dm.rewrite_roles(new)[1] == []
 
 
-def test_the_lists_outputs_are_each_macs_own_on_or_off_as_it_had_them():
+def test_the_lists_outputs_and_clouds_are_each_macs_own_on_or_off_as_it_had_them():
     listed = {"schema": "devices/1", "devices": [
         {"role": "bridge", "kind": "bridge", "enabled": False, "out": "IAC"},
         {"role": "phone", "kind": "osc", "port": 9000},
         {"role": "daw", "kind": "midi-out", "port": "IAC Out"},
+        {"role": "take", "kind": "cloud", "file": "clouds/take.npz"},
         {"role": "leap", "kind": "hands"}]}
-    here = {"schema": "devices.here/1", "on": {"bridge": True}}
+    here = {"schema": "devices.here/1", "on": {"bridge": True, "take": False}}
     assert dm.meta_outputs(listed, here) == {
         "bridge": {"enabled": True, "out": "IAC"}, "osc": {"phone": {"port": 9000}},
-        "midi_out": {"daw": {"port": "IAC Out"}}}
+        "midi_out": {"daw": {"port": "IAC Out"}},
+        "clouds": {"take": {"file": "clouds/take.npz", "enabled": False}}}
     assert dm.meta_outputs(None, None) == {} == dm.meta_outputs({"devices": "x"}, [])
 
 

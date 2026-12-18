@@ -25,10 +25,9 @@ which devices exist is stored, so a launch lists what is plugged in then.
 ``index``), over the unit's settings on this Mac (`devicesettings.settings`:
 its model's defaults with this Mac's entry laid over them).
 
-`DeviceSet` is what the registry watches (its `store`): the detected entries
-after the entries of every kind this module does not detect, which another
-list holds (`rest`, a `devicelist.DeviceList`). A detected kind's entry in
-that list is not read. Call everything from the main thread.
+`DeviceSet` is what the registry watches (its `store`): the app's own
+entries, the meta controller's devices and analyzers, and the detected ones.
+Call everything from the main thread.
 """
 
 from __future__ import annotations
@@ -44,10 +43,10 @@ from typing import Any
 from . import devicecatalog as cat
 from . import devicesettings, kinectspec
 
-# the device kinds this module lists: an entry of one of these in `rest` is not read
+# the device kinds this module lists
 DETECTED = ("midi", "gamepad", "kinect", "kinect2")
-# the meta controller's own outputs (`MetaState.device_entries`): a list's entry of these is not read
-META_KINDS = ("bridge", "osc", "midi-out")
+# the meta controller's own devices (`MetaState.device_entries`)
+META_KINDS = ("bridge", "osc", "midi-out", "cloud")
 # the app's own: (role, kind), always listed (`DeviceSet`'s `own`)
 OWN = (("ndi", "ndi"), ("syphon", "syphon"), ("camera", "camera"), ("control", "control"))
 # an Xbox One Kinect's adaptor (a hub) with no sensor behind it, said on SYSTEM
@@ -288,38 +287,40 @@ class Detector:
         return [dict(e) for e in self._entries.values()]
 
 
-class DeviceSet:  # DEBT: deviceset-over-device-list
-    """What the device registry watches (the module's words): `rest`'s entries
-    of kinds not detected, the app's own (`own`, `OWN` in the app), the detected ones, then the meta controller's
+class DeviceSet:
+    """What the device registry watches (its `store`): the app's own (`own`,
+    `OWN` in the app), the meta controller's own devices (`outputs`, a call:
+    `MetaState.device_entries`), the detected ones, then the meta controller's
     analyzers (`analyzers`, a call: id → its definition, `groupmeta`) and the
-    audio interfaces they listen to, an analyzer's replacing a list's entry of
-    its id. It answers the registry as its `store` does (`look`, `checked`,
-    `take_renames`, `close`) and hands every other question to `rest`."""
+    audio interfaces they listen to. An analyzer edit (`update`, `adopt`,
+    `remove_many`) is the meta controller's: it changes `analyzers`' dict in
+    place, which the meta controller saves, and the next `look` relists."""
 
-    def __init__(self, rest: Any, detector: Detector,
+    def __init__(self, detector: Detector,
                  analyzers: Callable[[], dict] | None = None,
                  own: tuple[tuple[str, str], ...] = (),
                  outputs: Callable[[], list] | None = None):
-        self.rest = rest
         self.detector = detector
         self.analyzers = analyzers if analyzers is not None else dict
         self.own = own
         self.outputs = outputs
+        self.said = ""
         self._had: Any = None
 
-    def __getattr__(self, name: str) -> Any:
-        if name in ("rest", "detector", "analyzers", "own", "outputs", "_had"):
-            raise AttributeError(name)
-        return getattr(self.rest, name)
+    def _held(self) -> dict | None:
+        """The meta controller's analyzers as it holds them, to edit; None with none."""
+        try:
+            got = self.analyzers()
+        except Exception:  # noqa: BLE001 — no meta controller yet: none of its analyzers
+            return None
+        return got if isinstance(got, dict) else None
 
     def _meta(self) -> dict:
-        try:
-            return copy.deepcopy(dict(self.analyzers()))
-        except Exception:  # noqa: BLE001 — no meta controller yet: none of its analyzers
-            return {}
+        held = self._held()
+        return copy.deepcopy(held) if held is not None else {}
 
     def _outputs(self) -> list[dict]:
-        """The meta controller's own outputs (`outputs`), as entries; none with none."""
+        """The meta controller's own devices (`outputs`), as entries; none with none."""
         if self.outputs is None:
             return []
         try:
@@ -328,40 +329,80 @@ class DeviceSet:  # DEBT: deviceset-over-device-list
             return []
 
     def look(self) -> bool:
-        changed = bool(self.rest.look()) if self.rest is not None else False
         now = (self._meta(), self._outputs())
         moved, self._had = now != self._had, now
-        return self.detector.look() or changed or moved
+        return self.detector.look() or moved
+
+    def _listed(self, meta: dict, outputs: list[dict]) -> list[dict]:
+        """Every entry as it is now, before it is checked."""
+        from . import groupmeta
+        home = self.detector.home
+        raw = [e for e in outputs if str(e.get("role")) not in meta]
+        roles = {str(e.get("role")) for e in raw}
+        raw += [devicesettings.over(home, {"role": role, "kind": kind, "enabled": True})
+                for role, kind in self.own if role not in roles]
+        roles |= {e["role"] for e in raw}
+        raw += [e for e in self.detector.entries if e["role"] not in roles]
+        roles |= {e["role"] for e in raw}
+        return raw + groupmeta.entries(meta, roles)
 
     def checked(self) -> tuple[list[dict], list[str], list[str]]:
         """(entries, problems, notes), each entry checked as a list's entry is
         (`config.listed_devices`)."""
-        from . import config, groupmeta
-        entries, problems, notes = self.rest.checked() if self.rest is not None else ([], [], [])
+        from . import config
         meta, outputs = self._meta(), self._outputs()
         self._had = (meta, outputs)
         home = self.detector.home
-        own = {kind for _role, kind in self.own}
-        skip = (*DETECTED, *own, *(META_KINDS if self.outputs is not None else ()))
-        kept = [devicesettings.over(home, e) for e in entries
-                if e.get("kind") not in skip and e.get("role") not in meta]
-        roles = {str(e.get("role")) for e in kept}
-        raw_outputs = [e for e in outputs if str(e.get("role")) not in roles]
-        roles |= {str(e.get("role")) for e in raw_outputs}
-        raw = [devicesettings.over(home, {"role": role, "kind": kind, "enabled": True})
-               for role, kind in self.own if role not in roles]
-        roles |= {e["role"] for e in raw}
-        raw += [e for e in self.detector.entries if e["role"] not in roles]
-        roles |= {e["role"] for e in raw}
-        raw += groupmeta.entries(meta, roles)
-        raw = raw_outputs + raw
-        base = self.detector.home if self.detector.home is not None else Path(".")
-        added, why, said = config.listed_devices(raw, base)
+        base = home if home is not None else Path(".")
+        added, why, said = config.listed_devices(self._listed(meta, outputs), base)
         self.detector._told = len(self.detector.notes)
-        return kept + added, [*problems, *why], [*notes, *said, *self.detector.notes]
+        return added, why, [*said, *self.detector.notes]
+
+    @property
+    def raw(self) -> list[dict]:
+        """Every entry as it is now, an analyzer edit not yet relisted with it."""
+        return [dict(e) for e in self._listed(self._meta(), self._outputs())]
+
+    def is_on(self, role: str) -> bool:
+        """Is `role`'s entry on (not ``enabled = false``)? False for none."""
+        e = next((e for e in self.raw if e.get("role") == role), None)
+        return e is not None and e.get("enabled", True) is not False
+
+    def update(self, role: str, **fields: Any) -> bool:
+        """Analyzer `role`'s `fields` (its source, taps or name) set; False,
+        nothing changed, for a role that is no analyzer of the meta controller."""
+        from . import groupmeta
+        held = self._held()
+        if held is None or role not in held:
+            return False
+        held[role] = groupmeta.definition({**held[role], **fields})
+        return True
+
+    def adopt(self, entry: dict) -> str:
+        """Analyzer `entry` held by the meta controller under its role, which is
+        returned; an entry of another kind is the catalog's (an interface is
+        listed by the analyzers that tap it), and only its role is returned."""
+        from . import groupmeta
+        role = str(entry["role"])
+        held = self._held()
+        if held is not None and entry.get("kind") == "analyzer":
+            held[role] = groupmeta.definition(entry)
+        return role
+
+    def remove_many(self, roles: Iterable[str]) -> list[str]:
+        """The meta controller's analyzers of `roles` let go; the roles that went,
+        an interface of `roles` among them once no analyzer left taps it."""
+        held = self._held()
+        if held is None:
+            return []
+        asked = list(dict.fromkeys(roles))
+        tapped = {str(d.get("source")) for d in held.values()}
+        dropped = {r for r in asked if held.pop(r, None) is not None}
+        left = {str(d.get("source")) for d in held.values()}
+        return [r for r in asked if r in dropped or (r in tapped and r not in left)]
 
     def take_renames(self) -> list[tuple[str, str]]:
-        return self.rest.take_renames() if self.rest is not None else []
+        return []
 
     def fresh_notes(self) -> list[str]:
         """What detection found to say since it was last asked (here or by `checked`)."""
@@ -371,8 +412,6 @@ class DeviceSet:  # DEBT: deviceset-over-device-list
 
     def close(self) -> None:
         self.detector.close()
-        if self.rest is not None:
-            self.rest.close()
 
 
 def sink_ports(entries: Iterable[dict]) -> list[str]:

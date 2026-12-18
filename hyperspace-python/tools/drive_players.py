@@ -18,11 +18,17 @@ from types import SimpleNamespace as NS
 from support.ui_shell import deck_of
 
 from hyperspace import ui_graph, ui_players
-from hyperspace.devicelist import pad_entry
 from hyperspace.midiports import PortNames
 from hyperspace.pads import models
 from hyperspace.surface import players as players_api
 from hyperspace.ui import PAGE_KEYS
+
+
+def pad_entry(model) -> dict:
+    """The entry for a pad the Mac sees, by its model."""
+    if model is not None and model.id != "generic":
+        return {"role": model.id, "kind": "gamepad", "controller": model.id}
+    return {"role": "pad-generic", "kind": "gamepad", "controller": "generic"}
 
 
 def dev(kind, status="connected", model=None):

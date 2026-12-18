@@ -19,9 +19,8 @@ touches libfreenect and never waits):
   (the sensor closed and opened again).
 - *placement*: the entry's `near`, `far`, `centre`, `step` and `mirror`, for
   this run (the ``place`` command). They are the sensor's place, the entry's
-  and no param's or patch's, and they are **not saved**: `devicelist` never
-  rewrites a role's entry, and the entry is a file two Macs share. The pane
-  says so; to keep a placement, edit the entry.
+  and no param's or patch's, and they are **not saved**. The pane says so; to keep a
+  placement, set it in this Mac's device settings (`devicesettings`).
 - *crop*: the loaded patch's crop quads for this Kinect (`cropquads`): the
   `crop` of the patch's first cloud node naming this device
   (`PanelClient.cloud_crop`), set by the graph verb ``crop``, an edit of the

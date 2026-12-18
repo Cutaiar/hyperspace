@@ -97,7 +97,6 @@ from . import (
     replay,
     sandbox,
     shapeframe,
-    sharedfile,
     surfaces,
     tempo,
     totem,
@@ -117,9 +116,6 @@ from .bands import CEIL
 from .control import Control
 from .deck import KEYS, MOUSE, Deck, DeckHooksMade, Fade, MetaController, Mix, register_xfade
 from .deck import dreams as deck_dreams
-from .devicelist import COPY as DEVICES_COPY
-from .devicelist import FILE as DEVICES_FILE
-from .devicelist import DeviceList
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
 from .frametimes import FrameTimes
 from .geometry import camera_px_per_unit
@@ -1367,7 +1363,7 @@ def _hand_settings(reg: Registry, cfg: dict, home: Path | None = None):
 
 def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
                   clock=time.monotonic,
-                  store: DeviceList | detected.DeviceSet | None = None) -> devices.DeviceRegistry:
+                  store: detected.DeviceSet | None = None) -> devices.DeviceRegistry:
     """The device registry (devices.py) over the config's
     `[[devices]]` list — the default list when there is none — every device opened
     behind its own entry. One that would not open (no `leap` package, a
@@ -2437,6 +2433,20 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def library_root(cfg: dict, home: Path) -> tuple[Path, bool]:
+    """(the library, whether this launch knows none): the config's library path; with
+    none, the home, unknown when the config did not read (the home is then no stand-in,
+    as what is written there is lost on the next good launch)."""
+    lp = cfg.get("library", {}).get("path", "")
+    return (Path(lp), False) if lp else (home, bool(cfg.get("error")))
+
+
+def _meta_devices(library: Any) -> list[dict]:
+    """The meta controller's own devices as entries; none before it is built."""
+    state = getattr(library, "meta_state", None)
+    return state.device_entries() if state is not None else []
+
+
 def main(argv: list[str] | None = None) -> None:
     args = _args(argv)                    # before GLFW: --help prints and exits here
     # before GLFW too: a Ctrl-C during the seconds of startup below is a quit,
@@ -2450,14 +2460,11 @@ def main(argv: list[str] | None = None) -> None:
     if args.laptop:
         config.laptop(cfg)
     home = library_home()                 # the folder config.load has just ensured
-    # the controllers both Macs share, from the library's configured path: before anything
-    # reads `cfg`'s device tables, and whether or not that folder is mounted
-    device_list = DeviceList.open(cfg, home)
-    # what is plugged in is listed (`detected.py`); the list keeps what is not hardware
+    # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
     if not cfg.get("no_midi_look"):
-        scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(device_list.raw))
-    device_set = detected.DeviceSet(device_list, detected.Detector(home, scans=scans),
+        scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
+    device_set = detected.DeviceSet(detected.Detector(home, scans=scans),
                                     analyzers=lambda: library.meta_state.analyzers, own=detected.OWN,
                                     outputs=lambda: library.meta_state.device_entries())
     # which display shows what, likewise. --laptop leaves the rows alone: not read,
@@ -2470,9 +2477,6 @@ def main(argv: list[str] | None = None) -> None:
     # the players, on this Mac: the store's meta.players, before the devices
     # read who holds what
     players = Players.load(home, cfg.setdefault("notes", []))
-    # (a rename the list's first read made: before the devices open, so they open right)
-    for old_role, new_role in device_list.take_renames():
-        players.rename(old_role, new_role)
     # the window that holds the render context, hidden, which no unplug can take
     root_win = _root_window()
     # the render outputs (one per [[output.screens]] entry, one
@@ -2535,11 +2539,9 @@ def main(argv: list[str] | None = None) -> None:
     # loadable patches and the patches: in the home, or in
     # the folder the library path names — the machine files
     # (bindings, the machine store, logs) stay in the home either way
-    # A config that doesn't read says nothing of the library: the library is where this
-    # Mac's copy says it last was, not the home, whose saves the next good launch would lose
-    lp = cfg.get("library", {}).get("path", "")
-    lib_root, unknown = sharedfile.library_root(lp, bool(cfg.get("error")), home / DEVICES_COPY,
-                                                home, DEVICES_FILE)
+    # A config that doesn't read says nothing of the library: not the home either, whose
+    # saves the next good launch would lose
+    lib_root, unknown = library_root(cfg, home)
     # No library path is no library: the home is never one, so nothing
     # lists and every save is refused in words until machine.json names the Drive folder
     library = (Library(home / CONFIG_UNREAD, machine=home) if unknown

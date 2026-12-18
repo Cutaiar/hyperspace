@@ -2,7 +2,6 @@
 keys through the real panel and the real `MetaController`. The decks stand in: what a pointer's
 move does to a row belongs to the players tests; here, that the board moved it."""
 
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +11,7 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import deck as deck_mod
-from hyperspace import devicelist, devices, ui_client, ui_graph, ui_players, undo
+from hyperspace import devices, ui_client, ui_graph, ui_players, undo
 from hyperspace.deck import MetaController
 from hyperspace.params import Registry
 from hyperspace.players import Duty, Players
@@ -114,19 +113,6 @@ def _click(d, to):
 
 def _said(r):
     return ui_players._state(r.panel)["said"]
-
-
-def _lands(r, raw):
-    """The other Mac changes the list, and the registry sees it."""
-    (r.root / devicelist.FILE).write_text(json.dumps({"schema": devicelist.SCHEMA, "devices": raw}))
-    r.store.waiting.clear()     # (the seed's hold, long over by then)
-    r.store.sync()
-    assert r.panel.devices.watch()
-
-
-def _on_disk(r):
-    r.store.sync()
-    return {e["role"]: e for e in json.loads((r.root / devicelist.FILE).read_text())["devices"]}
 
 
 def _real_stack(r, monkeypatch):

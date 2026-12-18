@@ -43,20 +43,6 @@ BAND = {"kick": {"source": "test-18", "taps": [[1, 1.0]], "name": "kick", "tunin
 ROW = Binding("lane@kick:0", "shape.1.bright", "push", 0.5)
 
 
-class _Rest:
-    def look(self):
-        return False
-
-    def checked(self):
-        return [], [], []
-
-    def take_renames(self):
-        return []
-
-    def close(self):
-        pass
-
-
 @pytest.fixture()
 def catalog(monkeypatch):
     monkeypatch.setattr(cat, "MODELS", (*cat.MODELS, EIGHTEEN))
@@ -73,7 +59,7 @@ class Night:
         self.reg = build_registry(ViewState(), Control(self.eng), self.eng, self.lib.meta_state)
         self.lib.attach(self.reg)
         self.sources = Sources()
-        self.store = DeviceSet(_Rest(), Detector(None, usb=None, start=False),
+        self.store = DeviceSet(Detector(None, usb=None, start=False),
                                analyzers=lambda: self.lib.meta_state.analyzers)
         self.devices = devices.DeviceRegistry(self.store.checked()[0],
                                               devices.Context(audio=self.eng), store=self.store)

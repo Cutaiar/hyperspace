@@ -87,7 +87,7 @@ DEVICES_COPY = "devices.last.json"    # this Mac's copy of the device list
 SURFACES_SCHEMA = "surfaces/3"
 HANDS = "hands.json"
 HERE = "devices.here.json"        # this Mac's on and off for the device list's entries
-OUTPUT_KINDS = {"bridge": "bridge", "osc": "osc", "midi-out": "midi_out"}
+OUTPUT_KINDS = {"bridge": "bridge", "osc": "osc", "midi-out": "midi_out", "cloud": "clouds"}
 RECORD_HERE = "record.here.json"
 PLAYERS = "players.json"
 PLAYERS_SCHEMA = "players/1"
@@ -199,9 +199,9 @@ class LibraryPlan:
 
 
 def meta_outputs(device_list: Any, here: Any) -> dict[str, dict]:
-    """The device list's bridge, OSC and MIDI-out entries as the meta controller
-    holds them (``bridge``: the bridge's fields; ``osc``, ``midi_out``: each
-    entry's fields by role), each ``enabled`` as `here` (``devices.here.json``)
+    """The device list's bridge, OSC, MIDI-out and recorded cloud entries as the
+    meta controller holds them (``bridge``: the bridge's fields; ``osc``,
+    ``midi_out``, ``clouds``: each entry's fields by role), each ``enabled`` as `here` (``devices.here.json``)
     says for this Mac, else as the entry says; {} with none."""
     entries = device_list.get("devices") if isinstance(device_list, dict) else None
     on = here.get("on") if isinstance(here, dict) and isinstance(here.get("on"), dict) else {}

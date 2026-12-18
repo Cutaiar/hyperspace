@@ -163,7 +163,7 @@ and the file is left as it is (`older_form`).
                             # devices.json in the library, which then says, on both
                             # Macs:** a new controller comes in by dragging it from the
                             # player board's tray, and an edit here lands nowhere.
-                            # devicelist.py has the rules. [dream] is a worker, not a device: it stays a table
+                            # [dream] is a worker, not a device: it stays a table
                             # Sinks send values out: the bridge's out
                             # half, and a "midi-out" entry — a MIDI port of its
                             # own, carrying a hands device's DAW messages and any
@@ -780,10 +780,8 @@ def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:
     folder (`_resolve`)."""
     raw = data.get("devices")
     listed = raw is not None
-    # what `devicelist` takes from this file: the seed of `<library>/devices.json`, what
-    # this Mac alone has said on or off, and whether it may look for MIDI ports at all
+    # whether the file listed devices, and whether it may look for MIDI ports at all
     cfg["device_seed_listed"] = listed
-    # (a file that didn't read seeds nothing: `DeviceList` then leaves its one read for later)
     readable = not cfg.get("error")
     if not listed:
         raw = [dict(e) for e in DEFAULT_DEVICES]

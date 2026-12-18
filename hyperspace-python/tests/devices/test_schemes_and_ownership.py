@@ -12,8 +12,8 @@ import pytest
 from support.device_inputs import APC, LAUNCH, build, entries, frame  # noqa: F401
 from support.midi import note
 
-from hyperspace import apc40, devices, routing, ui
-from hyperspace.devicelist import DeviceList, midi_entry
+from hyperspace import apc40, detected, devices, routing, ui
+from hyperspace import devicecatalog as cat
 from hyperspace.routing import SHIFT_PARAM, Binding
 from hyperspace.surface.rows import source_schemes
 
@@ -81,11 +81,10 @@ def test_the_desk_whose_profile_wrote_the_table_owns_the_bare_rows_and_shift(bui
         [entries(apc=False)[0]], devices.Context(table=NS(profile="apc40", midi_roles=())))
     assert only.midi_roles() == ("launch",)           # its only desk: it owns them
 
-    # adopted above the APC40, a generic box still leaves it the first midi role
-    store = DeviceList(tmp_path, seed=[])
-    store.adopt(midi_entry("Launch Control XL"))
-    store.adopt(midi_entry("Akai APC40"))
-    listed, _, _ = store.checked()
+    # plugged in before the APC40, a generic box still leaves it the first midi role
+    found = detected.Detector(tmp_path, scans={}, usb=None)
+    found.take([cat.Found(cat.MIDI, "Launch Control XL"), cat.Found(cat.MIDI, "Akai APC40")])
+    listed, _, _ = detected.DeviceSet(found).checked()
     reg = devices.DeviceRegistry(listed, devices.Context())
     assert reg.midi_roles()[0] == "apc40"
 
