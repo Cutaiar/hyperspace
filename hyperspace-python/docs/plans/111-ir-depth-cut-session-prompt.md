@@ -13,8 +13,9 @@ takes; run the hand check with the owner; open a PR.
 
 ## Before anything
 
-1. `git fetch origin`, then work in a worktree of your own on a new branch
-   `claude/ir-depth-cut` from `origin/main`.
+1. `git fetch origin`, then work in a worktree of your own on the branch
+   `claude/plan-111-ir-depth-cut` (draft PR #813, which holds this plan).
+   Merge `origin/main` into it first if `main` has moved.
 2. Read the root `CLAUDE.md` and follow it exactly. Then read
    `hyperspace-python/docs/plans/111-ir-depth-cut.md`, all of it, and
    plan 110 (`110-vision-people.md`) §1, §4 and "What the first run of
@@ -76,7 +77,7 @@ takes; run the hand check with the owner; open a PR.
   stubs), and `test_entries_and_list_changes.py::test_the_list_is_watched…`
   and `test_kinect.py::test_a_colour_picture_is_published_once…` fail
   under load; all three pass on CI's Linux or when run alone.
-- Commit, push, open a PR into `main`, and get CI green (a PR that
+- Commit, push to #813, mark it ready when the owner says, and get CI green (a PR that
   conflicts with `main` runs no checks: merge `origin/main` in first).
   Do not merge it unless the owner tells you to.
 - The worktree has no built `hs_freenect2`: copy
