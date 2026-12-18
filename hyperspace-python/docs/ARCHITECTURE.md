@@ -2130,12 +2130,17 @@ group carries the use of a device, and it is the form to write by hand:
   **Ids are the contract with patches**: a row names an analyzer's lanes by
   its id (`lane@kick:2`), so a group always lands the same ids and every
   patch whose rows name them is live again.
-- **`source`**: the role of a specific catalog model with audio inputs
-  (`devicecatalog.MODELS`), the same on every Mac; never a Mac's own name
-  for its interface. A model with no record is refused, so a group on an
-  interface the catalog lacks waits for a record from a real probe.
-- **`taps`**: `[channel, gain]` pairs, the channel 1-based within the
-  model's inputs, the gain 0 to 1; several are summed to mono.
+- **`source`**: the role detection gives an audio input on every Mac: a
+  catalog model's (`blackhole-16ch`), else, for any interface the catalog
+  has no record of, the slug of its name (`scarlett-18i20-usb`,
+  `devicecatalog.role_of`), or one of the engine's own sources
+  (`groupmeta.ENGINE_SOURCES`: `mic`, `file`, `mix`, `audio`); never a Mac's
+  own name for its interface. No catalog record is needed for a group to
+  work on an interface: a record adds a name and an input count to check
+  taps against.
+- **`taps`**: `[channel, gain]` pairs, the channel 1-based, within the
+  model's inputs where the catalog knows them, the gain 0 to 1; several are
+  summed to mono.
 - **`name`**: what GRAPH calls it. **`tuning`**: what `band.<id>.<key>`
   holds (`gain`, `dyn`, `trim`, `<band>.<key>`, `layout` a band layout
   object).
@@ -2165,7 +2170,7 @@ group carries the use of a device, and it is the form to write by hand:
   file as it was.
 
 The registry lists the analyzers and, for each source no device is listed
-as, an `audio-in` by its catalog role (`groupmeta.entries`, through
+as and the engine doesn't run itself, an `audio-in` by its role (`groupmeta.entries`, through
 `detected.DeviceSet`), which opens the input whose role it is
 (`devices.find_role`) and waits ("waiting for <role>") while none is
 plugged in.

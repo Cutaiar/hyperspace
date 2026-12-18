@@ -9,10 +9,11 @@ analyzer the engine makes):
 - the patch itself, as the app reads one (`patches.check`);
 - every analyzer id is a role (lower case words joined by dashes, never a
   bare number) and none is said twice;
-- every analyzer's ``source`` is a catalog role whose device has audio
-  inputs (`devicecatalog`), and every tap is ``[channel, gain]`` with the
-  channel 1-based and within that model's inputs, the gain a number from 0
-  to 1;
+- every analyzer's ``source`` is an audio input's role as detection gives
+  it (a catalog model's, which must have audio inputs, or the slug of an
+  interface's name) or one of the engine's own sources, and every tap is
+  ``[channel, gain]`` with the channel 1-based and, where the catalog knows
+  the model, within its inputs, the gain a number from 0 to 1;
 - ``name`` is text, and ``tuning`` maps the analyzer's own settings
   (``gain``, ``dyn``, ``trim``, ``<band>.atk`` …: what ``band.<id>.<key>``
   holds in the meta controller, read off an analyzer the engine makes) to

@@ -100,8 +100,8 @@ def rests(w, role) -> bool:
 
 def test_deleting_an_interface_removes_it_and_its_analyzers_from_the_list_and_registry(world):
     delete(world, "scarlett")
-    assert listed(world) == ["umc", "mic", "hat", "room"]
-    assert held(world) == {"umc", "mic", "hat", "room"}
+    assert listed(world) == ["umc", "hat", "room"]
+    assert held(world) == {"umc", "hat", "room"}
 
 
 def test_analyzers_on_other_sources_stay_when_an_interface_is_deleted(world):
@@ -113,7 +113,7 @@ def test_analyzers_on_other_sources_stay_when_an_interface_is_deleted(world):
 
 def test_deleting_one_analyzer_removes_only_it(world):
     delete(world, "kick")
-    assert listed(world) == ["scarlett", "umc", "mic", "snare", "hat", "room"]
+    assert listed(world) == ["scarlett", "umc", "snare", "hat", "room"]
     assert held(world) == set(listed(world))
 
 
@@ -203,7 +203,7 @@ def test_a_fresh_registry_over_the_meta_controller_lacks_the_removed_devices(wor
     fresh = devices.DeviceRegistry(world.store.checked()[0], devices.Context(audio=AudioEngine()),
                                    store=world.store)
     fresh.open_all()
-    assert {d.role for d in fresh} == {"umc", "mic", "hat", "room"}
+    assert {d.role for d in fresh} == {"umc", "hat", "room"}
 
 
 def test_a_patch_loaded_afterwards_does_not_bring_the_removed_devices_back(world):

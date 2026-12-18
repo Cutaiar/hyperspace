@@ -132,12 +132,48 @@ def test_update_patch_writes_the_members_as_they_run_tuning_included(rig):
     assert patches.DEVICES not in back, "a group's meta members are its analyzers, not devices"
 
 
-def test_a_group_naming_no_catalog_role_is_refused_and_nothing_lands(rig):
+def test_a_group_naming_a_macs_own_name_for_a_device_is_refused_and_nothing_lands(rig):
     doc = _doc({"kick": {"source": "Scarlett 18i20 USB", "taps": [[1, 1.0]]}})
     (rig.lib.home / PATCHES / "bad.json").write_text(json.dumps(doc))
     why = ui_graph.spawn(rig.panel, "bad", (0.0, 0.0))
-    assert why is not None and "no device the catalog knows" in why
+    assert why is not None and "no device role" in why
     assert rig.lib.meta_state.analyzers == {}
+
+
+def test_the_engine_sources_a_group_may_name_are_the_ones_the_engine_runs():
+    from hyperspace.audio import INTERNAL_SOURCES
+    assert groupmeta.ENGINE_SOURCES == INTERNAL_SOURCES
+
+
+def test_a_group_naming_an_interface_with_no_catalog_record_spawns_by_its_detected_role(rig):
+    role = cat.role_of(cat.GENERIC[cat.AUDIO], cat.Found(cat.AUDIO, "Scarlett 18i20 USB"))
+    assert role == "scarlett-18i20-usb"
+    doc = _doc({"kick": {"source": role, "taps": [[1, 1.0]], "name": "kick"},
+                "room": {"source": "mic", "name": "room"}})
+    (rig.lib.home / PATCHES / "scarlett.json").write_text(json.dumps(doc))
+    assert ui_graph.spawn(rig.panel, "scarlett", (0.0, 0.0)) is None
+    assert set(rig.lib.meta_state.analyzers) == {"kick", "room"}
+    assert rig.lib.meta_state.analyzers["kick"]["source"] == role
+
+
+def test_an_engine_source_needs_no_interface_entry():
+    held = {"room": groupmeta.definition({"source": "mic", "name": "room"}),
+            "kick": groupmeta.definition({"source": "scarlett-18i20-usb", "taps": [[1, 1.0]]})}
+    got = [(e["role"], e["kind"]) for e in groupmeta.entries(held, set())]
+    assert got == [("scarlett-18i20-usb", "audio-in"), ("room", "analyzer"), ("kick", "analyzer")]
+
+
+def test_an_interface_with_no_catalog_record_waits_then_opens_by_its_detected_role(fake_sd):  # noqa: F811
+    eng = AudioEngine()
+    d = devices.make({"role": "scarlett-18i20-usb", "kind": "audio-in",
+                      "device": "scarlett-18i20-usb", "catalog": True},
+                     devices.Context(audio=eng))
+    d.open()
+    assert d.status == "lost" and d.last == "waiting for scarlett-18i20-usb"
+    fake_sd.devices.append({"name": "Scarlett 18i20 USB", "max_input_channels": 18})
+    d.poll(1 / 60, 0.0)
+    assert d.status == "connected" and FakeStream.opened[-1].channels == 18
+    assert "scarlett-18i20-usb" in eng.buses
 
 
 # ---------------------------------------------------------------- listed, waiting, listening

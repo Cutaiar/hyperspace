@@ -106,7 +106,7 @@ def _roles(rig):
 
 
 # the interfaces first, each listed by the analyzers that tap it
-ALL = ["scarlett", "mic", "scar-1", "scar-2", "vox"]
+ALL = ["scarlett", "scar-1", "scar-2", "vox"]
 
 
 def _asked(rig):
@@ -136,15 +136,15 @@ def test_remove_takes_the_interface_and_its_analyzers_out_of_the_list_for_good(r
     store = rig.panel.devices.store
     ui_graph.remove_devices(rig.panel, "device:scarlett")
     ui_routing.settle_removal(rig.panel, True)
-    assert _roles(rig) == ["mic", "vox"]
-    assert [e["role"] for e in store.raw] == ["mic", "vox"]
+    assert _roles(rig) == ["vox"]
+    assert [e["role"] for e in store.raw] == ["vox"]
     assert "scarlett, scar-1, scar-2" in ui_graph._state(rig.panel)["said"]
 
 
 def test_remove_on_an_analyzer_takes_just_that_one(rig):
     ui_graph.remove_devices(rig.panel, "device:scar-2")
     ui_routing.settle_removal(rig.panel, True)
-    assert _roles(rig) == ["scarlett", "mic", "scar-1", "vox"]
+    assert _roles(rig) == ["scarlett", "scar-1", "vox"]
 
 
 def _lanes_fed(rig):
@@ -226,8 +226,8 @@ def test_an_analyzer_that_arrived_since_the_sheet_went_up_goes_with_its_interfac
     ui_graph.remove_devices(rig.panel, "device:scarlett")
     store.hold({"role": "late", "kind": "analyzer", "source": "scarlett", "taps": [[3, 1.0]]})
     ui_routing.settle_removal(rig.panel, True)
-    assert _roles(rig) == ["mic", "vox"]
-    assert [e["role"] for e in store.raw] == ["mic", "vox"]
+    assert _roles(rig) == ["vox"]
+    assert [e["role"] for e in store.raw] == ["vox"]
 
 
 def test_the_removal_is_one_edit_of_the_list(rig, monkeypatch):
