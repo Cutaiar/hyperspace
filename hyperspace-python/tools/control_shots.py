@@ -3,11 +3,15 @@
 
 Runs the real app in-process for a few frames per page, cycling
 ``ui.page``, and reads the control window's framebuffer back after each
-imgui render — so what lands in docs/plans/assets/07-shell/ is exactly
-what the window shows. A panel exception is re-raised (the app's loop
+imgui render — so what lands in the output folder is exactly what the
+window shows. A panel exception is re-raised (the app's loop
 would otherwise swallow it into the hot-reload toast).
 
-  HYPERSPACE_HOME=$(mktemp -d) uv run python tools/control_shots.py [--mod | --bands]
+  HYPERSPACE_HOME=$(mktemp -d) uv run python tools/control_shots.py \
+      [--mod | --bands | --hands] [--out <scratch>/control-shots]
+
+The pictures land in ``--out``, else in a fresh temp folder; each path is
+printed as it is written.
 
 --mod holds a lane on a few params so the ghost markers show.
 --bands feeds the analyser a synthetic signal — a kick, a
@@ -17,13 +21,13 @@ route so the matrix's live bars show; and shoots the default analyzer's
 pane on GRAPH (its node selected, as analyzer-editor.png) and the routing
 page after the meters have settled.
 --hands moves two synthetic hands — no SDK — through a
-HandsIO on the app's own setup and shoots the HANDS page into
-docs/plans/assets/08-hands/.
+HandsIO on the app's own setup and shoots the HANDS page.
 """
 
 from __future__ import annotations
 
 import sys
+import tempfile
 import traceback
 from pathlib import Path
 from types import SimpleNamespace
@@ -33,11 +37,12 @@ import numpy as np
 from OpenGL import GL
 from PIL import Image
 
-from hyperspace import app, hands, ui, ui_client
+from hyperspace import app, devices, hands, ui
 from hyperspace.routing import Binding
 from hyperspace.ui import PAGE_KEYS
 
-OUT = Path(__file__).resolve().parents[1] / "docs" / "plans" / "assets" / "07-shell"
+OUT = (Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv
+       else Path(tempfile.mkdtemp(prefix="hyperspace-control-shots-")))
 SETTLE = 12          # frames on a page before the shot (imgui needs a frame or two)
 MOD = "--mod" in sys.argv
 BANDS = "--bands" in sys.argv
@@ -47,7 +52,6 @@ MODULATED = {"shape.1.bright": 0.18, "shape.1.faces": 1.0, "shape.1.scale": 0.12
 
 state = {"frame": 0, "panel": None, "shot": None, "router": None, "t": 0.0}
 if HANDS:
-    OUT = OUT.parent / "08-hands"
     SETTLE = 150
     schedule = [(PAGE_KEYS.index("hands"), "hands"),
                 (PAGE_KEYS.index("routing"), "routing-gated")]
@@ -140,11 +144,18 @@ def draw(self, dt, fps):
             if self.hands is not None:      # a hands device open: drop the real tracker,
                 self.hands.close()          # the shots must not depend on a camera
             self.hands = hands.HandsIO(self.hand_settings, source=SynthHands(), out=NullOut())
-            # the HANDS page reads the tracker through the control API's devices
-            self.client.api.devices = ui_client.HeldDevices(self)
             self._hands_sel = self.hands.axis("right.pitch")
             a = self.hand_settings.axes[self._hands_sel]
             a.curve, a.deadzone, a.attack, a.decay = 0.5, 0.08, 0.05, 0.3
+        # the HANDS page reads the tracker through the device registry, which
+        # lists no Leap (DEBT leap-not-listed): the synthetic tracker is listed
+        # as its hands device, never opened by it, and polled here
+        listed = self.client.api.devices
+        held = next((d for d in listed if d.kind == "hands"), None)
+        if held is None:
+            listed.devices.append(devices.HandsDevice("hands", {}, listed.ctx, io=self.hands))
+        else:
+            held.io = self.hands
         self.hands.poll(1 / 60, self.midi, state["router"])
         r = state["router"]
         if r is not None and not any(b.when for b in r.table.bindings):
@@ -160,7 +171,8 @@ def draw(self, dt, fps):
             self.router = r
     if MOD:
         for pid, u in MODULATED.items():
-            self.reg[pid].modulate(u)
+            if pid in self.reg:             # a node's params exist while its node does
+                self.reg[pid].modulate(u)
         self.reg.apply()
     if BANDS:
         a = self.audio
@@ -185,7 +197,7 @@ def draw(self, dt, fps):
     state["frame"] = n + 1
 
 
-class ShotRenderer(app.GlfwRenderer):
+class ShotRenderer(app.ControlRenderer):
     def render(self, draw_data):
         super().render(draw_data)
         name = state["shot"]
@@ -210,9 +222,9 @@ class ShotRouter(app.Router):
 
 if __name__ == "__main__":
     ui.Panel.draw = draw
-    app.GlfwRenderer = ShotRenderer
+    app.ControlRenderer = ShotRenderer
     app.Router = ShotRouter
     import os
 
     os.environ["HYPERSPACE_FRAMES"] = str(SETTLE * len(schedule) + 2)
-    app.main()
+    app.main([])                         # the flags above are this tool's, not the app's

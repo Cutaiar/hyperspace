@@ -105,7 +105,7 @@ def test_an_analyzer_edit_is_the_meta_controllers_and_the_next_look_relists():
     assert s.update("kick", taps=[[2, 1.0]], name="Kick") is True
     assert held["kick"] == {"source": "audio", "taps": [[2, 1.0]], "name": "Kick"}
     assert s.update("audio", taps=[[1, 1.0]]) is False, "an interface is no analyzer"
-    assert s.adopt({"role": "snare", "kind": "analyzer", "source": "audio",
+    assert s.hold({"role": "snare", "kind": "analyzer", "source": "audio",
                     "taps": [[3, 1.0]]}) == "snare" and "snare" in held
     assert s.look() is True
     assert s.remove_many(["kick", "nobody", "kick"]) == ["kick"] and set(held) == {"snare"}

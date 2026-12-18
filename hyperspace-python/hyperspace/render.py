@@ -43,12 +43,11 @@ pixels whatever the zoom in screen space (`shape.1.screen_strokes`). The scene's
 holds the shape's nearest visible surface (`DEPTH_ALPHA`), written after
 its colour; the see-through shape itself is still painter-sorted.
 
-The scene is drawn into a texture (SceneTarget — an FBO at the bound
-framebuffer's size and sample count), and a post pass puts it on the
-window over the look-back history (lookback.py): with the pipeline off
-that pass is a copy and the output is bit-identical to drawing straight
-to the window. With an effect on (fx.py) the post pass lands in the
-effect chain's texture instead and the last effect writes the window.
+The scene is drawn into a texture (SceneTarget — an FBO at the frame's
+size and output 1's sample count), and what the wires make of it reaches
+the window through its end (`graph.Shown`): a scene wired straight to an
+output is shown 1:1, and a chain of effects (fx.py) paints from one
+texture into the next, the last into the window.
 `draw_shape` is the scene pass alone, for anything that wants the raw
 frame.
 
@@ -58,22 +57,22 @@ pass at a fixed size (FACE_PIC², `Renderer._face_picture`: the seed pass,
 then the effects on its wires, mipmaps); the face shader then draws that
 picture on every face, per face or in screen space, in place of
 computing the pattern and the bitmap per fragment. So the faces'
-effects are *in* the scene texture: the echoes and the dream carry them,
-and the frame's run goes over them. With nothing wired into the faces
+effects are *in* the scene texture: whatever reads the scene (a delay,
+the dream, the frame's effects) carries them. With nothing wired into the faces
 none of it runs, nothing is allocated and the frame is bit-identical.
 The ghost hands (ghost.py) are a geometry in the same
-camera: by default their own layer, laid over the finished
-frame (or onto it before the effects); wired into the scene, solid,
-before the shape; off, the frame is untouched. Last of all the master
+camera: wired into a scene, solid, before the shape; the hands over a
+finished picture are a scene of their own laid over it by a composite;
+off, the frame is untouched. Last of all the master
 dim (`Renderer.dim`, the MASTER fader's `output.dim`)
 multiplies what is there — it draws nothing of its own, and at 1 it does
 not run.
 
 `Renderer.draw_outputs` shows that one frame on several outputs
-(`outputs.OutputDraw`), each through its own mutes — the picture, the hands —
-and its own dim. The scenes, the capture and the hands' guide run once a
-frame; each distinct picture an output shows once (its end, `Shown`);
-the picture, the hands over it and the dim once per output. `draw` is
+(`outputs.OutputDraw`), each through its own picture mute and its own
+dim. The scenes and the hands' guide run once a frame; each distinct
+picture an output shows once (its end, `Shown`); the picture and the dim
+once per output. `draw` is
 `draw_outputs` with one default view on the bound framebuffer, and is
 the frame it always was, byte for byte.
 
@@ -372,7 +371,7 @@ void main() {
 """
 
 # a frame texture onto an output: 1:1 by texelFetch — the
-# same bytes, as the look-back's post pass reads the scene — or scaled
+# same bytes — or scaled
 # through the fit rect (the viewport) by the sampler. On an opaque ground
 # the output keeps alpha 1 whatever the frame holds
 SHOW_FS = """
@@ -404,8 +403,7 @@ void main() {
 """
 
 # A picture of its own size laid into a target of
-# another shape (`Renderer._refit`: the delay, the echoes, the dream, the
-# resize) — the crop `u_crop` of the source (x0, y0, w, h in its GL uv)
+# another shape (`Renderer._refit`: the delay, the resize) — the crop `u_crop` of the source (x0, y0, w, h in its GL uv)
 # fitted about the centre by `u_scale` (`media_tex.fit_scale` of the crop's
 # pixels into the target's), sampled inside `u_clamp` (min uv, max uv) so
 # no neighbour bleeds in. Outside the fit, transparent black; inside, the
@@ -911,8 +909,8 @@ def _face_fragment(head: str, patterns: str, tail: str) -> str:
     return head + "#line 1 1\n" + common() + "\n#line 1 2\n" + patterns + tail
 
 
-# the faces' coverage mask for the look-back's occlusion: the same
-# geometry as the face pass, written solid — a face covers the wake behind
+# the faces' coverage mask (`scene.cover`): the same
+# geometry as the face pass, written solid — a face covers what is behind
 # it however faint its fill (fills are drawn at a few percent alpha)
 COVER_VS = """
 #version 330
@@ -1194,8 +1192,8 @@ class SceneTarget:
 
 class CoverTarget:
     """The faces' coverage mask: one channel at the scene's pixel size, 1
-    where a face was drawn this frame. The look-back's occlusion reads it
-    (lookback.py, u_cover); single-sampled — the wake behind it is soft."""
+    where a face was drawn this frame: the scene's `cover` pin, a mask
+    (a cut's, typically); single-sampled — its edge is soft."""
 
     def __init__(self, ctx: moderngl.Context):
         self.ctx = ctx
@@ -1503,7 +1501,7 @@ class PassTimer:
     ms (`medians`), in the graph's order.
 
     `end_frame(names)` takes the frame's node names (`Graph.timed`): a
-    node that ran more than once (the look-back painted for two ends)
+    node that ran more than once (a composite painted for two ends)
     is summed into its frame's total; one that did not run counts 0 that
     frame; a name no longer in the graph (an output closed, a node
     unwired) drops out of the medians. Time queries never
@@ -1631,8 +1629,7 @@ def gpu_made(graph: Graph, frame: Frame, asked) -> dict:
       of the first two made nothing this frame — an effect switched off, a
       segment switched off, a branch behind a switch's unpicked input;
     - ``gpu_owner``: a pass timed under a name of its own that no canvas
-      node carries → the node it belongs to: a delay's write → its delay, a
-      look-back's capture → its look-back. The page adds its time to its
+      node carries → the node it belongs to: a delay's write → its delay. The page adds its time to its
       owner's.
 
     Empty sets when the frame's picks cannot be read (a frame that failed
@@ -1940,13 +1937,11 @@ class Renderer:
         self._mix_prog: moderngl.Program | None = None
         self._mix_vao: moderngl.VertexArray | None = None
         self.mix_error = ""
-        # the scene texture and the look-back post pass over it; the blank
-        # texture takes the sampler units before the scene pass, so the
-        # scene texture is never bound while it is the render target
-        # (each scene's its pass's: `scene_pass_of(name).target`)
-        # The look-back's rings are retired (a delay keeps the
-        # pictures, `delay_stack`), and the dream is an effect file (its
-        # worker hangs on `fx.dream_source`, app.py)
+        # the blank texture takes the sampler units before the scene pass,
+        # so a scene texture is never bound while it is the render target
+        # (each scene's its pass's: `scene_pass_of(name).target`). Past
+        # frames are a delay's (`delay_stack`); the dream is an effect file
+        # (its worker hangs on `fx.dream_source`, app.py)
         self.fx = FxChain(ctx, fx)      # every effect node's programs and textures
         # each shape's faces' picture while something other than the
         # pattern is wired into them (`shape.<n>.faces`, painted by the
@@ -2448,7 +2443,7 @@ class Renderer:
     def _maybe_reload_patterns(self) -> None:
         """Every 30 frames: rebuild the face program when patterns.glsl or
         _common.glsl was saved — also after a build that failed, so a fix
-        lands — and have the look-back recompile on a _common.glsl save."""
+        lands."""
         self._reload_check += 1
         if self._reload_check % 30:
             return
@@ -2467,8 +2462,8 @@ class Renderer:
     ) -> None:
         """One frame at logical size (w, h) into the bound framebuffer's
         viewport; dpr scales point sizes only — positions are logical and
-        the viewport handles resolution. The scene goes to its texture,
-        then the post pass (lookback.py) puts it on the target. `t_now`
+        the viewport handles resolution: `draw_outputs` with one view on
+        the bound framebuffer. `t_now`
         pins the clock (offscreen renders and tests); otherwise the frame
         reads the renderer's own, and the patterns, the instance motion
         and the effect chain all see the same second.
@@ -2477,8 +2472,7 @@ class Renderer:
         blending, on every exit — a raise included. The frame binds half a
         dozen offscreen framebuffers; one left bound made every later
         frame draw into it while the window swapped a stale picture (a
-        freeze: WAKE without a dream worker left the
-        look-back's atlas bound, with no error anywhere)."""
+        freeze with no error anywhere)."""
         ctx = self.ctx
         target = ctx.fbo
         if target is None:
@@ -2500,16 +2494,14 @@ class Renderer:
         frame's size and its framebuffer the scene's sample count (fork
         F12) — and every view shows that frame through its own switches.
 
-        Once a frame: the face picture, the scene pass, the cover, the
-        look-back's tick and pull, the hands' guide (only while some view
-        shows it), the look-back's capture (from the scene texture,
-        exactly once, whatever the mutes). Once per distinct picture an
-        output shows (its end, `Shown`): the look-back composite and
-        the effects wired to it, ending straight on the view when it is the
-        end's only consumer at the frame size, else in a frame texture. Once per
+        Once a frame: the face pictures, each scene pass, the cover, the
+        hands' guide, each delay's write. Once per distinct picture an
+        output shows (its end, `Shown`): the composites and effects wired
+        to it, ending straight on the view when it is the end's only
+        consumer at the frame size, else in a frame texture. Once per
         view: the picture (nothing, a 1:1 copy, or scaled into
         `outputs.fit`'s rect with the rest cleared to the view's ground),
-        the hands over it, the dim (master × the view's). A view with a
+        the dim (master × the view's). A view with a
         `presenter` instead of a `target` is left a `Handoff`.
 
         A view that raises records `view.error` (and `view.exc`) and the
@@ -2640,7 +2632,7 @@ class Renderer:
         What the nodes run is the frame as it was: the face picture (only
         while something is wired into `shape.faces`), each scene, the cover,
         the hands' guide, each pipeline once (the composites, the effects),
-        the capture, then each view's picture and its dim."""
+        each delay's write, then each view's picture and its dim."""
         ctx = self.ctx
         first = views[0]
         target = first.target
@@ -2691,11 +2683,10 @@ class Renderer:
         # A segment no node of this graph holds lets its worker
         # and its background model go, after `SIZED_KEEP_FRAMES`
         self._tend_segments(graph)
-        # "an effect is on" means one of the pipelines' runs: an
-        # effect the loadable patch placed on an edge runs there (and moves its
-        # clock in `run_one`) but bends no pipeline, so with only placed
-        # effects on a through output stands down as with none.
-        # the runs are the graph's (its wires), each effect asked `live`
+        # "an effect is on" means one of All outputs' run (`Graph.run`)
+        # is live: the end that shows it then moves the clocks and counts a
+        # chain run (`Shown.paint`). Every other effect moves its clock in
+        # `run_one`
         fx_on = any(fx.state.live(n) for n in getattr(graph, "run", ()))
         stats["fx_on"] = fx_on
         # Each switch's `select`, read once for the frame
@@ -2770,11 +2761,9 @@ class Renderer:
         from before the graph (or the wiring) has none. (A point cloud is the
         section's node, in the wiring — the devices listed are no part of the
         key; a cloud node reads its device each frame.) So are the
-        effect files present (`FxState.specs`, as a set): each pipeline's
-        run is the wiring's (`Wiring.run`, its wires), so a file that goes
-        or comes builds again and a toggle does not (an off node reads
-        through). A wiring that says no run (no loadable patch's graph reached it)
-        has the empty one. A new graph
+        effect files present (`FxState.specs`, as a set): an effect is
+        where its wires put it, so a file that goes or comes builds again
+        and a toggle does not (an off node reads through). A new graph
         fits the effects' texture pool to what it needs (`Graph.pool`).
         The loadable patch's wires are part of the key — they ride in
         the wiring (`Wiring.wires`, `Wiring.composites`),
@@ -3463,7 +3452,7 @@ class Renderer:
                  frames: dict[str, moderngl.Texture | None], failed: set[str],
                  size: tuple[int, int]) -> None:
         """One view's picture: its end's frame (`key`, the end's name,
-        `Shown`: `shown(lookback)` …; already there when it was drawn
+        `Shown`: `shown(scene)` …; already there when it was drawn
         direct; None, its ground), the poi's guide, the deck fade, its dim.
         Nothing else is laid over: the hands over a picture are in the
         frame (a composite's)."""
@@ -3514,9 +3503,8 @@ class Renderer:
         mix = getattr(v, "mix", None)
         if mix is not None and float(getattr(v, "mix_k", 0.0)) > 0.0:
             self.mix_pass(tgt, rect, mix, float(v.mix_k), opaque=opaque)
-        # the dim, after everything: the scene, the look-back, every effect
-        # and the hands dim alike, and the history and the dream worker
-        # never hold it. At 1 the pass does not run and the frame is
+        # the dim, after everything: whatever the output shows dims alike,
+        # and no delay and no dream worker ever holds it. At 1 the pass does not run and the frame is
         # bit-identical
         dim = getattr(self, "dim", 1.0) * float(v.switches.dim)
         if dim < 1.0:
@@ -4469,8 +4457,7 @@ class Renderer:
         the scene pass left in the face buffer. The framebuffer
         and viewport bound before are bound again after — a cut takes the
         cover now, pulled in the middle of another node's pass (an effect
-        painting into its consumer), where the look-back's trail pass bound
-        its own target after."""
+        painting into its consumer), which binds its own target after."""
         ctx = self.ctx
         was, vp = ctx.fbo, tuple(ctx.viewport)
         try:
@@ -4580,7 +4567,7 @@ class Renderer:
         pattern time for deterministic renders. `copies` the shape's copies
         (an instancing node's state; None one copy). With their count at 0 it
         clears to the ground and draws nothing; the passes after it (cover,
-        look-back, effects, ghost hands, dim) run as on any frame. Called on
+        effects, ghost hands, dim) run as on any frame. Called on
         its own it shows no face picture, as it shows no frame effect: the
         faces' effects are `draw`'s (`_draw_frame` hands the picture over
         for the one scene pass it wraps).

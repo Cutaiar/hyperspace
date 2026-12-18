@@ -292,7 +292,7 @@ class DeviceSet:
     `OWN` in the app), the meta controller's own devices (`outputs`, a call:
     `MetaState.device_entries`), the detected ones, then the meta controller's
     analyzers (`analyzers`, a call: id → its definition, `groupmeta`) and the
-    audio interfaces they listen to. An analyzer edit (`update`, `adopt`,
+    audio interfaces they listen to. An analyzer edit (`update`, `hold`,
     `remove_many`) is the meta controller's: it changes `analyzers`' dict in
     place, which the meta controller saves, and the next `look` relists."""
 
@@ -378,7 +378,7 @@ class DeviceSet:
         held[role] = groupmeta.definition({**held[role], **fields})
         return True
 
-    def adopt(self, entry: dict) -> str:
+    def hold(self, entry: dict) -> str:
         """Analyzer `entry` held by the meta controller under its role, which is
         returned; an entry of another kind is the catalog's (an interface is
         listed by the analyzers that tap it), and only its role is returned."""

@@ -33,7 +33,7 @@ class _Store:
     def __init__(self):
         self.raw: list[dict] = []
 
-    def adopt(self, entry):
+    def hold(self, entry):
         self.raw.append(dict(entry))
         return entry["role"]
 

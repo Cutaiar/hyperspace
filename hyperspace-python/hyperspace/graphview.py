@@ -6225,7 +6225,7 @@ NO_META_FOR = "no meta controller here: {ids} not landed"
 # DEBT: spawn-device-fields-beyond-an-analyzers
 def land_spawn_devices(registry, landing, sides=None) -> str:
     """A group's older `devices` key landed (`patches.device_plan` against the
-    device set's entries): each new role handed to `detected.DeviceSet.adopt` (an
+    device set's entries): each new role handed to `detected.DeviceSet.hold` (an
     analyzer goes into the meta controller; any other kind is detection's, so only
     its role is taken) and the registry relisted once (`DeviceRegistry.relist`);
     a role listed already is used, not copied. One set up differently keeps
@@ -6241,7 +6241,7 @@ def land_spawn_devices(registry, landing, sides=None) -> str:
         return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
     plan = patches.device_plan(landing.devices, store.raw)
     for entry in plan.add:
-        store.adopt(entry)
+        store.hold(entry)
     taken = []
     for role in plan.offered:
         if (sides or {}).get(role) != PATCH_SIDE:

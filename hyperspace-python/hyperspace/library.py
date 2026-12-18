@@ -1802,7 +1802,6 @@ class Library:
         self._kinds: dict[str, DocKind] = {}      # group → a document kind of its own
         self._kinds[PATCHES] = _patch_kind()      # spawned, never loaded
         self._kinds[PLAYLISTS] = _playlist_kind()  # played, never landed
-        self._fresh_extra: dict[str, dict] = {}   # group → its extra (layout) at attach
         self._defaults: dict[str, dict[str, Any]] = {}   # defaults(group), until a file moves
         self._docs: dict[Path, tuple[float, dict]] = {}   # parsed files, by mtime
         self._mtimes: dict[Path, float] = {}
@@ -1860,9 +1859,6 @@ class Library:
         about (`_fresh_of`), so ``reset`` and ``is_dirty`` work for it too."""
         self.reg = reg
         self._fresh = reg.snapshot()
-        # what a group's `extra` hook says now — the analyzer's layout as the
-        # app started — is the fresh layout `_fresh_layouts` goes back to
-        self._fresh_extra = {g: hook() for g, hook in self._extra_hooks.items()}
         self._defaults.clear()
         pr = self.meta_state
         try:                       # the meta controller as stored, read before its hooks were here
@@ -1891,14 +1887,6 @@ class Library:
             if self.reg is not None:
                 saver.offer(self.meta_state.to_meta())
             saver.flush()
-
-    def _fresh_layouts(self) -> None:
-        """Every group with a layout hook back to the layout it started with."""
-        for group, extra in self._fresh_extra.items():
-            hook = self._layout_hooks.get(group)
-            if hook is not None and extra and extra.get("layout") is not None:
-                hook(extra["layout"])
-                self._fresh_of(group)
 
     def _fresh_of(self, group: str) -> dict[str, Any]:
         """The values a group's objects were built with — captured at
@@ -1966,11 +1954,8 @@ class Library:
     def extra(self, group: str, hook) -> None:
         """Register what a save of this group writes beside its values — the
         analyzer's ``{"layout": …}`` — so a loadable patch saved from the strip
-        carries it without the caller knowing.
-        Registered after attach(), what it says now is the group's fresh extra."""
+        carries it without the caller knowing."""
         self._extra_hooks[group] = hook
-        if self.reg is not None and group not in self._fresh_extra:
-            self._fresh_extra[group] = hook()
 
     def on_apply(self, group: str, hook) -> None:
         """Register who is handed a module preset of this group as it lands

@@ -61,7 +61,7 @@ A band added or removed is one step on the analyzer's own stack
 patch, is none.
 
 An analyzer edit lands through the registry's store (`DeviceSet.update`,
-`adopt`), which changes the meta controller's analyzers, and then
+`hold`), which changes the meta controller's analyzers, and then
 `DeviceRegistry.relist`: the device reopens, its `Listener` keeps its layout
 and knobs. The meta controller saves it. A
 band patch opened is one step on the analyzer's own stack, the control's.
@@ -259,7 +259,7 @@ def _add(regs: Any, store: Any, control: Any, cmd: Command) -> Callable[[], dict
         mine = interface_map.rows(taken, face)
         role = interface_map.next_role(taken, face)
         entry = interface_map.analyzer_entry(face, role, "", (_first_free(mine, n),))
-        role = store.adopt(entry)
+        role = store.hold(entry)
         if control is not None and hasattr(control, "forget"):
             control.forget(role)
         regs.relist()

@@ -189,7 +189,7 @@ def test_the_routes_are_live_again_when_an_entry_of_the_role_is_added_back(world
     delete(world, "scarlett")
     assert rests(world, "kick")
     for entry in (KICK, SNARE):
-        world.store.adopt(dict(entry))
+        world.store.hold(dict(entry))
     world.dev_reg.relist()
     assert held(world) >= {"scarlett", "kick", "snare"}
     assert not rests(world, "kick") and not rests(world, "snare")

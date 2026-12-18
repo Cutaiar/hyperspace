@@ -28,6 +28,7 @@ import hashlib
 import math
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import undo_demo as demo
 from fake_hands import hand
@@ -36,6 +37,7 @@ from hyperspace import hands
 from hyperspace.hands import panel as hands_panel
 from hyperspace.hands.core import BOX_EDGE, BOX_MARGIN
 from hyperspace.routing import Binding
+from hyperspace.surface import hands as surface_hands
 
 say = demo.say
 # a calibration with ranges and no box
@@ -56,6 +58,13 @@ def open_hands(r) -> None:
     """A HandsIO as app._open_hands makes it, on the synthetic tracker."""
     r.hands_io = hands.HandsIO(r.settings, {"out": ""}, source=r.tracker,
                                clock=lambda: r.t, cal_path=cal_path())
+
+
+def glyphs(io) -> str:
+    """The status line's hand glyphs, from the tracker state the surface reads
+    off a registry whose one hands device is `io`."""
+    regs = SimpleNamespace(devices=[SimpleNamespace(kind="hands", role="hands", io=io)])
+    return hands_panel._ins(surface_hands.read(regs)["tracker"])
 
 
 def sweep_path(t: float) -> tuple:
@@ -111,7 +120,7 @@ def main() -> None:
     st = io.state[io.axis("right.y")]
     say(f"    box loaded: {io.box}")
     say(f"    right.y range from the file: {st.lo} … {st.hi} mm")
-    say(f"    a right palm at (600, 900, 500) mm, far past every range: status {hands_panel._ins(io)}"
+    say(f"    a right palm at (600, 900, 500) mm, far past every range: status {glyphs(io)}"
         f"   (in: no box bounds it)")
     after = path.read_bytes()
     say(f"    after construction and 120 frames: sha256 {sha(before)} -> {sha(after)}, "
@@ -132,7 +141,7 @@ def main() -> None:
 
     say()
     target = next(pid for pid in ("instances.1.amplitude", "shape.1.depth4", "shape.1.bright")
-                  if r.router.table.owner(pid) is None)
+                  if pid in r.reg and r.router.table.owner(pid) is None)
     r.router.table.add(Binding("hand:right.y", target, "position"))
     p = r.reg[target]
     face = io.box["x"][1]
@@ -150,7 +159,7 @@ def main() -> None:
     for n, x in enumerate(xs):
         demo.frames(r, hands_at=lambda t, x=x: (hand("right", "open", (x, 300.0, 0.0)),))
         lane = io.lanes()[k_y]
-        rows.append((n, x, hands_panel._ins(io), "NaN  " if math.isnan(lane) else f"{lane:.3f}",
+        rows.append((n, x, glyphs(io), "NaN  " if math.isnan(lane) else f"{lane:.3f}",
                      p.fmt(p.value), "holds it" if p.modulated else "let go: the base",
                      io.present["right"]))
     edges = {n for n in range(1, len(rows)) if rows[n][6] != rows[n - 1][6]}
@@ -173,7 +182,7 @@ def main() -> None:
     say(f"    box in memory: {io.box}   in the file: "
         + " ".join(path.read_text().split('"box":')[1].split())[:-2])
     demo.frames(r, 2, hands_at=far)
-    say(f"    the far right palm again: status {hands_panel._ins(io)}")
+    say(f"    the far right palm again: status {glyphs(io)}")
     say(f"    files: {listing(path)}")
 
     if "--out" in sys.argv:

@@ -16,9 +16,9 @@ answered for it, so nothing here is a real right-click.
   learn    the menu's Learn desk / Learn hand ▸ left / right;
            the meta controller's two wrong-hand cases replayed with a bare learn
            and with "Learn hand ▸ left"; a knob bump during a hand learn
-           doing its own job; a fader and SHIFT working through a desk
-           learn; the global layer refusing and leaving it armed — with
-           the footer's line at each step.
+           doing its own job; SHIFT through a desk learn, a fader and a
+           knob on the global layer refused and the learn left armed —
+           with the footer's line at each step.
 
 It always runs on a fresh temp home of its own (`undo_demo` sets
 `HYPERSPACE_HOME` before anything reads it): it cannot touch ~/Hyperspace.
@@ -30,6 +30,7 @@ It always runs on a fresh temp home of its own (`undo_demo` sets
 # HYPERSPACE_HOME to a temp home before anything reads it
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,7 +39,7 @@ import undo_demo as demo
 
 import pytest
 from imgui_bundle import imgui, implot
-from support.ui_shell import SHAPE_BODY
+from support.ui_shell import SHAPE_BODY, give_client
 from support.ui_shell import menu as read_menu
 
 from hyperspace import learn, undo
@@ -48,6 +49,19 @@ from hyperspace.routing import Binding
 from hyperspace.ui import Panel, apply_style, load_fonts
 
 say = demo.say
+# the loadable patch the demo starts on: its frame holds the shape, and its
+# desk rows put a knob on shape.1.speed
+START = "clouds/cloud-test"
+
+
+def start_patch(r) -> None:
+    """Copy `START` from the repo's loadable patches into the temp home's
+    library and load it, as a performer's pick from the strip would."""
+    folder, name = START.split("/")
+    dest = demo.HOME / LOADABLE / folder
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copy(demo.ROOT / "loadable" / folder / f"{name}.json", dest)
+    r.lib.load(LOADABLE, START)
 
 
 def panel_over(r) -> Panel:
@@ -64,6 +78,9 @@ def panel_over(r) -> Panel:
     panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
     panel.midi = r.midi
+    api, _ = give_client(panel, r.reg, loaded_patch=r.loaded_patch, clock=r.clock,
+                         control=r.control, audio=r.audio, router=r.router, view=r.view)
+    api.deck.learn = r.learn
     return panel
 
 
@@ -105,6 +122,7 @@ def unbind_pass(r, panel, pid: str, fader: str) -> list[str]:
     def state():
         return [(b.to_json(), b.layer) for b in t.bindings]
     was = state()
+    # the table's place is meta.desk in the home's store (`routing.DeskPlace`)
     on_disk = t.path.read_text() if t.path.exists() else None
     items = show_menu(r, panel, pid, SHAPE_BODY)
     say()
@@ -128,6 +146,7 @@ def unbind_pass(r, panel, pid: str, fader: str) -> list[str]:
 
 def unbind_demo() -> None:
     r = demo.boot()
+    start_patch(r)
     panel = panel_over(r)
     demo.frames(r, 5)
     r.undo.clear()
@@ -140,9 +159,10 @@ def unbind_demo() -> None:
     say(f"home: <home>  ·  preset: {r.lib.current(LOADABLE)}  ·  "
         f"{len(t.routes())} routes, {len(t.desk())} desk rows")
     say()
-    say(f"0. {pid} in this preset has a knob and a hand route; add an LFO route, switched off")
+    say(f"0. {pid} in this preset has a knob; add a hand route, and an LFO route switched off")
     say("   (one performer per parameter: a second enabled route would be the Replace / Keep "
         "prompt)")
+    t.add(Binding("hand:right.y", pid, "push", 0.5))
     t.add(Binding("lfo:0", pid, "push", 0.3, enabled=False))
     demo.settle(r)
     r.undo.clear()
@@ -237,6 +257,7 @@ def learn_demo() -> None:
     from hyperspace import apc40
 
     r = demo.boot()
+    start_patch(r)
     panel = panel_over(r)
     demo.frames(r, 5)
     r.undo.clear()
@@ -278,17 +299,18 @@ def learn_demo() -> None:
     lrn.arm(None)
     step(r, panel, "click the footer's line (Learn.arm(None))")
     say()
-    say("4. A fader and SHIFT work through a desk learn; the global layer refuses and it "
-        "stays armed")
+    say("4. SHIFT works through a desk learn; a fader and a knob on the global layer are "
+        "refused and it stays armed")
     lrn.arm(pid, "desk")
     step(r, panel, f"right-click {reg[pid].label} → Learn desk")
-    post = reg["band.2.post"]
+    step(r, panel, "press SHIFT", note(apc40.N_SHIFT), note(apc40.N_SHIFT, 0))
+    say(f"      layer: {table.layer}  ·  still armed: {lrn.learning}")
+    post = reg[apc40.SHIFT_FADERS[2]]       # S3 on the global layer: band 3's output drive
     p0 = post.text()
     step(r, panel, "move S3 (track fader 3)", cc(apc40.CC_FADER, at(post), 2),
          cc(apc40.CC_FADER, min(127, at(post) + 25), 2))
-    say(f"      {post.label} (band 3) {p0} → {post.text()}  ·  still armed: {lrn.learning}")
-    step(r, panel, "press SHIFT", note(apc40.N_SHIFT), note(apc40.N_SHIFT, 0))
-    say(f"      layer: {table.layer}  ·  still armed: {lrn.learning}")
+    say(f"      {post.label} (band 3) {p0} → {post.text()}  ·  refused: {lrn.refused}  ·  "
+        f"still armed: {lrn.learning}")
     step(r, panel, "turn K1 (track knob 1)", cc(0x30, 64))
     say(f"      refused: {lrn.refused}  ·  still armed: {lrn.learning}  ·  desk rows changed: "
         f"{[b.to_json() for b in table.desk()] != desk}")
@@ -309,6 +331,7 @@ def learn_demo() -> None:
         "on-screen desk")
     say("   takes clicks nothing can complete it, and the line says so")
     panel.midi = None
+    r.undo.clear()                  # the Ctrl+Z's line stands until the history moves
     footer(r, panel)
     r.t += 5.0
     lrn.arm(pid, "desk")

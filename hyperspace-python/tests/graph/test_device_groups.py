@@ -111,7 +111,7 @@ class _Store:
     def __init__(self, raw=()):
         self.raw = [dict(e) for e in raw]
 
-    def adopt(self, entry):
+    def hold(self, entry):
         self.raw.append(dict(entry))
         return entry["role"]
 

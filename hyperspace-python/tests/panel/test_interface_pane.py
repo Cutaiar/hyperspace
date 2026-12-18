@@ -253,7 +253,7 @@ def test_a_name_typed_for_an_analyzer_no_longer_listed_is_forgotten(rig):
 
 def test_rows_scrolled_out_of_the_pane_do_not_ask_whether_they_moved(rig, monkeypatch):
     for k in range(4, 22):
-        rig.store.adopt(interface_map.analyzer_entry("scarlett", f"scarlett-{k}", "", (1,)))
+        rig.store.hold(interface_map.analyzer_entry("scarlett", f"scarlett-{k}", "", (1,)))
     rig.panel.devices.relist()
     for e in rig.store.raw:
         rig.panel.control.current[e["role"]] = "Balanced"

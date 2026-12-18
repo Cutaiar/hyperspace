@@ -26,7 +26,7 @@ from ._1 import VIEW, rgba
 moderngl = pytest.importorskip("moderngl")
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "tests" / "golden" / "frames" / "frames.json"
+MANIFEST = ROOT / "tests" / "golden" / "frames" / "frames.json"  # DEBT: golden-manifest-old-states
 
 
 def _tool():
