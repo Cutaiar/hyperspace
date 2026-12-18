@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 from support.analyzer import feed
 from support.loadable import boot
+from support.ui_shell import answered
 
 from hyperspace import modifiers as M
 from hyperspace import routing, ui_routing, undo
@@ -365,11 +366,11 @@ def test_adding_editing_or_repicking_a_modifier_is_one_undo_step(rig):
     u = undo.Undo(reg, table)
     undo.install(u)
     try:
-        m = table.modifier(ui_routing.add_modifier(panel, "scale", ["lane@analyzer:0"],
-                                                   mul=2.0)["id"])
+        m = table.modifier(answered(panel, ui_routing.add_modifier(panel, "scale", ["lane@analyzer:0"],
+                                                   mul=2.0))["id"])
         u.tick(1.0)
         u.tick(2.0)
-        ui_routing.set_modifier_input(panel, m.id, 0, "lane@analyzer:1")
+        answered(panel, ui_routing.set_modifier_input(panel, m.id, 0, "lane@analyzer:1"))
         u.tick(3.0)
         u.tick(4.0)
         new = table.modifier(m.id)

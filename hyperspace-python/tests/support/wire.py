@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from hyperspace import devices, lfo, library, surface, ui_client, undo
+from hyperspace import devices, graphmodel, lfo, library, surface, ui_client, undo
 from hyperspace.deck import Deck, MetaController
 from hyperspace.surface import Batch, Client, Refusal, Reply
 from hyperspace.surface.wire import server as wire_server
@@ -141,6 +141,9 @@ class Engine:
 # which the engine holds for a panel (the server hands `Surface.hello` the
 # meta controller's panel pointer); its answer as the welcome's client id and
 # role, the session then found by that id, as a connection finds its own.
+# GRAPH's read crosses as a client in another process reads it: the JSON read
+# (`Surface.graph_json`) and the view held on this side (`graphmodel.Held`),
+# so the canvas draws the decoded view and is sent only what moved.
 # `EXEMPT` names the calls that cannot cross yet, each with its DEBT entry.
 # `encode_clients(monkeypatch)` makes every `PanelClient` built while it
 # holds speak through these (`tests/conftest.py`, for `tests/panel/` under
@@ -149,9 +152,7 @@ class Engine:
 ENCODED_ENV = "HYPERSPACE_ENCODED"
 
 # call → the DEBT entry that says why it cannot cross the wire yet
-EXEMPT = {
-    "graph": "graph-read-dataclasses",
-}
+EXEMPT: dict[str, str] = {}
 
 
 class Unfit(TypeError):
@@ -227,6 +228,14 @@ class Encoded:
             return crossed(got, "Surface.hello's answer", t, "hello")
         said = crossed({"client": got.id, "role": got.role}, "Surface.hello's answer", t, "hello")
         return self._api.clients[said["client"]]
+
+    def graph(self, by: Client, opened: Any = ()) -> Any:
+        """GRAPH's read as a client in another process makes it: the JSON
+        read (`Surface.graph_json`) saying what this side holds, its answer
+        taken into the view held here (`graphmodel.Held`)."""
+        held = self.__dict__.setdefault("held", {}).setdefault(by.id, graphmodel.Held())
+        got = self._call("graph", self._api.graph_json, (by, list(opened)), {"since": held.since()})
+        return got if isinstance(got, Refusal) else held.take(got)
 
     def _call(self, name: str, fn: Callable[..., Any], args: tuple, kwargs: dict[str, Any]) -> Any:
         t = self.traffic

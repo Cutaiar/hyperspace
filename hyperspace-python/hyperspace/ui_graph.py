@@ -1741,8 +1741,8 @@ def _copy_paste(panel, st: dict, view: graphmodel.View) -> None:
     if not clip:
         _note(st, PASTE_NOTHING)
         return
-    if _add_node(panel, "slot", clip["of"])[1] is None:
-        select_node(panel, clip["of"])
+    _add_node(panel, "slot", clip["of"]).then(
+        lambda a: select_node(panel, clip["of"]) if a[1] is None else None)
 
 
 def _tidy_key(panel, st: dict) -> None:
@@ -4197,70 +4197,76 @@ def group_at(view: graphmodel.View, name: str):
 
 
 
-def _group_ask(panel, cmd: Command) -> tuple[str | None, dict]:
-    """Group verb `cmd` landed now (`PanelClient.ask`) under the graph epoch
-    the page drew: (its refusal in the engine's words, or None; what it
-    landed: the reply's result)."""
+def _group_ask(panel, cmd: Command) -> ui_client.Asked:
+    """Group verb `cmd` queued (`PanelClient.ask`) under the graph epoch the
+    page drew; what comes of it: (its refusal in the engine's words, or
+    None; what it landed: the reply's result)."""
     client = ui_client.of(panel)
     if client is None:
-        return None, {}
+        return ui_client.Asked.now((None, {}))
     view = _state(panel).get("view")
-    reply = client.ask(cmd, epoch=getattr(view, "epoch", None))
-    if not reply.ok:
-        return (reply.refusal.words if reply.refusal is not None else ""), {}
-    return None, reply.results[0]
+
+    def heard(reply) -> tuple[str | None, dict]:
+        if not reply.ok:
+            return (reply.refusal.words if reply.refusal is not None else ""), {}
+        return None, reply.results[0]
+    return client.ask(cmd, epoch=getattr(view, "epoch", None), heard=heard)
 
 
 
 
-def _group_landed(panel, cmd: Command) -> str | None:
-    """`cmd` landed (`_group_ask`): a refusal, or what it left out, on the
-    footer's warning; what landed on its line. Returns the refusal."""
-    why, got = _group_ask(panel, cmd)
-    st = _state(panel)
-    _note(st, why or got.get("refused") or None)
-    if why is None and got.get("said"):
-        st["said"] = got["said"]
-    return why
+def _group_landed(panel, cmd: Command) -> ui_client.Asked:
+    """`cmd` queued (`_group_ask`), heard: a refusal, or what it left out, on
+    the footer's warning; what landed on its line. Comes to the refusal."""
+    def heard(answer: tuple[str | None, dict]) -> str | None:
+        why, got = answer
+        st = _state(panel)
+        _note(st, why or got.get("refused") or None)
+        if why is None and got.get("said"):
+            st["said"] = got["said"]
+        return why
+    return _group_ask(panel, cmd).then(heard)
 
 
-def group_nodes(panel, ids) -> str | None:
+def group_nodes(panel, ids) -> ui_client.Asked:
     """Group: canvas ids `ids` made one group, folded — what
     group's rule leaves out said on the footer ("output.all is the meta controller's
-    window; left out"). Returns the new group's id, or None."""
-    why, got = _group_ask(panel, Command("group", "", {"nodes": list(ids)}))
-    st = _state(panel)
-    _note(st, why or got.get("refused") or None)
-    if why is None:
-        st["said"] = got.get("said", "")
-    return got.get("group")
+    window; left out"). Comes to the new group's id, or None."""
+    def heard(answer: tuple[str | None, dict]) -> str | None:
+        why, got = answer
+        st = _state(panel)
+        _note(st, why or got.get("refused") or None)
+        if why is None:
+            st["said"] = got.get("said", "")
+        return got.get("group")
+    return _group_ask(panel, Command("group", "", {"nodes": list(ids)})).then(heard)
 
 
-def ungroup(panel, gid: str) -> str | None:
+def ungroup(panel, gid: str) -> ui_client.Asked:
     """Ungroup: the group's entry gone, every node and cable where it was."""
     return _group_landed(panel, Command("ungroup", gid))
 
 
-def delete_group(panel, gid: str) -> str | None:
+def delete_group(panel, gid: str) -> ui_client.Asked:
     """Delete group: every member node deleted, the group with them, one undo
     step (`Edit.delete_group`)."""
     return _group_landed(panel, Command("delete_group", gid))
 
 
-def rename_group(panel, gid: str, name: str) -> str | None:
+def rename_group(panel, gid: str, name: str) -> ui_client.Asked:
     return _group_landed(panel, Command("rename_group", gid, {"name": name}))
 
 
-def set_open(panel, gid: str, on: bool) -> str | None:
+def set_open(panel, gid: str, on: bool) -> ui_client.Asked:
     """Open (`+`) or Fold (`-`) a group: the loadable patch's, one undo step."""
     return _group_landed(panel, Command("open_group", gid, {"on": bool(on)}))
 
 
-def leave_group(panel, gid: str, nid: str) -> str | None:
+def leave_group(panel, gid: str, nid: str) -> ui_client.Asked:
     return leave_groups(panel, [(gid, nid)])
 
 
-def leave_groups(panel, moves) -> str | None:
+def leave_groups(panel, moves) -> ui_client.Asked:
     """Members dropped out of their regions together — ``(group id, node
     id)`` each — one undo step (the ``leave`` verb)."""
     return _group_landed(panel, Command("leave", "", {"moves": [[g, n] for g, n in moves]}))
@@ -4860,38 +4866,39 @@ def view_centre(panel) -> tuple[float, float]:
     return (round((x0 + x1) / 2 - px), round((y0 + y1) / 2 - py))
 
 
-def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> str | None:
-    """Spawn patch `slug`: the control API's ``spawn`` (landed at once,
+def spawn(panel, slug: str, at=None, splice=None, hand: bool = False) -> ui_client.Asked:
+    """Spawn patch `slug`: the control API's ``spawn`` (queued,
     `PanelClient.ask`), its layout placed at `at` (layout units; None: the
     canvas's centre). The engine lands it as one undo step, or, when its
     control rows collide with the loadable patch's or its devices are set up
     differently here, asks the spawn's question first (drawn by
     `ui_routing.modal`, every row the patch's). `splice`: a picture cable it
     was dropped on. `hand`: once landed, its nodes are in hand (`pick_up`:
-    the add menu's). Returns the refusal (said on the footer), or None."""
+    the add menu's). Comes to the refusal (said on the footer), or None."""
     st = _state(panel)
     client = ui_client.of(panel)
     if client is None:
         _note(st, graphmodel.NO_LIBRARY)
-        return graphmodel.NO_LIBRARY
+        return ui_client.Asked.now(graphmodel.NO_LIBRARY)
     at = view_centre(panel) if at is None else (float(at[0]), float(at[1]))
     args: dict = {"at": [at[0], at[1]]}
     if splice is not None:
         args["into"] = list(cable_ends(splice))
-    reply = client.ask(Command("spawn", slug, args))
-    if not reply.ok:
-        why = reply.refusal.words if reply.refusal is not None else graphmodel.NO_LIBRARY
-        _note(st, why)
-        return why
-    got = reply.results[0]
-    if "question" in got:
-        ui_routing.on_answer(panel, got["question"],
-                             lambda choice, res: _spawned(panel, res, hand))
-        _note(st, None)
-        st["said"] = got.get("said", "")
+    def heard(reply) -> str | None:
+        if not reply.ok:
+            why = reply.refusal.words if reply.refusal is not None else graphmodel.NO_LIBRARY
+            _note(st, why)
+            return why
+        got = reply.results[0]
+        if "question" in got:
+            ui_routing.on_answer(panel, got["question"],
+                                 lambda choice, res: _spawned(panel, res, hand))
+            _note(st, None)
+            st["said"] = got.get("said", "")
+            return None
+        _spawned(panel, got, hand)
         return None
-    _spawned(panel, got, hand)
-    return None
+    return client.ask(Command("spawn", slug, args), heard=heard)
 
 
 def cable_ends(cable) -> tuple[str, str]:
@@ -4917,11 +4924,16 @@ def _spawned(panel, got: dict, hand: bool) -> None:
         pick_up(panel, list(got["nodes"]))
 
 
-def wire_as_saved(panel, gid: str) -> str | None:
+def wire_as_saved(panel, gid: str) -> ui_client.Asked:
     """**wire as saved** on group `gid` (the ``wire_saved`` verb): what landed
-    on the footer's line, what was refused as its note. Returns the refusal,
+    on the footer's line, what was refused as its note. Comes to the refusal,
     or the pins refused while the rest landed."""
-    why, got = _group_ask(panel, Command("wire_saved", gid))
+    return _group_ask(panel, Command("wire_saved", gid)).then(lambda a: _group_said(panel, *a))
+
+
+def _group_said(panel, why: str | None, got: dict) -> str | None:
+    """A group verb's reply on the footer: what was refused as its note, what
+    landed on its line. Returns the refusal, or what it left out."""
     why = why or got.get("refused") or None
     st = _state(panel)
     st["note"] = why or ""
@@ -4929,18 +4941,14 @@ def wire_as_saved(panel, gid: str) -> str | None:
     return why
 
 
-def take_over(panel, asked: dict) -> str | None:
+def take_over(panel, asked: dict) -> ui_client.Asked:
     """The take-over chip pressed (the ``take_over`` verb): what landed and
     what was cut on the footer's line, what stays refused as its note. `asked`
     is the plan the chip showed; one that moved since is refused in the
-    engine's words, nothing cut."""
-    why, got = _group_ask(panel, Command("take_over", asked["gid"],
-                                         {"cuts": asked["cuts"], "wires": asked["wires"]}))
-    why = why or got.get("refused") or None
-    st = _state(panel)
-    st["note"] = why or ""
-    st["said"] = got.get("said") or ""
-    return why
+    engine's words, nothing cut. Comes to the refusal, or None."""
+    return _group_ask(panel, Command("take_over", asked["gid"],
+                                     {"cuts": asked["cuts"], "wires": asked["wires"]})
+                      ).then(lambda a: _group_said(panel, *a))
 
 
 def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
@@ -5982,8 +5990,10 @@ def _hover(st: dict, view: graphmodel.View, panel=None) -> None:
 # deleted cable's `DELETE["render"]`, a deleted node's
 # `DELETE_NODE["render" / "output"]`; each handler accepts or rejects the
 # widget's item itself. Each is a command the engine lands as one undo
-# step only when it lands (`_node_said`, `cable_send`). A refusal is the
-# footer's warning; a landing's words are `st["said"]`.
+# step only when it lands (`_node_said`, `cable_send`), queued for the
+# scene-setter slot; what the page does with its reply runs when the reply
+# is heard (`PanelClient.ask`). A refusal is the footer's warning; a
+# landing's words are `st["said"]`.
 
 
 
@@ -6042,43 +6052,46 @@ def _create_render(panel, st: dict, view: graphmodel.View, a: str, b: str) -> No
 def _delete_render_cable(panel, st: dict, view: graphmodel.View, c) -> None:
     """Delete pressed on a render cable: its wire out of the section
     (any wire — the run's, the look-back's, the scene's geometry; only
-    one the section does not have is refused, in words). A cable of a
-    render node this delete just took out goes with it, saying nothing over
-    the node's words."""
-    gone = st.get("dropped") or set()
-    if view is not None and gone and any(
-            view.pins.get(p, ("",))[0] in gone for p in (c.src_port, c.dst_port)):
-        ed.accept_deleted_item()
-        return
-    if isinstance(disconnect(panel, c), dict):
-        ed.accept_deleted_item()
-    else:
+    one the section does not have is refused, in words, when the reply is
+    heard: the cable is drawn again). A cable of a render node this delete
+    takes out goes with the node, saying nothing over the node's words;
+    if the engine refuses the node, the cable is taken out on its own."""
+    gone = st.get("dropped") or {}
+    node = next((gone[nid] for p in (c.src_port, c.dst_port)
+                 if (nid := view.pins.get(p, ("",))[0]) in gone), None) if view is not None else None
+    if ui_client.of(panel) is None:
         ed.reject_deleted_item()
+        return
+    if node is not None:
+        node.then(lambda why: disconnect(panel, c) if why is not None else None)
+    else:
+        disconnect(panel, c)
+    ed.accept_deleted_item()
 
 
 def _delete_render_node(panel, st: dict, view: graphmodel.View, n) -> None:
     """Delete pressed on a render node: any node of the section out of the
     graph with its wires; a window keeps itself, its wires
     gone (said, accepted as an edit: the node stays drawn); the camera is
-    the look's one, refused in words."""
-    if delete_render_node(panel, st, n) is None:
-        st.setdefault("dropped", set()).add(n.id)
-        ed.accept_deleted_item(False)
-    else:
-        ed.reject_deleted_item()
+    the look's one, refused in words when the reply is heard (the node is
+    drawn again)."""
+    st.setdefault("dropped", {})[n.id] = delete_render_node(panel, st, n)
+    ed.accept_deleted_item(False)
 
 
-def delete_render_node(panel, st: dict, n) -> str | None:
+def delete_render_node(panel, st: dict, n) -> ui_client.Asked:
     """A render node deleted (the Delete key, its menu): an idle one the
     picker brought on goes off the canvas (`take_off`); any other out of
-    the section (the ``drop`` verb), its reveal with it. Returns the
-    refusal, or None."""
+    the section (the ``drop`` verb), its reveal with it once it lands.
+    Comes to the refusal, or None."""
     if take_off(st, n) is not None:
-        return None
-    why = _node_said(panel, st, Command("drop", n.id))[1]
-    if why is None:
-        st.setdefault("revealed", set()).discard(n.id)
-    return why
+        return ui_client.Asked.now(None)
+
+    def heard(answer: tuple[dict, str | None]) -> str | None:
+        if answer[1] is None:
+            st.setdefault("revealed", set()).discard(n.id)
+        return answer[1]
+    return _node_said(panel, st, Command("drop", n.id)).then(heard)
 
 
 EFFECTS_GROUP = "effects"             # the picker group the effect picker replaces
@@ -6096,15 +6109,15 @@ def effect_picker(panel, st: dict, view: graphmodel.View) -> str | None:
     return fxpick.draw(st, panel, lambda f: pick_effect(panel, view, s, f))
 
 
-def pick_effect(panel, view: graphmodel.View, s: dict, file: str) -> str | None:
+def pick_effect(panel, view: graphmodel.View, s: dict, file: str) -> ui_client.Asked:
     """The picker's click on `file`: in "add" mode `add_render` where the
     menu opened (unwired, as effects ▸ <file> was); in "insert" mode
     `insert_effect` on the cable the menu was opened on (wired, as insert ▸
-    effects ▸ <file> was). Returns the refusal, or None."""
+    effects ▸ <file> was). Comes to the refusal, or None."""
     if s.get("mode") == "insert":
         c = next((x for x in view.cables if x.id == s.get("cable")), None)
         if c is None:
-            return PICKED_CABLE_GONE
+            return ui_client.Asked.now(PICKED_CABLE_GONE)
         return insert_effect(panel, c, file, s.get("at"))
     return _add_picked(panel, "effect", file, s.get("at"))
 
@@ -6146,9 +6159,9 @@ def render_picker(panel, at, m: ui_menu.Menu) -> None:
                     _channels_menu(panel, items, at, m)
 
 
-def _add_picked(panel, kind: str, file: str | None, at) -> str | None:
+def _add_picked(panel, kind: str, file: str | None, at) -> ui_client.Asked:
     """A picker's item picked: a render node of `kind` added (`add_render`)
-    where the menu opened. Returns the refusal, or None."""
+    where the menu opened. Comes to the refusal, or None."""
     return add_render(panel, kind, file, at)
 
 
@@ -6164,82 +6177,86 @@ def _channels_menu(panel, items, at, m: ui_menu.Menu) -> None:
             m.item(label, lambda port=port: switch_channels(panel, port, at))
 
 
-def switch_channels(panel, port: str, at=None) -> str | None:
+def switch_channels(panel, port: str, at=None) -> ui_client.Asked:
     """A switch over the patch's channels into `port` (the graph verb
-    ``switch_channels``), one undo step, put where the menu opened. Returns
-    the refusal, or None."""
+    ``switch_channels``), one undo step, put where the menu opened once it
+    lands. Comes to the refusal, or None."""
     st = _state(panel)
-    got: dict = {}
-    why = side_ask(panel, st.get("view"), Command("switch_channels", port),
-                   f"switch over the channels into {port}", got)
-    if why is None and got.get("added"):
-        _place_new(panel, f"render:{got['added']}", at)
-    return why
+
+    def landed(got: dict) -> None:
+        if got.get("added"):
+            _place_new(panel, f"render:{got['added']}", at)
+    return side_ask(panel, st.get("view"), Command("switch_channels", port),
+                    f"switch over the channels into {port}", landed)
 
 
-def add_render(panel, kind: str, file: str | None = None, at=None):
+def add_render(panel, kind: str, file: str | None = None, at=None) -> ui_client.Asked:
     """A render node the picker adds (the ``add_node`` verb, `file` what it
     is of), one undo step, put where the menu opened — a starter's group
-    laid left to right from there. Returns the refusal, or None."""
-    return _add_node(panel, kind, file, at)[1]
+    laid left to right from there. Comes to the refusal, or None."""
+    return _add_node(panel, kind, file, at).then(lambda a: a[1])
 
 
-def add_starter(panel, which: str, cable=None, at=None) -> str | None:
+def add_starter(panel, which: str, cable=None, at=None) -> ui_client.Asked:
     """A starter (``add_node`` of a ``starter``) — on picture cable `cable`
     (a drawn cable or its two ends), from its menu, or (None) from the
     picker — one undo step, its new nodes laid left to right from where the
-    menu opened. Returns the refusal, or None."""
+    menu opened. Comes to the refusal, or None."""
     into = None if cable is None else list(
         cable_ends(cable) if isinstance(cable, graphmodel.VCable) else cable)
-    return _add_node(panel, "starter", which, at, into=into)[1]
+    return _add_node(panel, "starter", which, at, into=into).then(lambda a: a[1])
 
 
 def insert_node(panel, cable: graphmodel.VCable, kind: str, file: str | None = None,
-                inlet: str | None = None, at=None) -> str | None:
+                inlet: str | None = None, at=None) -> ui_client.Asked:
     """A render cable's "insert ▸":
     a new node of `kind` (`graphview.INSERT_PORTS`;
     an effect `file`) made and spliced into the cable in one undo step
     (`Edit.insert_node`), put where the menu opened (on the cable), never
     left to the layout. A kind with several inlets and no `inlet` chosen
     opens the chooser instead (`st["onto"]` with `insert`: the pick calls
-    this again with the inlet). Returns the refusal, or None."""
+    this again with the inlet). Comes to the refusal, or None."""
     client = ui_client.of(panel)
     ins = tuple(client.inlets(kind)) if client is not None else ()
     if len(ins) > 1 and inlet is None:
         _state(panel)["onto"] = {"node": None, "insert": (kind, file), "cables": [cable.id],
                                  "inlets": ins, "at": at, "open": True}
-        return None
-    return _add_node(panel, kind, file, at, into=list(cable_ends(cable)), inlet=inlet)[1]
+        return ui_client.Asked.now(None)
+    return _add_node(panel, kind, file, at, into=list(cable_ends(cable)), inlet=inlet).then(
+        lambda a: a[1])
 
 
-def _node_said(panel, st: dict, cmd: Command, label: str = "") -> tuple[dict, str | None]:
-    """One node verb landed at once (`PanelClient.ask`), one undo step named
-    `label` (else what `_step_label` says): its result and None, or ``{}``
-    and the refusal in the engine's words. A verb that names the view's ids
-    (a node, a pin, a cable's ends) is sent under the epoch the page's view
-    was read in. Said as a render edit is: the refusal on the footer
-    (`_note`), else the landing's words as its line."""
+def _node_said(panel, st: dict, cmd: Command, label: str = "") -> ui_client.Asked:
+    """One node verb queued (`PanelClient.ask`), one undo step named
+    `label` (else what `_step_label` says); what comes of it: its result and
+    None, or ``{}`` and the refusal in the engine's words. A verb that names
+    the view's ids (a node, a pin, a cable's ends) is sent under the epoch
+    the page's view was read in. Said as a render edit is, when heard: the
+    refusal on the footer (`_note`), else the landing's words as its line."""
     client = ui_client.of(panel)
     if client is None:
-        return {}, None
+        return ui_client.Asked.now(({}, None))
     named = cmd.verb != "add_node" or "into" in cmd.args
     epoch = getattr(st.get("view"), "epoch", None) if named else None
-    reply = client.ask(cmd, label=label or _step_label(cmd), epoch=epoch)
-    if not reply.ok:
-        why = reply.refusal.words if reply.refusal is not None else ""
-        _note(st, why)
-        return {}, why
-    got = reply.results[0] if reply.results else {}
-    _note(st, None)
-    st["said"] = got.get("said", "")
-    return got, None
+
+    def heard(reply) -> tuple[dict, str | None]:
+        if not reply.ok:
+            why = reply.refusal.words if reply.refusal is not None else ""
+            _note(st, why)
+            return {}, why
+        got = reply.results[0] if reply.results else {}
+        _note(st, None)
+        st["said"] = got.get("said", "")
+        return got, None
+    return client.ask(cmd, label=label or _step_label(cmd), epoch=epoch, heard=heard)
 
 
-def set_node(panel, nid: str, what: str, value) -> str | None:
+def set_node(panel, nid: str, what: str, value) -> ui_client.Asked:
     """Render node `nid`'s setting `what` (``draw``, ``blend``, ``device``,
     ``key``) set to `value`: the ``set_node`` verb, one undo step, said on
-    the head. Returns the refusal, or None."""
-    return _node_said(panel, _state(panel), Command("set_node", nid, {what: value}))[1]
+    the head. Comes to the refusal, or None."""
+    return _node_said(panel, _state(panel), Command("set_node", nid, {what: value})).then(
+        lambda a: a[1])
 
 
 def _step_label(cmd: Command) -> str:
@@ -6261,12 +6278,12 @@ def _layout_at(st: dict, at) -> list[int]:
 
 
 def _add_node(panel, kind: str, of: str | None = None, at=None, *, into=None,
-              inlet: str | None = None) -> tuple[list[str], str | None]:
+              inlet: str | None = None) -> ui_client.Asked:
     """A node the picker or an insert ▸ adds: the ``add_node`` verb, its
     start at `at` (the menu's point; an `InHand` point picks what it made
     up). Each node it made is drawn (`reveal_node`); one the patch already
-    held a place for is put at `at` on this panel alone (`_place_new`).
-    Returns (the canvas ids made, None), or ([], the refusal)."""
+    held a place for is put at `at` on this panel alone (`_place_new`),
+    once landed. Comes to (the canvas ids made, None), or ([], the refusal)."""
     st = _state(panel)
     args: dict = {}
     if of is not None:
@@ -6277,21 +6294,22 @@ def _add_node(panel, kind: str, of: str | None = None, at=None, *, into=None,
         args["into"] = list(into)
     if inlet is not None:
         args["inlet"] = inlet
-    got, why = _node_said(panel, st, Command("add_node", kind, args))
-    if why is not None or not got:
-        return [], why
-    made, laid = list(got.get("nodes", ())), got.get("laid", {})
-    for nid in made:
-        if at and nid not in laid:
-            _place_new(panel, nid, at)
-        else:
-            reveal_node(st, nid)
-    if isinstance(at, InHand) and made:
-        pick_up(panel, made)
-    return made, None
+    def heard(answer: tuple[dict, str | None]) -> tuple[list[str], str | None]:
+        got, why = answer
+        if why is not None or not got:
+            return [], why
+        made, laid = list(got.get("nodes", ())), got.get("laid", {})
+        for nid in made:
+            if at and nid not in laid:
+                _place_new(panel, nid, at)
+            else:
+                reveal_node(st, nid)
+        if isinstance(at, InHand) and made:
+            pick_up(panel, made)
+        return made, None
+    return _node_said(panel, st, Command("add_node", kind, args)).then(heard)
 
-
-def insert_effect(panel, cable: graphmodel.VCable, file: str, at=None) -> str | None:
+def insert_effect(panel, cable: graphmodel.VCable, file: str, at=None) -> ui_client.Asked:
     """A render cable's "insert ▸ effects ▸ <file>": the next
     instance of `file` onto it — `insert_node` for an effect."""
     return insert_node(panel, cable, "effect", file, None, at)
@@ -6387,13 +6405,13 @@ def node_below(st: dict, nid: str) -> tuple[float, float] | None:
     return (p.x, p.y + size.y + graphmodel.GAP)
 
 
-def add_feedback_after(panel, nid: str, feed: tuple[str, str], at=None) -> str | None:
+def add_feedback_after(panel, nid: str, feed: tuple[str, str], at=None) -> ui_client.Asked:
     """The feedback starter (`add_starter("feedback")`) on picture cable
     `feed` (its two ends, as the node menu's read names the cables out of
     node `nid`'s picture) — the node menu's "add feedback after", one undo
     step, its three nodes laid left to right from `at`, else from under the
     node's box as the editor last drew it (`node_below`), else from where
-    the menu opened. Returns the refusal, or None."""
+    the menu opened. Comes to the refusal, or None."""
     if at is None:
         st = _state(panel)
         at = node_below(st, nid) or st.get("menu_at")
@@ -7246,27 +7264,29 @@ def cloud_device_names(roles: list[str], listed: list[str]) -> list[str]:
 
 
 def side_ask(panel, view: graphmodel.View | None, cmd: Command, label: str,
-             got: dict | None = None) -> str | None:
-    """`cmd`, a graph verb, landed now under `view`'s graph epoch, one undo
-    step: a refusal said on the footer in the engine's words, a landing's
-    words the footer's line, its result copied into `got`. Returns the
-    refusal, or None."""
+             then: Callable[[dict], object] | None = None) -> ui_client.Asked:
+    """`cmd`, a graph verb, queued under `view`'s graph epoch, one undo
+    step; heard: a refusal said on the footer in the engine's words, a
+    landing's words the footer's line, its result handed to `then`. Comes to
+    the refusal, or None."""
     st = _state(panel)
     client = ui_client.of(panel)
     if client is None:
         _note(st, graphmodel.NO_LIBRARY)
-        return graphmodel.NO_LIBRARY
-    reply = client.ask(cmd, label=label, epoch=view.epoch if view is not None else None)
-    if not reply.ok:
-        why = reply.refusal.words if reply.refusal is not None else graphmodel.NO_LIBRARY
-        _note(st, why)
-        return why
-    res = reply.results[0] if reply.results else {}
-    if got is not None:
-        got.update(res)
-    _note(st, None)
-    st["said"] = res.get("said", "")
-    return None
+        return ui_client.Asked.now(graphmodel.NO_LIBRARY)
+
+    def heard(reply) -> str | None:
+        if not reply.ok:
+            why = reply.refusal.words if reply.refusal is not None else graphmodel.NO_LIBRARY
+            _note(st, why)
+            return why
+        res = reply.results[0] if reply.results else {}
+        _note(st, None)
+        st["said"] = res.get("said", "")
+        if then is not None:
+            then(res)
+        return None
+    return client.ask(cmd, label=label, epoch=view.epoch if view is not None else None, heard=heard)
 
 
 def _cloud_device_row(panel, view: graphmodel.View, n: graphmodel.VNode) -> None:
@@ -7388,11 +7408,12 @@ class Refused(str):
     """A cable verb the engine refused, in its words."""
 
 
-def cable_send(panel, command: Command, label: str = ""):
+def cable_send(panel, command: Command, label: str = "") -> ui_client.Asked:
     """`command`, a cable verb (`connect`, `disconnect`, `insert_modifier`,
-    `put_onto`, `depth`), landed at once — one naming a cable by id under the
+    `put_onto`, `depth`), queued — one naming a cable by id under the
     epoch the page's view was read at (a ``connect`` names pins, which hold
-    across epochs, and is sent from any page's param menu): its result (`said`, or the `question` it asked, which ROUTING's
+    across epochs, and is sent from any page's param menu). What comes of
+    it: its result (`said`, or the `question` it asked, which ROUTING's
     modal draws), or `Refused` with the engine's words, said on the footer.
     What a landed picture cable says is the footer's line; a pair's step row,
     which is the meta controller's, says where its undo is on the footer.
@@ -7400,20 +7421,22 @@ def cable_send(panel, command: Command, label: str = ""):
     st = _state(panel)
     client = ui_client.of(panel)
     if client is None:
-        return None
+        return ui_client.Asked.now(None)
     epoch = None if command.verb == "connect" else getattr(st.get("view"), "epoch", None)
-    reply = client.ask(command, label=label, epoch=epoch)
-    if not reply.ok:
-        why = Refused(reply.refusal.words if reply.refusal is not None else "")
-        _note(st, why)
-        return why
-    got = reply.results[0] if reply.results else {}
-    _note(st, None)
-    if "question" not in got:
-        st["said"] = got.get("said", "")
-    if got.get("note"):
-        ui_routing.say_pair(panel, got["note"])
-    return got
+
+    def heard(reply):
+        if not reply.ok:
+            why = Refused(reply.refusal.words if reply.refusal is not None else "")
+            _note(st, why)
+            return why
+        got = reply.results[0] if reply.results else {}
+        _note(st, None)
+        if "question" not in got:
+            st["said"] = got.get("said", "")
+        if got.get("note"):
+            ui_routing.say_pair(panel, got["note"])
+        return got
+    return client.ask(command, label=label, epoch=epoch, heard=heard)
 
 
 
@@ -7425,7 +7448,7 @@ def _name(view: graphmodel.View | None, pin: str) -> str:
     return hit[1].param or hit[1].addr or f"{hit[0].label} {hit[1].name}"
 
 
-def connect(panel, a: str, b: str, *, named: bool = False):
+def connect(panel, a: str, b: str, *, named: bool = False) -> ui_client.Asked:
     """A cable dragged from pin `a` to pin `b` (either order): a route, a
     setter row, a macro's subscriber, a modifier's input, a cable's end
     moved, or a picture wired (``connect``, `cable_send`). `named`: an
@@ -7437,13 +7460,13 @@ def connect(panel, a: str, b: str, *, named: bool = False):
                       f"connect {_name(view, src)} → {_name(view, dst)}")
 
 
-def disconnect(panel, cable: graphmodel.VCable):
+def disconnect(panel, cable: graphmodel.VCable) -> ui_client.Asked:
     """Delete a cable (``disconnect``): a route and its depth subscribers, a
     loadable patch desk row, a subscriber, a modifier's input, a picture's wire."""
     return cable_send(panel, Command("disconnect", cable.id), f"delete cable {cable.id}")
 
 
-def insert_modifier(panel, cable: graphmodel.VCable, kind: str):
+def insert_modifier(panel, cable: graphmodel.VCable, kind: str) -> ui_client.Asked:
     """A modifier (`kind`, or an existing one's id) into `cable` (``insert_modifier``)."""
     return cable_send(panel, Command("insert_modifier", cable.id, {"kind": kind}),
                       f"insert {kind} into {cable.id}")
@@ -7634,39 +7657,43 @@ def in_view(panel) -> tuple[float, float]:
     return (round(sx + IN_VIEW_MARGIN[0] - px), round(sy + IN_VIEW_MARGIN[1] - py))
 
 
-def _value_added(panel, kind: str, of: str | None, at):
-    """A modifier, a voice or a macro the picker adds (`_add_node`): its node
-    id, or the refusal (a `Refused`, which the param menu's
+def _value_added(panel, kind: str, of: str | None, at) -> ui_client.Asked:
+    """A modifier, a voice or a macro the picker adds (`_add_node`): comes to
+    its node id, or the refusal (a `Refused`, which the param menu's
     "Route from ▸" says in the footer too)."""
-    made, why = _add_node(panel, kind, of, at)
-    if why is not None:
-        return Refused(why)
-    return made[0] if made else None
+    def heard(answer: tuple[list[str], str | None]):
+        made, why = answer
+        if why is not None:
+            return Refused(why)
+        return made[0] if made else None
+    return _add_node(panel, kind, of, at).then(heard)
 
 
-def add_modifier(panel, kind: str, at=None):
+def add_modifier(panel, kind: str, at=None) -> ui_client.Asked:
     """The picker's "+ modifier ▸ <kind>": a new node, placed at `at`. Its
     id, or the refusal."""
     return _value_added(panel, "modifier", kind, at)
 
 
-def show_macro(panel, mid: str, at=None):
+def show_macro(panel, mid: str, at=None) -> ui_client.Asked:
     """The picker's "+ macro ▸ <n>": the macro onto the canvas (its label set).
-    Its id, or the refusal."""
+    Comes to its id, or the refusal."""
     return _value_added(panel, "macro", mid, at)
 
 
-def remove_node(panel, nid: str):
+def remove_node(panel, nid: str) -> ui_client.Asked:
     """Delete a node (the ``drop`` verb): a modifier, a macro, a render
     node, an LFO or an extra envelope (through its bank), one undo step that
     carries the marks (the node may be a group's member: its undo puts it
     back in its group). A lane envelope is refused in the engine's words.
-    Returns the refusal, or None."""
+    Comes to the refusal, or None."""
     st = _state(panel)
-    why = _node_said(panel, st, Command("drop", nid))[1]
-    if why is None:                                     # its reveal goes
-        st.setdefault("revealed", set()).discard(nid)
-    return why
+
+    def heard(answer: tuple[dict, str | None]) -> str | None:
+        if answer[1] is None:                           # its reveal goes
+            st.setdefault("revealed", set()).discard(nid)
+        return answer[1]
+    return _node_said(panel, st, Command("drop", nid)).then(heard)
 
 
 def voice_refusal(panel, n) -> str | None:
@@ -7693,10 +7720,10 @@ def add_refusal(panel, scheme: str) -> str | None:
     return got["refusal"] if got is not None else None
 
 
-def add_voice(panel, scheme: str, at=None):
+def add_voice(panel, scheme: str, at=None) -> ui_client.Asked:
     """The picker's "LFO" / "envelope": a new voice in its bank, one undo
     step, placed at `at` in the loadable patch's layout (a bank's membership
-    is the loadable patch's). Its node id, or the refusal at the cap."""
+    is the loadable patch's). Comes to its node id, or the refusal at the cap."""
     return _value_added(panel, scheme, None, at)
 
 
@@ -7777,30 +7804,32 @@ def _footer_refusal(panel, res):
     return res
 
 
-def route_from(panel, src: str, pid: str):
+def route_from(panel, src: str, pid: str) -> ui_client.Asked:
     """The cable `src` → `pid`, as a drag on the page makes it (`connect`):
     a voice's ``out:`` pin into the ``mod`` stub (a route), a macro's
     ``bus:`` pin into the ``base`` stub (a base subscriber; an idle macro
-    named first, in the one step) — the result (naming the question where
-    it asks), or the refusal said (`_footer_refusal`)."""
+    named first, in the one step) — what comes of it is the result (naming
+    the question where it asks), or the refusal said (`_footer_refusal`)."""
     is_bus = graphmodel.pin_kind(src) == "bus"
     dst = f"{graphmodel.BASE if is_bus else graphmodel.MOD}:{pid}"
-    return _footer_refusal(panel, connect(panel, src, dst, named=is_bus))
+    return connect(panel, src, dst, named=is_bus).then(lambda got: _footer_refusal(panel, got))
 
 
 VOICE_WORDS = {"lfo": "LFO", "env": "envelope"}     # a bank's voice, as the picker names it
 
 
-def route_from_new(panel, scheme: str, pid: str):
+def route_from_new(panel, scheme: str, pid: str) -> ui_client.Asked:
     """"new LFO" / "new envelope": a new voice of the bank and its cable
     into `pid`'s ``mod`` stub (``connect`` with ``new``), one undo step
-    under the picker's label, "add LFO"; the new node is revealed. The
-    result, or the refusal said (`_footer_refusal`)."""
-    got = cable_send(panel, Command("connect", f"{graphmodel.MOD}:{pid}", {"new": scheme}),
-                     f"add {VOICE_WORDS.get(scheme, scheme)}")
-    if isinstance(got, dict) and got.get("node"):
-        _place_new(panel, got["node"], None)
-    return _footer_refusal(panel, got)
+    under the picker's label, "add LFO"; the new node is revealed once it
+    lands. What comes of it is the result, or the refusal said
+    (`_footer_refusal`)."""
+    def heard(got):
+        if isinstance(got, dict) and got.get("node"):
+            _place_new(panel, got["node"], None)
+        return _footer_refusal(panel, got)
+    return cable_send(panel, Command("connect", f"{graphmodel.MOD}:{pid}", {"new": scheme}),
+                      f"add {VOICE_WORDS.get(scheme, scheme)}").then(heard)
 
 
 def route_from_menu(panel, p, m: ui_menu.Menu) -> None:
@@ -7831,7 +7860,7 @@ def route_from_menu(panel, p, m: ui_menu.Menu) -> None:
 
 
 def dropped(panel, view: graphmodel.View, nid: str, centre, size=None,
-            lift: bool = False, zoom: float = 1.0) -> graphmodel.VCable | None:
+            lift: bool = False, zoom: float = 1.0) -> ui_client.Asked:
     """A node let go at `centre` (canvas units; `size` its box): what
     `onto_plan` lights while it is dragged happens (`drop_plan`). A free
     picture node goes onto the brightest picture cable under it — the one
@@ -7844,25 +7873,25 @@ def dropped(panel, view: graphmodel.View, nid: str, centre, size=None,
     wires either side of it closed over it, onto the cable — reordering
     the run; without ⌘ a drag only moves it on the canvas. Two cables as
     near as each other: a chooser opens (`st["onto"]`, `put_onto`) and
-    nothing changes until one is picked. Returns the cable it went into,
+    nothing changes until one is picked. Comes to the cable it went into,
     or None. `zoom` (canvas units a screen px) grows how near is near:
     `ui_graph_layout.drop_reach`."""
     plan = onto_plan(panel, view, nid, centre, size, lift, zoom)
-    return None if plan is None else drop_plan(panel, view, plan)
+    return ui_client.Asked.now(None) if plan is None else drop_plan(panel, view, plan)
 
 
-def drop_plan(panel, view: graphmodel.View, plan: dict) -> graphmodel.VCable | None:
+def drop_plan(panel, view: graphmodel.View, plan: dict) -> ui_client.Asked:
     """What `plan` (`onto_plan`'s) said letting go does, done: the chooser
     for a tie, else the node onto its best cable (`put_onto`); nothing
-    with nothing lit. Returns the cable it went into, or None."""
+    with nothing lit. Comes to the cable it went into, or None."""
     nid = plan["node"]
     if plan["best"] is None:
-        return None
+        return ui_client.Asked.now(None)
     if plan["tie"]:
         _state(panel)["onto"] = {"node": nid, "cables": plan["tie"], "open": True}
-        return None
+        return ui_client.Asked.now(None)
     c = next((x for x in view.cables if x.id == plan["best"]), None)
-    return None if c is None else put_onto(panel, view, nid, c)
+    return ui_client.Asked.now(None) if c is None else put_onto(panel, view, nid, c)
 
 
 ONTO_TIE = 1.0          # canvas units: two cables this near each other's distance are a tie
@@ -8098,31 +8127,31 @@ def _with_others(st: dict, nid: str) -> bool:
 
 
 def put_onto(panel, view: graphmodel.View, nid: str, c: graphmodel.VCable,
-             inlet: str | None = None) -> graphmodel.VCable | None:
+             inlet: str | None = None) -> ui_client.Asked:
     """Node `nid` onto cable `c` (`dropped`'s, or the chooser's pick): a
     picture node through `Edit.place_node` — one with several inlets and
     no `inlet` picked yet opens the chooser for them (`st["onto"]` with
     `inlets`: "under", "over"; a switch's in1 … in8) and changes nothing
-    until one is picked — a modifier `insert_modifier`. Returns the
+    until one is picked — a modifier `insert_modifier`. Comes to the
     cable, or None (asked, or refused: said on the footer)."""
     st = _state(panel)
     st["onto"] = None
     n = view.node(nid)
     if n is None:
-        return None
+        return ui_client.Asked.now(None)
     if n.kind in graphmodel.FRAME_VKINDS:
         # (the node's own name — an instance)
         name = n.id.partition(":")[2]
         ask = _said_of(n).asks
         if ask and inlet is None:
             st["onto"] = {"node": nid, "cables": [c.id], "inlets": ask, "open": True}
-            return None
+            return ui_client.Asked.now(None)
         args = {"node": name, **({"inlet": inlet} if inlet is not None else {})}
         src, dst = (getattr(c.ref, "src", c.src_port), getattr(c.ref, "dst", c.dst_port))
-        res = cable_send(panel, Command("put_onto", c.id, args), f"move {name} onto {src} → {dst}")
-        return None if res is None or isinstance(res, Refused) else c
-    res = insert_modifier(panel, c, nid)
-    return None if res is None or isinstance(res, Refused) else c
+        return cable_send(panel, Command("put_onto", c.id, args), f"move {name} onto {src} → {dst}"
+                          ).then(lambda res: None if res is None or isinstance(res, Refused) else c)
+    return insert_modifier(panel, c, nid).then(
+        lambda res: None if res is None or isinstance(res, Refused) else c)
 
 
 def _onto_menu(panel, st: dict, view: graphmodel.View, m: ui_menu.Menu) -> None:
@@ -8216,18 +8245,14 @@ def macros_free(panel, view: graphmodel.View) -> list[str]:
 
 def connect_refusal(panel, view: graphmodel.View, a: str, b: str) -> str | None:
     """Why a cable from pin `a` to pin `b` would be refused, asked of the
-    engine ``dry`` (`PanelClient.would`) once while the drag holds the two
-    pins over this view; None when it would land or ask."""
-    st = _state(panel)
-    key = (id(view), getattr(view, "epoch", None), a, b)
-    held = st.get("drag_why")
-    if held is not None and held[0] == key:
-        return held[1]
+    engine ``dry`` (`PanelClient.would`) each frame the drag holds the two
+    pins over this view: its answer once it has come back, a frame or two
+    after the drag reached them; None when it would land or ask, or until
+    then."""
     client = ui_client.of(panel)
-    why = (client.would(Command("connect", b, {"from": a}), epoch=getattr(view, "epoch", None))
-           if client is not None else "no router")
-    st["drag_why"] = (key, why or None)
-    return why or None
+    if client is None:
+        return "no router"
+    return client.would(Command("connect", b, {"from": a}), epoch=getattr(view, "epoch", None)) or None
 
 
 def _value_drag(panel, st: dict, view: graphmodel.View, a: str, b: str) -> None:
@@ -8365,7 +8390,7 @@ def land_choices(panel, fixed: str, nid: str) -> list:
     return client.land_choices(fixed, nid) if client is not None else []
 
 
-def land(panel, fixed: str, pin: str):
+def land(panel, fixed: str, pin: str) -> ui_client.Asked:
     """A port picked from a stub's picker: the cable from `fixed` to `pin`
     (either order) as if it had been dragged there (`connect`: a value
     cable or a picture's wire, one undo step). The picker closes."""
@@ -8510,18 +8535,20 @@ def _value_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable) -> 
     kept (and say so); anything else goes (`disconnect`)."""
     if c.kind == "setter" and c.ref is not None and c.ref.meta:
         ed.reject_deleted_item()
-        _note(st, _cut_refusal(panel, c))
+        _cut_refusal(panel, c).then(lambda why: _note(st, why))
     elif ed.accept_deleted_item():
         disconnect(panel, c)
 
 
-def _cut_refusal(panel, c: graphmodel.VCable) -> str:
-    """Why cable `c` may not be deleted, asked of the engine ``dry``."""
+def _cut_refusal(panel, c: graphmodel.VCable) -> ui_client.Asked:
+    """Why cable `c` may not be deleted, asked of the engine ``dry``: comes
+    to the engine's words."""
     client = ui_client.of(panel)
+    if client is None:
+        return ui_client.Asked.now("")
     view = _state(panel).get("view")
-    why = (client.would(Command("disconnect", c.id), epoch=getattr(view, "epoch", None))
-           if client is not None else None)
-    return why or ""
+    return client.ask(Command("disconnect", c.id), epoch=getattr(view, "epoch", None), dry=True,
+                      heard=lambda r: "" if r.ok or r.refusal is None else r.refusal.words)
 
 
 def _unknown_cut(panel, st: dict, view: graphmodel.View, c: graphmodel.VCable) -> None:
@@ -8563,7 +8590,7 @@ NO_REMOVE = graphmodel.NO_REMOVE
 NOT_REMOVABLE = graphmodel.NOT_REMOVABLE
 
 
-def remove_devices(panel, *nids: str) -> str | None:
+def remove_devices(panel, *nids: str) -> ui_client.Asked:
     """Delete on device nodes: an interface (and the analyzers
     listening to it) or an analyzer (`graphview.device_removal`), asked first:
     a ``drop`` of each asks the engine's removal question (drawn by
@@ -8571,30 +8598,38 @@ def remove_devices(panel, *nids: str) -> str | None:
     patch's routes will rest. Remove takes them out of the meta controller
     in one edit, so out of every patch; Cancel changes nothing. A question
     already open takes these as well: one question, one count. It is not an
-    undo step: the analyzers are not the patch's. None when no node is such a
-    device, "" once asked; with no client there is no question, only a
-    note."""
+    undo step: the analyzers are not the patch's. The drops are queued
+    together; once every reply is heard it comes to "" (asked), or the first
+    refusal; None when no node is such a device; with no client there is no
+    question, only a note."""
     st = _state(panel)
     client = ui_client.of(panel)
     if client is None:
         _note(st, NO_REMOVE)
-        return NO_REMOVE
+        return ui_client.Asked.now(NO_REMOVE)
     if not any((client.node_menu(nid) or {}).get("removable") for nid in nids):
-        return None
-    qid, why = None, None
-    for nid in dict.fromkeys(nids):
-        reply = client.ask(Command("drop", nid))
-        if reply.ok:
-            qid = reply.results[0].get("question")
-        elif reply.refusal is not None and reply.refusal.code != NO_NODE:
-            why = reply.refusal.words
-            break
-    if qid is not None:
-        ui_routing.on_answer(panel, qid, lambda choice, got: _removal_said(panel, got.get("said", "")))
-    _note(st, why)
-    st["said"] = ""
-    return "" if why is None else why
+        return ui_client.Asked.now(None)
+    nodes = list(dict.fromkeys(nids))
+    heard: list = []
 
+    def landed(reply) -> str | None:
+        heard.append(reply)
+        if len(heard) < len(nodes):
+            return None
+        qid, why = None, None
+        for r in heard:
+            if r.ok:
+                qid = r.results[0].get("question") or qid
+            elif r.refusal is not None and r.refusal.code != NO_NODE:
+                why = r.refusal.words
+                break
+        if qid is not None:
+            ui_routing.on_answer(panel, qid, lambda choice, got: _removal_said(panel, got.get("said", "")))
+        _note(st, why)
+        st["said"] = ""
+        return "" if why is None else why
+    asked = [client.ask(Command("drop", nid), heard=landed) for nid in nodes]
+    return asked[-1]
 
 def _removal_said(panel, said: str) -> None:
     """The removal question answered: its words on the footer, and a removed
@@ -8692,7 +8727,7 @@ def _delete(panel, st: dict, view: graphmodel.View) -> None:
     refusal's words stay on the footer for the frame (`st["held"]`, `_note`)."""
     if ed.begin_delete():
         names = st["names"]
-        st["dropped"] = set()           # render nodes this delete took out
+        st["dropped"] = {}              # render nodes this delete takes out → what comes of each
         st["held"] = False
         try:
             nk = ed.NodeId()

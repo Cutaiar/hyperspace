@@ -9,7 +9,7 @@ from pathlib import Path
 from support.graph_edit import panel_edit
 from support.graph_groups import rig, save_as_patch, spawned, state, watch, wires  # noqa: F401
 from support.patches import example
-from support.ui_shell import frame
+from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graph as G
@@ -302,7 +302,7 @@ def test_the_take_over_chip_reads_its_plan_by_value_and_a_press_is_one_step(rig)
     assert plan["cuts"] == [["acid.1.slot.1", "output.1.image"]]
     assert ui_graph.take_over_lines(plan, 1e6) == plan["lines"]
     steps = len(u.stack)
-    assert ui_graph.take_over(rig.panel, plan) is None
+    assert answered(rig.panel, ui_graph.take_over(rig.panel, plan)) is None
     assert ("warp.1.slot.1", "output.1.image") in wires(rig)
     assert ("acid.1.slot.1", "output.1.image") not in wires(rig)
     u.tick(20.0)
@@ -310,6 +310,6 @@ def test_the_take_over_chip_reads_its_plan_by_value_and_a_press_is_one_step(rig)
     # the chip pressed again under a plan that no longer holds: refused in the engine's words
     frame(rig.panel, "graph")
     assert ui_graph.take_over_plan(rig.panel, entry["id"]) is None
-    assert ui_graph.take_over(rig.panel, plan) == plan["stale"]
+    assert answered(rig.panel, ui_graph.take_over(rig.panel, plan)) == plan["stale"]
     assert ui_graph._state(rig.panel)["note"] == plan["stale"]
     assert pre.groups[0]["id"] == entry["id"]

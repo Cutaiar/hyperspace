@@ -1,0 +1,198 @@
+"""GRAPH's read as JSON, for a client in another process: a client's view
+written as JSON and read back equal, its shared parts shared, for every
+loadable patch; and the read sent only as far as it moved since what the
+client holds (`Surface.graph_json`, `graphmodel.Held`)."""
+
+from __future__ import annotations
+
+import math
+import shutil
+from pathlib import Path
+
+import pytest
+from support.undo import DT, boot
+
+from hyperspace import graphmodel, library, routing, surface, undo
+from hyperspace.surface import Command, Refusal
+from hyperspace.surface.refusal import BAD_COMMAND, ROLE
+from hyperspace.surface.wire import server as wire_server
+
+ROOT = Path(__file__).resolve().parents[2]
+LOADABLE = sorted((ROOT / "loadable").rglob("*.json"))
+TUNNEL = ROOT / "loadable" / "kinetic" / "kinetic-tunnel.json"
+STEADY_BYTES = 4096             # an answer of a frame whose shape held, at most
+
+
+def _engine(home: Path, patch: Path):
+    r = boot(home)
+    folder = home / library.LOADABLE / patch.parent.name
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(patch, folder / patch.name)
+    assert r.loaded_patch.load(f"{patch.parent.name}/{patch.stem}") == []
+    undo.install(r.undo)
+    r.api = surface.Surface(deck=r.deck)
+    r.cd = surface.ClientsDevice(r.api)
+    r.me = r.api.hello("panel", role=surface.PANEL)
+    return r
+
+
+def _step(r) -> None:
+    """One engine frame: the slot, the modulation, the apply."""
+    r.t += DT
+    r.clock.tick(r.t)
+    r.cd.poll(DT, r.t)
+    r.undo.tick(r.t)
+    r.router.modulate()
+    r.reg.apply()
+
+
+@pytest.fixture()
+def tunnel(tmp_path):
+    r = _engine(tmp_path / "home", TUNNEL)
+    _step(r)                            # the router's first frame names its voices: a new shape
+    yield r
+    undo.install(None)
+
+
+def _crossed(doc):
+    return wire_server.decode(wire_server.encode(doc))
+
+
+def _shared(view: graphmodel.View) -> None:
+    """The parts a client's view shares are shared: a group's members and a
+    cluster's head and members are the view's nodes, a group's and a
+    cluster's rows its cables."""
+    nodes = {id(n) for n in view.nodes}
+    cables = {id(c) for c in view.cables}
+    for g in view.groups:
+        assert all(id(m) in nodes for m in g.members if view.node(m.id) is not None)
+        assert all(id(c) in cables for cs in g.rows.values() for c in cs
+                   if any(c.id == x.id for x in view.cables))
+    for c in view.clusters:
+        assert view.node(c.head.id) is None or view.node(c.head.id) is c.head
+
+
+@pytest.mark.parametrize("patch", LOADABLE, ids=[p.stem for p in LOADABLE])
+def test_every_loadable_patchs_view_crosses_as_json_and_reads_back_equal(patch, tmp_path):
+    r = _engine(tmp_path / "home", patch)
+    try:
+        shut = r.api.graph(r.me)
+        for opened in ((), sorted(n.id for n in shut.nodes)):
+            view = r.api.graph(r.me, opened)
+            doc = view.to_json()
+            assert wire_server.unfit(doc) is None
+            back = graphmodel.View.from_json(_crossed(doc))
+            assert back == view
+            assert back.to_json() == doc
+            _shared(back)
+            assert [type(n.ref) for n in back.nodes] == [type(n.ref) for n in view.nodes]
+            assert [c.ref for c in back.cables] == [c.ref for c in view.cables]
+    finally:
+        undo.install(None)
+
+
+def test_values_keep_their_types_through_json():
+    x = (1, 1.0, math.inf, -math.inf, "a", None, True, frozenset({"b", "a"}), [1, (2, 3)],
+         {"k": (1,)}, {1: "one"}, graphmodel.RowRef("a", "b", value=0.5),
+         graphmodel.WireRef("scene", "output.all.image"))
+    back = graphmodel.json_value(_crossed(graphmodel.value_json(x)))
+    assert back == x and [type(v) for v in back] == [type(v) for v in x]
+    assert type(back[8][1]) is tuple and type(back[9]["k"]) is tuple
+    nan = graphmodel.json_value(_crossed(graphmodel.value_json(math.nan)))
+    assert math.isnan(nan)
+
+
+def test_the_engines_own_view_has_no_json_form(tunnel):
+    from hyperspace.surface import graphread
+    live = graphread.live(tunnel.api, tunnel.me, tunnel.deck)
+    with pytest.raises(TypeError, match="engine's own view"):
+        live.to_json()
+    with pytest.raises(TypeError, match="no JSON form"):
+        graphmodel.value_json(object())
+
+
+def test_the_wire_server_writes_a_view_as_its_json(tunnel):
+    view = tunnel.api.graph(tunnel.me)
+    assert wire_server.unfit({"answer": view}) is None
+    assert wire_server.encode({"answer": view}) == wire_server.encode({"answer": view.to_json()})
+
+
+@pytest.mark.parametrize("opened", ["none", "all"])
+def test_a_held_view_follows_the_engines_sent_only_what_moved(tunnel, opened):
+    r, held = tunnel, graphmodel.Held()
+    ids = sorted(n.id for n in r.api.graph(r.me).nodes) if opened == "all" else []
+    first = _crossed(r.api.graph_json(r.me, ids, held.since()))
+    assert "view" in first
+    view = held.take(first)
+    sizes, moved = [], 0
+    for _ in range(90):
+        _step(r)
+        got = r.api.graph_json(r.me, ids, held.since())
+        data = wire_server.encode(got)
+        sizes.append(len(data))
+        moved += "readings" in got
+        assert "view" not in got and got["shape"] == first["shape"]
+        assert held.take(wire_server.decode(data)) is view          # the same view, moved in place
+        assert view == r.api.graph(r.me, ids)
+    assert moved > 60                   # the LFOs run: most frames move a reading
+    assert max(sizes) <= STEADY_BYTES
+    assert len(wire_server.encode(first)) > 20 * STEADY_BYTES
+
+
+def test_nothing_moved_is_answered_with_the_shape_and_serial_alone(tunnel):
+    r, held = tunnel, graphmodel.Held()
+    held.take(_crossed(r.api.graph_json(r.me, [], None)))
+    got = r.api.graph_json(r.me, [], held.since())
+    assert got == {"shape": held.shape, "serial": held.serial}
+
+
+def test_a_client_behind_by_more_than_a_read_is_sent_every_reading(tunnel):
+    r, a, b = tunnel, graphmodel.Held(), graphmodel.Held()
+    a.take(_crossed(r.api.graph_json(r.me, [], None)))
+    b.take(_crossed(r.api.graph_json(r.me, [], None)))
+    for _ in range(3):                  # reads `b` never saw
+        _step(r)
+        a.take(_crossed(r.api.graph_json(r.me, [], a.since())))
+    got = _crossed(r.api.graph_json(r.me, [], b.since()))
+    assert "view" not in got
+    b.take(got)
+    assert b.view == r.api.graph(r.me)
+
+
+def test_a_new_shape_sends_the_whole_view_again(tunnel):
+    r, held = tunnel, graphmodel.Held()
+    before = held.take(_crossed(r.api.graph_json(r.me, [], None)))
+    r.table.add(routing.Binding("lfo:0", "shape.1.speed", "push", 0.25))
+    got = _crossed(r.api.graph_json(r.me, [], held.since()))
+    assert "view" in got and got["shape"] != before and held.take(got) is not before
+    assert held.view == r.api.graph(r.me)
+    assert any(c.dst_port == "mod:shape.1.speed" for c in held.view.cables)
+
+
+def test_a_landing_by_command_is_read_as_a_new_shape(tunnel):
+    r, held = tunnel, graphmodel.Held()
+    held.take(_crossed(r.api.graph_json(r.me, [], None)))
+    shape = held.shape
+    r.cd.send(r.me, surface.Batch(r.me.id, (Command("add_node", "modifier", {"of": "smooth"}),)))
+    _step(r)
+    got = _crossed(r.api.graph_json(r.me, [], held.since()))
+    assert got["shape"] != shape and "view" in got
+    assert held.take(got) == r.api.graph(r.me)
+
+
+def test_an_answer_for_a_shape_not_held_lets_the_view_go(tunnel):
+    held = graphmodel.Held()
+    held.take(_crossed(tunnel.api.graph_json(tunnel.me, [], None)))
+    assert held.take({"shape": held.shape + 1, "serial": 0}) is None
+    assert held.since() is None
+    assert held.take(None) is None
+
+
+def test_the_json_read_is_the_panels_and_says_what_it_holds_as_two_numbers(tunnel):
+    r = tunnel
+    other = r.api.hello("desk", role=surface.PERFORMER)
+    assert r.api.graph_json(other, [], None).code == ROLE
+    for since in ("1,2", [1], [1, "2"], [True, 0], {"shape": 1}):
+        got = r.api.graph_json(r.me, [], since)
+        assert isinstance(got, Refusal) and got.code == BAD_COMMAND
+    assert r.api.graph_json(r.me, "x", None).code == BAD_COMMAND

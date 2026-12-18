@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 from devices._13 import analyzer_set
 from support.audio import fake_sd  # noqa: F401
+from support.ui_shell import answered, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import devices, graphview, ui_graph, ui_routing
@@ -68,6 +69,7 @@ def press_delete(w, role):
     assert node is not None
     st = ui_graph._state(w.panel)
     ui_graph.DELETE_NODE.get(node.kind, ui_graph._fixture_node_cut)(w.panel, st, view, node)
+    landed(w.panel)
     return st
 
 
@@ -78,7 +80,7 @@ def editor_accepts(monkeypatch):
 
 
 def answer(w, go: bool):
-    ui_routing.settle_removal(w.panel, go)
+    answered(w.panel, ui_routing.settle_removal(w.panel, go))
     w.dev_reg.watch()
 
 

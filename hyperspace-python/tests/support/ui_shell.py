@@ -146,6 +146,34 @@ def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audi
     return api, clients
 
 
+def answered(panel, got, frames: int = 4):
+    """What comes of `got` (the `ui_client.Asked` a page's verb returned)
+    once the panel's client has landed it and heard its reply: the client's
+    frames run (the clients' slot polled first where no frame of the client
+    does) until it is done. Anything else is returned as it is."""
+    if not isinstance(got, ui_client.Asked):
+        return got
+    client = ui_client.of(panel)
+    for k in range(frames):
+        if got.done:
+            break
+        if not client.lands:
+            client.device.poll(1 / 60, k / 60)
+        client.frame()
+    assert got.done, "the panel's ask was not answered"
+    return got.value
+
+
+def landed(panel, frames: int = 1) -> None:
+    """`frames` of the panel's client: what its pages asked lands, and what
+    they do with each reply runs (`answered`, for what no verb returned)."""
+    client = ui_client.of(panel)
+    for k in range(frames):
+        if not client.lands:
+            client.device.poll(1 / 60, k / 60)
+        client.frame()
+
+
 def panel_on(meta):
     """A `Panel` with no imgui, its client of a `Surface` over `meta` on the
     meta controller's panel pointer, as `app.main` makes it."""

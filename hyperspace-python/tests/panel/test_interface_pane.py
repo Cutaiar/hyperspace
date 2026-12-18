@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 from devices._13 import analyzer_set
 from support import band_presets
-from support.ui_shell import build_rig, frame
+from support.ui_shell import answered, build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import devices as D
@@ -154,7 +154,7 @@ def test_the_x_asks_the_removal_question_for_that_analyzer_alone(rig):
     sheet = ui_routing.removal_sheet(rig.panel)
     assert sheet is not None and sheet[0].roles == ("scarlett-2",)
     assert _roles(rig) == ["scarlett", "scarlett-1", "scarlett-2", "vox"]
-    ui_routing.settle_removal(rig.panel, True)
+    answered(rig.panel, ui_routing.settle_removal(rig.panel, True))
     d.run(d.wait(3))
     assert _roles(rig) == ["scarlett", "scarlett-1", "vox"]
     assert "interface.scarlett-2.name" not in d.rects
@@ -208,7 +208,7 @@ def test_an_analyzer_added_after_one_was_removed_starts_on_no_patch(rig):
     d.run(d.pick("interface.scarlett-2.preset", 0), d.wait(2))
     assert "scarlett-2" in rig.panel.control.current
     d.run(d.click("interface.scarlett-2.remove"), d.park(), d.wait(2))
-    ui_routing.settle_removal(rig.panel, True)
+    answered(rig.panel, ui_routing.settle_removal(rig.panel, True))
     d.run(d.wait(3))
     assert "scarlett-2" not in rig.panel.control.current
     d.run(d.click("interface.scarlett.add"), d.park(), d.wait(3))

@@ -573,8 +573,9 @@ def intake(panel, paths) -> str:
     """Files dropped on the window: each into the next empty cell of the
     channel last selected on GRAPH (then the next channel with room), the
     channel's slot cued on the last one. A patch with no channel gets one
-    first (GRAPH's add, its own undo step). One undo step for the files,
-    landed in the next scene-setter slot. Returns what it said (also in the
+    first (GRAPH's add, its own undo step), the files put in once its reply
+    is heard. One undo step for the files, landed in the next scene-setter
+    slot. Returns what it said (also in the
     channel's side pane)."""
     st = _state(panel)
     client = ui_client.of(panel)
@@ -584,14 +585,27 @@ def intake(panel, paths) -> str:
     if not files:
         st["said"] = "nothing to add: drop a picture or a clip"
         return st["said"]
-    chans = channels(panel)
-    if not chans:
+    if not channels(panel):
         from . import ui_graph  # (GRAPH's edit; imported late: a cycle)
-        why = ui_graph.add_render(panel, "channel")
-        chans = channels(panel)
-        if why is not None or not chans:
-            st["said"] = why or "no channel to put it in"
-            return st["said"]
+
+        def made(why: str | None) -> str:
+            if why is not None or not channels(panel):
+                st["said"] = why or NO_CHANNEL
+                return st["said"]
+            return _put(panel, st, client, files)
+        ui_graph.add_render(panel, "channel").then(made)
+        st["said"] = MAKING_CHANNEL
+        return st["said"]
+    return _put(panel, st, client, files)
+
+
+NO_CHANNEL = "no channel to put it in"
+MAKING_CHANNEL = "a channel first: the files go in once it is made"
+
+
+def _put(panel, st: dict, client, files: list[str]) -> str:
+    """`intake`'s files into the channels' free cells, one undo step."""
+    chans = channels(panel)
     pending = st.setdefault("pending", set())
     cells = _free_cells(chans, _sel(st, chans), pending)
     put = list(zip(cells, files))
@@ -955,14 +969,14 @@ def keyed(panel, c: str) -> bool:
     return bool(ch and ch["keyed"])
 
 
-def set_keyed(panel, c: str, on: bool) -> str | None:
+def set_keyed(panel, c: str, on: bool) -> ui_client.Asked:
     """Black is clear on channel `c`, or off: GRAPH's node verb on its node
-    (``set_node`` with ``key``), one undo step, said on the footer. The
-    refusal, or None."""
+    (``set_node`` with ``key``), one undo step, said on the footer. Comes to
+    the refusal, or None."""
     from . import ui_graph  # (the page's edits are GRAPH's; imported late: a cycle)
     ch = channels(panel).get(c)
     if ch is None:
-        return f"channel {c.upper()} is not this patch's"
+        return ui_client.Asked.now(f"channel {c.upper()} is not this patch's")
     return ui_graph.set_node(panel, ch["node"], "key", on)
 
 

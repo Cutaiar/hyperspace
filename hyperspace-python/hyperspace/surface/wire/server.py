@@ -162,6 +162,7 @@ from typing import Any
 from ... import __version__
 from ...daemon import alive
 from ...devices import Base, Port
+from ...graphmodel import View
 from ...ingest import LANE, MAX_LANES, SCHEME, Lanes, unpublish
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
@@ -333,6 +334,8 @@ def _finite(x: Any) -> Any:
     its words."""
     if hasattr(x, "tolist"):
         return _finite(x.tolist())
+    if isinstance(x, View):
+        return _finite(x.to_json())
     if isinstance(x, float):
         return x if math.isfinite(x) else None
     if isinstance(x, dict):
@@ -345,9 +348,13 @@ def _finite(x: Any) -> Any:
 
 
 def _listed(x: Any) -> Any:
-    """An array (a stream's spectrum) as its list, at C speed; anything else JSON cannot hold refused."""
+    """An array (a stream's spectrum) as its list, at C speed; GRAPH's view
+    as its JSON (`graphmodel.View.to_json`); anything else JSON cannot hold
+    refused."""
     if hasattr(x, "tolist"):
         return x.tolist()
+    if isinstance(x, View):
+        return x.to_json()
     raise TypeError(type(x).__name__)
 
 
@@ -385,6 +392,8 @@ def unfit(x: Any, at: str = "") -> str | None:
                 return got
         return None
     if hasattr(x, "tolist") and hasattr(x, "dtype"):
+        return None
+    if isinstance(x, View):
         return None
     return f"{at or 'the value'}: {type(x).__name__}"
 

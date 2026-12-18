@@ -11,6 +11,7 @@ import json
 
 import pytest
 from devices._13 import analyzer_set
+from support.ui_shell import answered
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import patches, ui_graph, ui_routing
@@ -95,12 +96,12 @@ def test_a_group_silent_on_a_field_makes_no_difference_and_one_off_the_list_is_n
 
 def test_a_respawn_over_other_taps_asks_and_this_mac_s_stands_by_default(rig):
     store = _listed(rig, taps=OTHER_TAPS)
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     sheet = ui_routing.sheet(rig.panel)
     assert sheet is not None, "a device set up differently is asked, not decided"
     assert list(ui_routing.device_differs(rig.panel, sheet[0])) == ["scar-1"]
     assert sheet[1]["scar-1"] == "preset"
-    assert ui_routing.settle_sheet(rig.panel, True) is None
+    assert answered(rig.panel, ui_routing.settle_sheet(rig.panel, True)) is None
     assert store.updates == [] and _roles(store)["scar-1"]["taps"] == OTHER_TAPS
     assert "kept as this Mac has them" in ui_graph._state(rig.panel)["said"]
 
@@ -108,9 +109,9 @@ def test_a_respawn_over_other_taps_asks_and_this_mac_s_stands_by_default(rig):
 def test_choosing_the_group_s_takes_its_fields_and_leaves_the_other_entries(rig):
     store = _listed(rig, taps=OTHER_TAPS)
     before = {r: dict(e) for r, e in _roles(store).items() if r != "scar-1"}
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     ui_routing.choose_device(rig.panel, "scar-1", "patch")
-    assert ui_routing.settle_sheet(rig.panel, True) is None
+    assert answered(rig.panel, ui_routing.settle_sheet(rig.panel, True)) is None
     assert store.updates == [("scar-1", {"taps": [[1, 1.0]]})]
     assert _roles(store)["scar-1"]["taps"] == [[1, 1.0]]
     assert {r: e for r, e in _roles(store).items() if r != "scar-1"} == before
@@ -121,16 +122,16 @@ def test_choosing_the_group_s_takes_its_fields_and_leaves_the_other_entries(rig)
 def test_each_device_is_answered_on_its_own(rig):
     store = _listed(rig, taps=OTHER_TAPS)
     store.raw[2]["taps"] = OTHER_TAPS
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     ui_routing.choose_device(rig.panel, "scar-2", "patch")
-    assert ui_routing.settle_sheet(rig.panel, True) is None
+    assert answered(rig.panel, ui_routing.settle_sheet(rig.panel, True)) is None
     assert _roles(store)["scar-1"]["taps"] == OTHER_TAPS
     assert _roles(store)["scar-2"]["taps"] == [[2, 1.0]]
 
 
 def test_take_all_leaves_the_devices_at_this_mac_s(rig):
     _listed(rig, taps=OTHER_TAPS)
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     sheet = ui_routing.sheet(rig.panel)
     assert sheet is not None
     ui_routing.keep_all(rig.panel, "patch")
@@ -142,7 +143,7 @@ def test_take_all_leaves_the_devices_at_this_mac_s(rig):
 
 def test_a_difference_the_group_cannot_apply_keeps_this_mac_s_with_no_sheet(rig):
     store = _listed(rig, kind="other")
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     assert ui_routing.sheet(rig.panel) is None
     assert store.updates == []
     assert "kept as this Mac has them" in ui_graph._state(rig.panel)["said"]
@@ -150,15 +151,15 @@ def test_a_difference_the_group_cannot_apply_keeps_this_mac_s_with_no_sheet(rig)
 
 def test_cancelling_the_sheet_changes_no_device(rig):
     store = _listed(rig, taps=OTHER_TAPS)
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     ui_routing.choose_device(rig.panel, "scar-1", "patch")
-    ui_routing.settle_sheet(rig.panel, False)
+    answered(rig.panel, ui_routing.settle_sheet(rig.panel, False))
     assert store.updates == [] and _roles(store)["scar-1"]["taps"] == OTHER_TAPS
 
 
 def test_a_role_this_mac_lacks_is_added_with_no_question(rig):
     store = rig.panel.devices.store
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     assert ui_routing.sheet(rig.panel) is None
     assert [e["role"] for e in store.raw] == ["scarlett", "scar-1", "scar-2"]
     assert rig.relists == [1]
@@ -167,7 +168,7 @@ def test_a_role_this_mac_lacks_is_added_with_no_question(rig):
 def test_the_same_setup_shows_no_question_and_changes_nothing(rig):
     store = _listed(rig)
     store.raw[1]["name"] = "kick"            # a name is no set-up
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     assert ui_routing.sheet(rig.panel) is None
     assert store.updates == [] and rig.relists == []
     assert "already here" in ui_graph._state(rig.panel)["said"]
@@ -185,9 +186,9 @@ def test_the_group_s_taps_reach_the_analyzer_and_it_keeps_its_name(rig, tmp_path
     listed = [{**e, "name": "mine"} for e in KIT]
     listed[1]["taps"] = OTHER_TAPS
     store = _real(rig, tmp_path, listed)
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     ui_routing.choose_device(rig.panel, "scar-1", "patch")
-    assert ui_routing.settle_sheet(rig.panel, True) is None
+    assert answered(rig.panel, ui_routing.settle_sheet(rig.panel, True)) is None
     held = _roles(store)
     assert held["scar-1"]["taps"] == [[1, 1.0]] and held["scar-1"]["name"] == "mine"
     assert held["scar-2"]["taps"] == [[2, 1.0]] and held["scar-2"]["name"] == "mine"
@@ -199,8 +200,8 @@ def test_the_default_leaves_the_analyzers_alone(rig, tmp_path):
     listed[1]["taps"] = OTHER_TAPS
     store = _real(rig, tmp_path, listed)
     before = store.raw
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
-    assert ui_routing.settle_sheet(rig.panel, True) is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
+    assert answered(rig.panel, ui_routing.settle_sheet(rig.panel, True)) is None
     assert store.raw == before
     assert rig.relists == []
 
@@ -208,8 +209,8 @@ def test_the_default_leaves_the_analyzers_alone(rig, tmp_path):
 def test_a_take_that_changes_nothing_is_not_claimed(rig):
     store = _listed(rig, taps=OTHER_TAPS)
     store.update = lambda role, /, **fields: True
-    assert ui_graph.spawn(rig.panel, "kick-room") is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "kick-room")) is None
     ui_routing.choose_device(rig.panel, "scar-1", "patch")
-    assert ui_routing.settle_sheet(rig.panel, True) is None
+    assert answered(rig.panel, ui_routing.settle_sheet(rig.panel, True)) is None
     said = ui_graph._state(rig.panel)["said"]
     assert "now as the group has them" not in said and rig.relists == []

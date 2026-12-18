@@ -4,6 +4,7 @@ import pytest
 
 from hyperspace import patches, ui_client, ui_graph, undo
 from hyperspace.library import Marks
+from support.ui_shell import answered
 
 
 @pytest.fixture()
@@ -44,11 +45,11 @@ def spawned(rig, slug="acid-wash", at=(100.0, 50.0), keep=False, splice=None):
     """Spawn `slug` and answer the sheet: every row the patch's, or (`keep`)
     every row the loadable patch's."""
     from hyperspace import ui_routing
-    assert ui_graph.spawn(rig.panel, slug, at, splice=splice) is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, slug, at, splice=splice)) is None
     if ui_routing.sheet(rig.panel) is not None:
         if keep:
             ui_routing.keep_all(rig.panel)
-        return ui_routing.settle_sheet(rig.panel, True)
+        return answered(rig.panel, ui_routing.settle_sheet(rig.panel, True))
     return None
 
 

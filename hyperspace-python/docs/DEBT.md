@@ -272,13 +272,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.give_client` do: the tools and page tests above call `give_client`, and the tests that pass a namespace build a `PanelClient` over a `Surface` of their own deck (as `tests/panel/test_param_menu.py` does); then `of` returns the host's client or None and `_local`, `_PanelDeck` and `HeldDevices` go (`HeldDevices` to `tests/support`). Once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
 - **Cost while it stays:** one reach in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device registry), with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles, with no audio engine no analyzer's spectrogram, and the faces pattern's page names no driver and offers no `+ <source>` (no table, no analyzer the desk controls) and draws no swatch, nor does the HANDS page's context menu show a hand row or its gate.
 
-### panel-asks-at-once
-
-- **Where:** `hyperspace/ui_client.py:PanelClient.ask`, `PanelClient.would`; `hyperspace/ui_graph.py:_node_said`; `hyperspace/surface/wire/remote.py:RemoteSurface.land`
-- **What it does now:** a command that asks a question or answers one (a device's ``drop``, ``spawn``, ``answer``), and GRAPH's node verbs (``add_node``, ``set_node``, ``drop``, a picture cable's ``wire``, and the dry ``wire`` a drag asks each frame), lands at once, in the panel's draw, through `Surface.land`, and its reply comes back to the caller; every other command the panel sends is queued to the scene-setter slot (`send`). So the sheet is up, or gone, on the frame of the click, and what the answer landed is said there.
-- **The proper fix:** queue these too, and let the panel's modal and head follow the reply when it arrives (`ClientsDevice.send`'s answer): the sheet stays drawn until the engine says the question opened or closed. Required once the panel runs in its own process.
-- **Cost while it stays:** what an answer writes (a spawn's graph, rows and values; the meta controller's analyzers) lands after the frame's devices rather than in step 2, as the panel's own writes did before; a panel in its own process sends such a batch over the wire and waits for its reply (`RemoteSurface.land`), up to an engine frame, in its draw, and a drag that asks dry each frame waits each frame.
-
 ### wire-spectrum-whole
 
 - **Where:** `hyperspace/surface/wire/server.py:encode` (`_listed`)
@@ -293,12 +286,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** every client that ingests says an instance it keeps across runs, as the DAW plugin does; then a hello without one can be refused for ingest.
 - **Cost while it stays:** two clients named alike that say no instance feed `name` and `name.2` in the order they said hello, so a saved row may follow the other one next run; such a client that reconnects before the engine has found its old peer gone (up to `PROBE_S`, or libzmq's heartbeat timeout over TCP) feeds under its id for that session, and its rows read nothing until it connects again.
 
-### graph-read-dataclasses
+### graph-json-whole-on-the-frame
 
-- **Where:** `hyperspace/surface/engine.py:Surface.graph` (`graphread.read`, `graphview.values`); `hyperspace/ui_client.py:PanelClient.graph`; `tests/support/wire.py:EXEMPT`; `hyperspace/surface/wire/server.py:Server._one_read`
-- **What it does now:** GRAPH's read hands the panel a `graphmodel.View`: dataclasses (`VNode`, `VCable`, `VPort`, `VGroup`, `LayoutMap`) whose refs are frozen dataclasses (`NodeRef`, `RowRef`, `ModRef`, `WireRef`), with tuples and sets inside, which the panel reads by attribute. JSON has no form for any of it, so the panel suite's encoded mode passes this call as it is, by name, and the wire's `read` refuses it `unfit` (after building it): a panel in its own process draws GRAPH's sections and says, where the canvas would be, that the graph's answer cannot cross the wire. Measured with every page of the panel drawn, the view is about 230 KB as JSON (through `dataclasses.asdict`), read once a frame.
-- **The proper fix:** a `to_json`/`from_json` for `View` and what it holds, the refs as tagged objects, and the panel rebuilding its `View` from that; then the read sent only when it moved (its `epoch` and the readings' serial), its readings apart from its shape, so a frame sends kilobytes, not the whole view.
-- **Cost while it stays:** GRAPH cannot be drawn in another process, the encoded mode checks nothing of the canvas's main read, and sent whole each frame it would be the largest message a remote panel reads.
+- **Where:** `hyperspace/surface/graphread.py:read_json` (`graphmodel.view_json`)
+- **What it does now:** when a client in another process reads GRAPH and its view's shape is new to it (a load, a spawn, an edit that adds or removes a node or a cable), the engine writes the whole view as JSON on the frame thread: about 200 KB, 8–10 ms on Linux for kinetic-tunnel (`Surface.graph_json`, `tools/graph_json_cost.py`). A frame whose shape held writes a kilobyte or less.
+- **The proper fix:** write the view's JSON off the frame thread: hand a copy of the built view (its readings taken on the frame) to a worker that encodes it and the server sends when it is done, the client drawing its held view meanwhile; or write only the nodes and cables that changed between two shapes.
+- **Cost while it stays:** a structural edit costs a remote panel's engine one frame about 9 ms longer on Linux (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **write** column); the in-process panel pays nothing.
 
 ### shared-picture-names-per-mac
 

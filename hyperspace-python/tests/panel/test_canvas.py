@@ -16,8 +16,9 @@ from support.media_channels import EIGHT
 from support.modulator_wiring import rig as wiring_rig
 from support.node_desk import client_on, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
-from support.ui_shell import frame
+from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import inner
 from wiredframe import Shows
 
 from hyperspace import devices, graphview, kinect, ui_client, ui_graph, ui_graph_layout
@@ -164,7 +165,7 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
 
     # the page draws a channel the picker makes, and every one the patch has
-    assert ui_graph.add_render(rig.panel, "channel") is None
+    assert answered(rig.panel, ui_graph.add_render(rig.panel, "channel")) is None
     frame(rig.panel, "graph")
     frame(rig.panel, "graph")
     drawn = drawn_ids(rig, monkeypatch)
@@ -544,8 +545,10 @@ def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig,
     frame(panel, "graph")
     client = ui_client.of(panel)
     asks = []
-    real = client.api.graph
-    monkeypatch.setattr(client.api, "graph", lambda by, opened=(): (asks.append(1), real(by, opened))[1])
+    api = inner(client.api)                     # read whole in process, or as JSON over the wire
+    for name in ("graph", "graph_json"):
+        real = getattr(api, name)
+        monkeypatch.setattr(api, name, lambda *a, real=real, **k: (asks.append(1), real(*a, **k))[1])
     view = ui_graph.view_of(panel)
     p = next(q for q in shell_rig.reg if q.modulatable and not q.alias
              and ui_graph.view_of(panel).pins.get(f"mod:{q.id}"))
@@ -553,6 +556,6 @@ def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig,
         client.would(Command("connect", f"mod:{p.id}", {"from": "out:lane@analyzer:3"}))
         assert ui_graph.view_of(panel) is view
     assert asks == []
-    ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}")
+    answered(panel, ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}"))
     assert any(c.dst_port == f"mod:{p.id}" for c in ui_graph.view_of(panel).cables)
     assert len(asks) == 1
