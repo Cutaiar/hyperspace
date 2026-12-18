@@ -54,7 +54,7 @@ is ZeroMQ"), and a fourth for what clients feed:
   lane: of the values read for a lane, the last read stands, except that
   one whose `at` is older than the newest `at` the lane has had never
   replaces it (a value with no `at` stands and leaves that `at` as it was). The key is minted at each hello and handed only in
-  its `welcome` (a feed topic is no secret: any SUB of the feed PUB may
+  its `welcome` (a feed topic is no secret: any SUB of the feed XPUB may
   read every topic), so a client feeds its own lanes and nobody else's;
   a message under no live session's key is dropped and counted
   (`Server.unkeyed`). Only `INGEST_ROLES` are given a key.
@@ -90,7 +90,7 @@ same frame, whose answer is sent as it lands. It reads at most
 `MAX_MESSAGES` a frame, every client's together, and stops once it has
 spent `READ_MS` reading (at least one is read a frame); then what clients
 fed, within its own bounds (above), into `ingest.Lanes`, which the
-device's `feed` publishes under its role in the feed slot and an
+device's `feed` publishes under ``control`` in the feed slot and an
 armed Learn may take (`Lanes.learn`); ZeroMQ's ROUTER
 takes them from each peer in turn. A message over `MAX_BYTES` drops its
 peer (ZeroMQ's MAXMSGSIZE). From a peer that is not a ``panel`` session, a
