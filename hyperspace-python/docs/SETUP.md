@@ -270,7 +270,10 @@ between Macs as a **group**: a spawnable patch in the library's
 }
 ```
 
-`source` is the interface's catalog role (never a Mac's own name for it),
+`source` is the role detection gives the interface on every Mac (never a
+Mac's own name for it): its catalog model's (`blackhole-16ch`), else the
+slug of its name (a Scarlett 18i20 is `scarlett-18i20`; `tools/device_probe.py`
+prints it), or an engine source (`mic`, `file`, `mix`, `audio`);
 `taps` its channels from 1 with a gain each, `tuning` the analyzer's own
 settings. Spawn the group on GRAPH and each analyzer lands in the meta
 controller under its id; spawning it again replaces those analyzers
@@ -281,9 +284,8 @@ with nothing plugged in:
 uv run python tools/group_check.py patches/audio/my-band.json
 ```
 
-A source must be a role the catalog has a record for, with audio inputs:
-an interface without a record (a Scarlett, a Volt) needs one made from a
-probe first (above).
+No catalog record is needed for a group to work on an interface; a record
+adds a name and an input count that the check holds the taps to.
 
 ## Rekordbox's tempo
 

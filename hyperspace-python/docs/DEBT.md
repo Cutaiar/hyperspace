@@ -124,14 +124,7 @@ The largest piece of the old device model still in the code, and the next piece 
 - **Where:** `hyperspace/graphview.py:land_spawn_devices`, `hyperspace/detected.py:DeviceSet.update`, `hyperspace/patches.py:DEVICE_FIELDS`
 - **What it does now:** a patch's device members (its `devices` key) land as the meta controller's analyzers; an interface is listed only by the analyzers that tap it, by its catalog role. Taking a group's setup sets an analyzer's `source`, `taps` and `name`; a differing interface's `device` or `channels` is not applied.
 - **The proper fix:** drop the `devices` key from the patch schema (the migration already rewrites it as `analyzers`), and with it `device_plan`, `land_spawn_devices` and the question that offers a group's setup.
-- **Cost while it stays:** a reader meets two ways a group carries analyzers, and one question whose interface half does nothing. Two writers still make the old form: `hyperspace/bandrig.py:group_doc` (the band rig's groups) and `hyperspace/interfaces.py:INTERFACES` (the interface groups GRAPH offers), with sources (`scarlett`, `fl`) that are no catalog role, so their analyzers wait for a device no detection names. Writing them as `analyzers` needs the interfaces' catalog records first (DEBT `audio-interfaces-not-in-the-catalog`).
-
-### audio-interfaces-not-in-the-catalog
-
-- **Where:** `hyperspace/devicecatalog.py:MODELS`, `tests/fixtures/devices/found.json`, `hyperspace/groupmeta.py:refusals`
-- **What it does now:** the catalog's one audio model is `blackhole-16ch`. A group's analyzer `source` must be a specific catalog model with audio inputs (`groupmeta.refusals`), so a group naming the Scarlett 18i20 or the Volt 276 is refused at spawn and by `tools/group_check.py`; plugged in, those interfaces are found by the generic audio model under the slug of their CoreAudio name.
-- **The proper fix:** run `tools/device_probe.py --out` on each Mac with the interfaces plugged in, add their records (`scarlett-18i20`, `volt-276`: CoreAudio name match, inputs) and the probe's lines to `found.json`; then the band rig and the interface groups write `analyzers` on those roles.
-- **Cost while it stays:** no group can carry analyzers for the band's interfaces; analyzers on them are added by hand on GRAPH, on each Mac.
+- **Cost while it stays:** a reader meets two ways a group carries analyzers, and one question whose interface half does nothing. Two writers still make the old form: `hyperspace/bandrig.py:group_doc` (the band rig's groups) and `hyperspace/interfaces.py:INTERFACES` (the interface groups GRAPH offers), with sources (`scarlett`, `fl`) that are no role detection gives, so their analyzers wait for a device that never comes.
 
 ### meta-state-in-an-install-files-shape
 
