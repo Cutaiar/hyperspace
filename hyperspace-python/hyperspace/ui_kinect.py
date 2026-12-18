@@ -89,8 +89,8 @@ from .surface import Command, Reply
 
 KEY = "kinect.pane"
 TILT_STEP = 0.5                     # the tilt slider's detent, degrees
-NOT_SAVED = ("for this run: they are the entry's, and an entry in the device list is "
-             "never rewritten. Edit the entry to keep them.")
+NOT_SAVED = ("for this run: they are the entry's, and nothing writes them back. Set them "
+             "in this Mac's device settings (machine.json, devices) to keep them.")
 NO_SENSOR = "no Kinect is connected"
 DRIVEN = "driven by a sink row (ROUTING, sinks): it is the route's now"
 HOLD_TIP = "sent when you let go"
@@ -233,7 +233,7 @@ def _choice(panel, key: str, names, cur: int, tip: str = "", *, disabled: bool =
 def body(panel, dev) -> None:
     """The selected Kinect's pane. `dev` is its `KinectDevice` (or anything with
     `role`, `telemetry`, `options` and `status`); the commands the pane sends
-    reach it by its role, through the device list."""
+    reach it by its role, through the device registry."""
     st = _state(panel, str(getattr(dev, "role", "kinect")))
     # DEBT: kinect-pane-device-object
     watch = getattr(dev, "watch", None)

@@ -95,8 +95,8 @@ class HandSource:
 
 
 def entries(*extra: dict, apc: bool = True, launch: bool = True) -> list[dict]:
-    """The environment as checked `[[devices]]` entries: the APC40 first, a generic
-    second desk, the pad and the hands off unless `extra` says."""
+    """Checked device entries: the APC40 first, a generic second desk, and
+    `extra` after them (no pad and no hands unless it gives them)."""
     out = []
     if apc:
         out.append({"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40",

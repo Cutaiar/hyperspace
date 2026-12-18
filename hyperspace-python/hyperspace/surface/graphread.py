@@ -1,7 +1,7 @@
 """GRAPH's read: a client's deck's graph as values (`Surface.graph`).
 
 The edit layer builds the deck's view (`graphview.build`) from its table,
-registry, router, device list, the renderer's last graph and the loaded
+registry, router, device registry, the renderer's last graph and the loaded
 patch's graph section and groups, and a client is handed its copy as
 values (`graphview.values`: no live object, each node's and cable's `ref`
 a value). Both are kept per client and deck, and built again only when
@@ -13,7 +13,7 @@ client has expanded (`opened`) are read whole, a collapsed node only what
 its lines show; an expanded interface has its analyzers drawn. Each read
 says which deck it is of and the name its loaded patch landed as
 (`View.landing`), its two layout maps as values (`View.layouts`: the loaded
-patch's and the open show's, `library.layout_map`), the output pins whose
+patch's and the meta controller's, `library.layout_map`), the output pins whose
 picture is a node of its own
 (`View.pin_pictures`), and the render node each node's picture is kept
 under (`VNode.picture`). `lines` is what a collapsed node says under its title.
@@ -41,9 +41,9 @@ KEPT = 8
 
 
 def device_list(surface: Any, deck: Any) -> Any:
-    """The device list the canvas draws a node per device of: the one the
-    app handed the surface, else the deck's (`device_list` on a deck over a
-    panel: the list the panel holds); None for none."""
+    """The device registry the canvas draws a node per device of: the one
+    the app handed the surface, else the deck's (`device_list` on a deck over
+    a panel: the registry the panel holds); None for none."""
     if surface.devices is not None:
         return surface.devices
     if hasattr(deck, "device_list"):
@@ -131,7 +131,7 @@ def _entry(deck: Any, gid: str) -> dict | None:
 def group(surface: Any, by: Any, deck: Any, gid: str) -> dict[str, Any] | None:
     """Group `gid` of `deck`'s graph as values: ``waits`` (what its members'
     rows wait for, "waits for apc40 (lost): K1"; "" with every device there
-    or no device list), ``words`` (its boundary, `graphview.group_words`),
+    or no device registry), ``words`` (its boundary, `graphview.group_words`),
     ``kept`` (the rows a spawn's sheet kept for the loaded patch, in words),
     ``renames`` (a spawn's fresh ids) and ``open`` (a spawn's pins still open,
     `graphview.open_ports`). Over the view the client last read (else one

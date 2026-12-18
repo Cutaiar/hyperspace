@@ -54,7 +54,7 @@ def test_a_hand_learn_lands_a_push_on_the_axis_that_moved(app, tmp_path):
     run(r, 1, hand(), learn=app.learn, router=app.router)      # level: the base shows
     _frame(app)
     assert p.eff_norm == pytest.approx(0.25, abs=1e-4)
-    # into the loaded preset: the table has it, bindings.json does not
+    # into the loaded patch: the table has it, the meta controller's rows do not
     on_disk = Bindings.load(app.table.path)
     assert on_disk.owner("instances.1.amplitude") is None
 
@@ -76,7 +76,7 @@ def test_a_hand_learn_lands_a_push_on_the_axis_that_moved(app, tmp_path):
     reg = build_registry(ViewState(), Control(audio), audio,
                          Library(tmp_path / "bare").meta_state)
     declare_nodes(reg, "instances", ["instances.1"])     # the shape's copies' node
-    table = Bindings.load(tmp_path / "bare" / "bindings.json")
+    table = Bindings.load(tmp_path / "bare" / "desk.json")
     learn, router = Learn(reg, table), Router(reg, table)
     r = rig()
     run(r, 1, hand(), learn=learn, router=router)

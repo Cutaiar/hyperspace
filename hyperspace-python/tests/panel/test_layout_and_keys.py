@@ -93,7 +93,7 @@ def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
 
 def test_a_meta_nodes_position_kept_by_the_meta_controller_lands_where_it_was(shell_rig):  # noqa: F811
     rig = shell_rig
-    dev = list_analyzer(rig.panel)                    # an analyzer: a device of the environment
+    dev = list_analyzer(rig.panel)                    # an analyzer: a device of the meta controller
     view = graphview.build(rig.router.table, rig.reg, rig.router, rig.panel.devices, None, None)
     node = view.node(f"device:{dev.role}")
     assert graphview.home(node) == graphview.META_SECTION

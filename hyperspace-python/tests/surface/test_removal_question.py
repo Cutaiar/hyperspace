@@ -95,7 +95,7 @@ def test_remove_takes_them_out_of_the_list_once_and_a_second_answer_is_told(rig)
     qid = _drop(rig, rig.panel, "scarlett").results[0]["question"]
     other = rig.api.hello("panel", role=surface.PANEL)
     got = _answer(rig, other, qid, "remove")
-    assert got.ok and got.results[0]["said"] == "removed from the device list: scarlett, scar-1, scar-2"
+    assert got.ok and got.results[0]["said"] == "removed from the meta controller: scarlett, scar-1, scar-2"
     assert _roles(rig) == ["mic", "vox"] and [e["role"] for e in rig.store.raw] == ["mic", "vox"]
     late = _answer(rig, rig.panel, qid, "cancel")
     assert not late.ok and late.refusal.code == "answered"

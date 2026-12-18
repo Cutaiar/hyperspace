@@ -343,7 +343,6 @@ def test_the_live_kinds_are_registry_kinds_that_feed_nothing():
     assert problems == []
     assert cfg_entries == [{"role": "ndi", "kind": "ndi", "enabled": True, "extra_ips": []},
                            {"role": "cam", "kind": "camera", "enabled": True}]
-    assert 'kind = "syphon"  enabled = true' in config.__doc__
 
 
 def test_ndi_senders_become_stream_ids_and_two_hosts_keep_full_names():

@@ -71,7 +71,7 @@ None with no thumbnails.
   decode. The ``panel`` role's alone, as the library's files are.
 
 `effects(surface, by, query)` is what the effect picker lists: every effect
-file the client's deck's graph can add, each with the show's label, tip,
+file the client's deck's graph can add, each with its spec's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
@@ -348,7 +348,7 @@ def render_error(surface: Any, by: Any, part: str) -> str | Refusal:
 
 
 def _specs(deck: Any) -> list[Any]:
-    """An effect spec per file the deck's graph can add: the show's own, or
+    """An effect spec per file the deck's graph can add: the loaded graph's own, or
     with none its name as its label."""
     gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
     files = sorted(gs.files()) if gs is not None and hasattr(gs, "files") else []

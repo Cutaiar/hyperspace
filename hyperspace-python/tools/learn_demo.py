@@ -23,7 +23,7 @@ answered for it, so nothing here is a real right-click.
 It always runs on a fresh temp home of its own (`undo_demo` sets
 `HYPERSPACE_HOME` before anything reads it): it cannot touch ~/Hyperspace.
 
-  uv run python tools/learn_demo.py unbind [--out docs/plans/assets/17-learn-and-the-desk/unbind-demo.txt]
+  uv run python tools/learn_demo.py unbind [--out <scratch>/unbind-demo.txt]
 """
 
 # ruff: noqa: I001 — undo_demo is imported first, on purpose: it sets
@@ -105,14 +105,14 @@ def unbind_pass(r, panel, pid: str, fader: str) -> list[str]:
     def state():
         return [(b.to_json(), b.layer) for b in t.bindings]
     was = state()
-    on_disk = t.path.read_bytes() if t.path.exists() else None
+    on_disk = t.path.read_text() if t.path.exists() else None
     items = show_menu(r, panel, pid, SHAPE_BODY)
     say()
     for kind in ("desk", "route", "both"):
         click = next(i for i in items if i.startswith(f"Unbind/{kind}"))
         show_menu(r, panel, pid, SHAPE_BODY, click=click)
-        wrote = (t.path.read_bytes() if t.path.exists() else None) != on_disk
-        say(f"      now on {pid}: {rows_on(r, pid)}  ·  bindings.json written: {wrote}")
+        wrote = (t.path.read_text() if t.path.exists() else None) != on_disk
+        say(f"      now on {pid}: {rows_on(r, pid)}  ·  meta.desk written: {wrote}")
         demo.settle(r)
         demo.stack(r)
         if click.endswith("both"):
@@ -151,7 +151,7 @@ def unbind_demo() -> None:
         "plugged into)")
     first = unbind_pass(r, panel, pid, fader)
     say()
-    say("2. The same with no MIDI adapter (panel.midi = None, as with [midi] enabled = false)")
+    say("2. The same with no MIDI adapter (panel.midi = None, as with no desk plugged in)")
     panel.midi = None
     r.undo.clear()
     second = unbind_pass(r, panel, pid, fader)

@@ -1,4 +1,7 @@
-"""config.toml: defaults, bad values, the library path, the devices list."""
+"""The config read from TOML text (`config.read_toml`): defaults, bad values,
+the library path, and the device tables it checks per entry.
+
+DEBT: config-toml-reader"""
 
 import pytest
 
@@ -74,17 +77,17 @@ def test_every_key_has_a_default_and_a_file_overrides_it(tmp_path, capsys):
 
 @pytest.mark.parametrize("text, read, want, notes", [
     ('[output]\nkeep_awake = "no"\n', lambda c: c["output"]["keep_awake"], True,
-     ["config: [output] keep_awake = 'no' is not true or false — the Mac is kept awake"]),
+     ["config: output.keep_awake = 'no' is not true or false — the Mac is kept awake"]),
     (None, lambda c: c["output"]["keep_awake"], True, None),
     (("[[output.screens]]\ndim = 0.0\n[[output.screens]]\ndim = 0.05\n"
       "[[output.screens]]\ndim = 3\n[[output.screens]]\ndim = 0.1\n"),
      lambda c: [s["dim"] for s in config.screens(c)], [0.1, 0.1, 1.0, 0.1],
-     ["config: [[output.screens]] output 1: dim = 0 would launch it black — 0.1",
-      "config: [[output.screens]] output 2: dim = 0.05 would launch it black — 0.1"]),
+     ["config: output 1: dim = 0 would launch it black — 0.1",
+      "config: output 2: dim = 0.05 would launch it black — 0.1"]),
     ('[output]\nbg = "x"\nalpha = true\n',
      lambda c: (c["output"]["bg"], c["output"]["alpha"]), (0.0, 1.0),
-     ["config: [output] bg = 'x' is not a number — 0.0",
-      "config: [output] alpha = True is not a number — 1.0"]),
+     ["config: output.bg = 'x' is not a number — 0.0",
+      "config: output.alpha = True is not a number — 1.0"]),
     ("[output]\nbg = 0.5\nalpha = 1\n",
      lambda c: (c["output"]["bg"], c["output"]["alpha"]), (0.5, 1), None),
 ])
@@ -108,7 +111,7 @@ def test_the_screens_list_is_checked_entry_by_entry(tmp_path, capsys):
     assert cfg["output"]["monitor"] == "MStar #2" and cfg["output"]["control_monitor"] == -1
     assert cfg["output"]["bg"] == 0.3
     assert cfg["notes"] == [
-        "config: [output] control_monitor = [1] is not a screen index — using the last position",
+        "config: output.control_monitor = [1] is not a screen index — using the last position",
     ]
     err = capsys.readouterr().err
     assert all(n in err for n in cfg["notes"]) and "error" not in cfg
@@ -138,7 +141,7 @@ def test_the_screens_list_is_checked_entry_by_entry(tmp_path, capsys):
     # output 1's entry is what the first window's readers see
     assert (oc["monitor"], oc["fullscreen"], oc["bg"]) == (1, True, 0.4)
     assert cfg["notes"] == [config.THROUGH_IS_WIRING.format(n=2),
-                            ("config: [[output.screens]] is listed, so [output] monitor and "
+                            ("config: output.screens is set, so output's monitor and "
                              "fullscreen are ignored — output 1's entry says")]
     assert capsys.readouterr().err.strip().splitlines() == cfg["notes"]
     # no scalar keys in the file: nothing to say
@@ -158,19 +161,19 @@ def test_the_screens_list_is_checked_entry_by_entry(tmp_path, capsys):
     p.write_text("".join(f'[[output.screens]]\nname = "s{k}"\n' for k in range(6)))
     cfg = config.read_toml(p)
     assert [s["name"] for s in config.screens(cfg)] == ["s0", "s1", "s2", "s3"]
-    assert cfg["notes"] == [("config: [[output.screens]] lists 6 outputs, 4 at most — "
+    assert cfg["notes"] == [("config: output.screens lists 6 outputs, 4 at most — "
                             "output 5 on dropped")]
     # an entry that is not a table is dropped, and an empty or non-list
     # `screens` is one output as [output] says
     p.write_text('[output]\nscreens = [{monitor = 1}, 3]\n')
     cfg = config.read_toml(p)
     assert [s["monitor"] for s in config.screens(cfg)] == [1]
-    assert cfg["notes"] == ["config: [[output.screens]] entry 2 is not a table (3) — dropped"]
+    assert cfg["notes"] == ["config: output.screens entry 2 is not an object (3) — dropped"]
     for text in ("screens = []", "screens = 3"):
         p.write_text(f"[output]\nmonitor = 1\n{text}\n")
         cfg = config.read_toml(p)
         assert "screens" not in cfg["output"] and cfg["output"]["monitor"] == 1
-        assert len(cfg["notes"]) == 1 and "one output, as [output] says" in cfg["notes"][0]
+        assert len(cfg["notes"]) == 1 and "one output, from output.monitor" in cfg["notes"][0]
 
     # a monitor named in a list is kept for the launch
     p.write_text('[[output.screens]]\nmonitor = "MStar #1"\n'
@@ -200,12 +203,12 @@ def test_the_library_path_is_resolved_to_an_absolute_path(tmp_path, monkeypatch,
         assert "notes" not in cfg
     else:
         assert cfg["library"]["path"] == ""
-        assert cfg["notes"] == [(f"config: [library] path = {shown!r} is not text "
-                                "— the library stays in the home")]
-        assert "[library] path" in capsys.readouterr().err
+        assert cfg["notes"] == [(f"config: library.path = {shown!r} is not text "
+                                "— no library")]
+        assert "library.path" in capsys.readouterr().err
 
 
-def test_laptop_reads_an_environment_config_as_one_plain_window(tmp_path, capsys):
+def test_laptop_reads_a_multi_screen_config_as_one_plain_window(tmp_path, capsys):
     p = tmp_path / "config.toml"
     p.write_text('[output]\noverlay = true\non_start = true\ncontrol_monitor = 1\n'
                  '[[output.screens]]\nname = "glass"\nmonitor = 1\nfullscreen = true\n'
@@ -260,14 +263,14 @@ def test_the_devices_list_is_checked_per_entry(tmp_path, capsys):
     assert hands["calibration"] == str(tmp_path / "c.json")
     assert cfg["gamepad"]["enabled"] is False and cfg["bridge"]["enabled"] is False
     assert cfg["problems"] == [
-        "config: [[devices]] entry 4: role = 'x:y' is not a name without ':' — dropped",
-        "config: [[devices]] entry 5: role = None is not a name without ':' — dropped",
-        "config: [[devices]] entry 6: role 'apc40' is listed twice — the second dropped",
-        "config: [[devices]] entry 7: (pad2) kind = None is not a kind — dropped",
-        "config: [[devices]] entry 8: (pad2) kind = 3 is not a kind — dropped",
+        "devices: entry 4: role = 'x:y' is not a name without ':' — dropped",
+        "devices: entry 5: role = None is not a name without ':' — dropped",
+        "devices: entry 6: role 'apc40' is listed twice — the second dropped",
+        "devices: entry 7: (pad2) kind = None is not a kind — dropped",
+        "devices: entry 8: (pad2) kind = 3 is not a kind — dropped",
     ]
     assert cfg["notes"] == [
-        "config: [[devices]] entry 3: (phone) enabled = 'yes' is not true or false — true",
+        "devices: entry 3: (phone) enabled = 'yes' is not true or false — true",
         *cfg["problems"],
     ]
     assert "error" not in cfg
@@ -277,11 +280,11 @@ def test_the_devices_list_is_checked_per_entry(tmp_path, capsys):
     p.write_text("devices = 3\n")
     cfg = config.read_toml(p)
     assert config.devices(cfg) == [] and "error" not in cfg
-    assert cfg["problems"] == ["config: devices = 3 is not a list of [[devices]] tables"]
+    assert cfg["problems"] == ["devices: 3 is not a list of device entries"]
     p.write_text('devices = [{role = "a", kind = "midi"}, 7]\n')
     cfg = config.read_toml(p)
     assert [e["role"] for e in config.devices(cfg)] == ["a"]
-    assert cfg["problems"] == ["config: [[devices]] entry 2 is not a table (7) — dropped"]
+    assert cfg["problems"] == ["devices: entry 2 is not an object (7) — dropped"]
     # any other top-level list is still an error
     p.write_text("[[trackpad]]\nmultitouch = true\n")
     assert "[trackpad] must be a table" in config.read_toml(p)["error"]
@@ -290,7 +293,7 @@ def test_the_devices_list_is_checked_per_entry(tmp_path, capsys):
     p.write_text('[[devices]]\nrole = "a"\nkind = "midi"\n[[devices]]\nrole = "a"\nkind = "midi"\n')
     cfg = config.read_toml(p)
     assert [e["role"] for e in config.devices(cfg)] == ["a"]
-    assert cfg["problems"] == ["config: [[devices]] entry 2: role 'a' is listed twice — the second dropped"]
+    assert cfg["problems"] == ["devices: entry 2: role 'a' is listed twice — the second dropped"]
 
 
 def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys):
@@ -332,7 +335,7 @@ def test_no_list_is_the_default_list_and_an_entry_says_its_kind(tmp_path, capsys
     got = {e["role"]: e for e in config.devices(cfg)}
     assert got["hands-daw"] == {"role": "hands-daw", "kind": "midi-out", "enabled": True,
                                 **config.MIDI_OUT, "port": "IAC Bus 2", "carries": "leap"}
-    assert sum("hands out is a [[devices]] entry" in n for n in cfg["notes"]) == 1
+    assert sum("hands out is a midi-out entry" in n for n in cfg["notes"]) == 1
     # out = "": no DAW out at all; the hands off: none either
     p.write_text('[[devices]]\nrole = "leap"\nkind = "hands"\nout = ""\n')
     assert "hands-daw" not in {e["role"] for e in config.devices(config.read_toml(p))}

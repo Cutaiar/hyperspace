@@ -6,7 +6,7 @@ a `HandsIO` built the way `app.main` builds it, on the objects
 `tools/undo_demo.py` boots (library, registry, router, Learn) — with no
 window. It prints a transcript:
 
-  1. a hands.json with ranges and no box loads with no bounds and is
+  1. a calibration with ranges and no box loads with no bounds and is
      left byte for byte;
   2. a sweep sets the box and says so;
   3. a hand walks out through a face and back: presence, the lane, and a
@@ -14,11 +14,10 @@ window. It prints a transcript:
   4. a second sweep, then "reset ranges" opens the box.
 
 It always runs on a fresh temp home of its own (`undo_demo` sets
-`HYPERSPACE_HOME` before anything reads it, and the calibration file's
-path is taken from `config.load()`, as the app takes it): it cannot touch
-~/Hyperspace.
+`HYPERSPACE_HOME` before anything reads it, and the calibration is a file
+in that temp home): it cannot touch ~/Hyperspace.
 
-  uv run python tools/box_demo.py [--out docs/plans/assets/18-hand-and-knob-feel/box-demo.txt]
+  uv run python tools/box_demo.py [--out <scratch>/box-demo.txt]
 """
 
 # undo_demo sets HYPERSPACE_HOME to a temp home as it is imported, before
@@ -33,7 +32,7 @@ from pathlib import Path
 import undo_demo as demo
 from fake_hands import hand
 
-from hyperspace import config, hands
+from hyperspace import hands
 from hyperspace.hands import panel as hands_panel
 from hyperspace.hands.core import BOX_EDGE, BOX_MARGIN
 from hyperspace.routing import Binding
@@ -48,12 +47,9 @@ OLD_FILE = (
 
 
 def cal_path() -> Path:
-    """Where the app keeps hands.json: `[hands] calibration`, resolved by
-    config.load — and, here, checked to be inside this script's temp home."""
-    path = Path((config.hands_entry(config.load()) or {}).get("calibration") or "")
-    if demo.HOME.resolve() not in path.resolve().parents:
-        raise SystemExit(f"refusing to run: {path} is not under the temp home {demo.HOME}")
-    return path
+    """The calibration this demo keeps: a file in its temp home (`HandsIO` reads
+    a file as it reads `devices.leap.calibration` in the store)."""
+    return demo.HOME / "calibration.json"
 
 
 def open_hands(r) -> None:
@@ -100,10 +96,10 @@ def main() -> None:
     say("SYNTHETIC HANDS (tests/fake_hands.py), not the camera: nothing here was seen "
         "by a tracker.")
     say(f"home: {demo.HOME}  (a temp folder made by this script)")
-    say(f"calibration file: {path}  ([hands] calibration, as the app resolves it)")
+    say(f"calibration file: {path}")
 
     say()
-    say("1. A hands.json with no box is loaded and left alone")
+    say("1. A calibration with no box is loaded and left alone")
     path.write_text(OLD_FILE)
     before = path.read_bytes()
     stamp = path.stat().st_mtime_ns

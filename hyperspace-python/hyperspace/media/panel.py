@@ -11,7 +11,7 @@ as a Syphon feed's is, and never touches the CPU.
 
 The source is a built-in: the app's resolver answers `panel:graph` with
 the one `PanelSource` it made (so `channels._stale` keeps it), and the
-MEDIA page lists it among the live feeds without a `[[devices]]` entry.
+MEDIA page lists it among the live feeds without a device entry.
 It is untimed, so a channel at rate 0 holds the frame it showed
 (`channels._freeze`). Each frame carries a lease on its texture
 (`outputs.Lease`, `MediaFrame.lease`): while the channel holds the frame

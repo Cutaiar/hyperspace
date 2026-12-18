@@ -17,7 +17,7 @@ bases of ``band.<id>.<i>.f`` / ``.q`` / ``.curve``, so a band a lane
 modulates is drawn and dragged at its setting, not its modulated value
 (`Bands`). Every write is a `set` of those params: a handle's drag one
 `drag` gesture, a box one `send`, so each is one undo step on the
-analyzer's stack and is saved with the show. The open band is the panel's
+analyzer's stack, and the meta controller saves it. The open band is the panel's
 `Control.sel`. The analyzer keeps its history only while a feed watches its
 spectrum (`surface.streams`), so only while a pane draws it.
 

@@ -2,8 +2,9 @@
 
 BLUEPRINT §3.6: the pluggable edge that
 keeps FL Studio (or another Hyperspace, a lighting rig) connectable
-without the core knowing. Off by default; its device list entry
-(``kind = "bridge"``, enabled) opens it. Nothing in the core imports this module — app.py
+without the core knowing. Off by default; the meta controller's
+``bridge`` (``meta.bridge`` in ``machine.json``, `MetaState.device_entries`),
+enabled, opens it. Nothing in the core imports this module — app.py
 attaches it the way it attaches midi.py — and absent it costs nothing.
 
 Out. Every frame the lanes go to a virtual MIDI port (IAC on macOS,
@@ -146,8 +147,8 @@ class Sender:
 
     @classmethod
     def of(cls, cfg: dict | None, clock=time.monotonic, *, who: str = "bridge") -> Sender:
-        """One from a config table's encoding / channel / cc / rate (the
-        `[bridge]` defaults fill what it leaves out)."""
+        """One from an entry's encoding / channel / cc / rate (the
+        bridge's defaults, `config.DEFAULTS`, fill what it leaves out)."""
         c = {**DEFAULTS["bridge"], **(cfg or {})}
         return cls(c["encoding"], c["channel"], c["cc"], c["rate"], clock, who=who)
 
@@ -328,8 +329,8 @@ class Decoder:
 class Bridge:
     """Lanes out and ext lanes in over one pair of virtual ports.
 
-    `cfg` is the ``[bridge]`` section (config.py's defaults fill what it
-    leaves out). `inp`/`out` may be injected (tests: fakes with
+    `cfg` is the bridge's entry (the bridge's defaults in config.py fill
+    what it leaves out). `inp`/`out` may be injected (tests: fakes with
     iter_pending() and send()); otherwise the ports are found by name and
     reopened on their own (midi.Ports). `reg` reads through its pointer
     once it has one (`point`).

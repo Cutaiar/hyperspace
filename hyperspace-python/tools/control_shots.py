@@ -137,10 +137,10 @@ def draw(self, dt, fps):
             self.select_graph_node(f"device:{lst.id}")
     if HANDS and self.hand_settings is not None:
         if not isinstance(getattr(self.hands, "source", None), SynthHands):
-            if self.hands is not None:      # [hands] enabled: drop the real tracker,
+            if self.hands is not None:      # a hands device open: drop the real tracker,
                 self.hands.close()          # the shots must not depend on a camera
             self.hands = hands.HandsIO(self.hand_settings, source=SynthHands(), out=NullOut())
-            # the HANDS page reads the tracker through the control API's device list
+            # the HANDS page reads the tracker through the control API's devices
             self.client.api.devices = ui_client.HeldDevices(self)
             self._hands_sel = self.hands.axis("right.pitch")
             a = self.hand_settings.axes[self._hands_sel]

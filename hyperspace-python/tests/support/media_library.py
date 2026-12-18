@@ -40,7 +40,7 @@ class FakeFolder:
     def copy_to_shared(self, sid):
         from concurrent.futures import Future
         if self.shared is None:
-            raise ValueError("no shared folder: set [library] path")
+            raise ValueError("no shared folder: choose a library")
         self.copied.append(sid)
         f = Future()
         f.set_result("shared:copy.png")

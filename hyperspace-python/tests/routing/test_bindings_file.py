@@ -1,5 +1,6 @@
 # ruff: noqa: F811 — the fixture `learn_rig` is support.pad_learn's, taken as an argument
-"""bindings.json: the meta controller's rows only, a ``hyperspace.bindings/6``
+"""The desk's table (``meta.desk`` of ``machine.json``, at `bindings_path`):
+the meta controller's rows only, a current ``hyperspace.bindings`` document
 read as it is, and anything else refused in words and left untouched."""
 
 import json
@@ -55,7 +56,7 @@ def test_two_decks_share_the_meta_rows_by_reference():
     assert not any(x is key for x in b.bindings)
 
 
-def test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line(tmp_path):
+def test_the_desk_holds_only_the_meta_controllers_rows_one_per_line(tmp_path):
     path = bindings_path(tmp_path)
     assert path == DeskPlace(tmp_path) and path.parent == tmp_path
     assert bindings_path() == DeskPlace(".")
@@ -104,7 +105,7 @@ def test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line(tmp_pat
     assert path.read_text() == '"not a table"'
 
 
-def test_a_learn_on_one_view_lands_in_bindings_json(tmp_path):
+def test_a_learn_on_one_view_lands_in_the_desks_rows(tmp_path):
     class Quiet:                 # a port that never speaks
         def iter_pending(self):
             return iter(())
@@ -120,7 +121,7 @@ def test_a_learn_on_one_view_lands_in_bindings_json(tmp_path):
     again = Bindings.load(bindings_path(tmp_path))
     assert again.for_param("view.zoom").source == "cc:0:99"
     assert again.of("key") and again.mods() == []
-    # a meta row (no layer: invariant) is edited in bindings.json, not
+    # a meta row (no layer: invariant) is edited by hand in `meta.desk`, not
     # unbound from the panel
     m.unbind("view.zoom")
     assert m.learner.refused and m.table.for_param("view.zoom").source == "cc:0:99"
@@ -230,7 +231,7 @@ def test_missing_factory_rows_are_added_only_where_free_and_never_written(tmp_pa
     assert t.is_invariant(Binding(over, "shape.1.points", "toggle", layer="preset"))
     (krow,) = [b for b in t.of("key") if b.source == key]
     assert (krow.target, krow.op) == ("preset.home", "fire")
-    assert not list((tmp_path / "a").glob("bindings.json.bak-*"))
+    assert not list((tmp_path / "a").glob("*.bak-*"))
     # the next write holds them: the file is the factory's again, row for row
     t.write()
     after = json.loads(path.read_text())["bindings"]

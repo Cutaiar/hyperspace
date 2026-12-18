@@ -15,7 +15,7 @@ whose shape the grip has turned (and in one, moved):
    the screen and travels through the fractal's own space.
 
 Offscreen on whatever GL this machine has (`Renderer.draw`, the default
-wiring), not the environment.
+wiring), not the show Mac.
 
     uv run python tools/fractal_grab_demo.py --out docs/plans/assets/64-recursive-geometry
 """

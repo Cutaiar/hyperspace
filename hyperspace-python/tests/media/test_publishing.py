@@ -146,7 +146,7 @@ def test_config_reads_each_outputs_publish_keys(tmp_path):
     (one,) = config.screens(cfg)
     assert (one["ndi"], one["window"]) == ("", True)
     notes = " | ".join(cfg["notes"])
-    assert "[output] ndi = 3 is not a name" in notes and "the display rows' to say" in notes
+    assert "output ndi = 3 is not a name" in notes and "the display rows' to say" in notes
     # with a list, the list says: [output] syphon is ignored, with the note
     p.write_text('[output]\nsyphon = "X"\n[[output.screens]]\nname = "a"\n')
     cfg = config.read_toml(p)

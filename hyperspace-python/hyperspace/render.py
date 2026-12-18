@@ -2096,7 +2096,7 @@ class Renderer:
         self.swatch_error = ""
         self._build_face_program()
         # The segment nodes' workers (`segmenter`), made from
-        # `segment_cfg` (the config's [segment], app.py hands it over) on a
+        # `segment_cfg` (the config's ``segment`` namespace, app.py hands it over) on a
         # node's first need — None until `app.main` gives it,
         # makes none: its segments pass their pictures through — and motion
         # mode's background models (`motion_pair`), each by its node's name
@@ -2783,7 +2783,7 @@ class Renderer:
         Every frame is a wired frame, keyed by the views'
         count alone — a window's switches are mutes, read by each output
         every frame, never a rebuild. The meta controller's own wires
-        (`bus_source`, the open show: `graph.bus_cuts_of`) are part of the key —
+        (`bus_source`, the loaded patch: `graph.bus_cuts_of`) are part of the key —
         a bus cable cut on GRAPH builds again."""
         # (`s`: the view state, unread — what is laid under the scene is
         # the section's wires, never laid on per frame)
@@ -4011,7 +4011,7 @@ class Renderer:
 
     def hands_tracker(self, name: str | None = None):
         """The tracker hands node `name` follows: the device its entry names
-        (`Wiring.device_of`), or, naming none, the one hands device listed;
+        (`Wiring.device_of`), or, naming none, the first hands device the registry has;
         `name` None, that one. None with no tracker — none listed, or the
         role named lists no open hands device — and nothing draws."""
         devices = getattr(self, "hands_devices", None)

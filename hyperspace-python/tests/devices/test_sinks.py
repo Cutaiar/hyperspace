@@ -99,13 +99,13 @@ def notes(msgs, kind="note_on"):
 
 
 def test_rows_deleted_on_routing_never_come_back(tmp_path):
-    """The translation is marked done in bindings.json (`sinks_seeded`),
-    not by consuming the config key: × every bridge row, reload the table,
-    re-run the registry (a launch) and re-apply the list (a config.toml
-    save mid-session) — no row comes back. A file from before the mark
+    """The translation is marked done in the table's document (`sinks_seeded`),
+    not by consuming the entry's key: × every bridge row, reload the table,
+    re-run the registry (a launch) and re-apply the entries (a device's
+    entry changing mid-session) — no row comes back. A file from before the mark
     that already holds rows on the role counts as seeded (the mark added)."""
     entries = [{"role": "bridge", "kind": "bridge", "enabled": True, "send": ["lane@analyzer:*"]}]
-    path = tmp_path / "bindings.json"
+    path = tmp_path / "desk.json"
     t = Bindings.load(path)
     rig = devices.DeviceRegistry(entries, devices.Context(table=t, notes=[]))
     assert len(t.sinks("bridge")) == 1 and t.sinks_seeded == ["bridge"]
@@ -113,7 +113,7 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
     for b in t.sinks(enabled=False):                 # ROUTING's ×, each writing the file
         t.remove(b)
         t.write()
-    rig.apply([dict(entries[0], rate=50)])           # config.toml saved mid-session
+    rig.apply([dict(entries[0], rate=50)])           # the entry changed mid-session
     assert t.sinks(enabled=False) == []
     again = Bindings.load(path)
     assert again.sinks_seeded == ["bridge"]

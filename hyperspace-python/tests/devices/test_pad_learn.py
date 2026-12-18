@@ -59,7 +59,7 @@ def test_a_stick_learns_a_centred_push_route_past_learn_travel(rig):
     b = t.owner("shape.1.orientation.y")
     assert (b.source, b.op, b.value) == ("axis:LX", "push", PUSH_DEPTH)
     assert not any(d.get("source") == "axis:LX" for d in on_file(rig.path)) \
-        if rig.path.exists() else True             # a route is the loadable patch's, not the environment's
+        if rig.path.exists() else True             # a route is the loadable patch's, not the meta controller's
 
     # a trigger is a push about the base, as deep as the headroom above it
     t.set_routes([])
@@ -99,7 +99,7 @@ def test_a_second_pads_learns_land_its_qualified_rows_only_from_it(rig, tmp_path
     assert gp.learn_from(two, lrn, role="p2") is True
     assert [(b.source, b.op) for b in t.bindings if b.target == "shape.1.points"
             and b.source.startswith("pad@")] == [("pad@p2:S", "toggle")]
-    assert any(d.get("source") == "pad@p2:S" for d in on_file(rig.path))   # the environment's
+    assert any(d.get("source") == "pad@p2:S" for d in on_file(rig.path))   # the meta controller's
     assert any(b.source == "pad:S" for b in t.bindings)                   # the primary's stays
     lrn.arm("shape.1.orientation.y", "pad")
     two.frame(axes=[1.0, 0, 0, 0, -1, -1])

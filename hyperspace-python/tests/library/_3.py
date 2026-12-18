@@ -56,6 +56,6 @@ def edit(path, fn):
 
 def trash(home, group) -> list:
     # a group's patches sit under patches/<group>/, and so in the trash
-    d = home / library.TRASH / (group if group in ("loadable", "installs", "patches")
+    d = home / library.TRASH / (group if group in ("loadable", "patches")
                                 else f"patches/{group}")
     return sorted(d.iterdir()) if d.is_dir() else []

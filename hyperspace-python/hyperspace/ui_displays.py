@@ -19,7 +19,7 @@ from .surface import Command
 
 TIP_TARGET = ("What this display shows: the control window, an output, or nothing. A display has "
               "one target; an output may go to several displays; the control window goes to one. "
-              "Both Macs share this, each display remembering its job by name. A change of "
+              "This Mac keeps it, each display remembering its job by name. A change of "
               "target acts at once. Unplug a display and its job comes back with it.")
 TIP_FULLSCREEN = ("Borderless, covering this display. No video-mode switch. It covers the control "
                   "window too, if that's on this display.")

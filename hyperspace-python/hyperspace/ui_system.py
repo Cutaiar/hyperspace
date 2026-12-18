@@ -94,7 +94,7 @@ RECENT_PRESSES = 3      # the desk's presses shown as rows; the rest under the f
 LEARN_TIP = "right-click any control to learn or unbind"
 STALL_TIP = ("a frame took over 2 s, or kill -USR1 asked for a dump: every thread's stack, "
              "newest at the end")
-LIBRARY_TIP = ("patches as JSON, in the [library] path folder alone; edit a file "
+LIBRARY_TIP = ("patches as JSON, in the library.path folder (machine.json) alone; edit a file "
                "and the app follows")
 MACHINE_TIP = ("this machine's own files: machine.json (what this Mac remembers, and its "
                "meta controller, its rows among it), logs")

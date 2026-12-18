@@ -332,20 +332,20 @@ def test_a_cable_onto_a_taken_param_asks_replace_or_keep(rig):
     assert [c.ref.key for c in into] == [row_key(new)] and into[0].src_port == "out:lane@analyzer:5"
 
 
-def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_bindings(rig, monkeypatch):
+def test_a_canvas_route_is_a_row_of_the_patch_table_and_not_of_the_meta_controllers(rig, monkeypatch):
     from imgui_bundle import imgui
     panel, table = rig.panel, rig.router.table
     rig.lib.loaded_patch.save_as("Base")
     assert not rig.lib.is_dirty(LOADABLE)
-    bindings_file = table.path.read_bytes() if table.path.exists() else None
+    stored = table.path.read_bytes() if table.path.exists() else None
     p = free_param(rig, centred=False)
     frame(panel, "graph")
     assert "said" in ui_graph.connect(panel, "out:lane@analyzer:6", f"mod:{p.id}")
     b = table.owner(p.id)
-    # a performer row of the loaded patch: the patch is dirty, bindings.json as it was
+    # a performer row of the loaded patch: the patch is dirty, the desk's stored rows as they were
     assert not is_meta_row(b) and table.owner(p.id) is b and any(x is b for x in table.routes())
     assert rig.lib.is_dirty(LOADABLE)
-    assert (table.path.read_bytes() if table.path.exists() else None) == bindings_file
+    assert (table.path.read_bytes() if table.path.exists() else None) == stored
     assert any(r["target"] == p.id for r in rig.lib.loaded_patch.document("Base")["routes"])
     m = table.modifier(ui_graph.add_modifier(panel, "threshold"))
     drawn, strip = [], []

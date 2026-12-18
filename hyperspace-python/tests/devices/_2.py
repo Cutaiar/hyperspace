@@ -76,7 +76,7 @@ def table_rig(tmp_path):
     audio, lst = engine(chain=chain, live=True)
     control = Control(audio)
     reg = build_registry(ViewState(), control, audio, None)
-    table = Bindings.load(tmp_path / "bindings.json")
+    table = Bindings.load(tmp_path / "desk.json")
     router = Router(reg, table)
     return NS(reg=reg, chain=chain, table=table, router=router, audio=audio, lst=lst)
 

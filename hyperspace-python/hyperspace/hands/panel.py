@@ -449,13 +449,13 @@ def ghost_mode(t) -> str:
 
 def _status(t, notes=()) -> None:
     if t is None:
-        # a tracker that would not open says why (app._open_hands' note)
+        # a tracker that would not open says why in a "hands: " note
         why = next((n for n in notes if n.startswith("hands: ")), "")
         if why:
             imgui.text_colored(ui.WARN, why)
         else:
-            imgui.text_disabled("tracker off — click it in the PLAYERS section to turn it on "
-                                "on this Mac; the setup still edits and saves")
+            imgui.text_disabled("tracker off — no hands device is plugged in; "
+                                "the setup still edits and saves")
         return
     port = t["port"] or "no DAW port"
     imgui.text_disabled(f"{t['status'] or '—'}  ·  {_ins(t)}  ·  {port}")

@@ -347,7 +347,7 @@ class DeviceSet:
         return raw + groupmeta.entries(meta, roles)
 
     def checked(self) -> tuple[list[dict], list[str], list[str]]:
-        """(entries, problems, notes), each entry checked as a list's entry is
+        """(entries, problems, notes), each entry checked
         (`config.listed_devices`)."""
         from . import config
         meta, outputs = self._meta(), self._outputs()
@@ -364,7 +364,7 @@ class DeviceSet:
         return [dict(e) for e in self._listed(self._meta(), self._outputs())]
 
     def is_on(self, role: str) -> bool:
-        """Is `role`'s entry on (not ``enabled = false``)? False for none."""
+        """Is `role`'s entry on (its ``enabled`` not false)? False for none."""
         e = next((e for e in self.raw if e.get("role") == role), None)
         return e is not None and e.get("enabled", True) is not False
 

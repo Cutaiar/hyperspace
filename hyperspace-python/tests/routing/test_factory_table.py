@@ -1,4 +1,4 @@
-"""The factory meta table a fresh install gets."""
+"""The factory meta table a fresh home gets."""
 
 # ruff: noqa: F811
 

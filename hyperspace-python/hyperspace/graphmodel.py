@@ -243,7 +243,7 @@ class NodeWords:
     channel's letter (`letter`); a switch's input pins, in1 … in8
     (`inputs`); and a point cloud's device role
     (`device`, "" none), the roles its pick offers ("" last, `devices`) and
-    which of them this Mac lists (`listed`). And a picture node's words
+    which of them the registry has (`listed`). And a picture node's words
     for a drag: what it takes when nothing feeds it (`needs`: "a field", "a
     picture"; `graphview.needs_input`), why it never goes onto a cable
     (`never`, "" when it may; `graphview.drop_refusal`), the inlets a drop
@@ -283,7 +283,7 @@ class VNode:
     ref: Any = None
     # a layered device's node is one layer's (`layer`, of the
     # device of `role`), lit while that layer is up (`up`, `refresh`); a
-    # `placeholder` is a role this environment lists no device for (grey, its
+    # `placeholder` is a role the registry has no device for (grey, its
     # cables waiting)
     layer: str = ""
     role: str = ""
@@ -372,7 +372,7 @@ class VCable:
 @dataclass(frozen=True)
 class LayoutMap:
     """One of the engine's two layout maps as a client reads it: the loaded
-    patch's or the open show's (`library.layout_map`). `token` names the map's
+    patch's or the meta controller's (`library.layout_map`). `token` names the map's
     owner for as long as it lives, `serial` the load that gave it its places
     (a load moves it, an undo of the load puts it back), and `places` its
     positions, node id → [x, y] in layout units."""
@@ -394,7 +394,7 @@ class View:
     (None for none); `pin_pictures`, each output pin whose picture is a render
     node of its own (`graphview.pin_picture`: a segment's `fg` and `bg`), by
     the pin, its node's name; `layouts`, the loaded patch's layout map and the
-    open show's (`LayoutMap`, None where there is none)."""
+    meta controller's (`LayoutMap`, None where there is none)."""
 
     nodes: list[VNode] = field(default_factory=list)
     cables: list[VCable] = field(default_factory=list)
@@ -1118,7 +1118,7 @@ def bundle_tip(view: View, b: VBundle) -> str:
     return "\n".join(lines)
 
 
-NO_REMOVE = "no device list on this Mac: nothing removed"
+NO_REMOVE = "no meta controller here: nothing removed"
 
 
 PICTURE_NOUNS = {IMAGE: "picture", GEOMETRY: "geometry", MASK: "mask", FIELD: "field",

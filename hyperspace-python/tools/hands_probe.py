@@ -6,13 +6,14 @@
 
 The same thing the HANDS page shows, without the app: per axis the native
 reading (mm / degrees / 0–1), the output y after shaping and dynamics,
-and the value on its MIDI out. Uses the device list's hands entry with this
-Mac's ``devices.leap`` laid over it (`devicesettings.over`), and the default
-setup (the app's saved setups live in its library).
+and the value on its MIDI out. Uses this Mac's Leap settings, ``devices.leap``
+in machine.json (`devicesettings.over`), and the default setup (the app's saved
+setups live in its library).
 
 --calibrate N runs the page's sweep: for N seconds move each hand through
 everything it should reach; each axis's range becomes what it covered
-(2nd–98th percentile) and is written to the calibration file.
+(2nd–98th percentile) and is written to this Mac's calibration,
+``devices.leap.calibration``.
 
 The DAW port is carried here as the app's `hands-daw` sink carries it
 (`HandsIO` opens none): a `bridge.OutPort` on the entry's `out`, looked

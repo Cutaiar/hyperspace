@@ -42,7 +42,7 @@ def motion_rig(tmp_path):
     lib = Library(tmp_path)
     reg = build_registry(ViewState(), Control(audio), audio, lib.meta_state)
     declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
-    table = Bindings.load(tmp_path / "bindings.json")
+    table = Bindings.load(tmp_path / "desk.json")
     return NS(reg=reg, table=table, router=Router(reg, table))
 
 

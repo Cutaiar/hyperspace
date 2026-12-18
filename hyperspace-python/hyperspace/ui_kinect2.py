@@ -81,7 +81,7 @@ def is_kinect2_node(n) -> bool:
 def body(panel, dev) -> None:
     """The selected Kinect v2's pane. `dev` is its `Kinect2Device` (or anything
     with `role`, `telemetry`, `options` and `status`); the commands the pane
-    sends reach it by its role, through the device list."""
+    sends reach it by its role, through the device registry."""
     role = str(getattr(dev, "role", "kinect2"))
     st = K._state(panel, role)
     for key in ("compensation", "gain"):

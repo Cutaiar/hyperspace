@@ -219,7 +219,7 @@ def test_the_pole_cone_and_the_box_keep_the_camera_from_sweeping(app, tmp_path):
     assert sum(math.isnan(v) for v in lanes) <= 8
 
     a = fresh(tmp_path, "box")
-    cal = tmp_path / "hands.json"
+    cal = tmp_path / "calibration.json"
     cal.write_text(json.dumps({"schema": hc.CAL_SCHEMA, "axes": {},
                                "box": {"x": [-500.0, 0.0], "y": None, "z": None}}))
     r = Run(a, tmp_path, closing() + [fist(yaw=float(k)) for k in range(30)], cal=cal)

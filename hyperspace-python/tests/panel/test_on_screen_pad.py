@@ -58,7 +58,7 @@ def _stick_rig(model=JOYCON):
 
 
 def _panel_of(reg, pad, dev=None, router=None):
-    """A panel of its own registry, pad, device list and router, its client made on first use."""
+    """A panel of its own registry, pad, devices and router, its client made on first use."""
     return types.SimpleNamespace(reg=reg, pad=pad, router=router,
                                  devices=[dev] if dev is not None else None)
 

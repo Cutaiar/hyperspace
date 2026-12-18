@@ -8,8 +8,9 @@ by role::
       "kinect-360": {"serial": "A00366A17971042A"}
     }
 
-**A listed device's options here** (`over`): an entry of the list both Macs
-share is this Mac's settings for its role laid over it, so the Leap's mode,
+**A device entry's options here** (`over`): a device entry that is not built
+from a catalog model (the app's own devices, the hands entry `config.devices`
+gives) has this Mac's settings for its role laid over it, so the Leap's mode,
 its degrees of freedom and its MIDI out are ``devices.leap``'s keys, set on
 the Mac the Leap is plugged into. A document (`DOCUMENTS`) is never an
 entry's key.
@@ -71,7 +72,7 @@ def settings(machine: Path | None, role: str) -> dict[str, Any]:
 
 
 def over(machine: Path | None, entry: dict[str, Any]) -> dict[str, Any]:
-    """`entry` (a listed device's) with this Mac's settings for its role laid
+    """Device entry `entry` with this Mac's settings for its role laid
     over it, key by key, but for `DOCUMENTS`; `entry` as it is with no
     `machine`. The role and kind stay the entry's."""
     if machine is None or not isinstance(entry.get("role"), str):

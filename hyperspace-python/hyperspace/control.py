@@ -16,7 +16,7 @@ reloads the current one (`reload_preset`, ``band.reload``). A band's reset
 puts its strip back to what the analyzer's current preset landed, or, when
 none has, a reference band to its own strip and any other band to the default
 strip. Which preset each analyzer is on lasts the run (`current`); its
-values are the show's.
+values are the meta controller's.
 """
 
 from __future__ import annotations

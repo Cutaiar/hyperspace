@@ -1,6 +1,9 @@
-"""A group's device member the environment lists set up differently: the
-spawn's sheet asks per device whether the environment's or the group's
-setup stands; the environment's is the answer unless the group's is chosen."""
+"""A group's device member (its `devices` key) that the device store holds
+set up differently: the spawn's sheet asks per device whether the store's or
+the group's setup stands; the store's is the answer unless the group's is
+chosen.
+
+DEBT: spawn-device-fields-beyond-an-analyzers"""
 
 from __future__ import annotations
 
@@ -28,7 +31,8 @@ def _doc(devices):
 
 
 class _Store:
-    """The device list's surface a landing uses: its entries, adopt, update."""
+    """The device store's surface a landing uses (as `detected.DeviceSet`'s): its
+    entries, adopt, update."""
 
     def __init__(self, raw=()):
         self.raw = [dict(e) for e in raw]
@@ -60,7 +64,7 @@ def rig(shell_rig):  # noqa: F811
 
 
 def _listed(rig, **changes):
-    """The environment already lists the kit, scar-1 with `changes`."""
+    """The store already holds the kit, scar-1 with `changes`."""
     rig.panel.devices.store.raw = [dict(e) for e in KIT]
     rig.panel.devices.store.raw[1].update(changes)
     return rig.panel.devices.store
@@ -77,7 +81,7 @@ def test_the_plan_names_what_differs_and_the_group_s_own_fields_but_the_name():
     assert plan.fields("scar-1") == {"taps": [[1, 1.0]]}
     assert list(plan.offered) == ["scar-1"]
     assert plan.words_for(["scar-1"]) == "scar-1 set up differently here: now as the group has them"
-    assert "kept as this environment has them" in plan.words_for()
+    assert "kept as this Mac has them" in plan.words_for()
 
 
 def test_a_group_silent_on_a_field_makes_no_difference_and_one_off_the_list_is_no_choice():
@@ -86,10 +90,10 @@ def test_a_group_silent_on_a_field_makes_no_difference_and_one_off_the_list_is_n
     assert patches.device_plan([silent], [{**KIT[1], "taps": OTHER_TAPS}]).same == ("scar-1",)
     plan = patches.device_plan([{**KIT[1], "kind": "other"}], listed)
     assert list(plan.differ) == ["scar-1"] and plan.offered == {}
-    assert "kept as this environment has them" in plan.words_for()
+    assert "kept as this Mac has them" in plan.words_for()
 
 
-def test_a_respawn_over_other_taps_asks_and_the_environment_s_stands_by_default(rig):
+def test_a_respawn_over_other_taps_asks_and_this_mac_s_stands_by_default(rig):
     store = _listed(rig, taps=OTHER_TAPS)
     assert ui_graph.spawn(rig.panel, "kick-room") is None
     sheet = ui_routing.sheet(rig.panel)
@@ -98,7 +102,7 @@ def test_a_respawn_over_other_taps_asks_and_the_environment_s_stands_by_default(
     assert sheet[1]["scar-1"] == "preset"
     assert ui_routing.settle_sheet(rig.panel, True) is None
     assert store.updates == [] and _roles(store)["scar-1"]["taps"] == OTHER_TAPS
-    assert "kept as this environment has them" in ui_graph._state(rig.panel)["said"]
+    assert "kept as this Mac has them" in ui_graph._state(rig.panel)["said"]
 
 
 def test_choosing_the_group_s_takes_its_fields_and_leaves_the_other_entries(rig):
@@ -124,24 +128,24 @@ def test_each_device_is_answered_on_its_own(rig):
     assert _roles(store)["scar-2"]["taps"] == [[2, 1.0]]
 
 
-def test_take_all_leaves_the_devices_at_the_environment_s(rig):
+def test_take_all_leaves_the_devices_at_this_mac_s(rig):
     _listed(rig, taps=OTHER_TAPS)
     assert ui_graph.spawn(rig.panel, "kick-room") is None
     sheet = ui_routing.sheet(rig.panel)
     assert sheet is not None
     ui_routing.keep_all(rig.panel, "patch")
-    assert sheet[1]["scar-1"] == "preset", "the shared list changes only by its own row"
+    assert sheet[1]["scar-1"] == "preset", "the store changes only by its own row"
     ui_routing.choose_device(rig.panel, "scar-1", "patch")
     ui_routing.keep_all(rig.panel, "preset")
     assert sheet[1]["scar-1"] == "patch", "a device's own answer stands"
 
 
-def test_a_difference_the_group_cannot_apply_keeps_the_environment_s_with_no_sheet(rig):
+def test_a_difference_the_group_cannot_apply_keeps_this_mac_s_with_no_sheet(rig):
     store = _listed(rig, kind="other")
     assert ui_graph.spawn(rig.panel, "kick-room") is None
     assert ui_routing.sheet(rig.panel) is None
     assert store.updates == []
-    assert "kept as this environment has them" in ui_graph._state(rig.panel)["said"]
+    assert "kept as this Mac has them" in ui_graph._state(rig.panel)["said"]
 
 
 def test_cancelling_the_sheet_changes_no_device(rig):
@@ -152,7 +156,7 @@ def test_cancelling_the_sheet_changes_no_device(rig):
     assert store.updates == [] and _roles(store)["scar-1"]["taps"] == OTHER_TAPS
 
 
-def test_a_role_the_environment_lacks_is_added_with_no_question(rig):
+def test_a_role_this_mac_lacks_is_added_with_no_question(rig):
     store = rig.panel.devices.store
     assert ui_graph.spawn(rig.panel, "kick-room") is None
     assert ui_routing.sheet(rig.panel) is None

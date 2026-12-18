@@ -243,8 +243,8 @@ class Also:
 
 @dataclass
 class Slot:
-    """One output the config lists (`[[output.screens]]`, or the one
-    `[output]` window when there is no list), for the whole run: its place
+    """One output the config lists (``output.screens`` of machine.json, or the
+    one ``output`` window when there is none), for the whole run: its place
     `n` (1-based — `output.2.*` is always the second entry, opened or
     not), its name, its switches (the config's launch values; the
     output.N.* params write them), and its window — or, for a later

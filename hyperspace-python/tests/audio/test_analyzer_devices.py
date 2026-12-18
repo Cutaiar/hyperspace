@@ -137,8 +137,9 @@ def test_the_audio_source_is_what_audio_picks_as_one_mono_channel(fake_sd):
     assert not a.live
 
 
-def test_a_fresh_home_has_one_analyzer_on_the_audio_source(tmp_path):
+def test_the_default_entries_hold_one_analyzer_on_the_audio_source(tmp_path):
     from hyperspace import config
+    # DEBT: config-default-device-list
     cfg = config.read_toml(tmp_path / "config.toml")
     analyzers = [e for e in config.devices(cfg) if e["kind"] == "analyzer"]
     assert [(e["role"], e["source"]) for e in analyzers] == [("analyzer", "audio")]

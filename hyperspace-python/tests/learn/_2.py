@@ -21,7 +21,7 @@ def rig(tmp_path):
     lib = Library(tmp_path)
     reg = build_registry(ViewState(), control, audio, lib.meta_state)
     declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
-    table = Bindings.load(tmp_path / "bindings.json")
+    table = Bindings.load(tmp_path / "desk.json")
     return NS(reg=reg, control=control, table=table, learn=Learn(reg, table))
 
 

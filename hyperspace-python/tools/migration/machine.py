@@ -57,6 +57,8 @@ from . import (
     slotids,
 )
 
+CAL_FILE = "hands.json"     # an older build's calibration file in the home
+
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
 OLD_TABLES = (("gamepad", "gamepad", "pad", False), ("midi", "midi", None, False),
@@ -940,7 +942,7 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
     # every hands entry's calibration: the config's seed, the shared device list the app
     # opens from and this Mac's copy of it (relative paths are this Mac's home's, as
     # `DeviceList` reads them)
-    cals = {home / hands_core.CAL_FILE}
+    cals = {home / CAL_FILE}
     entries = config.devices(read_config(cfg_path)) if cfg_path.is_file() else []
     listed = library / "devices.json" if library is not None else None
     if listed is not None and listed.is_file():

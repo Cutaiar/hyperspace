@@ -167,10 +167,11 @@ KEYED = "keys"
 # most (`media.channels.BIN`, restated: a leaf)
 MEDIA = "media"
 BIN = 16
-# a fragment's device members: entries of the environment's device list
-# (``{"role", "kind", …}``, as `devices.json` holds them), written only when
-# it has any. A spawn lands them in the environment, never in the patch
-# (`Landing.devices`, `device_plan`): an interface and its analyzers
+# a fragment's device members, the older way a group carries analyzers:
+# device entries (``{"role", "kind", …}``), written only when it has any. A
+# spawn lands them as the meta controller's analyzers, never in the patch
+# (`Landing.devices`, `device_plan`): an interface and its analyzers.
+# DEBT: spawn-device-fields-beyond-an-analyzers
 DEVICES = "devices"
 # a group's meta members: its analyzers by id (``{"source", "taps", "name",
 # "tuning"}``), landed in the meta controller, never in the patch (`groupmeta`,
@@ -178,8 +179,8 @@ DEVICES = "devices"
 # only when it has any; the group's record names them under `DEVICES`
 ANALYZERS = "analyzers"
 # the device kinds a group may carry (restated: a leaf): an interface and its
-# analyzers, entries that stand alone. A controller's entry is each Mac's
-# (pinned joysticks, ports, who holds it) and is adopted from the tray instead
+# analyzers, entries that stand alone. A controller is detected on each Mac,
+# never carried by a group
 DEVICE_KINDS = ("audio-in", "analyzer")
 # (a patch of one group's keys are `GROUP_KEYS`: `check` reads it apart)
 
@@ -771,7 +772,7 @@ class Patch:
     keys: tuple[str, ...] = ()
     # the member channels' bins, by letter (`MEDIA`)
     bins: dict[str, list] = field(default_factory=dict)
-    # the device members (`DEVICES`), the environment's entries
+    # the device members (`DEVICES`), as device entries
     devices: tuple[dict, ...] = ()
     # the meta members (`ANALYZERS`), by id, as the file holds them
     analyzers: dict[str, dict] = field(default_factory=dict)
@@ -952,11 +953,11 @@ def _device_entries(entries: Iterable[Mapping], another: str) -> tuple[dict, ...
 
 @dataclass(frozen=True)
 class DevicePlan:
-    """What landing a group's device members does to the environment
-    (`device_plan`): the entries to `add` (no device of that role is
+    """What landing a group's device members does to the device registry's
+    entries (`device_plan`): the entries to `add` (no device of that role is
     listed), the roles listed already and set up `same`, and those set up
-    differently (`differ`: role → (the environment's entry, the group's)),
-    which keep the environment's unless the spawn takes the group's
+    differently (`differ`: role → (the listed entry, the group's)),
+    which keep the listed one unless the spawn takes the group's
     (`fields`)."""
 
     add: tuple[dict, ...]
@@ -967,7 +968,7 @@ class DevicePlan:
     def offered(self) -> dict[str, tuple[dict, dict]]:
         """The differing roles the group's setup can be taken for: one of
         the fields `detected.DeviceSet.update` sets differs. The rest keep the
-        environment's, with no question."""
+        listed entry, with no question."""
         return {r: v for r, v in self.differ.items() if _changes(*v)[0]}
 
     def fields(self, role: str) -> dict:
@@ -977,7 +978,7 @@ class DevicePlan:
 
     def differing(self, role: str) -> tuple[dict, dict]:
         """What of the differing `role`'s own fields (`DEVICE_FIELDS`, less
-        the name) differs: (the environment's values, the group's), each only
+        the name) differs: (the listed entry's values, the group's), each only
         the keys the group's entry holds and the two disagree on."""
         have, mine = self.differ[role]
         keys = _changes(have, mine)[0]
@@ -1005,10 +1006,10 @@ class DevicePlan:
         return self.words_for()
 
 
-DIFFER_WORDS = "{roles} set up differently here: kept as this environment has them"
+DIFFER_WORDS = "{roles} set up differently here: kept as this Mac has them"
 TAKEN_WORDS = "{roles} set up differently here: now as the group has them"
 # the entry's own fields a spawn can take (`detected.DeviceSet.update`); it
-# takes the group's but the name, which is the environment's to give
+# takes the group's but the name, which is the listed entry's to give
 DEVICE_FIELDS = ("name", "taps", "source", "device", "channels")
 
 
@@ -1028,8 +1029,8 @@ def _changes(have: Mapping, mine: Mapping) -> tuple[list[str], list[str]]:
 
 
 def device_plan(devices: Iterable[Mapping], listed: Iterable[Mapping]) -> DevicePlan:
-    """A group's device members (`Landing.devices`) against the environment's
-    list (`listed`, its entries): each is landed once, by role. One whose role
+    """A group's device members (`Landing.devices`) against the device
+    registry's entries (`listed`): each is landed once, by role. One whose role
     is listed is never copied — spawning the same group on both decks, or
     again tomorrow, leaves the running devices alone — and one set up
     differently is the spawn's to answer (`DevicePlan.differ`)."""
@@ -1710,7 +1711,7 @@ class Landing:
     # the member channels no letter was left for. Not empty: this landing
     # does not land (`refusal`)
     full: tuple[str, ...] = ()
-    # the device members, as they land in the environment (`device_plan`)
+    # the device members, as they land in the meta controller (`device_plan`)
     devices: tuple[dict, ...] = ()
     # the meta members (`ANALYZERS`), by id, as the file holds them
     analyzers: dict[str, dict] = field(default_factory=dict)
@@ -1792,7 +1793,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     row. `patch` is the group's provenance slug (default: the name's).
 
     The device members (`DEVICES`) are `Landing.devices`, for the
-    environment (`device_plan`): their roles as saved, or, landing a second
+    meta controller (`device_plan`): their roles as saved, or, landing a second
     unit, suffixed by `another` (`device_role`), with every row on their
     lanes renamed alike. What they feed is no want.
 

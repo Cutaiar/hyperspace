@@ -6,11 +6,11 @@ select screen.
 
 - `players`: each player's number, duty, the controllers it holds, whether it
   holds a listed one, and the deck its duty is on; each duty's deck; the deck
-  each controller's pointer is on; what the players' file said
+  each controller's pointer is on; what the players' store said
   (`Players.error`); what ⌘Z over the board last said (`MetaPlayers.heard`,
   the same object until the next press); each listed controller as the
-  board draws it (`device`), by the roles the players hold; and the device list's state (`detected.DeviceSet`:
-  its words, its roles and which are on here), None with no list.
+  board draws it (`device`), by the roles the players hold; and the registry's store (`detected.DeviceSet`:
+  its words, its roles and which are on), None with no store.
 
 **Verbs**, each a batch of its own, named by the player's number as its id:
 
@@ -22,7 +22,7 @@ A move is one step on the meta controller's stack, the one
 `MetaController.move_player` or `register` pushes and labels, closed when it
 lands (`undo.landed`). A move's result carries what the
 board says of it: the decks it left and reached, what the player holds, the
-players' file's error, whether ⌘Z would take it back (`undo.takes_back`), and
+players' store's error, whether ⌘Z would take it back (`undo.takes_back`), and
 for a controller whether it reopened and the rows it answers.
 
 The meta controller and the device registry are duck-typed."""
@@ -129,7 +129,7 @@ def check(meta: Any, regs: Any, cmd: Command) -> Landing | Refusal:
 
 def _known(meta: Any, regs: Any, role: str) -> bool:
     """Is `role` a controller: one the players are told is listed or hold, or one
-    the registry or its shared list names?"""
+    the registry or its store names?"""
     ps, store = meta.players, getattr(regs, "store", None)
     return (role in getattr(ps, "known", ()) or role in getattr(ps, "held", {})
             or (regs is not None and regs.get(role) is not None)

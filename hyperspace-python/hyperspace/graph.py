@@ -213,7 +213,7 @@ schema change:
 - the palette's ``palette`` value **out** — its slice (the hue, sat and
   val ends) and the ramp's anchors — for a lights sink to take;
 - an image-in ``sample`` port on the palette that would set its params
-  from a bitmap (a camera frame of a neighbouring install) — an `IMAGE`
+  from a bitmap (a camera frame of a neighbouring piece) — an `IMAGE`
   port whose reading becomes values.
 
 **No node publishes or reads a `VALUE` in this plan**: `Node.__init__`
@@ -289,7 +289,7 @@ class HandsAt:
     """One hands geometry node of the graph: its instance (`n`: node
     `hands.<n>`, its params `hands.<n>.*`, solid or as lines among them:
     `hands.<n>.draw`) and the tracker it follows (`device`: a hands device's role,
-    as a point cloud names its device; None, the one hands device listed).
+    as a point cloud names its device; None, the first hands device the registry has).
     Where it is drawn is its wires. Each node is its own `Ghost`
     (`Renderer.ghost_of`)."""
 
@@ -841,8 +841,8 @@ def _cut_entry(e: dict) -> CutAt:
 NODE_KINDS["cut"] = _cut_entry
 
 
-# a point cloud's device word on its entry — a role this Mac's device
-# list may hold (`[[devices]]`, a `cloud`, `kinect` or `kinect2` kind), or "" for none
+# a point cloud's device word on its entry — the role of a device the registry may
+# hold (a `cloud`, `kinect` or `kinect2` kind), or "" for none
 CLOUD_DEVICE_KEY = "device"
 CLOUD_CROP_KEY = "crop"         # its crop quads (`crops.py`), the patch's
 
@@ -1281,7 +1281,7 @@ UNWIRED_SECTION = ('a section is a wired frame ("frame": "wired"); one without i
 # ---------------------------------------------------------------- the meta controller's wires
 #
 # A window's port is fed by a drawn cable (`bus_wire`, `window_ports`);
-# `BusCuts` holds which the show cut. A cloud's wire into a
+# `BusCuts` holds which the loadable patch cut. A cloud's wire into a
 # scene is an ordinary wire of the patch.
 
 BUS_PORTS = ("image",)   # the port a bus cable feeds, per window
@@ -1319,7 +1319,7 @@ class BusCuts:
     (`loadable.LoadedPatch.bus`): the defaults the loadable patch has `cut` — every other default
     stands. Immutable: `cutting` and `joining` return the new word, so an
     undo mark holds one by reference. JSON (`to_json`, in the loadable patch's file
-    under ``bus``; an old show's under ``rig``, read once):
+    under ``bus``):
     ``{"cut": [{"from": …, "to": …}, …]}``, sorted; nothing cut is ``{}``."""
 
     cut: frozenset[Wire] = frozenset()
@@ -1345,8 +1345,8 @@ class BusCuts:
 
     @classmethod
     def read(cls, value: Any) -> BusCuts:
-        """A show file's ``rig`` value; what is not a wire is left out (a
-        hand-edited file never stops a show from opening)."""
+        """A loadable patch's ``bus`` value; what is not a wire is left out (a
+        hand-edited file never stops a patch from loading)."""
         cut = value.get("cut") if isinstance(value, dict) else None
         got: set[Wire] = set()
         for x in cut if isinstance(cut, list) else ():
@@ -3424,7 +3424,7 @@ _CLOUD_DEFAULT = CloudState()
 
 # what a cloud node says of itself on GRAPH (`PointCloud.said`)
 CLOUD_NO_DEVICE = "no device: pick one on its menu"
-CLOUD_NOT_LISTED = "{role} is not listed on this Mac"
+CLOUD_NOT_LISTED = "{role} is not on this Mac"
 CLOUD_WAITING = "{role}: waiting for points"
 
 
@@ -3573,7 +3573,7 @@ class PointCloud(Node):
 def cloud_said(role: str, source) -> str:
     """What cloud node naming device `role` says of itself, from the device
     registry `source` (duck-typed, as `cloud_roles`): none named, a role
-    this Mac does not list, one listed and not yet publishing — or "" when
+    the registry does not have, one it has and not yet publishing — or "" when
     its points are there (the node's GPU line says the rest)."""
     if not role:
         return CLOUD_NO_DEVICE
@@ -6952,7 +6952,7 @@ def build_graph(views: list[OutputDraw], wiring: Wiring | None = None,
     Every frame is this one's, and nothing is built that the wiring does not
     say — None is the empty frame (`EMPTY`, black). The render nodes are
     named `hands.1`, `hands.1.guide`, `channel.a`,
-    `channel.a(composite)` (a composite's own fit of its `under`): the SYSTEM lines and `Graph.timed` say them. A wire into an output this environment
+    `channel.a(composite)` (a composite's own fit of its `under`): the SYSTEM lines and `Graph.timed` say them. A wire into an output this Mac
     has not open builds nothing (dormant, `no output 3 this frame`)."""
     wiring = wiring if wiring is not None else EMPTY
     g = Graph(graph_key(views), wiring)
@@ -7029,7 +7029,7 @@ class _Build:
         self.bus_cuts = bus_cuts if bus_cuts is not None else BusCuts()     # the bus cables
         self.have = set(g.effects)
         wires = tuple(getattr(wiring, "wires", ()))
-        # a wire into an output this environment has not open (`output.3` with two
+        # a wire into an output this Mac has not open (`output.3` with two
         # windows) reaches nothing — what only it shows is not built (a window
         # opened is a new count, so a new graph that builds it); said dormant
         self.closed = [w for w in wires if _kind(w.node) == "output" and w.node != ALL_OUTPUTS

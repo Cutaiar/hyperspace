@@ -263,7 +263,7 @@ def shows(reg: Any, b: Binding, filled: dict[int, bool] | None = None) -> dict[s
 
 def read(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any]:
     """`deck`'s first desk as the diagram draws it (see the module); `meta`
-    the meta controller and `regs` the device list, which say which deck
+    the meta controller and `regs` the device registry, which say which deck
     the desk plays. With no table, only the deck's words (``table`` false)."""
     table = getattr(deck, "table", None)
     on = getattr(meta, "panel", None)

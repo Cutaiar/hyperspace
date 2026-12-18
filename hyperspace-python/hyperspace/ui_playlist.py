@@ -52,7 +52,7 @@ DWELL_W = 72.0            # px: an entry's dwell field
 OUT_W = 34.0              # px: an entry's ×, square on its row
 MIN_ROWS = 3              # the entries' list is never shorter than this many rows
 EDGE = 8.0                # px kept between the popup's foot and the screen's
-TIP = ("The playlist, for installs: a new look every few minutes, loaded off air and "
+TIP = ("The playlist, for unattended runs: a new look every few minutes, loaded off air and "
        "faded on. Choose a list, play or stop it, edit its looks and dwells")
 
 

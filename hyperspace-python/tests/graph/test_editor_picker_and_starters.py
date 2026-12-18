@@ -141,7 +141,7 @@ def test_the_picker_adds_a_node_unwired_and_faint(rig, tmp_path):
     ui_graph.remove_node(panel, "macro.7")
     assert "macro.7" not in table.macros
     assert ui_graph.remove_node(panel, "device:analyzer") == (
-        "device:analyzer is no interface or analyzer the device list holds")
+        "device:analyzer is no interface or analyzer the device registry holds")
     # an LFO is the loadable patch's: it goes through its bank,
     # and a rig whose router steps none says so
     assert ui_graph.remove_node(panel, "lfo.1") == graphview.NO_BANK.format(what="LFO")

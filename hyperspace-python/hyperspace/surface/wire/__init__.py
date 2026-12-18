@@ -1,7 +1,7 @@
 """The control API over ZeroMQ, on one machine (DECISIONS, "The transport is
 ZeroMQ").
 
-- `server`: `ControlDevice`, a ``[[devices]] kind = "control"`` entry, whose
+- `server`: `ControlDevice`, the app's own ``control`` device, whose
   sockets the frame thread reads in the scene-setter slot; it hands each
   batch to the registry's `ClientsDevice` and moves the `surface` package's
   messages, never landing anything itself.

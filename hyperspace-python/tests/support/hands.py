@@ -87,7 +87,7 @@ def rig(tmp_path=None, **cfg):
     clock = Clock()
     src = FakeSource(clock)
     io = HandsIO(settings, cfg, source=src, out=FakeOut(), clock=clock,
-                 cal_path=None if tmp_path is None else tmp_path / "hands.json")
+                 cal_path=None if tmp_path is None else tmp_path / "calibration.json")
     return NS(io=io, src=src, clock=clock, s=settings)
 
 
@@ -110,7 +110,7 @@ def make_app(tmp_path):
     lib = Library(tmp_path)
     reg = build_registry(view, control, audio, lib.meta_state)
     declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
-    table = Bindings.load(tmp_path / "bindings.json")
+    table = Bindings.load(tmp_path / "desk.json")
 
     class Quiet:
         def iter_pending(self):
