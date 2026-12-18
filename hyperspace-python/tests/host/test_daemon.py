@@ -273,10 +273,23 @@ def test_a_ctrl_c_before_the_recorder_starts_stops_what_it_asked(capsys):
 
 def test_a_start_that_fails_is_said_in_the_recorders_words_and_asked_off(capsys):
     line = "error: could not start: no folder to record into"
-    eng = FakeEngine(events=[[{"kind": "recorder", "on": False, "made": 0, "line": line}]])
+    eng = FakeEngine(events=[[{"kind": "recorder", "on": False, "made": 0, "error": True, "line": line}]])
     assert cli.do_record(eng, None, None, 1.0) == cli.REFUSED
     assert capsys.readouterr().err.strip() == f"the recorder did not start: {line}"
     assert eng.sent[-1] == (cli.RECORD_ON, False)
+
+
+def test_an_earlier_files_finish_landing_first_is_not_taken_for_this_start(capsys):
+    eng = FakeEngine(events=[
+        [{"kind": "recorder", "on": False, "made": 3, "error": False, "line": "saved /m/a.mp4 (05:00)",
+          "file": "", "done": ["a.mp4"]}],
+        [{"kind": "recorder", "on": True, "made": 3, "error": False, "line": "REC", "file": "b.mp4",
+          "done": ["a.mp4"]}],
+        [], [{"kind": "recorder", "on": False, "made": 4, "error": False, "line": "saved /m/b.mp4 (00:01)",
+              "file": "", "done": ["a.mp4", "b.mp4"]}]])
+    assert cli.do_record(eng, None, None, 0.0) == cli.OK
+    assert capsys.readouterr().out.splitlines()[-1] == "saved /m/b.mp4 (00:01)"
+    assert eng.sent == [(cli.RECORD_ON, True), (cli.RECORD_ON, False)]
 
 
 def test_a_recording_waits_for_its_file_and_says_where_it_is(capsys):
