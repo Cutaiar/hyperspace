@@ -1,4 +1,4 @@
-"""The players board: the screen of player tokens, lanes and the tray, driven by the mouse and
+"""The players board: the screen of player tokens and lanes, driven by the mouse and
 keys through the real panel and the real `MetaController`. The decks stand in: what a pointer's
 move does to a row belongs to the players tests; here, that the board moved it."""
 
@@ -346,9 +346,9 @@ def test_a_drag_dies_with_its_board_or_esc(rig, tmp_path, case):
     assert meta.players.get(2).duty == Duty.OFF_AIR, "the next press drags as ever"
 
 
-# ---------------------------------------------------------------- the tray
+# ---------------------------------------------------------------- a move not kept
 
-def _a_move_the_file_did_not_keep(r, monkeypatch, tmp_path):
+def _a_move_the_store_did_not_keep(r, monkeypatch, tmp_path):
     d, meta = r.d, r.meta
     meta.players.machine = tmp_path / "no-such-folder"
     _drag(d, _head(d, "players.p2"), _corner(d, "players.lane.off_air"))
@@ -358,7 +358,7 @@ def _a_move_the_file_did_not_keep(r, monkeypatch, tmp_path):
     assert ui_players._state(r.panel)["said_warn"] and ui_client.of(r.panel).warning == said
 
 
-def _a_file_that_did_not_follow_the_undo(r, monkeypatch, tmp_path):
+def _a_store_that_did_not_follow_the_undo(r, monkeypatch, tmp_path):
     d, meta = r.d, r.meta
     _real_stack(r, monkeypatch)
     _drop(d, _head(d, "players.p2"), lambda: _corner(d, "players.lane.off_air"))
@@ -389,13 +389,11 @@ def _a_controller_unplugged_since(r, monkeypatch, tmp_path):
     assert meta.players.player_of("leap").number == 1
 
 
-@pytest.mark.parametrize("case", [_a_move_the_file_did_not_keep, _a_file_that_did_not_follow_the_undo,
+@pytest.mark.parametrize("case", [_a_move_the_store_did_not_keep, _a_store_that_did_not_follow_the_undo,
                                   _a_controller_unplugged_since], ids=lambda f: f.__name__)
 def test_a_write_that_failed_or_a_controller_unplugged_is_said(rig, monkeypatch, tmp_path, case):
     case(rig, monkeypatch, tmp_path)
 
-
-# ---------------------------------------------------------------- keys
 
 # ---------------------------------------------------------------- keys
 

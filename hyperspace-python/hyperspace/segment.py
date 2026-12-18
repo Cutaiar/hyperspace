@@ -42,14 +42,15 @@ imported there and never on `import hyperspace.app` (tests/host/test_boundary.py
   `<library home>/weights`, then torch's own hub cache, and otherwise
   downloaded on first use with a line on stderr, as the dream's are.
 
-`pick_backend(cfg)` reads `[segment] backend` — "auto" (Vision on macOS,
+`pick_backend(cfg)` reads the ``segment`` namespace's ``backend`` — "auto" (Vision on macOS,
 else torch), "vision" or "torch" — and returns the backend, or a reason
 string when its library is missing (said on the node; never an
 exception).
 
-    [segment]
-    backend = "auto"        # "auto" (Vision on macOS, else torch), "vision", "torch"
-    weights_dir = ""        # the torch backend's weights; "" = <library home>/weights
+    "segment": {
+      "backend": "auto"     "auto" (Vision on macOS, else torch), "vision", "torch"
+      "weights_dir": ""     the torch backend's weights; "" = <library home>/weights
+    }
 """
 
 from __future__ import annotations
@@ -348,12 +349,12 @@ def _have(module: str) -> bool:
 
 
 VISION_MISSING = ("Vision is not installed (pyobjc-framework-vision): run `uv sync`, or set "
-                  "[segment] backend = \"torch\"")
+                  "segment.backend = \"torch\" in machine.json")
 TORCH_MISSING = "torch is not installed: run `uv sync`"
 
 
 def pick_backend(cfg: dict | None) -> Backend | str:
-    """The backend `[segment] backend` names — auto (Vision on macOS, else
+    """The backend the ``segment`` namespace's ``backend`` names — auto (Vision on macOS, else
     torch), vision, torch — or, when its library is missing or the name is
     none of those, the reason in words (the node says it). Imports nothing:
     the libraries are found, not loaded (`open` loads them)."""
@@ -366,7 +367,7 @@ def pick_backend(cfg: dict | None) -> Backend | str:
     if name == "torch":
         return (TorchBackend(c) if _have("torch") and _have("torchvision")
                 else TORCH_MISSING)
-    return f"[segment] backend = {name!r}: one of \"auto\", \"vision\", \"torch\""
+    return f"segment.backend = {name!r}: one of \"auto\", \"vision\", \"torch\""
 
 
 # ------------------------------------------------------------------ the worker

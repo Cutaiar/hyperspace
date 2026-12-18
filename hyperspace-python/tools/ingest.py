@@ -9,8 +9,8 @@ already looks:
 
 - default: this Mac's own folder, ``<home>/media/`` (``$HYPERSPACE_HOME``,
   else ~/Hyperspace);
-- ``--shared``: the cloud folder, ``<library>/media/`` — the config's
-  ``[library] path`` — so the other Mac sees it too.
+- ``--shared``: the cloud folder, ``<library>/media/`` — ``library.path``
+  in machine.json — so the other Mac sees it too.
 
 The file is named after ``--name``, else the video's title, slugged the way
 loadable patch files are (``Ketchup & Marceline!`` → ``ketchup-marceline.mp4``);

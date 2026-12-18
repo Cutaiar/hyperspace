@@ -6,12 +6,12 @@ it (`audio.AudioEngine`, an `audio.Listener` each).
 
 Reads:
 
-- `interface`: whether this Mac has a device list to edit (``editable``),
+- `interface`: whether the analyzers can be edited here (``editable``),
   whether band patches can be opened (``patches``), how many channels the
   interface has now and what it last said (``channels``, ``last``), its
   channel labels (`interface_map.channel_labels`) and its analyzers as rows
   (`interface_map.rows`: role, name, channels, the others that share one).
-- `editable`: whether this Mac has a device list to edit, alone.
+- `editable`: whether the analyzers can be edited here, alone.
 - `band_patch`: the patch analyzer `role` is on and whether its bands moved
   off it (`Control.current`, `Control.moved`).
 - `listed`: every analyzer the audio engine lists, by id and label, in
@@ -60,8 +60,8 @@ A band added or removed is one step on the analyzer's own stack
 (`undo.push_device`), holding its layout; opening a band, and saving a band
 patch, is none.
 
-An analyzer edit lands through the list's own call (`DeviceSet.update`,
-`adopt`), which changes the meta controller's analyzers, and then
+An analyzer edit lands through the registry's store (`DeviceSet.update`,
+`hold`), which changes the meta controller's analyzers, and then
 `DeviceRegistry.relist`: the device reopens, its `Listener` keeps its layout
 and knobs. The meta controller saves it. A
 band patch opened is one step on the analyzer's own stack, the control's.
@@ -82,9 +82,9 @@ from ..library import LibraryError
 from .commands import ANALYZER_VERBS, Command
 from .refusal import BAD_VALUE, NO_NODE, REFUSED, Refusal
 
-NO_LIST = "no device list on this Mac: analyzers can't be edited here"
-GONE = "{role} is no longer in the device list"
-NO_INTERFACE = "{role} is no interface the device list holds"
+NO_LIST = "no meta controller holds the analyzers here: they can't be edited"
+GONE = "{role} is no longer one of the devices"
+NO_INTERFACE = "{role} is no audio interface the device registry lists"
 CUT = "the name was cut to {n} characters"
 DROPPED = "{name} was not opened on {role}"
 NOT_RUNNING = "{role} is not running: {name} was not opened"
@@ -100,7 +100,7 @@ def _store(regs: Any) -> Any:
 
 
 def _entries(regs: Any) -> list[dict]:
-    """The device list as the registry runs it."""
+    """The device entries as the registry runs them."""
     return list(getattr(regs, "entries", None) or ())
 
 
@@ -137,7 +137,7 @@ def interface(regs: Any, control: Any, role: str) -> dict[str, Any]:
 
 
 def editable(regs: Any) -> bool:
-    """Has this Mac a device list to edit?"""
+    """Can the analyzers be edited here (has the registry a store)?"""
     return _store(regs) is not None
 
 
@@ -197,7 +197,7 @@ def band_patches(control: Any) -> list[str] | None:
 
 
 def check(regs: Any, control: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal:
-    """`cmd`, one of `commands.DEVICE_VERBS`, checked against the device list `regs`
+    """`cmd`, one of `commands.DEVICE_VERBS`, checked against the device registry `regs`
     (`devices.DeviceRegistry`) and `control`: its landing, or why not."""
     if cmd.verb in ANALYZER_VERBS:
         return _bands(control, cmd)
@@ -259,7 +259,7 @@ def _add(regs: Any, store: Any, control: Any, cmd: Command) -> Callable[[], dict
         mine = interface_map.rows(taken, face)
         role = interface_map.next_role(taken, face)
         entry = interface_map.analyzer_entry(face, role, "", (_first_free(mine, n),))
-        role = store.adopt(entry)
+        role = store.hold(entry)
         if control is not None and hasattr(control, "forget"):
             control.forget(role)
         regs.relist()

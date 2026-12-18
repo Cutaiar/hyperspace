@@ -140,7 +140,7 @@ class Analyzer:
 
 
 class Rows:
-    """A device list of rows as `DeviceRegistry.lines` gives them."""
+    """A registry of rows as `DeviceRegistry.lines` gives them."""
 
     def __init__(self, rows, analyzers=()):
         self.rows, self.devices = rows, list(analyzers)
@@ -170,7 +170,7 @@ def test_device_rows_put_an_analyzer_under_its_listed_source_and_match_the_lines
 
 
 class Listed:
-    """A device list with no device but a desk adapter open."""
+    """A registry with no device but a desk adapter open."""
 
     def __init__(self, midi):
         self.midi, self.devices = midi, []

@@ -1,4 +1,5 @@
-"""The display rows: what each display shows, the shared displays.json, the library away, the seed from the config and which library opens."""
+"""The display rows: what each display shows, the rows in this Mac's store
+(`devices.displays`), the seed from the config, and --laptop."""
 
 from __future__ import annotations
 

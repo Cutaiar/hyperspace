@@ -13,9 +13,8 @@ The hands are a geometry node of the render graph
 scene the wiring puts them in (`draw_solid`: solid, before the see-through
 shape, so the shape's depth puts a hand in front of or behind it). Hands
 over a finished picture are hands in a scene of their own, that scene laid
-over the picture by a composite at its over alpha: no effect, echo or
-dream before that composite touches them, and the default history
-(captured from the main scene) never sees them. Their guide is a picture
+over the picture by a composite at its over alpha: nothing wired before
+that composite touches them. Their guide is a picture
 of its own (`draw_guide`, the guide node's). Off, the hands do not draw at
 all and the frame is bit-identical to one without them.
 

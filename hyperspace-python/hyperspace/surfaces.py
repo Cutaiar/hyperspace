@@ -1,8 +1,8 @@
 """A display's surface: where its picture lands on the projector's window, and where light
 is let through.
 
-A `Surface` is one display's (its row in `<library>/surfaces.json`, by the display's label,
-kept by `surfacelist.SurfaceList`). It holds:
+A `Surface` is one display's (its row in this Mac's ``devices.surfaces``, by the display's
+label, kept by `surfacelist.SurfaceList`). It holds:
 
 - **slices**, each a `src` quad in the picture and a `dst` quad on the window: the part of
   the picture in `src` is drawn onto `dst`, squared by a homography (exact perspective).

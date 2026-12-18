@@ -3,7 +3,7 @@
 A real-time 4D polytope visualizer. 110 shapes (the 5-cell to the 600-cell and
 some forty more 4-polytopes from the grand antiprism to the star polychora, the
 Clifford torus, eight surfaces from
-the Heart to a Klein bottle, and — plan 28's spike — a catalog of 3D solids,
+the Heart to a Klein bottle, a catalog of 3D solids,
 stars, compounds, mathematical toys and multi-shape scenes, and a vector
 logo drawn flat and as capsules, and eight fractals), rotating through six planes, with each plane driven by a
 frequency band of whatever audio is playing.
@@ -35,7 +35,7 @@ a launcher, and a prototype:
   command from the launcher.
 
 - **[`prototypes/edge-lab/`](prototypes/edge-lab/)** — a browser lab for the
-  DualSense Edge (plan 42): Chrome reads it over USB or Bluetooth through
+  DualSense Edge: Chrome reads it over USB or Bluetooth through
   WebHID — every control live, three readouts, the touchpad / shake /
   feedback ideas, and the hardware checks — with a simulator when no pad
   is connected. Not part of the app.

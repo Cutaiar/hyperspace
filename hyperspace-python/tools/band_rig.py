@@ -4,7 +4,7 @@ bring the interface and an analyzer per microphone, and the loadable patch
 that drives the shape from them.
 
   uv run python tools/band_rig.py --list-devices                 # what is plugged in
-  uv run python tools/band_rig.py                                # into [library] path
+  uv run python tools/band_rig.py                                # into library.path
   uv run python tools/band_rig.py --library ~/Drive/Hyperspace
   uv run python tools/band_rig.py --device AudioBox --move vox=1,gtr=2
   uv run python tools/band_rig.py --rehearse                     # FL Studio via BlackHole
@@ -100,7 +100,7 @@ def list_devices() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--library", type=Path, help="the library folder (default: [library] path)")
+    ap.add_argument("--library", type=Path, help="the library folder (default: library.path in machine.json)")
     ap.add_argument("--device", default=None,
                     help="the band's interface, a part of its name (default: the Scarlett, "
                          "or BlackHole 16ch with --rehearse)")

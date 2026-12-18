@@ -30,7 +30,7 @@ are the command's own and open no step. A restore that writes the param
 ends the glide: undoing a ramp mid-way cancels it and puts the before back,
 and a redo lands the target at once.
 
-A **replacing action** — a loadable patch or show load, a Learn landing, an
+A **replacing action** — a loadable patch load, a Learn landing, an
 Unbind, a route or macro delete, Replace in the Replace / Keep prompt —
 calls `push(label)` *before* it changes anything: the step is then named
 by the caller and, with `load=True`, carries "what is loaded" (`marks`),
@@ -58,12 +58,12 @@ controller over `MetaRegistry` and `MetaTable` (`install_meta`,
 not during one, the meta controller's rows of the table (keys, pad,
 invariant and global-layer MIDI rows, sinks), who holds what (`moves`:
 `deck.MetaPlayers`) and the displays' surfaces (`aside`: `surfacelist.Kept`). Those
-rows live in `meta.desk`, the players in the store's `meta.players` and the surfaces in
-`surfaces.json` the moment they change, so their restores (`MetaTable.set_rows`,
-`MetaController.put_players`, `SurfaceList.set`) write those files: the three writes a
-restore makes.
+rows live in the store's `meta.desk`, the players in `meta.players` and the surfaces in
+`devices.surfaces`, each kept the moment it changes, so their restores
+(`MetaTable.set_rows`, `MetaController.put_players`, `SurfaceList.put_held`) keep them
+too: the three writes a restore makes, all to this Mac's ``machine.json``.
 
-**A device of the environment has a stack of its own** (`install_device`): an
+**A device with settings of its own has a stack of its own** (`install_device`): an
 analyzer device's settings live outside every patch, so its stack watches only
 its own params (`only`), no table, and holds its band layout as what is loaded,
 so a band added or removed is a step there (`push_device`, with `load`). The
@@ -904,7 +904,7 @@ class Undo:
         Called **before** the change. `load`: the step also carries what
         is loaded (the library's names and references; a band layout).
         A second push with no tick since is the same action from the inside
-        (a show load that loads its startup loadable patch; Replace landing a held
+        (a load that loads another inside it; Replace landing a held
         learn): the outer label stands. Not so a load pushed under an open
         action that is no load — nothing nests that way, so it is another
         action (a delete at the end of one frame, an F-key at the start of
@@ -1224,7 +1224,7 @@ _hand_at: float | None = globals().get("_hand_at")   # the frame time the stacks
 _moves: int = globals().get("_moves", 0)      # every stack's history moves so far (`moves`)
 _room: Undo | None = globals().get("_room")   # the stack of the deck on air (`on_air`)
 _loading: Undo | None = globals().get("_loading")   # a load's step still open (`_await_load`)
-# each environment device's own stack, by its role (`install_device`)
+# each device's own stack, by its role (`install_device`)
 _devices: dict = globals().get("_devices") or {}
 
 
@@ -1282,7 +1282,7 @@ def where(inside_meta) -> None:
 
 
 def install_device(role: str, u: Undo | None) -> None:
-    """Make `u` the stack of environment device `role` (`deck.DeviceStacks`); None
+    """Make `u` the stack of device `role` (`deck.DeviceStacks`); None
     drops it, and focus on it goes nowhere."""
     global _focused
     old = _devices.pop(role, None)
@@ -1592,7 +1592,7 @@ def push_on(reg, label: str, *, load: bool = False, own: bool = False) -> None:
 
 
 def push_meta(label: str, *, load: bool = False, own: bool = False) -> None:
-    """`Undo.push` on the meta controller's stack (a show, an analyzer loadable patch);
+    """`Undo.push` on the meta controller's stack (a group's spawn, an analyzer loadable patch);
     none installed: a no-op."""
     if _meta is not None:
         _guarded("push", lambda u: u.push(label, load=load, own=own), on=_meta)

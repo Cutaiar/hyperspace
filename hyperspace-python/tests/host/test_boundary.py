@@ -72,7 +72,7 @@ def _entries(**enabled: bool) -> list[dict]:
 
 
 def test_a_shut_gate_opens_nothing(monkeypatch):
-    """A `[[devices]]` entry with `enabled = false` is listed as `off`:
+    """A device entry with `enabled = false` is listed as `off`:
     its device is never opened, so its adapter module is never imported."""
     for cls in (devices.MidiDevice, devices.PadDevice, devices.HandsDevice,
                 devices.BridgeDevice):
@@ -166,7 +166,7 @@ def test_displays_is_imported_by_no_loadable_or_library_module():
 
 
 def test_the_dial_readings_come_from_the_first_enabled_gamepad():
-    """The first enabled gamepad entry's `dial_left` / `dial_right` ([[devices]]) are the
+    """The first enabled gamepad entry's `dial_left` / `dial_right` are the
     launch readings; a value that is no reading leaves the default."""
     entry = {"role": "pad", "kind": "gamepad", **config._kind_defaults("gamepad"),
              "dial_left": "blend", "dial_right": "nonsense"}

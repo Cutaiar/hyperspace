@@ -20,6 +20,10 @@
   each OSC and MIDI-out entry's by role;
 - ``clouds``: each recorded point cloud's entry (kind ``cloud``) by role.
 
+Two more keys of ``meta`` are written by their own owners, never by a
+`Saver`: ``desk``, the meta controller's rows (`routing.DESK`), and
+``players``, who holds which controller (`players.KEY`).
+
 A key the namespace lacks, or one that does not read as its type, is its
 empty value (`read`): a fresh Mac starts on the defaults.
 

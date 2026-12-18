@@ -1,6 +1,6 @@
 """Helpers the display-hotplug tests of this part share: a stand-in monitor list and window
 system, a launch as `app.main` makes one with a `Hotplug` over it, and its rows; and the
-device list of a meta controller holding a kit of analyzers."""
+device store of a meta controller holding a kit of analyzers."""
 
 from __future__ import annotations
 
@@ -291,7 +291,7 @@ def _pair(rig):
     return rig(mons=[_laptop(), _tv(), _projector()], rows=rows)
 
 
-# ---------------------------------------------------------------- the shared device list
+# ---------------------------------------------------------------- the device store
 
 class Clock:
     t = 100.0
@@ -314,7 +314,7 @@ def macs(tmp_path):
 
 
 def analyzer_set(home, kit) -> detected.DeviceSet:
-    """The device list a launch on `home` watches, its meta controller holding `kit`'s
+    """The device store a launch on `home` watches, its meta controller holding `kit`'s
     analyzers (an interface is listed by the analyzers that tap it)."""
     held = {str(e["role"]): groupmeta.definition(e) for e in kit if e.get("kind") == "analyzer"}
     store = detected.DeviceSet(detected.Detector(home, scans={}), analyzers=lambda: held)

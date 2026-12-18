@@ -1,5 +1,5 @@
 """tools/app_driver.py script: GRAPH's **gpu cost** chip in the real
-app — the party show on GRAPH, the chip clicked, every render node marked by
+app — the default patch on GRAPH, the chip clicked, every render node marked by
 its GPU time (its border and ground up a black-to-white ramp, a badge above
 it), the head's line with the frame's total and its three costliest, and an
 effect switched off saying it made nothing.
@@ -9,7 +9,7 @@ effect switched off saying it made nothing.
 The frames worth a look are named in ``<out>/marks.json`` when
 ``GPU_COST_MARKS`` names a file (app_driver's frame numbers). Under Xvfb the
 times are Mesa's software rasteriser's: the marks are right, the numbers say
-nothing about the environment.
+nothing about the show Mac.
 """
 
 import json

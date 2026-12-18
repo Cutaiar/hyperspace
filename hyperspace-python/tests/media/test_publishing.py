@@ -6,7 +6,6 @@ panel, then loopbacks through the real libraries where they import."""
 
 from __future__ import annotations
 
-import json
 import threading
 import time
 from types import SimpleNamespace
@@ -14,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from hyperspace import app, config
+from hyperspace import app, config, machinestore
 from hyperspace.media import publish
 from hyperspace.outputs import Offscreen, OutputDraw, Presenter, Slot, Switches
 
@@ -146,7 +145,7 @@ def test_config_reads_each_outputs_publish_keys(tmp_path):
     (one,) = config.screens(cfg)
     assert (one["ndi"], one["window"]) == ("", True)
     notes = " | ".join(cfg["notes"])
-    assert "[output] ndi = 3 is not a name" in notes and "the display rows' to say" in notes
+    assert "output ndi = 3 is not a name" in notes and "the display rows' to say" in notes
     # with a list, the list says: [output] syphon is ignored, with the note
     p.write_text('[output]\nsyphon = "X"\n[[output.screens]]\nname = "a"\n')
     cfg = config.read_toml(p)
@@ -603,17 +602,27 @@ def test_the_ndi_choice_is_this_macs_and_wins_at_launch(tmp_path, monkeypatch):
     one, two = Slot(1, ndi="from config"), Slot(2)
     publish.ask_ndi(two, True, tmp_path, [one, two])
     publish.ask_ndi(one, False, tmp_path, [one, two])
-    assert json.loads((tmp_path / publish.HERE).read_text()) == {"ndi": {"1": "", "2": "B out 2"}}
+    assert machinestore.read(tmp_path, machinestore.PUBLISH) == {"ndi": {"1": "", "2": "B out 2"}}
     fresh = [Slot(1, ndi="from config"), Slot(2)]
     publish.apply_here(fresh, publish.load_here(tmp_path))
     assert [s.ndi for s in fresh] == ["", "B out 2"]
 
 
-def test_a_missing_or_bad_choice_file_is_no_choice(tmp_path):
+def test_a_missing_or_bad_choice_is_no_choice(tmp_path):
     assert publish.load_here(tmp_path) == {}
-    (tmp_path / publish.HERE).write_text("{half")
+    machinestore.write(tmp_path, machinestore.PUBLISH, {"ndi": "half"})
+    assert publish.load_here(tmp_path) == {}
+    (tmp_path / machinestore.FILE).write_text("{half")
     assert publish.load_here(tmp_path) == {}
     assert publish.load_here(None) == {}
+
+
+def test_an_ndi_choice_that_cannot_be_kept_is_said_and_the_ask_stands(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(publish.pool, "submit", lambda fn, *a: fn(*a))
+    sl = Slot(1)
+    name = publish.ask_ndi(sl, True, tmp_path / "no-such-home", [sl])
+    assert sl.ndi_asked == name and name
+    assert "publish" in capsys.readouterr().err
 
 
 def test_a_publish_only_output_takes_no_ask():

@@ -12,7 +12,9 @@ becomes keys of one owner's namespace there, and is then removed:
   of the words a launch knows (others meant the startup patch, as no key does);
 - ``ui.json``: its keys, ``panel``'s, less ``pane`` (folds no build reads);
 - ``windows.json`` (``hyperspace.windows/1``): its ``control``, ``render`` and
-  ``displays``, ``windows``'s.
+  ``displays``, ``windows``'s;
+- ``publish.here.json``: its ``ndi`` (output number → NDI sender name),
+  ``publish``'s ``ndi``.
 
 A key the store already holds wins over the old file's. A file that does not
 read as its form carries nothing and is still removed: the app read it as
@@ -44,10 +46,11 @@ from hyperspace import libraryspec, machinestore
 LAST_INSTALL, LAST_SHOW = "last_install", "last_show"
 RECENT, LAUNCH = "recent_patches", "launch_opens"
 UI, WINDOWS = "ui.json", "windows.json"
+PUBLISH = "publish.here.json"
 WINDOWS_SCHEMA = "hyperspace.windows/1"
 WINDOW_KEYS = ("control", "render", "displays")
 UI_DROPPED = ("pane",)
-OLD_FILES = (LAST_INSTALL, LAST_SHOW, RECENT, LAUNCH, UI, WINDOWS)
+OLD_FILES = (LAST_INSTALL, LAST_SHOW, RECENT, LAUNCH, UI, WINDOWS, PUBLISH)
 BACKUP_PREFIX = "machine-backup-"
 
 
@@ -94,6 +97,7 @@ def _lifted(home: Path) -> tuple[dict[str, dict], list[str]]:
     library: dict = {}
     panel: dict = {}
     windows: dict = {}
+    published: dict = {}
     notes: list[str] = []
     for name in (LAST_INSTALL, LAST_SHOW):
         got = _lines(home / name) if (home / name).is_file() else None
@@ -130,8 +134,17 @@ def _lifted(home: Path) -> tuple[dict[str, dict], list[str]]:
         else:
             windows = {k: doc[k] for k in WINDOW_KEYS if k in doc}
             notes.append(f"{WINDOWS}: the windows' places")
+    if (home / PUBLISH).is_file():
+        doc = _object(home / PUBLISH)
+        ndi = doc.get("ndi") if doc is not None else None
+        if not isinstance(ndi, dict):
+            notes.append(f"{PUBLISH}: no ndi object: nothing kept")
+        else:
+            published = {"ndi": {str(k): v for k, v in ndi.items()
+                                 if str(k).isdigit() and isinstance(v, str)}}
+            notes.append(f"{PUBLISH}: each output's NDI sender as this Mac chose it")
     return {machinestore.LIBRARY: library, machinestore.PANEL: panel,
-            machinestore.WINDOWS: windows}, notes
+            machinestore.WINDOWS: windows, machinestore.PUBLISH: published}, notes
 
 
 def plan(home: Path) -> tuple[Lift | None, list[str]]:

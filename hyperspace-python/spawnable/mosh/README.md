@@ -8,8 +8,8 @@ into the library's `patches/` folder, where the GRAPH page's **spawn ▸**
 menu lists them, then spawn one, or drop it on a picture cable to splice it
 in.
 
-The library is the folder `[library] path` names in
-`~/Hyperspace/config.toml` (the shared Drive folder), not `~/Hyperspace`.
+The library is the folder `library.path` names in
+`~/Hyperspace/machine.json` (the shared Drive folder), not `~/Hyperspace`.
 From `hyperspace-python/`:
 
 ```bash

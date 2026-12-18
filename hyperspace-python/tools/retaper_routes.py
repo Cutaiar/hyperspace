@@ -4,11 +4,10 @@
 
     uv run python tools/retaper_routes.py [--library PATH] [--rows] [--write]
 
-**Run this on the library before the next show**, with every machine
-on this build (a dry run first, then `--write`). The app reads every
-depth as measured along the tapers; this rewrite (`migration.retaper`)
-converts an unmarked document, with a backup, so the whole library moves
-together. tools/migrate_library.py runs it first.
+tools/migrate_library.py runs it first; run alone, a dry run first, then
+`--write`, with every Mac on this build. The app reads every depth as
+measured along the tapers; this rewrite (`migration.retaper`) converts an
+unmarked document, with a backup, so the whole library moves together.
 
 Why: each effect's `speed` (linear −8 … +8) and its amount-type params
 (linear 0 … hi) are on tapers now — `fx.T_SPEED`, a signed exponential
@@ -27,11 +26,10 @@ second run finds nothing to do):
   spawned);
 - the desk templates, ``<library>/desk/*.json`` (expanded into a loadable patch's
   desk at load; a `set` row's value is a norm);
-- the meta table, ``<home>/bindings.json`` — the machine home's, not
-  the library's — whose `set` rows (and any hand-edited performer row) are
-  measured about the effect's default, there being no base of its own.
-  A show holds no rows (its `session` is a snapshot of shared meta params),
-  so there is nothing to visit there.
+- an older build's meta table, ``<home>/bindings.json`` — the machine
+  home's, not the library's — whose `set` rows (and any hand-edited
+  performer row) are measured about the effect's default, there being no
+  base of its own. The migration lifts it into ``meta.desk`` afterwards.
 
 In each (not ``trash/``, not a backup, not a dot-file):
 

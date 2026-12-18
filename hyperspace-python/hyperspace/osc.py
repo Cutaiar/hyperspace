@@ -1,15 +1,16 @@
 """OSC devices: a phone app, a laptop patch or anything else
-that sends Open Sound Control over UDP, added by a `[[devices]]` entry
-alone — **no edit to `app.py`**. The only code that names this kind is this
-module and the registry's kind table (`devices.kinds`).
+that sends Open Sound Control over UDP, added by an entry of the meta
+controller's alone — **no edit to `app.py`**. The meta controller holds its
+OSC devices by role under ``meta.osc`` in ``machine.json``
+(`MetaState.device_entries` makes each a ``kind = "osc"`` entry). The only
+code that names this kind is this module and the registry's kind table
+(`devices.kinds`).
 
-    [[devices]]
-    role = "phone"            # the scheme its sources live under: phone:x, phone:hit
-    kind = "osc"
-    port = 9000               # UDP; host = "0.0.0.0" (every interface) by default
-    axes = ["/x", "/y"]       # continuous: phone:x, phone:y
-    hits = ["/hit"]           # triggers: phone:hit, velocity = the first number
-    rest = 0.5                # where the axes idle (or a table: rest = { "/y" = 0 })
+    "osc": {"phone": {             the role: the scheme its sources live under, phone:x, phone:hit
+        "port": 9000,              UDP; "host": "0.0.0.0" (every interface) by default
+        "axes": ["/x", "/y"],      continuous: phone:x, phone:y
+        "hits": ["/hit"],          triggers: phone:hit, velocity = the first number
+        "rest": 0.5}}              where the axes idle (or by address: {"/y": 0})
 
 **The role is the scheme** (the rule for any new device): an axis
 ``/x`` is the source ``phone:x`` — the address without its leading ``/``

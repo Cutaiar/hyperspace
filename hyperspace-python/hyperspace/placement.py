@@ -26,10 +26,10 @@ The namespace (`WHERE` names it in a note)::
 ``x, y, w, h`` are GLFW screen coordinates of the content area, always the
 *windowed* rect (never a fullscreen or overlay cover: whether a launch is
 fullscreen is the config's say). ``render`` is a list, one entry
-per render output in the config's order (``[[output.screens]]``;
-one entry with no list), and `place` is called once per window, so
+per render output in the config's order (``output.screens``;
+one entry with none), and `place` is called once per window, so
 nothing here assumes how many render windows there are. A file with one
-entry still loads for an install with two: the second opens at its default spot. ``screen`` is the
+entry still loads for a launch with two outputs: the second opens at its default spot. ``screen`` is the
 name of the screen the rect was on, kept for the note; placement is decided
 by geometry alone. It is written on quit and on restart only; delete the
 ``windows`` key from the store's file to forget.
@@ -140,7 +140,7 @@ def start_zoom(height: float) -> float:
 
 def window_zoom(glfw, win) -> float:
     """`start_zoom` for the display `win` is on (`on_screen`). `ZOOM_READ` when
-    the window system won't say: the show's display is the likeliest, and a launch
+    the window system won't say: the render display is the likeliest, and a launch
     must not die for a zoom, nor run its whole length too small to read."""
     try:
         rect = (*glfw.get_window_pos(win), *glfw.get_window_size(win))
@@ -167,7 +167,7 @@ def save(home: Path, control: Rect | None, render: list[Rect | None],
          away: dict[str, tuple] | None = None) -> None:
     """Write the windowed rects. A None (a minimised window) keeps that
     window's old entry. `spots`: each window's rect by the label of the display
-    it's on (`spot`). `away` (SC3b): where a window was on a display with no window now, by its
+    it's on (`spot`). `away`: where a window was on a display with no window now, by its
     memory, kept though no display here can show it: `place` says if it's any use later. A failed
     write costs only the memory: it is said on stderr and never raised (`machinestore.keep`)."""
     home = Path(home)
@@ -399,7 +399,7 @@ def labels(scr: list[Screen], held: dict[int, str] | None = None) -> list[str]:
     name when that is enough, and otherwise its family and ordinal. `match`
     finds each screen by its own label, always.
 
-    **`held` (SC3b), a running app's:** each display's `memory` by its `Screen.uid`, kept and
+    **`held`, a running app's:** each display's `memory` by its `Screen.uid`, kept and
     updated here. A display keeps its number for the run, wherever a twin plugs in or whichever
     goes: across the desk says nothing of which is which once one comes or goes, and the window
     stays on the display it's on. So the one that goes leaves its number free, and one that
@@ -484,7 +484,7 @@ def resolve(asked: str, scr: list[Screen]) -> tuple[int, str]:
 
 
 def settle(output: dict, scr: list[Screen]) -> list[str]:
-    """`[output] monitor` and `control_monitor` as indices, where they are
+    """`output.monitor` and `control_monitor` as indices, where they are
     names: once, at the launch, in place, with the notes to show."""
     notes = []
     for key in ("monitor", "control_monitor"):
@@ -493,7 +493,7 @@ def settle(output: dict, scr: list[Screen]) -> list[str]:
             output[key], said = resolve(name, scr)
             if said:
                 tail = " — using the last position" if output[key] < 0 else ""
-                notes.append(f"config: [output] {key} = {name!r} {said}{tail}")
+                notes.append(f"config: output.{key} = {name!r} {said}{tail}")
     return notes
 
 
@@ -509,14 +509,14 @@ def read(key: str, monitor) -> tuple[int, str]:
     """A config number as a screen index: (index, note or ""). The index
     is what `int()` reads of it, and −1 for anything under −1; a value
     `int()` will not read (None, a NaN, a name nobody resolved) is −1 with
-    the note. The one reading of ``[output] monitor`` / ``control_monitor``
+    the note. The one reading of ``output.monitor`` / ``control_monitor``
     — `config.load`, `place` below and `app._make_output` all
     go through it, so a window's screen and the one fullscreen covers agree.
     It never raises. Whether a screen has that index is `place`'s to say."""
     try:
         return max(int(monitor), -1), ""
     except (TypeError, ValueError, OverflowError):
-        return -1, (f"config: [output] {key} = {monitor!r} is not a screen index — "
+        return -1, (f"config: output.{key} = {monitor!r} is not a screen index — "
                     "using the last position")
 
 
@@ -555,7 +555,7 @@ def place(kind: str, size: tuple[int, int], scr: list[Screen],
     if monitor >= len(scr):
         n = len(scr)
         have = "0" if n == 1 else f"0–{n - 1}"
-        key = f"{what} monitor" if what else f"[output] {_key(kind)}"
+        key = f"{what} monitor" if what else f"output.{_key(kind)}"
         notes.append(f"config: {key} = {monitor}, but {n} "
                      f"screen{'s are' if n != 1 else ' is'} connected ({have}) — "
                      "using the last position")
@@ -572,7 +572,7 @@ def place(kind: str, size: tuple[int, int], scr: list[Screen],
         elif target is None or _on(fitted, target):
             return fitted, "; ".join(notes)
         # else the config names another screen than the one it was on: the
-        # config wins (fork F4), and that is what was asked — no note
+        # config wins, and that is what was asked — no note
     return default_rect(kind, size, target or scr[0]), "; ".join(notes)
 
 

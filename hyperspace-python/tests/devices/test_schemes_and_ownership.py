@@ -42,7 +42,7 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     assert r.router.schemes()[-1] == "wand1"
     r.learn.arm("shape.1.bright", "wand1")
     assert r.learn.accepts("wand1:tilt") and not r.learn.accepts("hand:left.x")
-    # a patch row on a scheme no device of this environment publishes is a dormant
+    # a patch row on a scheme no open device publishes is a dormant
     # performer, not dropped, and the page still offers it
     r.table.add(Binding("osc:3", "instances.1.amplitude", "push", 0.5))
     assert r.table.owner("instances.1.amplitude").source == "osc:3"

@@ -8,7 +8,7 @@ cross-section's phases, and the backing track (FL Studio) the copies. Each
 analyzer keeps the default six bands, so a route picks its lane by what the band
 hears: lane 0 sub, 1 bass, 2 low mid, 3 mid, 4 upper mid, 5 air.
 
-The devices are the environment's and the routes the look's, so they are two
+The devices are the meta controller's and the routes the look's, so they are two
 documents: `group_doc` (`patches.DEVICES`, no routes: a group's rows must
 involve its own members) and `look_doc` (a loadable patch whose rows read the
 analyzers' lanes by id). `tools/band_rig.py` writes both into a library. A

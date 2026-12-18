@@ -6,8 +6,8 @@ and this Mac's ``bindings.json`` to ``hyperspace.bindings/18``, its rows on the
 panel's navigation into the panel's own ``navigation.json`` where they differ
 from the panel's factory rows.
 
-The app opens only those schemas and refuses an older file in words naming
-this tool; every step that lifts an old file lives in `tools/migration/`,
+The app opens only the loadable patch and patch schemas, keeps this Mac's state in
+``<home>/machine.json``, and refuses an older file in words naming this tool; every step that lifts an old file lives in `tools/migration/`,
 which only this tool imports.
 
     uv run python tools/migrate_library.py [--library PATH] [--show NAME] [--apply]
@@ -74,7 +74,7 @@ before writing it; ``--to`` leaves them alone. With no library there (the Drive
 unmounted), this Mac's own files are still lifted, and the run then stops.
 
 A second run does nothing, and makes no backup. A run after an old build saved into the old
-folders takes those files as well; the app reads only ``loadable/`` and ``installs/``.
+folders takes those files as well; the app reads none of the old folders or files.
 
 The checks of step 4 run ``--jobs N`` at a time, each in a process of its own (default:
 half this Mac's cores; ``--jobs 1`` runs them one by one here). Whatever N, the results and

@@ -23,8 +23,8 @@ FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "clouds" / "knot
 
 
 def _home(tmp_path, entry: str) -> tuple[Path, list[dict]]:
-    """A scratch home whose config.toml lists `entry` (no [library]), the
-    fixture copied in beside it; the checked entries config.load gives."""
+    """A scratch home with the fixture copied in, and `entry` (TOML text)
+    read as the checked device entries (DEBT: config-toml-reader)."""
     home = tmp_path / "home"
     (home / "clouds").mkdir(parents=True)
     shutil.copyfile(FIXTURE, home / "clouds" / FIXTURE.name)
@@ -121,7 +121,7 @@ def test_a_cloud_is_on_the_registry_never_the_router(tmp_path):
 
 
 def test_a_cloud_device_plays_at_its_own_rate_looping_or_holding(tmp_path):
-    """A `[[devices]]` entry of kind `cloud` plays the file at the file's 12
+    """A device entry of kind `cloud` plays the file at the file's 12
     fps against the frame clock, whatever the app's frame rate, and the
     registry holds its latest frame as ``cloud:scan`` with every field the
     contract names."""

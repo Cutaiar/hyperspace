@@ -292,7 +292,7 @@ class DeviceSet:
     `OWN` in the app), the meta controller's own devices (`outputs`, a call:
     `MetaState.device_entries`), the detected ones, then the meta controller's
     analyzers (`analyzers`, a call: id → its definition, `groupmeta`) and the
-    audio interfaces they listen to. An analyzer edit (`update`, `adopt`,
+    audio interfaces they listen to. An analyzer edit (`update`, `hold`,
     `remove_many`) is the meta controller's: it changes `analyzers`' dict in
     place, which the meta controller saves, and the next `look` relists."""
 
@@ -347,7 +347,7 @@ class DeviceSet:
         return raw + groupmeta.entries(meta, roles)
 
     def checked(self) -> tuple[list[dict], list[str], list[str]]:
-        """(entries, problems, notes), each entry checked as a list's entry is
+        """(entries, problems, notes), each entry checked
         (`config.listed_devices`)."""
         from . import config
         meta, outputs = self._meta(), self._outputs()
@@ -364,7 +364,7 @@ class DeviceSet:
         return [dict(e) for e in self._listed(self._meta(), self._outputs())]
 
     def is_on(self, role: str) -> bool:
-        """Is `role`'s entry on (not ``enabled = false``)? False for none."""
+        """Is `role`'s entry on (its ``enabled`` not false)? False for none."""
         e = next((e for e in self.raw if e.get("role") == role), None)
         return e is not None and e.get("enabled", True) is not False
 
@@ -378,7 +378,7 @@ class DeviceSet:
         held[role] = groupmeta.definition({**held[role], **fields})
         return True
 
-    def adopt(self, entry: dict) -> str:
+    def hold(self, entry: dict) -> str:
         """Analyzer `entry` held by the meta controller under its role, which is
         returned; an entry of another kind is the catalog's (an interface is
         listed by the analyzers that tap it), and only its role is returned."""

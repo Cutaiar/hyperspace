@@ -177,8 +177,8 @@ a frame node the section has drawn disabled
 (`render_picker`).
 
 A node can be moved: where it is dropped is saved, in the
-loadable patch's ``layout`` for the look's nodes and the show's for the meta controller's
-(`graphview.home`), and the loadable patch (or the show) is dirty. An unplaced
+loadable patch's ``layout`` for the look's nodes (the loadable patch is then dirty)
+and the meta controller's ``layout`` for its own (`graphview.home`), which saves itself. An unplaced
 node takes its place by its cables (`ui_graph_layout.layout`), left to
 right, over a ground of dots — one at each crossing of the
 editor's grid, its ruled lines pushed transparent, each grid below the one
@@ -232,7 +232,7 @@ this module — so a hot reload of this file keeps drawing on the same
 context and makes no second one; destroyed by `close` (`Panel.close`,
 which app.py calls on quit and on ⌘R before imgui shuts down). Its
 settings file is off (`Config.settings_file = ""`): the positions are
-the loadable patch's and the show's, never a NodeEditor.json beside the app.
+the loadable patch's and the meta controller's, never a NodeEditor.json beside the app.
 
 **The start zoom** is that settings file's one use: the binding
 has no zoom setter, and only the editor's first load reads a zoom. `_canvas`
@@ -469,7 +469,7 @@ WIRE_MAX = 260.0         # px: the square's side at most
 WIRE_TIP = ("The shape alone, live: its edges at the angles it is drawn at — no faces, "
             "points, pattern or effects")
 # the canvas menu's **pictures · tint cables** switch, off by
-# default (plain red), page state only — never the loadable patch's or the show's.
+# default (plain red), page state only — never the loadable patch's or the meta controller's.
 # Lit, a picture cable's red leans by its maker's dominant hue
 # (`PreviewTextures.hue`), at most `TINT_SPAN` turns either side of red
 # (`tint`): red stays the colour of a picture cable, its lean says what
@@ -490,7 +490,7 @@ CANVAS_TOGGLES = (("patch_only", "patch only"), ("tint", "tint"), ("cost", "gpu 
 TINT_SPAN = 20.0 / 360.0
 TINT_FULL = 0.25
 # the canvas menu's **gpu cost** chip, off by default, page state only (never
-# the loadable patch's or the show's). Lit, every render node is marked by its
+# the loadable patch's or the meta controller's). Lit, every render node is marked by its
 # GPU time per frame: its border and ground lean from black toward a hot white by
 # its share of the costliest node's time (`heat_rgb`), a badge above it says its
 # time ("#1 · 2.10 ms" for the three costliest), and a node that made nothing
@@ -705,7 +705,7 @@ def _id(st: dict, name: str) -> int:
 # ---------------------------------------------------------------- the model, per frame
 
 def _maps(panel) -> tuple:
-    """(the loaded patch's layout map, the open show's) as the client's graph
+    """(the loaded patch's layout map, the meta controller's) as the client's graph
     read carries them this frame (`View.layouts`, `graphmodel.LayoutMap`) —
     None where there is none, or no client."""
     client = ui_client.of(panel)
@@ -719,7 +719,7 @@ def own_layout(panel) -> ui_client.Layout:
 
 
 def _layouts(panel) -> tuple[dict | None, dict | None]:
-    """(the loaded patch's layout map, the open show's) as this panel has
+    """(the loaded patch's layout map, the meta controller's) as this panel has
     them (`ui_client.Layout.placed`), to read — None where the panel has no
     library. A position is written by `_put`."""
     own = own_layout(panel)
@@ -858,7 +858,7 @@ def shown(st: dict, n: graphmodel.VNode) -> list[graphmodel.VPort]:
 
 def forget(panel, view: graphmodel.View) -> None:
     """The tidy: every position of `view`'s nodes forgotten on this panel,
-    over the loadable patch's map and the show's. The panel's own layout: no
+    over the loadable patch's map and the meta controller's. The panel's own layout: no
     undo step, and no other panel's positions move."""
     own = own_layout(panel)
     ids = [n.id for n in view.nodes]
@@ -1391,7 +1391,7 @@ def _scroll(st: dict, origin, size, panel=None) -> None:
     editor opens, so the editor does not zoom on it too. A pinch made
     while a popup is open is offered to the shape atlas (`ui_shape_map.offer_pinch`).
 
-    With `[trackpad] multitouch` on and fingers down, the contacts themselves
+    With the config's ``trackpad.multitouch`` on and fingers down, the contacts themselves
     say instead (`multitouch`), so the canvas pans and zooms in the one frame
     and the recognizer's reading of the same fingers is dropped. ⌘ is not
     theirs: it keeps the wheel on the editor's zoom, as it does with the flag
@@ -2399,7 +2399,7 @@ NOTHING_WANTED = {"chip": None, "lines": [], "windows": []}
 
 
 def panel_wants(panel, fresh: bool = False) -> dict:
-    """What the loaded patch wants that this environment lacks, as the panel's
+    """What the loaded patch wants that this Mac lacks, as the panel's
     client reads it once a frame (`ui_client.PanelClient.wants`; `fresh`: now):
     the devices missing (``chip``, ``lines``) and the output windows nothing
     shows (``windows``). The footer, the PRESET strip and OUTPUT share it;
@@ -2409,7 +2409,7 @@ def panel_wants(panel, fresh: bool = False) -> dict:
 
 
 def window_wants(panel) -> list[str]:
-    """The windows the loaded patch wires or cuts that this environment has
+    """The windows the loaded patch wires or cuts that this Mac has
     not open, one line each (`panel_wants`, read now) — what OUTPUT and the
     footer say; [] with no loadable patches (a test's panel)."""
     return list(panel_wants(panel, fresh=True)["windows"])
@@ -2865,7 +2865,7 @@ def _inset(client, dl, origin, avail, deck: str) -> None:
 
 
 def _place(panel, st: dict, view: graphmodel.View) -> None:
-    """Every node where it belongs this frame: the loadable patch's or the show's
+    """Every node where it belongs this frame: the loadable patch's or the meta controller's
     position, else where it already sits on the canvas, else its place in
     the flow layout (`laid_out`); set on the canvas
     only when that differs from what was last set, so a node being dragged
@@ -2960,7 +2960,7 @@ def _moved(panel, st: dict, view: graphmodel.View) -> None:
 def _home_map(panel, n: graphmodel.VNode):
     """The layout map node `n`'s position is saved in: the loaded patch's
     for one of its own nodes, or one its map already places (a new loadable
-    patch's All outputs); else the show's. Which map holds it is the read's
+    patch's All outputs); else the meta controller's. Which map holds it is the read's
     (`VNode.home`)."""
     pre, show = _maps(panel)
     if pre is not None and (n.home == graphmodel.PATCH_SECTION
@@ -3807,10 +3807,10 @@ MARK = 12.0                 # its box
 MARK_PEN = 1.4              # …its stroke
 MARK_LIFT = 0.45            # how far from the band's hue towards white
 MARK_ALPHA = 0.85
-OUTSIDE_TIP = ("Outside the patch: the rig has this whatever patch is loaded. A patch "
-               "wires to it and never holds it, so Delete only cuts its wires or takes "
-               "it off the canvas — except an audio interface or an analyzer, which "
-               "Delete (after asking) removes from the device list, for every patch.")
+OUTSIDE_TIP = ("Outside the patch: the meta controller has this whatever patch is loaded. "
+               "A patch wires to it and never holds it, so Delete only cuts its wires or "
+               "takes it off the canvas — except an audio interface or an analyzer, which "
+               "Delete (after asking) removes from the meta controller, for every patch.")
 SHUT_GLYPH, OPEN_GLYPH = "\u25b8", "\u25be"      # …off the kit
 
 # a band's colour by what its node is. Red and orange are the error's and
@@ -4287,7 +4287,7 @@ def group_info(panel, gid: str) -> dict:
 def group_status(panel, g) -> str:
     """A group node's status line: what its members' rows wait for —
     "waits for apc40 (lost): K1" — "" when every device is there, or with
-    no device list."""
+    no device registry."""
     return group_info(panel, g.id).get("waits", "")
 
 
@@ -4312,7 +4312,7 @@ def group_tip(panel, view: graphmodel.View, g) -> str:
 
 
 def _laid(panel, st: dict, nid: str, maps: tuple | None = None):
-    """Where node `nid` sits in layout units: the loadable patch's or the show's
+    """Where node `nid` sits in layout units: the loadable patch's or the meta controller's
     position as this panel has them (`maps`: `_layouts`, read once by a caller
     asking for many), else where the canvas put it, else its place in the
     layout — or, in hand, where the pointer has it (`_carry`)."""
@@ -6312,7 +6312,7 @@ def render_node_menu(panel, n, m: ui_menu.Menu, menu: dict | None = None) -> Non
             m.item(f"laid {how}", lambda how=how: setting("blend", how))
         if r["kind"] == "cloud":
             # the device it draws, named by hand (nothing is picked when a
-            # device connects): this Mac's cloud devices, and none
+            # device connects): the registry's cloud devices, and none
             with m.sub(CLOUD_DEVICE_ITEM):
                 for role in r["devices"]:
                     m.item(role or "none", lambda role=role: setting("device", role),
@@ -6987,7 +6987,7 @@ HAND_SCHEMES = ("hand", "hands")
 
 def _stands_for_hands(n: graphmodel.VNode) -> bool:
     """Is device node `n` the Leap: a listed device of the hands kind, or the
-    grey placeholder for hand rows this environment lists no device for?"""
+    grey placeholder for hand rows the registry has no device for?"""
     if getattr(n.ref, "kind", "") == LEAP_KIND:
         return True
     return n.placeholder and any(
@@ -7222,12 +7222,12 @@ CLOUD_DEVICE_LABEL = "Cloud device"
 CLOUD_DEVICE_KEY = "graph.side.cloud.device"
 CLOUD_DEVICE_TIP = ("The device this cloud draws: one of this Mac's cloud devices, or none. "
                     "Nothing is picked when a device connects.")
-CLOUD_DEVICE_ABSENT = "{role} (not listed on this Mac)"
+CLOUD_DEVICE_ABSENT = "{role} (not on this Mac)"
 
 
 def cloud_device_names(roles: list[str], listed: list[str]) -> list[str]:
     """A cloud's device roles (`NodeWords.devices`) as the pick's rows: a role, one
-    this Mac does not list said so, and "none" for no device."""
+    the registry does not have said so, and "none" for no device."""
     return [(role if role in listed else CLOUD_DEVICE_ABSENT.format(role=role)) if role
             else "none" for role in roles]
 
@@ -8551,15 +8551,15 @@ NOT_REMOVABLE = graphmodel.NOT_REMOVABLE
 
 
 def remove_devices(panel, *nids: str) -> str | None:
-    """Delete on device nodes of the list: an interface (and the analyzers
+    """Delete on device nodes: an interface (and the analyzers
     listening to it) or an analyzer (`graphview.device_removal`), asked first:
     a ``drop`` of each asks the engine's removal question (drawn by
     `ui_routing.modal`), which names the devices and how many of the loaded
-    patch's routes will rest. Remove takes them out of the shared device list
+    patch's routes will rest. Remove takes them out of the meta controller
     in one edit, so out of every patch; Cancel changes nothing. A question
     already open takes these as well: one question, one count. It is not an
-    undo step: the list is not the patch's. None when no node is such a
-    device, "" once asked; with no device list there is no question, only a
+    undo step: the analyzers are not the patch's. None when no node is such a
+    device, "" once asked; with no client there is no question, only a
     note."""
     st = _state(panel)
     client = ui_client.of(panel)
@@ -8978,7 +8978,7 @@ def _node_menu(panel, view: graphmodel.View, n: graphmodel.VNode, m: ui_menu.Men
         m.item("delete", lambda: remove_node(panel, n.id), variant="destructive")
     if n.kind == "device" and (menu or {}).get("removable"):
         m.item("delete", lambda: remove_devices(panel, n.id), variant="destructive",
-               tip="Removes it from the device list, for every patch")
+               tip="Removes it from the meta controller, for every patch")
     if n.kind in graphmodel.BANK_SCHEMES:          # an LFO, an envelope
         why = (menu or {}).get("kept")
         m.item("delete", (lambda: remove_node(panel, n.id)) if why is None else None,

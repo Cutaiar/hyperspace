@@ -1,12 +1,12 @@
 """The point-cloud demo (tools/app_driver.py's script): a point cloud added on GRAPH, its
 device named, wired into the scene, then four copies of it on the shape's lattice.
 
-Needs a home whose library's device list holds the fixture as a cloud device, role ``scan``
-(``tests/fixtures/clouds/knot.npz`` copied to ``<home>/clouds/``):
+Needs a home whose meta controller holds the fixture as a recorded cloud, role ``scan``:
+``tests/fixtures/clouds/knot.npz`` copied to ``<home>/clouds/``, and
+``{"meta": {"clouds": {"scan": {"file": "clouds/knot.npz"}}}}`` in
+``<home>/machine.json``, written with the app closed:
 
-    uv run python tools/app_driver.py tools/drive_cloud.py --out <scratch>/run --home <home>
-
-The pictures in ``docs/plans/assets/93-point-cloud-node/`` are its last frames."""
+    uv run python tools/app_driver.py tools/drive_cloud.py --out <scratch>/run --home <home>"""
 
 from support.graph_edit import panel_edit
 from support.ui_shell import deck_of

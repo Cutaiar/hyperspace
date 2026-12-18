@@ -1,4 +1,4 @@
-"""The OSC device: a device added by a `[[devices]]` entry alone. A phone
+"""The OSC device: a device made from its entry alone. A phone
 app's faders (``/x``, ``/y``) are continuous sources under the role
 (``phone:x``), its pads (``/hit``) triggers with a velocity delivered as
 rows; `lost` after a silence and back on the next message.
@@ -41,9 +41,9 @@ hits = ["/hit", "/pad"]
 
 
 def _show(tmp_path, devices_toml: str = PHONE, *, loadable: bool = True):
-    """The app's construction order over a scratch home, with the device list
-    `devices_toml` and nothing else (no library): the registry made
-    from the list's entries alone, handed to the router and the Learn as
+    """The app's construction order over a scratch home, with the device
+    entries `devices_toml` (TOML text, DEBT: config-toml-reader) and nothing
+    else (no library): the registry made from those entries alone, handed to the router and the Learn as
     app.main does, opened, the fixture loadable patch loaded."""
     home = tmp_path / "home"
     (home / "loadable").mkdir(parents=True)
@@ -71,7 +71,7 @@ def _client(s, role: str = "phone") -> SimpleUDPClient:
 
 
 def _frame(s, dt: float = 1 / 60) -> None:
-    """One frame's device slots and modulation pass, at the show's clock."""
+    """One frame's device slots and modulation pass, on the test's clock."""
     s.now[0] += dt
     s.rig.poll(dt, s.now[0], router=s.app.router, learn=s.learn)
     s.rig.feed(s.app.router)

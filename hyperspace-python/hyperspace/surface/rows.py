@@ -764,7 +764,7 @@ def source_schemes(router: Any, table: Any = None) -> list[str]:
     """The continuous schemes a route's source combo offers, in order: the
     router's (the device registry's continuous schemes, `lfo`, then each
     listed device's feeds), then any other a performer row names, so a
-    loadable patch's row on a device this environment lacks still shows its
+    loadable patch's row on a device this Mac lacks still shows its
     source."""
     out = list(router.schemes())
     for b in (table if table is not None else router.table).routes():

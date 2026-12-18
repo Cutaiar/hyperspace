@@ -23,7 +23,7 @@ def table_of(*rows: Binding) -> Bindings:
 
 
 def rig_of(*ents: dict) -> devices.DeviceRegistry:
-    """A registry over `[[devices]]` entries, nothing opened: a listed,
+    """A registry over device entries, nothing opened: a listed,
     enabled device reads `lost` (no adapter), an ``enabled = false`` one
     `off`."""
     return devices.DeviceRegistry(list(ents))

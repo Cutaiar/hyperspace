@@ -160,7 +160,7 @@ def test_the_routes_rest_while_the_device_is_gone_and_wake_when_its_role_returns
     ui_routing.settle_removal(rig.panel, True)
     assert _lanes_fed(rig) == {"lane@scar-2", "lane@vox"}
     assert _sources(rig) == rows and all(b.enabled for b in rig.router.table.bindings)
-    store.adopt(dict(KIT[1]))
+    store.hold(dict(KIT[1]))
     rig.panel.devices.relist()
     assert _lanes_fed(rig) == {"lane@scar-1", "lane@scar-2", "lane@vox"}
     assert _sources(rig) == rows
@@ -224,7 +224,7 @@ def test_an_interface_and_one_of_its_analyzers_asked_for_are_named_once(rig):
 def test_an_analyzer_that_arrived_since_the_sheet_went_up_goes_with_its_interface(rig):
     store = rig.panel.devices.store
     ui_graph.remove_devices(rig.panel, "device:scarlett")
-    store.adopt({"role": "late", "kind": "analyzer", "source": "scarlett", "taps": [[3, 1.0]]})
+    store.hold({"role": "late", "kind": "analyzer", "source": "scarlett", "taps": [[3, 1.0]]})
     ui_routing.settle_removal(rig.panel, True)
     assert _roles(rig) == ["vox"]
     assert [e["role"] for e in store.raw] == ["vox"]
@@ -250,7 +250,7 @@ def test_a_stack_of_a_removed_analyzer_is_dropped_so_a_returning_role_starts_cle
     ui_routing.settle_removal(rig.panel, True)
     stacks.tick(1.0)
     assert undo.device_stack("scar-1") is None
-    rig.panel.devices.store.adopt(dict(KIT[1]))
+    rig.panel.devices.store.hold(dict(KIT[1]))
     rig.panel.devices.relist()
     stacks.tick(2.0)
     assert undo.device_stack("scar-1") not in (None, first)

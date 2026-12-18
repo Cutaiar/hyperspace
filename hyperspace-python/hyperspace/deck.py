@@ -289,7 +289,7 @@ class Deck:
         Three steps act on what there is one of in the process, and are
         switches so a second deck can leave them alone: `attach` (the
         library binds this registry, "default" is its state now),
-        `startup` (the show's startup loadable patch lands on this deck) and
+        `startup` (what the launch opens lands on this deck) and
         `install` (this deck's undo is the one `undo.push` and the
         `edit.*` triggers reach). All three default on, as `main` has them;
         a second deck built beside the first passes all three False.
@@ -373,7 +373,7 @@ class Deck:
         router.use_bank(envs, clock)           # …and so do the envelopes
         router.use_sequencer(seq, envs)        # after the banks begin, before the plan
         # the loadable patches (loadable.py): the library's `loadable/` files, landed on the
-        # registry and the table; the project's bank loads through it
+        # registry and the table; the meta controller's bank loads through it
         loaded_patch = LoadedPatch(on_deck, reg, router)
         if renderer is not None:
             # a loadable patch's graph section sets the renderer's wiring and
@@ -390,11 +390,11 @@ class Deck:
         if devices is not None:
             made.devices = devices(reg, router, learn, panel=made.panel,
                                    hand_settings=made.hands)
-        # what the launch opens (`MetaState.load_launch`: the project's startup
-        # loadable patch, or this Mac's latest), once, now that everything it lands
-        # on exists; a missing one is said on the panel and the app runs on.
-        # A show that names none — a launch with no library, or one whose
-        # startup patch is gone — lands the default patch instead
+        # what the launch opens (`MetaState.load_launch`: the meta controller's
+        # startup loadable patch, or this Mac's latest), once, now that everything
+        # it lands on exists; a missing one is said on the panel and the app runs on.
+        # A launch that opens none — no library, a meta controller that names
+        # none, or a startup patch that is gone — lands the default patch instead
         # (`LoadedPatch.default`: a tesseract turning in the scene), so the
         # app never comes up on an empty frame
         if startup and not library.meta_state.load_launch():
@@ -592,14 +592,14 @@ def meta_stack(first: Deck, moves: MetaPlayers | None = None) -> undos.Undo:
     `MetaRegistry` and the `MetaTable` every deck holds by reference, what
     is loaded through the library's `MetaMarks`, and with `moves` who holds what.
     `first` is whichever deck has the band hooks; the stack is no deck's. An
-    environment device's own settings are its own stack's (`DeviceStacks`)."""
+    analyzer device's own settings are its own stack's (`DeviceStacks`)."""
     return undos.Undo(first.meta_reg, MetaRows(first.meta_table), moves=moves,
                       called="on the meta controller",
                       marks=MetaMarks(first.loaded_patch.lib.base),
                       only=lambda p: p.group not in DEVICE_GROUPS)
 
 
-# the param groups that are environment devices' own settings, each device on a
+# the param groups that are devices' own settings, each device on a
 # stack of its own (`DeviceStacks`): an analyzer device's `band.<id>.*`
 DEVICE_GROUPS = ("analyzer",)
 
@@ -655,10 +655,10 @@ class LayoutMarks:
 
 
 class DeviceStacks:
-    """An undo stack for each environment device with settings of its own — each
+    """An undo stack for each device with settings of its own — each
     analyzer device the engine lists (`AudioEngine.listed`), over its
     `band.<id>.*` params on the `MetaRegistry`, its layout as what is loaded —
-    kept in step with the list and ticked with the other stacks, each installed
+    kept in step with the engine's list and ticked with the other stacks, each installed
     for ⌘Z by its role (`undo.install_device`)."""
 
     def __init__(self, reg, audio=None, control=None):
@@ -741,7 +741,7 @@ def _carry_bank(src, dst) -> None:
 
 
 class MetaController:
-    """What is set for a performance or an install, around the looks: it owns
+    """What is set for a performance, around the looks: it owns
     exactly two `Deck`s (`docs/GLOSSARY.md`) and says which deck each holder is
     on. Each controller has its own pointer (`pointer(role)`, `point`), and so do
     the keys and the mouse, and the panel has its own (`panel_pointer`,
@@ -765,7 +765,7 @@ class MetaController:
     (`follow_fader`) both duties go across. The keys and the mouse are no player's
     and act on the picture, so they go across too; the panel stays where it was
     put. `on_players` is told when who holds what changes: a pad's rows name its
-    player, so the device list reads it again.
+    player, so the device registry reads it again.
 
     `mix` is the crossfader (`output.xfade`, `output.xfade_s`): `tick` runs a
     timed `crossfade` and follows the fader, and `parked` is the one list of decks
@@ -915,8 +915,8 @@ class MetaController:
                 p.deck, self.seats[role] = deck, number
 
     def reseat(self) -> None:
-        """A controller whose player changed by a change of the device list (the
-        first pad disabled, so the next is player 1's) goes to that player's deck.
+        """A controller whose player changed by a change of the device entries (the
+        first pad unplugged, so the next is player 1's) goes to that player's deck.
         One whose player is the same stays where it is, mapped elsewhere or not."""
         for role, p in self.pointers.items():
             if role not in (KEYS, MOUSE):
@@ -943,8 +943,8 @@ class MetaController:
             fn()
 
     def rename_controller(self, old: str, new: str) -> None:
-        """The controller `old` is called `new`, as the other Mac took the name first:
-        its holder, its seat and its pointer go with it. `old`, now that Mac's controller,
+        """The controller `old` is called `new` (the device registry's `renamed`):
+        its holder, its seat and its pointer go with it. `old`, if a controller opens under it,
         starts where any new one does."""
         self.players.rename(old, new)
         if old in self.seats:
@@ -971,8 +971,8 @@ class MetaController:
     def refuses_players(self, doc: dict, then: MovedThen | None = None) -> str | None:
         """Why who holds what may not go back to `doc` now: a controller it moves
         that was there when the step began and is unplugged now. Going back would reopen it
-        under another name, a device nobody has. One off the device list passes: nothing
-        opens for a role no entry lists, there is no plugging it back in to ask for, and
+        under another name, a device nobody has. One with no device entry passes: nothing
+        opens for a role no entry names, there is no plugging it back in to ask for, and
         nothing must wait behind it for good. One already gone then goes back as it came,
         and a duty moves no holder."""
         was, now = doc["controllers"], self.players.held
@@ -991,8 +991,8 @@ class MetaController:
         back to the side it was on as the step began, so one mapped off air stays off the
         room's deck, or where its player's duty says if it had no pointer then. One nobody
         moved stays, mapped since or not. (Not `reseat`, which knows only the duty's deck.)
-        The device list is read again from `tick`, never here: the ⌘Z may be a row
-        firing inside a device's own `act`, and that list closes and opens devices."""
+        The device entries are read again from `tick`, never here: the ⌘Z may be a row
+        firing inside a device's own `act`, and that read closes and opens devices."""
         players = self.players
         was = {r: (players.player_of(r).number, players.player_of(r).duty)
                for r in self.pointers if r not in (KEYS, MOUSE)}

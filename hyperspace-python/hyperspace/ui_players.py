@@ -197,7 +197,7 @@ def _glyph_key(d: dict) -> tuple[str, str]:
         return glyph, (model["name"] if model is not None else "gamepad")
     if kind == "midi":
         apc = str(entry.get("profile") or "apc40") == "apc40"      # as `MidiDevice.profile`
-        # a generic desk by the port its entry names ("DDJ-FLX4"), the words it was adopted by
+        # a generic desk by the port its entry names ("DDJ-FLX4"), as detection found it
         return ("apc40", "APC40") if apc else ("midi", str(entry.get("port") or "MIDI desk"))
     if kind == "hands":
         return "hands", "Ultraleap hands"

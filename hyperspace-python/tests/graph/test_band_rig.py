@@ -27,12 +27,13 @@ LANES = 6
 
 
 class _Store:
-    """The device list's surface a landing uses: its entries, and adopt."""
+    """The device store's surface a landing uses (as `detected.DeviceSet`'s): its
+    entries, and adopt."""
 
     def __init__(self):
         self.raw: list[dict] = []
 
-    def adopt(self, entry):
+    def hold(self, entry):
         self.raw.append(dict(entry))
         return entry["role"]
 

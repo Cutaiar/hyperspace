@@ -61,7 +61,7 @@ for _p in (ROOT, ROOT / "tests"):
         sys.path.insert(0, str(_p))
 
 GOLDEN = ROOT / "tests" / "golden" / "frames"
-MANIFEST = GOLDEN / "frames.json"
+MANIFEST = GOLDEN / "frames.json"  # DEBT: golden-manifest-old-states
 SHEETS = ROOT / "docs" / "plans" / "assets" / "26-render-graph"
 
 W, H = 960, 600          # the outputs' size, dpr 1

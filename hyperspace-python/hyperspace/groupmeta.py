@@ -4,9 +4,9 @@ the meta controller (`library.MetaState.analyzers`), never in a deck's patch.
 **The group's form** (``analyzers`` in a patch file, beside its look members)::
 
     "analyzers": {
-      "kick": {"source": "scarlett-18i20", "taps": [[1, 1.0]], "name": "kick",
+      "kick": {"source": "blackhole-16ch", "taps": [[1, 1.0]], "name": "kick",
                "tuning": {"gain": 0.9, "layout": {"bands": [...]}, "0.atk": 0.2}},
-      "vox":  {"source": "scarlett-18i20", "taps": [[9, 0.5], [10, 0.5]]}
+      "vox":  {"source": "blackhole-16ch", "taps": [[9, 0.5], [10, 0.5]]}
     }
 
 An id is a role (lower case words joined by dashes); ``source`` the role of an

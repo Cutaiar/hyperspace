@@ -102,8 +102,7 @@ or another effect's ``aux`` — and nowhere else. There is no stack: no
 ``graphmigrate``, which is all a file's ``@order`` is still for), and the
 render graph runs each effect as a node (``graph.Effect``: one pass,
 ``FxChain.run_one``). With no effect wired the frame is bit-identical to
-before. The look-back captures the scene, not the effected frame, so
-echoes are never warped twice.
+one without effects.
 
 Colour stays premultiplied (overlay.py clears to see-through): after its
 blend a pass lifts alpha to cover its own colour, so a generator painting
@@ -1622,7 +1621,7 @@ class FxChain:
         `FxState.advance_to`). An effect with no program copies `src`
         across, so `dst` always holds the picture (the node reads such an
         effect through and never asks). `opaque`: `u_opaque`
-        for this pass when not the chain's — 0 for an effect placed on a
+        for this pass when not the chain's — 0 for an effect wired on a
         see-through picture (a scene laid over another), whose ground is
         see-through whatever the window's.
         `aux`: the picture wired into the effect's `aux` port,

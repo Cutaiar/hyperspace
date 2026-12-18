@@ -28,7 +28,7 @@ class PanelDeck:
     clock, router (and its table), Learn, view, renderer, sequencer and
     envelopes, its own (a test gives the engine a Learn or another router by
     setting it here); the playlist and pad the panel holds now; and
-    the meta controller, device list, band patches' control and displays' rows the
+    the meta controller, device registry, band patches' control and displays' rows the
     panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
     `Surface.control`, `Surface.display_rows`), the media folder and
     channels, outputs, recorder, audio and home (`Surface.folder` …), the
@@ -223,8 +223,8 @@ def build_rig(tmp_path, renderer=None, audio=None):
     slots[0].size = (1920, 1080)
     register_switches(reg, slots)
     # the table before attach, as app.main reads it: the desk's meta controller
-    # param (`desk.slew`) is the table's and exists when the show lands
-    table = Bindings.factory(path=tmp_path / "bindings.json")
+    # param (`desk.slew`) is the table's and exists when the meta controller's values land
+    table = Bindings.factory(path=tmp_path / "desk.json")
     routing.register_desk(reg, table)
     lib.attach(reg)
     panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)

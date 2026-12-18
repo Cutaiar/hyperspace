@@ -1,7 +1,7 @@
 """The hands as a device on this host's registry.
 
 A thin wrapper that owns a `HandsIO` and satisfies the device protocol
-(devices.py): it opens the instrument behind its `[[devices]]` entry,
+(devices.py): it opens the instrument behind its device entry,
 makes the instrument's one call — ``HandsIO.poll(dt, learn, router)``,
 which reads the tracker, makes the frame's DAW MIDI, feeds ``hand`` and
 ``hands`` and completes a hand Learn at once — from the registry's feed

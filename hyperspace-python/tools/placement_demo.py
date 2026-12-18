@@ -5,7 +5,8 @@ Walks a table of cases with fake screens — no window, no GLFW, no
 library home — and prints where each window opens and the note the launch
 would put on stderr and the SYSTEM page: first launch, remembered, the
 projector unplugged, a nonsense file, the config beating the file, a
-config screen that is not there, and what a quit writes.
+config screen that is not there (``output.monitor`` and
+``output.control_monitor`` in machine.json), and what a quit writes.
 
 It calls `hyperspace.placement` only, and the one file it writes goes to a
 temp folder of its own: it cannot touch ~/Hyperspace.
@@ -54,7 +55,7 @@ def launch(title: str, scr, *, monitor=-1, control_monitor=-1, seen=None) -> Non
     say(f"-- {title}")
     say("   screens: " + "; ".join(
         f"{i} = {s.name} {s.w}×{s.h} at ({s.x}, {s.y})" for i, s in enumerate(scr)))
-    say(f"   config:  [output] monitor = {monitor!r}, control_monitor = {control_monitor!r}")
+    say(f"   config:  output.monitor = {monitor!r}, output.control_monitor = {control_monitor!r}")
     renders = seen.get("render") or [None]
     for kind, size, mon, entry in (("render", RENDER, monitor, renders[0]),
                                    ("control", CONTROL, control_monitor, seen.get("control"))):

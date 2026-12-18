@@ -129,7 +129,7 @@ def test_update_patch_writes_the_members_as_they_run_tuning_included(rig):
     assert back[patches.ANALYZERS]["kick"]["tuning"]["gain"] == 0.4
     assert back[patches.ANALYZERS]["kick"]["tuning"]["layout"] == TWO
     assert back[patches.ANALYZERS]["vox"]["taps"] == [[11, 1.0]]
-    assert patches.DEVICES not in back, "meta members are no device list's entries"
+    assert patches.DEVICES not in back, "a group's meta members are its analyzers, not devices"
 
 
 def test_a_group_naming_a_macs_own_name_for_a_device_is_refused_and_nothing_lands(rig):

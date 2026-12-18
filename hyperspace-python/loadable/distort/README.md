@@ -7,15 +7,15 @@ into a `distort/` folder of their own in the library's `loadable/`,
 never loose into `loadable/` itself, and they appear in the list as
 `distort/<name>`.
 
-The library is the folder `[library] path` names in
-`~/Hyperspace/config.toml` (the shared Drive folder), not `~/Hyperspace`:
+The library is the folder `library.path` names in
+`~/Hyperspace/machine.json` (the shared Drive folder), not `~/Hyperspace`:
 the app never lists patches there. From `hyperspace-python/`:
 
 ```bash
 uv run python tools/copy_patches.py distort
 ```
 
-It reads `[library] path` as the app does, and copies nothing when none is
+It reads `library.path` as the app does, and copies nothing when none is
 set, when the folder it names is not there (it is never created), or when
 it is `~/Hyperspace` itself. It never overwrites: a patch the library
 already has is left alone, and one that differs from this repo's (edited
