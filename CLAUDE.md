@@ -26,6 +26,20 @@ records, and CHECKPOINT's narrative sections: check them against the code.
 A fact a later agent needs goes into ARCHITECTURE, DECISIONS or DEBT. It
 does not go into a plan, a source file, a test or a fixture.
 
+**Retired files stay retired.** There is no list of devices on disk: devices
+are detected against the catalog (`devicecatalog.py`, `detected.py`), the
+meta controller is per Mac and saves itself in `<home>/machine.json`, and a
+group in `<library>/patches/` carries what is needed to use a device. The app
+reads none of `devices.json`, `devices.here.json`, `devices.last.json`,
+`<library>/installs/`, `displays.json`, `surfaces.json`, `bindings.json`,
+`players.json`, `hands.json`, `config.toml` or `record.here.json` (but for
+the one look DEBT `old-file-names-in-the-app` records); only
+`tools/migrate_library.py` and `tools/migration/` read them. Never build on
+them, add to them or bring back their like: an old plan, a record or a stale
+passage that describes them is not a reason to. ARCHITECTURE says where new
+state goes, and `tests/contracts/test_retired_files.py` fails if other code
+names them (its list of known exceptions, each a DEBT entry, only shrinks).
+
 ## What code, tests and fixtures may contain
 
 Source, tests and tools describe **what the code is and why it is that
