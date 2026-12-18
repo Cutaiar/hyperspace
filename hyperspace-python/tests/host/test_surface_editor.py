@@ -37,15 +37,14 @@ TV = Screen("TV", 1728, 0, 1920, 1080, (1728, 0))
 def ed(tmp_path, monkeypatch):
     """The real panel, a display "TV" showing output 1 in a 1920 × 1080 window, and real
     stores in a scratch library."""
-    root, home = tmp_path / "Drive", tmp_path / "home"
-    root.mkdir()
+    home = tmp_path / "home"
     home.mkdir()
     with build_rig(tmp_path) as r:
         r.panel.desk = False
         imgui.get_io().display_size = imgui.ImVec2(1600, 1388)
         store = DisplayList(home, seed={"Built-in": row(CONTROL), "TV": row("output.1")})
         store.sync()
-        r.surfaces = SurfaceList(root, home)
+        r.surfaces = SurfaceList(home)
         slots = r.panel.outputs
         slots[0].win, slots[0].display, slots[0].size = "w1", "TV", (1920, 1080)
         slots[0].output = r.panel.output
@@ -88,7 +87,7 @@ def test_a_corner_dragged_lands_where_it_was_let_go_and_reaches_the_file(ed):
     assert tl == pytest.approx((0.1, 0.2), abs=2 / w)
     assert ed.surfaces.editing.draft is None
     ed.surfaces.sync()
-    assert SurfaceList(ed.surfaces.root).get("TV").pinned
+    assert SurfaceList(ed.surfaces.home).get("TV").pinned
 
 
 def test_a_dragged_corner_is_one_step_on_the_meta_stack_and_its_undo_drops_the_selection(ed):
@@ -361,7 +360,7 @@ def test_a_feather_typed_past_its_range_is_kept_as_the_file_reads_it(ed):
     shown = ed.surfaces.get("TV").slices[0].feather
     assert shown == surfaces.MAX_FEATHER
     ed.surfaces.sync()
-    assert SurfaceList(ed.surfaces.root).get("TV").slices[0].feather == shown
+    assert SurfaceList(ed.surfaces.home).get("TV").slices[0].feather == shown
 
 
 def _hold(key: imgui.Key, mod: imgui.Key, down: bool):
@@ -553,10 +552,8 @@ def test_a_crowded_row_leaves_the_other_handles_their_whole_reach(ed):
     assert _ed(ed).points == (9,)
 
 
-def test_the_editor_shows_why_and_no_controls_while_no_file_could_keep_an_edit(ed):
-    old = '{"schema": "surfaces/2", "displays": {}}'
-    ed.surfaces._copy_refused = f"surfaces.last.json: surfaces/2 is an older schema: {old}"
-    ed.surfaces._shared_ok = False
+def test_the_editor_shows_why_and_no_controls_while_the_rows_refuse_an_edit(ed):
+    ed.surfaces.refusal = lambda: "Surfaces can't be edited: this Mac's store can't be read"
     d = ed.d
     d.run(d.click("display.1.surface"), d.park(), d.wait(2))
     assert ed.surfaces.editing is not None
@@ -668,7 +665,7 @@ def test_a_slider_let_go_chooses_the_surface_and_reaches_the_file(case, either):
     after = read()
     assert after != before and either.surfaces.editing.draft is None
     either.surfaces.sync()
-    fresh = SurfaceList(either.surfaces.root).get("TV")
+    fresh = SurfaceList(either.surfaces.home).get("TV")
     assert fresh == either.surfaces.get("TV")
 
 

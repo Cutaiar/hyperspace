@@ -1,66 +1,39 @@
-"""Every display's surface, and the file both Macs share: `<library>/surfaces.json`.
+"""Every display's surface on this Mac: the ``surfaces`` key of this Mac's
+device settings (`machinestore.DEVICES`, ``<home>/machine.json``).
 
-The meta controller's, beside `displays.json` and kept the same way: a row per display under
-its memory (`placement.memory`), each carrying `at`, when it was last chosen; the merge takes
-the later of each row, the file's on a tie, so both Macs converge in any order. No loadable
-patch reaches this file. ::
+The meta controller's, beside the display rows (`displays`) and kept the same way: a
+display's surface is a fact about this Mac's projector, so each Mac holds its own. A row
+per display under its memory (`placement.memory`), each carrying `at`, when it was last
+chosen. No loadable patch reaches it. ::
 
-    {"schema": "surfaces/3",
-     "displays": {"EPSON PJ": {"on": true, "at": 1733000000.25,
-                               "slices": [{"src": [[0, 0], [1, 0], [1, 1], [0, 1]],
-                                           "dst": [[0.03, 0.05], ...],
-                                           "name": "top", "on": true, "feather": 0,
-                                           "grid": {"cols": 3, "rows": 3, "curve": "spline",
-                                                    "offsets": [[0, 0], ...]}}],
-                               "masks": [{"points": [[0.1, 0.1], ...], "feather": 6,
-                                          "invert": false}]}}}
+    "devices": {"surfaces": {"EPSON PJ": {"on": true, "at": 1733000000.25,
+                             "slices": [{"src": [[0, 0], [1, 0], [1, 1], [0, 1]],
+                                         "dst": [[0.03, 0.05], ...],
+                                         "name": "top", "on": true, "feather": 0,
+                                         "grid": {"cols": 3, "rows": 3, "curve": "spline",
+                                                  "offsets": [[0, 0], ...]}}],
+                             "masks": [{"points": [[0.1, 0.1], ...], "feather": 6,
+                                        "invert": false}]}}}
 
 What a row holds is `surfaces.read`'s. A display with no row has no surface.
 
-**Schemas.** This build reads and writes `surfaces.SCHEMA` only. A file of an older schema
-is one it can't read (below), in words naming `tools/migrate_library.py`, which lifts it;
-this Mac's copy in an older schema is neither used nor written. An older build reads a
-newer file as one it can't read, and so never writes over it.
-
-**No edit that nothing keeps.** While this Mac's copy is refused (an older schema) and the
-shared file is too, or the library is away, nothing could keep an edit: `refusal` says so,
-`set` changes nothing, and the editor shows the words in place of its controls.
-
-**The library away.** `<home>/surfaces.last.json` is this Mac's copy: the rows as it last
-saw them, read at launch, and what a change waits in until the library is back. A file that
-can't be read (half synced, another schema) is never written over: the rows in memory stand,
-`said` says so, and it's read again.
-
-**No disk on the frame thread.** Reads and writes run on workers of their own
-(`sharedfile.Worker`); `look`, `get` and `set` touch memory only.
+**No disk on the frame thread.** A choice is offered to a `metastore.Saver` (the `devices`
+owner), whose worker writes it once it has stood; `look`, `get` and `set` touch memory only.
+A write that fails is `said`, and tried again with the next.
 """
 
 from __future__ import annotations
 
-import json
-import os
 import sys
-import threading
 import time
-from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from . import placement, sharedfile, surfaces
-from .sharedfile import Worker
+from . import machinestore, metastore, placement, surfaces
 from .surfaces import Surface
 
-FILE = "surfaces.json"
-COPY = "surfaces.last.json"
-SCHEMA = surfaces.SCHEMA
-LOOK_S = 1.0
-RETRY_S = 2.0
-RETRY_MAX_S = 30.0
-STALL_S = 5.0
-LAUNCH_S = 3.0
-CLOSE_S = 0.5
-SYNC_S = 60.0
+KEY = "surfaces"        # the rows' key in the store's `devices` namespace
 
 Rows = dict[str, dict]
 
@@ -70,38 +43,12 @@ def _at(entry: dict) -> float:
     return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) else 0.0
 
 
-def merged(doc: Rows, mine: Rows) -> Rows:
-    """The later of each row; the file's on a tie."""
-    out = {tag: dict(e) for tag, e in doc.items()}
-    for tag, e in mine.items():
-        if tag not in out or _at(e) > _at(out[tag]):
-            out[tag] = dict(e)
-    return out
-
-
-class OlderSchema(ValueError):
-    """A file of a schema before `SCHEMA`: the tool's to lift."""
-
-
-def _parse(data: bytes) -> Rows:
-    """The rows of a `SCHEMA` file; a ValueError, in words, for anything else."""
-    try:
-        doc = json.loads(data.decode("utf-8"))
-    except RecursionError as e:
-        raise ValueError("nested too deep") from e
-    if isinstance(doc, dict) and doc.get("schema") in surfaces.OLDER:
-        raise OlderSchema(f"{doc['schema']} is an older schema: run tools/migrate_library.py "
-                          "--apply to lift it")
-    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA:
-        raise ValueError(f"schema {doc.get('schema')!r}" if isinstance(doc, dict) else "not a table")
-    raw = doc.get("displays")
-    if not isinstance(raw, dict) or not all(isinstance(e, dict) for e in raw.values()):
-        raise ValueError("displays is not a table of tables")
-    return {placement.memory(str(t)): e for t, e in raw.items()}
-
-
-def _text(rows: Rows, **more) -> str:
-    return json.dumps({"schema": SCHEMA, "displays": rows, **more}, indent=2, sort_keys=True) + "\n"
+def stored(home: Path) -> Rows:
+    """The rows this Mac's store holds, by the display's memory; {} with none."""
+    raw = machinestore.read(home, machinestore.DEVICES).get(KEY)
+    if not isinstance(raw, dict):
+        return {}
+    return {placement.memory(str(t)): dict(e) for t, e in raw.items() if isinstance(e, dict)}
 
 
 @dataclass
@@ -122,98 +69,33 @@ class Editing:
     card_of: tuple = ()             # (the slice, its test card's grid) `SurfaceList.card` last drew
 
 
-@dataclass
-class _Seen:
-    state: str
-    why: str = ""
-    stat: tuple = ()
-    rows: Rows | None = None
-    wrote: bool = False
-    write_error: str = ""
-
-
-def _cycle(path: Path, root: Path, mine: Rows, seen: tuple, force: bool, tmp: str) -> _Seen:
-    """One look at the shared file, on the worker: a stat; if it moved or something must be
-    written, a read, a merge and, only if the file doesn't say it already, a write."""
-    try:
-        stat = sharedfile.stat(path, root)
-        if stat == seen and not force:
-            return _Seen(sharedfile.SAME, stat=stat)
-        try:
-            doc, state = _parse(path.read_bytes()), sharedfile.OK
-        except FileNotFoundError:
-            doc, state = None, sharedfile.ABSENT if root.is_dir() else sharedfile.GONE
-            if state == sharedfile.GONE:
-                return _Seen(state, stat=sharedfile.stat(path, root))
-        except OSError as e:
-            return _Seen(sharedfile.BAD if root.is_dir() else sharedfile.GONE, why=str(e)[:120],
-                         stat=sharedfile.stat(path, root))
-        except (ValueError, TypeError) as e:
-            return _Seen(sharedfile.BAD, why=str(e)[:120], stat=sharedfile.stat(path, root))
-        rows = merged(doc or {}, mine)
-        out = _Seen(state, rows=rows)
-        if rows == (doc or {}):
-            out.wrote = True
-        else:
-            try:
-                sharedfile.put(path, _text(rows), tmp)
-                out.wrote = True
-            except OSError as e:
-                out.write_error = str(e)[:120]
-        out.stat = sharedfile.stat(path, root)
-        return out
-    except Exception as e:  # noqa: BLE001 — nothing a disk does reaches the app
-        return _Seen(sharedfile.BAD, why=f"{type(e).__name__}: {e}"[:120])
-
-
 class SurfaceList:
-    """The rows, on this Mac. `root` the library, `home` this Mac's folder (None: no copy).
-    `said` is what the panel shows, "" when all's well."""
+    """The rows, on this Mac. `home` this Mac's folder (None: tests, nothing kept). `said`
+    is what the panel shows, "" when all's well."""
 
-    def __init__(self, root: Path, home: Path | None = None, *, local_only: bool = False,
-                 notes: list[str] | None = None, clock: Callable[[], float] = time.monotonic,
+    def __init__(self, home: Path | None = None, *, notes: list[str] | None = None,
+                 clock: Callable[[], float] = time.monotonic,
                  wall: Callable[[], float] = time.time):
-        self.root = Path(root)
-        self.path = self.root / FILE
-        self.copy = Path(home) / COPY if home is not None else None
-        self.local_only = local_only
+        self.home = Path(home) if home is not None else None
         self.notes = notes if notes is not None else []
         self.clock, self.wall = clock, wall
-        self.rows: Rows = {}
-        self.said = ""
+        self.rows: Rows = stored(self.home) if self.home is not None else {}
         self.editing: Editing | None = None
         self._parsed: dict[str, tuple[int, Surface]] = {}
-        self._force = False
-        self._seen: tuple = ()
-        self._copy_text: str | None = None
-        self._copy_refused = ""         # why this Mac's copy is neither used nor written
-        self._shared_ok = False         # the shared file read and kept up at the last look
-        self._tmp = f"{FILE}.{os.getpid()}.{id(self):x}.tmp"
-        self._shared = Worker("surfaces: library")
-        self._local = Worker("surfaces: this Mac")
-        self._local_lock = threading.Lock()
-        self._closing = False
-        self._moved: set[str] = set()     # rows the other Mac changed, until `landed`
-        self._done: deque[_Seen] = deque()
-        self._asked = False
-        self._asked_at = 0.0
-        self._next = float("-inf")
-        self._delay = RETRY_S
-        self._read_copy()
-        self._give()
-        if self._shared.wait(LAUNCH_S):
-            self._take()
-        elif not local_only:
-            self._say("The shared library isn't answering: surfaces from this Mac's last rows.")
+        self._saver = (metastore.Saver(self.home, clock=clock, owner=machinestore.DEVICES)
+                       if self.home is not None else None)
+        if self._saver is not None:
+            self._saver.seed({KEY: self.rows})
 
     @classmethod
     def open(cls, cfg: dict, home: Path) -> SurfaceList:
-        """This launch's rows, from the library machine.json names (else where this Mac's copy
-        says it last was). Waits `LAUNCH_S` for the first read at most."""
-        lp = cfg.get("library", {}).get("path", "")
-        notes = cfg.setdefault("notes", [])
-        root, local = sharedfile.library_root(lp, bool(cfg.get("error")), home / COPY, home, FILE)
-        return cls(root, home, local_only=local, notes=notes)
+        """This launch's rows, from this Mac's store."""
+        return cls(home, notes=cfg.setdefault("notes", []))
+
+    @property
+    def said(self) -> str:
+        saver = self.__dict__.get("_saver")
+        return f"surfaces: {saver.error}" if saver is not None and saver.error else ""
 
     # ---- reading ----
 
@@ -275,12 +157,9 @@ class SurfaceList:
     # ---- choosing ----
 
     def refusal(self) -> str:
-        """Why an edit can't be kept, in words; "" while this Mac's copy or the shared file
-        takes one. Only this Mac's copy refused and the shared file refused or away."""
-        if not self._copy_refused or self._shared_ok:
-            return ""
-        return (f"Surfaces can't be edited: {self._copy_refused}, and {self.said or FILE + ' is away'}"
-                )[:300]
+        """Why an edit can't be kept, in words; "" while one can: always, this Mac's store
+        being its own (a write that fails is `said`, and tried again)."""
+        return ""
 
     def set(self, tag: str, s: Surface) -> bool:
         """`s` on the display `tag`, chosen now, and True; False, nothing changed, while
@@ -292,10 +171,9 @@ class SurfaceList:
         return self._choose(placement.memory(tag), s)
 
     def landed(self) -> dict[str, Surface]:
-        """The rows the other Mac changed since this was last asked, by the display's memory,
-        as `held` has them."""
-        moved, self._moved = getattr(self, "_moved", set()), set()
-        return {key: self._surface(key, key) for key in moved if key in self.rows}
+        """The rows changed elsewhere since this was last asked: none, the rows being this
+        Mac's alone (`undo.Undo.aside`'s door)."""
+        return {}
 
     def put_held(self, held: dict[str, Surface]) -> None:
         """Each display's surface as `held` (`held`'s) has it, chosen now where it differs; a
@@ -312,171 +190,49 @@ class SurfaceList:
         at = round(max(self.wall(), old + 0.001), 3)
         self.rows[key] = surfaces.row_of(s, at)
         self._parsed[key] = (id(self.rows[key]), s)
-        self._force = True
-        self._next = float("-inf")
-        self._keep_copy()
+        if self._saver is not None:
+            self._saver.offer({KEY: {t: dict(e) for t, e in self.rows.items()}})
         return True
 
-    # ---- keeping up ----
-
-    def _read_copy(self) -> None:
-        if self.copy is None:
-            return
-        try:
-            self.rows = _parse(self.copy.read_bytes())
-        except FileNotFoundError:
-            return
-        except OlderSchema as e:
-            self._copy_refused = f"{COPY}: {e}"
-            self._note(f"surfaces: {self._copy_refused}; not used, and not written over")
-            self.copy = None
-        except (OSError, ValueError, TypeError) as e:
-            self._note(f"surfaces: {COPY} could not be read ({e}): not used")
-
-    def _give(self) -> None:
-        if self.local_only:
-            return
-        force = bool(self._force or self.said)
-        mine = {t: dict(e) for t, e in self.rows.items()}
-        self._asked, self._asked_at, self._force = True, self.clock(), False
-        path, root, seen, tmp = self.path, self.root, self._seen, self._tmp
-        self._shared.give(lambda: self._done.append(_cycle(path, root, mine, seen, force, tmp)))
-
-    def _take(self) -> None:
-        while self._done:
-            self._landed(self._done.popleft())
-
-    def _landed(self, r: _Seen) -> None:
-        now = self.clock()
-        self._asked = False
-        self._seen = r.stat
-        if r.state == sharedfile.SAME:
-            self._next, self._delay = now + LOOK_S, RETRY_S
-            return
-        self._shared_ok = r.rows is not None and r.wrote
-        if r.rows is None:
-            self._force = True
-            self._say("The shared library isn't there: surfaces from this Mac's last rows, and a "
-                      "change is kept here until it's back." if r.state == sharedfile.GONE else
-                      f"{FILE} could not be read ({r.why}): surfaces as they were, and nothing is "
-                      "written over it.")
-            self._keep_copy()
-            self._backoff(now)
-            return
-        landed = merged(r.rows, self.rows)
-        before = self.rows
-        self.rows = {t: (self.rows[t] if self.rows.get(t) == e else e) for t, e in landed.items()}
-        self._moved = {*getattr(self, "_moved", ()), *(t for t, e in self.rows.items()
-                                                     if before.get(t) is not e)}
-        ed = self.editing
-        if ed is not None:
-            key = placement.memory(ed.tag)
-            if self.rows.get(key) is not before.get(key):
-                # the other Mac's row landed: a drag's draft is of the row it replaced
-                ed.draft = None
-                ed.slice = min(ed.slice, len(self.get(ed.tag).slices) - 1)
-        self._force = self._force or self.rows != r.rows
-        if r.wrote:
-            if self.said:
-                self._note(f"surfaces: {FILE} is back")
-            self.said = ""
-            self._next, self._delay = now + LOOK_S, RETRY_S
-        else:
-            self._force = True
-            self._say(f"{FILE} not written ({r.write_error}): kept on this Mac, and tried again.")
-            self._backoff(now)
-        self._keep_copy()
-
-    def _backoff(self, now: float) -> None:
-        self._next = now + self._delay
-        self._delay = min(self._delay * 2, RETRY_MAX_S)
-
-    def _copy_now(self) -> str:
-        return _text(self.rows, **({} if self.local_only else {"library": str(self.root)}))
-
-    def _keep_copy(self) -> None:
-        if self.copy is None:
-            return
-        text = self._copy_now()
-        if text != self._copy_text:
-            self._copy_text = text
-            self._local.give(lambda path=self.copy, text=text: self._put_local(path, text))
-
-    def _put_local(self, path: Path, text: str) -> None:
-        with self._local_lock:
-            if self._closing:
-                return
-            try:
-                sharedfile.put(path, text, still=lambda: not self._closing)
-            except OSError as e:
-                self._note(f"surfaces: {path.name} not written: {e}")
+    # ---- keeping ----
 
     def look(self) -> None:
-        """Each frame, memory only: what the worker found, and its next cycle when one is due.
-        An editor not drawn since the last look (its section left, the panel hidden) is
-        closed, so no test card or handle stays on a projector with nothing to turn it off."""
+        """Each frame, memory only: a choice handed to the saver once it stood. An editor not
+        drawn since the last look (its section left, the panel hidden) is closed, so no test
+        card or handle stays on a projector with nothing to turn it off."""
         e = self.editing
         if e is not None:
             if e.drawn:
                 e.drawn = False
             else:
                 self.editing = None
-        self._take()
-        now = self.clock()
-        if self._asked:
-            if now - self._asked_at >= STALL_S:
-                self._say("The shared library isn't answering: surfaces as they are, and a change "
-                          "is kept on this Mac until it does.")
-        elif now >= self._next:
-            self._give()
+        if self._saver is not None:
+            self._saver.tick()
 
-    def sync(self, timeout: float = SYNC_S) -> None:
-        """Wait for a whole cycle, for the tests and tools; a TimeoutError past `timeout`."""
-        def waited(worker: Worker) -> None:
-            if not worker.wait(timeout):
-                raise TimeoutError(f"{worker.name}: nothing after {timeout} s")
-        waited(self._shared)
-        self._take()
-        self._give()
-        waited(self._shared)
-        self._take()
-        waited(self._local)
+    def sync(self, timeout: float = 0.0) -> None:
+        """Write what waits now, for what isn't the frame: the tests, and tools."""
+        if self._saver is not None:
+            self._saver.flush()
 
     def close(self) -> None:
-        """A quit, or ⌘R: this Mac's copy written now, a failure said."""
-        self._take()
-        if self.copy is None:
+        """A quit, or ⌘R: what waits is written here and now, and a failure is said."""
+        if self._saver is None:
             return
-        self._closing = True
-        got = self._local_lock.acquire(timeout=CLOSE_S)
-        try:
-            sharedfile.put(self.copy, self._copy_now(), f"{self.copy.name}.quit.tmp")
-        except OSError as e:
-            words = f"surfaces: {self.copy.name} not saved at quit ({e}): a change just made is lost"
+        self._saver.flush()
+        if self._saver.error:
+            words = f"surfaces: a surface just chosen is lost: {self._saver.error}"
             self._note(words)
             print(words, file=sys.stderr)
-        finally:
-            if got:
-                self._local_lock.release()
-
-    # ---- saying ----
 
     def _note(self, note: str) -> None:
         self.notes.append(note[:200])
-
-    def _say(self, words: str) -> None:
-        if words != self.said:
-            self.said = words
-            self._note(f"surfaces: {words}")
 
 
 class Kept:
     """The displays' surfaces as the meta controller's undo stack holds them (`undo.Undo.aside`):
     every row's surface, by the display's memory. A restore chooses each surface that differs
-    again (`SurfaceList.put_held`), stamped later than the row it replaces so the merge keeps
-    it; a display with no row then gets `surfaces.NONE`. While the rows can keep no edit
-    (`SurfaceList.refusal`) a restore is refused in those words. What the other Mac chose
-    (`SurfaceList.landed`) is no step of this Mac's."""
+    again (`SurfaceList.put_held`); a display with no row then gets `surfaces.NONE`. While the
+    rows can keep no edit (`SurfaceList.refusal`) a restore is refused in those words."""
 
     KEY = "surfaces"
 

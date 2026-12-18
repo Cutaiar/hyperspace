@@ -66,6 +66,12 @@ def _library(lib: Path) -> None:
         "schema": "hyperspace.install/2", "name": "rig", "startup": None,
         "bank": ["cloud-test"], "tuning": {"band.ac-drums.gain": 0.7}, "modules": {}}))
     (lib / "displays.json").write_text(json.dumps({"schema": "displays/1", "displays": ROWS}))
+    (lib / dm.SURFACES).write_text(json.dumps({"schema": dm.SURFACES_SCHEMA, "displays": {
+        "EPSON": _row(1.0), "TV": _row(5.0)}}))
+
+
+def _row(at: float, on: bool = True) -> dict:
+    return {"on": on, "at": at, "slices": [], "masks": []}
 
 
 CONFIG = """[library]
@@ -101,6 +107,8 @@ def _home(home: Path, lib: Path) -> None:
     (home / "bindings.json").write_text(json.dumps(
         {"schema": routing.SCHEMA, "profile": "apc40",
          "bindings": [{"source": "cc:0:99", "target": "view.zoom", "op": "abs"}]}))
+    (home / dm.SURFACES_COPY).write_text(json.dumps({"schema": dm.SURFACES_SCHEMA, "displays": {
+        "EPSON": _row(3.0, on=False), "TV": _row(2.0, on=False)}}))
     (home / "players.json").write_text(json.dumps({"schema": "players/1",
                                                    "duties": {"2": "off_air"},
                                                    "controllers": {"edge": 2}}))
@@ -138,6 +146,8 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
     assert not (lib / "installs").exists() and not (lib / "displays.json").exists()
     assert (lib / dm.MOVED / "installs" / "rig.json").is_file()
     assert (lib / dm.MOVED / "displays.json").is_file()
+    assert not (lib / dm.SURFACES).exists() and (lib / dm.MOVED / dm.SURFACES).is_file()
+    assert not (lib / dm.DEVICE_LIST).exists() and (lib / dm.MOVED / dm.DEVICE_LIST).is_file()
     meta = machinestore.read(one, machinestore.META)
     assert meta["bank"] == ["cloud-test"] and meta["values"]["band.ac-drums.gain"] == 0.7
     assert meta["analyzers"] == listed[patches.ANALYZERS]
@@ -148,6 +158,9 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
     assert devices["leap"]["calibration"] == CAL and devices["displays"] == ROWS
     assert devices["leap"]["mode"] == "screentop"
     assert not (one / "hands.json").exists()
+    # each display's surface: the later of the shared row and this Mac's copy
+    assert devices["surfaces"] == {"EPSON": _row(3.0, on=False), "TV": _row(5.0)}
+    assert not (one / dm.SURFACES_COPY).exists()
     # config.toml's sections are the store's namespaces, its outputs keyed by number
     assert machinestore.read(one, "library")["path"] == str(lib)
     assert machinestore.read(one, "output") == {
@@ -174,6 +187,7 @@ def test_both_halves_on_a_library_and_two_macs(tmp_path, monkeypatch):
     meta2 = machinestore.read(two, machinestore.META)
     assert meta2["bank"] == ["cloud-test"] and meta2["analyzers"] == meta["analyzers"]
     assert machinestore.read(two, machinestore.DEVICES)["displays"] == ROWS
+    assert machinestore.read(two, machinestore.DEVICES)["surfaces"] == devices["surfaces"]
 
     # a run after does nothing
     after_lib, after_home = _tree(lib), _tree(one)
@@ -225,3 +239,12 @@ def test_the_lists_kinects_options_are_each_macs_settings_by_their_detected_role
     assert dm.kinect_settings(listed) == {
         "kinect-360": {"near": 0.8, "far": 3.0}, "kinect-one": {"pipeline": "cpu", "colors": True}}
     assert dm.kinect_settings(None) == {} == dm.kinect_settings({"devices": "x"})
+
+
+def test_a_surface_row_of_an_older_schema_is_the_earlier_steps_to_lift():
+    current = {"schema": dm.SURFACES_SCHEMA, "displays": {"TV": _row(1.0)}}
+    older = {"schema": "surfaces/2", "displays": {"TV": _row(9.0), "EPSON": _row(9.0)}}
+    assert dm.surface_rows(current, older) == {"TV": _row(1.0)}
+    assert dm.surface_rows(None, current) == {"TV": _row(1.0)}
+    assert dm.surface_rows(current, {**current, "displays": {"TV": _row(1.0, on=False)}}) \
+        == {"TV": _row(1.0)}, "a tie is the shared file's"
