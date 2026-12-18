@@ -113,6 +113,7 @@ machine home: `~/Hyperspace`, or `$HYPERSPACE_HOME`), schema
 | `devices` | `devicesettings.py`; `devices.displays` by `displays.py`, `devices.surfaces` by `surfacelist.py` | this Mac's facts about each physical unit, keyed by role (below) |
 | `panel` | `ui_pane.py` | the panel's own settings (`graph.side_w`, `graph.side_open`, `graph.rail_open`, …) |
 | `windows` | `placement.py` | where each window was |
+| `publish` | `media/publish.py` (`load_here`, `save_here`) | `ndi`: each output's NDI sender as this Mac last chose it on the panel (output number → name, "" off), over the `output` namespace's at a launch |
 | `output`, `record`, `dream`, `trackpad`, `totem`, `segment`, `poi` | `config.py` (`config.SECTIONS`; `record` also `media/record.py`'s preset and sound) | this Mac's config: `config.load` reads each at a launch and checks it, a bad value a note with its default standing; only what differs from a default is there |
 
 One lenient reader (`read`: no file, a file that does not parse or a
@@ -192,14 +193,22 @@ stored. Supporting a new device type is a catalog record
 **Retired files are the migration's, never the app's.** The app reads none
 of these: `devices.json`, `devices.here.json`, `devices.last.json`,
 `<library>/installs/`, `displays.json`, `surfaces.json`, `bindings.json`,
-`players.json`, `hands.json`, `config.toml`, `record.here.json`. Only
+`players.json`, `hands.json`, `config.toml`, `record.here.json`,
+`publish.here.json`. Only
 `tools/migrate_library.py` and `tools/migration/` (which only it, other
 tools and the migration's tests import) read or name them, and
 `tests/contracts/test_retired_files.py` fails when any other code names
 one, beyond the list it holds, which only shrinks: the tests that still
 write a config as TOML (DEBT `config-toml-reader`) and the launch's look
 for an old MIDI map (DEBT `old-file-names-in-the-app`). Nothing new is
-built on them. Each Mac runs
+built on them.
+
+**One remnant of the old list lives in memory.** `config.load` still builds
+a default device list (`config.DEFAULT_DEVICES` into `cfg["devices"]`, folded
+into the `midi`, `gamepad` and `bridge` config sections), and the hands
+setup, the dial and the desk profile are read from it at launch. It is not
+the registry's list: what is plugged in comes from the `DeviceSet`. Build
+nothing on it; DEBT `config-default-device-list` says what replaces it. Each Mac runs
 `uv run python tools/migrate_library.py --apply` once.
 
 **Old files are the tool's, never the app's.** The app reads the current
@@ -2097,7 +2106,7 @@ is stored in the group's `kept_by_host` with its words and said on the node
 analyzers, before the patch's own rows (`graphview.land_spawn_devices`,
 over `patches.device_plan`; DEBT `spawn-device-fields-beyond-an-analyzers`):
 a role the device set lacks is taken into the meta controller
-(`detected.DeviceSet.adopt`; a kind other than an analyzer is detection's,
+(`detected.DeviceSet.hold`; a kind other than an analyzer is detection's,
 so only its role is taken), and one it holds set up the same is left alone.
 An analyzer held and set up differently in `taps`, `source` or `name` is a
 device row on the same sheet, **here** / **the group's**, here to start;

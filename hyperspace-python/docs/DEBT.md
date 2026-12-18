@@ -34,6 +34,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** move `FILE`, `old_midi_map` and the old map's words into `tools/migration/bindings.py`, and `tools/retaper_routes.py` into `tools/migration/`; the app refuses nothing for a map it never reads (the migration reads it into `meta.desk` whenever it runs); lower `KNOWN` in the contract test to match.
 - **Cost while it stays:** the app's launch path reads a retired file to decide whether to refuse the desk's rows, and a reader of `routing.py` meets the old file's name beside the store's.
 
+### render-graph-placement-leftovers
+
+- **Where:** `hyperspace/graph.py`: `Output.folds`, `Output._stood_down`, the fold branch of `Output.run`, `Effect.fold`, `FieldEffect.fold`, `Graph.folds`, `Graph.stood`, `Graph.placed_names`, the `folded` term in `Graph.pool`, the `folds` check in `Shown.run`, and the `after` parameter of `Node` / `Effect`, which the build never passes
+- **What it does now:** none of it can fire. A graph section cannot place an effect into an output (an entry's `after` / `into` keys are refused) and the build wires every `Output` straight to its `Shown` end, so `Output.folds` is always empty, `Graph.folds()` is always false, nothing writes `Graph.stood`, `Node.after` is always `()`, and nothing reads `Graph.placed_names`.
+- **The proper fix:** delete the fold path (`Output.folds` / `_stood_down` and the fold branch of `run`, `Effect.fold` / `FieldEffect.fold`, `Graph.folds` / `stood` / `placed_names`, the `folds` condition in `Shown.run`, the `folded` term in `Graph.pool`), drop `Node.after`, rename `Effect.placed` to what it means (on a wire, or in All outputs' run), and rewrite or delete the tests that build an `Output` over an `Effect` by hand.
+- **Cost while it stays:** about 100 lines of branches that read as if an output could carry effects of its own; a reader of `Output.run`, `Shown.run` and `Graph.pool` has to work out that they never run.
+
+### golden-manifest-old-states
+
+- **Where:** `tests/golden/frames/frames.json`, read by `tests/render/test_golden_frames.py` (`MANIFEST`) and `tools/golden_frames.py`
+- **What it does now:** the manifest was recorded under the old output states: 8 states (scene / hands / through), fixture graphs with `hands.layer`, `output.all.hands` / `.guide` and bare node names, 64 goldens. The tool draws `STATES` (the picture mute on or off, hands absent or present) from wired-frame fixtures. Off the gate Mac the test skips on the renderer, so nothing sees the drift.
+- **The proper fix:** on the gate Mac ("Apple M3 Max"), `uv run python tools/golden_frames.py --record`, check the contact sheet, and commit the manifest and pictures with each frame's reason.
+- **Cost while it stays:** the golden-frame test protects nothing: on the Mac a render regression is buried among frames that moved because the manifest is stale.
+
 ### config-keys-not-on-the-system-page
 
 - **Where:** `hyperspace/ui_system.py`, `hyperspace/config.py:load`
@@ -43,10 +57,46 @@ fix deletes the entry and its pointers.
 
 ### config-default-device-list
 
-- **Where:** `hyperspace/config.py:DEFAULT_DEVICES`, `_devices`, `take_devices`, `devices`, `hands_entry`, `DEVICE_TABLES`, the `device_seed`, `device_here` and `no_midi_look` keys it sets; read by `hyperspace/app.py:_hand_settings`, `_dial_launch`, `main` (`cfg["midi"]["profile"]`, `no_midi_look`) and `_open_devices` with no store; `tools/hands_probe.py`, `tools/hands_tape.py` (`config.hands_entry`)
-- **What it does now:** no store holds a device list, so `config.load` builds ``cfg["devices"]`` from `DEFAULT_DEVICES` (a `pad`, an `apc40`, a `leap` that is off, a `bridge` that is off, an `analyzer` on `audio`) at every launch, and folds the first gamepad, MIDI and bridge entries into the `gamepad`, `midi` and `bridge` sections. The app takes three facts out of that list: the hands setup (`_hand_settings`: the `leap` entry with `devices.leap` laid over it), the sticks' dial readings at launch (`_dial_launch`: the `pad` entry, which is `DEFAULTS["gamepad"]`), and the desk profile (``cfg["midi"]["profile"]``). The registry's entries come from the `detected.DeviceSet`; only a caller with no store (tests, tools) opens the default list as devices. `device_seed`, `device_seed_listed` and `device_here` are read only by tests, and `no_midi_look` is always false.
-- **The proper fix:** delete `DEFAULT_DEVICES`, `_devices`, `take_devices`, `devices`, `hands_entry` and the sections' device keys; `_hand_settings` reads `devicesettings.settings(home, "leap")`, `_dial_launch` and the desk profile read their defaults where the pad and the desk are defined (`gamepad`, the APC40's catalog model); `_open_devices` always takes a `DeviceSet`, and the tests and tools that hand it a list build one; the entry checker `detected.DeviceSet.checked` calls (`config.listed_devices`, `_device`, `_daw`) moves beside it.
-- **Cost while it stays:** a reader of `config.py` meets a device list and `[[devices]]` tables that no file holds, and the launch reads device facts through a list nobody writes; a key added to a device's defaults in one place and not the other reaches only some readers.
+The largest piece of the old device model still in the code, and the next piece of work after the docs were brought in line with the detected-devices model: there is no list of devices on disk, but `config.py` still builds one in memory at every launch, and several readers take facts from it that belong elsewhere. A reader who meets it cannot tell which devices are real. Until it is fixed, treat `cfg["devices"]`, `config.devices`, `DEFAULT_DEVICES` and the `midi` / `gamepad` / `bridge` config sections as legacy: build nothing new on them.
+
+- **Where:**
+  - **The list itself:** `hyperspace/config.py`. It is built by `DEFAULT_DEVICES` (a `pad`, an `apc40`, a `leap` that is off, a `bridge` that is off, an `analyzer` on `audio`), `DEFAULT_ANALYZER`, `_devices`, `take_devices`, `devices`, `hands_entry` and `DEVICE_TABLES` / `DEVICE_KEYS`. It is checked by `_device`, `_pad_keys`, `_daw` and `listed_devices`, with defaults from `_kind_defaults`, `MIDI_OUT`, `NDI`, `AUDIO_IN`, `ANALYZER`, `DAW_ROLE`, `JOYSTICKS` and `DEFAULTS`' `midi`, `gamepad` and `bridge` sections.
+  - **The keys it sets on the config:** `cfg["devices"]`, `device_seed`, `device_seed_listed`, `device_here`, `no_midi_look`, and the first gamepad, MIDI and bridge entries folded into `cfg["gamepad"]`, `cfg["midi"]` and `cfg["bridge"]`.
+  - **Readers in the app:**
+    - `hyperspace/app.py`: `_hand_settings` (the `leap` entry), `_dial_launch` (the `pad` entry's `dial_left` / `dial_right`), `_open_devices` (`config.devices(cfg)`, opened as devices when no `DeviceSet` store is given, and the `no_midi_look` gate), `main` (`no_midi_look`; `cfg["midi"]["profile"]` for `load_table` and `ui_nav.Table.load`).
+    - `hyperspace/detected.py:DeviceSet.checked`: every live entry, detected or the meta controller's, is checked by `config.listed_devices`, so the live registry's entry rules and kind defaults live in `config.py`.
+    - `hyperspace/devices.py:DeviceRegistry._seed_sinks`: a bridge entry's `send` from `DEFAULTS["bridge"]` (`lane@analyzer:*`) seeds sink rows once.
+    - `hyperspace/bridge.py`: `DEFAULTS["bridge"]` under the bridge's own fields.
+    - `hyperspace/headless.py`: the headless engine lists `DEFAULT_ANALYZER` on `audio` "as a fresh home does", which a fresh home no longer does.
+    - `hyperspace/interface_map.py` (`config.DAW_ROLE`) and `hyperspace/hands/core.py` (`DEFAULTS`, filled into a hands entry through `_kind_defaults`).
+  - **Tools:** `tools/hands_probe.py` and `tools/hands_tape.py` (`config.hands_entry`, always `{}`); `tools/migrate_library.py` and `tools/migration/devicelistfile.py` (the old list's defaults).
+  - **Tests** that read or build the list (`config.devices`, `DEFAULT_DEVICES`, `device_seed`, `device_here`, `no_midi_look`, `hands_entry`, `take_devices`): `tests/library/test_config.py`, `tests/audio/test_analyzer_devices.py`, `tests/devices/test_pad_roles.py`, `test_osc.py`, `test_point_clouds.py`, `test_hands_daw.py`, `tests/media/test_live_feeds.py`, `tests/host/test_boundary.py`, `tests/graph/test_save_and_load.py`, `tests/support/analyzer.py` and `tests/support/app_boundary.py`. Most write the list as TOML (DEBT `config-toml-reader`).
+- **What it does now:**
+  - **At launch,** with no `devices` in the store, `config.load` runs `_devices` over `DEFAULT_DEVICES`. Every launch therefore has a five-entry list in `cfg["devices"]` that no file, person or detection made. The first `pad`, `apc40` and `bridge` entries are folded into the `gamepad`, `midi` and `bridge` sections.
+  - **What the app takes from that list:**
+    - The hands setup: `_hand_settings` takes the `leap` entry and lays `devices.leap` over it. A Leap that detection never lists (DEBT `leap-not-listed`) still gets a hands setup from this phantom entry.
+    - The sticks' dial readings: `_dial_launch` takes the `pad` entry.
+    - The desk profile: `cfg["midi"]["profile"]`, from the `apc40` entry, which decides the meta controller's table and the panel's navigation rows whether or not an APC40 is plugged in.
+    - Whether MIDI is looked for at all: `no_midi_look`, which only an old TOML list could make true.
+  - **What the live registry opens comes from the `DeviceSet`,** but every entry it lists is checked and given its kind's defaults by the same `config.py` code. Without a store (tests and tools), `_open_devices` opens the phantom list as real devices: a `pad`, an `apc40` and an `analyzer` that no detection found.
+  - **Dead keys:** `device_seed`, `device_seed_listed` and `device_here` are written for an on/off-per-Mac model that is gone, and only tests read them.
+  - **Mismatch with a fresh Mac:** the headless engine and the default list each give an `analyzer` on `audio`, but a fresh Mac's meta controller holds no analyzer. A route named `lane@analyzer:…` behaves differently headless and in the app.
+- **The proper fix** (a change of its own, with tests at each step):
+  1. **Inventory:** list every reader of `cfg["devices"]`, `config.devices`, `hands_entry`, `cfg["midi"]`, `cfg["gamepad"]`, `cfg["bridge"]`, `no_midi_look` and `device_*`; the Where above is the starting list. Grep again.
+  2. **Move the entry checker out of `config.py`:** move `listed_devices`, `_device`, `_pad_keys`, `_daw`, `_kind_defaults`, `MIDI_OUT`, `NDI`, `AUDIO_IN`, `ANALYZER`, `DAW_ROLE` and `JOYSTICKS` into a device-entry module beside `detected.py` (or into `detected.py`). Point `DeviceSet.checked` at it. Kind defaults then belong with the kinds, the catalog's `Model.defaults` where a model exists.
+  3. **Read each launch fact where it is defined:**
+     - `_hand_settings` reads `devicesettings.settings(home, "leap")` over `hands.core.DEFAULTS`.
+     - `_dial_launch` reads `gamepad.DIAL_DEFAULT` and any `devices.<pad role>` setting.
+     - The desk profile comes from the detected desk's catalog model (`apc40`'s `defaults["profile"]`), else `generic`, re-read when the desk arrives or goes, not fixed at launch.
+  4. **Make `_open_devices` take a `DeviceSet` always.** Tests and tools that need devices build a `Detector` fed `Found`s (as `tests/devices/test_detected.py` does) or hand the registry ready-made entries explicitly. `tests/support` gets one helper for it.
+  5. **Delete** `DEFAULT_DEVICES`, `DEFAULT_ANALYZER` (headless lists only what the caller asks for), `_devices`, `take_devices`, `devices`, `hands_entry`, `DEVICE_TABLES`, `DEVICE_KEYS`, the `midi`, `gamepad` and `bridge` sections of `config.DEFAULTS` (the bridge's defaults move to `bridge.py` / `meta.bridge`), and the `device_seed`, `device_seed_listed`, `device_here` and `no_midi_look` keys.
+  6. **Fold the old-TOML tests** into the migration's tests or rewrite them over dicts (with DEBT `config-toml-reader`), and lower `tests/contracts/test_retired_files.py:KNOWN`.
+  7. **Update** ARCHITECTURE (the config and devices rows, §5 "Devices"), DECISIONS ("There is no list of devices on disk"; "There is no main analyzer") and ENGINEERING §5, and delete this entry.
+- **Cost while it stays:**
+  - The code holds a device list that contradicts the model every doc describes. An agent or a person reading `config.py` or `app.py` sees `[[devices]]`-shaped entries, a default `apc40` and a default `analyzer`, and reasonably concludes there is a list to append to. That is the confusion the retired-files rule exists to stop.
+  - Launch facts (the hands setup, the dial, the desk profile) come from entries nobody wrote, so changing a default means finding which of three tables holds it.
+  - Tests that pass a list exercise a road the app never takes, and a key added to a kind's defaults in one place and not another reaches only some readers.
+  - The headless engine and the app disagree about whether an `analyzer` exists.
 
 ### device-rename-hook-unreachable
 
@@ -74,7 +124,14 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/graphview.py:land_spawn_devices`, `hyperspace/detected.py:DeviceSet.update`, `hyperspace/patches.py:DEVICE_FIELDS`
 - **What it does now:** a patch's device members (its `devices` key) land as the meta controller's analyzers; an interface is listed only by the analyzers that tap it, by its catalog role. Taking a group's setup sets an analyzer's `source`, `taps` and `name`; a differing interface's `device` or `channels` is not applied.
 - **The proper fix:** drop the `devices` key from the patch schema (the migration already rewrites it as `analyzers`), and with it `device_plan`, `land_spawn_devices` and the question that offers a group's setup.
-- **Cost while it stays:** a reader meets two ways a group carries analyzers, and one question whose interface half does nothing.
+- **Cost while it stays:** a reader meets two ways a group carries analyzers, and one question whose interface half does nothing. Two writers still make the old form: `hyperspace/bandrig.py:group_doc` (the band rig's groups) and `hyperspace/interfaces.py:INTERFACES` (the interface groups GRAPH offers), with sources (`scarlett`, `fl`) that are no catalog role, so their analyzers wait for a device no detection names. Writing them as `analyzers` needs the interfaces' catalog records first (DEBT `audio-interfaces-not-in-the-catalog`).
+
+### audio-interfaces-not-in-the-catalog
+
+- **Where:** `hyperspace/devicecatalog.py:MODELS`, `tests/fixtures/devices/found.json`, `hyperspace/groupmeta.py:refusals`
+- **What it does now:** the catalog's one audio model is `blackhole-16ch`. A group's analyzer `source` must be a specific catalog model with audio inputs (`groupmeta.refusals`), so a group naming the Scarlett 18i20 or the Volt 276 is refused at spawn and by `tools/group_check.py`; plugged in, those interfaces are found by the generic audio model under the slug of their CoreAudio name.
+- **The proper fix:** run `tools/device_probe.py --out` on each Mac with the interfaces plugged in, add their records (`scarlett-18i20`, `volt-276`: CoreAudio name match, inputs) and the probe's lines to `found.json`; then the band rig and the interface groups write `analyzers` on those roles.
+- **Cost while it stays:** no group can carry analyzers for the band's interfaces; analyzers on them are added by hand on GRAPH, on each Mac.
 
 ### meta-state-in-an-install-files-shape
 

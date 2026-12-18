@@ -249,7 +249,7 @@ DEVICE_KEYS = ("role", "kind", "enabled")
 # detection opens, and what the hands' and pads' launch settings are read from,
 # with one analyzer on the source AUDIO picks (`audio.AUDIO_SOURCE`)
 DEFAULT_ANALYZER = "analyzer"
-DEFAULT_DEVICES: tuple[dict, ...] = (
+DEFAULT_DEVICES: tuple[dict, ...] = (  # DEBT: config-default-device-list
     {"role": "pad", "kind": "gamepad"},
     {"role": "apc40", "kind": "midi"},
     {"role": "leap", "kind": "hands", "enabled": False},
@@ -593,7 +593,7 @@ def _daw(cfg: dict, entries: list[dict], wrote_out: set[str]) -> list[dict]:
     return [*entries[:k + 1], daw, *entries[k + 1:]]
 
 
-def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:
+def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:  # DEBT: config-default-device-list
     """The device entries, read in place as ``cfg["devices"]``: `data`'s
     ``devices`` list checked (an older TOML config's, which only the migration
     reads), else `DEFAULT_DEVICES`. The first entry of each kind in
