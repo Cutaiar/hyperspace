@@ -31,7 +31,7 @@ RETIRED = re.compile(
     r"|\bdevicelist\b|\bsharedfile\b"       # the modules that kept the list
     r"|\binstalls/|\binstall_(?:open|save|new)\b|\blibrary\.Install\b"
     r"|\b(?:bindings|players|displays|surfaces|hands)\.json"
-    r"|\bconfig\.toml|\brecord\.here\.json")
+    r"|\bconfig\.toml|\b(?:record|publish)\.here\.json")
 
 # the migration: the only code that reads the retired files
 MIGRATION = ("tools/migrate_library.py", "tools/migration/")

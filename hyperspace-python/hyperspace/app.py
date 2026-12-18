@@ -2503,7 +2503,7 @@ def main(argv: list[str] | None = None) -> None:
     _open_presenters(slots, root_win, notes=cfg.setdefault("notes", []))
     root.pacer.choose(_slot_windows(slots), root_win)
     # the outputs published out, the root's context current; this Mac's
-    # NDI choice from the panel (publish.here.json) over the output namespace's
+    # NDI choice from the panel (the store's `publish` namespace) over the output namespace's
     if not args.laptop:
         publish.apply_here(slots, publish.load_here(home))
     _open_publishers(slots, ctx, cfg.setdefault("notes", []))

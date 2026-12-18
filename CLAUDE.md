@@ -32,7 +32,8 @@ meta controller is per Mac and saves itself in `<home>/machine.json`, and a
 group in `<library>/patches/` carries what is needed to use a device. The app
 reads none of `devices.json`, `devices.here.json`, `devices.last.json`,
 `<library>/installs/`, `displays.json`, `surfaces.json`, `bindings.json`,
-`players.json`, `hands.json`, `config.toml` or `record.here.json` (but for
+`players.json`, `hands.json`, `config.toml`, `record.here.json` or
+`publish.here.json` (but for
 the one look DEBT `old-file-names-in-the-app` records); only
 `tools/migrate_library.py` and `tools/migration/` read them. Never build on
 them, add to them or bring back their like: an old plan, a record or a stale
