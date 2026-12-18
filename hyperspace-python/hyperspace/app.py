@@ -115,6 +115,7 @@ from . import world as worlds
 from .audio import AudioEngine
 from .bands import CEIL
 from .control import Control
+from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .deck import KEYS, MOUSE, Deck, DeckHooksMade, Fade, MetaController, Mix, register_xfade
 from .deck import dreams as deck_dreams
 from .displays import DisplayList, Running, Wanted, opened_of, wanted
@@ -172,17 +173,11 @@ from .ui import Panel, apply_style, go_view, load_fonts, view_of
 from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
-TITLE = "Hyperspace"
 # the library's name when the config didn't read and nothing says where it is: never a
 # folder, so nothing is listed and every save is refused in words (`Library.missing`)
 CONFIG_UNREAD = "(the config did not read)"
 RENDER_SIZE = (1280, 820)
 ROOT_SIZE = (64, 64)     # the hidden window that holds the render context: never drawn on
-# two 4:3 panes side by side: the desk diagram on the left, the panel on
-# the right, the same size (ui.panel_w splits it). 900 tall is what every
-# page is laid out to fit; on a screen narrower than this the window opens
-# as wide as the screen and the desk gives up the width (placement.default_rect)
-CONTROL_SIZE = (2372, 900)
 
 # 4D perspective hold keys move depth4 in the taper's own log space —
 # octaves of (depth − 1) — so travel feels even across the whole throw.
@@ -318,43 +313,6 @@ def _install_quit_signals(quitting: Quit | None = None, *, clock=time.perf_count
 
 IN_PROCESS, NO_PANEL = "here", "none"     # `--panel`: the control window drawn here, or none
 PANEL_MODES = (IN_PROCESS, NO_PANEL)
-FRONT_SIGNAL = getattr(signal, "SIGURG", None)   # ignored by default: harmless to a build without the handler
-
-
-class Front:
-    """A request, from outside, that the app come to the front: `FRONT_SIGNAL`
-    sent to the process (the Raycast command, on a press while the app is up).
-
-    The app fronts itself because nothing else reliably can: macOS refuses an
-    activation asked for by a background process, and scripting System Events
-    needs an Automation permission per sender. `take` is read once a frame."""
-
-    def __init__(self) -> None:
-        self.asked = False
-        self.before: Any = None
-        self.installed = False
-
-    def install(self) -> Front:
-        if FRONT_SIGNAL is not None:
-            try:
-                self.before = signal.signal(FRONT_SIGNAL, self._heard)
-                self.installed = True
-            except (OSError, ValueError):   # not the main thread: no handler, no fronting
-                pass
-        return self
-
-    def _heard(self, *_a) -> None:
-        self.asked = True
-
-    def take(self) -> bool:
-        asked, self.asked = self.asked, False
-        return asked
-
-    def restore(self) -> None:
-        sig = FRONT_SIGNAL
-        if self.installed and sig is not None:
-            self.installed = False
-            _quiet(lambda: signal.signal(sig, self.before))
 
 
 def _restore_quit_signals(quitting: Quit) -> None:
@@ -2446,11 +2404,13 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
                         "output 1 is drawn all the same, for a recording or a publisher")
     p.add_argument("--panel", choices=PANEL_MODES, default=IN_PROCESS,
                    help="where the control window is: 'here', drawn by this process (the default), "
-                        "or 'none', no control window (`hyperspace panel` opens one in a process of "
-                        "its own); --no-window has none")
+                        "or 'none', with --engine: no control window (`hyperspace panel` opens one "
+                        "in a process of its own); --no-window has none")
     args = p.parse_args(argv)
     if args.no_window and not args.engine:
         p.error("--no-window runs the engine: give --engine too")
+    if args.panel == NO_PANEL and not args.engine:
+        p.error("--panel none runs the engine for a panel in its own process: give --engine too")
     return args
 
 

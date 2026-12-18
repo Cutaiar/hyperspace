@@ -246,3 +246,52 @@ def test_a_bye_the_engine_sends_unasked_is_heard(over):
     while time.monotonic() < end and not over.conn.told_bye:
         over.conn.pump(0.01)
     assert over.conn.told_bye
+
+
+def test_a_description_a_stale_answer_lacked_is_asked_afresh_not_kept_missing(over):
+    _panel_frame(over)
+    assert over.api.describe(over.pc.me, ["nope.1.x"]) == {}          # the deck lacks it
+    over.api._forget_kept()                                            # a load: it may be there now
+    misses = over.api.misses
+    over.api.describe(over.pc.me, ["nope.1.x"])
+    assert over.api.misses == misses + 1                               # asked, not answered provisionally
+    over.api._forget_kept()
+    got = over.api.describe(over.pc.me, [BRIGHT])
+    assert got[BRIGHT]["provisional"] is True and over.api.misses == misses + 1
+
+
+def test_a_request_that_waits_in_vain_is_a_timeout_and_the_connection_goes_on(over):
+    got = over.conn.ask({"op": "ping"}, timeout=0.0)
+    assert got["op"] == "refusal" and got["refusal"]["code"] == remote.TIMEOUT
+    assert not over.conn.lost and over.conn.ask({"op": "ping"})["op"] == "pong"
+
+
+def test_a_refresh_asks_at_most_max_reads_and_one_unanswered_is_asked_again(over, monkeypatch):
+    for pid in ("shape.1.bright", "shape.1.speed", "kaleido.1.segments", "fade.1.level", "hueturn.1.turn"):
+        over.api.values(over.pc.me, [pid])
+    for r in over.api.kept.values():
+        r.asked = True
+    over.conn.welcome["max_reads"] = 2
+    over.api.tick()
+    assert len(over.api.inflight_reads) == 2
+    first = over.api.inflight
+    over.conn.waiting.pop(first)                                        # its answer lost on the way
+    monkeypatch.setattr(remote, "ASK_S", 0.0)
+    over.api.tick()
+    assert over.api.inflight not in (None, first) and len(over.api.inflight_reads) == 2
+
+
+def test_a_discovery_file_naming_no_endpoint_is_said_in_words(tmp_path):
+    folder = tmp_path / "ctl"
+    folder.mkdir(mode=0o700)
+    (folder / wire_server.DISCOVERY).write_text('{"proto": "hyperspace.control/1", "token": "x"}')
+    with pytest.raises(EngineGone) as e:
+        Connection.connect(folder)
+    assert e.value.code == "no-engine" and "names no endpoint" in e.value.words
+
+
+def test_the_client_knows_it_is_a_panel_in_its_own_process(over, served):
+    assert over.pc.remote is True
+    with served.held():
+        here = ui_client.PanelClient(served.api, served.clients)
+    assert here.remote is False

@@ -245,12 +245,14 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # browser is the browser bridge, a process of its own the app never imports
     # panelmain and surface.wire.remote are the panel's process (`hyperspace
     # panel`), which the engine never imports
+    # controlwindow holds the fronting signal's handler both hosts install once
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
     cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
             "segment", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
-            "imgui_gl", "cli", "browser", "browser.bridge", "panelmain", "surface.wire.remote"}
+            "imgui_gl", "cli", "browser", "browser.bridge", "panelmain", "surface.wire.remote",
+            "controlwindow"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
 

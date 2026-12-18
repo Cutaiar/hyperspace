@@ -269,6 +269,12 @@ class PanelClient:
         d.setdefault("_groups", {})             # (read, group id) → a group read, this frame
         d.setdefault("graph_refused", "")       # why the last graph read was refused, in the engine's words
 
+    @property
+    def remote(self) -> bool:
+        """Is this the client of a panel in a process of its own (`surface.wire.remote`),
+        which can hold no device object and no texture of the engine's?"""
+        return getattr(self.api, "remote", False) is True
+
     # ---- the frame ----
 
     def frame(self) -> None:

@@ -15,6 +15,7 @@ from support.wire import Engine as Served
 
 from hyperspace import panelmain, surface, ui_client
 from hyperspace.surface import Command
+from hyperspace.surface.wire import remote
 
 pytestmark = pytest.mark.slow
 
@@ -82,8 +83,9 @@ def test_the_panel_hosts_frame_reads_through_the_wire_and_lands_a_batch(served, 
     assert frames[-1].hot_error == "", frames[-1].hot_error
 
 
-def test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits(served, tmp_path,
-                                                                                gl_window_ok):
+def test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits(
+        served, tmp_path, gl_window_ok, monkeypatch):
+    monkeypatch.setattr(remote, "LOST_S", 1.0)
     gone = []
 
     def keys(win, panel):

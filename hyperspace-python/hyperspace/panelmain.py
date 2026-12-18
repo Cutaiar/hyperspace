@@ -26,12 +26,14 @@ from the folder, as a new session; ``--supervised`` (an engine that started
 this process) exits instead, as it does when the engine says ``bye``
 unasked. Closing the window, SIGINT and SIGTERM say ``bye`` and exit 0.
 
-**What it cannot do yet** is said on its window where it would be drawn:
-the engine's pictures (the host's `pictures` provider: `remote.NoPictures`),
-GRAPH's canvas while its read cannot cross the wire (DEBT
-graph-read-dataclasses), the Kinect panes (DEBT kinect-pane-device-object).
-The keys are the host's `keys` hook (none: the panel's widgets take what
-imgui gives them, and nothing reaches the engine's key rows)."""
+The engine's pictures are the host's `pictures` provider and its keys the
+host's `keys` hook (DEBT panel-process-keys-and-pictures). A read the wire
+refuses is said in the engine's words where it would be drawn (GRAPH's canvas,
+`PanelClient.graph_refused`; a Kinect's pane, `ui_graph.KINECT_ELSEWHERE`).
+
+Imports the panel (`ui`, `ui_client`, `ui_nav`), the wire's panel side
+(`surface.wire.remote`) and the hosts' leaves (`controlwindow`, `placement`,
+`config`, `daemon`); nothing of the engine's frame."""
 
 from __future__ import annotations
 
@@ -49,8 +51,8 @@ from typing import Any
 import glfw
 from imgui_bundle import imgui
 
-from . import daemon, placement, ui_client, ui_nav
-from .app import CONTROL_SIZE, TITLE, Front
+from . import config, daemon, placement, ui_client, ui_nav
+from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .imgui_gl import ControlRenderer
 from .library import home as library_home
 from .surface.wire.remote import Connection, EngineGone, NoPictures, RemoteDevice, RemoteSurface
@@ -105,8 +107,11 @@ class PanelHost:
         self.tried = time.monotonic()
         try:
             conn = Connection.connect(self.folder, name=NAME)
-        except (EngineGone, OSError) as e:
-            self.said = WAITING.format(where=self.folder, why=getattr(e, "words", str(e)))
+        except EngineGone as e:
+            self.said = WAITING.format(where=self.folder, why=e.words)
+            return False
+        except Exception as e:  # noqa: BLE001 — what the engine's files say is never the panel's end
+            self.said = WAITING.format(where=self.folder, why=f"{type(e).__name__}: {e}")
             return False
         api = RemoteSurface(conn, self.pictures)
         client = ui_client.PanelClient(api, RemoteDevice(conn),
@@ -165,14 +170,28 @@ class PanelHost:
         imgui.end()
 
 
+def _monitor(scr: list) -> int:
+    """The screen the config gives the controls (``output.control_monitor``, a
+    name settled to an index), or -1. DEBT: two-panel-hosts"""
+    try:
+        oc = dict(config.load().get("output", {}))
+    except Exception:  # noqa: BLE001 — a config that does not read leaves the place to memory
+        return -1
+    for note in placement.settle(oc, scr):
+        print(note, file=sys.stderr)
+    return placement.index(oc.get("control_monitor", -1), len(scr))
+
+
 def _window(home: Path) -> Any:
-    """The control window, where this Mac's store says it was, with a GL context of its own."""
+    """The control window, where this Mac's store says it was (else on the
+    screen the config gives it), with a GL context of its own."""
     glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
     glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 3)
     glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
     glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, True)
     scr = placement.screens(glfw)
-    rect, note = placement.place("control", CONTROL_SIZE, scr, -1, placement.load(home).get("control"))
+    rect, note = placement.place("control", CONTROL_SIZE, scr, _monitor(scr) if scr else -1,
+                                 placement.load(home).get("control"))
     if note:
         print(note, file=sys.stderr)
     title = f"{TITLE} — controls" + (f" {os.environ[ID_ENV]}" if os.environ.get(ID_ENV) else "")

@@ -32,7 +32,9 @@ surface a `pictures` provider (`NoPictures`: none).
 
 **Losing the engine.** The engine sends every session a ``here`` each second
 (`server.PROBE_S`); `Connection.lost` is true once nothing has come for
-`LOST_S`, or a request waited in vain. An unasked ``bye`` from the engine
+`LOST_S` (longer than a frame stalled by a load or a shader's build), or the
+socket refused a request. A request that waited in vain is answered
+``timeout``, and a refresh unanswered for `ASK_S` is asked again. An unasked ``bye`` from the engine
 sets `Connection.told_bye`. The host then makes a new connection (`panelmain`).
 
 Imports `zmq`, the package's `commands`, `clients`, `refusal` and the
@@ -53,10 +55,10 @@ from ...graphmodel import View
 from ..clients import PANEL, Client
 from ..commands import PROTOCOL, Batch, Reply
 from ..refusal import BUSY, REFUSED, UNFIT, Refusal
-from .server import DIR, DISCOVERY, EVENT_TOPIC, OWNER, decode, encode
+from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, decode, encode
 
 ASK_S = 5.0            # how long a request the panel waits on may take
-LOST_S = 3.0           # nothing heard for this long: the engine has gone
+LOST_S = 10.0          # nothing heard for this long (a ``here`` comes each second): the engine has gone
 EVENT_HWM = 10_000
 LOG_MAX = 10_000       # events kept until the panel reads them
 FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
@@ -139,8 +141,6 @@ class Connection:
                  build: str | None = None):
         self.doc, self.timeout = doc, timeout
         self.ctx = zmq.Context()
-        self.dealer = self._socket(zmq.DEALER)
-        self.dealer.connect(doc["cmd"])
         self.events_sock = self.feed_sock = None
         self.asked = 0
         self.waiting: dict[int, Callable[[dict[str, Any]], None]] = {}
@@ -148,15 +148,19 @@ class Connection:
         self.log: deque[dict[str, Any]] = deque(maxlen=LOG_MAX)
         self.feed: dict[str, Any] = {}                 # what the feed said since the last take
         self.heard = time.monotonic()
-        self.failed = False                            # a request waited on in vain
+        self.failed = False                            # the socket refused a request
         self.told_bye = False
         self.requests = 0                              # requests sent, each a round trip
         try:
+            self.dealer = self._socket(zmq.DEALER)
+            self.dealer.connect(doc["cmd"])
             w = self.ask({"op": "hello", "proto": PROTOCOL, "name": name, "role": PANEL,
                           "token": doc.get("token", ""), **({"build": build} if build else {})})
             if w.get("op") == "refusal":
                 r = w.get("refusal", {})
                 raise EngineGone(r.get("code", ""), r.get("words", ""))
+            if w.get("op") != "welcome":
+                raise EngineGone(REFUSED, f"the engine answered the hello with {w.get('op')!r}")
             self.welcome = w
             self.id, self.role = w["client"], w["role"]
             self.reads = frozenset(w.get("reads", ()))
@@ -178,7 +182,12 @@ class Connection:
             doc = found(folder)
         except (OSError, ValueError) as e:
             raise EngineGone("no-engine", f"no engine serves control from {folder or DIR}: {e}") from None
-        return cls(doc, **kw)
+        if not isinstance(doc, dict) or not isinstance(doc.get("cmd"), str):
+            raise EngineGone("no-engine", f"{Path(folder or DIR).expanduser() / DISCOVERY} names no endpoint")
+        try:
+            return cls(doc, **kw)
+        except zmq.ZMQError as e:
+            raise EngineGone("no-engine", f"the engine's endpoint would not open: {e}") from None
 
     def _socket(self, kind: int, **opts: int) -> Any:
         s = self.ctx.socket(kind)
@@ -189,7 +198,7 @@ class Connection:
 
     @property
     def lost(self) -> bool:
-        """Nothing heard from the engine for `LOST_S`, or a request waited on in vain."""
+        """Nothing heard from the engine for `LOST_S`, or the socket refused a request."""
         return self.failed or time.monotonic() - self.heard > LOST_S
 
     # ---- requests ----
@@ -214,10 +223,11 @@ class Connection:
         box: list[dict[str, Any]] = []
         self.send(msg, box.append)
         end = time.monotonic() + (self.timeout if timeout is None else timeout)
+        ask = self.asked
         while not box:
             left = end - time.monotonic()
             if left <= 0 or self.failed:
-                self.failed = True
+                self.waiting.pop(ask, None)
                 return {"op": "refusal", "refusal": Refusal(TIMEOUT, TIMEOUT_WORDS.format(
                     op=msg.get("op"))).to_json()}
             self.pump(left)
@@ -284,6 +294,12 @@ class NoPictures:
         return None
 
 
+def _holds(answer: Any, args: list[Any]) -> bool:
+    """Does a description's `answer` hold every id its read asked (its first argument)?"""
+    ids = args[0] if args and isinstance(args[0], list) else []
+    return isinstance(answer, dict) and all(i in answer for i in ids)
+
+
 def _unfit(answer: Any) -> bool:
     """Is `answer` the engine saying the read cannot cross the wire? Never asked again."""
     return isinstance(answer, Refusal) and answer.code == UNFIT
@@ -305,6 +321,8 @@ class RemoteSurface:
     is the connection's: `hello` hands back `me`, and a `Client` among a
     read's arguments is not sent."""
 
+    remote = True                 # a panel in its own process: no device object, no texture of the engine's
+
     def __init__(self, conn: Connection, pictures: Any = None):
         self.conn = conn
         self.pictures = pictures if pictures is not None else NoPictures()
@@ -312,6 +330,8 @@ class RemoteSurface:
         self.kept: dict[str, _Read] = {}
         self.frames = 0
         self.inflight: int | None = None             # the ask of the refresh not yet answered
+        self.inflight_reads: list[_Read] = []         # …the reads it asks
+        self.sent_at = 0.0                            # …and when it went
         self.misses = 0                               # reads asked for the first time, each a wait
         self.refreshes = 0                            # refresh requests sent
         self._deck: Any = None                        # the deck id the last refresh read
@@ -325,8 +345,14 @@ class RemoteSurface:
         again, in one request, unless the last is still on its way."""
         self.conn.pump(0.0)
         self.frames += 1
+        if self.inflight is not None and time.monotonic() - self.sent_at > ASK_S:
+            self.conn.waiting.pop(self.inflight, None)       # its answer lost: asked again
+            for r in self.inflight_reads:
+                r.asked = True
+            self.inflight = None
         if self.inflight is None:
-            asked = [r for r in self.kept.values() if r.asked and not _unfit(r.answer)]
+            most = int(self.conn.welcome.get("max_reads", MAX_READS))
+            asked = [r for r in self.kept.values() if r.asked and not _unfit(r.answer)][:most]
             if asked:
                 for r in asked:
                     r.asked = False
@@ -334,6 +360,7 @@ class RemoteSurface:
                 self.inflight = self.conn.send(
                     {"op": "read", "reads": specs},
                     lambda got, rs=asked, at=self.frames: self._refreshed(rs, got, at))
+                self.sent_at, self.inflight_reads = time.monotonic(), asked
                 self.refreshes += 1
         if self.frames % 60 == 0:
             old = self.frames - FORGET_FRAMES
@@ -341,9 +368,11 @@ class RemoteSurface:
                 del self.kept[key]
 
     def _refreshed(self, reads: list[_Read], got: dict[str, Any], sent: int) -> None:
-        self.inflight = None
+        self.inflight, self.inflight_reads = None, []
         answers = got.get("read")
         if not isinstance(answers, list) or len(answers) != len(reads):
+            for r in reads:
+                r.asked = True
             return
         for r, doc in zip(reads, answers, strict=True):
             a = answer_of(doc)
@@ -376,6 +405,9 @@ class RemoteSurface:
         spec = [name, sent, named]
         key = encode(spec).decode()
         r = self.kept.get(key)
+        if r is not None and r.pending and r.name in KEPT_BY_CLIENT and not _holds(r.answer, sent):
+            del self.kept[key]               # what it lacked may be there now: asked afresh
+            r = None
         if r is not None:
             r.asked, r.frame = True, self.frames
             return provisional(r.answer) if r.pending and r.name in KEPT_BY_CLIENT else r.answer

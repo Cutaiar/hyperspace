@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import cli, daemon, machinestore
+from hyperspace import app, cli, daemon, machinestore
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = [sys.executable, "-c", "from hyperspace.cli import run; run()"]
@@ -153,3 +153,10 @@ def test_a_panel_process_attaches_to_the_engine_draws_its_frames_and_goes(rig):
     assert st.returncode == cli.OK and f"pid {pid}" in st.stdout, st.stderr
     assert "panel.2" not in st.stdout                         # its bye ended its session
     assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
+
+
+def test_no_panel_drawn_here_runs_the_engine():
+    assert app._args([]).panel == app.IN_PROCESS
+    assert app._args(["--engine", "--panel", "none"]).panel == app.NO_PANEL
+    with pytest.raises(SystemExit):
+        app._args(["--panel", "none"])
