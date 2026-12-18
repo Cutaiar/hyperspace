@@ -913,6 +913,55 @@ def test_a_row_on_a_lane_moves_the_params_effective_value_and_never_its_base(rig
     assert rig.frames(30, lambda r: len(r.undo.stack)) == steps      # a lane's value is never an undo step
 
 
+def test_a_lane_is_stale_past_stale_s_without_a_value_and_once_gone():
+    from hyperspace import ingest
+
+    lanes = ingest.Lanes()
+    assert lanes.stale("daw.x", now=0.0)                                 # never fed
+    lanes.put("a", "daw", "x", 0.5, None, now=10.0)
+    assert not lanes.stale("daw.x", now=10.0 + ingest.STALE_S)
+    assert lanes.stale("daw.x", now=10.0 + ingest.STALE_S + 0.01)
+    lanes.put("a", "daw", "x", 0.6, None, now=20.0)
+    assert not lanes.stale("daw.x", now=20.5)
+    lanes.drop("a")
+    assert lanes.stale("daw.x", now=20.5)
+
+
+def test_a_route_on_a_lane_its_client_stopped_feeding_or_left_reads_stale(rig, daw, monkeypatch):
+    """The routing read the panel draws marks the route: fresh while its
+    client feeds, stale once no value has reached the lane for STALE_S, and
+    stale once the client has gone."""
+    from hyperspace import ingest, surface
+    from hyperspace.routing import Binding
+
+    monkeypatch.setattr(ingest, "STALE_S", 0.2)
+    with rig.held() as r:
+        r.table.add(Binding("control:daw.x", "shape.1.bright", "push"))
+        rig.api.devices = rig.devices                         # as the app hands its registry over
+        panel = rig.api.hello("panel", role=surface.PANEL)
+
+    def stale() -> dict[str, bool]:
+        with rig.held():
+            return {x["source"]: x["stale"] for x in rig.api.routing(panel)["routes"]}
+    with rig.held():
+        daw.ingest("x", 0.5)
+        _arrived(rig)
+    rig.frames(1)
+    assert stale()["control:daw.x"] is False and not any(stale().values())
+    time.sleep(0.3)
+    assert stale()["control:daw.x"] is True                  # stopped sending
+    with rig.held():
+        daw.ingest("x", 0.6)
+        _arrived(rig)
+    rig.frames(2)
+    assert stale()["control:daw.x"] is False
+    daw.close()
+    deadline = time.monotonic() + 5.0
+    while not stale()["control:daw.x"] and time.monotonic() < deadline:
+        rig.frames(1)
+    assert stale()["control:daw.x"] is True                  # gone
+
+
 def test_a_lane_moved_while_a_learn_is_armed_lands_a_route_on_it(rig, daw):
     with rig.held():
         daw.ingest("x", 0.1)
@@ -1072,7 +1121,9 @@ def test_the_client_refuses_a_lane_the_engine_would_drop_and_keeps_feeding_the_r
     with pytest.raises(EngineError) as more:
         daw.ingest("one-more", 0.5)
     assert more.value.code == "refused" and str(most) in str(more.value)
-    daw.ingest("a0", 0.75)
+    with rig.held():
+        daw.ingest("a0", 0.75)
+        _arrived(rig)
     got = rig.frames(1, _lanes)
     assert len([n for n in got if n.startswith("daw.")]) == most
     assert got["daw.a0"] == pytest.approx(0.75)

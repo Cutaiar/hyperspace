@@ -13,7 +13,9 @@ value into (`put`) and the control device publishes in the feed slot
 (`publish`), every deck's alike. A lane is made by its first value: a name
 of `LANE` form (no dot, so ``<prefix>.<lane>`` is one owner's), at most
 `MAX_LANES` an owner. It holds its last value, as an OSC axis does, and
-goes with its owner (`drop`). Latest wins per lane, except that a value
+goes with its owner (`drop`); a lane no value has reached for `STALE_S`,
+or one gone, is `stale`, which the panel marks where a route reads it.
+Latest wins per lane, except that a value
 whose host time `at` is older than the newest the lane has had never
 replaces it; a value with no `at` stands and leaves that `at` as it was.
 
@@ -25,6 +27,7 @@ Imports `devices` (`Port`) and `devicecatalog` (the scheme's name), nothing else
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Hashable
 from typing import Any
 
@@ -35,6 +38,7 @@ SCHEME = CONTROL
 
 MAX_LANES = 32             # the lanes one owner feeds
 LANE = re.compile(r"[A-Za-z0-9_-]{1,32}")   # a lane's name: no dot
+STALE_S = 1.0             # a lane no value reached for this long is stale: its client stopped or went
 LEARN_TRAVEL = 0.25        # a lane this far from where it was when a Learn was armed completes it
 
 
@@ -59,6 +63,7 @@ class Lanes:
         self.ats: list[float | None] = []
         self.moved: set[int] = set()
         self.late = 0
+        self.heard: dict[str, float] = {}                  # lane → when a value last reached it (monotonic)
         self.owned: dict[Hashable, dict[str, str]] = {}     # owner → its lane's name → the lane
         self.armed: tuple[Any, dict[str, float]] | None = None
 
@@ -66,10 +71,12 @@ class Lanes:
         """A frame's values start: nothing has moved."""
         self.moved = set()
 
-    def put(self, owner: Hashable, prefix: str, name: Any, v: float, at: float | None) -> bool:
+    def put(self, owner: Hashable, prefix: str, name: Any, v: float, at: float | None,
+            now: float | None = None) -> bool:
         """`owner`'s lane `name` (``<prefix>.<name>``, made by this value)
-        given `v`, read at host time `at`. False when the lane cannot be
-        made: a name not of `LANE` form, or `MAX_LANES` the owner's already."""
+        given `v`, read at host time `at`, reaching the engine at `now`
+        (monotonic; None: now). False when the lane cannot be made: a name
+        not of `LANE` form, or `MAX_LANES` the owner's already."""
         mine = self.owned.setdefault(owner, {})
         full = mine.get(name)
         if full is None:
@@ -81,6 +88,7 @@ class Lanes:
             self.values.append(0.0)
             self.ats.append(None)
         i = self.names[full]
+        self.heard[full] = time.monotonic() if now is None else now
         was = self.ats[i]
         if at is not None and was is not None and at < was:
             self.late += 1
@@ -98,6 +106,8 @@ class Lanes:
         if not mine:
             return
         gone = set(mine.values())
+        for full in gone:
+            self.heard.pop(full, None)
         keep = [i for i, full in enumerate(self.order) if full not in gone]
         now = {old: new for new, old in enumerate(keep)}
         self.order = [self.order[i] for i in keep]
@@ -105,6 +115,12 @@ class Lanes:
         self.ats = [self.ats[i] for i in keep]
         self.names = {full: i for i, full in enumerate(self.order)}
         self.moved = {now[i] for i in self.moved if i in now}
+
+    def stale(self, full: str, now: float | None = None) -> bool:
+        """Whether lane `full` (``<prefix>.<name>``) is gone, or no value has
+        reached it for `STALE_S` by `now` (monotonic; None: now)."""
+        heard = self.heard.get(full)
+        return heard is None or (time.monotonic() if now is None else now) - heard > STALE_S
 
     def publish(self, sources: Any) -> None:
         """The lanes under `scheme` in `sources` (the feed slot): their

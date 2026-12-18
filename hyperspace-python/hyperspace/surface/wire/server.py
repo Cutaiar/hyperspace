@@ -828,6 +828,16 @@ class ControlDevice(Base):
         lanes = self.io.lanes if self.io is not None else None
         return lanes.ports if lanes is not None else ()
 
+    def lane_stale(self, address: str) -> bool | None:
+        """Whether the lane `address` names (``control:<prefix>.<lane>``) has
+        no client feeding it now (`ingest.Lanes.stale`); None for an address
+        of another scheme."""
+        scheme, _, full = address.partition(":")
+        if scheme != SCHEME:
+            return None
+        lanes = self.io.lanes if self.io is not None else None
+        return lanes is None or lanes.stale(full)
+
     def close(self) -> None:
         io, self.io = self.io, None
         if io is not None:

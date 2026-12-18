@@ -52,7 +52,9 @@ route lands on a meta param (`route_target`: tuning
 happens before the show), so the combo does not offer one and the param's
 menu says why. The live bar is the
 source's normalized reading (white) with a red hairline at the target's
-effective norm, so a route can be read working. Edits land on the table
+effective norm, so a route can be read working; on a client's lane no
+client feeds now (the routing read's ``stale``: it stopped sending, or
+went) the fill is dim and "stale" follows it, the value held. Edits land on the table
 at once (the router reads it every frame) — nothing here is copied.
 
 The macros (`macro.1–8`): each knob is the panel's
@@ -159,6 +161,8 @@ BAR_W = 56.0
 SRC_W = 84.0             # the source combo: a lane's number and name
 DEPTH_W = 112.0
 REST_W = 44.0            # the push row's rest field
+STALE = "stale"          # after the live bar: the client feeding this lane stopped or went
+STALE_TIP = "The client feeding this lane has stopped sending or gone: the lane holds its last value"
 AUTO = "auto"            # the chip that gives a push row its source's rest back
 GATE_W = 62.0            # the pinch-gate combo on line 2
 MACRO_LABEL_W = 22.0     # a knob's number beside it; the section says "macros"
@@ -1226,6 +1230,11 @@ def _route_row(panel, r: dict, k: int) -> bool:
         _gate_combo(panel, r, gates, gate_w)
     imgui.same_line()
     _live_bar(panel, r)
+    if r.get("stale"):
+        imgui.same_line()
+        imgui.text_colored(ui.DIM, STALE)
+        if imgui.is_item_hovered():
+            ui.tooltip(STALE_TIP)
     if r["dormant"] is not None:
         imgui.dummy(imgui.ImVec2(18, 0))
         imgui.same_line()
@@ -1354,7 +1363,7 @@ def _live_bar(panel, r: dict) -> None:
     if u is not None:
         w = (x1 - x0 - 2) * min(max(u, 0.0), 1.0)
         dl.add_rect_filled(imgui.ImVec2(x0 + 1, y0 + 1), imgui.ImVec2(x0 + 1 + w, y1 - 1),
-                           ui.u32(imgui.ImVec4(0.92, 0.92, 0.92, 0.85)), 3.0)
+                           ui.u32(imgui.ImVec4(0.92, 0.92, 0.92, 0.3 if r.get("stale") else 0.85)), 3.0)
     if p is not None and p.modulated:
         x = x0 + 1 + (x1 - x0 - 2) * p.eff_norm
         dl.add_line(imgui.ImVec2(x, y0), imgui.ImVec2(x, y1), ui.u32(ui.RED), 2.0)
