@@ -1,6 +1,6 @@
 """The flow-obstacle loadables (`loadable/flow/`): each reads with nothing refused,
 draws through the renderer over a stand-in matte, stops the field's push inside
-the matte and not outside it, and (the skeleton's and the Vive's) lands a lane on
+the matte and not outside it, and (the skeleton's) lands a lane on
 the well's Point."""
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ GATE = "combine.5"
 
 
 def test_there_are_flow_loadables():
-    assert sorted(IDS) == ["flow-obstacle", "flow-obstacle-skeleton", "flow-obstacle-vive"]
+    assert sorted(IDS) == ["flow-obstacle", "flow-obstacle-skeleton"]
 
 
 @pytest.mark.parametrize("path", FILES, ids=IDS)
@@ -82,8 +82,7 @@ def test_the_push_stops_inside_the_matte_and_the_background_is_dragged(ctx):
 
 
 @pytest.mark.parametrize(("name", "lane", "scheme", "names"), [
-    ("flow-obstacle-skeleton", "r_wrist", "skel", ["r_wrist.x", "r_wrist.y"]),
-    ("flow-obstacle-vive", "right", "vive", ["right/x", "right/y"])])
+    ("flow-obstacle-skeleton", "r_wrist", "skel", ["r_wrist.x", "r_wrist.y"])])
 def test_a_lane_lands_on_the_wells_point(name, lane, scheme, names):
     doc = json.loads((ROOT / f"{name}.json").read_text())
     routes = {r["source"]: r for r in doc["routes"]}
@@ -93,8 +92,7 @@ def test_a_lane_lands_on_the_wells_point(name, lane, scheme, names):
 
 
 @pytest.mark.parametrize(("name", "scheme", "names"), [
-    ("flow-obstacle-skeleton", "skel", {"r_wrist.x": 0, "r_wrist.y": 1}),
-    ("flow-obstacle-vive", "vive", {"right/x": 0, "right/y": 1})])
+    ("flow-obstacle-skeleton", "skel", {"r_wrist.x": 0, "r_wrist.y": 1})])
 def test_a_fed_lane_moves_the_wells_point_over_its_whole_range(tmp_path, name, scheme, names):
     import shutil
 

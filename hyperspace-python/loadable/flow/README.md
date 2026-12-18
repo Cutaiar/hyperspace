@@ -1,6 +1,6 @@
 # The flow-obstacle demos
 
-Three loadable patches that put you in a flow. They are not part of the app;
+Two loadable patches that put you in a flow. They are not part of the app;
 copy them into the library's `loadable/flow/`. From `hyperspace-python/`:
 
 ```bash
@@ -23,14 +23,13 @@ background pools and wakes round you, and you are laid over the result
 untouched (`segment.1.fg` on the Composite's over). The Segment's `feather`
 (10 px) is how soft that edge of the field is.
 
-The three patches differ in what moves the well's Point (`point.1.x`,
+The two patches differ in what moves the well's Point (`point.1.x`,
 `point.1.y`, −1 … +1 across and up the frame):
 
 | Patch | The Point | Picture | Needs |
 | --- | --- | --- | --- |
 | `flow-obstacle` | where you leave it | the FaceTime camera (`camera:FaceTime HD Camera`) | nothing |
 | `flow-obstacle-skeleton` | follows your right wrist | the Kinect v2's colour | a `kinect2` device and a `joints` device |
-| `flow-obstacle-vive` | follows the right Vive controller | the FaceTime camera | an `osc` device and `tools/vive_osc.py` on a SteamVR machine |
 
 On another Mac, or with a USB webcam, pick the camera on channel A's menu
 (MEDIA) before anything else: the id in the file is this Mac's.
@@ -59,28 +58,6 @@ of the sensor's optical axis, not the floor) and shrink or grow `reach`. Turn
 a route's value negative on GRAPH to flip an axis. The Kinect 360 finds no
 people; with `source = "fit"` the `joints` device reads its fitted body
 instead.
-
-## The Vive
-
-A Mac has no SteamVR to track a Vive, so the machine that does runs the
-sender, which streams each controller's place as OSC (`tools/vive_osc.py`
-has the flags; the `osc` entry to paste here is below):
-
-```toml
-[[devices]]
-role = "vive"
-kind = "osc"
-port = 9000
-range = [-1.0, 1.0]
-rest = 0.5
-axes = ["/left/x", "/left/y", "/left/z", "/left/trigger",
-        "/right/x", "/right/y", "/right/z", "/right/trigger"]
-```
-
-The patch routes `vive:right/x` and `vive:right/y` onto the Point by
-position. `--centre` and `--reach` on the sender set where in the room the
-frame's middle and edges are. None of this has been run against a real
-Vive: the maths and the message addresses are tested, the tracking is not.
 
 ## Turn it
 
