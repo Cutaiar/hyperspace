@@ -56,10 +56,12 @@ from __future__ import annotations
 import ctypes as C
 import ctypes.util
 import os
+import threading
 import time
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -87,6 +89,11 @@ PUMP_MS = 50         # one wait for a depth frame: how soon a close is seen
 JOIN_S = 6.0         # closing waits this long for the thread: libfreenect2's close takes 4.1–4.3 s on macOS
 ABI = 1              # the hs_freenect2 this module is written against (HS_F2_ABI)
 SHIM_ENV = "HYPERSPACE_FREENECT2"     # a path to libhs_freenect2, to use instead of the built one
+# libfreenect2 has one context for every sensor in the process (hs_freenect2's own),
+# and it is not safe from two threads at once: a close while another sensor's thread
+# enumerates and opens frees what that one is reading. Every open and close holds
+# this, so two sensors' threads take turns (kept across a hot reload: one lock)
+CONTEXT: Any = globals().get("CONTEXT") or threading.Lock()
 SHIM_DIR = Path(__file__).resolve().parents[1] / "vendor" / "freenect2-shim" / "out" / "lib"
 SHIM_NAMES = ("libhs_freenect2.dylib", "libhs_freenect2.so")
 BUILD_HINT = "hs_freenect2 is not built (tools/build_freenect2.sh)"
@@ -248,9 +255,10 @@ class Sensor:
 
     def _open(self) -> None:
         lib, o = self.lib, self.o
-        dev = lib.hs_f2_open(o.serial.encode(), o.index, o.pipeline.encode(),
-                             1, o.near, o.far,
-                             1 if o.filters else 0, 1 if o.filters else 0)
+        with CONTEXT:
+            dev = lib.hs_f2_open(o.serial.encode(), o.index, o.pipeline.encode(),
+                                 1, o.near, o.far,
+                                 1 if o.filters else 0, 1 if o.filters else 0)
         if not dev:
             said = self._said()
             if "LIBUSB_ERROR_ACCESS" in said or "LIBUSB_ERROR_BUSY" in said:
@@ -274,7 +282,8 @@ class Sensor:
     def _close_device(self) -> None:
         dev, self._dev = self._dev, C.c_void_p()
         if dev and self._lib is not None:
-            self._lib.hs_f2_close(dev)
+            with CONTEXT:
+                self._lib.hs_f2_close(dev)
 
     def _read_gain(self) -> None:
         """The colour camera's analog gain as it reads it back. Its integration

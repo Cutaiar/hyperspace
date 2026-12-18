@@ -232,3 +232,14 @@ def test_an_adaptor_with_no_sensor_behind_it_is_said_once_each_time(tmp_path):
     assert d.notes.count(detected.ADAPTOR_ALONE) == 2
     assert d.take(d.found()) is False, "the adaptor is no unit"
     reg.close()
+
+
+def test_a_kinect_one_plugged_back_with_no_serial_yet_waits_for_its_seat(tmp_path):
+    """Right after a replug its serial does not read: it takes no new seat, and
+    the next look, with the serial, finds it in its own."""
+    d = _detector(tmp_path)
+    d.take([ONE])
+    unread = cat.Found(cat.USB, "", kinectspec.USB_VENDOR, kinectspec.USB_ONE)
+    assert d.take([unread]) is False
+    assert [e["role"] for e in d.entries] == ["kinect-one"]
+    assert d.take([ONE]) is False and [e["role"] for e in d.entries] == ["kinect-one"]

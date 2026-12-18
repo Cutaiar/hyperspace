@@ -12,7 +12,9 @@ role (`role_of`), the same on every Mac.
 (`devicecatalog.seat`), in the bus's order: pads are alike, so first found
 is fine; a MIDI port keeps the seat it took for the run; an Xbox 360
 Kinect's seat is its place in libusb's order, which is libfreenect's index; an
-Xbox One Kinect's (`SERIAL_KINDS`) is its USB serial, by which `kinect2` opens it.
+Xbox One Kinect's (`SERIAL_KINDS`) is its USB serial, by which `kinect2` opens it;
+one plugged back in reads no serial for a moment, and once one has been seen this
+run, a unit with none waits for the next look rather than taking a seat by place.
 
 **A unit seen stays for the run.** Unplugged, its entry stays and its device
 says it is lost, so the rows on it rest until it is back; nothing about
@@ -256,6 +258,9 @@ class Detector:
             if model is None:
                 continue
             base = cat.role_of(model, f)
+            if model.kind in SERIAL_KINDS and not f.serial and any(
+                    e["kind"] == model.kind for e in self._entries.values()):
+                continue        # a sensor just plugged back gives no serial yet: the next look reads it
             n = counts.get(base, 0)
             counts[base] = n + 1
             # a MIDI port keeps its seat by name, a unit with a serial by its serial,
