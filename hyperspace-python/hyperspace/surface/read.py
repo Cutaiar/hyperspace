@@ -35,7 +35,11 @@ feed, and the fast feeds it subscribed to.
   finished a file (``recorder``: whether it runs, the files it has finished,
   whether its last start failed (``error``), its line, the name of the file it records, and the names of the files it
   finished last, so a client finds its own; the surface's `recorder`), a deck's loaded patch was edited (``edited``: its
-  ``name`` and whether it is now ``dirty``). `Watch.observe` compares a few
+  ``name`` and whether it is now ``dirty``); and, said by the engine's watch
+  on its panel process rather than by `Watch.observe` (`panelwatch.Watch.tick`),
+  the panel process started, crashed, started again, was left down, was
+  closed or stopped (``panel``: its ``state``, ``pid``, an exit's ``code`` or
+  ``signal``, and its ``line``). `Watch.observe` compares a few
   numbers once a frame, in the scene-setter slot: an idle engine costs that
   and nothing more. ``edited`` alone compares a whole patch
   (`LoadedPatch.signature`), and only while a client other than a panel is

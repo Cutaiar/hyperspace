@@ -17,7 +17,10 @@ is ZeroMQ"), and a fourth for what clients feed:
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
   `describe` (with ``ids``, a list of param ids: only those, with what a
   control drawing each needs, `Surface.describe`), `subscribe`, `picture`, `batch`, `ping`, `bye`,
-  the panel's `read`, and the owner's `quit`. A ``picture``
+  the panel's `read`, the owner's `quit`, and a ``panel`` session's `panel`: how the
+  panel process the engine supervises is (`panelwatch.Watch.read`), with
+  ``"do": "restart"`` started again first (`Watch.restart`), refused in words
+  when the engine supervises none (`Surface.panels`). A ``picture``
   (``kind``, ``id``, and for a node atlas ``ids``) is answered with where
   the client reads it from the GPU (`Surface.share_picture`), never a
   texture of this process; asked again before its ``hold`` runs out, it
@@ -200,8 +203,9 @@ MAX_INGEST = 256           # ingest messages read a frame, every client's togeth
 INGEST_MS = 1.0            # the ingest's time a frame; one message is always read
 INGEST_HWM = 16            # ingest messages queued from one client before it waits
 KEY_LEN = 32               # an ingest key's length, in bytes (hex)
-OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "keys", "ping", "bye", "read", "quit")
-PANEL_OPS = ("read", "keys")  # the ops a panel's session alone may send
+OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "keys", "ping", "bye", "read", "quit",
+       "panel")
+PANEL_OPS = ("read", "keys", "panel")  # the ops a panel's session alone may send
 MAX_READS = 512            # the reads one ``read`` request names
 READS_MS = 4.0             # a read request's time; the reads not reached are answered ``busy``
 # the `Surface` reads a panel may name in a ``read``: the ones `ui_client.PanelClient` calls.
@@ -238,6 +242,9 @@ READ_FORM = "a read is a list of [name, args, kwargs], at most {most} of them"
 READ_NAME = "{name!r} is no read a panel may ask over the wire: the reads are the welcome's"
 READ_UNFIT = "{name}'s answer cannot cross the wire: JSON has no form for {what}"
 READ_BUSY = "the frame's reading time ran out before this read; ask again"
+PANEL_ROLE = "a {role} client may not ask after the panel"
+PANEL_NONE = "this engine supervises no panel process"
+PANEL_DO = "a panel op does nothing or \"restart\", not {do!r}"
 
 
 @dataclass
@@ -674,6 +681,8 @@ class Server:
             self._quit(s, ask)
         elif op == "read":
             self._read(s, ask, msg.get("reads"), surface)
+        elif op == "panel":
+            self._panel(s, ask, msg.get("do"), surface)
         else:
             self._refuse(ident, ask, Refusal(BAD_COMMAND, f"no op {op!r}: the ops are {', '.join(OPS)}"))
 
@@ -808,6 +817,23 @@ class Server:
             return
         self.send(s.ident, {"op": "quitting", "ask": ask, "pid": os.getpid()})
         door()
+
+    def _panel(self, s: Session, ask: Any, do: Any, surface: Any) -> None:
+        if s.client.role != PANEL:
+            self._refuse(s.ident, ask, Refusal(ROLE, PANEL_ROLE.format(role=s.client.role)))
+            return
+        if do not in (None, "restart"):
+            self._refuse(s.ident, ask, Refusal(BAD_COMMAND, PANEL_DO.format(do=do)))
+            return
+        watch = getattr(surface, "panels", None)
+        if watch is None:
+            self._refuse(s.ident, ask, Refusal(REFUSED, PANEL_NONE))
+            return
+        why = watch.restart() if do == "restart" else None
+        if why is not None:
+            self._refuse(s.ident, ask, Refusal(REFUSED, why))
+            return
+        self._answer(s.ident, ask, "panel", watch.read())
 
     def _replier(self, ident: bytes, ask: Any) -> Callable[[Reply], None]:
         return lambda reply: self.send(ident, {"op": "reply", "ask": ask, "reply": reply.to_json()})

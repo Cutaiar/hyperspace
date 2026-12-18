@@ -242,6 +242,10 @@ class Surface:
     # the render window's health (`watchdog.RenderWatch`): the red banner's lines
     # (`alerts`) and their ``dismiss``; the app hands it over, None: the one deck's own
     render_watch: Any = None
+    # the panel's process, supervised (`panelwatch.Watch`): the SYSTEM page's
+    # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
+    # None: no panel this engine supervises or places
+    panels: Any = None
 
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:

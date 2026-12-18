@@ -169,10 +169,10 @@ fix deletes the entry and its pointers.
 
 ### engine-builds-panel-object
 
-- **Where:** `hyperspace/app.py:main` (`panel_setup`, `draw_panel`, the loop's imgui frame; `--panel none` and `--no-window`)
-- **What it does now:** an engine with no control window drawn here (`--panel none`, `--no-window`) does not draw the panel, but still builds `ui.Panel`, its in-process `PanelClient` session, the imgui context and the hidden control window, and runs an empty imgui frame each frame: the engine's own objects hang off the panel (the displays' rows, the outputs, the recorder, GRAPH's preview and monitor, the canvas tap, the playlist) and `app.frame` reads it (the panel's key rows, ⌘[ / ⌘], a paste).
-- **The proper fix:** those objects on an engine-side holder that the surface reads, `frame`'s panel reads moved to the panel's own process (its keys, sent as events), and no `ui.Panel` built at all with no panel drawn here.
-- **Cost while it stays:** the engine imports and builds the panel whether or not it draws it, and `hyperspace engine status` lists the engine's own panel session though nothing draws it.
+- **Where:** `hyperspace/app.py:main` (`panel_setup`, `draw_panel`, `_no_panel`, the loop's imgui frame; `--panel process`, `--panel none`, `--no-window`)
+- **What it does now:** an engine with no control window drawn here (`--panel process`, `--panel none`, `--no-window`) does not draw the panel (no imgui frame, no swap, `Host.draw_panel` a no-op), but still builds `ui.Panel`, its in-process `PanelClient` session, the imgui context and the hidden control window: the engine's own objects hang off the panel (the displays' rows, the outputs, the recorder, GRAPH's preview and monitor, the canvas tap, the playlist) and `app.frame` reads it (the panel's key rows, ⌘[ / ⌘], a paste, `restart_requested`).
+- **The proper fix:** those objects on an engine-side holder that the surface reads, what `frame` reads of the panel object moved to the engine or to the panel client, and no `ui.Panel`, control window or imgui built at all with no panel drawn here.
+- **Cost while it stays:** memory and startup time for a panel no one sees; its idle session takes the client id `panel`, so a panel process is `panel.2` and `hyperspace engine status` lists the engine's own panel session though nothing draws it; the hidden control window is on macOS's window list.
 
 ### cli-publish-unconfirmed
 

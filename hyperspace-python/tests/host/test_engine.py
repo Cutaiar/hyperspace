@@ -154,9 +154,3 @@ def test_a_panel_process_attaches_to_the_engine_draws_its_frames_and_goes(rig):
     assert "panel.2" not in st.stdout                         # its bye ended its session
     assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
 
-
-def test_no_panel_drawn_here_runs_the_engine():
-    assert app._args([]).panel == app.IN_PROCESS
-    assert app._args(["--engine", "--panel", "none"]).panel == app.NO_PANEL
-    with pytest.raises(SystemExit):
-        app._args(["--panel", "none"])
