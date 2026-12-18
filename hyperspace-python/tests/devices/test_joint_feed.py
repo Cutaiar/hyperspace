@@ -1,22 +1,22 @@
-"""The joints device: a depth sensor's body read joint by joint into 0–1 lanes
-a route can land on a knob (`skel:r_wrist.x`). The body is a stand-in with the
-published shape (`joint`, `joint_confidence`), handed over the registry's `body`."""
+"""The joint lanes: the first person a Kinect v2 finds, read joint by joint into
+0–1 lanes a route can land on a knob (`people:first/r_wrist.x`). The body is a
+stand-in with the published shape (`joint`, `joint_confidence`, `confidence`)."""
 
 from __future__ import annotations
-
-from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
 
-from hyperspace import devices
 from hyperspace.bodyspec import J, NJ
-from hyperspace.jointfeed import JointsDevice, Layout
+from hyperspace.jointfeed import JointLanes
+from hyperspace.kinect2 import Kinect2Device
+from hyperspace.kinect2spec import Options
 
 
 class Body:
     def __init__(self, confidence: float = 1.0, **at: tuple[float, float, float]):
         self.confidence = confidence
+        self.state, self.seen, self.id = "tracking", 10, 1
         self.joints = np.full((NJ, 3), np.nan)
         self.joint_confidence = np.zeros(NJ)
         for name, p in at.items():
@@ -27,118 +27,102 @@ class Body:
         return self.joints[J[name]]
 
 
-class Registry:
-    def __init__(self):
-        self.body_now = None
-        self.asked = []
-
-    def body(self, role, source="fit"):
-        self.asked.append((role, source))
-        return self.body_now
+def lane(lanes: JointLanes, name: str) -> float:
+    return lanes.values[lanes.index[f"first/{name}"]]
 
 
-class Router:
-    def __init__(self):
-        self.names, self.labels, self.rests, self.feeds = {}, {}, {}, {}
-        self.fed = {}
-
-    def feed(self, scheme, values):
-        self.fed[scheme] = values
-
-
-def _device(**entry):
-    reg = Registry()
-    d = JointsDevice("skel", {"kind": "joints", "device": "room2", **entry},
-                     devices.Context(devices=reg))
-    d.open()
-    return d, reg
-
-
-def _frame(d, t=0.0):
-    d.poll(1 / 60, t)
-    r = Router()
-    d.feed(r)
-    return r
-
-
-def test_a_joint_lands_its_place_on_0_to_1_about_the_centre():
-    d, reg = _device(joints=["r_wrist"], centre=[0.0, 1.0], reach=0.5)
-    reg.body_now = Body(r_wrist=(0.25, 1.0, 2.0))
-    r = _frame(d)
-    assert r.names["skel"] == {"room2/first/r_wrist.x": 0, "room2/first/r_wrist.y": 1}
-    assert r.rests["skel"] == [0.5, 0.5]
-    np.testing.assert_allclose(r.fed["skel"], [0.75, 0.5])
-    assert reg.asked == [("room2", "people")]
+def test_a_joint_lands_its_place_on_0_to_1_about_the_middle():
+    lanes = JointLanes(centre=(0.0, 1.0), reach=0.5)
+    assert lanes.read(Body(r_wrist=(0.25, 1.0, 2.0)))
+    assert lane(lanes, "r_wrist.x") == pytest.approx(0.75)
+    assert lane(lanes, "r_wrist.y") == pytest.approx(0.5)
+    assert np.isnan(lane(lanes, "head.x"))
 
 
 def test_a_lane_is_clamped_past_the_reach():
-    d, reg = _device(joints=["head"], reach=1.0)
-    reg.body_now = Body(head=(5.0, -5.0, 1.0))
-    np.testing.assert_allclose(_frame(d).fed["skel"], [1.0, 0.0])
-
-
-def test_no_body_yet_feeds_nothing_and_the_device_is_lost():
-    d, reg = _device()
-    assert _frame(d).fed["skel"] is None
-    assert d.status == "lost"
-
-
-def test_a_joint_not_seen_holds_its_place_unless_the_entry_says_not():
-    held, reg = _device(joints=["l_wrist"])
-    reg.body_now = Body(l_wrist=(0.5, 0.0, 1.0))
-    _frame(held)
-    reg.body_now = Body()
-    got = _frame(held, 0.1).fed["skel"]
-    np.testing.assert_allclose(got, [0.75, 0.5])
-    loose, reg = _device(joints=["l_wrist"], hold=False)
-    reg.body_now = Body(l_wrist=(0.5, 0.0, 1.0))
-    _frame(loose)
-    reg.body_now = Body()
-    assert _frame(loose, 0.1).fed["skel"] is None
-
-
-def test_it_is_connected_while_a_body_is_read_and_lost_after_the_timeout():
-    d, reg = _device(timeout=1.0)
-    reg.body_now = Body(l_wrist=(0, 0, 1))
-    _frame(d, 5.0)
-    assert d.status == "connected"
-    reg.body_now = None
-    d.poll(1 / 60, 7.0)
-    assert d.status == "lost"
-
-
-def test_the_sources_are_a_port_a_lane():
-    d, _ = _device(joints=["l_wrist", "r_wrist"])
-    assert [p.address for p in d.sources] == [
-        "skel:room2/first/l_wrist.x", "skel:room2/first/l_wrist.y",
-        "skel:room2/first/r_wrist.x", "skel:room2/first/r_wrist.y"]
-    assert {p.group for p in d.sources} == {"l_wrist", "r_wrist"}
-    fit, _ = _device(joints=["head"], source="fit")
-    assert fit.sources[0].address == "skel:room2/fit/head.x"
-
-
-@pytest.mark.parametrize("entry", [
-    {"joints": ["elbow"]}, {"joints": []}, {"joints": ["head", "head"]}, {"reach": 0},
-    {"centre": [0]}, {"source": "magic"}, {"device": ""}])
-def test_a_bad_entry_is_refused_in_words(entry):
-    d = JointsDevice("skel", {"kind": "joints", "device": "room2", **entry},
-                     devices.Context(devices=Registry()))
-    with pytest.raises(ValueError):
-        d.open()
-
-
-def test_the_role_is_the_scheme_and_the_kind_is_known():
-    assert devices.kind_class("joints") is JointsDevice
-    assert JointsDevice.publishes("skel") == (("skel",), ("skel",), ())
-    with pytest.raises(ValueError):
-        JointsDevice("lfo", {"device": "x"}, devices.Context(devices=Registry())).open()
-    assert Layout({}).joints == ("l_wrist", "r_wrist")
+    lanes = JointLanes()
+    lanes.read(Body(head=(5.0, -5.0, 1.0)))
+    assert (lane(lanes, "head.x"), lane(lanes, "head.y")) == (1.0, 0.0)
 
 
 def test_a_false_person_under_the_minimum_is_not_read():
-    d, reg = _device(joints=["head"])
-    reg.body_now = Body(confidence=0.04, head=(1.8, 0.5, -2.0))
-    assert _frame(d).fed["skel"] is None
-    assert d.status == "lost"
-    reg.body_now = Body(confidence=0.4, head=(0.0, 0.0, -1.0))
-    np.testing.assert_allclose(_frame(d, 0.1).fed["skel"], [0.5, 0.5])
+    lanes = JointLanes()
+    assert not lanes.read(Body(confidence=0.04, head=(1.8, 0.5, -2.0)))
+    assert not lanes.read(None)
+    assert np.all(np.isnan(lanes.values))
+
+
+def test_a_joint_not_seen_keeps_its_place():
+    lanes = JointLanes()
+    lanes.read(Body(l_wrist=(0.5, 0.0, 1.0)))
+    lanes.read(Body())
+    assert lane(lanes, "l_wrist.x") == pytest.approx(0.75)
+
+
+def test_the_ports_are_a_lane_each_folded_by_joint():
+    ports = JointLanes().ports("people")
+    assert len(ports) == 2 * NJ
+    assert ports[0].address == "people:first/pelvis.x" and ports[0].group == "pelvis"
+    assert all(p.rest == 0.5 for p in ports)
+
+
+class Tracker:
+    def __init__(self, people=()):
+        self.people = tuple(people)
+        self.asked = 0
+
+    def want(self):
+        self.asked += 1
+
+    def close(self):
+        pass
+
+
+class Sources:
+    def __init__(self):
+        self.names, self.labels, self.rests, self.feeds = {}, {}, {}, {}
+
+    def feed(self, scheme, values):
+        self.feeds[scheme] = values
+
+
+def _kinect(role="kinect-one", **entry):
+    d = Kinect2Device(role, {"kind": "kinect2", **entry})
+    d._o = Options.of(entry)
+    return d
+
+
+def test_a_kinect_v2_publishes_lanes_only_with_lanes_on_and_asks_for_the_people_then():
+    off = _kinect()
+    off.people_tracker = Tracker()
+    off.poll(1 / 30, 0.0)
+    src = Sources()
+    off.feed(src)
+    assert src.feeds == {} and off.people_tracker.asked == 0
+    assert [p.address for p in off.sources] == ["cloud:kinect-one"]
+
+    on = _kinect(lanes=True, lanes_y=1.0, lanes_reach=0.5)
+    on.people_tracker = Tracker([Body(r_wrist=(0.25, 1.0, 2.0))])
+    on.poll(1 / 30, 0.0)
+    src = Sources()
+    on.feed(src)
+    assert on.people_tracker.asked == 1
+    assert src.names["people"]["first/r_wrist.x"] == 2 * J["r_wrist"]
+    got = src.feeds["people"]
+    assert got[src.names["people"]["first/r_wrist.x"]] == pytest.approx(0.75)
+    assert any(p.address == "people:first/r_wrist.y" for p in on.sources)
+    on.close()
+    assert src.feeds == {} and src.names == {}
+
+
+def test_a_second_kinect_v2_publishes_its_lanes_under_its_role():
+    second = _kinect("kinect-one-2", lanes=True)
+    second.qualify("kinect-one-2")
+    assert second.feeds == ("people@kinect-one-2",)
+
+
+def test_the_lane_settings_are_checked():
+    assert Options.of({"lanes": True, "lanes_reach": 0.7}).lanes_reach == 0.7
+    for bad in ({"lanes": "yes"}, {"lanes_reach": 0}, {"lanes_x": "a"}):
+        with pytest.raises(ValueError):
+            Options.of(bad)

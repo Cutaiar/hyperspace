@@ -1,7 +1,7 @@
 {
  "schema": "hyperspace.loadable/28",
  "name": "flow-obstacle-skeleton",
- "note": "The background flows and you are in the way. The camera is cut into you and everything behind you (Segment, person). What is behind you is dragged by a Mosh along a field made of the camera's own motion (Flow), the force-gravity patch (a push that builds up) and the force-well patch (a pull toward its Point). That field is multiplied by 1 minus your matte (the obstacle group), so the push stops where you stand and the stuff piles and wakes round you. You are laid over the result untouched. The Point follows your right wrist, read from a Kinect v2's pose through a joints device (see README). The picture is the Kinect's colour, so the wrist and the matte are the same eye.",
+ "note": "The background flows and you are in the way. The camera is cut into you and everything behind you (Segment, person). What is behind you is dragged by a Mosh along a field made of the camera's own motion (Flow), the force-gravity patch (a push that builds up) and the force-well patch (a pull toward its Point). That field is multiplied by 1 minus your matte (the obstacle group), so the push stops where you stand and the stuff piles and wakes round you. You are laid over the result untouched. The Point follows your right wrist, read from a Kinect v2's pose from the Kinect's people lanes (see README). The picture is the Kinect's colour, so the wrist and the matte are the same eye.",
  "values": {
   "line.1.on": true,
   "line.1.out": 1,
@@ -53,13 +53,13 @@
  },
  "routes": [
   {
-   "source": "people:room2/first/r_wrist.x",
+   "source": "people:first/r_wrist.x",
    "target": "point.1.x",
    "op": "position",
    "value": 1.0
   },
   {
-   "source": "people:room2/first/r_wrist.y",
+   "source": "people:first/r_wrist.y",
    "target": "point.1.y",
    "op": "position",
    "value": 1.0
@@ -72,7 +72,7 @@
  "media": {
   "channels": {
    "a": [
-    "kinect2:room2/color"
+    "kinect2:kinect-one/color"
    ]
   }
  },

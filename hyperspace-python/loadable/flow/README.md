@@ -29,34 +29,30 @@ The two patches differ in what moves the well's Point (`point.1.x`,
 | Patch | The Point | Picture | Needs |
 | --- | --- | --- | --- |
 | `flow-obstacle` | where you leave it | the FaceTime camera (`camera:FaceTime HD Camera`) | nothing |
-| `flow-obstacle-skeleton` | follows your right wrist | the Kinect v2's colour | a `kinect2` device and a `joints` device |
+| `flow-obstacle-skeleton` | follows your right wrist | the Kinect v2's colour | a Kinect v2 with `lanes` on |
 
 On another Mac, or with a USB webcam, pick the camera on channel A's menu
 (MEDIA) before anything else: the id in the file is this Mac's.
 
 ## The skeleton
 
-A `joints` device (`hyperspace/jointfeed.py`) reads the body of a depth
-sensor and feeds each joint's x and y as 0–1 lanes under its role. Add an
-entry to the devices list (`devices.json`) beside the Kinect's own, which is
-found by itself as `room2` (or whatever role it has):
+A detected Kinect v2 (`kinect-one`) publishes the first person's joints as
+route lanes (`hyperspace/jointfeed.py`), 0–1 each: `people:first/r_wrist.x`
+and `.y`, and the same for every joint. It is a setting of this Mac's device,
+off until you turn it on, because it keeps the pose model running. In
+`~/Hyperspace/machine.json` (app closed), under `devices`:
 
 ```json
-{ "role": "people", "kind": "joints", "device": "room2", "source": "people",
-  "joints": ["r_wrist"], "centre": [0.0, 0.0], "reach": 1.0 }
+"devices": { "kinect-one": { "lanes": true, "lanes_x": 0.0, "lanes_y": 0.0, "lanes_reach": 1.0 } }
 ```
 
-`device` is the Kinect's role; `source` is the pose model's first person
-(`people`) or the fitted body (`fit`); `centre` is the metres in the cloud's
-frame that read 0.5 and `reach` the metres to either end of the lane.
-
-The patch routesThe patch routes `people:room2/first/r_wrist.x` and `.y` onto `point.1.x` and
-`point.1.y` by position. The lanes are in the cloud's frame, in metres about
-`centre`: if the Point lands off your hand, move `centre` (its y is the height
-of the sensor's optical axis, not the floor) and shrink or grow `reach`. Turn
-a route's value negative on GRAPH to flip an axis. The Kinect 360 finds no
-people; with `source = "fit"` the `joints` device reads its fitted body
-instead.
+`lanes_x` and `lanes_y` are the metres in the cloud's frame that read 0.5 and
+`lanes_reach` the metres to either end of a lane. The patch routes
+`people:first/r_wrist.x` and `.y` onto `point.1.x` and `point.1.y` by position.
+If the Point lands off your hand, move `lanes_y` (the sensor's optical axis is
+its zero, not the floor) and shrink `lanes_reach` for more travel; turn a
+route's value negative on GRAPH to flip an axis. A body the pose model is under
+15% sure of is not read: it finds false people. The Kinect 360 finds no people.
 
 ## Turn it
 

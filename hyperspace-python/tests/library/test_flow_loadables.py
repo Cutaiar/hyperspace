@@ -82,7 +82,7 @@ def test_the_push_stops_inside_the_matte_and_the_background_is_dragged(ctx):
 
 
 @pytest.mark.parametrize(("name", "lane", "scheme", "names"), [
-    ("flow-obstacle-skeleton", "r_wrist", "people", ["room2/first/r_wrist.x", "room2/first/r_wrist.y"])])
+    ("flow-obstacle-skeleton", "r_wrist", "people", ["first/r_wrist.x", "first/r_wrist.y"])])
 def test_a_lane_lands_on_the_wells_point(name, lane, scheme, names):
     doc = json.loads((ROOT / f"{name}.json").read_text())
     routes = {r["source"]: r for r in doc["routes"]}
@@ -92,7 +92,7 @@ def test_a_lane_lands_on_the_wells_point(name, lane, scheme, names):
 
 
 @pytest.mark.parametrize(("name", "scheme", "names"), [
-    ("flow-obstacle-skeleton", "people", {"room2/first/r_wrist.x": 0, "room2/first/r_wrist.y": 1})])
+    ("flow-obstacle-skeleton", "people", {"first/r_wrist.x": 0, "first/r_wrist.y": 1})])
 def test_a_fed_lane_moves_the_wells_point_over_its_whole_range(tmp_path, name, scheme, names):
     import shutil
 
