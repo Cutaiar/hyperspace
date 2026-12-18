@@ -289,16 +289,23 @@ fix deletes the entry and its pointers.
 ### shared-picture-names-per-mac
 
 - **Where:** `hyperspace/media/shared.py:PREFIX` (`Shared.__init__`'s `prefix`)
-- **What it does now:** a picture a client asks for is published under a name fixed per Mac: `hyperspace onair` for output 1, `hyperspace nodes <deck>` for a deck's node atlas.
+- **What it does now:** a picture a client asks for is published under a name fixed per Mac: `hyperspace onair` for output 1, `hyperspace nodes <deck>`, `hyperspace effects <deck>` and `hyperspace thumbs <deck>` for a deck's atlases, and a panel process's GRAPH canvas under `hyperspace panel graph`.
 - **The proper fix:** the name says which engine publishes it as well, from `publish.machine_name()` and the engine's pid, and the `picture` reply names it as it does now, so a client reads the one it asked.
-- **Cost while it stays:** two engines on one Mac publish under the same Syphon names, and a client may read the other engine's picture.
+- **Cost while it stays:** two engines on one Mac publish under the same Syphon names, and a client may read the other engine's picture; an engine may read the other engine's panel's canvas.
 
 ### shared-atlas-copies
 
 - **Where:** `hyperspace/media/shared.py:Shared._draw`
-- **What it does now:** the node atlas a client in another process reads is made by copying the deck's thumbnail textures (`outputs.PreviewTextures`, a texture per node) into its cells, a draw per cell whose thumbnail was copied since the atlas's last publish, at most `NODES_HZ` a second. The thumbnails themselves are still made one texture each, as the in-process panel reads them.
+- **What it does now:** each atlas a client in another process reads is made by copying its source's textures into its cells, a draw per cell whose picture changed since the atlas's last publish, at most `NODES_HZ` a second: the node thumbnails (`outputs.PreviewTextures`, a texture per node), the effect picker's tiles (`previews.EffectPreviews`, an atlas per file, the cell drawn copied) and the media folder's thumbnails (an uploaded texture each). The sources are still made as the in-process panel reads them.
 - **The proper fix:** `PreviewTextures` draws each thumbnail straight into its cell of one atlas texture and hands out a cell (texture and rectangle) instead of a texture per node; the in-process panel draws its cell, the shared atlas is that texture, and `_draw` goes.
-- **Cost while it stays:** one more draw per changed thumbnail at up to 15 Hz while a client holds the atlas (all 40 cells: about 2 ms a publishing frame on llvmpipe; the spike measured the whole atlas's Syphon publish at 0.05 ms on the Mac), and a texture per node besides the atlas.
+- **Cost while it stays:** one more draw per changed picture at up to 15 Hz while a client holds the atlas (all 40 cells: about 2 ms a publishing frame on llvmpipe; three atlases of 40 changed cells, a panel process with every picture page open, 2.2 ms of `Shared.frame` CPU at p99 and 0.05 ms at p50; the spike measured the whole node atlas's Syphon publish at 0.05 ms on the Mac), and a texture per node besides the atlas. The effect tiles and the media thumbnails would need their own sources to draw into cells of one atlas.
+
+### panel-process-pictures
+
+- **Where:** `hyperspace/media/remote.py:Pictures.picture`, `for_this_mac`
+- **What it does now:** a panel in a process of its own draws output 1's picture (the inset, the GRAPH backdrop and output 1's node), the node thumbnails, the effect picker's tiles and the media folder's thumbnails from what the engine publishes. A swatch, a shape's wireframe, a glyph, a loadable patch's picture and a media channel's live picture answer None there, so their pages draw them empty; the backdrop is always output 1's picture, where the in-process panel shows the Canvas node's own picture or, off air, its deck's. Off macOS the pictures are a stand-in: one published in the same process is read as it is, one from another process is a test pattern at its size.
+- **The proper fix:** each of those kinds published as an atlas or a picture of its own (`share`'s kinds, additive), a ``canvas`` share that answers the backdrop and the off-air deck's output as the in-process answer does, and off macOS a transport that crosses processes (shared memory, as the spike's S3).
+- **Cost while it stays:** in a panel process the pattern, shape map and patch browser pages and a channel's MEDIA preview draw no pictures, an off-air panel's backdrop shows what is on air, and on Linux a panel process shows test patterns.
 
 ### kinect-pane-device-object
 

@@ -235,6 +235,10 @@ class Surface:
     # the pictures handed to clients in other processes (`media.shared.Shared`,
     # `pictures.share`); the app hands it over where it can publish them, None: none
     shared: Any = None
+    # `panel:graph` as the engine reads it (`media.panel.PanelSource`): with a
+    # ``remote``, read from a panel in another process, which `pictures.share`
+    # tells while it is wanted; the host hands it over, None: none
+    panel_graph: Any = None
     # the render window's health (`watchdog.RenderWatch`): the red banner's lines
     # (`alerts`) and their ``dismiss``; the app hands it over, None: the one deck's own
     render_watch: Any = None

@@ -45,14 +45,17 @@ class SyphonSource(live.LiveSource):
     """One Syphon server, read by `gl_poll` on the frame thread. `lookup()`
     is the server's description from the last scan (None while gone).
     `every_frame`: read the server's frame at every poll, not only once it
-    signalled a new one (see the module)."""
+    signalled a new one (see the module). `heard(t)`, when given, is told
+    each signal's time on `clock`, on Syphon's thread (`media.remote.Pace`)."""
 
     inline = True
 
-    def __init__(self, sid: str, lookup, *, clock=time.monotonic, every_frame: bool = False):
+    def __init__(self, sid: str, lookup, *, clock=time.monotonic, every_frame: bool = False,
+                 heard=None):
         super().__init__(sid, None, kind="syphon", clock=clock)
         self.lookup = lookup
         self.every_frame = every_frame
+        self.heard = heard
         self.signalled = 0          # new frames the server signalled, counted on Syphon's thread
         self._signal_at = 0.0       # when this thread last saw a signal
         self._client = None
@@ -75,9 +78,11 @@ class SyphonSource(live.LiveSource):
             live._quiet(cl.stop)
 
     def _flag(self, _client) -> None:
-        """Syphon's thread: a new frame is there. A flag and a count, nothing else."""
+        """Syphon's thread: a new frame is there. A flag, a count and its time, nothing else."""
         self._new = True
         self.signalled += 1
+        if self.heard is not None:
+            self.heard(self.clock())
 
     def gl_poll(self) -> MediaFrame | None:
         """The frame thread, the render context current: the newest frame
@@ -142,6 +147,18 @@ class SyphonKind(live.LiveKind):
 
     def source(self, sid: str) -> SyphonSource:
         return SyphonSource(sid, lambda: self.handle(sid), clock=self.clock)
+
+    def named(self, server: str, *, every_frame: bool = False) -> SyphonSource:
+        """A source on the server called `server`, whichever app publishes
+        it (the first the last scan found): a picture published under a
+        name the control API handed out (`media.shared`), the GRAPH canvas
+        of a panel in another process among them (`media.panel`)."""
+        return SyphonSource(f"syphon:{server}", lambda: self.by_name(server), clock=self.clock,
+                            every_frame=every_frame)
+
+    def by_name(self, server: str):
+        """The last scan's description of the server called `server`, or None."""
+        return next((d for d in list(self._handles.values()) if getattr(d, "name", None) == server), None)
 
     def forget(self) -> None:
         d, self._dir = self._dir, None
