@@ -221,9 +221,9 @@ class Session:
         try:
             if op == "snapshot":
                 return {"op": "snapshot", "snapshot": eng.snapshot()}
-            if op == "subscribe":
-                eng.feed = {}                       # what arrives while it is answered is the new ids'
-            got = dict(eng.ask(msg))
+            if op == "subscribe" and isinstance(msg.get("ids"), list):
+                return {"op": "subscribed", "subscribed": eng.subscribe(msg["ids"])}
+            got = dict(eng.ask(msg))                # a subscription the engine cannot read: its refusal
             got.pop("ask", None)
             return got
         except wire.EngineError as e:
