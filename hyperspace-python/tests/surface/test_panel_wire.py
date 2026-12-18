@@ -198,8 +198,13 @@ def test_a_batch_lands_through_the_engines_frame_and_its_reply_reaches_the_clien
     assert heard and heard[0].ok, heard
     with over.served.held() as r:
         assert r.reg[BRIGHT].base == pytest.approx(2.0)
-    refused = over.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))
-    assert not refused.ok and refused.refusal.code == "no-param"
+    asked = over.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))     # queued, heard at a later frame
+    end = time.monotonic() + 5
+    while time.monotonic() < end and not asked.done:
+        _panel_frame(over)
+        time.sleep(0.005)
+    refused = asked.value
+    assert asked.done and not refused.ok and refused.refusal.code == "no-param"
 
 
 def test_the_events_come_over_the_feed_and_a_gap_or_a_load_lets_go_of_descriptions(over):

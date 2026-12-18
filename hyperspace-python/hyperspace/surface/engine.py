@@ -296,9 +296,10 @@ class Surface:
 
     def dropped(self, paths: list[str]) -> str | None:
         """Files dropped on an output window: kept for the panel session that
-        came first of those a window draws (not `undrawn`), whose intake puts them in (`ui_media`) once it takes them
-        (`take_dropped`), and a ``dropped`` event says to whom, never what;
-        the id of that session, or None with no panel here."""
+        came first of those a window draws (not `undrawn`), whose intake puts
+        them in (`ui_media`) once it takes them (`take_dropped`), and a
+        ``dropped`` event says to whom, never what; the id of that session,
+        or None with no panel here."""
         to = next((c.id for c in self.clients.values() if c.role == PANEL and c.id not in self.undrawn),
                   None)
         if to is not None:

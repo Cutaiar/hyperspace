@@ -5,7 +5,8 @@ stand-in panel (`support/standin_panel.py`) that says hello over the wire in the
 SIGKILL it: the frames go on with no gap past `GAP_S`, its session ends with
 nothing of it left held (its gesture's step closed, no batch of its waiting, no
 claim), the watch says the crash and starts it again, and the new panel says
-hello and lands its batches. At the engine's quit the panel goes on its pipe."""
+hello and lands its batches. What its window held down goes with its session
+(`ClientsDevice.panel_keys`). At the engine's quit the panel goes on its pipe."""
 
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from hyperspace import panelwatch
 from hyperspace.surface.clients import PANEL
 
 STANDIN = Path(__file__).resolve().parents[1] / "support" / "standin_panel.py"
+HELD = 66             # the key the stand-in holds down (`standin_panel.HELD`)
 GAP_S = 0.25          # the longest wall-clock gap between two frames the kill may cause
 WAIT_S = 30.0         # a panel's start and hello on a loaded runner
 
@@ -50,6 +52,14 @@ def _panel_landed(eng: Engine, besides: set[str]) -> str | None:
     return None
 
 
+def _keys_of(eng: Engine) -> dict[str, frozenset[int]]:
+    """What each live panel session holds down, by its id (`ClientsDevice.panel_keys`)."""
+    with eng.held():
+        live = eng.clients.panel_keys()
+        return {cid: k.down for cid, k in eng.clients.__dict__.get("held_keys", {}).items()
+                if any(k is x for x in live)}
+
+
 @pytest.fixture()
 def running(tmp_path):
     eng = Engine(tmp_path / "home", entry={"owner": True}).start(hz=500)
@@ -72,6 +82,7 @@ def test_a_panel_killed_mid_stream_leaves_the_frames_and_the_engine_whole_and_co
     with eng.held():
         assert (first, "drag") in eng.api.__dict__.get("gestures", {})      # its gesture is open
         sessions = {s.client.id: s.ident for s in eng.control.io.sessions.values()}
+    _until(lambda: _keys_of(eng).get(first))
     assert first in sessions
     pid = watch.read()["pid"]
     with eng.held():
@@ -90,6 +101,10 @@ def test_a_panel_killed_mid_stream_leaves_the_frames_and_the_engine_whole_and_co
         assert not [w for w in eng.clients.waiting if w[0].id == first]
         assert sessions[first] not in eng.control.io.sessions
         assert (second, "drag") in api.__dict__.get("gestures", {})
+    _until(lambda: _keys_of(eng).get(second))
+    held = _keys_of(eng)
+    assert first not in held and held[second] == frozenset({HELD})     # the dead panel's B let go
+    with eng.held():
         states = [e["state"] for e in api.watched.log if e.get("kind") == "panel"]
         killed = next(e for e in api.watched.log if e.get("kind") == "panel" and e["state"] == "exited")
         stamps = eng.stamps[k - 1:]
