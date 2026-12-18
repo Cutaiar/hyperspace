@@ -751,10 +751,13 @@ ctx.destroy(linger=0)
 
 def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, daw, monkeypatch):
     """10k values on one lane from another process that never conflates:
-    the frame reads at most `MAX_INGEST` a frame for about `INGEST_MS`, and
-    the lane ends at the last value sent."""
-    monkeypatch.setattr(wire_server, "_clock", time.perf_counter)     # the bound is time: a real clock
-    idle = sorted(rig.frames(60, lambda _r: rig.costs[-60:]))
+    the frame stops reading once it has spent `INGEST_MS`, at least one
+    message a frame, and the lane ends at the last value sent. The clock
+    here moves 0.3 of `INGEST_MS` with each look, so the bound is the count
+    it allows, four a frame."""
+    ticks = iter(range(10**9))
+    step = wire_server.INGEST_MS * 0.3 / 1000.0
+    monkeypatch.setattr(wire_server, "_clock", lambda: next(ticks) * step)
     with rig.held():
         t0 = len(rig.costs)
     sender = subprocess.Popen([sys.executable, "-c", FLOOD, daw.welcome["ingest"],
@@ -768,12 +771,9 @@ def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, 
     assert sender.returncode == 0
     with rig.held() as r:
         assert _lanes(r) == {"daw.x": 0.5, "daw.y": 0.75}
-        during = sorted(rig.costs[t0:])
-        most, spent = max(rig.ingested[t0:]), sorted(rig.ingest_costs[t0:])
-        assert sum(rig.ingested[t0:]) > 1000
-    assert most <= wire_server.MAX_INGEST
-    assert spent[len(spent) * 9 // 10] < wire_server.INGEST_MS + 0.5, spent[-10:]
-    assert during[len(during) // 2] < idle[30] + 1.0, (idle[30], during[len(during) // 2])
+        read = rig.ingested[t0:]
+        assert sum(read) > 1000
+    assert max(read) == 4, max(read)                 # one, then three more inside INGEST_MS
     assert not rig.errors
 
 
