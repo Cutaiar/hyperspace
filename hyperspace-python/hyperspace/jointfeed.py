@@ -1,17 +1,16 @@
-"""A body's joints as route sources: a `[[devices]]` entry of kind `joints`
+"""A body's joints as route sources: a devices-list entry of kind `joints`
 reads the body of a depth sensor and feeds each chosen joint's place under its
 own role, so a route can drive any knob from a wrist or a head.
 
-    [[devices]]
-    role = "people"           # the scheme: people:room2/first/r_wrist.x
-    kind = "joints"
-    device = "room2"          # the depth sensor whose body it reads
-    source = "people"         # "people": the first person a pose model finds
-                              # (a Kinect v2); "fit": the body fitted to the cloud
-    joints = ["l_wrist", "r_wrist", "head"]     # names from `bodyspec.JOINTS`
-    centre = [0.0, 0.0]       # metres, the cloud's x and y that read 0.5
-    reach = 1.0               # metres either side of it that reach 0 and 1
-    hold = true               # a joint not seen keeps its last place
+    { "role": "people",         // the scheme: people:room2/first/r_wrist.x
+      "kind": "joints",
+      "device": "room2",        // the depth sensor whose body it reads
+      "source": "people",       // "people": the first person a pose model finds
+                                // (a Kinect v2); "fit": the body fitted to the cloud
+      "joints": ["l_wrist", "r_wrist", "head"],   // names from `bodyspec.JOINTS`
+      "centre": [0.0, 0.0],     // metres, the cloud's x and y that read 0.5
+      "reach": 1.0,             // metres either side of it that reach 0 and 1
+      "hold": true }            // a joint not seen keeps its last place
 
 **The lanes** are `<device>/<who>/<joint>.x` and `.y` (`people:room2/first/r_wrist.y`;
 `<who>` is `first` for the pose model's first person and `fit` for the fitted

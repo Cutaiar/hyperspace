@@ -37,21 +37,20 @@ On another Mac, or with a USB webcam, pick the camera on channel A's menu
 ## The skeleton
 
 A `joints` device (`hyperspace/jointfeed.py`) reads the body of a depth
-sensor and feeds each joint's x and y as 0–1 lanes under its role. In
-`~/Hyperspace/config.toml`, beside the Kinect's own entry:
+sensor and feeds each joint's x and y as 0–1 lanes under its role. Add an
+entry to the devices list (`devices.json`) beside the Kinect's own, which is
+found by itself as `room2` (or whatever role it has):
 
-```toml
-[[devices]]
-role = "people"
-kind = "joints"
-device = "room2"          # the kinect2 entry's role
-source = "people"         # the pose model's first person; "fit" is the fitted body
-joints = ["r_wrist"]
-centre = [0.0, 0.0]       # metres in the cloud's frame that read 0.5
-reach = 1.0               # metres to either end of the lane
+```json
+{ "role": "people", "kind": "joints", "device": "room2", "source": "people",
+  "joints": ["r_wrist"], "centre": [0.0, 0.0], "reach": 1.0 }
 ```
 
-The patch routes `people:room2/first/r_wrist.x` and `.y` onto `point.1.x` and
+`device` is the Kinect's role; `source` is the pose model's first person
+(`people`) or the fitted body (`fit`); `centre` is the metres in the cloud's
+frame that read 0.5 and `reach` the metres to either end of the lane.
+
+The patch routesThe patch routes `people:room2/first/r_wrist.x` and `.y` onto `point.1.x` and
 `point.1.y` by position. The lanes are in the cloud's frame, in metres about
 `centre`: if the Point lands off your hand, move `centre` (its y is the height
 of the sensor's optical axis, not the floor) and shrink or grow `reach`. Turn
