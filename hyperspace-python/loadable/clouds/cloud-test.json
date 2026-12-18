@@ -14,7 +14,7 @@
    {
     "kind": "cloud",
     "instance": 2,
-    "device": "room"
+    "device": "kinect-360"
    },
    {
     "kind": "cloud",
@@ -520,7 +520,7 @@
  "media": {
   "channels": {}
  },
- "note": "Plan 93's test patch: three point-cloud nodes. cloud names the recorded device scan, wired into the scene, four copies orbiting on a grid, turned; cloud.2 names the Kinect role room, wired, moved right, white points; cloud.3 names no device and is unwired — pick it a device and wire it on GRAPH.",
+ "note": "Plan 93's test patch: three point-cloud nodes. cloud names the recorded device scan, wired into the scene, four copies orbiting on a grid, turned; cloud.2 names the Kinect role kinect-360, wired, moved right, white points; cloud.3 names no device and is unwired — pick it a device and wire it on GRAPH.",
  "state": {
   "shape.1": {
    "spin": {

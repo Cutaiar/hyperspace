@@ -6,11 +6,11 @@
     uv run python tools/hands_tape.py synth tests/fixtures/hands/synthetic.json
     uv run python tools/hands_tape.py styles tests/fixtures/hands/synthetic.json
 
-`record` needs the camera: it opens the tracker in `[hands] mode` (or
---mode) and keeps every frame for --seconds — features, confidence and
+`record` needs the camera: it opens the tracker in the hands entry's `mode`
+(this Mac's ``devices.leap`` over the device list's; or --mode) and keeps every frame for --seconds — features, confidence and
 the full skeleton of each hand — as JSON (hyperspace/hands/tape.py).
 Move both hands through the box, open and closed, in and out of it.
-Everyone else replays it: `[hands] tape = "<path>"` in config.toml plays
+Everyone else replays it: `"tape": "<path>"` in ``devices.leap`` plays
 it in the app instead of the camera (with `enabled = true`), and the
 tests replay every tape under tests/fixtures/hands/.
 
@@ -71,10 +71,11 @@ def main() -> None:
 
 
 def _record(args) -> None:
-    from hyperspace import config
+    from hyperspace import config, devicesettings, library
     from hyperspace.hands.core import LeapSource
 
-    mode = args.mode or (config.hands_entry(config.load()) or {}).get("mode", "desktop")
+    entry = {"role": devicesettings.LEAP, **(config.hands_entry(config.load()) or {})}
+    mode = args.mode or devicesettings.over(library.home(), entry).get("mode", "desktop")
     try:
         src = LeapSource(mode)
     except ImportError as e:

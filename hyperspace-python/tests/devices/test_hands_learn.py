@@ -74,7 +74,7 @@ def test_a_hand_learn_lands_a_push_on_the_axis_that_moved(app, tmp_path):
     # with no MidiIO anywhere, the row still lands
     audio, _ = engine()
     reg = build_registry(ViewState(), Control(audio), audio,
-                         Library(tmp_path / "bare").install)
+                         Library(tmp_path / "bare").meta_state)
     declare_nodes(reg, "instances", ["instances.1"])     # the shape's copies' node
     table = Bindings.load(tmp_path / "bare" / "bindings.json")
     learn, router = Learn(reg, table), Router(reg, table)

@@ -23,7 +23,7 @@ def roles(raw) -> list[str]:
 def toml(home, text) -> dict:
     p = home / "config.toml"
     p.write_text(text)
-    return config.load(p)
+    return config.read_toml(p)
 
 
 LISTED = """

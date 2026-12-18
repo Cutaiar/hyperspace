@@ -67,7 +67,7 @@ def test_the_outlets_are_drawn_and_the_lanes_cables_end_on_them(rig):
 
 def test_the_chevron_unfolds_the_analyzers_and_folds_them_again_and_nothing_is_saved(rig, monkeypatch):
     st = _frames(rig)
-    pre, show = rig.loaded_patch, rig.lib.install
+    pre, show = rig.loaded_patch, rig.lib.meta_state
     before = (dict(pre.layout), dict(show.layout), list(pre.groups or ()), pre.is_dirty())
     ui_graph.toggle_open(st, HEAD)
     st = _frames(rig)
@@ -112,7 +112,7 @@ def test_the_expand_all_chip_unfolds_every_interface_and_collapse_all_folds_it_b
 
 
 def test_a_position_saved_under_the_interface_id_is_where_it_is_drawn_folded_or_not(rig):
-    show = rig.lib.install
+    show = rig.lib.meta_state
     show.layout.update({HEAD: [120, 60], "device:scar-1": [400, 80]})
     st = _frames(rig, 5)
     assert tuple(st["applied"][HEAD]) == (120.0, 60.0)
@@ -128,14 +128,14 @@ def test_a_position_saved_under_the_interface_id_is_where_it_is_drawn_folded_or_
 
 def test_a_tidy_with_a_folded_interface_lays_it_out_on_this_panel_alone(rig):
     st = _frames(rig)
-    rig.lib.install.layout.update({HEAD: [7, 13], "device:room": [50, 60]})
+    rig.lib.meta_state.layout.update({HEAD: [7, 13], "device:room": [50, 60]})
     for _ in range(3):
         frame(rig.panel, "graph")
     said = ui_graph.tidy(rig.panel, st, st["view"])
     assert said != ui_graph.ALREADY_TIDY
-    shows = ui_graph.own_layout(rig.panel).placed(layout_map(rig.lib.install))
+    shows = ui_graph.own_layout(rig.panel).placed(layout_map(rig.lib.meta_state))
     assert HEAD not in shows and "device:room" not in shows
-    assert rig.lib.install.layout[HEAD] == [7, 13]      # the engine's map: the file's
+    assert rig.lib.meta_state.layout[HEAD] == [7, 13]      # the engine's map: the file's
     assert not st["view"].cluster(HEAD).open, "a tidy does not unfold"
 
 

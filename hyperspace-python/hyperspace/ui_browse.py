@@ -5,7 +5,7 @@ the side pane.
 **open** brings up the Mac's own file dialog (portable_file_dialogs, as MEDIA's
 and AUDIO's) on the folder the off-air deck's patch sits in. A pick loads that
 patch onto the deck **off air**, by the pads' road (the library's ``load`` with
-``off_air``, `DeckInstall.load_named`: refused while the crossfader is between
+``off_air``, `DeckMetaState.load_named`: refused while the crossfader is between
 its ends); the fade takes it on air. With no meta controller (a test's panel)
 it loads onto the panel's deck.
 
@@ -31,7 +31,7 @@ Drive, so that is ``My Drive/Hyperspace/loadable``). The folder picked is the
 patch's folder (a new one made in the dialog too) and the file name typed its
 name (`save_name`); a place outside the library's patches folder is refused in
 words, as a pick is, since no load, pad or list would find a patch there. A
-name that is free is `Install.save_named`'s new patch (`ui_loadable.save_named`);
+name that is free is `MetaState.save_named`'s new patch (`ui_loadable.save_named`);
 a file already there is the one the dialog asked to replace, so the deck is
 written over that patch and its old text goes to the trash (``save_as``,
 `Library.save_as`).
@@ -311,7 +311,7 @@ def save_name(home: Path, path: Path) -> str | None:
 
 def save_at(panel, path: Path) -> str | None:
     """Save the panel's deck at `path`, picked in the save dialog: a new patch
-    where the name is free (`Install.save_named`), and over that patch where a
+    where the name is free (`MetaState.save_named`), and over that patch where a
     file is already there — the dialog asked to replace it, and its old text
     goes to the trash (``save_as``, landed in the next frame). The name sent,
     or None with why on the footer; what the library refuses as the save

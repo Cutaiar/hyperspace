@@ -29,7 +29,7 @@ def _home(tmp_path, entry: str) -> tuple[Path, list[dict]]:
     (home / "clouds").mkdir(parents=True)
     shutil.copyfile(FIXTURE, home / "clouds" / FIXTURE.name)
     (home / "config.toml").write_text(entry)
-    cfg = config.load(home / "config.toml")
+    cfg = config.read_toml(home / "config.toml")
     return home, config.devices(cfg)
 
 

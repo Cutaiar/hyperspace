@@ -231,10 +231,9 @@ def _a_launch_waits_for_its_read(monkeypatch):
     loaded machine can pass, and then says the library isn't answering, as it should (row
     803). Tests are about what that read found, so the ceiling is out of reach; the
     stalled tests of `tests/devices/test_device_list_disk.py` set their own."""
-    from hyperspace import devicelist, displays
+    from hyperspace import devicelist
 
     monkeypatch.setattr(devicelist, "LAUNCH_S", devicelist.SYNC_S)
-    monkeypatch.setattr(displays, "LAUNCH_S", displays.SYNC_S)
 
 
 @pytest.fixture(autouse=True)
@@ -364,17 +363,6 @@ def leave_no_undo() -> None:
     undo._loading = None
 
 
-def opened_last(home, show: str):
-    """A home whose last opened show is `show` (library.LAST_INSTALL)."""
-    from pathlib import Path
-
-    from hyperspace import machinestore
-
-    home = Path(home)
-    machinestore.write(home, machinestore.LIBRARY, {"last_install": show})
-    return home
-
-
 # ------------------------------------------------ a home like the owner's
 
 # in NIGHT TWO: a pad of clip row 4 the owner re-aimed, as its desk row,
@@ -418,7 +406,7 @@ def boot_home(home):
     control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, control, audio, lib.install,
+    reg = build_registry(view, control, audio, lib.meta_state,
                          fx=FxState())
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
@@ -429,7 +417,7 @@ def boot_home(home):
     lib.attach(reg)
     router = routing.Router(reg, table)
     loaded_patch = loadable.LoadedPatch(lib, reg, router)
-    lib.install.load_startup()
+    lib.meta_state.load_startup()
     return SimpleNamespace(lib=lib, reg=reg, view=view, control=control, chain=chain,
                            router=router, loaded_patch=loaded_patch, clock=clock, home=home)
 

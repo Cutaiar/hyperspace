@@ -269,7 +269,7 @@ def test_one_name_for_two_controllers_keeps_the_files_and_ours_moves_with_its_ho
     a = DeviceList(root, one, seed=[])
     b = DeviceList(root, two, seed=[])
     before = (root / FILE).read_text()
-    players = Players(one / "players.json")
+    players = Players(one)
     ctx = devices.Context(players=players)
     reg = devices.DeviceRegistry([], ctx, store=a)
     a.adopt(midi_entry("Foo Bar"))
@@ -307,7 +307,7 @@ def test_one_name_for_two_controllers_keeps_the_files_and_ours_moves_with_its_ho
     _, home, store = _a_rename_waiting_from_last_run(tmp_path / "launch")
     assert store.renames == [("foo-bar", "foo-bar-2")]
     assert not store._dirty
-    players = Players(home / "players.json")
+    players = Players(home)
     players.hold("foo-bar", 2)
     reg = devices.DeviceRegistry(store.checked()[0], devices.Context(players=players), store=store)
     reg.watch()

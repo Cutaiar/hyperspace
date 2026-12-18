@@ -229,7 +229,7 @@ SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.sel
 # step and no dirty dot
 POSE_IDS = tuple(f"{SHAPE}.phase.{name}" for name in PLANE_NAMES)
 # the meta controller's params that are one per `Deck`. They
-# close over one deck (`preset.*` its `DeckInstall`, `deck.chase` its registry's
+# close over one deck (`preset.*` its `DeckMetaState`, `deck.chase` its registry's
 # `chasing`, `totem.*` and `poi.*` their `on_reg`), so they cannot be a shared meta param,
 # which `Registry.add` makes one object on every deck. They count as the meta controller's
 # for `routing.meta_refusal` and the one-layer test, and stay each deck's own object.
@@ -2745,7 +2745,7 @@ def build_registry(view, control, audio, bank=None, fx=None,
     fresh one stands in when there is no renderer — and `media` (media.channels.MediaState, the
     channels the ``channel.<c>.*`` params write; kept as ``r.media``, the
     one the loadable patch's bins and the renderer read). `bank` is the open project
-    (library.Install), whose loadable patch slots the ``preset.*`` params
+    (library.MetaState), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to
     restart the process (``app.restart``; app.py polls a flag) — a no-op
     without a host. The panel adds nothing: its own state is no param.
@@ -3137,7 +3137,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                          "own from → to. Own it with a hand or LFO to ride the depths.")
 
     # ---- the loadable patch bank ----
-    if bank is not None:                   # library.Install: the bank of loadable patch names
+    if bank is not None:                   # library.MetaState: the bank of loadable patch names
         g = "preset"
         names = lambda: [n or f"SLOT {k + 1}" for k, n in enumerate(bank.bank)]
         # active is −1 until a loadable patch loads: no choice selected, no LED lit
@@ -3153,7 +3153,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                # SAVE held and a pad tapped: a new loadable patch into
                # that slot, filled or empty; the old loadable patch stays listed
                save_into=bank.save_into,
-               tip="The install's twenty-four pads: the desk's clip rows 1, 4 and 5, the "
+               tip="The meta controller's twenty-four pads: the desk's clip rows 1, 4 and 5, the "
                    "first eight on F1–F8. Each one points at a patch — the whole "
                    "performance: the look, its routes, its LFOs and macros, never the "
                    "tempo, the hands or the analyzer. Hold SAVE (track 8's clip stop) "
@@ -3201,7 +3201,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
         # while the show names one — the light the desk's OVERDUB shows
         r.trigger("preset.home", "Home", bank.home, group=g,
                   lit=lambda: bool(bank.startup),
-                  tip="Home: load this install's startup patch into the deck off air — "
+                  tip="Home: load the meta controller's startup patch into the deck off air — "
                       "the Home key (fn ← on a laptop) and OVERDUB (B11) on the desk. "
                       "The room does not move. The line at the foot of the window says "
                       "whether ⌘Z takes it back.")

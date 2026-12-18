@@ -62,7 +62,14 @@ holds a device of its own as ``analyzer`` while a file still names the old analy
 this Mac's copy of it; then the one-purpose files an older build kept in the home
 (``last_install`` or ``last_show``, ``recent_patches``, ``launch_opens``, ``ui.json``,
 ``windows.json``) into this Mac's store, ``<home>/machine.json``, and removed
-(`migration.machinestore`). ``--apply`` copies each into ``<home>/machine-backup-<stamp>/``
+(`migration.machinestore`). Last, once the shows are install files, the install this Mac
+opened last (else the library's one install) becomes its meta controller, the store's
+``meta`` (`fold_meta`), on a library already moved too; then devices by their catalog
+roles, a group's devices as its analyzers, the device list's analyzers as a group and in
+this Mac's meta controller, `installs/` and `displays.json` moved into `.migrated/`, and
+this Mac's `hands.json` and display rows as its device settings (`devices_and_meta`,
+`migration.devicesmeta`). ``--apply`` copies each into
+``<home>/machine-backup-<stamp>/``
 before writing it; ``--to`` leaves them alone. With no library there (the Drive
 unmounted), this Mac's own files are still lifted, and the run then stops.
 
@@ -152,11 +159,15 @@ def machine_home() -> Path:
 
 
 def configured_library(home: Path) -> Path:
-    """The config's ``[library] path`` (home/config.toml, an older form read as it is
+    """The library the store names (``library.path`` in home/machine.json), else
+    the config's ``[library] path`` (home/config.toml, an older form read as it is
     lifted), else `home`. A config.toml that won't parse raises LookupError: the run
     never falls back to the home then."""
     from hyperspace import config
     from tools.migration import machine
+    stored = config.load(home)["library"]["path"]
+    if stored:
+        return Path(stored)
     cfg_path = home / config.FILE
     if cfg_path.is_file():
         cfg = machine.read_config(cfg_path)
@@ -776,7 +787,7 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
                 continue
             # it opens in the new reader, before its show goes
             try:
-                names.install._take(json.loads(data), dest, dest.name)
+                names.meta_state._take(json.loads(data), dest, dest.name)
             except (LibraryError, ValueError, TypeError) as e:
                 left.append(f"{path.name}: its install file does not open ({e}) — left as it is")
                 continue
@@ -784,6 +795,39 @@ def install_plan(library: Path) -> tuple[list[InstallMove], list[str]]:
     if made and (library / INSTALLS).is_dir() and not any((library / INSTALLS).iterdir()):
         (library / INSTALLS).rmdir()
     return todo, left
+
+
+def fold_meta(home: Path, library: Path, *, apply: bool) -> list[str]:
+    """This Mac's last install as its meta controller (`migration.machinestore.meta_plan`),
+    said, and written with `apply`; a line per failure."""
+    from tools.migration import machinestore as store
+    state, said = store.meta_plan(home, library)
+    for words in said:
+        print(("migrate: " if apply and state is not None else
+               "would migrate: " if state is not None else "") + words)
+    return store.meta_write(home, state) if apply and state is not None else []
+
+
+def devices_and_meta(home: Path, library: Path, *, apply: bool,
+                     kept: Path | None = None) -> list[str]:
+    """Devices by catalog role, analyzers in groups and the meta controller, and
+    this Mac's device settings (`migration.devicesmeta`): said, and written with
+    `apply` (the library's half after its backup; this Mac's old files into `kept`,
+    the run's machine backup, when it made one); a line per failure."""
+    from tools.migration import devicesmeta as dm
+    head = "migrate: " if apply else "would migrate: "
+    problems: list[str] = []
+    lib_plan = dm.library_plan(library)
+    for words in dm.library_said(lib_plan):
+        print(head + words)
+    if apply and lib_plan:
+        problems += dm.library_write(lib_plan, write)
+    home_plan = dm.home_plan(home, library)
+    for words in home_plan.said:
+        print(head + words)
+    if apply and home_plan:
+        problems += dm.home_write(home_plan, home, kept)
+    return problems
 
 
 def install_write(todo: list[InstallMove]) -> list[str]:
@@ -1279,8 +1323,9 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(str(e), file=sys.stderr)
         return 2
     library = library.resolve()
+    # (`.migrated/`: a library this run's devices step has already been over)
     has_library = any((library / d).is_dir()
-                      for d in (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS))
+                      for d in (LOADABLE, OLD_LOADABLE, PROJECTS, INSTALLS, ".migrated"))
     is_open, words = running()
     print(words)
     if a.apply and is_open:
@@ -1389,8 +1434,12 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         print(f"move: {OLD_LOADABLE}/ → {LOADABLE}/, last of all")
     if a.apply:
         stale = any(_owed(p) for p in files)
+        from tools.migration import devicesmeta
+        owed108 = bool(devicesmeta.library_plan(library))
         if not (stale or retapers or installs or moves or trash or tidy or empties or old_folder
-                or stayed or table or left_over):
+                or stayed or table or left_over or owed108):
+            machine_troubles += fold_meta(home, library, apply=True)
+            machine_troubles += devices_and_meta(home, library, apply=True, kept=kept)
             print("nothing to do: this library is already moved")
             return 1 if table_problems or machine_troubles else 0
         try:
@@ -1478,9 +1527,13 @@ def main(argv: list[str] | None = None, *, picture=None, running=app_running) ->
         troubles += leftovers.apply(leftovers.plan(library, home))
         troubles += delete(empty_folders(library))
         troubles += folder_move(library)
+        troubles += fold_meta(home, library, apply=True)
+        troubles += devices_and_meta(home, library, apply=True, kept=kept)
         for words in troubles:
             print(words)
     else:
+        fold_meta(home, library, apply=False)
+        devices_and_meta(home, library, apply=False)
         print(f"would rewrite {len(writes)} as {NEW}, leave {len(untouched)} untouched "
               f"(already {NEW}), skip {len(skipped)}"
               + (f"; retaper {len(retapers)} first" if retapers else "")

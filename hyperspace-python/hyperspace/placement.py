@@ -2,7 +2,7 @@
 
 Two sources, in this order:
 
-- ``[output] monitor`` / ``control_monitor`` in config.toml — a screen
+- ``monitor`` / ``control_monitor`` in the store's ``output`` namespace — a screen
   index, or a screen's name (`match`). At 0 or above, or on a name
   that is connected, the window opens on that screen.
 - this Mac's memory — the windowed rects at the last quit (or ⌘R), the
