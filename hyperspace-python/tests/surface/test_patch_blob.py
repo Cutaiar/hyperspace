@@ -15,7 +15,7 @@ import pytest
 from support.undo import DT, SETTLE, boot
 from support.wire import ROOT
 
-from hyperspace import schema, surface, undo
+from hyperspace import routing, schema, surface, undo
 from hyperspace.library import LOADABLE
 from hyperspace.routing import Binding
 from hyperspace.surface import Batch, ClientsDevice, Command, blob
@@ -215,6 +215,12 @@ def test_the_snapshot_says_the_loaded_patch_its_dirt_and_the_lanes(rig):
     assert snap["lanes"]["host"] == [
         {"label": "Hyperspace 1", "to": []},
         {"label": "Hyperspace 2", "to": [{"id": PID, "op": "push", "enabled": True}]}]
+
+
+def test_no_row_of_the_meta_controllers_desk_reads_a_lane(rig):
+    with pytest.raises(ValueError, match="is not an op for a host source"):
+        rig.table.add(Binding("host:0", "output.dim", "set", 0.5))
+    assert not routing.is_meta_row(Binding("host:0", PID, "push", 0.5))
 
 
 def test_the_description_of_a_shown_param_says_its_widget_range_and_readout(rig):

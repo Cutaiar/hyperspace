@@ -130,10 +130,10 @@ language client uses) what the plugin's window draws:
   said, so the same words said again are news again.
 - **Lane labels:** `lanes` has every lane scheme the engine's router names,
   each lane's label and the params it is routed to. It is read from the
-  deck's live routing table, whichever file holds it (today the patch's
-  routes and `bindings.json`; the meta controller's `desk` once that holds
-  the desk's rows), so it follows that move with no change here; nothing in
-  it reads a file. The host's own scheme is
+  deck's live routing table, never a file. A lane is read only by routes,
+  and a route is the loaded patch's: a slot's mapping travels with the
+  patch, and no row of the meta controller's desk (`meta.desk`) reads a
+  lane. The host's own scheme is
   made by the fast ingest channel (R3, below). Until it lands there is no
   `host` scheme; draw the slots unlabelled.
 - **`seq` and `run`:** the event feed's place when the snapshot was built.

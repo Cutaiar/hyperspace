@@ -184,8 +184,11 @@ def lanes(deck: Any) -> dict[str, list[dict[str, Any]]]:
     """Each lane scheme `deck`'s router names (`Router.labels`): its lanes in
     order, each its ``label`` and what it is routed to (``to``: each route's
     target param ``id``, ``op`` and whether it is ``enabled``), the routes
-    read from the table as its router resolves their sources
-    (`Router.lane`)."""
+    read from the deck's live table as its router resolves their sources
+    (`Router.lane`). A lane is read by routes alone (the referee refuses any
+    other op on a lane source, `Bindings.refusal`), and a route is the loaded
+    patch's (`routing.is_meta_row`): no row of the meta controller's desk
+    reads a lane."""
     router = getattr(deck, "router", None)
     out: dict[str, list[dict[str, Any]]] = {
         str(sc): [{"label": str(n), "to": []} for n in names or ()]
