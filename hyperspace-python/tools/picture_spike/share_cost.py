@@ -16,6 +16,10 @@ spike's finish run does), and `Shared.frame` alone on the CPU. The cases:
   none of which is copied anew, so an atlas publish draws no cell.
 - **N clients, active**: as idle, every thumbnail copied anew every frame,
   so every atlas publish (at most `NODES_HZ` a second) draws all 40 cells.
+- **1 panel**: what a panel in its own process holds with every picture
+  page open: output 1's picture and three atlases of 40 cells (the node
+  thumbnails, the effect picker's tiles and the media folder's thumbnails,
+  each a stand-in of 40 textures), every cell changed every frame.
 
 The frames run back to back, not paced: the atlas's rate follows a clock
 that advances 1/60 s a frame. With ``--publisher syphon`` (macOS) the
@@ -107,7 +111,8 @@ def run(a) -> dict:
     s = scene_view()
     thumbs = Thumbs(ctx)
     deck = SimpleNamespace(renderer=SimpleNamespace(thumbs=thumbs))
-    cases = [(0, "idle"), (1, "idle"), (1, "active"), (2, "idle"), (2, "active")]
+    cases = [(0, "idle"), (1, "idle"), (1, "active"), (2, "idle"), (2, "active"), (1, "panel")]
+    atlases = [shared.atlas_key(k, 1) for k in shared.ATLASES]
     out = {"gl": ctx.info.get("GL_RENDERER"), "size": [w, h], "publisher": a.publisher,
            "frames": a.frames, "cases": []}
     for clients, state in cases:
@@ -118,8 +123,10 @@ def run(a) -> dict:
             t[0] += 1 / 60
             for c in range(clients):
                 sh.ask_onair(f"client.{c}")
-                sh.ask_nodes(f"client.{c}", shared.nodes_key(1), deck, dict.fromkeys(NODES, "picture"))
-            if state == "active":
+                for key in atlases if state == "panel" else atlases[:1]:
+                    sh.ask_atlas(f"client.{c}", key, shared.NodeCells(deck),
+                                 {n: (n, "picture") for n in NODES})
+            if state in ("active", "panel"):
                 thumbs.touch(t[0])
             before = sum(p.frames for k, p in sh.pics.items() if k != shared.ONAIR)
             ctx.finish()

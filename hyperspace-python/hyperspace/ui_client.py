@@ -47,9 +47,11 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   it says of a batch is its answer once that has come back, a frame or two
   after it is first asked, and nothing until then. `questions` are the engine's open
   questions, which the panel's modal draws.
-- **GRAPH's pictures and costs** (`picture`, `ask_pictures`, `thumbnails`,
+- **GRAPH's pictures and costs** (`picture`, `ask_pictures`, `share`, `thumbnails`,
   `costs`, `effect_errors`, `wants`, `holds`, `graph_epoch`, `node_lines`): a node's
-  thumbnail, the canvas's backdrop and inset by name, what each render node
+  thumbnail, the canvas's backdrop and inset by name (in a panel process
+  through the host's `pictures`, a `media.remote.Pictures`, which reads
+  what the engine publishes into the panel's own context), what each render node
   costs on the GPU, the effects that do not compile, what the patch wants
   that is not here, whether it holds a node and its graph's epoch, read at
   once (`wants` once a frame).
@@ -227,7 +229,7 @@ class PanelClient:
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
-                 seconds: Callable[[], float] = time.monotonic):
+                 seconds: Callable[[], float] = time.monotonic, pictures: Any = None):
         self.api, self.device = api, device
         got = api.hello("panel", role=PANEL, pointer=pointer)
         if not hasattr(got, "id"):
@@ -247,6 +249,9 @@ class PanelClient:
         now = api.events(-1)                    # the feed's place now: a gap, its sequence number
         self.seq, self.run = now["seq"], now["run"]
         self.presses: list[tuple[str, str | None]] = []   # heard, until `take_presses`
+        self.pictures = pictures                # the panel process's pictures, None in the engine's
+        if pictures is not None:
+            pictures.attach(self.share)
         self._kept()
 
     def _kept(self) -> None:
@@ -289,6 +294,9 @@ class PanelClient:
         if self.lands:
             self._ticks += 1 / 60
             self.device.poll(1 / 60, self._ticks)
+        pics = self.__dict__.get("pictures")
+        if pics is not None:
+            pics.frame()
         for pid, e in self.api.take_feed(self.me).items():
             self.mirror[pid] = e
         got = self.api.events(self.__dict__.get("seq", -1), self.__dict__.get("run"))
@@ -465,14 +473,27 @@ class PanelClient:
 
     def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
         """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
-        None while it is not made, or refused."""
+        None while it is not made, or refused. In a panel process a texture
+        is its own context's, read from what the engine publishes (`pictures`)."""
+        pics = self.__dict__.get("pictures")
+        if pics is not None and pics.owns(kind):
+            return pics.picture(kind, pid, at)
         got = self.api.picture(self.me, kind, pid, at)
         return got if isinstance(got, dict) else None
 
     def ask_pictures(self, kind: str, ids: list[str] | dict[str, str], play: str | None = None) -> None:
         """These pictures are shown this frame, and `play`'s loop plays
         (`Surface.ask_pictures`); a ``node`` ask may map each to how it is found."""
+        pics = self.__dict__.get("pictures")
+        if pics is not None and pics.owns(kind):
+            pics.ask(kind, ids, play)
+            return
         self.api.ask_pictures(self.me, kind, ids, play)
+
+    def share(self, kind: str, pid: str = "", ids: Any = None) -> dict[str, Any] | Refusal:
+        """A picture published for this panel in another process while it
+        asks (`Surface.share_picture`): where to read it, its size and frame."""
+        return self.api.share_picture(self.me, kind, pid, ids)
 
     def thumbnails(self) -> dict[str, int] | None:
         """What GRAPH's thumbnails cost the last frame (`Surface.thumbnails`); None: none."""

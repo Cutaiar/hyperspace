@@ -10,7 +10,8 @@ receives the first two and sends the third.
   IOSurface); the receiving end is the app's own `media.syphon.SyphonSource`
   (a Syphon client's rectangle texture), reading the server's frame at
   every reader frame or only on Syphon's new-frame signal (`run`'s
-  ``--read``). The server is found by name in Syphon's directory while the
+  ``--read``); ``paced``, every frame with the signals' times heard by a
+  `media.remote.Pace`, which the reader's loop sleeps by. The server is found by name in Syphon's directory while the
   processes set up.
 - ``s2``, raw IOSurface: the sending end makes a global IOSurface and sends
   its id; each frame its picture is blitted into the surface, or drawn into
@@ -35,6 +36,7 @@ import moderngl
 from . import common as C
 
 OPTIONS = ("none", "s1", "s2", "s3")
+READS = ("every", "signal", "paced")     # how a Syphon reader reads (`SyphonIn`)
 NEEDS_MACOS = frozenset({"s1", "s2"})
 
 
@@ -119,14 +121,16 @@ def find_syphon(name: str, poll, timeout: float = 10.0):
 
 
 class SyphonIn(In):
-    """`every_frame`: the frame read at every `frame()`, not only on Syphon's signal."""
+    """`every_frame`: the frame read at every `frame()`, not only on Syphon's
+    signal; `pace` (a `media.remote.Pace`) hears each signal's time."""
 
-    def __init__(self, desc, ctx, poll=lambda: None, every_frame=False, **_):
+    def __init__(self, desc, ctx, poll=lambda: None, every_frame=False, pace=None, **_):
         from hyperspace.media.syphon import SyphonSource
 
         found = find_syphon(desc["syphon"], poll)
         self.src = SyphonSource(f"syphon:spike/{desc['syphon']}", lambda: found,
-                                every_frame=every_frame)
+                                every_frame=every_frame,
+                                heard=pace.signal if pace is not None else None)
         self.src._opened()
 
     def frame(self):

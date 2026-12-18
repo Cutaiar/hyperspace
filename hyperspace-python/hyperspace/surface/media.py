@@ -430,6 +430,18 @@ def thumb_picture(surface: Any, by: Any, sid: str) -> dict[str, Any] | None:
     return None if tex is None else _texture(tex, True)
 
 
+def thumb_texture(surface: Any, by: Any, sid: str) -> tuple[Any, Any, Any] | None:
+    """Source `sid`'s thumbnail as `thumb_picture` finds it: (its texture,
+    the corners of its picture, ``uv0`` and ``uv1``); None until the
+    renderer has it."""
+    deck = surface.deck_of(by)
+    r, folder = getattr(deck, "renderer", None), handle(surface, deck, "folder")
+    if r is None or folder is None or not hasattr(r, "ui_texture"):
+        return None
+    tex = r.ui_texture(_thumb_key(folder, sid))
+    return None if tex is None else (tex, *_uv(True))
+
+
 def thumbs(surface: Any) -> dict[str, Any]:
     """The thumbnails' state on the surface: decoded or decoding, least
     recently asked first, and the decodes running now by key (one let go
