@@ -88,8 +88,8 @@ BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "
                     "learnspec", "undospec")
 # above both: the panel, the edit layer, the control API and the headless tools, which may
 # read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
-# the package's)
-ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "surface")
+# the package's; `browser`: the browser bridge, a process of its own importing none of it)
+ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "surface", "browser")
 
 # The named surface: every way a patch module reaches a module of the meta controller's today,
 # (module, what it imports, the names) and why. A new crossing fails the wall until it is named

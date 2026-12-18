@@ -124,6 +124,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the hid reader notes each button's presses per report on its own thread, as it sums the gyro (`hid.Turn`), and `Pad.poll` takes them, so a press seen by any report is a press for one frame.
 - **Cost while it stays:** at 60 frames a second a tap under about 17 ms is lost, and one under a slow frame's length when the app stutters; the performer taps again. GLFW pads have the same limit and no reader thread to fix it on.
 
+### bridge-session-polls
+
+- **Where:** `hyperspace/browser/bridge.py:Session._run`
+- **What it does now:** each browser's session thread takes its queued requests, then waits on the engine with `Engine.poll(TICK_S)`, in turn: a request from the browser waits up to `TICK_S` (10 ms) before its thread takes it, and an idle session wakes a hundred times a second.
+- **The proper fix:** the session thread waits on one `zmq.Poller` over its engine sockets and an inproc socket the HTTP threads signal when they queue a request, so a request wakes it at once and an idle session sleeps; the client's `_read` taking a poller of the caller's would let it.
+- **Cost while it stays:** up to 10 ms on each request a browser sends, and a wake every 10 ms for each open session (`MAX_SESSIONS` at most).
+
 ### client-batch-joins-held-step
 
 - **Where:** `hyperspace/surface/engine.py:Surface._push`
