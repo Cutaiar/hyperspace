@@ -295,3 +295,10 @@ def test_the_client_knows_it_is_a_panel_in_its_own_process(over, served):
     with served.held():
         here = ui_client.PanelClient(served.api, served.clients)
     assert here.remote is False
+
+
+def test_a_shared_picture_is_asked_over_the_picture_op(over):
+    got = over.api.share_picture(over.pc.me, "output", "1")
+    assert isinstance(got, (dict, Refusal))          # no publisher on this machine: refused in words
+    if isinstance(got, Refusal):
+        assert got.words

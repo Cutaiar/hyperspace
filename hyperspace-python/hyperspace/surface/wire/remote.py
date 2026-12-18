@@ -508,6 +508,18 @@ class RemoteSurface:
 
     # ---- pictures: the host's provider ----
 
+    def share_picture(self, by: Any, kind: Any, pid: Any = "", ids: Any = None) -> dict[str, Any] | Refusal:
+        """Where picture `pid` of `kind` is published for another process, asked now over
+        the ``picture`` op (`Surface.share_picture`)."""
+        msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
+        if ids is not None:
+            msg["ids"] = list(ids)
+        got = self.conn.ask(msg)
+        if got.get("op") == "picture":
+            return got.get("picture", {})
+        r = got.get("refusal")
+        return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
+
     def picture(self, by: Any, kind: str, pid: str, at: float | None = None) -> Any:
         return self.pictures.picture(kind, pid, at)
 
