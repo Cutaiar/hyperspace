@@ -1057,6 +1057,27 @@ def test_a_client_feeds_only_lanes_of_its_own(rig, eng, daw):
         ctx.destroy(linger=0)
 
 
+def test_the_client_refuses_a_lane_the_engine_would_drop_and_keeps_feeding_the_rest(rig, daw):
+    """A bad name, or one lane past the welcome's ``max_lanes``, is refused in
+    words at the client, so the lanes it already feeds keep landing."""
+    from hyperspace import ingest
+
+    assert wire_client.LANE.pattern == ingest.LANE.pattern
+    with pytest.raises(EngineError) as bad:
+        daw.ingest("x.y", 0.5)
+    assert bad.value.code == "bad-value"
+    most = daw.welcome["max_lanes"]
+    for i in range(most):
+        daw.ingest(f"a{i}", 0.25)
+    with pytest.raises(EngineError) as more:
+        daw.ingest("one-more", 0.5)
+    assert more.value.code == "refused" and str(most) in str(more.value)
+    daw.ingest("a0", 0.75)
+    got = rig.frames(1, _lanes)
+    assert len([n for n in got if n.startswith("daw.")]) == most
+    assert got["daw.a0"] == pytest.approx(0.75)
+
+
 def test_a_clients_lanes_go_when_its_session_ends_and_the_others_stay(rig, eng, daw):
     with rig.held():
         eng.ingest("a", 0.25)

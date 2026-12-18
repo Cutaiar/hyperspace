@@ -64,6 +64,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -88,6 +89,13 @@ class EngineError(RuntimeError):
     def __init__(self, code: str, words: str):
         super().__init__(f"{code}: {words}")
         self.code, self.words = code, words
+
+
+# a lane's name as the engine takes it (`ingest.LANE`): a message naming one
+# it refuses, or more than the welcome's ``max_lanes``, is dropped whole
+LANE = re.compile(r"[A-Za-z0-9_-]{1,32}")
+LANE_WORDS = "a lane is named by 1 to 32 letters, digits, '_' or '-', not {lane!r}"
+LANES_WORDS = "a client feeds at most {most} lanes; {lane!r} would be one more"
 
 
 @dataclass(frozen=True)
@@ -380,6 +388,12 @@ class Engine:
         monotonic clock (None: unsaid); never waits (see the module)."""
         if self.ingest_sock is None:
             raise EngineError("role", f"a {self.role} client may not ingest")
+        if lane not in self.lanes:
+            if not LANE.fullmatch(lane):
+                raise EngineError("bad-value", LANE_WORDS.format(lane=lane))
+            most = int(self.welcome.get("max_lanes", 0))
+            if len(self.lanes) >= most:
+                raise EngineError("refused", LANES_WORDS.format(most=most, lane=lane))
         self.lanes[lane] = [float(value), None if at is None else float(at)]
         try:
             self.ingest_sock.send(self.ingest_key + json.dumps({"lanes": self.lanes}).encode(), zmq.NOBLOCK)
