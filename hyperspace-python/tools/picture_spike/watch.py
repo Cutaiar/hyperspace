@@ -1,6 +1,6 @@
 """A client in another process reading the running app's shared pictures over
 Syphon, as Telephone or the plugin would: macOS only, with the app running
-and a ``control`` entry in its config.toml (`surface.wire.server`).
+and serving the control API (`surface.wire.server`).
 
     uv run python -m tools.picture_spike.watch [--seconds 20] [--read every|signal] [--nodes shape.1 ...]
 
