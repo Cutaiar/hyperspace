@@ -286,6 +286,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a `to_json`/`from_json` for `View` and what it holds, the refs as tagged objects, and the panel rebuilding its `View` from that; then the read sent only when it moved (its `epoch` and the readings' serial), its readings apart from its shape, so a frame sends kilobytes, not the whole view.
 - **Cost while it stays:** GRAPH cannot be drawn in another process, the encoded mode checks nothing of the canvas's main read, and sent whole each frame it would be the largest message a remote panel reads.
 
+### shared-picture-names-per-mac
+
+- **Where:** `hyperspace/media/shared.py:PREFIX` (`Shared.__init__`'s `prefix`)
+- **What it does now:** a picture a client asks for is published under a name fixed per Mac: `hyperspace onair` for output 1, `hyperspace nodes <deck>` for a deck's node atlas.
+- **The proper fix:** the name says which engine publishes it as well, from `publish.machine_name()` and the engine's pid, and the `picture` reply names it as it does now, so a client reads the one it asked.
+- **Cost while it stays:** two engines on one Mac publish under the same Syphon names, and a client may read the other engine's picture.
+
 ### shared-atlas-copies
 
 - **Where:** `hyperspace/media/shared.py:Shared._draw`

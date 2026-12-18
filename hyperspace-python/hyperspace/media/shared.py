@@ -49,7 +49,7 @@ from . import live
 
 ONAIR = "onair"
 NODES = "nodes"
-PREFIX = "hyperspace"     # a server's name starts with this: ``hyperspace onair``
+PREFIX = "hyperspace"     # a server's name starts with this: ``hyperspace onair``  # DEBT: shared-picture-names-per-mac
 HOLD_S = 3.0              # an ask keeps its picture published this long
 NODES_HZ = 15.0           # the node atlas is published this many times a second at most
 CELL = (192, 108)         # one thumbnail's cell in the atlas, texels
