@@ -667,3 +667,27 @@ def test_the_ndi_name_defaults_to_the_mac_and_keeps_a_configured_one(monkeypatch
     assert publish.default_ndi_name(1) == name
     sl = Slot(2, ndi="td")
     assert publish.ask_ndi(sl, True) == "td"
+
+
+def test_the_syphon_choice_is_this_macs_kept_in_its_store_and_wins_at_launch(tmp_path, monkeypatch):
+    from hyperspace import machinestore
+
+    monkeypatch.setattr(publish.pool, "submit", lambda fn, *a: fn(*a))
+    machinestore.write(tmp_path, machinestore.OUTPUT, {"fullscreen": True})
+    one, two, three = Slot(1, syphon="from the output namespace"), Slot(2), Slot(3, window=False, syphon="td")
+    publish.ask_syphon(two, True, tmp_path, [one, two, three])
+    publish.ask_syphon(one, False, tmp_path, [one, two, three])
+    kept = machinestore.read(tmp_path, machinestore.OUTPUT)
+    assert kept[publish.SYPHON_CHOSEN] == {"1": "", "2": publish.default_syphon_name(2)}
+    assert kept["fullscreen"] is True                                  # the rest of it stays
+    fresh = [Slot(1, syphon="from the output namespace"), Slot(2), Slot(3, window=False, syphon="td")]
+    publish.apply_syphon(fresh, publish.load_syphon(tmp_path))
+    assert [s.syphon for s in fresh] == ["", publish.default_syphon_name(2), "td"]
+
+
+def test_no_syphon_choice_is_no_choice(tmp_path):
+    from hyperspace import machinestore
+
+    assert publish.load_syphon(tmp_path) == {} and publish.load_syphon(None) == {}
+    machinestore.write(tmp_path, machinestore.OUTPUT, {publish.SYPHON_CHOSEN: "not a table"})
+    assert publish.load_syphon(tmp_path) == {}

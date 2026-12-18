@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import cli, daemon, devices
+from hyperspace import cli, daemon, detected, machinestore
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -101,43 +101,36 @@ def test_owner_reads_none_when_there_is_none_or_it_will_not_read(base):
 # ---- the control entry ----
 
 
-MIDI = {"role": "desk", "kind": "midi", "enabled": True}
-PAD = {"role": "pad", "kind": "gamepad", "enabled": True}
+def _control(store) -> dict:
+    entries, _problems, _notes = store.checked()
+    return next(e for e in entries if e["kind"] == "control")
 
 
-def test_the_engines_control_entry_is_added_on_and_owned(base):
-    got = daemon.pin([MIDI, PAD], base)
-    assert got[:2] == [MIDI, PAD]
-    assert got[2] == {"role": "control", "kind": "control", "enabled": True,
-                      "dir": str(base), "owner": True}
+def _own(engine: bool, base) -> tuple:
+    return tuple((*o, daemon.control(base)) if engine and o[1] == "control" else o
+                 for o in detected.OWN)
 
 
-def test_the_users_control_entry_is_replaced_in_place_keeping_its_transport_and_roles(base):
-    mine = {"role": "api", "kind": "control", "enabled": False, "dir": "/elsewhere",
-            "transport": "tcp", "roles": ["performer"]}
-    other = {"role": "api2", "kind": "control", "enabled": True}
-    got = daemon.pin([MIDI, mine, PAD, other], base)
-    assert [e["role"] for e in got] == ["desk", "api", "pad"]
-    assert got[1] == {"role": "api", "kind": "control", "enabled": True, "dir": str(base),
-                      "owner": True, "transport": "tcp", "roles": ["performer"]}
+def test_the_app_serves_control_as_this_macs_settings_say(tmp_path, base):
+    machinestore.write(tmp_path, machinestore.DEVICES,
+                       {"control": {"transport": "tcp", "roles": ["performer"], "enabled": False}})
+    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}, usb=None, start=False),
+                               own=_own(False, base))
+    got = _control(store)
+    assert got["transport"] == "tcp" and got["enabled"] is False and "owner" not in got
 
 
-def test_a_device_using_the_control_role_gives_it_up(base):
-    taken = {"role": "control", "kind": "midi", "enabled": True}
-    got = daemon.pin([taken, PAD], base)
-    assert [(e["role"], e["kind"]) for e in got] == [("pad", "gamepad"), ("control", "control")]
-    assert daemon.pin(got, base) == got                       # a list it made comes back as it is
-
-
-def test_every_list_the_registry_takes_passes_through_its_pin():
-    off = {"role": "spare", "kind": "midi", "enabled": False}
-    reg = devices.DeviceRegistry([], devices.Context())
-    reg.pin = lambda es: [*(e for e in es if e != off), off]
-    reg.apply([])
-    assert reg.entries == [off]
-    reg.apply(reg.entries)                       # a relist of what it holds keeps it once
-    assert reg.entries == [off]
-    reg.close()
+def test_the_engine_lays_its_server_over_this_macs_settings_for_its_run_alone(tmp_path, base):
+    machinestore.write(tmp_path, machinestore.DEVICES,
+                       {"control": {"transport": "tcp", "roles": ["performer"], "enabled": False}})
+    before = machinestore.read(tmp_path, machinestore.DEVICES)
+    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}, usb=None, start=False),
+                               own=_own(True, base))
+    got = _control(store)
+    assert got["enabled"] is True and got["owner"] is True and got["dir"] == str(base)
+    assert got["transport"] == "tcp" and got["roles"] == ["performer"]      # this Mac's own
+    assert _control(store) == got                                          # every relist
+    assert machinestore.read(tmp_path, machinestore.DEVICES) == before    # nothing kept
 
 
 # ---- the command line ----

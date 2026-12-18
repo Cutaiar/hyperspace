@@ -43,6 +43,7 @@ from typing import Protocol
 
 import numpy as np
 
+from .. import machinestore
 from . import live, pool
 from .source import error
 
@@ -360,13 +361,16 @@ def close_all(slots) -> None:
 # ▸ Live, "Send over NDI"): the panel asks (`ask_ndi`), the frame takes the
 # ask with the render context current (`take_ask`, from `app._draw_render`).
 # Its Syphon server likewise (`ask_syphon`, the control API's `send_syphon`),
-# for this run alone: no file keeps it.
+# this Mac's choice kept as `SYPHON_CHOSEN` in the store's ``output``
+# namespace (`machinestore`), standing over its `syphon` at the next launch
+# (`apply_syphon`).
 # What this Mac chose is kept in `<home>/publish.here.json` — this Mac's
 # alone, never the library's, so each Mac's choice is its own — and stands
 # over the output namespace's `ndi` at the next launch (`apply_here`). A publish-only
 # output keeps that namespace's word: it is drawn only for what that gives it.
 
 HERE = "publish.here.json"
+SYPHON_CHOSEN = "syphon_chosen"   # the store's output.syphon_chosen: output number → name ("" off)
 
 
 def machine_name() -> str:
@@ -464,14 +468,37 @@ def syphon_of(slot) -> str:
     return asked if asked is not None else slot.syphon
 
 
-def ask_syphon(slot, on: bool) -> str:
+def ask_syphon(slot, on: bool, home=None, slots=None) -> str:
     """Ask for `slot`'s Syphon server on or off; the next frame makes it so.
-    The name it will publish under ("" = off)."""
-    if not can_ask(slot):  # DEBT: syphon-ask-not-kept
+    With `home`, this Mac's choice is written to its store on the pool (never
+    the asking thread), every output of `slots` as it now stands. The name it
+    will publish under ("" = off)."""
+    if not can_ask(slot):
         return slot.syphon
     name = (syphon_of(slot) or default_syphon_name(slot.n)) if on else ""
     slot.syphon_asked = name
+    if home is not None:
+        chosen = {str(sl.n): syphon_of(sl) for sl in (slots or (slot,)) if can_ask(sl)}
+        pool.submit(machinestore.keep, home, machinestore.OUTPUT, {SYPHON_CHOSEN: chosen})
     return name
+
+
+def load_syphon(home) -> dict[int, str]:
+    """Output number → Syphon name ("" = off), as this Mac last chose; {} with none."""
+    if home is None:
+        return {}
+    raw = machinestore.read(home, machinestore.OUTPUT).get(SYPHON_CHOSEN)
+    if not isinstance(raw, dict):
+        return {}
+    return {int(k): v for k, v in raw.items() if str(k).isdigit() and isinstance(v, str)}
+
+
+def apply_syphon(slots, chosen: dict[int, str]) -> None:
+    """At launch, before the publishers open: this Mac's Syphon choice over the
+    output namespace's, for each output a client may ask for (`can_ask`)."""
+    for sl in slots or ():
+        if sl.n in chosen and can_ask(sl):
+            sl.syphon = chosen[sl.n]
 
 
 def asked(slot) -> bool:

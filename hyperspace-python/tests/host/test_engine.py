@@ -17,30 +17,18 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import cli, daemon
+from hyperspace import cli, daemon, machinestore
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = [sys.executable, "-c", "from hyperspace.cli import run; run()"]
 KINETIC_TUNNEL = ROOT / "loadable" / "kinetic" / "kinetic-tunnel.json"
-# no hardware of the machine running the tests is opened, and no dream
-CONFIG = """[[devices]]
-role = "none"
-kind = "midi"
-enabled = false
-
-[dream]
-enabled = false
-
-[library]
-path = "{library}"
-"""
 UP_S = 110.0       # startup, as slow as a loaded runner's software GL makes it
 ASK_S = 60.0       # one verb, a frame or two at most once the engine runs
 
 
 @pytest.fixture
 def rig(gl_window_ok):
-    """A home with a library holding kinetic-tunnel, and an engine folder of
+    """A home with a library holding kinetic-tunnel and no dream, and an engine folder of
     its own (short: its sockets' paths have a limit); any engine left running
     is killed after."""
     top = Path(tempfile.mkdtemp(prefix="hs-"))
@@ -48,7 +36,8 @@ def rig(gl_window_ok):
     library = home / "library"
     (library / "loadable" / "kinetic").mkdir(parents=True)
     shutil.copy(KINETIC_TUNNEL, library / "loadable" / "kinetic" / KINETIC_TUNNEL.name)
-    (home / "config.toml").write_text(CONFIG.format(library=library))
+    machinestore.write(home, machinestore.LIBRARY, {"path": str(library)})
+    machinestore.write(home, "dream", {"enabled": False})
     env = dict(os.environ, HYPERSPACE_HOME=str(home), **{daemon.ENV: str(base)})
     env.pop("HYPERSPACE_FRAMES", None)
 

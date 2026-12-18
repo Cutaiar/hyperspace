@@ -2497,8 +2497,10 @@ def main(argv: list[str] | None = None) -> None:
     scans = {"pads": detected.glfw_scan}
     if not cfg.get("no_midi_look"):
         scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
+    # the app's own: the engine's control server on, with an owner token, for this run
+    own = tuple((*o, daemon.control()) if args.engine and o[1] == "control" else o for o in detected.OWN)
     device_set = detected.DeviceSet(detected.Detector(home, scans=scans),
-                                    analyzers=lambda: library.meta_state.analyzers, own=detected.OWN,
+                                    analyzers=lambda: library.meta_state.analyzers, own=own,
                                     outputs=lambda: library.meta_state.device_entries())
     # which display shows what, likewise. --laptop leaves the rows alone: not read,
     # not written, not seeded (config.laptop's one plain window, as ever)
@@ -2547,6 +2549,7 @@ def main(argv: list[str] | None = None) -> None:
     # NDI choice from the panel (publish.here.json) over the output namespace's
     if not args.laptop:
         publish.apply_here(slots, publish.load_here(home))
+        publish.apply_syphon(slots, publish.load_syphon(home))
     _open_publishers(slots, ctx, cfg.setdefault("notes", []))
 
     # the control side: imgui on the control window's context. Its swap

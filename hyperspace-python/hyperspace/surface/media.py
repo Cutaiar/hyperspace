@@ -41,7 +41,8 @@ The verbs (`commands.MEDIA_VERBS`), the ``panel`` role's alone:
 - ``send_ndi``: output `id` (its number) sends over NDI, ``on`` or not
   (`publish.ask_ndi`); the next frame makes it so.
 - ``send_syphon``: output `id` publishes as a Syphon server, ``on`` or not
-  (`publish.ask_syphon`), for this run alone; the next frame makes it so.
+  (`publish.ask_syphon`), this Mac's choice kept in its store's ``output``
+  namespace for the next launch; the next frame makes it so.
 - ``record_as``: the recorder's ``preset`` and or ``audio`` for the next
   recording (`Recorder.choose`).
 
@@ -290,11 +291,12 @@ def check(surface: Any, c: Any, deck: Any, cmd: Any) -> Landing | Refusal:
         kind = "NDI" if verb == "send_ndi" else "Syphon"
         if not publish.can_ask(slot):
             return Refusal(REFUSED, f"output {cmd.id} has no window: its {kind} is the config's")
+        home = handle(surface, deck, "home")
         if verb == "send_syphon":
             if on and (why := publish.syphon_missing()):
                 return Refusal(REFUSED, why)
-            return lambda: {"verb": verb, "id": cmd.id, "name": publish.ask_syphon(slot, bool(on))}
-        home = handle(surface, deck, "home")
+            return lambda: {"verb": verb, "id": cmd.id,
+                            "name": publish.ask_syphon(slot, bool(on), home, slots)}
 
         def send() -> dict[str, Any]:
             name = publish.ask_ndi(slot, bool(on), home, slots)

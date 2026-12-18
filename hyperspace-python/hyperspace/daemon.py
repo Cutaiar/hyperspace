@@ -18,9 +18,9 @@ when it stops; none holds a choice, and none is for editing.
   owner's token, which the command line reads, and the sockets: the control
   server's (`surface.wire.server`).
 
-`pin` is the engine's own ``control`` entry over whatever the device list
-says: the server on, in `folder`, with an owner token. The user's own
-``control`` entry gives it its role, transport and admitted roles.
+The control server is the app's own ``control`` entry (`detected.OWN`), its
+transport and admitted roles this Mac's device settings for it (the store's
+``devices.control``); `control` is what the engine lays over that for its run.
 
 A leaf: the standard library only, so the command line imports it without
 the engine."""
@@ -41,7 +41,6 @@ LOCK = "engine.lock"
 LOG = "engine.log"
 OWNER = "owner.json"
 DISCOVERY = "control.json"
-ROLE = "control"
 HOLD_S = 0.25           # how long `hold` tries for the lock: a `holder` looking holds it a moment
 
 TAKEN_WORDS = ("an engine already runs (pid {pid}); `hyperspace engine stop` stops it, "
@@ -211,26 +210,12 @@ def leftovers(pid: int, base: Path | None = None) -> list[Path]:
     return gone
 
 
-def pin(entries: list[dict], base: Path | None = None) -> list[dict]:
-    """`entries` with the engine's ``control`` entry in place of every entry of
-    kind ``control``: on, in `folder`, with an owner token; the first such
-    entry's role, transport and roles kept, and it stays where it was listed.
-    Another kind's entry under that role gives it up. A list it made comes
-    back as it is."""
-    mine = [e for e in entries if e.get("kind") == "control"]
-    first = mine[0] if mine else {}
-    pinned = {"role": first.get("role", ROLE), "kind": "control", "enabled": True,
-              "dir": str(control_dir(base)), "owner": True}
-    for key in ("transport", "roles"):
-        if key in first:
-            pinned[key] = first[key]
-    def kept(e: dict) -> bool:
-        return e.get("kind") != "control" and e.get("role") != pinned["role"]
-
-    out = [dict(e) for e in entries if kept(e)]
-    at = sum(1 for e in entries[:entries.index(first)] if kept(e)) if mine else len(out)
-    out.insert(at, pinned)
-    return out
+def control(base: Path | None = None) -> dict:
+    """What the engine lays over the app's own ``control`` entry for this run
+    (`detected.DeviceSet`'s `own`), over this Mac's settings for it: the server
+    on, in `folder`, with an owner token. Never kept: the next launch without
+    ``--engine`` serves as this Mac's settings say."""
+    return {"enabled": True, "dir": str(control_dir(base)), "owner": True}
 
 
 def no_display(what: str) -> str:
