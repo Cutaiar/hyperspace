@@ -32,13 +32,11 @@ was sent for `RATE_S`, so a stalled publisher never reads as live."""
 from __future__ import annotations
 
 import importlib.util
-import json
 import socket
 import sys
 import threading
 import time
 from fractions import Fraction
-from pathlib import Path
 from typing import Protocol
 
 import numpy as np
@@ -364,12 +362,14 @@ def close_all(slots) -> None:
 # this Mac's choice kept as `SYPHON_CHOSEN` in the store's ``output``
 # namespace (`machinestore`), standing over its `syphon` at the next launch
 # (`apply_syphon`).
-# What this Mac chose is kept in `<home>/publish.here.json` — this Mac's
-# alone, never the library's, so each Mac's choice is its own — and stands
-# over the output namespace's `ndi` at the next launch (`apply_here`). A publish-only
-# output keeps that namespace's word: it is drawn only for what that gives it.
+# What this Mac chose is kept in its store, ``<home>/machine.json``'s
+# ``publish`` namespace (``{"ndi": {"<output>": "<sender name>"}}``) — this
+# Mac's alone, never the library's, so each Mac's choice is its own — and
+# stands over the output namespace's `ndi` at the next launch (`apply_here`).
+# A publish-only output keeps that namespace's word: it is drawn only for
+# what that gives it.
 
-HERE = "publish.here.json"
+NDI_KEY = "ndi"            # the `publish` namespace's key: output number → sender name
 SYPHON_CHOSEN = "syphon_chosen"   # the store's output.syphon_chosen: output number → name ("" off)
 
 
@@ -392,26 +392,20 @@ def default_ndi_name(n: int) -> str:
 
 def load_here(home) -> dict[int, str]:
     """Output number → NDI sender name ("" = off), as this Mac last chose;
-    {} with no file, or one that will not read."""
+    {} with none, or with one that will not read."""
     if home is None:
         return {}
-    try:
-        raw = json.loads((Path(home) / HERE).read_text())
-    except (OSError, ValueError):
-        return {}
-    ndi = raw.get("ndi") if isinstance(raw, dict) else None
+    ndi = machinestore.read(home, machinestore.PUBLISH).get(NDI_KEY)
     if not isinstance(ndi, dict):
         return {}
     return {int(k): v for k, v in ndi.items() if str(k).isdigit() and isinstance(v, str)}
 
 
 def save_here(home, chosen: dict[int, str]) -> None:
-    """`chosen` into this Mac's file, whole (a temp file, then a rename)."""
-    p = Path(home) / HERE
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"ndi": {str(k): v for k, v in sorted(chosen.items())}},
-                              indent=2) + "\n")
-    tmp.replace(p)
+    """`chosen` into this Mac's store, whole; a write that fails is said on
+    stderr and costs only the memory (`machinestore.keep`)."""
+    machinestore.keep(home, machinestore.PUBLISH,
+                      {NDI_KEY: {str(k): v for k, v in sorted(chosen.items())}})
 
 
 def apply_here(slots, here: dict[int, str]) -> None:
@@ -435,7 +429,7 @@ def ndi_of(slot) -> str:
 
 def ask_ndi(slot, on: bool, home=None, slots=None) -> str:
     """Ask for `slot`'s NDI sender on or off; the next frame makes it so.
-    With `home`, this Mac's file is written on the pool (never the asking
+    With `home`, this Mac's store is written on the pool (never the asking
     thread), with every output of `slots` as it now stands. The name it
     will send under ("" = off)."""
     if not can_ask(slot):

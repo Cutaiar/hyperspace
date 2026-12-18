@@ -10,7 +10,7 @@ from __future__ import annotations
 LOADABLE = "loadable"       # the loadable patches' group and folder, a document kind (loadable.py)
 PATCHES = "patches"         # <root>/patches/: the spawnable patches and the module presets
 PLAYLISTS = "playlists"     # <root>/playlists/: the playlists (playlist.py)
-INSTALLS = "installs"       # <library>/installs/: an older build's install files, the migration's
+INSTALLS = "installs"       # the library's folder of an older build's install files, the migration's
 # groups with no module presets: `fx`, the effects are the graph's; `hands`, the
 # feel keeps its defaults, and a patch that wants other ones says so itself
 NO_PRESETS = ("fx", "hands")

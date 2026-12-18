@@ -58,8 +58,8 @@ is hidden). `LoadedPatch` registers the folder with the library as a
 **document kind** (`Library.kind`), so listing, load / save as / delete /
 rename, the dirty dot and the file watch are the library's, and the PRESETS
 page (ui_loadable.py: the strip over ``presets`` and the list) drives it. The
-bank (the desk's pads, F1–F8) names these files; the project holds the bank
-(library.Project, ``hyperspace.project/2``). It is the only kind.
+bank (the desk's pads, F1–F8) names these files; the meta controller holds the
+bank (`library.MetaState`). It is the only kind.
 
 A load is a scene-setter (docs/ARCHITECTURE.md §3): it writes bases and
 replaces rows, never an offset. In order:
@@ -673,7 +673,7 @@ MODIFIERS_KEY = "modifiers"
 # where the GRAPH page's nodes the look holds sit (the
 # modifiers, the macros, the render nodes and their params) —
 # ``{"<node id>": [x, y]}``, written after everything else, one node a
-# line; the meta controller's nodes are the show's (library.LAYOUT). No key: laid out
+# line; the meta controller's nodes are the meta controller's (library.LAYOUT). No key: laid out
 # automatically, no note and no dirt. An older build ignores the key
 LAYOUT_KEY = "layout"
 # the GRAPH page's groups — a fold of the canvas
@@ -706,8 +706,8 @@ group_number = schema.group_number    # `group.3` → 3 (the one rule, GRAPH's t
 
 def group_entry(g: dict) -> dict:
     """A group's entry in the file's key order: id, name, patch (when it
-    has one), nodes, the roles of its device members (`devices`, the
-    environment's, when it has any), open — and `kept_by_host` (the rows a
+    has one), nodes, the roles of its device members (`devices`, when it
+    has any), open — and `kept_by_host` (the rows a
     spawn's conflict sheet gave the loadable patch) when present."""
     out = {"id": g["id"], "name": g["name"]}
     if g.get("patch"):
@@ -872,7 +872,7 @@ class LoadedPatch:
 
     Built as ``LoadedPatch(lib, reg, router)`` once the router exists (app.main);
     it registers the ``presets`` document kind and makes itself
-    ``lib.loaded_patch``, which the project's bank (F-keys, the patch row)
+    ``lib.loaded_patch``, which the meta controller's bank (F-keys, the patch row)
     loads and saves through. The kind's hooks look this object's methods
     up at call time, so a hot reload that re-classes it reaches them.
 
@@ -1030,8 +1030,8 @@ class LoadedPatch:
         stored positions to get the same picture). A new patch places its
         chain where the canvas is looking; a launch is looking nowhere yet.
 
-        `Deck.build` lands it when the show it opens names no startup patch
-        and nothing else has landed, so the app always comes up drawing.
+        `Deck.build` lands it when the launch opens no patch (none named, or
+        the named one gone) and nothing else has landed, so the app always comes up drawing.
         `unsaved` until it is saved, like a new patch — but clean, not dirty:
         nothing has been edited since the app came up, so the dot lights at
         the first move, not at the launch.

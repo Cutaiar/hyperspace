@@ -18,7 +18,7 @@ this one read the same rows, so an edit on either is on both next frame.
 - ``device`` — one per listed device, by role (``device:<role>``), grey
   while it is not connected (its cables dormant); a device with `layers`
   one per layer (*apc40* and *apc40 (SHIFT)*,
-  ``device:<role>/global``, `device_nodes`); a role this environment lists no
+  ``device:<role>/global``, `device_nodes`); a role the registry has no
   device for, a grey placeholder of that id (its cables waiting);
   ``source`` — the
   keys, which are no device; ``analyzer`` — one port per band lane, drawn under
@@ -72,7 +72,7 @@ node's stub; `land_choices` is the picker a drag onto a stub opens.
 `ref` (macro id, `Sub`)), ``input`` (a modifier's input), ``render`` (a
 wire of the section, `ref` its `graph.Wire`, or a bus cable
 of the meta controller's, ``rout:output.all.<port>`` into a window's same port, `ref`
-its `graph.bus_wire`, drawn while the open show has not cut it and the
+its `graph.bus_wire`, drawn while the loadable patch has not cut it and the
 section does not wire that port itself), ``lane`` (a
 sequencer lane's envelope binding, `ref` (lane, envelope id) — no row:
 dragging a lane's pin onto an envelope's ``base:env.<n>.fire`` rebinds it,
@@ -83,8 +83,8 @@ has no output pin. Sink rows are not drawn.
 **Layout** (`home`): positions live in two maps — the
 loadable patch's (`loadable.LAYOUT_KEY`) for the nodes a loadable patch holds (modifiers,
 macros, the render nodes and their params, a patch group's node,
-the LFOs, the envelopes, the sequencer) and the show's for the meta controller's
-(devices, sources, the analyzer, the outputs, a shared meta group's node). An
+the LFOs, the envelopes, the sequencer) and the meta controller's (`meta.layout`)
+for its own nodes (devices, sources, the analyzer, the outputs, a shared meta group's node). An
 unplaced node is laid out by the page (`ui_graph_layout`). A node with nothing
 in and nothing out (`VNode.idle`: an unused macro, an unpatched LFO, a group
 node no cable reaches, a lost device with no rows) is not drawn until it is
@@ -541,7 +541,7 @@ def device_node(d) -> tuple[VNode, list]:
 # layer's rows. Each port is lit while its layer is up — the table's latch,
 # the one `MidiIO` reads (`Bindings.layer_of(role)`) — and each row's cable
 # leaves the node of the layer it belongs to. Presentation only: no row,
-# no home, no layer changes here. A row whose role this environment lists no
+# no home, no layer changes here. A row whose role the registry has no
 # device for draws from a grey placeholder ``device:<role>``.
 
 PATCH_DESK_LAYER, GLOBAL_LAYER = "preset", "global"
@@ -554,13 +554,13 @@ INVARIANT = "invariant"
 DESK_GROUPS = (INVARIANT, "track knobs", "device knobs", "knobs", "faders", "clip grid",
                "buttons")
 # a role-less row's role when no listed device publishes its scheme: the
-# meta controller's usual name for the kind behind it (config.py's example list); a
+# meta controller's usual name for the kind behind it; a
 # scheme not here is a role of its own (an OSC device's scheme is its role)
 # — `SCHEME_ROLE`, devices.py's (imported above)
 # schemes that are no device's: the keyboard, the built-in lanes, the modifiers
 NO_DEVICE = ("key", "lane", "lfo", "env", SEQ, modmod.SCHEME)
 PLACEHOLDER_STATUS = ("not set up on this Mac: its cables wait for it. "
-                      "it is listed once it is plugged in, or once the device list holds it")
+                      "it is listed once it is plugged in")
 
 
 def desk_group(group: str, label: str, invariant: bool = False) -> str:
@@ -1465,8 +1465,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             elif d is not None:
                 owner = nodes.get(f"device:{d.role}")
         if owner is None and base not in NO_DEVICE:
-            # roles not serials: a device this environment
-            # lists none for is a grey placeholder named by its role — the
+            # roles not serials: a role the registry
+            # has no device for is a grey placeholder named by its role — the
             # row's qualifier, else the desk's first role, else the kind's
             # usual role — its cables dormant until a device of that role
             # comes (the same id, so it takes the placeholder's place)
@@ -1785,7 +1785,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                       addr=seq_node.port(src).addr))
     # each wire of the section, as it stands, a render cable —
     # `ground`'s from the Ground node, a wire into a
-    # window this environment has not open dormant (it builds nothing)
+    # window this Mac has not open dormant (it builds nothing)
     windows = {r.name for r in rnodes if isinstance(r, rgraph.Output)}
     for w in frame.all_wires():
         src, dst = f"rout:{w.src}", f"rin:{w.node}/{w.port}"
@@ -1805,7 +1805,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                   typ, ref=w, depth=w.depth if knob else None,
                                   kind="render", dormant=shut, off=shut, label=said))
     # the meta controller's bus cables, `output.all.<port> →
-    # output.<n>.<port>` — each standing one the show has not cut, into
+    # output.<n>.<port>` — each standing one the loadable patch has not cut, into
     # every window on the canvas, but where the loadable patch wires that port
     # itself (its own wire takes it: one wire into a port, always drawn);
     # dormant into a window not open, or while nothing feeds that port of
@@ -2093,7 +2093,7 @@ def cable_ref(r: Any) -> Any:
 def node_words(n: VNode, spec: Any = None, clouds: Iterable[str] = ()) -> NodeWords:
     """What the side pane says of node `n` (`NodeWords`), worked out here
     from its id, its object and `spec` (the loaded patch's graph spec) and
-    `clouds` (this Mac's cloud devices' roles)."""
+    `clouds` (the roles of the registry's cloud devices)."""
     name = n.id.partition(":")[2] if n.id.startswith("render:") else ""
     canvas = (kind_of(name) or "") if name else ""
     pin_name = spec_name(n.id)[0]
@@ -2124,7 +2124,7 @@ def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str]
     """`view` as a client may hold it: the same nodes, cables, groups and
     clusters, each `ref` a value (`node_ref`, `cable_ref`), each node's
     `home` and whether it is `outside` the loadable patch said, each node
-    with what its side pane says of it (`node_words`, `clouds` this Mac's
+    with what its side pane says of it (`node_words`, `clouds` the registry's
     cloud devices) and each cable with its words (`cable_words`) and a field
     wire's depths into a knob (`depth_choices`), no graph
     spec (its wires as `WireRef`, the preset-only nodes `shown`). The ports
@@ -2394,7 +2394,7 @@ def home(n: VNode) -> str:
     a loadable patch holds (modifiers, macros, the render nodes, a performance
     group's node, the LFOs,
     the envelopes and the sequencer: a bank's membership is loadable patch
-    content), the show's for the meta controller (devices — a layered desk's every
+    content), the meta controller's for its own nodes (devices — a layered desk's every
     node, a placeholder — sources, the analyzer, the outputs, a meta controller
     group's node)."""
     if n.kind in ("modifier", "macro", "render", "channel", *BANK_SCHEMES, SEQ):
@@ -2406,7 +2406,7 @@ def home(n: VNode) -> str:
 
 
 def split(view: View, positions: Mapping[str, Any]) -> tuple[dict, dict]:
-    """`positions` (node id → (x, y)) as the loadable patch's map and the show's,
+    """`positions` (node id → (x, y)) as the loadable patch's map and the meta controller's,
     by each node's `home`; ids no node of the view has are left out."""
     pre: dict[str, list[float]] = {}
     ses: dict[str, list[float]] = {}
@@ -2534,7 +2534,7 @@ PATCH_NO_LIBRARY = "no library: the patch has nowhere to be saved"
 # a group holds any node the loadable patch saves; the save is where what a
 # patch cannot carry (a lane envelope) is refused
 SAVE_REFUSED = "{name} not saved as a patch: {why}"
-DEVICES_GONE = "{roles} not in this environment's device list, nor in the patch it came from"
+DEVICES_GONE = "{roles} not among this Mac's devices, nor in the patch it came from"
 FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's own nodes
 # …and All outputs, whose kind is its own, so an outlet lands on it with
 # nothing yet wired in: what a patch's wire may name though no section does
@@ -2690,8 +2690,8 @@ def attach_clusters(view: View, devices, open_ids: Iterable[str] = ()) -> None:
 
 @dataclass(frozen=True)
 class Removal:
-    """What deleting device nodes takes out of the shared device list: `roles`
-    (in the list's order: an interface before its analyzers) and `dormant`, the rows
+    """What deleting device nodes takes out of the meta controller: `roles`
+    (in the registry's order: an interface before its analyzers) and `dormant`, the rows
     of the loaded patch that are live now and name a removed analyzer's lanes
     (``lane@<role>:...``, as source or gate) and rest while it is gone."""
 
@@ -2706,8 +2706,8 @@ def device_removal(devices, nids: str | Iterable[str], rows=(),
     `source`, and perhaps a `when` and `enabled`): an `audio-in` device takes
     its analyzers with it (entries whose `source` is its role), an analyzer goes
     alone, and a role asked for twice goes once. A row that is switched off, or
-    reads an analyzer in `resting` (off on this Mac), is not counted: it rests
-    already. None when no node is a device the list holds or none can be removed;
+    reads an analyzer in `resting` (off), is not counted: it rests
+    already. None when no node is a device the registry holds or none can be removed;
     one that cannot is left out. Nothing is changed."""
     listed = list(devices or ())
     ids = [nids] if isinstance(nids, str) else list(nids)
@@ -2732,7 +2732,7 @@ def device_removal(devices, nids: str | Iterable[str], rows=(),
     return Removal(tuple(r for r in kinds if r in gone), dormant)
 
 
-REMOVED = "removed from the device list: {roles}"
+REMOVED = "removed from the meta controller: {roles}"
 REMOVE_CANCELLED = "nothing removed"
 REMOVE_NAMES = {"audio-in": "{role} (interface)", "analyzer": "{role} (analyzer)"}
 REMOVE_LOSES = "Every patch loses:"
@@ -2756,14 +2756,15 @@ def resting_words(n: int) -> str:
 
 
 def unlist_devices(registry, roles: Iterable[str], control=None) -> list[str]:
-    """Take `roles` out of the device list in one edit
-    (`detected.DeviceSet.remove_many`: the meta controller's analyzers) and apply it once (`DeviceRegistry.relist`).
-    The roles are worked out again from the list as it is now: an analyzer of
+    """Take `roles` out of the meta controller in one edit
+    (`detected.DeviceSet.remove_many`: its analyzers, and an interface no analyzer
+    taps any more) and relist the registry once (`DeviceRegistry.relist`).
+    The roles are worked out again from the device set as it is now: an analyzer of
     a removed interface that arrived since the question was asked goes with
     it, and none is left listening to an interface that is gone. `control`'s
     band patches (`control.Control.forget`) let go of each removed analyzer.
     The routes that read their lanes stay in the patch, resting. Returns the
-    roles that went. No undo step: the list is not the patch's."""
+    roles that went. No undo step: the analyzers are not the patch's."""
     store = getattr(registry, "store", None)
     if store is None:
         return []
@@ -3222,14 +3223,14 @@ class Edit:
         self.placed: tuple[str, ...] = ()
         self.made: tuple[str, ...] = ()     # the canvas ids the last `add_picked` made
         self.slots = ()         # the meta controller's outputs (a window's name in the words)
-        # the open show (`library.MetaState`); the bus cables cut are the loaded
+        # the meta controller (`library.MetaState`); the bus cables cut are the loaded
         # patch's (`loadable.LoadedPatch.bus`, a `graph.BusCuts`)
         self.show = None
         # the loaded `loadable.LoadedPatch`, whose `groups` and
         # `layout` the group verbs edit (None: no group verb lands)
         self.loaded_patch = None
         self.spawned = None     # the group entry the last spawn landed
-        # the environment's device entries (the shared device list's), for a
+        # the device set's entries as they stand (`DeviceSet.raw`), for a
         # group's device members at its save; none: only the patch's own
         self.device_entries: Callable[[], Iterable[dict]] = tuple
         # every landing only checked, nothing landed (`_land`): a verb with no `dry` of its own
@@ -4077,8 +4078,8 @@ class Edit:
         on — and the entry with them, as **one** undo step. Members go in the
         group's order, so a chain inside it closes over each in turn. A member
         that may not go (a lane envelope, the camera) stays, in the group, said;
-        the group goes only when none stays. Devices a group holds are the
-        shared list's and stay."""
+        the group goes only when none stays. Devices a group holds are not the
+        patch's and stay."""
         slug = meta_group_patch(gid)
         if slug is not None:
             return self._delete_meta_group(gid, slug)
@@ -4601,10 +4602,9 @@ class Edit:
 
     def _group_devices(self, g: dict, lib, skip=frozenset()) -> tuple[list[dict], list[str]]:
         """Group `g`'s device members as full entries for its patch, and the
-        roles found nowhere: each from the environment's list as it stands
-        (`device_entries`, the shared entries: an `enabled = false` there is kept,
-        so the device lands off where it is new), else from the patch the group
-        came from."""
+        roles found nowhere: each from the device set's entries as they stand
+        (`device_entries`: an `enabled = false` there is kept, so the device lands
+        off where it is new), else from the patch the group came from."""
         roles = [r for r in g.get("devices") or () if r not in skip]
         if not roles:
             return [], []
@@ -4612,7 +4612,7 @@ class Edit:
         if lib is not None and g.get("patch") and any(r not in have for r in roles):
             try:
                 saved = lib.read_patch(g["patch"]).get(patches.DEVICES) or ()
-            except Exception:  # noqa: BLE001 — gone or unreadable: the environment's alone
+            except Exception:  # noqa: BLE001 — gone or unreadable: the device set's alone
                 saved = ()
             for e in saved:
                 have.setdefault(str(e.get("role", "")), e)
@@ -5229,8 +5229,8 @@ def render_unwire(edit: Edit, cable, dst: str | None = None) -> str | None:
 
 
 def _cut_bus(edit: Edit, w: rgraph.Wire) -> str | None:
-    """The meta controller's bus cable `w` cut in the open show — one undo
-    step, the loadable patch untouched; the window shows nothing on that port
+    """The meta controller's bus cable `w` cut in the loaded patch's `bus` — one
+    undo step; the window shows nothing on that port
     until the cable is joined again or the loadable patch wires the port."""
     bus_cuts = _bus_cuts(edit)
     if not bus_cuts.has(w):
@@ -6125,10 +6125,10 @@ def splice_target(edit: Edit, cable, name: str, ports) -> str | None:
     return splice_refusal(name, ports, getattr(cable, "type", IMAGE) or IMAGE)
 
 
-NO_DEVICE_LIST = "no device list on this Mac: {roles} not added"
+NO_DEVICE_LIST = "no meta controller here: {roles} not added"
 WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
 SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
-SHEET_DEVICES_UP = ("{n} device{s} set up differently in the environment: the sheet asks "
+SHEET_DEVICES_UP = ("{n} device{s} set up differently on this Mac: the sheet asks "
                     "which keeps each")
 SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
 
@@ -6137,8 +6137,8 @@ SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
 class SpawnPlan:
     """A patch read for a spawn over the loadable patch as it stands: its
     `landing` (`patches.spawn`), the picture cable it splices into (`splice`,
-    its two ends; None: none), its group's `name`, and the device members the
-    environment lists set up differently (`differ`, `device_differs`). It asks
+    its two ends; None: none), its group's `name`, and the device members this
+    Mac has set up differently (`differ`, `device_differs`). It asks
     (`asks`) when a control row collides or a device differs."""
 
     landing: Any
@@ -6152,7 +6152,7 @@ class SpawnPlan:
 
     def sides(self) -> dict:
         """The answers before a person gives any: every control row the
-        patch's, every device the environment's."""
+        patch's, every device as this Mac has it."""
         return {**dict.fromkeys(range(len(self.landing.conflicts)), PATCH_SIDE),
                 **dict.fromkeys(self.differ, LOADABLE_SIDE)}
 
@@ -6178,9 +6178,9 @@ def conflict_words(c, glyph=None) -> tuple[str, str, str]:
 
 
 def device_differs(store, landing) -> dict[str, tuple[dict, dict]]:
-    """The landing's device members the environment's list (`store`, a
+    """The landing's device members the device set (`store`, a
     `detected.DeviceSet`) holds set up differently in a field the group's setup can be
-    taken for (`patches.DevicePlan.offered`); {} with no list."""
+    taken for (`patches.DevicePlan.offered`); {} with no device set."""
     if store is None or not landing.devices:
         return {}
     return patches.device_plan(landing.devices, store.raw).offered
@@ -6222,13 +6222,15 @@ def spawn_plan(edit: Edit, slug: str, at: tuple[float, float], splice=None,
 NO_META_FOR = "no meta controller here: {ids} not landed"
 
 
+# DEBT: spawn-device-fields-beyond-an-analyzers
 def land_spawn_devices(registry, landing, sides=None) -> str:
-    """A landing's device members into the environment's device list
-    (`patches.device_plan` against it): each new role adopted
-    (`detected.DeviceSet.adopt`) and the list applied once (`DeviceRegistry.relist`);
+    """A group's older `devices` key landed (`patches.device_plan` against the
+    device set's entries): each new role handed to `detected.DeviceSet.hold` (an
+    analyzer goes into the meta controller; any other kind is detection's, so only
+    its role is taken) and the registry relisted once (`DeviceRegistry.relist`);
     a role listed already is used, not copied. One set up differently keeps
-    the environment's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
-    question's) answers the group's: its own fields then replace the entry's
+    this Mac's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
+    question's) answers the group's: its own fields then replace the analyzer's
     (`detected.DeviceSet.update`). What to say ("" for a patch with none). The devices
     land whatever the patch then does: removing a group leaves its devices
     too."""
@@ -6239,7 +6241,7 @@ def land_spawn_devices(registry, landing, sides=None) -> str:
         return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
     plan = patches.device_plan(landing.devices, store.raw)
     for entry in plan.add:
-        store.adopt(entry)
+        store.hold(entry)
     taken = []
     for role in plan.offered:
         if (sides or {}).get(role) != PATCH_SIDE:
@@ -6300,7 +6302,7 @@ def spawn_wants(table, registry, landing, choices=None) -> list[str]:
 
 def land_spawn(edit: Edit, registry, plan: SpawnPlan, choices: Mapping) -> str | None:
     """Land `plan` with the answers `choices` (conflict index or device role →
-    ``"patch"`` / ``"preset"``): its devices into the environment's list
+    ``"patch"`` / ``"preset"``): its devices into the device set
     first (`land_spawn_devices`), then `Edit.spawn` / `Edit.splice`, one undo
     step through the doors. The refusal, or None; what landed is
     `edit.said`, with what its devices did and what its rows wait for
@@ -6434,7 +6436,7 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
 
 
 def cloud_devices(edit: Edit) -> list[str]:
-    """The roles a cloud node's device ▸ offers: this Mac's cloud
+    """The roles a cloud node's device ▸ offers: the registry's cloud
     devices (`graph.cloud_roles` of the renderer's `cloud_source`), listed,
     open or not; none without a renderer. (The renderer is the graph
     section's, `GraphSection.renderer`: `edit.render` is its last graph.)"""
@@ -6452,7 +6454,7 @@ def cloud_device(edit: Edit, name: str) -> str:
 def cloud_device_choices(edit: Edit, name: str) -> tuple[list[str], int]:
     """Cloud node `name`'s device as a pick: the roles to offer and the index
     of the one it names. `cloud_devices`, then a role the node names that
-    this Mac does not list (kept, so the pick shows what the patch says),
+    the registry does not have (kept, so the pick shows what the patch says),
     then "" (none), always last."""
     now = cloud_device(edit, name)
     roles = cloud_devices(edit)
@@ -6464,8 +6466,8 @@ def cloud_device_choices(edit: Edit, name: str) -> tuple[list[str], int]:
 
 def set_cloud_device(edit: Edit, name: str, device: str) -> str | None:
     """Cloud node `name`'s entry names `device` (a role, "" none), by hand, as
-    a channel node names its channel; one undo step. Nothing is picked when a device connects; a role this Mac
-    does not list is kept, and the node says so (`graph.cloud_said`)."""
+    a channel node names its channel; one undo step. Nothing is picked when a device connects; a role the
+    registry does not have is kept, and the node says so (`graph.cloud_said`)."""
     doc = _doc(edit)
     nodes = doc.get("nodes", [])
     at = next((i for i, e in enumerate(nodes) if e.get("kind") == "cloud"
@@ -6986,7 +6988,7 @@ def set_picture(edit: Edit, port: str, choice: str) -> str | None:
     is `render_wire(…, port)`; "nothing" is `ground` into a window's port,
     no wire into the others'; "as All outputs" is the meta controller's bus
     cable into the window's picture: its own wire goes and the cable is
-    joined if the show had cut it. One undo step; a pick that is so already
+    joined if the loadable patch had cut it. One undo step; a pick that is so already
     lands nothing ("already so")."""
     spec = _spec(edit)
     bus_cuts = _bus_cuts(edit)

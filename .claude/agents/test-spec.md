@@ -32,7 +32,7 @@ Each outcome has:
 
 - `id`: `<part>.<n>`, numbered from 1.
 - `outcome`: the behaviour, one or two sentences.
-- `breaks_as`: what a person sees when it breaks ("the show file loads empty", "the
+- `breaks_as`: what a person sees when it breaks ("a saved loadable patch loads empty", "the
   fader moves nothing", "a later agent imports the panel into the renderer and nothing
   stops them").
 - `severity`: **3** a show stops, a file or the library is lost or corrupted, the app

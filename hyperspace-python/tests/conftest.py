@@ -372,7 +372,7 @@ def leave_no_undo() -> None:
 # in NIGHT TWO: a pad of clip row 4 the owner re-aimed, as its desk row,
 # and a device knob the owner learned (knob 1–8, target)
 OWNER_PAD = {"source": "note:2:56", "target": "acid.1.on", "op": "toggle", "feedback": "led"}
-# the meta row of bindings.json the owner changed: (source, new target)
+# the meta controller's desk row (`meta.desk`) the owner changed: (source, new target)
 OWNER_ROW = ("cc:0:15", "master.gain")
 
 
@@ -392,7 +392,7 @@ def old_shape_pads() -> list[dict]:
 
 def boot_home(home):
     """The app's construction order (app.main), headless, over `home`: the
-    library, the registry, the table from `<home>/bindings.json`, the router,
+    library, the registry, the table from `meta.desk` of `<home>/machine.json`, the router,
     the loadable patches and the startup loadable patch."""
     from types import SimpleNamespace
 

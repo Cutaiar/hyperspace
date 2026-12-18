@@ -38,7 +38,7 @@ renames it to ``<name>.mp4`` once the file is whole.
 
 **Where the file goes.** A file is always made on this Mac's disk
 (`Recorder.work`: `MADE_IN` in the home) and, once whole, moved into the
-recordings folder (`record_folder`): ``[record] folder``, with none the
+recordings folder (`record_folder`): ``record.folder`` in ``machine.json``, with none the
 library's `SHARED` folder (``<library>/recordings``, in the cloud folder
 both Macs and a phone see). So a cloud folder's sync never sees a growing
 file and never slows the writer. With no such folder, or one that cannot
@@ -118,7 +118,7 @@ BT709, LIMITED = 1, 1
 
 
 def record_folder(cfg: dict, home=None, library=None) -> Path | None:
-    """Where whole files are moved: ``[record] folder``, `~` expanded, a
+    """Where whole files are moved: the ``record`` namespace's ``folder``, `~` expanded, a
     relative path relative to the home; with none, `SHARED` in `library`
     (the library's folder); None with neither."""
     section = cfg.get("record") if isinstance(cfg, dict) else None
@@ -964,7 +964,7 @@ def save_here(home, chosen: dict) -> None:
 
 RECORD_ON = "record.on"
 RECORD_TIP = ("Record output 1 to a video file, Reel 9:16 or HD 16:9 at 60 fps, with the "
-              "chosen sound, into the [record] folder (the library's recordings with none). "
+              "chosen sound, into record.folder in machine.json (the library's recordings with none). "
               "Not kept in any patch.")
 
 

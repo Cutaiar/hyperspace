@@ -305,8 +305,7 @@ def _ndi_row(panel, st: dict) -> None:
     if imgui.is_item_hovered():
         ui.tooltip("Look for NDI senders on the network — the other Mac's outputs, "
                    "Resolume, TouchDesigner. Each lists above as ndi:<name>: click it to "
-                   "put it in the cell. The entry goes in the device list both Macs "
-                   "share; on and off is this Mac's.")
+                   "put it in the cell. On or off is this Mac's device setting.")
 
 
 def ndi_send_row(panel) -> None:
@@ -384,8 +383,8 @@ def _empty_words(panel, tab: int) -> str:
     if _state(panel)["search"]:
         return "nothing matches"
     if tab == 2:
-        return ("no live feeds — Find NDI below for the other Mac's; Syphon and cameras "
-                "in the device list show here")
+        return ("no live feeds — Find NDI below for the other Mac's; Syphon senders and "
+                "cameras show here once found")
     files = folder(panel)
     if not files["folder"]:
         return "no media folder"

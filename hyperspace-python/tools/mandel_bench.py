@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Mandelbrot effect on the environment's GPU: milliseconds a pass, by
+"""The Mandelbrot effect on the show Mac's GPU: milliseconds a pass, by
 view, render size and iteration cap. Run it on the M3 Max; anywhere else
 (Mesa's software rasteriser in a cloud session) the numbers mean nothing.
 
@@ -10,7 +10,7 @@ view, render size and iteration cap. Run it on the M3 Max; anywhere else
   uv run python tools/mandel_bench.py --quick            # a smoke run: 2 views, 1 cap
   uv run python tools/mandel_bench.py --owner            # the owner's cases at the seahorse
 
-`--owner` runs the cases measured in the environment — the seahorse at Size 810,
+`--owner` runs the cases measured on the show Mac — the seahorse at Size 810,
 Steps 2000: direct and perturbation at 1.5e4, perturbation at 4e5 and 1e7,
 the skip on and off at 3e6, and the coloured inside at 1e6 and 9e6 (Steps
 6000) — one line each with what the pass chose (the tier, whether the skip
@@ -67,7 +67,7 @@ VARIANTS = {"black": {"interior": 0, "skip": 0},
 DEFAULTS = dict(FxState().values["mandel.1"], on=True)
 
 # the owner's cases (Size 810, Steps 2000, at the seahorse):
-# name, the values over the defaults, and the ms recorded in the environment
+# name, the values over the defaults, and the ms recorded on the show Mac
 _SEA = {"centre_x": -0.743643887037151, "centre_y": 0.131825904205330,
         "size": 1, "iters": 2000.0}
 OWNER = [
@@ -166,7 +166,7 @@ def main(argv=None) -> int:
     out = ctx.framebuffer(color_attachments=[ctx.texture((w, h), 4, dtype="f2")])
     print(f"GPU: {renderer}   output {w}×{h}   {a.frames} frames a line, median GPU ms")
     if "Apple" not in renderer:
-        print("(not the environment's GPU: these numbers say nothing about the show)")
+        print("(not the show Mac's GPU: these numbers say nothing about the show)")
     rows: list = []
     if a.owner:
         owner(ctx, chain, st, out, src, a.frames, rows)

@@ -176,8 +176,8 @@ from .routing import (
     register_desk,
 )
 
-# a `[[devices]]` MIDI entry's `profile` names one of these (the
-# entry's, never meta.desk's "profile" field, which says only
+# a MIDI device entry's `profile` names one of these (its catalog model's
+# default or this Mac's setting for its role, never meta.desk's "profile" field, which says only
 # which profile the file's unqualified rows were written for)
 PROFILES = {"apc40": apc40, "generic": generic}
 RECONNECT_S = 2.0
@@ -403,7 +403,7 @@ class MidiIO:
     and send()); otherwise the ports are found by substring and reopened
     on their own if the device disappears (`Ports`).
 
-    Several at once: each is one `[[devices]]` MIDI entry,
+    Several at once: each is one MIDI device entry,
     with its own `role` and `profile`. It reads and draws only its own
     rows of the shared table (`Bindings.serves`): an unqualified row is the
     first MIDI role's, any other device's rows carry its role

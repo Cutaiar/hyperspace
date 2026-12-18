@@ -293,7 +293,7 @@ class DeviceSet:
     Mac's for that run, as the engine's control server's, `daemon.control`), the meta controller's own devices (`outputs`, a call:
     `MetaState.device_entries`), the detected ones, then the meta controller's
     analyzers (`analyzers`, a call: id → its definition, `groupmeta`) and the
-    audio interfaces they listen to. An analyzer edit (`update`, `adopt`,
+    audio interfaces they listen to. An analyzer edit (`update`, `hold`,
     `remove_many`) is the meta controller's: it changes `analyzers`' dict in
     place, which the meta controller saves, and the next `look` relists."""
 
@@ -305,7 +305,6 @@ class DeviceSet:
         self.analyzers = analyzers if analyzers is not None else dict
         self.own = own
         self.outputs = outputs
-        self.said = ""
         self._had: Any = None
 
     def _held(self) -> dict | None:
@@ -349,14 +348,14 @@ class DeviceSet:
         return raw + groupmeta.entries(meta, roles)
 
     def checked(self) -> tuple[list[dict], list[str], list[str]]:
-        """(entries, problems, notes), each entry checked as a list's entry is
-        (`config.listed_devices`)."""
-        from . import config
+        """(entries, problems, notes), each entry checked
+        (`deviceentry.checked`)."""
+        from . import deviceentry
         meta, outputs = self._meta(), self._outputs()
         self._had = (meta, outputs)
         home = self.detector.home
         base = home if home is not None else Path(".")
-        added, why, said = config.listed_devices(self._listed(meta, outputs), base)
+        added, why, said = deviceentry.checked(self._listed(meta, outputs), base)
         self.detector._told = len(self.detector.notes)
         return added, why, [*said, *self.detector.notes]
 
@@ -366,7 +365,7 @@ class DeviceSet:
         return [dict(e) for e in self._listed(self._meta(), self._outputs())]
 
     def is_on(self, role: str) -> bool:
-        """Is `role`'s entry on (not ``enabled = false``)? False for none."""
+        """Is `role`'s entry on (its ``enabled`` not false)? False for none."""
         e = next((e for e in self.raw if e.get("role") == role), None)
         return e is not None and e.get("enabled", True) is not False
 
@@ -380,7 +379,7 @@ class DeviceSet:
         held[role] = groupmeta.definition({**held[role], **fields})
         return True
 
-    def adopt(self, entry: dict) -> str:
+    def hold(self, entry: dict) -> str:
         """Analyzer `entry` held by the meta controller under its role, which is
         returned; an entry of another kind is the catalog's (an interface is
         listed by the analyzers that tap it), and only its role is returned."""
@@ -402,9 +401,6 @@ class DeviceSet:
         dropped = {r for r in asked if held.pop(r, None) is not None}
         left = {str(d.get("source")) for d in held.values()}
         return [r for r in asked if r in dropped or (r in tapped and r not in left)]
-
-    def take_renames(self) -> list[tuple[str, str]]:
-        return []
 
     def fresh_notes(self) -> list[str]:
         """What detection found to say since it was last asked (here or by `checked`)."""

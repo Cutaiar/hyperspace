@@ -299,8 +299,8 @@ def test_a_pinch_gate_opens_only_on_its_own_pinch(app, tmp_path):
     _frame(app)
     assert p.norm == pytest.approx(0.5) and not p.modulated
 
-    # a named gate opens on its pinch and on nothing else; a name the environment
-    # lacks holds the row shut
+    # a named gate opens on its pinch and on nothing else; a name the hands
+    # lack holds the row shut
     app = fresh_app(tmp_path, "named")
     r = rig()
     app.table.add(Binding("hand:right.y", "instances.1.amplitude", "position",

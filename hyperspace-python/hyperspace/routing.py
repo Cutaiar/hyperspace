@@ -40,7 +40,7 @@ Sources are one string, ``scheme:address``:
   lfo:<i>          LFO i's output in [0, 1], resting at 0.5 (lfo.py)
   hand:<name>      an Ultraleap hand lane by name (hands/core.py `Layout`):
                    an axis's output in [0, 1]
-                   as `[hands] dofs` spells it (``hand:left.x`` …
+                   as the hands' `dofs` spell it (``hand:left.x`` …
                    ``hand:right.yaw``), a hand's presence
                    (``hand:left.present``), a pinch switch
                    (``hand:right.pinch.index`` … ``.pinky``; the `when`
@@ -142,7 +142,7 @@ One performer per parameter — the model::
 
 A *performer* is an enabled row whose source is a continuous scheme
 (`is_continuous`: anything but a key, pad, D-pad or MIDI row — which
-continuous schemes this environment has is the device registry's, `Router.schemes`)
+continuous schemes there are is the device registry's, `Router.schemes`)
 and whose op is in MOD_OPS. A target has at most one:
 `Bindings.add` / `bind` raise `Owned(existing, new)` when another enabled
 performer already has it (`Bindings.owner`), and the caller asks — the
@@ -321,7 +321,7 @@ from .view import before_id_rule
 
 SCHEMA = "hyperspace.bindings/18"
 SCHEMA_VERSION = 18
-FILE = "bindings.json"     # an older build's file of the rows: the migration's alone
+FILE = "bindings.json"     # the old file of the rows: tools/migration reads it
 # the factory meta table as a file (`write_factory`): what a fresh
 # meta.desk holds — outside library/, since it is no group's loadable patch
 FACTORY_FILE = Path(__file__).with_name("bindings.default.json")
@@ -406,8 +406,8 @@ SEQ_PAGE_SOURCE = f"note:0:{apc40.N_SEND_A}"
 # than a slow frame, so one knob turn is still one undo step
 # (tests/undo/test_gestures.py pins the two together). A bare table has it off —
 # the adapter then applies the knob unsmoothed, to the bit;
-# SLEW_DEFAULT_S is what the app sets on its table before the show's
-# meta controller values land (app.main), so a show that saved the number keeps it.
+# SLEW_DEFAULT_S is what the app sets on its table before the meta
+# controller's values land (app.main), so a meta controller that saved the number keeps it.
 SLEW_PARAM = "desk.slew"
 SLEW_MAX_S = 0.25
 SLEW_DEFAULT_S = 0.08
@@ -455,7 +455,7 @@ APC_NEW_ROWS = (
 # Undo and redo are on both ⌘ and Ctrl: ⌘Z / Ctrl+Z fire `edit.undo`,
 # ⌘⇧Z / Ctrl+⇧Z fire `edit.redo` — a chord fires only its own row
 # (`Router.keys`). Home (fn ← on a laptop) fires `preset.home`, which loads
-# the show's startup loadable patch.
+# the meta controller's startup loadable patch.
 LOOP_KEY_ROWS = (
     ("R", "shape.1.reset", "fire"),
     *[(f"F{k + 1}", f"preset.load.{k}", "fire") for k in range(F_KEYS)],
@@ -997,7 +997,7 @@ def sink_refusal(b: Binding) -> str | None:
 
 def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
                         ) -> tuple[list[Binding], list[str]]:
-    """The bridge's old ``[bridge] send`` list as sink rows on `role`
+    """The bridge's ``send`` list as sink rows on `role`
     translated once: (rows, what could not be). Slot k of the
     list — "lane@analyzer:*", "lane@analyzer:3", "param:shape.1.bright" in
     lane order, the stars expanded — becomes the row on ``<role>:<k>``. A
@@ -1591,7 +1591,7 @@ def register_desk(reg: Registry, table: Bindings) -> None:
     saves instead of loading (midi.py); never saved, never performed.
     `desk.fine`: the desk's FINE held, the same shape. And
     `desk.slew`: the table's knob smoothing, a shared meta param
-    a show keeps and no loadable patch may name. The first table a registry meets
+    the meta controller keeps and no loadable patch may name. The first table a registry meets
     keeps each. Every one is a shared meta param (group `desk`),
     so a deck's registry hands it to the meta controller registry and a second
     deck finds it there — declared once; each reads and writes the meta controller
@@ -1780,15 +1780,15 @@ MIGRATE_TOOL = "tools/migrate_library.py"
 MIDI_MAP = "midi_map.json"
 MIDI_MAP_WORDS = ("bindings: no meta controller rows yet, but {file} — run " + MIGRATE_TOOL
                   + " to read it into one. Nothing is written until then")
-MIDI_MAP_UNSEEN_WORDS = ("bindings: no meta controller rows yet, and the MIDI map config.toml names can't "
-                         "be looked at ({why}) — fix [midi] map, or run " + MIGRATE_TOOL
+MIDI_MAP_UNSEEN_WORDS = ("bindings: no meta controller rows yet, and the MIDI map an old config.toml "
+                         "names can't be looked at ({why}) — fix its [midi] map, or run " + MIGRATE_TOOL
                          + ". Nothing is written until then")
 
 
 def old_midi_map(home: Path) -> Path | None:
     """The old MIDI map waiting in `home` for the tool, or None: the file
-    `config.toml`'s ``[midi] map`` (or its first MIDI ``[[devices]]`` entry's
-    `map`) names, relative to `home`, when the key is there, else
+    an old ``config.toml`` left in `home` names in ``[midi] map`` (or in its first
+    MIDI ``[[devices]]`` table's `map`), relative to `home`, when the key is there, else
     ``midi_map.json``; only if it exists. None of its rows are
     read, and nothing else of the config. OSError, naming the map, when
     whether it exists can't be told (a ``~user`` no one is, a folder that
@@ -1885,7 +1885,7 @@ class MetaTable:
     table) and written here: `to_json`, `dumps`, `write`."""
 
     # knob smoothing in seconds (`desk.slew`, register_desk; midi.py reads
-    # it): the meta controller's — a show keeps it, meta.desk never does. On
+    # it): the meta controller's — its `values` keep it, meta.desk never does. On
     # the class, so a meta controller from before a hot reload has it too
     slew: float = 0.0
     # the surface page up on the desk (`Bindings.page`): the desk's, so it
@@ -1906,7 +1906,7 @@ class MetaTable:
     refused: bool = False
     # the MIDI devices' roles (the device registry sets them,
     # `DeviceRegistry.midi_roles`: the desk of this table's profile first,
-    # then `[[devices]]` order): an unqualified MIDI row is the first
+    # then the device set's order): an unqualified MIDI row is the first
     # one's, another device's rows carry its role (``cc@launch:0:7``).
     # Empty — a bare table, the tests' — every unqualified row is the
     # one desk's, as before
@@ -1918,7 +1918,7 @@ class MetaTable:
     # ``pad@p2:S``). Empty — a bare table — names no role
     primaries: dict[str, str] = {}  # noqa: RUF012 — never mutated: replaced whole
     # the schemes delivered as rows, never read as lanes (`_check`): the
-    # table's own kinds, and any a device of this environment adds (`Router.use`)
+    # table's own kinds, and any a listed device adds (`Router.use`)
     row_schemes: tuple[str, ...] = ROW_SCHEMES
 
     def __init__(self, path: Path | None = None, profile: str = "apc40"):
@@ -2786,7 +2786,7 @@ class Bindings:
 
     def _lane_only(self, b: Binding) -> bool:
         """Is `b`'s source read only as a lane — continuous, and not a
-        scheme some device of this environment delivers as rows (`row_schemes`)?"""
+        scheme some listed device delivers as rows (`row_schemes`)?"""
         if b.scheme == PAIR_SCHEME and b.op == "step":   # `Router.pad`'s row
             return False
         return is_continuous(b.scheme) and b.scheme not in getattr(self, "row_schemes", ())

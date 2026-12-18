@@ -76,7 +76,7 @@ class Player:
 
 class Players:
     """The four players, who holds what, and the store that remembers it under
-    `machine`. `machine` None: nothing is written (the tests', and a test rig with no home)."""
+    `machine`. `machine` None: nothing is written (the tests' with no home)."""
 
     def __init__(self, machine: Path | str | None = None, notes: list[str] | None = None):
         self.machine = Path(machine) if machine is not None else None
@@ -127,7 +127,7 @@ class Players:
 
     def tell(self, known, primaries=()) -> None:
         """The device registry: the controllers listed, and which are their
-        kind's primaries (the module's rule). Not saved: the list is the config's."""
+        kind's primaries (the module's rule). Not saved: which devices exist is never stored."""
         self.known = tuple(known)
         self.primaries = frozenset(primaries)
 
@@ -148,12 +148,6 @@ class Players:
         self.get(number)
         if self.held.get(role) != number:
             self.held[role] = number
-            self.save()
-
-    def rename(self, old: str, new: str) -> None:
-        """The controller `old` is called `new` from now on (a role renamed): who holds it, remembered, and `old` is nobody's."""
-        if old in self.held:
-            self.held[new] = self.held.pop(old)
             self.save()
 
     def put(self, doc: dict) -> None:

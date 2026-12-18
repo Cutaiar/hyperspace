@@ -201,10 +201,10 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
-    # the shared device list a removal question asks over and lands on
-    # (`devices.DeviceRegistry`), and the analyzers' band patches it forgets
-    # (`control.Control`); a Kinect's verbs reach the device through it too; the
-    # app hands both over, None: no device list
+    # the device registry a removal question asks over and lands on
+    # (`devices.DeviceRegistry`, its store the meta controller's analyzers), and
+    # the analyzers' band patches it forgets (`control.Control`); a Kinect's verbs
+    # reach the device through it too; the app hands both over, None: no registry
     devices: Any = None
     control: Any = None
     # the displays' rows and the windows open on them (`displays.Running`) the
@@ -340,8 +340,8 @@ class Surface:
         return libverbs.read(self, by, group, dirty=dirty)
 
     def listing(self, by: Client, group: str) -> list[str] | Refusal:
-        """Group `group`'s patches by name on `by`'s deck (`library.listing`;
-        ``installs``: the installs). It lists a folder: asked on a poll."""
+        """Group `group`'s patches by name on `by`'s deck (`library.listing`).
+        It lists a folder: asked on a poll."""
         return libverbs.listing(self, by, group)
 
     def trash(self, by: Client) -> list[dict[str, str]] | Refusal:
@@ -480,7 +480,7 @@ class Surface:
         return hands.read(self._devices(self.deck_of(by)), axis)
 
     def _devices(self, deck: Any) -> Any:
-        """The device list the app handed over, else `deck`'s own."""
+        """The device registry the app handed over, else `deck`'s own."""
         return self.devices if self.devices is not None else getattr(deck, "devices", None)
 
     def source(self, by: Client, source: str | None = None,
@@ -849,7 +849,7 @@ class Surface:
         return status.read(self, self.deck_of(by))
 
     def wants(self, by: Client) -> dict[str, Any] | Refusal:
-        """What `by`'s deck's loaded patch wants that this environment lacks:
+        """What `by`'s deck's loaded patch wants that this Mac lacks:
         devices and output windows (`status.wants`). The ``panel`` role's alone."""
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the devices")
@@ -921,17 +921,17 @@ class Surface:
         return self.meta, self.devices
 
     def interface(self, by: Client, role: str) -> dict[str, Any] | Refusal:
-        """Interface `role` and its analyzers as the shared device list holds
-        them (`analyzers.interface`); the ``panel`` role's alone."""
+        """Interface `role` and the meta controller's analyzers that tap
+        it (`analyzers.interface`); the ``panel`` role's alone."""
         if by.role != PANEL:
-            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+            return Refusal(ROLE, f"a {by.role} client may not read the devices")
         return analyzers.interface(*self._listed(self.deck_of(by)), role)
 
     def editable(self, by: Client) -> bool | Refusal:
-        """Has this Mac a device list a client may edit (`analyzers.editable`);
+        """Has this Mac analyzers a client may edit (`analyzers.editable`);
         the ``panel`` role's alone."""
         if by.role != PANEL:
-            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+            return Refusal(ROLE, f"a {by.role} client may not read the devices")
         return analyzers.editable(self._listed(self.deck_of(by))[0])
 
     def band_patch(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
@@ -972,7 +972,7 @@ class Surface:
         return self.audio
 
     def _listed(self, deck: Any) -> tuple[Any, Any]:
-        """The device list and the band patches' control: the ones the app
+        """The device registry and the band patches' control: the ones the app
         handed over, else, on a surface of one deck and no meta controller,
         that deck's own."""
         if self.meta is None:
@@ -1218,7 +1218,7 @@ class Surface:
         """The undo stack of `part` ("deck" or "meta") for a client on `deck`."""
         if part == "deck":
             return getattr(deck, "undo", None) or undo.watching(deck.reg)
-        return undo.installed_meta()
+        return undo.meta_stack()
 
     def _gesture_of(self, c: Client, batch: Batch) -> Hold | Refusal | None:
         """The hold a gesture's batch lands under: a new one for ``begin``,
@@ -1519,7 +1519,7 @@ class Surface:
         (`questions.removal_question`), nothing removed until it is answered.
         One already open asks again for both, and is withdrawn."""
         if c.role != PANEL:
-            return Refusal(META, f"{cmd.id} is on the shared device list, the meta controller's; "
+            return Refusal(META, f"{cmd.id} is the meta controller's; "
                                  f"a {c.role}'s command may not remove it")
         listed = list(getattr(self.devices, "devices", ()) or ())
         store = getattr(self.devices, "store", None)
@@ -1529,11 +1529,11 @@ class Surface:
         resting = [str(d.role) for d in listed if store is not None and not store.is_on(str(d.role))]
         removal = graphview.device_removal(listed, ids, rows, resting)
         if removal is None or graphview.device_removal(listed, cmd.id) is None:
-            return Refusal(NO_NODE, f"{cmd.id} is no interface or analyzer the device list holds")
+            return Refusal(NO_NODE, f"{cmd.id} is no interface or analyzer the device registry holds")
         if store is None:
             return Refusal(REFUSED, graphview.NO_REMOVE)
         if c.refuse_questions:
-            return Refusal(WOULD_ASK, f"removing {cmd.id[len(DEVICE):]} from the device list asks "
+            return Refusal(WOULD_ASK, f"removing {cmd.id[len(DEVICE):]} from the meta controller asks "
                                       "a person first; this client asked to be refused instead")
 
         def land() -> dict[str, Any]:
@@ -1702,7 +1702,7 @@ class Surface:
         if which not in STACKS:
             return Refusal(BAD_VALUE, f"a stack is {' or '.join(STACKS)}, not {which!r}")
         stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if which == "deck"
-                 else undo.installed_meta())
+                 else undo.meta_stack())
         where = self.words(deck) if which == "deck" else "the meta controller"
         if stack is None:
             return Refusal(NOTHING, f"{where} keeps no undo stack")

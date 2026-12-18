@@ -6,8 +6,8 @@ and this Mac's ``bindings.json`` to ``hyperspace.bindings/18``, its rows on the
 panel's navigation into the panel's own ``navigation.json`` where they differ
 from the panel's factory rows.
 
-The app opens only those schemas and refuses an older file in words naming
-this tool; every step that lifts an old file lives in `tools/migration/`,
+The app opens only the loadable patch and patch schemas, keeps this Mac's state in
+``<home>/machine.json``, and refuses an older file in words naming this tool; every step that lifts an old file lives in `tools/migration/`,
 which only this tool imports.
 
     uv run python tools/migrate_library.py [--library PATH] [--show NAME] [--apply]
@@ -74,7 +74,7 @@ before writing it; ``--to`` leaves them alone. With no library there (the Drive
 unmounted), this Mac's own files are still lifted, and the run then stops.
 
 A second run does nothing, and makes no backup. A run after an old build saved into the old
-folders takes those files as well; the app reads only ``loadable/`` and ``installs/``.
+folders takes those files as well; the app reads none of the old folders or files.
 
 The checks of step 4 run ``--jobs N`` at a time, each in a process of its own (default:
 half this Mac's cores; ``--jobs 1`` runs them one by one here). Whatever N, the results and
@@ -184,14 +184,14 @@ def cloud_roles_of(library: Path, home: Path, planned: bytes | None = None
                    ) -> tuple[str, ...]:
     """The cloud devices' roles this Mac draws, in list order — the
     shared device list's (``<library>/devices.json``, `devicelist`), checked as
-    the app checks it (`config.listed_devices`: roles trimmed, a duplicate or a
+    the app checks an entry (`deviceentry.checked`: roles trimmed, a duplicate or a
     bad entry dropped), and authoritative once it reads, even empty; only with
     no list that reads, the config's ``[[devices]]`` seed (checked by
     `config.load`) — the kinds `graph.CLOUD_DEVICES` (a cloud, a Kinect): what a
     loadable patch from before ``/13`` drew a point cloud for in its scene
     (`graphmigrate.thirteen`). None found is none. `planned`: the device list
     this run would write there and hasn't (a dry run's seed), read in its place."""
-    from hyperspace import config
+    from hyperspace import config, deviceentry
     from hyperspace.graph import CLOUD_DEVICES
     from tools.migration import devicelistfile as devicelist
     from tools.migration import machine
@@ -200,11 +200,11 @@ def cloud_roles_of(library: Path, home: Path, planned: bytes | None = None
     if planned is not None or listed.is_file():
         try:
             raw, _ = devicelist.parse(planned if planned is not None else listed.read_bytes())
-            entries = config.listed_devices(raw, home)[0]
+            entries = deviceentry.checked(raw, home)[0]
         except (OSError, ValueError):
             entries = None
     if entries is None:
-        entries = (config.devices(machine.read_config(home / config.FILE))
+        entries = (machine.config_devices(home / config.FILE)
                    if (home / config.FILE).is_file() else [])
     return tuple(str(e["role"]) for e in entries
                  if e.get("kind") in CLOUD_DEVICES and e.get("role"))

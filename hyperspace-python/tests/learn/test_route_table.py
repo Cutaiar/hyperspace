@@ -31,7 +31,7 @@ def test_a_hand_learn_lands_a_position_route_in_the_patch_with_no_file_or_midi(r
     b = t.owner("instances.1.amplitude")
     assert (b.source, b.op, b.value, b.when) == ("hand:3", "position", 1.0, "hand:14")
     assert "learned instances.1.amplitude" in lrn.last and not lrn.refused
-    assert not (tmp_path / "bindings.json").exists()
+    assert not (tmp_path / "desk.json").exists()
     lrn.arm("instances.1.amplitude")
     lrn.learn_source("hand:7")
     assert lrn.pending is not None and lrn.pending[1] is b and "replace?" in lrn.last
@@ -388,7 +388,7 @@ def test_a_hand_axis_learned_onto_a_camera_rides_the_framing_and_lets_go(tmp_pat
     view = ViewState()
     reg = build_registry(view, Control(audio), audio, L.Library(tmp_path).meta_state)
     declare_nodes(reg, "camera", ["camera.1"])
-    table = Bindings.load(tmp_path / "bindings.json")
+    table = Bindings.load(tmp_path / "desk.json")
     lrn = Learn(reg, table)
     for pid, axis in (("camera.1.fov", "hand:right.y"), ("camera.1.distance", "hand:left.y")):
         lrn.arm(pid, axis.partition(".")[0])

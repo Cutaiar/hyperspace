@@ -117,12 +117,11 @@ def test_the_lifted_config_reads_as_the_old_one_did(tmp_path):
     cfg = config.read_toml(p)
     assert "error" not in cfg and "notes" not in cfg
     assert (cfg["output"]["on_start"], cfg["output"]["bg"]) == (True, 0.3)
-    got = {e["role"]: e for e in config.devices(cfg)}
+    got = {e["role"]: e for e in machine.config_devices(p)}
     assert list(got) == ["pad", "apc40", "leap", "hands-daw", "bridge"]
     assert got["apc40"]["port"] == "Launchpad" and not got["apc40"]["enabled"]
     assert got["leap"]["enabled"] and got["leap"]["tape"] == str(tmp_path / "t.json")
     assert not got["bridge"]["enabled"] and got["pad"]["enabled"]
-    assert cfg["no_midi_look"]                    # the old [midi] enabled = false: no look
     assert cfg["dream"]["enabled"] is False
     assert cfg["library"]["path"] == str((tmp_path / "lib").resolve())
 

@@ -1,6 +1,6 @@
 """The media channels, their bins, the media folder, the live feeds, NDI both
 ways and the recorder, as a client reads and edits them, through
-`Channels`', `MediaFolder`'s, the device list's, `publish`'s and
+`Channels`', `MediaFolder`'s, the device registry's, `publish`'s and
 `Recorder`'s own calls.
 
 The reads:
@@ -37,7 +37,7 @@ The verbs (`commands.MEDIA_VERBS`), the ``panel`` role's alone:
   pool (`MediaFolder.copy_to_shared`); `take_copy` says how it went.
 - ``find_ndi``: this Mac looks for NDI senders, ``on`` or not: the app's own
   ``ndi`` receiver (`detected.OWN`) on or off in this Mac's settings
-  (`devicesettings.keep`, ``devices.ndi.enabled``), and the list read again.
+  (`devicesettings.keep`, ``devices.ndi.enabled``), and the devices read again.
 - ``send_ndi``: output `id` (its number) sends over NDI, ``on`` or not
   (`publish.ask_ndi`); the next frame makes it so.
 - ``send_syphon``: output `id` publishes as a Syphon server, ``on`` or not
@@ -56,7 +56,7 @@ from the folder, decoded on the media pool once per (id, mtime), at most
 `DECODES` at a time, and handed to the renderer at most `UPLOADS` an ask
 (`Renderer.ui_upload`), the least recently asked let go past `THUMBS_KEPT`.
 
-The app hands the surface its folder, device list, outputs, recorder, audio
+The app hands the surface its folder, device registry, outputs, recorder, audio
 engine and home (`Surface.folder` …); a surface of one deck and none
 handed over reads the deck's own.
 

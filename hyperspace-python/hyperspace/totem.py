@@ -66,7 +66,7 @@ then the pad's pose now becomes the reference the tilt is measured from.
 **Letting go.** Off, the pan the tilt added is taken back. A pad that
 stops being read for `LOST_S` (its device gone) lets the totem go: the
 header says "(no pad)" and the next pad with sensors takes over. The pad
-is named by its device role (`[[devices]]`'s `role`, "pad" for the
+is named by its device role (its entry's `role`, "pad" for the
 first), which every pad has its own of — not the router's qualifier,
 which is "" for the primary.
 
@@ -163,7 +163,7 @@ class TotemState:
 def register(reg, state: TotemState) -> None:
     """The `totem.*` params: meta switches, never saved (persist off) and
     never a performer's (modulatable off) — an experiment touches no
-    loadable patch or show file. `reg.totem` is the state the pad device reads."""
+    loadable patch and nothing saves it. `reg.totem` is the state the pad device reads."""
     if f"{GROUP}.on" in reg:
         return
     reg.totem = state

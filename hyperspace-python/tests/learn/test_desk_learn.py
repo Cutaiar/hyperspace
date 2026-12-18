@@ -143,8 +143,8 @@ def test_the_save_param_takes_no_learned_control_from_desk_or_pad(rig, tmp_path)
     """Only a `momentary` row may drive `desk.save`. A
     learn onto it is refused (the desk, the pad), the table refuses a
     latching row at runtime, a loadable patch's desk row that would latch it drops
-    with a note, and a hand-edited bindings.json holding such a row is
-    refused, the file untouched — never a crash, never SAVE stuck on."""
+    with a note, and a hand-edited `meta.desk` holding such a row is
+    refused, the store untouched — never a crash, never SAVE stuck on."""
     from hyperspace.learn import SAVE_REFUSAL
 
     t, m = rig.midi.table, rig.midi
@@ -168,7 +168,7 @@ def test_the_save_param_takes_no_learned_control_from_desk_or_pad(rig, tmp_path)
                                      "target": SAVE_PARAM, "op": "toggle"}])
     assert notes == [(f"dropped note:0:{apc40.N_SCENE[4]} → desk.save (toggle): desk.save "
                       "takes only a momentary row (held, never latched)")]
-    # a hand-edited bindings.json
+    # a hand-edited `meta.desk`
     path = bindings_path(tmp_path / "h")
     (tmp_path / "h").mkdir()
     meta_rows = [b for b in Bindings.factory().bindings if routing.is_meta_row(b)]

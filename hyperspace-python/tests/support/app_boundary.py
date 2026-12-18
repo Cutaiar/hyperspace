@@ -91,9 +91,9 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
     reg.__dict__["fired"] = fired
     panel = Stub("panel", log, restart_requested=False, page=1, history=PageHistory(1))
     renderer = Stub("renderer", log, hands_devices=None)
-    # the four devices as the registry's shims over recording stubs, in
-    # the default list's order (config.DEFAULT_DEVICES): the pad, MIDI, the hands,
-    # the bridge — each counted open because it holds an adapter
+    # four devices as the registry's shims over recording stubs: the pad,
+    # MIDI, the hands, the bridge — each counted open because it holds an
+    # adapter
     midi = Stub("midi", log, on=True, error="", last="", bindings=[])
     midi.name = ""
     rig = devices.DeviceRegistry(devices=[

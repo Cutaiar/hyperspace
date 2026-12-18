@@ -84,7 +84,7 @@ meta controller's *sink rows* (routing.py, `SINK_OP`): a `Binding` from a param
 `meta.desk` (sinks are meta controller), made on the ROUTING page or by the param
 menu's "Learn sink ▸ <role>:<channel>" (learn.Learn.learn_sink) — the same
 table and Learn as a hand routed to a param, with no referee (a sink row is
-not a performer). An entry's old `send` list (`[bridge] send`) becomes its
+not a performer). An entry's `send` list (the bridge's) becomes its
 rows once, the first launch it is on with none (`DeviceRegistry`'s
 `_seed_sinks`, one note). The SYSTEM line of a sink says how many rows it
 sends (``n sinks``) before its last message.
@@ -114,7 +114,7 @@ from .players import THERE, UNLISTED, UNPLUGGED
 RETRY_S = 2.0
 RETRY_FAST = 5
 RETRY_SLOW_S = 10.0
-WATCH_FRAMES = 30        # the device list's mtime is looked at this often (as the shaders are)
+WATCH_FRAMES = 30        # the device set is asked this often whether it moved (as the shaders are)
 REOPEN_S = 3.0           # a device reopened while connected: longer than one `RETRY_S` to find it
 STATUSES = ("connected", "lost", "off")     # …and "error: <why>"
 # fed by the LFOs, the envelopes and the sequencer, not a device (an
@@ -125,7 +125,7 @@ BUILTIN_SCHEMES = ("lfo", "env", "seq")
 # module imports nothing of the app at its top) and the keyboard
 NO_DEVICE_SCHEMES = (*BUILTIN_SCHEMES, "mod", "key")
 # a role-less row's role when no listed device publishes its scheme: the
-# meta controller's usual name for the kind behind it (config.py's example list); a
+# meta controller's usual name for the kind behind it; a
 # scheme not here is a role of its own (an OSC device's scheme is its
 # role). graphview reads it from here: the placeholder node keeps its words
 SCHEME_ROLE = {"hand": "leap", "hands": "leap", "axis": "pad", "pair": "pad", "pad": "pad",
@@ -177,7 +177,7 @@ class Port:
 @runtime_checkable
 class Device(Protocol):
     """What the registry asks of a device. `role` names it on the SYSTEM
-    page and in the notes; `kind` is its `[[devices]]` kind; `schemes`
+    page and in the notes; `kind` is its device entry's kind; `schemes`
     the Router keys it publishes under (a new device's is its role;
     today's keep the schemes their rows use) and `feeds` the subset it
     feeds continuous vectors under (the pad's `axis`, not its `pad` /
@@ -265,7 +265,7 @@ class Context:
 
 class Base:
     """The protocol's defaults: a device that does nothing until a
-    subclass says otherwise. `entry` is its checked `[[devices]]` table,
+    subclass says otherwise. `entry` is its checked device entry,
     `ctx` the host's `Context`; a shim built in a test over an adapter of
     its own passes `io` and needs neither."""
 
@@ -284,7 +284,7 @@ class Base:
     # the device's qualifier: "" for its kind's primary, else its role
     qualifier = ""
     # is it a controller a player holds (one that feeds or has rows)? An
-    # analyzer is not: its lanes are the environment's, nobody's
+    # analyzer is not: its lanes are the meta controller's, nobody's
     controller = True
     # which deck this controller is on (`pointer.Pointer`); None,
     # no meta controller yet: `ctx`'s registry and table, and the frame's router
@@ -1193,7 +1193,7 @@ class BridgeDevice(Base):
     meta controller's sink rows on this role (``param:shape.1.bright → bridge:3``,
     routing.sink_values) read as effective values and sent through the
     bridge's gate (`send_values`). With no binding table in the context (a
-    bare shim) the out half sends the entry's old `send` list, as a
+    bare shim) the out half sends the entry's `send` list, as a
     `Bridge` on its own does."""
 
     kind = "bridge"
@@ -1271,7 +1271,7 @@ class BridgeDevice(Base):
 def _lane_sinks(role: str, sender, entry: dict) -> tuple[Port, ...]:
     """A bridge-encoded output's lanes as sink ports, from the open
     adapter's encoding (`sender`: anything with encoding / channel / cc)
-    or, before it opens, the entry's (the `[bridge]` defaults otherwise)."""
+    or, before it opens, the entry's (the bridge's defaults in config.py otherwise)."""
     enc = str(getattr(sender, "encoding", None) or entry.get("encoding") or "pitch")
     ch = int(getattr(sender, "channel", entry.get("channel", 0)) or 0)
     cc = int(getattr(sender, "cc", entry.get("cc", 16)) or 0)
@@ -1291,7 +1291,7 @@ class MidiOutDevice(Base):
 
       * the DAW messages of the hands device whose role `carries` names —
         what `HandsIO.carry` sends: the
-        `hands-daw` entry the `[hands] out` setting becomes at load
+        `hands-daw` entry the hands' `out` setting becomes at load
         (config.py). When the port comes back after a gap the DAW is
         brought up to date (`HandsIO.resync`) before the hands' frame runs;
       * the meta controller's sink rows on this role, encoded like the bridge's
@@ -1906,7 +1906,7 @@ class AudioInDevice(Base):
 
 
 class AnalyzerDevice(Base):
-    """An analyzer as a device of the environment (`kind = "analyzer"`):
+    """An analyzer as a device of the meta controller (`kind = "analyzer"`):
     pointed at one source — an `audio-in` device's role, or the engine's own
     ``mic``, ``file`` or ``mix`` — through its `taps` (``[channel, gain]``
     pairs, 1-based, summed to mono; ``[[1, 1.0]]`` by default), and named
@@ -2001,7 +2001,7 @@ def _new_tracker(old: bodytrack.BodyTracker | None, name: str) -> bodytrack.Body
 
 
 def kinds() -> dict[str, type[Base]]:
-    """The kinds the registry knows: `[[devices]] kind` → the device class.
+    """The kinds the registry knows: a device entry's `kind` → the device class.
     Every kind is listed here and nowhere else (a new kind is one line here
     and its own class: no edit to `app.py`). The hands' device lives in its
     own package (`hands/device.py`), which imports this module, so it is looked up when asked for —
@@ -2122,7 +2122,7 @@ def primaries_of(entries: list[dict]) -> dict[str, str]:
 
 def make(entry: dict, ctx: Context | None = None, claimed: dict[str, str] | None = None,
          qualifiers: dict[str, str] | None = None) -> Base:
-    """A device for one checked `[[devices]]` entry (config.devices):
+    """A device for one checked device entry (`deviceentry.checked`):
     `OffDevice` when it is not enabled, `UnknownDevice` for a kind the
     table lacks, `RefusedDevice` on a true collision — an earlier enabled
     entry of the same role, or one that already **feeds** one of its
@@ -2183,9 +2183,9 @@ def _err(where: str, e: Exception) -> str:
 
 
 class DeviceRegistry:
-    """The list of devices, in `[[devices]]` order: opened each behind its
+    """The devices, in the device set's order: opened each behind its
     own entry (`open_all`), polled in order each frame, closed in one
-    list (reverse order). `entries` are checked entries (config.devices);
+    list (reverse order). `entries` are checked entries (`deviceentry.checked`);
     `devices` may be given ready-made (tests, the frame-order stubs).
     `store` is the list it watches and `relist`s from (`detected.DeviceSet`); with none, the list is the one given. `clock` is the retry clock
     (monotonic, as midi.Ports'). `listeners` are called after any open
@@ -2208,14 +2208,6 @@ class DeviceRegistry:
     def said(self, role: str, before: str | None, after: str) -> None:
         """The status-change hook: a no-op until the app sets
         an instance's own (`device_reg.said = …`, app.py)."""
-
-    def renamed(self, old: str, new: str) -> None:
-        """A controller adopted here is `new`: the file gave `old` to the other Mac's. A
-        hook the app sets to the meta controller's (`rename_controller`), so who holds it
-        follows; with none, the players'."""
-        players = getattr(self.ctx, "players", None)
-        if players is not None:
-            players.rename(old, new)
 
     def __init__(self, entries: list[dict] | None = None, ctx: Context | None = None, *,
                  devices: list | None = None,
@@ -2380,7 +2372,7 @@ class DeviceRegistry:
         return out
 
     def wants(self) -> tuple[str, ...]:
-        """What a Learn can be armed for in this environment (`Learn.wants`), in
+        """What a Learn can be armed for with these devices (`Learn.wants`), in
         list order, off devices' included (the learn completes once the
         device is on): each device's `wants` — ``desk`` for every MIDI
         role, ``pad``, ``hand:left`` / ``hand:right``, a new device's role."""
@@ -2400,7 +2392,7 @@ class DeviceRegistry:
         return tuple(out)
 
     def _seed_sinks(self, entries: list[dict]) -> None:
-        """An enabled entry's old `send` list (`[bridge] send`, the bridge's
+        """An enabled entry's `send` list (the bridge's, its
         default ``["lane@analyzer:*"]`` included) becomes the meta controller's sink rows on
         its role — **once per role**, marked done in `meta.desk` itself
         (`Bindings.sinks_seeded`, never by consuming the owner's config
@@ -2583,7 +2575,7 @@ class DeviceRegistry:
         if d.status == "off" or isinstance(d, UnknownDevice | RefusedDevice):
             if d.role not in self._retry and not isinstance(d, OffDevice):
                 self._retry[d.role] = (0, float("inf"))
-                self._note(f"config: [[devices]] {d.role}: {d.error}"
+                self._note(f"devices: {d.role}: {d.error}"
                            + ("" if isinstance(d, RefusedDevice) else " — not opened"))
             return False
         try:
@@ -2729,8 +2721,8 @@ class DeviceRegistry:
         armed Learn, then its rows delivered (`act`), on the router of the
         deck that device is on (`router`: one with no pointer); then the
         control API's clients (`clients`), whose batches land last. A device that
-        would not open is tried again when its schedule says; the config list
-        is re-read when the file changed (`watch`)."""
+        would not open is tried again when its schedule says; the device set
+        is asked again whether it moved (`watch`)."""
         self.error = ""
         self._frames += 1
         if self._frames % WATCH_FRAMES == 0:
@@ -2832,13 +2824,12 @@ class DeviceRegistry:
     # ---- the list, watched ----
 
     def relist(self) -> bool:
-        """The list as the store has it, applied (an adopt, here on this Mac: an entry
-        that won't check is left out, and the rest stand). True when anything changed."""
+        """The entries as the store has them, applied at once (after the meta controller's
+        analyzers change: an entry that won't check is left out, and the rest stand). True
+        when anything changed."""
         store = self.__dict__.get("store")
         if store is None:
             return False
-        for old, new in store.take_renames():
-            self.renamed(old, new)
         entries, problems, _notes = store.checked()
         for why in problems:
             self._note(why)
@@ -2855,24 +2846,20 @@ class DeviceRegistry:
                 fresh = getattr(store, "fresh_notes", None)
                 for note in fresh() if fresh is not None else ():
                     self._note(note)            # what the store found to say since it was asked
-                # (asked whether or not the list moved: a launch's rename left no change behind)
-                renames = store.take_renames()
-                for old, new in renames:
-                    self.renamed(old, new)
-                if not changed and not renames:
+                if not changed:
                     return False
                 entries, problems, _notes = store.checked()
                 if problems:
                     self._note(f"devices: the list not applied — {problems[0]} — the old list stands")
                     return False
                 return self.apply(entries)
-            except Exception as e:  # noqa: BLE001 — what's in a shared file never stops a frame
+            except Exception as e:  # noqa: BLE001 — a bad entry never stops a frame
                 self._note(_err("devices: the list not applied, and the old one stands", e))
                 return False
         return False
 
     def apply(self, entries: list[dict]) -> bool:
-        """A new device list: what left is closed, what arrived is opened,
+        """New device entries: what left is closed, what arrived is opened,
         an entry that changed is closed and opened again, the rest stay;
         the order becomes the list's. True when anything changed."""
         new = [dict(e) for e in entries]

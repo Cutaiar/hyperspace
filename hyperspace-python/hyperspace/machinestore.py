@@ -56,8 +56,9 @@ SCHEMA = "hyperspace.machine/1"
 LIBRARY, PANEL, WINDOWS, META, DEVICES = "library", "panel", "windows", "meta", "devices"
 # this Mac's config sections (`config.SECTIONS`, the library's `path` in `LIBRARY`)
 OUTPUT, RECORD = "output", "record"
+PUBLISH = "publish"     # each output's NDI sender as this Mac last chose it (`media.publish`)
 CONFIG = (OUTPUT, RECORD, "dream", "trackpad", "totem", "segment", "poi")
-OWNERS = (LIBRARY, PANEL, WINDOWS, META, DEVICES, *CONFIG)
+OWNERS = (LIBRARY, PANEL, WINDOWS, META, DEVICES, PUBLISH, *CONFIG)
 MIGRATE = "tools/migrate_library.py"
 
 # kept across a hot reload, which re-executes this module over the same globals: one

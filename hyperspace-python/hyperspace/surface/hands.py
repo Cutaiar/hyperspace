@@ -40,7 +40,7 @@ levelling writes is the machine's calibration file. Refused in the
 tracker's words while none is open, or while it would not take the ask
 (a sweep while one runs, a levelling during a sweep or from a tape).
 
-The device list is duck-typed: its ``devices`` (each a ``kind``, ``role``
+The device registry is duck-typed: its ``devices`` (each a ``kind``, ``role``
 and ``io``) and ``ctx.hand_settings``."""
 
 from __future__ import annotations
@@ -66,7 +66,7 @@ NOT_LEVELLED = "the room is in the tracking mode's frame already"
 
 
 def tracker(regs: Any) -> tuple[str | None, Any]:
-    """(role, `HandsIO`) of the first open hands device on the list; (None, None) for none."""
+    """(role, `HandsIO`) of the first open hands device in the registry; (None, None) for none."""
     for d in getattr(regs, "devices", None) or ():
         if getattr(d, "kind", None) == "hands" and getattr(d, "io", None) is not None:
             return d.role, d.io
@@ -74,7 +74,7 @@ def tracker(regs: Any) -> tuple[str | None, Any]:
 
 
 def settings_of(regs: Any, io: Any) -> Any:
-    """The hands setup: the device list's, else the open tracker's; None for none."""
+    """The hands setup: the registry's, else the open tracker's; None for none."""
     got = getattr(getattr(regs, "ctx", None), "hand_settings", None)
     return got if got is not None else getattr(io, "settings", None)
 
@@ -143,7 +143,7 @@ def _dance(io: Any) -> dict[str, Any]:
 
 
 def check_command(regs: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal:
-    """`cmd`, the verb ``hands``, checked against the device list `regs`:
+    """`cmd`, the verb ``hands``, checked against the device registry `regs`:
     its landing, or the refusal."""
     role, io = tracker(regs)
     if io is None or role != cmd.id:

@@ -66,8 +66,8 @@ ranges belong to the box, not to a setup: they are this Mac's device
 settings, ``devices.leap.calibration`` in ``<home>/machine.json``
 (`devicesettings.Place`; the HANDS page's calibrate button, or
 tools/hands_probe.py --calibrate), kept as the document below. Meta controller choices — tracking mode, which
-features, the MIDI port — are this Mac's ``devices.leap`` over the device list's hands
-entry (`devicesettings.over`).
+features, the MIDI port — are this Mac's ``devices.leap``, laid over a hands device's
+entry (`devicesettings.over`); no detected unit builds one yet (DEBT `leap-not-listed`).
 
 The same document holds the interaction box: bounds on the palm's
 x, y and z in the Leap's millimetres, one box for both hands, any
@@ -216,7 +216,6 @@ from .spec import (
 from .tape import STALE_S, TapeSource  # STALE_S: no frame for this long, no hands
 
 LEARN_MOVE = 0.25        # y an axis must travel to win a learn
-CAL_FILE = "hands.json"     # an older build's calibration file, the migration's
 CAL_SCHEMA = "hyperspace.hands/3"
 # the schemas before it (a file with none is the first), which the tool lifts
 CAL_OLDER = ("hyperspace.hands/1", "hyperspace.hands/2", None)
@@ -253,8 +252,8 @@ DEFAULT_DOFS = ["x", "y", "z", "roll", "pitch", "yaw"]
 DEADZONE_CENTRED = 0.04  # a level hand reads exactly neutral; a height axis starts at 0
 
 # a hands entry's keys — the meta controller, not the performance. The one table:
-# config.DEFAULTS["hands"] is this dict, HandSettings.from_config and
-# HandsIO fill from it, so a key exists exactly here.
+# a hands entry is filled from this dict (`deviceentry.kind_defaults`), and
+# HandSettings.from_config and HandsIO fill from it, so a key exists exactly here.
 DEFAULTS: dict = {
     "enabled": False,
     "mode": "desktop",       # desktop | screentop | hmd — where the camera looks from
@@ -1343,7 +1342,7 @@ class Layout:
     ``hand:left.pinch.index`` (`addresses`); `index` maps each name to
     its lane and is what the adapter publishes as ``router.names["hand"]``,
     so a row keeps its axis whatever order or subset `dofs` lists, and a
-    name this environment lacks is dormant. ``hand:<i>`` — the lane at index i —
+    name `dofs` lacks is dormant. ``hand:<i>`` — the lane at index i —
     still reads, which is why every lane added after the switches (the
     dance sources, then the grab switches, then the room lanes) goes at
     the end: no older lane moves. The labels and the gate list are
@@ -1594,7 +1593,7 @@ class HandsIO:
     @property
     def on_tape(self) -> bool:
         """Is a tape playing instead of the camera? It has its own mode and
-        is not the environment: no levelling applies to it, and none is made or cleared. By
+        is not the room before the camera: no levelling applies to it, and none is made or cleared. By
         what it holds, not `isinstance`: a tape from before a hot reload is
         an instance of the old class."""
         return isinstance(getattr(self.source, "tape", None), dict)
@@ -2007,7 +2006,7 @@ class HandsIO:
         """Level the room from the palm held flat for `seconds`: its axes
         become the room's, so a tilted mount reads level and its fingers
         point the way "forward" means. Not during a sweep, whose
-        palms are moving, and not from a tape, which is not this environment."""
+        palms are moving, and not from a tape, which is not the room before the camera."""
         if self.calibrating > 0:
             return
         if self.on_tape:

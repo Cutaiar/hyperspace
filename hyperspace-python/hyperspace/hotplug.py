@@ -12,7 +12,7 @@ window's picture, and it never sets `should_close`. Every other window's `monito
 those are indices into a list that just changed. A slot whose first display went promotes its next
 (`Slot.win` and `switches` are the first display's).
 
-**It comes back within `HOLD_S`** (`[output] unplug_hold_s`): the same window, shown again where
+**It comes back within `HOLD_S`** (`output.unplug_hold_s`): the same window, shown again where
 it was, and everything as it was: a promoted display steps back, so the slot's first, its flips,
 `output.fullscreen`, the mouse and who paces are all what they were, and output 1's frame keeps
 its size meanwhile (`Root.hold_size`). A TV's HDMI re-sync costs a blank TV and no window. **It doesn't:** the window closes, in

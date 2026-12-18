@@ -29,7 +29,7 @@ def frames(samples: np.ndarray, sr: float, fps: float):
         yield samples[start : start + hop], hop / sr
 
 
-# the analyzer a fresh home has (`config.DEFAULT_ANALYZER`)
+# the analyzer the tests name by default (as `headless.ANALYZER`)
 DEFAULT = "analyzer"
 
 

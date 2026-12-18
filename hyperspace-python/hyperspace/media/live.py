@@ -1,8 +1,8 @@
 """Live feeds as media sources: what NDI, Syphon and the
 cameras share.
 
-A *kind* (`LiveKind`) is a device-registry entry — ``kind = "ndi"``,
-``"syphon"`` or ``"camera"`` in ``[[devices]]`` — that finds the feeds of
+A *kind* (`LiveKind`) is a device-registry entry — one of the app's own
+devices ``ndi``, ``syphon`` and ``camera`` (`detected.OWN`) — that finds the feeds of
 its kind and publishes them as sources, `media_sources()`: source id →
 `LiveSource`, which the registry gathers (`DeviceRegistry.media_feeds`)
 and the app's media resolver answers `live(sid)` from. It feeds the

@@ -42,14 +42,14 @@ orbit and zoom stop reaching it (keys, the gamepad and MIDI still do via
 the control window) — G, or the pan button on the APC40, takes clicks
 back.
 
-Environment settings (monitor, fullscreen, overlay, passthrough, dim,
+Window settings (monitor, fullscreen, overlay, passthrough, dim,
 and every output.N.*) never persist in a loadable patch. No ``output.*`` param can be
 modulated; the ground and the opacity are saved with a loadable patch. The dim is the operator's: it
 is not a window-system setting — the renderer multiplies the finished
 frame by it (render.Renderer.dim_pass; app.frame hands it over beside
 the ground) — it has no config key, so a launch always starts at full.
 
-Overlay is there only when the config asks: ``[output] overlay = true``. Otherwise the render window is created
+Overlay is there only when the config asks: ``"overlay": true`` in machine.json's ``output``. Otherwise the render window is created
 without a transparent framebuffer (app._windows) and ``output.overlay``
 refuses to switch on — the ``T`` key, the APC40's MASTER select, the
 panel and a loadable patch all land on the one param, so one gate covers every
@@ -209,7 +209,7 @@ class Output:
     def __init__(self, win, backend=None, *, allowed: bool = False):
         self.win = win
         self.backend = backend
-        # the config's [output] overlay; False (the
+        # the config's ``output.overlay``; False (the
         # default) means overlay can never switch on (_set_overlay)
         self.allowed = bool(allowed)
         self.fullscreen = False
@@ -245,7 +245,7 @@ class Output:
                  RENDER_NAMES, group=g,
                  tip="The most pixels a frame is drawn at; every output shows it scaled. "
                      "1080p (the default) keeps a HiDPI screen from rendering at 4K. "
-                     "full: output 1's whole framebuffer. Launch value: [output] render.",
+                     "full: output 1's whole framebuffer. Launch value: render in machine.json's output.",
                  **settings)
         reg.toggle("output.overlay", "Overlay", lambda: self.overlay,
                    self._set_overlay, group=g,

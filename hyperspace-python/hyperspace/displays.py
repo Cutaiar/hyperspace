@@ -29,7 +29,7 @@ running app (`hotplug.py`), when a display comes or goes or a row is chosen.
 have opened goes on that display's row, the first launch whose store holds no rows. From then
 on the config is not read for this, and a note says so. Two outputs asking for one display:
 the first has it, and a note says the other has none. A window the config has no say on
-(`monitor = -1`) goes in only if no row has its target yet. A control window on a display a
+(`"monitor": -1`) goes in only if no row has its target yet. A control window on a display a
 render has gets no row of its own, and floats there as it always did: the config naming that
 display leaves `floats_control` on the row, which says where it opens while no row has it.
 **A config that didn't read seeds nothing and spends nothing:** this launch runs on a
@@ -181,7 +181,7 @@ def wanted(rows: Rows, scr: list[Screen], tags: list[str] | None = None) -> Want
 def seed_rows(cfg: dict, scr: list[Screen], seen: dict, notes: list[str],
               render_size: tuple[int, int] = (1280, 820),
               control_size: tuple[int, int] = (960, 900), no_say: set[str] | None = None) -> Rows:
-    """The rows `cfg`'s `[output]` says, once: where each window would have opened, by
+    """The rows `cfg`'s ``output`` says, once: where each window would have opened, by
     `placement`, as that display's row. An output asking for a display another has gets
     none, and a note. `seen`: `placement.load`'s. The sizes are the windows' defaults.
     `no_say` gets the rows the config has no say on: where a window merely was."""
@@ -226,7 +226,7 @@ def seed_rows(cfg: dict, scr: list[Screen], seen: dict, notes: list[str],
             continue
         out[key] = row(f"output.{n}", fullscreen=bool(e.get("fullscreen")),
                        flip_x=e.get("flip_x") is True, flip_y=e.get("flip_y") is True)
-    tag = where(oc.get("control_monitor", -1), "[output] control_monitor", seen.get("control"),
+    tag = where(oc.get("control_monitor", -1), "output.control_monitor", seen.get("control"),
                 "control", control_size)
     key = placement.memory(tag) if tag is not None else None
     if key is not None and key not in out:
@@ -244,7 +244,7 @@ def _config_says(cfg: dict) -> list[str]:
     oc = oc if isinstance(oc, dict) else {}
     says = [k for k in ("monitor", "control_monitor") if oc.get(k, -1) != -1]
     says += ["fullscreen"] if oc.get("fullscreen") else []
-    says += ["[[output.screens]]"] if isinstance(oc.get("screens"), list) else []
+    says += ["screens"] if isinstance(oc.get("screens"), list) else []
     return says
 
 

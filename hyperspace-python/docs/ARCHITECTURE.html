@@ -656,7 +656,7 @@
         <p>The stored value — what a preset saves and undo restores. Every setter
         funnels into <code>Param.set</code>.</p>
         <p class="who">panel widgets · key, pad and hat rows · every MIDI desk's
-        rows and knob glides · OSC hits · macro subscribers · preset and show loads · mouse orbit and
+        rows and knob glides · OSC hits · macro subscribers · preset loads and the meta controller's values at launch · mouse orbit and
         zoom · undo and redo</p>
       </div>
       <div class="writer w-offset">
@@ -712,8 +712,8 @@
         <div class="chip c-base">Rows</div>
       </div>
       <div class="rrow">
-        <div><div class="name">Devices</div><div class="mods">devices · midi · apc40 · generic · gamepad · hands/ · bridge · osc · Keys · Mouse</div></div>
-        <div class="what">Every input and output the config's <code>[[devices]]</code> list names, each opened behind its entry with a status line. Desks, pad buttons and OSC hits write bases; hands, the DAW bridge and OSC faders may only <code>feed</code>; sinks send effective values out after <code>apply()</code>. <span>The one importer of every adapter.</span></div>
+        <div><div class="name">Devices</div><div class="mods">devicecatalog · detected · devicesettings · devices · midi · apc40 · generic · gamepad · hands/ · bridge · osc · Keys · Mouse</div></div>
+        <div class="what">Every input and output in the device set: what is plugged in, detected against the catalog (no list on disk; a device's role is the same on every Mac), the app's own, and the meta controller's own devices and analyzers — each opened behind its entry, with this Mac's settings for its role, and a status line. Desks, pad buttons and OSC hits write bases; hands, the DAW bridge and OSC faders may only <code>feed</code>; sinks send effective values out after <code>apply()</code>. <span>The one importer of every adapter.</span></div>
         <div class="chip c-base">Mixed</div>
       </div>
       <div class="rrow">
@@ -738,7 +738,7 @@
       </div>
       <div class="rrow">
         <div><div class="name">Graph</div><div class="mods">graph</div></div>
-        <div class="what">The frame as nodes — the shape, the hands and a point cloud as geometry, the scene, layers, composites, one node per effect, the look-back and the dream, the masks (a matte, a cut, a segment with its foreground, background and mask), the outputs — built from the preset's graph alone (every edge a drawn wire; a window shows its own wires, else All outputs' by the rig's bus cables), evaluated once a frame in dependency order. <span>Part of the render stack: reads, never writes.</span></div>
+        <div class="what">The frame as nodes — the shape, the hands and a point cloud as geometry, the scene, layers, composites, one node per effect, the look-back and the dream, the masks (a matte, a cut, a segment with its foreground, background and mask), the outputs — built from the preset's graph alone (every edge a drawn wire; a window shows its own wires, else All outputs' by the meta controller's bus cables), evaluated once a frame in dependency order. <span>Part of the render stack: reads, never writes.</span></div>
         <div class="chip c-read">Reads</div>
       </div>
       <div class="rrow">
@@ -757,13 +757,13 @@
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
-        <div><div class="name">Library</div><div class="mods">library · preset · patches · config</div></div>
-        <div class="what">The library root (the home, or a shared folder), presets, shows, the desk's bank of twenty-four, the trash — one tier since 2026-10-28: nothing ships with the app, every preset is yours; the machine home's own files stay apart, <code>config.toml</code> and its device list among them. A preset load replaces the table's performer rows.</div>
+        <div><div class="name">Library</div><div class="mods">library · loadable · patches · groupmeta · config · machinestore · metastore</div></div>
+        <div class="what">Two things are on the screen: the meta controller and the patch. The library root (the home, or a shared folder) holds the patches, saved when you save them — the trash, one tier: nothing ships with the app, every preset is yours. Everything else saves itself in this Mac's <code>machine.json</code>, a namespace per owner: the meta controller (<code>meta</code>: its values, the desk's bank of twenty-four, its analyzers, <code>meta.desk</code>, <code>meta.players</code>), this Mac's device settings (<code>devices</code>), the panel, the windows and the config. A preset load replaces the table's performer rows.</div>
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
         <div><div class="name">Undo</div><div class="mods">undo</div></div>
-        <div class="what">Two stacks and the last settled state. A pure leaf with no write hook — it <em>compares</em> bases, so a performer moving makes no step.</div>
+        <div class="what">A stack per deck, the meta controller's, and one per analyzer, with the last settled state. A pure leaf with no write hook — it <em>compares</em> bases, so a performer moving makes no step.</div>
         <div class="chip c-base">Base</div>
       </div>
       <div class="rrow">
@@ -795,10 +795,10 @@
     <div class="frame">
       <div class="step"><div class="n">0</div><div class="d">Clock tick, hot-reload poll, quit and restart keys</div><div class="chip c-read">—</div></div>
       <div class="step"><div class="n">1</div><div class="d">Key rows — <b>router.keys()</b>, then the panel's own (<b>ui_nav.keys()</b>), over one frame's key edges; the arrow keys ride the 4D depth</div><div class="chip c-base">base</div></div>
-      <div class="step"><div class="n">2</div><div class="d">Devices poll — <b>devices.poll()</b>, in list order: the pad's rows and its sticks' camera job, each MIDI desk's active layer plus invariant rows and knob glides, OSC hits; a <code>control</code> entry's sockets read, capped per frame; then, last, the control API's clients — their batches in arrival order, capped per frame, and their ramps</div><div class="chip c-base">base</div></div>
+      <div class="step"><div class="n">2</div><div class="d">Devices poll — <b>devices.poll()</b>, in the device set's order: the pad's rows and its sticks' camera job, each MIDI desk's active layer plus invariant rows and knob glides, OSC hits; the <code>control</code> device's sockets read, capped per frame; then, last, the control API's clients — their batches in arrival order, capped per frame, and their ramps</div><div class="chip c-base">base</div></div>
       <div class="step"><div class="n">3</div><div class="d">Macros — <b>follow_macros()</b> lands the base subscribers</div><div class="chip c-base">base</div></div>
       <div class="step mark"><div class="n">4</div><div class="d">Undo tick — compares watched bases against last frame</div><div class="chip c-read">watch</div></div>
-      <div class="step"><div class="n">5</div><div class="d">Output switches, background alpha and dim</div><div class="chip c-read">rig</div></div>
+      <div class="step"><div class="n">5</div><div class="d">Output switches, background alpha and dim</div><div class="chip c-read">window</div></div>
       <div class="step"><div class="n">6</div><div class="d">Mouse — orbit, pan, zoom</div><div class="chip c-base">base</div></div>
       <div class="step"><div class="n">7</div><div class="d">Audio step and publish — the band lanes</div><div class="chip c-offset">feed</div></div>
       <div class="step"><div class="n">8</div><div class="d">Devices feed — <b>devices.feed()</b>: the hands, the DAW bridge's external lanes, OSC faders</div><div class="chip c-offset">feed</div></div>
@@ -808,7 +808,7 @@
       <div class="step"><div class="n">12</div><div class="d">Devices send — <b>devices.send()</b>: the sinks send this frame's effective values out (the bridge, the hands' DAW port)</div><div class="chip c-read">out</div></div>
       <div class="step"><div class="n">13</div><div class="d"><b>view.integrate()</b> — the angle advances by rate × dt</div><div class="chip c-read">direct</div></div>
       <div class="step"><div class="n">13a</div><div class="d">The world (plan 59) — the shape's home from <code>camera.zoom</code> and <code>camera.pan</code>, the palms puppet the hand objects, then the physics' fixed steps move the offsets of the bodies; the render reads the poses</div><div class="chip c-read">world</div></div>
-      <div class="step"><div class="n">14</div><div class="d">Hand the renderer the bands, read only; evaluate the render graph, every render output — a 3D shape's W angles are dropped here. While the projector is held (plan 38), the outputs draw inside the hold, from the held wiring, rig cables and look (written with <code>Param.put</code>, never <code>set</code>, and put back after); then, only while GRAPH shows it, a second renderer draws the live wiring as the preview</div><div class="chip c-read">screen</div></div>
+      <div class="step"><div class="n">14</div><div class="d">Hand the renderer the bands, read only; evaluate the render graph, every render output — a 3D shape's W angles are dropped here. While the projector is held (plan 38), the outputs draw inside the hold, from the held wiring, bus cables and look (written with <code>Param.put</code>, never <code>set</code>, and put back after); then, only while GRAPH shows it, a second renderer draws the live wiring as the preview</div><div class="chip c-read">screen</div></div>
       <div class="step"><div class="n">15</div><div class="d">Draw the control panel</div><div class="chip c-base">base</div></div>
     </div>
 
@@ -858,7 +858,7 @@
       <div class="sub">
         <h4>The desk</h4>
         <p>An APC40 driving two layers of one table — the loaded preset's and the
-        session's — plus invariant rows that mean the same on both. SHIFT latches
+        meta controller's — plus invariant rows that mean the same on both. SHIFT latches
         the layer; the knob rings show the base and never chase a performer, so a
         knob can always catch. A second desk on the generic profile adds rows
         of its own, named by its role, on a layer of its own.</p>
@@ -866,14 +866,18 @@
       </div>
       <div class="sub">
         <h4>Devices</h4>
-        <p>Every input and output is a device on one registry, listed in the
-        config and opened behind its own entry: polled with the scene setters,
-        fed with the sources, sent after <code>apply()</code>. The config is
-        watched, so a device comes and goes without a relaunch; one that fails
-        is an error line, never a stopped frame. A phone app over OSC is added
-        by an entry alone, and a recorded point cloud plays on the registry,
-        off the router — and is drawn in the scene by the render graph.</p>
-        <span class="path">devices · config · osc · bridge</span>
+        <p>Every input and output is a device on one registry, opened behind its
+        own entry: polled with the scene setters, fed with the sources, sent
+        after <code>apply()</code>. Devices are detected, never listed: each unit
+        a bus reports is recognised against the catalog, its role the same on
+        every Mac, a second unit seated as <code>&lt;role&gt;-2</code>. Plugged in
+        is on; unplugged, its node greys and its rows rest. Nothing about which
+        devices exist is stored; this Mac's settings per role are. One that
+        fails is an error line, never a stopped frame. The meta controller's own
+        devices (the bridge, OSC, MIDI-out) and its analyzers join the set, and
+        a recorded point cloud plays on the registry, off the router — and is
+        drawn in the scene by the render graph.</p>
+        <span class="path">devicecatalog · detected · devicesettings · devices · osc · bridge</span>
       </div>
       <div class="sub">
         <h4>Effects</h4>
@@ -920,22 +924,26 @@
         <span class="path">outputs · overlay · placement</span>
       </div>
       <div class="sub">
-        <h4>Presets &amp; shows</h4>
-        <p>A <em>preset</em> is the performance — values, routes, desk, macros. A
-        <em>show</em> is the session, holding the desk's bank of twenty-four
-        preset names, the rig's wires and a startup preset. Overwrites and
+        <h4>Presets &amp; the meta controller</h4>
+        <p>A <em>preset</em> is the performance — values, routes, desk, macros —
+        saved when you save it. The <em>meta controller</em> is this Mac's and
+        saves itself: the desk's bank of twenty-four preset names, its values,
+        its analyzers and a startup preset, in <code>machine.json</code>. There is
+        nothing else to save or open. Overwrites and
         deletes go to a listed trash first; nothing ships with the app and
-        nothing is hidden — every preset is yours (one tier, 2026-10-28).
+        nothing is hidden — every preset is yours (one tier).
         <code>Library.home</code> is
         the library root (the home, or a shared folder named by
-        <code>[library] path</code>); <code>Library.machine</code> is the home
-        for this machine's own files. A <em>patch</em> (plan 40) is a group of
+        <code>library.path</code>); <code>Library.machine</code> is the home
+        for this machine's own files. A <em>patch</em> is a group of
         GRAPH nodes saved with the cables that cross its edge — a knob or a
         hand kept as the address it is, the scene in and the outputs out kept
         as typed ports — spawned into any preset under fresh ids as one undo
         step; on the canvas a <em>group</em> folds its members into one node
-        until <code>+</code>, a list in the preset the renderer never sees.</p>
-        <span class="path">library · preset · patches · config</span>
+        until <code>+</code>, a list in the preset the renderer never sees. A
+        group may carry <code>analyzers</code>, which land in the meta controller
+        under their ids: a group is how state reaches another Mac.</p>
+        <span class="path">library · loadable · patches · groupmeta · metastore · machinestore</span>
       </div>
       <div class="sub">
         <h4>Ghost hands</h4>
@@ -967,7 +975,7 @@
         owns them, the render graph's image cables and the outputs. A cable
         dragged is the row a Learn would make, or a wire in the preset's
         graph; Learn starts from a port. Positions are each panel's own: the
-        preset's and the show's are where every panel starts after a load,
+        preset's and the meta controller's are where every panel starts after a load,
         and a save writes the saving panel's.</p>
         <span class="path">graphview (the edit layer) · ui_graph · imgui_node_editor</span>
       </div>

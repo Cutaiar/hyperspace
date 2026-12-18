@@ -16,8 +16,10 @@ cursor overlay — imgui draws none of its own.
 
 A known start: a fresh home (``--home`` to keep one) with an empty library
 (``<home>/library``, its ``library.path``), which opens the default patch
-— a tesseract turning in the scene, no node placed on the canvas — a device list
-with no devices and no dream, the mouse parked. A script loads or builds what it shows. The panel opens where a fresh home
+— a tesseract turning in the scene, no node placed on the canvas — a meta
+controller with no devices of its own, the dream off, the mouse parked. The
+devices are whatever the buses report: none in a cloud session, whatever is
+plugged in on the Mac. A script loads or builds what it shows. The panel opens where a fresh home
 opens it (GRAPH, the pane on the selection): a script shows the view it
 wants first — a node's panel with ``panel.select_graph_node("render:shape.1")``,
 a section with ``panel.go_page(PAGE_KEYS.index("seq"))``, a frame or
@@ -27,7 +29,7 @@ and loads a loadable patch with ``panel.library.loaded_patch.load(name)`` if it 
 
 Off the Mac, run it under the virtual display (the cloud session's
 DISPLAY=:99, or ``xvfb-run -a``). The software rasteriser draws what the
-Mac draws, slower: the app's FPS readout here says nothing about the environment.
+Mac draws, slower: the app's FPS readout here says nothing about the show Mac.
 """
 
 from __future__ import annotations
@@ -56,7 +58,7 @@ from hyperspace import app, machinestore, ui
 
 LIBRARY = "library"    # the driven app's library, `<home>/library`
 
-# no [[devices]] entry at all: no desk, pad, hands or bridge is opened
+# the `dream` namespace of the fresh home's machine.json
 DREAM = {"enabled": False}
 
 
