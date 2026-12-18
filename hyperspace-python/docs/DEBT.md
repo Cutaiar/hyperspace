@@ -210,7 +210,7 @@ fix deletes the entry and its pointers.
 ### ingest-lanes-by-session-id
 
 - **Where:** `hyperspace/surface/wire/server.py:Server._fed` and `_hello` (`Session.prefix`), `hyperspace/ingest.py:Lanes.put`
-- **What it does now:** a client's ingest lanes are named `control:<name>.<lane>` (the control entry's role) by the name it said hello with, or by its session's id (`name.2`, …) when another live session already feeds under that name. A routing row saved on a lane (`bindings.json`, a loadable patch) names that prefix.
+- **What it does now:** a client's ingest lanes are named `control:<name>.<lane>` by the name it said hello with, or by its session's id (`name.2`, …) when another live session already feeds under that name. A row saved on a lane (a patch's route, or a desk row in `meta.desk`) names that prefix.
 - **The proper fix:** a stable identity a client keeps across runs (the plugin instance's id, saved in the DAW project), said in its `hello` and used for its lanes' names, with a newer session of the same identity taking the name over from one whose peer has not yet been found gone.
 - **Cost while it stays:** two plugin instances named alike feed `daw` and `daw.2` in the order they said hello, so a saved row may follow the other instance next run; a client that reconnects before the engine has found its old peer gone (up to `PROBE_S`, or libzmq's heartbeat timeout over TCP) feeds under its id for that session, and its rows read nothing until it connects again.
 

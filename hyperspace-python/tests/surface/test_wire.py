@@ -609,10 +609,15 @@ def test_a_folder_this_engine_serves_from_is_refused_and_left_as_it_is(rig, eng)
     assert (rig.dir / "cmd.sock").exists() and eng.set("shape.1.bright", value=2.0).ok
 
 
-def test_a_control_entry_whose_role_is_a_scheme_the_app_reads_is_refused(tmp_path):
-    for role in ("lfo", "cloud", "cc"):
-        with pytest.raises(ValueError, match="is a scheme the app already reads"):
-            wire_server.ControlDevice(role, {"dir": str(tmp_path / "c")}).open()
+def test_the_lanes_are_control_whatever_the_control_entry_is_called_and_no_osc_device_takes_it():
+    from hyperspace import osc
+    from hyperspace.ingest import SCHEME
+
+    assert SCHEME == "control"
+    for role in ("control", "server", "lfo"):
+        assert wire_server.ControlDevice.publishes(role) == (("control",), ("control",), ())
+    with pytest.raises(ValueError, match="is a scheme the app already reads"):
+        osc.OscDevice("control", {"port": 0, "axes": ["/x"]}).open()
 
 
 def test_a_folder_others_can_read_is_refused(tmp_path):
@@ -722,7 +727,7 @@ def test_a_lane_moved_while_a_learn_is_armed_lands_a_route_on_it(rig, daw):
         time.sleep(0.01)
     with rig.held() as r:
         assert [b.source for b in r.table.routes() if b.target == "shape.1.bright"] == ["control:daw.x"]
-        assert "control:daw.x" not in json.dumps(r.table.to_json())    # the patch's row, not bindings.json's
+        assert "control:daw.x" not in json.dumps(r.table.to_json())    # the patch's row, not the meta controller's desk
 
 
 FLOOD = """
@@ -744,10 +749,11 @@ ctx.destroy(linger=0)
 """
 
 
-def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, daw):
+def test_latest_wins_per_lane_and_a_flood_costs_the_frame_a_bounded_amount(rig, daw, monkeypatch):
     """10k values on one lane from another process that never conflates:
     the frame reads at most `MAX_INGEST` a frame for about `INGEST_MS`, and
     the lane ends at the last value sent."""
+    monkeypatch.setattr(wire_server, "_clock", time.perf_counter)     # the bound is time: a real clock
     idle = sorted(rig.frames(60, lambda _r: rig.costs[-60:]))
     with rig.held():
         t0 = len(rig.costs)

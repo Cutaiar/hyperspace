@@ -1,10 +1,12 @@
 """The lanes the control API's clients feed: a performer's input as fast as
 its source moves it (a DAW's host lanes, an XY pad held), into the sources
-under ``<scheme>:<prefix>.<lane>``, where a routing row makes a lane a
-performer of a param as an OSC or a MIDI lane is. The scheme is the
-`control` entry's role (``control`` unless the entry names another): the
-role is the scheme, as for any new device, so no other device's saved
-rows can mean these lanes. Nothing here writes a base.
+under ``control:<prefix>.<lane>`` (`SCHEME`), where a routing row makes a
+lane a performer of a param as an OSC or a MIDI lane is. The scheme is
+reserved: no unit's role is ``control`` (`devicecatalog.CONTROL`) and no OSC
+device may take it, so no device's rows can mean these lanes. Nothing here
+writes a base, and nothing here is saved: a route that reads a lane is the
+patch's, a desk row that reads one the meta controller's, the lane itself
+never, and a lane's value is never an undo step.
 
 `Lanes` is the store the wire's ingest (`surface.wire.server`) writes each
 value into (`put`) and the control device publishes in the feed slot
@@ -18,7 +20,7 @@ replaces it; a value with no `at` stands and leaves that `at` as it was.
 A Learn armed while lanes move (`learn`) takes a lane a value moved
 `LEARN_TRAVEL` from where it was when that arm began.
 
-Imports `devices` (`Port`) and nothing else of the app."""
+Imports `devices` (`Port`) and `devicecatalog` (the scheme's name), nothing else of the app."""
 
 from __future__ import annotations
 
@@ -26,7 +28,10 @@ import re
 from collections.abc import Hashable
 from typing import Any
 
+from .devicecatalog import CONTROL
 from .devices import Port
+
+SCHEME = CONTROL
 
 MAX_LANES = 32             # the lanes one owner feeds
 LANE = re.compile(r"[A-Za-z0-9_-]{1,32}")   # a lane's name: no dot
@@ -46,7 +51,7 @@ class Lanes:
     said), `moved` the lanes a value reached since `begin`, `late` the
     values refused for an older host time."""
 
-    def __init__(self, scheme: str) -> None:
+    def __init__(self, scheme: str = SCHEME) -> None:
         self.scheme = scheme
         self.order: list[str] = []
         self.names: dict[str, int] = {}

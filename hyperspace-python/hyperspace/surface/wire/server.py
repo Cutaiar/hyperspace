@@ -36,8 +36,8 @@ is ZeroMQ"), and a fourth for what clients feed:
 - **PULL** for **ingest**: a performer's input as fast as its source moves
   it (a DAW's host lanes at 60–120 Hz, an XY pad under a finger), never a
   command. It writes no base: each value goes to a lane of
-  `ingest.Lanes`, ``<role>:<client>.<lane>`` under the entry's own role
-  (``control:daw.x``; the role is the scheme, as for any new device), which this
+  `ingest.Lanes`, ``control:<client>.<lane>`` (`ingest.SCHEME`, reserved:
+  no device's role may be ``control``), which this
   device publishes in the feed slot; a routing row on that lane makes it a
   performer of a param as an OSC or a MIDI lane is, so a param keeps one
   performer. The surface itself feeds nothing. A
@@ -120,8 +120,8 @@ from pathlib import Path
 from typing import Any
 
 from ... import __version__
-from ...devices import BUILTIN_SCHEMES, CLOUD_SCHEME, Base, Port
-from ...ingest import MAX_LANES, Lanes, unpublish
+from ...devices import Base, Port
+from ...ingest import MAX_LANES, SCHEME, Lanes, unpublish
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
 from ..refusal import BAD_COMMAND, BAD_TOKEN, NO_CLIENT, ROLE, WRONG_PROTOCOL, Refusal
@@ -286,8 +286,7 @@ class Server:
     ingest_cost = 0.0
     unkeyed = unread = 0
 
-    def __init__(self, folder: Path, transport: str = "ipc", roles: tuple[str, ...] = (PERFORMER, PLUGIN),
-                 scheme: str = "control"):
+    def __init__(self, folder: Path, transport: str = "ipc", roles: tuple[str, ...] = (PERFORMER, PLUGIN)):
         import zmq
 
         self.zmq = zmq
@@ -337,7 +336,7 @@ class Server:
         self.cost = 0.0                     # the last frame's serve, in ms
         self.reads = 0                      # the last frame's requests read
         self.keys = {}                      # ingest key → its session
-        self.lanes = Lanes(scheme)          # the lanes clients feed, each session's under its ident
+        self.lanes = Lanes()          # the lanes clients feed, each session's under its ident
         self.ingested = 0                   # the last frame's ingest messages read
         self.ingest_cost = 0.0              # the last frame's ingest, in ms
         self.unkeyed = 0                    # ingest messages under no live session's key
@@ -655,8 +654,8 @@ class ControlDevice(Base):
     """The server as a `[[devices]]` entry (see the module). It delivers no
     row: what its clients send lands through the registry's `ClientsDevice`,
     after every listed device. It feeds the lanes its clients ingest under
-    its role, every deck's alike (it is no controller a player holds): the
-    role is the scheme, as an OSC device's is, so a Learn may be armed for it."""
+    ``control`` (`ingest.SCHEME`), every deck's alike (it is no controller a
+    player holds), whatever its own role, so a Learn may be armed for it."""
 
     kind = "control"
     controller = False
@@ -668,8 +667,8 @@ class ControlDevice(Base):
     @classmethod
     def publishes(cls, role: str, entry: dict | None = None
                   ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
-        """The role is the scheme its clients' lanes are fed under; no rows."""
-        return (role,), (role,), ()
+        """Its clients' lanes are fed under ``control``, whatever the role; no rows."""
+        return (SCHEME,), (SCHEME,), ()
 
     def _clients(self) -> Any:
         return getattr(getattr(self.ctx, "devices", None), "clients", None)
@@ -678,16 +677,10 @@ class ControlDevice(Base):
         transport = self.entry.get("transport", "ipc")
         if transport not in TRANSPORTS:
             raise ValueError(f"transport = {transport!r}: one of {', '.join(TRANSPORTS)}")
-        from ...routing_sources import is_continuous
-
-        role = self.role
-        if not is_continuous(role) or role in BUILTIN_SCHEMES or role == CLOUD_SCHEME:
-            raise ValueError(f"role {role!r} is a scheme the app already reads — "
-                             "give the control entry another role")
         roles = self.entry.get("roles", [PERFORMER, PLUGIN])
         if not isinstance(roles, list) or not roles or any(r not in ROLES for r in roles):
             raise ValueError(f"roles = {roles!r}: a list of {', '.join(ROLES)}")
-        self.io = Server(_folder(self.entry.get("dir", DIR)), transport, tuple(roles), role)
+        self.io = Server(_folder(self.entry.get("dir", DIR)), transport, tuple(roles))
 
     def poll(self, dt: float, now: float) -> None:
         io, clients = self.io, self._clients()
@@ -723,7 +716,7 @@ class ControlDevice(Base):
             io.close(clients.surface if clients is not None else None)
         sources = self.__dict__.pop("_sources", None)
         if sources is not None:
-            unpublish(sources, self.role)
+            unpublish(sources, SCHEME)
 
     @property
     def last(self) -> str:

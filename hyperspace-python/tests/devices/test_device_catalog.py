@@ -86,7 +86,8 @@ def test_a_usb_device_no_model_knows_is_not_a_device():
 
 
 def test_a_generic_name_that_is_a_model_role_or_a_player_takes_its_bus_as_a_prefix():
-    for name, role in (("p2", "midi-p2"), ("Kinect 360", "midi-kinect-360"), ("midi", "midi-midi")):
+    for name, role in (("p2", "midi-p2"), ("Kinect 360", "midi-kinect-360"), ("midi", "midi-midi"),
+                       ("Control", "midi-control")):
         found = cat.Found(cat.MIDI, name)
         assert cat.role_of(cat.recognise(found), found) == role
 
