@@ -20,7 +20,7 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
 - ``unroute`` (`Bindings.remove`): the routes from ``source`` into `id`
   (only those of ``op``, given) taken out, their depth subscribers with them.
   On a sink row (``source`` out to port `id`), ``unroute`` and ``enable``
-  take it out or switch it, writing `bindings.json`, their step on the
+  take it out or switch it, writing `meta.desk`, their step on the
   meta controller's stack; refused while two sink rows send that source to
   that port, and waking one the table refuses.
 - ``enable`` (`Bindings.enable`): those routes switched ``on`` or off. Waking
@@ -395,7 +395,7 @@ def _ask(surface: Any, by: Any, deck: Any, cmd: Command, make: Callable[[str], A
 
 def _sinks(table: Any, cmd: Command, hit: list[Binding]) -> Landing | Refusal:
     """``enable`` and ``unroute`` on the sink rows from ``source`` out to port
-    `id`: the meta controller's rows, so `bindings.json` is written, and the
+    `id`: the meta controller's rows, so `meta.desk` is written, and the
     step is on the meta controller's stack."""
     if len(hit) > 1:
         return Refusal(REFUSED, f"{len(hit)} sink rows send {cmd.args['source']} out to "

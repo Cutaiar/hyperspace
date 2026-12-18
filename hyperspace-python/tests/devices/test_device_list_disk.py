@@ -69,7 +69,7 @@ def test_an_unmounted_library_starts_on_the_last_copy_or_seed_and_creates_nothin
     notes: list[str] = []
     store = DeviceList(root, home, seed=LIST, listed=True, notes=notes)
     assert store.raw == LIST and not root.exists()
-    assert "isn't there" in store.said and "config.toml" in store.said
+    assert "isn't there" in store.said and "this Mac's config" in store.said
     assert any("isn't there" in n for n in notes)
     # the folder gone after a launch that saw a list: the last copy
     last = tmp_path / "last"
@@ -184,7 +184,7 @@ def test_what_fails_is_tried_less_and_less_often(tmp_path):
 
 
 def _a_quit_saves_an_adopt_itself_though_the_home_is_busy(bound, macs, monkeypatch, capsys):  # noqa: F811
-    """A config.toml that didn't read and no list: the adopt lives only in the copy. The
+    """A config that didn't read and no list: the adopt lives only in the copy. The
     worker's write is stuck, and `close` doesn't lean on it, however short its bound."""
     root, home, _ = macs
     monkeypatch.setattr(devicelist, "CLOSE_S", bound)

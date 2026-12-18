@@ -374,7 +374,7 @@ def _field_refusal(d: dict[str, Any]) -> str | None:
 
 
 def dumps(rows: Iterable[Row]) -> str:
-    """A table's file text: one row per line, as ``bindings.json`` is written."""
+    """A table's file text: one row per line, as ``meta.desk`` is written."""
     lines = ",\n".join(f"  {json.dumps(r.to_json(), ensure_ascii=False)}" for r in rows)
     return f'{{\n "schema": "{SCHEMA}",\n "bindings": [\n{lines}\n ]\n}}\n'
 

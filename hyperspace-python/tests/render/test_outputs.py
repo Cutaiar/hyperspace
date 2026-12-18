@@ -113,11 +113,11 @@ def test_the_render_cap_is_an_output_param_read_from_the_config(output_rig, tmp_
     assert render_index("4k") == render_index("1080p")         # not a cap: the default
 
     p = tmp_path / "config.toml"
-    assert config.load(p)["output"]["render"] == "1080p"
+    assert config.read_toml(p)["output"]["render"] == "1080p"
     p.write_text('[output]\nrender = "full"\n')
-    assert config.load(p)["output"]["render"] == "full"
+    assert config.read_toml(p)["output"]["render"] == "full"
     p.write_text('[output]\nrender = "4k"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert cfg["output"]["render"] == "1080p" and any("render" in n for n in cfg["notes"])
 
 

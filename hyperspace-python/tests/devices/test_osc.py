@@ -23,7 +23,7 @@ import pytest
 from conftest import boot_home
 from pythonosc.udp_client import SimpleUDPClient
 
-from hyperspace import config, devices, learn, osc
+from hyperspace import config, devices, learn, osc, routing
 from hyperspace.routing import Binding, press_momentary
 from hyperspace.surface import status
 
@@ -41,22 +41,22 @@ hits = ["/hit", "/pad"]
 
 
 def _show(tmp_path, devices_toml: str = PHONE, *, loadable: bool = True):
-    """The app's construction order over a scratch home whose config.toml
-    lists `devices_toml` and nothing else (no [library]): the registry made
-    from the config's entries alone, handed to the router and the Learn as
+    """The app's construction order over a scratch home, with the device list
+    `devices_toml` and nothing else (no library): the registry made
+    from the list's entries alone, handed to the router and the Learn as
     app.main does, opened, the fixture loadable patch loaded."""
     home = tmp_path / "home"
     (home / "loadable").mkdir(parents=True)
     shutil.copyfile(FIXTURE, home / "loadable" / FIXTURE.name)
-    (home / "config.toml").write_text(devices_toml)
-    cfg = config.load(home / "config.toml")
+    listed = tmp_path / "devices.toml"
+    listed.write_text(devices_toml)
+    cfg = config.read_toml(listed)
     app = boot_home(home)
     lrn = learn.Learn(app.reg, app.router.table, lane=app.router.lane)
     rig = devices.DeviceRegistry(
         config.devices(cfg),
         devices.Context(reg=app.reg, table=app.router.table, learn=lrn, home=home,
-                        notes=cfg.setdefault("notes", [])),
-        path=home / "config.toml")
+                        notes=cfg.setdefault("notes", [])))
     app.router.use(rig)
     lrn.devices = rig
     rig.open_all()
@@ -129,7 +129,7 @@ def test_an_osc_entry_alone_adds_the_device_and_a_fader_moves_a_routed_param(tmp
     assert reg["shape.1.orientation.x"].eff_norm == pytest.approx(min(1.0, pitch0 + 0.25), abs=1e-6)
     assert status.device_lines(s.rig) == [
         f"phone  ·  osc  ·  connected  ·  4 sources  ·  UDP 127.0.0.1:{d.io.port}  ·  /y 1"]
-    s.rig.apply([])                                   # the entry removed from config.toml
+    s.rig.apply([])                                   # the entry removed from the list
     assert d.io is None and d.status == "lost"
     router = s.app.router
     # gone from the router: no held value, and no longer offered on ROUTING
@@ -302,7 +302,7 @@ def test_a_learn_for_the_role_takes_a_hit_as_a_row_and_a_moved_fader_as_a_route(
     (row,) = [b for b in table.bindings if b.source == "phone:pad"]
     assert (row.target, row.op) == ("shape.1.points", "toggle")
     assert reg["shape.1.points"].value == points        # the learning press acts on nothing
-    assert "phone:pad" in (s.home / "bindings.json").read_text()     # the meta controller's, as a pad's
+    assert "phone:pad" in routing.bindings_path(s.home).read_text()     # the meta controller's, as a pad's
     c.send_message("/pad", 1.0)
     _until(s, lambda: reg["shape.1.points"].value != points, "the learned row")
     # a fader moved from its rest becomes a route

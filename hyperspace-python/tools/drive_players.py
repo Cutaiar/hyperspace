@@ -60,7 +60,7 @@ def script(d, panel):
     panel.devices.get = lambda role: FAKES.get(role) or real(role)
     meta.players.tell(list(FAKES), ("edge", "apc40"))
     meta.players.tell = lambda *a, **k: None
-    meta.players.path = None
+    meta.players.machine = None
     panel.render_watch = None     # the banner a covered render window raises sits on the footer
     for role, n in (("xbox", 2), ("joyl", 3), ("joyr", 3)):
         meta.players.held[role] = n

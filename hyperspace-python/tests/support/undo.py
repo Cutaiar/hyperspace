@@ -5,7 +5,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import mido
-from conftest import opened_last
 
 from hyperspace import hands, lfo, routing, tempo, undo
 from hyperspace.control import Control
@@ -22,17 +21,15 @@ DT = 1 / 60
 SETTLE = math.ceil(undo.SETTLE_S / DT) + 3      # frames that end a step for sure
 
 
-def boot(home, show: str | None = None, *, fx=None, sources=None, lfos=None):
-    """app.main's construction order, headless, over `home` (opening `show`
-    last when one is named). The deck is `Deck.build`'s, the one order
+def boot(home, *, fx=None, sources=None, lfos=None):
+    """app.main's construction order, headless, over `home`, on the meta
+    controller its store holds. The deck is `Deck.build`'s, the one order
     `app.main` runs too; the rig around it is stand-ins: no GL (no renderer), a namespace for the audio
     engine, a bare `Output`, the panel's params without imgui, and one
     `MidiIO` over fake ports. `sources`: shared
     sources (routing_sources.Sources) for the deck's router to read, as a
     second deck's would; None, its own. `lfos`: the bank the deck starts
     with; None, four seeded LFOs."""
-    if show:
-        opened_last(home, show)
     audio, lst = engine()
     chain = lst.chain
     control = Control(audio)
@@ -56,7 +53,7 @@ def boot(home, show: str | None = None, *, fx=None, sources=None, lfos=None):
 
     def load_table(reg):
         # the desk's shared meta params before attach, as app.main has them:
-        # declared late, desk.slew would read as an unsaved show
+        # declared late, desk.slew would read as an unknown id at the launch
         table = Bindings.load(bindings_path(home))
         routing.register_desk(reg, table)
         return table

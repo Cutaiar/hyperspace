@@ -4,6 +4,7 @@ the bare rows."""
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
@@ -101,7 +102,8 @@ def test_the_factory_bindings_and_every_library_patch_load_quietly_with_two_desk
               bindings=text)
     t = r.table
     assert t.notes == [] and t.said == "" and not t.refused and t.error == ""
-    assert r.path.read_text() == text
+    assert json.loads(r.path.read_text()) == json.loads(text)       # the rows as they were…
+    assert r.path.stat().st_mtime_ns == r.written                   # …never rewritten
     assert all(not b.device for b in t.midi())
     assert len(r.devices.get("apc40").io.bindings) == len(t.midi())
     lib = r.lib
@@ -110,5 +112,6 @@ def test_the_factory_bindings_and_every_library_patch_load_quietly_with_two_desk
         frame(r)
         assert lib.loaded_patch.desk_notes == [], name
         assert not lib.is_dirty("loadable"), name
-    assert r.path.read_text() == text                # never rewritten
+    assert json.loads(r.path.read_text()) == json.loads(text)       # the rows as they were…
+    assert r.path.stat().st_mtime_ns == r.written                   # …never rewritten
     assert not r.notes                               # the registry said nothing either

@@ -71,7 +71,7 @@ def main() -> None:
     impl = GlfwRenderer(win)
 
     r = demo.boot()
-    panel = Panel(r.control, r.audio, bank=r.lib.install, registry=r.reg,
+    panel = Panel(r.control, r.audio, bank=r.lib.meta_state, registry=r.reg,
                   library=r.lib)
     panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output

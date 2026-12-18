@@ -13,7 +13,7 @@ in one scrolling child, the **desk** (the patch layer: one line per row — the
 control in Akai's words, its target, its op, × — and one dimmed line per
 patch-layer control the loadable patch leaves dark), the **macros** (each knob
 with its label and its base / depth subscribers) and the **meta controller**
-(the invariant and global-layer MIDI rows, read-only: bindings.json's,
+(the invariant and global-layer MIDI rows, read-only: meta.desk's,
 never learned or edited here).
 
 Every edit here changes the live table — the routes, the desk, the
@@ -1964,12 +1964,12 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
 # ---- the meta controller's rows, read-only ----
 
 def meta_rows(panel) -> None:
-    """The invariant and global-layer MIDI rows: bindings.json's, shown so a
+    """The invariant and global-layer MIDI rows: meta.desk's, shown so a
     loadable patch mapping one of them (dropped at load, in the head's notes) can
     be seen; never learned or edited here."""
     lines = desk_lines(panel)
     inv, glob = lines["invariant"], lines["global"]
-    _heading("meta controller", "its own rows — edit bindings.json")
+    _heading("meta controller", "its own rows — edit them in machine.json, meta.desk")
     col = _column([ln["glyph"] for ln in (*inv, *glob)])
     had = bool(inv or glob)
     inv, glob = ([ln for ln in rows
@@ -2010,7 +2010,7 @@ def _sinks_shown(panel, rows: list[dict]) -> list[int]:
 def sinks(panel) -> None:
     """The sink rows: what goes *out* — a param's effective value or a
     lane to a sink port (``param:shape.1.bright → bridge:3``), the meta controller's
-    (bindings.json; sinks are meta controller). A row's checkbox (``enable``)
+    (meta.desk; sinks are meta controller). A row's checkbox (``enable``)
     and its × (``unroute``) write the file now, a step on the meta
     controller's stack; a new one comes from a param's right-click → Learn sink ▸."""
     rows = table_read(panel)["sinks"]
@@ -2037,7 +2037,7 @@ def sinks(panel) -> None:
             edit(panel, Command("unroute", row["target"], {"source": row["source"]}),
                  label=f"stop {row['source']} → {row['target']}")
         if imgui.is_item_hovered():
-            ui.tooltip("Stop sending this — bindings.json is written now")
+            ui.tooltip("Stop sending this — saved now")
         imgui.pop_id()
 
 
