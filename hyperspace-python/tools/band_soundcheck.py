@@ -5,7 +5,7 @@ every mic or FL insert land on the right analyzer.
 
   uv run python tools/band_soundcheck.py --rehearse            # BlackHole 16ch, FL Studio playing
   uv run python tools/band_soundcheck.py                       # the Scarlett
-  uv run python tools/band_soundcheck.py --device AudioBox --move vox=1,gtr=2 --seconds 20
+  uv run python tools/band_soundcheck.py --device 'AudioBox USB 96' --move vox=1,gtr=2 --seconds 20
 
 An analyzer reads `-inf` while its input is silent and `--` when the interface has no
 such channel. Stop with Ctrl-C.
@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent.parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from hyperspace import bandrig
+from hyperspace import bandrig, devicecatalog
 from tools.band_rig import moves
 
 
@@ -47,23 +47,22 @@ def bar(db: float, width: int = 24) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--device", default=None, help="a part of the interface's name")
+    ap.add_argument("--device", default=None,
+                    help="the interface: its name as the system lists it, or its role")
     ap.add_argument("--rehearse", action="store_true", help="BlackHole 16ch, FL Studio's inserts")
     ap.add_argument("--move", default="", help="analyzers onto other inputs: id=input,…")
     ap.add_argument("--seconds", type=float, default=0.0, help="stop after this long (0: Ctrl-C)")
     args = ap.parse_args(argv)
     import sounddevice as sd
-    devs = bandrig.devices_of(bandrig.MICS, args.device, moves(args.move), args.rehearse)
-    faces = {d["role"]: d["device"] for d in devs if d["kind"] == "audio-in"}
-    sources = sorted({d["source"] for d in devs if d["kind"] == "analyzer"})
+    held = bandrig.analyzers_of(bandrig.MICS, args.device, moves(args.move), args.rehearse)
+    sources = sorted({a["source"] for a in held.values()})
     if len(sources) > 1:
         raise SystemExit("the soundcheck listens to one interface: use --rehearse, or "
                          "--move onto the Scarlett's inputs and run it for the band alone")
-    name = faces[sources[0]]
     found = [d for d in sd.query_devices()
-             if name.lower() in d["name"].lower() and d["max_input_channels"] > 0]
+             if d["max_input_channels"] > 0 and devicecatalog.audio_role(d["name"]) == sources[0]]
     if not found:
-        raise SystemExit(f"no input device holds {name!r}: tools/band_rig.py --list-devices")
+        raise SystemExit(f"no input device is {sources[0]!r}: tools/band_rig.py --list-devices")
     info = found[0]
     channels = int(info["max_input_channels"])
     blocks: list[np.ndarray] = []
@@ -79,13 +78,11 @@ def main(argv: list[str] | None = None) -> int:
                 print("no audio arrived")
                 continue
             block = np.concatenate(got)
-            for d in devs:
-                if d["kind"] != "analyzer":
-                    continue
-                lv = level(block, d["taps"])
-                taps = "+".join(str(int(c)) for c, _ in d["taps"])
+            for ident, a in held.items():
+                lv = level(block, a["taps"])
+                taps = "+".join(str(int(c)) for c, _ in a["taps"])
                 shown = "  --" if lv is None else f"{lv[0]:6.1f} rms {lv[1]:6.1f} pk  {bar(lv[0])}"
-                print(f"{d['role']:9} in {taps:6} {shown}")
+                print(f"{ident:9} in {taps:6} {shown}")
             print()
     return 0
 

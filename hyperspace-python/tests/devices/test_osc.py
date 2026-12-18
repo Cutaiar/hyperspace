@@ -23,38 +23,31 @@ import pytest
 from conftest import boot_home
 from pythonosc.udp_client import SimpleUDPClient
 
-from hyperspace import config, devices, learn, osc, routing
+from hyperspace import deviceentry, devices, learn, osc, routing
 from hyperspace.routing import Binding, press_momentary
 from hyperspace.surface import status
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "osc" / "phone-routes.json"
 
-PHONE = """
-[[devices]]
-role = "phone"
-kind = "osc"
-host = "127.0.0.1"
-port = 0
-axes = ["/x", "/y"]
-hits = ["/hit", "/pad"]
-"""
+PHONE = {"role": "phone", "kind": "osc", "host": "127.0.0.1", "port": 0,
+         "axes": ["/x", "/y"], "hits": ["/hit", "/pad"]}
 
 
-def _show(tmp_path, devices_toml: str = PHONE, *, loadable: bool = True):
+def _show(tmp_path, entry: dict = PHONE, *, loadable: bool = True):
     """The app's construction order over a scratch home, with the device
-    entries `devices_toml` (TOML text, DEBT: config-toml-reader) and nothing
-    else (no library): the registry made from those entries alone, handed to the router and the Learn as
-    app.main does, opened, the fixture loadable patch loaded."""
+    entry `entry` checked as the registry's are (`deviceentry.checked`) and
+    nothing else (no library): the registry made from that entry alone, handed
+    to the router and the Learn as app.main does, opened, the fixture loadable
+    patch loaded."""
     home = tmp_path / "home"
     (home / "loadable").mkdir(parents=True)
     shutil.copyfile(FIXTURE, home / "loadable" / FIXTURE.name)
-    listed = tmp_path / "devices.toml"
-    listed.write_text(devices_toml)
-    cfg = config.read_toml(listed)
+    entries, problems, said = deviceentry.checked([entry], home)
+    cfg = {"notes": [*problems, *said]}
     app = boot_home(home)
     lrn = learn.Learn(app.reg, app.router.table, lane=app.router.lane)
     rig = devices.DeviceRegistry(
-        config.devices(cfg),
+        entries,
         devices.Context(reg=app.reg, table=app.router.table, learn=lrn, home=home,
                         notes=cfg.setdefault("notes", [])))
     app.router.use(rig)
@@ -147,7 +140,7 @@ def test_an_axis_is_the_first_number_mapped_from_range_and_clamped():
 
 
 def test_connected_within_timeout_and_held_while_silent_unless_hold_false(tmp_path):
-    s = _show(tmp_path / "held", PHONE + "timeout = 2.0\n")
+    s = _show(tmp_path / "held", {**PHONE, "timeout": 2.0})
     reg, router = s.app.reg, s.app.router
     d = s.rig.get("phone")
     c = _client(s)
@@ -167,7 +160,7 @@ def test_connected_within_timeout_and_held_while_silent_unless_hold_false(tmp_pa
     assert reg["shape.1.orientation.y"].eff_norm == pytest.approx(0.2, abs=1e-6)
 
     # hold = false: the routes go in a silence
-    s = _show(tmp_path / "dormant", PHONE + "timeout = 1.0\nhold = false\n")
+    s = _show(tmp_path / "dormant", {**PHONE, "timeout": 1.0, "hold": False})
     reg, router = s.app.reg, s.app.router
     d = s.rig.get("phone")
     c = _client(s)

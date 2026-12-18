@@ -10,14 +10,19 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hyperspace import config
-
 FILE = "devices.json"
 COPY = "devices.last.json"      # in the home
 HERE = "devices.here.json"      # …and what was on, on this Mac
 SCHEMA = "devices/1"
 HERE_SCHEMA = "devices.here/1"
-DEFAULTS = config.DEFAULT_DEVICES
+# the list an older build opened with no `[[devices]]` in its config
+DEFAULTS: tuple[dict, ...] = (
+    {"role": "pad", "kind": "gamepad"},
+    {"role": "apc40", "kind": "midi"},
+    {"role": "leap", "kind": "hands", "enabled": False},
+    {"role": "bridge", "kind": "bridge", "enabled": False},
+    {"role": "analyzer", "kind": "analyzer", "source": "audio"},
+)
 
 
 def parse(data: bytes) -> tuple[list[dict], dict]:

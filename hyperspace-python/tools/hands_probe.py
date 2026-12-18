@@ -27,7 +27,7 @@ import sys
 import time
 from pathlib import Path
 
-from hyperspace import bridge, config, devicesettings, library
+from hyperspace import bridge, devicesettings, library
 from hyperspace.hands import FEATURES, PINCHES, SIDES, HandSettings, HandsIO
 
 FPS = 60
@@ -43,8 +43,8 @@ def main() -> None:
     args = ap.parse_args()
 
     home = library.home()
-    entry = {"role": devicesettings.LEAP, **(config.hands_entry(config.load()) or {})}
-    hc = {k: v for k, v in devicesettings.over(home, entry).items() if k != "role"}
+    hc = {k: v for k, v in devicesettings.settings(home, devicesettings.LEAP).items()
+          if k not in devicesettings.DOCUMENTS}
     for k in ("mode", "out"):
         if getattr(args, k):
             hc[k] = getattr(args, k)

@@ -184,14 +184,14 @@ def cloud_roles_of(library: Path, home: Path, planned: bytes | None = None
                    ) -> tuple[str, ...]:
     """The cloud devices' roles this Mac draws, in list order — the
     shared device list's (``<library>/devices.json``, `devicelist`), checked as
-    the app checks it (`config.listed_devices`: roles trimmed, a duplicate or a
+    the app checks an entry (`deviceentry.checked`: roles trimmed, a duplicate or a
     bad entry dropped), and authoritative once it reads, even empty; only with
     no list that reads, the config's ``[[devices]]`` seed (checked by
     `config.load`) — the kinds `graph.CLOUD_DEVICES` (a cloud, a Kinect): what a
     loadable patch from before ``/13`` drew a point cloud for in its scene
     (`graphmigrate.thirteen`). None found is none. `planned`: the device list
     this run would write there and hasn't (a dry run's seed), read in its place."""
-    from hyperspace import config
+    from hyperspace import config, deviceentry
     from hyperspace.graph import CLOUD_DEVICES
     from tools.migration import devicelistfile as devicelist
     from tools.migration import machine
@@ -200,11 +200,11 @@ def cloud_roles_of(library: Path, home: Path, planned: bytes | None = None
     if planned is not None or listed.is_file():
         try:
             raw, _ = devicelist.parse(planned if planned is not None else listed.read_bytes())
-            entries = config.listed_devices(raw, home)[0]
+            entries = deviceentry.checked(raw, home)[0]
         except (OSError, ValueError):
             entries = None
     if entries is None:
-        entries = (config.devices(machine.read_config(home / config.FILE))
+        entries = (machine.config_devices(home / config.FILE)
                    if (home / config.FILE).is_file() else [])
     return tuple(str(e["role"]) for e in entries
                  if e.get("kind") in CLOUD_DEVICES and e.get("role"))

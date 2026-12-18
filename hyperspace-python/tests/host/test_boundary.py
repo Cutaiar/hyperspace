@@ -12,8 +12,7 @@ import pytest
 from support.analyzer import engine
 from support.app_boundary import _boom
 
-from hyperspace import app, config, devices, displays, placement
-from hyperspace import gamepad as gp
+from hyperspace import app, devices, displays, placement
 from hyperspace.control import Control
 from hyperspace.params import build_registry
 from hyperspace.render import ViewState
@@ -84,9 +83,6 @@ def test_a_shut_gate_opens_nothing(monkeypatch):
     assert [d.role for d in reg] == ["apc40", "pad", "leap", "bridge"]
     for kind in ("midi", "gamepad", "hands", "bridge"):
         assert reg.adapter(kind) is None
-    # the config gives the same list from the old tables, every gate shut
-    cfg = {"devices": _entries(midi=False, gamepad=False, hands=False, bridge=False)}
-    assert all(not e["enabled"] for e in config.devices(cfg))
     # a hands entry with no hands setup is an error, not a crash
     r2 = devices.DeviceRegistry(_entries(hands=True), devices.Context(hand_settings=None))
     monkeypatch.undo()
@@ -163,21 +159,3 @@ def test_displays_is_imported_by_no_loadable_or_library_module():
     for name in ("library", "loadable", "patches", "graph", "render"):
         src = (pkg / f"{name}.py").read_text()
         assert "import displays" not in src and "from .displays" not in src, name
-
-
-def test_the_dial_readings_come_from_the_first_enabled_gamepad():
-    """The first enabled gamepad entry's `dial_left` / `dial_right` are the
-    launch readings; a value that is no reading leaves the default."""
-    entry = {"role": "pad", "kind": "gamepad", **config._kind_defaults("gamepad"),
-             "dial_left": "blend", "dial_right": "nonsense"}
-    assert app._dial_launch({"devices": [entry]}) == {"L": "blend", "R": "blend"}
-    assert app._dial_launch({}) == gp.DIAL_DEFAULT
-    assert config._kind_defaults("gamepad")["dial_left"] == "petal"
-
-    pad = {"role": "pad", "kind": "gamepad", **config._kind_defaults("gamepad")}
-    off = {**pad, "role": "off", "enabled": False, "dial_left": "blend"}
-    cfg = {"devices": [off, pad]}
-    assert app._dial_launch(cfg) == gp.DIAL_DEFAULT and not cfg.get("notes")
-    cfg = {"devices": [pad, {**pad, "role": "p2", "dial_left": "blend"}]}
-    assert app._dial_launch(cfg) == gp.DIAL_DEFAULT
-    assert "p2" in cfg["notes"][0] and "first enabled pad only" in cfg["notes"][0]

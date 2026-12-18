@@ -4500,7 +4500,7 @@ unplugged.
 
 **Changes:** nothing.
 
-#### L205. Spawn the Scarlett's group: the interface and its eighteen analyzers
+#### L205. Spawn the Scarlett's group: its eighteen analyzers
 
 **Needs:** laptop, the Scarlett by USB, no analyzer on it in the meta
 controller (take L201's out of `meta.analyzers`, app closed).
@@ -4515,8 +4515,9 @@ controller (take L201's out of `meta.analyzers`, app closed).
 **Right if:** (1) it says it wrote two patches. (2) the head says what
 landed; SYSTEM lists the Scarlett and `scar-1` … `scar-18` under it, the
 analyzers on inputs with sound `connected`. The group names the
-interface as `scarlett`: if the probe's role for it (L201) differs, the
-analyzers wait for `scarlett` — write that down. (3) the second spawn
+interface as `scarlett-18i20` (`interface_groups.py --list` says so): if the
+probe's role for it (L201) differs, the analyzers wait for
+`scarlett-18i20` — write down the probe's role. (3) the second spawn
 replaces the analyzers under the same ids, without asking; nothing listed
 twice, the meters undisturbed. (4) the analyzers leave with the group,
 and the routes on their lanes rest; one ⌘Z brings them back.

@@ -1,5 +1,5 @@
-"""A whole band on one audio interface: node groups that bring the interface and
-one analyzer per microphone, and a loadable patch that gives each player a part
+"""A whole band on one audio interface: groups that carry one analyzer per
+microphone, and a loadable patch that gives each player a part
 of the shape of their own.
 
 A player is a **voice**: a family of the shape's params nothing else drives (a
@@ -8,19 +8,20 @@ cross-section's phases, and the backing track (FL Studio) the copies. Each
 analyzer keeps the default six bands, so a route picks its lane by what the band
 hears: lane 0 sub, 1 bass, 2 low mid, 3 mid, 4 upper mid, 5 air.
 
-The devices are the meta controller's and the routes the look's, so they are two
-documents: `group_doc` (`patches.DEVICES`, no routes: a group's rows must
-involve its own members) and `look_doc` (a loadable patch whose rows read the
-analyzers' lanes by id). `tools/band_rig.py` writes both into a library. A
-mic moves to another input, or the interface to another name, without
-touching a route: `taps` and `device` are all that name hardware.
+The analyzers are the meta controller's and the routes the look's, so they are
+two documents: `group_doc` (the group's ``analyzers``, `groupmeta`; no routes: a
+group's rows must involve its own members) and `look_doc` (a loadable patch
+whose rows read the analyzers' lanes by id). `tools/band_rig.py` writes both
+into a library. A mic moves to another input, or the band to another
+interface, without touching a route: an analyzer's `source` (the interface's
+role, `devicecatalog.audio_role`) and `taps` are all that name hardware.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import patches, schema
+from . import devicecatalog, groupmeta, patches, schema
 
 NAME = "Full band"
 LOOK = "full-band"
@@ -38,8 +39,8 @@ LOOK_NOTE = ("Each player drives a part of the shape of their own. Drums: kick i
 
 @dataclass(frozen=True)
 class Mic:
-    """One analyzer: its id, what it is called, the role of the interface it
-    listens to and the input (1-based)."""
+    """One analyzer: its id, what it is called, which interface it listens to
+    (a key of `FACES`) and the input (1-based)."""
 
     ident: str
     name: str
@@ -47,12 +48,13 @@ class Mic:
     channel: int
 
 
+# each interface by the name the system lists it under (its role is
+# `devicecatalog.audio_role` of that name)
 FACES = {"scarlett": "Scarlett 18i20", "fl": "BlackHole 16ch"}
 
 # the software rehearsal: FL Studio's mixer inserts on one BlackHole 16ch, a
 # stereo insert tapped on both sides (each at half gain, summed to mono) and a
 # mono one on its channel. The room's stereo insert is the two room mics
-REHEARSE_ROLE = "bh"
 REHEARSE_TAIL = " (BlackHole)"
 REHEARSAL: dict[str, tuple[int, ...]] = {
     "kick": (1, 2), "snare": (3, 4), "room-l": (5,), "room-r": (6,), "bass": (7,),
@@ -120,26 +122,30 @@ def taps_of(channels: tuple[int, ...]) -> list[list[float]]:
     return [[c, 1.0 / len(channels)] for c in channels]
 
 
-def devices_of(mics: tuple[Mic, ...], device: str | None = None,
-               moved: dict[str, int] | None = None, rehearse: bool = False) -> list[dict]:
-    """The device members for `mics`: each interface they listen to once, then
-    the analyzers in order. `device` is the interface's name as the system
-    lists it (a substring of it will do; the Scarlett's, or BlackHole's when
-    `rehearse`), `moved` an analyzer id to the input it listens to instead
-    (the Scarlett only). `rehearse` puts every analyzer on one BlackHole by
-    `REHEARSAL`."""
+def source_of(device: str) -> str:
+    """The role an analyzer names for the interface `device`: `device` itself
+    when it is already a role, else the role detection gives an input of that
+    name (`devicecatalog.audio_role`)."""
+    return device if devicecatalog.ROLE_RE.match(device) else devicecatalog.audio_role(device)
+
+
+def analyzers_of(mics: tuple[Mic, ...], device: str | None = None,
+                 moved: dict[str, int] | None = None, rehearse: bool = False) -> dict[str, dict]:
+    """The group's analyzers for `mics`, by id (`groupmeta`'s form). `device`
+    is the interface the band plays into, by the name the system lists it
+    under or by its role (the Scarlett's, or BlackHole's when `rehearse`),
+    `moved` an analyzer id to the input it listens to instead (the Scarlett
+    only). `rehearse` puts every analyzer on one BlackHole by `REHEARSAL`."""
     if rehearse:
-        out = [{"role": REHEARSE_ROLE, "kind": "audio-in", "device": device or FACES["fl"],
-                "channels": 0, "rate": 0}]
-        return out + [{"role": m.ident, "kind": "analyzer", "source": REHEARSE_ROLE,
-                       "taps": taps_of(REHEARSAL[m.ident]), "name": m.name} for m in mics]
+        source = source_of(device or FACES["fl"])
+        return {m.ident: {"source": source, "taps": taps_of(REHEARSAL[m.ident]), "name": m.name}
+                for m in mics}
     moved = moved or {}
-    names = {**FACES, "scarlett": device or FACES["scarlett"]}
-    out = [{"role": role, "kind": "audio-in", "device": names[role], "channels": 0, "rate": 0}
-           for role in dict.fromkeys(m.source for m in mics)]
-    out += [{"role": m.ident, "kind": "analyzer", "source": m.source,
-             "taps": [[moved.get(m.ident, m.channel), 1.0]], "name": m.name} for m in mics]
-    return out
+    sources = {face: source_of(name) for face, name in FACES.items()}
+    if device:
+        sources["scarlett"] = source_of(device)
+    return {m.ident: {"source": sources[m.source], "taps": [[moved.get(m.ident, m.channel), 1.0]],
+                      "name": m.name} for m in mics}
 
 
 def group_doc(section: str | None = None, device: str | None = None,
@@ -151,7 +157,8 @@ def group_doc(section: str | None = None, device: str | None = None,
     note = (REHEARSE_NOTE if rehearse else NOTE) if section is None else f"{section}: " + ", ".join(m.name for m in mics) + "."
     return {"schema": patches.SCHEMA, "name": name, "note": note, "nodes": [], "wires": [],
             "values": {}, "modifiers": [], "routes": [], "desk": [], "macros": {}, "lfos": [],
-            "envs": [], "ports": [], "layout": {}, patches.DEVICES: devices_of(mics, device, moved, rehearse)}
+            "envs": [], "ports": [], "layout": {},
+            groupmeta.ANALYZERS: analyzers_of(mics, device, moved, rehearse)}
 
 
 def routes_of(mics: tuple[Mic, ...] = MICS) -> list[dict]:

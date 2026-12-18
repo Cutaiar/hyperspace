@@ -21,7 +21,7 @@ from devices._2 import (
     table_rig,
 )
 from hyperspace import bridge as bridge_mod
-from hyperspace import config, devices, midi, routing
+from hyperspace import deviceentry, devices, midi, routing
 from hyperspace.bands import CEIL
 from hyperspace.bridge import FULL, Bridge, quantize
 from hyperspace.hands import HandSettings, HandsIO
@@ -319,7 +319,7 @@ def test_a_bad_sink_entry_is_an_error_line(tmp_path):
     with pytest.raises(ValueError):
         Bridge(r.reg, {"cc": 40}, inp=FakeIn(), out=FakeOut())
     reg = devices.DeviceRegistry([{"role": "o", "kind": "midi-out", "enabled": True,
-                                   **config.MIDI_OUT}], devices.Context(notes=[]))
+                                   **deviceentry.MIDI_OUT}], devices.Context(notes=[]))
     reg.open_all()
     assert reg.get("o").status.startswith("error: ValueError: a midi-out entry needs a port")
 

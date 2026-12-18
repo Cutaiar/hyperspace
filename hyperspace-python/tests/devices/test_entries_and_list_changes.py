@@ -302,9 +302,6 @@ class _Store:
         moved, self.moved = self.moved, False
         return moved
 
-    def take_renames(self) -> list:
-        return []
-
     def checked(self):
         return [dict(e) for e in self.entries], list(self.problems), []
 

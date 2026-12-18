@@ -70,11 +70,10 @@ def main() -> None:
 
 
 def _record(args) -> None:
-    from hyperspace import config, devicesettings, library
+    from hyperspace import devicesettings, library
     from hyperspace.hands.core import LeapSource
 
-    entry = {"role": devicesettings.LEAP, **(config.hands_entry(config.load()) or {})}
-    mode = args.mode or devicesettings.over(library.home(), entry).get("mode", "desktop")
+    mode = args.mode or devicesettings.settings(library.home(), devicesettings.LEAP).get("mode", "desktop")
     try:
         src = LeapSource(mode)
     except ImportError as e:

@@ -9,7 +9,7 @@ from support.analyzer import engine
 from support.audio import FakeStream, fake_sd  # noqa: F401
 
 from hyperspace import audio as A
-from hyperspace import config
+from hyperspace import deviceentry
 from hyperspace.analysis import Analyser
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.control import Control
@@ -168,5 +168,5 @@ def test_an_entry_that_cannot_name_a_source_is_an_error(fake_sd, entry, words):
 
 
 def test_an_audio_in_entry_carries_its_own_keys_with_defaults():
-    got = config._kind_defaults("audio-in")
+    got = deviceentry.kind_defaults("audio-in")
     assert got == {"device": "", "channels": 0, "rate": 0}

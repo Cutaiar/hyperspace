@@ -252,7 +252,7 @@ DEFAULT_DOFS = ["x", "y", "z", "roll", "pitch", "yaw"]
 DEADZONE_CENTRED = 0.04  # a level hand reads exactly neutral; a height axis starts at 0
 
 # a hands entry's keys — the meta controller, not the performance. The one table:
-# config.py fills a hands entry from this dict (`_kind_defaults`), and
+# a hands entry is filled from this dict (`deviceentry.kind_defaults`), and
 # HandSettings.from_config and HandsIO fill from it, so a key exists exactly here.
 DEFAULTS: dict = {
     "enabled": False,

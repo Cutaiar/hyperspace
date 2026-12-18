@@ -9,8 +9,7 @@ by role::
     }
 
 **A device entry's options here** (`over`): a device entry that is not built
-from a catalog model (the app's own devices, the hands entry `config.devices`
-gives) has this Mac's settings for its role laid over it, so the Leap's mode,
+from a catalog model (the app's own devices, a hands entry) has this Mac's settings for its role laid over it, so the Leap's mode,
 its degrees of freedom and its MIDI out are ``devices.leap``'s keys, set on
 the Mac the Leap is plugged into. A document (`DOCUMENTS`) is never an
 entry's key.

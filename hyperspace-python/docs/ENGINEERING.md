@@ -1687,9 +1687,9 @@ models matching one found unit).
 **Kinds** (`devices.kinds`): `midi`, `gamepad`, `hands`, `bridge`,
 `midi-out`, `osc`, `cloud`, `kinect`, `kinect2`, `ndi`, `syphon`, `camera`,
 `audio-in`, `analyzer`, `control`. Every entry is checked as
-`config.listed_devices` checks one: `role` (unique, no `:`), `kind`,
+`deviceentry.checked` checks one: `role` (unique, no `:`), `kind`,
 `enabled` (true unless false), then its kind's own keys filled from their
-defaults (`config._kind_defaults`); `osc` and `cloud` keys pass through
+defaults (`deviceentry.kind_defaults`); `osc` and `cloud` keys pass through
 and are checked when the device opens (`osc.Layout`,
 `devices.CloudDevice`):
 
@@ -1699,7 +1699,7 @@ and are checked when the device opens (`osc.Layout`,
 | `gamepad` | `controller` (the unit's), `usb` (`true`: the one USB reader is lent to the first `usb` pad with no GLFW joystick), `hid` (`true`), `light`, `player`, `tape` |
 | `hands` | `hands/core.py` `DEFAULTS` |
 | `bridge` | `out` (`"IAC"`), `in` (`""`), `encoding` (`"pitch"`), `channel` (0), `cc` (16), `rate` (100), `send` (`["lane@analyzer:*"]`, read once into sink rows, §13), `in_lanes` (16) |
-| `midi-out` | `port` (required), `virtual` (`true`: a virtual port of that name when none matches), `carries` (a hands role whose DAW messages it sends), `encoding`, `channel`, `cc`, `rate` (its sink rows' wire, as the bridge's; `config.MIDI_OUT`) |
+| `midi-out` | `port` (required), `virtual` (`true`: a virtual port of that name when none matches), `carries` (a hands role whose DAW messages it sends), `encoding`, `channel`, `cc`, `rate` (its sink rows' wire, as the bridge's; `deviceentry.MIDI_OUT`) |
 | `osc` | `host` (`"0.0.0.0"`), `port` (9000), `axes` (OSC addresses; none), `hits` (addresses; none), `rest` (a number, or one per address; 0), `range` (`[0, 1]`), `timeout` (5 s), `hold` (`true`) |
 | `cloud` | `file` (required; relative to the home), `rate` (the file's), `loop` (`true`) |
 | `ndi` | `extra_ips` (`[]`) |
@@ -2221,7 +2221,7 @@ reads the `Deck` it drives**: `PadDevice.poll` hands it that deck's `Registry.di
 through its pointer each frame. So a load on the deck off air changes nothing a pad on
 air reads, and a pad moved across reads the other deck's from the next frame.
 The launch readings are `gamepad.DIAL_DEFAULT`, petal on the left and blend on the
-right (`app._dial_launch`, `MetaRegistry.dial_launch`): where each deck starts, so the
+right (`MetaRegistry.dial_launch`): where each deck starts, so the
 fresh values, so what a loadable patch that names none gets.
 
 **Where they show**: the GRAPH page's pad node. Selected, its details draw the pad's

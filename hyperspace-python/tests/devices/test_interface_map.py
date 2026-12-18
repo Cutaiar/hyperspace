@@ -2,7 +2,7 @@
 
 import pytest
 
-from hyperspace import bandrig, config
+from hyperspace import bandrig, deviceentry
 from hyperspace import interface_map as im
 from hyperspace.players import NAMES
 
@@ -56,7 +56,7 @@ def test_next_role_skips_a_role_any_entry_holds():
 
 
 def test_next_role_skips_player_names_and_the_daw_sink(monkeypatch):
-    monkeypatch.setattr(config, "DAW_ROLE", "scarlett-1")
+    monkeypatch.setattr(deviceentry, "DAW_ROLE", "scarlett-1")
     assert im.next_role([], "scarlett") == "scarlett-2"
     name = min(NAMES)
     assert im.next_role([], name).startswith(f"{name}-")
@@ -73,9 +73,9 @@ def test_analyzer_entry_has_the_config_shape():
     assert (e["kind"], e["source"], e["name"]) == ("analyzer", "scarlett", "Vox")
     assert e["taps"] == [[3, 0.5], [4, 0.5]]
     d = im.analyzer_entry("scarlett", "scarlett-2")
-    assert d["taps"] == config.ANALYZER["taps"] and d["name"] == ""
+    assert d["taps"] == deviceentry.ANALYZER["taps"] and d["name"] == ""
     d["taps"][0][0] = 9
-    assert config.ANALYZER["taps"] == [[1, 1.0]]
+    assert deviceentry.ANALYZER["taps"] == [[1, 1.0]]
 
 
 def test_rows_list_this_interfaces_analyzers_in_order():
