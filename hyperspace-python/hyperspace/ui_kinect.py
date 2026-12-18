@@ -34,8 +34,10 @@ touches libfreenect and never waits):
   (`DeviceRegistry.crop`), so an edit on a deck off air shows on the sensor
   when that deck goes on air.
 
-**Body** (a device with a `tracker`, `bodytrack.BodyTracker`): *fit a body*
-asks the tracker for the body while the pane is open (a body mask asks too);
+**Body** (a device with a `tracker`, `bodytrack.BodyTracker`), a fold at the
+very end of the pane, closed until opened (`_fold`), so opening it moves
+nothing above: *fit a body* asks the tracker for the body while the pane is
+open, the fold open or closed (a body mask asks too);
 the fit's state, confidence, residual, height and cost; the skeleton seen
 from the front, mirrored as the cloud; each term's weight (0 is off) beside
 its share of the cost after the last settle; the settle's budget; the
@@ -167,6 +169,13 @@ def _gap(n: float = 2) -> None:
     imgui.dummy(imgui.ImVec2(0, SPACE[n]))
 
 
+def _fold(title: str, key: str) -> bool:
+    """A section folded closed until opened, `title` shown on its bar (it may
+    change: the fold is known by `kinect.<key>.fold`). True while open."""
+    _gap(2)
+    return imgui.collapsing_header(f"{title}###kinect.{key}.fold")
+
+
 def _head(text: str) -> None:
     _gap(2)
     ui._micro(text)
@@ -244,9 +253,6 @@ def body(panel, dev) -> None:
     cloud, quads = _crop_target(panel, str(getattr(dev, "role", "")))
     shown = st["crop_drag"] if st["crop_drag"] is not None and cloud else quads
     _radar(dev, t, shown)
-    tracker = getattr(dev, "tracker", None)
-    if tracker is not None:
-        _body(panel, dev, tracker, st)
     _tilt(panel, dev, t, st, why("tilt"))
     _led(panel, dev, t, why("led"))
     _infrared(panel, dev, t, st, why("ir"))
@@ -255,6 +261,9 @@ def body(panel, dev) -> None:
     _placement(panel, dev, st)
     _crop(panel, dev, t, st, cloud, quads)
     _telemetry(t)
+    tracker = getattr(dev, "tracker", None)
+    if tracker is not None:
+        _body(panel, dev, tracker, st)
 
 
 @dataclass(frozen=True)
@@ -455,16 +464,21 @@ frustum and the crop quads `quads`, no readings. `spec` is the sensor's working 
 
 
 def _body(panel, dev, tracker, st: dict) -> None:
-    """The body fit: on or off for the pane, what it found, the front view,
-    the terms' weights and shares, the budget, the height and a re-seed."""
-    _head("body")
-    changed, on = ui.checkbox("fit a body##kinect.body.on", bool(st["body"]))
-    if changed:
-        st["body"] = on
-    _tip("Fits one person's skeleton to the cloud while this is on (a body mask fits one too).")
+    """The body fit, folded: on or off for the pane (asked while on, the fold
+    open or not), what it found, the front view, the terms' weights and
+    shares, the budget, the height and a re-seed."""
     if st["body"]:
         tracker.want()
     b = tracker.body
+    if not _fold("body fit" + (f" · {b.state if b is not None else 'fitting'}" if st["body"] else ""),
+                 "body"):
+        return
+    changed, on = ui.checkbox("fit a body##kinect.body.on", bool(st["body"]))
+    if changed:
+        st["body"] = on
+        if on:
+            tracker.want()
+    _tip("Fits one person's skeleton to the cloud while this is on (a body mask fits one too).")
     if not tracker.wanted:
         _why("not fitting: nothing asks for the body")
     elif b is None:

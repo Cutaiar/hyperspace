@@ -61,6 +61,9 @@ tries on a 1414 under macOS 26, in libfreenect's own example too. Stopping
 and starting the silent stream brings it up, so `Sensor` does that every
 `QUIET_S` until it speaks.
 
+**People.** The 360 finds none: the frame loop's `_find_people` does
+nothing here, and the Kinect v2 (`kinect2`) gives it its own.
+
 libfreenect is not a Python package (``brew install libfreenect``); it is
 loaded inside the thread, so importing the app needs none of it."""
 
@@ -123,6 +126,8 @@ SINK_CHANNELS = (("ir", "infrared brightness"), ("exposure", "exposure time"))
 SINK_S = 0.2         # a sink's value is sent at most this often, and only when it changed
 TILT_STATUS = {0: "stopped", 1: "limit", 4: "moving"}
 _FAR_GREY, _NEAR_GREY = 40, 255     # the depth picture's shades at `far` and at `near`
+
+
 
 
 class Fault(Exception):
@@ -794,7 +799,7 @@ class KinectDevice(devices.Base):
         self._fault, self._live, self.cloud, self._fresh, self._fps = "", False, None, None, 0.0
         self._reset_counts()
         self._tele = Telemetry(focal=self.focal_guess, size=self.size)
-        self.tracker = devices._new_tracker(self.tracker, f"{self.kind}-{self.role}")
+        self._new_trackers()
         prev, self._stop = self._thread, threading.Event()
         q = self._requests = queue.SimpleQueue()
         self._thread = threading.Thread(target=self._run, args=(o, self._stop, prev, q),
@@ -871,6 +876,20 @@ class KinectDevice(devices.Base):
         """The newest body fitted to this Kinect's cloud (`bodytrack`), or None."""
         return None if self.tracker is None else self.tracker.body
 
+    def _new_trackers(self) -> None:
+        """The trackers that read this sensor's frames, made again before its
+        thread starts (each keeps its settings): the body fit's."""
+        self.tracker = devices._new_tracker(self.tracker, f"{self.kind}-{self.role}")
+
+    def _close_trackers(self) -> None:
+        if self.tracker is not None:
+            self.tracker.close()
+
+    def _find_people(self, s, rgb: np.ndarray | None, depth: np.ndarray, t: float, n: int,
+                     view: skeleton.View, o: Options) -> None:
+        """Offer a frame to the people tracker, on the device's thread. The
+        360 finds no people: nothing."""
+
     @property
     def telemetry(self) -> Telemetry:
         """The newest snapshot (any thread)."""
@@ -936,8 +955,7 @@ class KinectDevice(devices.Base):
         self._drop(self._requests)
         self._live, self.cloud, self._fresh, self._pictures = False, None, None, {}
         self._tele = replace(self._tele, live=False, depth_fps=0.0, video_fps=0.0, can={})
-        if self.tracker is not None:
-            self.tracker.close()
+        self._close_trackers()
         super().close()
 
     # -- the thread ----------------------------------------------------------
@@ -1115,11 +1133,12 @@ class KinectDevice(devices.Base):
         self._points = len(pts)
         t = time.monotonic()
         tr = self.tracker
+        view = skeleton.View(focal, w, h, o.centre, o.mirror, o.step)
         if tr is not None and tr.wanted:
             depth.flags.writeable = False
-            tr.offer(pts, t, n, depth=depth,
-                     view=skeleton.View(focal, w, h, o.centre, o.mirror, o.step),
+            tr.offer(pts, t, n, depth=depth, view=view,
                      up=skeleton.up_from_accel(self._tele.accel, o.mirror))
+        self._find_people(s, rgb, depth, t, n, view, o)
         if t - self._measured >= STATS_S and t - self._watched < WATCH_S:
             self._measured = t
             self._measure(raw, s.focal, depth)     # as the sensor gave it, and cropped

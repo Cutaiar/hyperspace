@@ -37,6 +37,15 @@ the sensor). Hidden, the colour picture is decoded (a JPEG every colour frame)
 but not registered onto the depth; shown, it is registered every frame. So a
 change of video is instant; a restart and a reconnect still close and open.
 
+**People.** Beside the body fit, a `peopletrack.PeopleTracker` finds
+everyone in the sensor's infrared picture while asked (`people`,
+`DeviceRegistry.people`). While they are asked for, the sensor reads the
+infrared with every depth picture, shown or not (`Sensor.ir_wanted`): it
+comes out of the same undistortion and resample as the depth, so it is the
+depth's own frame pixel for pixel (`people_picture`). Which a body mask
+follows, the fit or the first person, is the mask's (`bodymask.<n>.body`,
+`DeviceRegistry.body`).
+
 **What it has and has not.** No motor, no tilt and no accelerometer: the body
 fit finds up from the floor alone. The colour camera's exposure (automatic
 with a compensation, or a manual integration time and gain) and the LED are
@@ -54,6 +63,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import peopletrack, skeleton
 from .kinect import Fault, KinectDevice
 from .kinect2spec import (
     COMPENSATION,
@@ -71,6 +81,7 @@ from .kinect2spec import (
     check,
     placed,
 )
+from .people import Person
 
 PUMP_MS = 50         # one wait for a depth frame: how soon a close is seen
 JOIN_S = 6.0         # closing waits this long for the thread: libfreenect2's close takes 4.1–4.3 s on macOS
@@ -80,6 +91,7 @@ SHIM_DIR = Path(__file__).resolve().parents[1] / "vendor" / "freenect2-shim" / "
 SHIM_NAMES = ("libhs_freenect2.dylib", "libhs_freenect2.so")
 BUILD_HINT = "hs_freenect2 is not built (tools/build_freenect2.sh)"
 BLINK_MS = 500       # the LED's blink, on and off
+PEOPLE_IR_STARTING = "the infrared starts with the next frame"
 
 
 # ---------------------------------------------------------------- the picture
@@ -218,6 +230,8 @@ class Sensor:
         self._ir = np.zeros(W * H, np.float32)
         self._color = np.zeros(W * H * 4, np.uint8)
         self._rgb: np.ndarray | None = None
+        self.ir_wanted = False         # read the infrared with every depth, shown or not (the people's)
+        self.ir: np.ndarray | None = None       # …the last read's, H×W grey, the depth's own frame
 
     @property
     def lib(self) -> C.CDLL:
@@ -278,10 +292,11 @@ class Sensor:
         if not self._dev:
             raise Fault("the Kinect v2 is closed")
         video = self.o.video
+        take_ir = video == "ir" or self.ir_wanted
         fresh, seq, stamp = C.c_int(), C.c_uint32(), C.c_uint32()
         f32, u8 = C.POINTER(C.c_float), C.POINTER(C.c_uint8)
         r = lib.hs_f2_wait(self._dev, PUMP_MS, self._depth.ctypes.data_as(f32),
-                           self._ir.ctypes.data_as(f32) if video == "ir" else None,
+                           self._ir.ctypes.data_as(f32) if take_ir else None,
                            self._color.ctypes.data_as(u8) if video == "color" else None,
                            None, C.byref(fresh), C.byref(seq), C.byref(stamp))
         if r < 0:
@@ -292,8 +307,10 @@ class Sensor:
         assert idx is not None
         depth = depth_mm(resample(self._depth.reshape(H, W), idx))
         self.frames["depth"] += 1
+        ir = ir_grey(resample(self._ir.reshape(H, W), idx)) if take_ir else None
+        self.ir = ir if self.ir_wanted else None
         if video == "ir":
-            self._rgb = ir_grey(resample(self._ir.reshape(H, W), idx))
+            self._rgb = ir
             self.frames["video"] += 1
         elif video == "color" and fresh.value:
             bgrx = resample(self._color.reshape(H, W, 4), idx)
@@ -426,7 +443,50 @@ class Kinect2Device(KinectDevice):
     options_type = Options
 
     def __init__(self, role: str, entry: dict | None = None, ctx=None, *, io=None, sensor=Sensor):
+        self.people_tracker: peopletrack.PeopleTracker | None = None
         super().__init__(role, entry, ctx, io=io, sensor=sensor)
+
+    def _new_trackers(self) -> None:
+        """The body fit's tracker and the people tracker, made again before
+        the thread starts (each keeps its settings)."""
+        super()._new_trackers()
+        self.people_tracker = peopletrack.new_tracker(self.people_tracker, f"{self.kind}-{self.role}")
+
+    def _close_trackers(self) -> None:
+        super()._close_trackers()
+        if self.people_tracker is not None:
+            self.people_tracker.close()
+
+    @property
+    def people(self) -> tuple[Person, ...]:
+        """Everyone found in this Kinect's infrared picture (`peopletrack`), by id."""
+        return () if self.people_tracker is None else self.people_tracker.people
+
+    def _find_people(self, s, rgb: np.ndarray | None, depth: np.ndarray, t: float, n: int,
+                     view: skeleton.View, o) -> None:
+        """Offer the people tracker this frame's infrared with its depth while
+        it is asked for, or say why there is no picture yet."""
+        pt = self.people_tracker
+        want = pt is not None and pt.wanted
+        pic, why = self.people_picture(s, rgb, want)
+        if pt is None or not want:
+            return
+        if pic is None:
+            pt.unoffered(why)
+            return
+        depth.flags.writeable = False
+        pt.offer(pic, depth, t, n, look=view, near=o.near, far=o.far)
+
+    def people_picture(self, s, rgb: np.ndarray | None, want: bool) -> tuple[np.ndarray | None, str]:
+        """The infrared picture the people are found on, whatever video is
+        shown: the sensor reads it with the depth, in the depth's own frame,
+        only while the people are asked for (`Sensor.ir_wanted`)."""
+        if hasattr(s, "ir_wanted"):
+            s.ir_wanted = want
+        if not want:
+            return None, ""
+        ir = getattr(s, "ir", None)
+        return (ir, "") if ir is not None else (None, PEOPLE_IR_STARTING)
 
     @staticmethod
     def check_request(kind: str, value) -> tuple[object, str]:

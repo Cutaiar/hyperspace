@@ -290,8 +290,9 @@ def test_the_body_section_asks_for_the_body_only_while_on_and_sets_the_fit(rig, 
     said = _said_words(monkeypatch)
     dev = _with_body(Dev())
     tr = dev.tracker
-    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W)
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W, height=2600)
     d = p.d
+    d.run(d.click("kinect.body.fold"), d.park(), d.wait(1))
     assert not tr.wanted and "not fitting: nothing asks for the body" in said
     d.run(d.click("kinect.body.on"), d.park(), d.wait(2))
     assert tr.wanted
@@ -454,3 +455,30 @@ def test_a_cloud_s_side_pane_picks_its_device(rig, monkeypatch):
     assert pane.shown.words.device == Dev.role
     d.run(d.pick(ui_graph.CLOUD_DEVICE_KEY, 1))
     assert graphview.cloud_device(panel_edit(rig.panel), name) == ""
+
+
+def _tops(d) -> dict[str, float]:
+    """Each control's top, by id alone (the driver keeps whole labels too)."""
+    return {k: r[1] for k, r in d.rects.items() if "#" not in k}
+
+
+def test_the_body_fit_is_a_closed_fold_at_the_end_that_moves_nothing_when_opened(rig, monkeypatch):
+    """The body fit is a fold below every other control, closed until opened;
+    opening it leaves every control above where it was, and fit a body keeps
+    asking while the fold is closed again. The 360 has no people fold."""
+    dev = _with_body(Dev())
+    tr = dev.tracker
+    p = Pane(rig, monkeypatch, dev, ui_graph.SIDE_W, height=2600)
+    d = p.d
+    before = _tops(d)
+    assert "kinect.body.on" not in before and "kinect.people.fold" not in before
+    fold = before.pop("kinect.body.fold")
+    assert before and all(y < fold for y in before.values())
+    d.run(d.click("kinect.body.fold"), d.park(), d.wait(1))
+    after = _tops(d)
+    assert "kinect.body.on" in after
+    assert all(after.get(k) == y for k, y in before.items())
+    d.run(d.click("kinect.body.on"), d.park(), d.wait(1))
+    tr._asked = float("-inf")                                   # forget the asks so far
+    d.run(d.click("kinect.body.fold"), d.park(), d.wait(2))
+    assert "kinect.body.on" not in d.rects and tr.wanted       # closed, still asked
