@@ -13,7 +13,7 @@ What it does, in its pass (`run`, from `fx.FxChain.run_one`):
 - **draw** the file: the result on unit 2 (`u_dream`, `u_dream_on` 1), or
   its input until the first result lands.
 
-The worker (`dream.DreamWorker`, torch, only when `[dream] enabled`) hangs
+The worker (`dream.DreamWorker`, torch, only while the ``dream`` namespace's ``enabled``) hangs
 on the chain as `chain.dream_source` (app.py; a deck fade lends it,
 `deck.Fade`). It is a `Source`: ``submit(frame, index, params)``,
 ``latest() → (pixels, index) | None``, and optionally ``ready()`` and

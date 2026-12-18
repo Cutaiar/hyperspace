@@ -1,6 +1,6 @@
 # ruff: noqa: F811 — `build` and the rigs are taken from support as each test's fixture argument
-"""Each `[[devices]]` entry is one device, and the list changing while the
-app runs adds, removes and reopens only what changed."""
+"""Each device entry is one device, and the entries changing while the app
+runs adds, removes and reopens only what changed."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def test_each_entry_becomes_exactly_one_device_by_its_kind():
     reg.open_all()
     for _ in range(3):
         reg.poll(1 / 60, 0.0, router=object())
-    assert notes == ["config: [[devices]] w: unknown kind 'wand' — not opened"]
+    assert notes == ["devices: w: unknown kind 'wand' — not opened"]
     assert reg.get("w").status == "error: unknown kind 'wand'"
 
 
@@ -100,7 +100,7 @@ def test_a_role_listed_twice_or_a_second_feeder_of_a_scheme_is_refused_naming_bo
         reg.poll(1 / 60, 0.0, router=object())
     assert leap2.io is None
     assert [n for n in notes if "leap2" in n] == [
-        "config: [[devices]] leap2: feeds 'hand', which leap already feeds — not opened"]
+        "devices: leap2: feeds 'hand', which leap already feeds — not opened"]
     assert not any("launchpad" in n or "pad2" in n for n in notes)
     assert [r for r, _, st, _, _ in reg.lines() if r in ("apc40", "launchpad")] == [
         "apc40", "launchpad"]                               # both desks on the SYSTEM page
@@ -221,7 +221,8 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     assert "pair@p2" in d.schemes and "pair@p2" in d.feeds
     assert any(p.address == "pair@p2:hat.N/hat.S" for p in d.sources)
 
-    # a pre-run bindings.json means the first pad with two pads listed
+    # the factory's desk rows already stored: a `pad:` row means the first pad
+    # when two pads are entries
     monkeypatch.setattr(gp, "Pad", ScriptedPad)
     text = routing.FACTORY_FILE.read_text()
     pads = [{"role": "pad", "kind": "gamepad", "enabled": True, "usb": False},
@@ -256,7 +257,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     offered = dict(offered_sources(NS(_audio=lambda deck: audio), None, r.router, r.table))
     assert offered["axis@p2:LX"] == "axis@p2 left stick X"
     assert offered["axis:LX"] == "axis left stick X"
-    # a route on a pad this environment does not list still shows its source
+    # a route on a pad no entry names still shows its source
     r.table.add(Binding("axis@p3:RT", "instances.1.amplitude", "position", 1.0))
     assert "axis@p3" in source_schemes(r.router)
     assert json.loads(r.path.read_text()) == json.loads(text)       # the rows as they were…
@@ -265,7 +266,7 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
 
 
 def test_a_meta_hit_row_waits_dormant_while_its_device_is_not_listed(tmp_path):
-    path = tmp_path / "bindings.json"
+    path = tmp_path / "desk.json"
     table = routing.Bindings.load(path)
     on = Binding("phone:hit", "shape.1.points", "toggle")
     off = Binding("phone:pad", "shape.1.lines", "fire", enabled=False)
@@ -300,9 +301,6 @@ class _Store:
     def look(self) -> bool:
         moved, self.moved = self.moved, False
         return moved
-
-    def take_renames(self) -> list:
-        return []
 
     def checked(self):
         return [dict(e) for e in self.entries], list(self.problems), []

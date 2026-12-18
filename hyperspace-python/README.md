@@ -26,12 +26,13 @@ files the app keeps in `~/Hyperspace` — is
 ### Dream worker
 
 The look-back's Deep Dream worker is part of the app: `uv sync` installs
-torch with everything else, and `[dream] enabled` defaults to on. The
+torch with everything else, and `dream.enabled` in `~/Hyperspace/machine.json`
+defaults to on. The
 pretrained weights are read from `~/Hyperspace/weights`, else torch's hub
 cache, and downloaded there on first use. If the worker cannot start the
 app runs the echoes alone and says why — the red banner at the bottom of
 the control window, the SYSTEM page and the LOOKBACK page. Turn it off
-with `[dream] enabled = false`.
+with `"dream": {"enabled": false}` in `machine.json`, with the app closed.
 
 ### When the render freezes
 
@@ -57,7 +58,9 @@ live render error is a red banner at the bottom of the control window.
   the render stack (`geometry`, `view`, `render`, `glsl`, `fx`, `lookback`,
   `dream`, `overlay`, `shaders/`), the panel (`ui`, `ui_bands`,
   `ui_routing`, `ui_feel`, `ui_graph`, `ui_lfo`, `ui_seq`, `ui_fx`, `ui_lookback`, `ui_loadable`,
-  `hands/panel`, `control`), the library (`library`, `preset`, `config`)
+  `hands/panel`, `control`), the devices (`devicecatalog` and `detected`,
+  which find them; `devices`, which runs them; `devicesettings`), the library
+  and this Mac's store (`library`, `machinestore`, `metastore`, `config`)
   and the host (`app`, `hotreload`). Who owns
   what and who may write a parameter: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - `tests/` — pytest suite plus committed `golden/` traces recorded from
@@ -68,8 +71,9 @@ live render error is a red banner at the bottom of the control window.
   the HTML oracle), `compare_render.py` (side-by-side diff),
   `gen_test_audio.py`, `midi_probe.py` (echoes what a controller sends;
   lights an APC40), `hands_probe.py` (every hand axis live; `--calibrate`
-  sweeps the box), `control_shots.py` / `fx_shots.py`
-  / `dream_shots.py` (screenshots for the docs) and `dream_bench/`.
+  sweeps the box), `device_probe.py` (every device each bus reports, as
+  the device catalog reads it), `control_shots.py` / `fx_shots.py`
+  (screenshots for the docs) and `dream_bench/`.
 - `docs/` — [`SETUP.md`](docs/SETUP.md) a new Mac,
   [`ENGINEERING.md`](docs/ENGINEERING.md) the manual,
   [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) the structure,
@@ -104,21 +108,27 @@ or step-sequencer lane can modulate any parameter. Press `/` in the app for the 
 right-click any control in the panel to learn a desk control or a hand
 onto it, or to unbind it.
 
-A **preset** is one whole performance moment — the look, its routes, the
-APC40's preset layer and the macros — and a load replaces all of it
-without touching the meta controller (tempo, the hands' feel, the analyzer, the
-outputs). A **show** is the desk's pads (a bank of
-twenty-four presets: F1–F8 and the APC40's clip rows 1, 4 and 5 load them,
-set on the desk only) and the meta controller. Nothing ships with
-the app: the library is the owner's, in the one folder `[library] path`
-names (the shared Google Drive folder; unset, nothing is saved — never
-into `~/Hyperspace`), as plain JSON the running app follows when you edit
-it; a fresh one opens an unsaved show called `untitled`. The analyzer's
+A **loadable patch** is one whole performance moment — the look, its
+routes, the APC40's preset layer and the macros — saved when you save it,
+and a load replaces all of it without touching the **meta controller**:
+whatever keeps running when the patch changes (tempo, the hands' feel, the
+analyzers, the outputs, and the desk's pads, a bank of twenty-four loadable
+patches that F1–F8 and the APC40's clip rows load). The meta controller is
+this Mac's and saves itself, in `~/Hyperspace/machine.json`; there is
+nothing to open or save for it. Devices are detected, never listed: a
+supported unit plugged in appears on GRAPH and its rows play, unplugged
+its node greys. Nothing ships with the app: the library is the owner's,
+in the one folder `library.path` in `machine.json` names (the shared
+Google Drive folder; unset, no patch is saved — never into
+`~/Hyperspace`), as plain JSON the running app follows when you edit it.
+A group (a spawnable patch) carries its analyzers to another Mac. The analyzer's
 eleven presets are band module presets in `patches/band/`; copy them into
 the library with `uv run python tools/copy_patches.py band`.
 
-The control window has sixteen pages — Output · View · Faces · Bitmap ·
-Camera · Lookback · FX · Audio · Analyzer · Routing · Graph · LFO · Seq ·
-Hands · Presets · System. The render window is pure output; more render outputs,
+The control window is GRAPH, always drawn, with a side pane that shows
+one section at a time — Output · View · Faces · Media · Camera · Lookback ·
+FX · Audio · Analyzer · Routing · LFO · Seq · Hands · Loadable · System ·
+Players · Playlist · Fractal — or the selected node's panel. The render
+window is pure output; more render outputs,
 overlay mode, the APC40's two layers and everything else are in
 [`docs/ENGINEERING.md`](docs/ENGINEERING.md).

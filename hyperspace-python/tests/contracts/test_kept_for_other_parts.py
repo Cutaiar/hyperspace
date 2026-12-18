@@ -175,16 +175,9 @@ def test_every_module_imports_alone():
 
 # what `[project.scripts]` runs: `hyperspace = "hyperspace.app:run"`
 LAUNCH = [sys.executable, "-c", "from hyperspace.app import run; run()"]
-# no [[devices]] entry at all, and no dream: no hardware of the machine running
-# the tests is opened (the same config tools/app_driver.py launches with)
-CONFIG = """[[devices]]
-role = "none"
-kind = "midi"
-enabled = false
-
-[dream]
-enabled = false
-"""
+# the `dream` namespace of the home's machine.json: the dream off, as
+# tools/app_driver.py launches with
+DREAM = {"enabled": False}
 UP_S = 90.0        # startup, as slow as a loaded runner's software GL makes it
 QUIT_S = 20.0      # the signal to the exit: `close_all` shares a 2 s deadline
 SETTLE_S = 0.5     # frames drawn before the signal, so it lands mid-frame
@@ -194,7 +187,7 @@ def _launch(home: Path) -> subprocess.Popen:
     """The real app, headless-ish, in a home of its own, running until something
     stops it (`HYPERSPACE_FRAMES` high enough to be no exit of its own)."""
     home.mkdir(parents=True, exist_ok=True)
-    (home / "config.toml").write_text(CONFIG)
+    machinestore.write(home, "dream", DREAM)
     env = dict(os.environ, HYPERSPACE_HOME=str(home), HYPERSPACE_FRAMES="100000000")
     return subprocess.Popen(LAUNCH, cwd=str(ROOT), env=env, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)

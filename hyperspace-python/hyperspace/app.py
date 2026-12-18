@@ -510,7 +510,7 @@ class MediaIO:
 
 
 def _open_media(lib_path: str, home: Path) -> MediaIO:
-    """The media folder — `<library>/media/` shared when ``[library] path``
+    """The media folder — `<library>/media/` shared when ``library.path``
     is set, `<home>/media/` this Mac's own, the proxies and thumbnails in
     `<home>/media-cache/` — and the channels over it. The folder's scans
     start now, on the pool."""
@@ -728,12 +728,12 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
     always opens. Created in this order: output 1, the controls,
     then the later outputs.
 
-    `overlay` is the config's ``[output] overlay``: only
+    `overlay` is the config's ``output.overlay``: only
     then is output 1's framebuffer transparent. A later output is never
     transparent and has its own title. No window has MSAA: each only shows the
     frame, multisampled before it gets there.
 
-    Where they open is placement.py's say: ``[output] monitor`` /
+    Where they open is placement.py's say: ``output.monitor`` /
     ``control_monitor`` in `cfg` (with a list, `config.load` put output 1's
     entry there) and each later output's ``monitor``, else where they were
     (`home`'s kept places, one render entry per output), else the default
@@ -882,8 +882,8 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
 
 
 def _overlay_allowed(cfg: dict) -> bool:
-    """Decision 21 (a): overlay mode exists only when ``[output] overlay``
-    is true (config.DEFAULTS: false)."""
+    """Overlay mode exists only when ``output.overlay`` is true
+    (config.DEFAULTS: false)."""
     return bool(cfg.get("output", {}).get("overlay", False))
 
 
@@ -902,12 +902,12 @@ def _make_output(win, reg: Registry, cfg: dict) -> Output:
     out.fullscreen = bool(oc.get("fullscreen", False))
     out.render = render_index(oc.get("render", RENDER_DEFAULT))
     if oc.get("on_start", False) and not out.allowed:
-        print("output: on_start asks for overlay, but [output] overlay is false — "
+        print("output: on_start asks for overlay, but output.overlay is false — "
               "the window stays opaque", file=sys.stderr)
     out.overlay = bool(oc.get("on_start", False)) and out.allowed
     out.passthrough = bool(oc.get("passthrough", True))
-    # `bg = "x"` stopped the launch here; config.load now says so and
-    # keeps the default — and a cfg that came another road falls back too
+    # a `bg` that is no number: config.load says so and keeps the default,
+    # and a cfg that came another road falls back too
     from .config import number
 
     bg, alpha = number(oc.get("bg", 0.0)), number(oc.get("alpha", 1.0))
@@ -1345,8 +1345,8 @@ def _desk_table(reg: Registry, table: Bindings) -> Bindings:
     """The app's binding table, with the desk's own params declared on it
     and knob smoothing at the app's default. Called
     before `library.attach`, like every shared meta param's registration, so
-    `desk.slew` exists when the show's session values land: a show that
-    saved a number keeps it (0 included), one that names none takes 80 ms
+    `desk.slew` exists when the meta controller's values land: one that
+    holds a number keeps it (0 included), one that holds none takes 80 ms
     as the state it opened with — clean, and what "default" means. A bare
     `Bindings` (the tests', the probe's) stays at 0."""
     register_desk(reg, table)
@@ -1354,16 +1354,16 @@ def _desk_table(reg: Registry, table: Bindings) -> Bindings:
     return table
 
 
-def _hand_settings(reg: Registry, cfg: dict, home: Path | None = None):
+def _hand_settings(reg: Registry, home: Path | None = None):
     """The hands setup as `hands.*` params — registered whether or not the
-    tracker is on, so a project or loadable patch carries it either way: the
-    list's hands entry with this Mac's options for it laid over (`devicesettings.over`).
+    tracker is on, so a loadable patch carries it either way: the Leap's
+    options on this Mac (`devicesettings.settings`, ``devices.leap``) over the
+    hands' defaults (`hands.core.filled_config`).
     hands/core.py imports the SDK only inside LeapSource, so this costs nothing."""
     try:
         from . import hands
-        listed = next((e for e in config.devices(cfg) if e.get("kind") == "hands"), None)
-        entry = None if listed is None else {
-            k: v for k, v in devicesettings.over(home, listed).items() if k not in ("role", "kind")}
+        mine = devicesettings.settings(home, devicesettings.LEAP)
+        entry = {k: v for k, v in mine.items() if k not in devicesettings.DOCUMENTS}
         settings = hands.HandSettings.from_config(entry)
         hands.register(reg, settings)
         return settings
@@ -1372,35 +1372,30 @@ def _hand_settings(reg: Registry, cfg: dict, home: Path | None = None):
         return None
 
 
-def _open_devices(cfg: dict, ctx: devices.Context, home: Path | None,
-                  clock=time.monotonic,
-                  store: detected.DeviceSet | None = None) -> devices.DeviceRegistry:
-    """The device registry (devices.py) over the config's
-    `[[devices]]` list — the default list when there is none — every device opened
-    behind its own entry. One that would not open (no `leap` package, a
-    hands device's `tape` that is missing) is said on stderr and in
-    `cfg["notes"]`, which the SYSTEM page lists and the HANDS page shows
-    in place of "tracker off", and is tried again on
-    the Ports schedule. With a `store` (`detected.DeviceSet`, `main`'s) the
-    registry lists what is plugged in from the first frame and watches the
-    store for units arriving. The first look for MIDI ports is made here,
+def _open_devices(cfg: dict, ctx: devices.Context, store: detected.DeviceSet,
+                  clock=time.monotonic) -> devices.DeviceRegistry:
+    """The device registry (devices.py) over what `store` lists — what is
+    plugged in, the app's own and the meta controller's — from the first
+    frame, every device opened behind its own entry, and watching the store
+    for units arriving and the meta controller's devices changing. One that
+    would not open (no `leap` package, a hands device's `tape` that is
+    missing) is said on stderr and in `cfg["notes"]`, which the SYSTEM page
+    lists and the HANDS page shows in place of "tracker off", and is tried
+    again on the Ports schedule. The first look for MIDI ports is made here,
     before any frame, as it takes up to a second."""
-    entries = config.devices(cfg)
-    if isinstance(store, detected.DeviceSet):     # what is plugged in now, from the first frame
-        store.detector.scan_usb()
-        store.detector.look()
-        entries, problems, said = store.checked()
-        cfg.setdefault("notes", []).extend([*problems, *said])
+    store.detector.scan_usb()
+    store.detector.look()
+    entries, problems, said = store.checked()
+    cfg.setdefault("notes", []).extend([*problems, *said])
     reg = devices.DeviceRegistry(entries, ctx, clock=clock,
                                  notes=cfg.setdefault("notes", []), store=store)
     reg.open_all()
-    if not cfg.get("no_midi_look"):
-        port_names()
+    port_names()
     return reg
 
 
 # torch is an ordinary dependency: `uv sync`
-# installs it. A missing torch means the environment was not synced.
+# installs it. A missing torch means the virtualenv was not synced.
 DREAM_SETUP = "run `uv sync`, then launch with `uv run hyperspace`"
 
 
@@ -1414,7 +1409,7 @@ def dream_error(e: Exception) -> str:
 
 
 def _open_dream(cfg: dict) -> tuple[object | None, str]:
-    """The dream worker (dream.py, torch), only when [dream] enabled; with
+    """The dream worker (dream.py, torch), only when dream.enabled; with
     the reason it is off when it would not start (the SYSTEM page and the
     dream effect's node say it), "" otherwise. It reads no
     registry — the dream effect hands it its knobs with each picture."""
@@ -1426,25 +1421,6 @@ def _open_dream(cfg: dict) -> tuple[object | None, str]:
     except Exception as e:  # noqa: BLE001 — no torch, no GPU: the plain tracer runs
         print(f"dream: {e}", file=sys.stderr)
         return None, dream_error(e)
-
-
-def _dial_launch(cfg: dict) -> dict[str, str]:
-    """Each stick's dial reading at launch, {"L": …, "R": …}: the first enabled gamepad
-    entry's `dial_left` / `dial_right` (`[[devices]]`), else `gamepad.DIAL_DEFAULT`. What a loadable patch naming none gets. A
-    reading is a deck's, not a pad's, so there is one pair: a later entry's that differs
-    is said (`cfg["notes"]`, the SYSTEM page) and not read."""
-    out = dict(gamepad.DIAL_DEFAULT)
-    pads = [e for e in config.devices(cfg) if e.get("kind") == "gamepad" and e.get("enabled", True)]
-    keys = (("L", "dial_left"), ("R", "dial_right"))
-    for stick, key in keys:
-        if pads and pads[0].get(key) in gamepad.DIAL_MODES:
-            out[stick] = pads[0][key]
-    for e in pads[1:]:
-        if any(e.get(key) in gamepad.DIAL_MODES and e[key] != out[stick] for stick, key in keys):
-            cfg.setdefault("notes", []).append(
-                f"config: {e.get('role')}: dial_left / dial_right are read on the first "
-                "enabled pad only; a loadable patch's own readings win")
-    return out
 
 
 class Awake:
@@ -1495,7 +1471,7 @@ def _share_experiments(first: Registry, second: Registry, *, poi_cfg: dict) -> N
 
 
 def _open_awake(cfg: dict):
-    """`Awake`, unless [output] keep_awake = false (on by default)."""
+    """`Awake`, unless output.keep_awake is false (on by default)."""
     if cfg.get("output", {}).get("keep_awake", True) is False:
         return None
     awake = Awake()
@@ -2434,7 +2410,7 @@ def _step_world(h: Host, dt: float) -> None:
 
 def _args(argv: list[str] | None = None) -> argparse.Namespace:
     """The command line. ``--laptop`` (or ``--single``): no projector on
-    this machine — config.laptop reads the show machine's config for one screen."""
+    this machine — config.laptop reads the performance Mac's config for one screen."""
     p = argparse.ArgumentParser(prog="hyperspace", description="Real-time 4D polytope visualizer.")
     p.add_argument("--laptop", "--single", action="store_true",
                    help="one screen, no projector: the render output is a plain window "
@@ -2467,14 +2443,13 @@ def main(argv: list[str] | None = None) -> None:
     fronting = Front().install()
     if not glfw.init():
         raise SystemExit("GLFW failed to initialise")
-    cfg = config.load()                   # before the windows: [output] overlay is a creation hint
+    cfg = config.load()                   # before the windows: output.overlay is a creation hint
     if args.laptop:
         config.laptop(cfg)
     home = library_home()                 # the folder config.load has just ensured
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
-    if not cfg.get("no_midi_look"):
-        scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
+    scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
     device_set = detected.DeviceSet(detected.Detector(home, scans=scans),
                                     analyzers=lambda: library.meta_state.analyzers, own=detected.OWN,
                                     outputs=lambda: library.meta_state.device_entries())
@@ -2490,9 +2465,9 @@ def main(argv: list[str] | None = None) -> None:
     players = Players.load(home, cfg.setdefault("notes", []))
     # the window that holds the render context, hidden, which no unplug can take
     root_win = _root_window()
-    # the render outputs (one per [[output.screens]] entry, one
-    # with no list) and the controls; output 1's window is the render window.
-    # On a laptop the show machine's kept places are not read: its spots are the show machine's
+    # the render outputs (one per output.screens entry, one
+    # with none) and the controls; output 1's window is the render window.
+    # On a laptop the kept places are not read: they are the performance Mac's
     slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg, None if args.laptop else home, root_win, want)
     render_win = slots[0].win                 # None when no display shows output 1
     if args.laptop:
@@ -2513,7 +2488,7 @@ def main(argv: list[str] | None = None) -> None:
     _open_presenters(slots, root_win, notes=cfg.setdefault("notes", []))
     root.pacer.choose(_slot_windows(slots), root_win)
     # the outputs published out, the root's context current; this Mac's
-    # NDI choice from the panel (publish.here.json) over the output namespace's
+    # NDI choice from the panel (the store's `publish` namespace) over the output namespace's
     if not args.laptop:
         publish.apply_here(slots, publish.load_here(home))
     _open_publishers(slots, ctx, cfg.setdefault("notes", []))
@@ -2536,7 +2511,7 @@ def main(argv: list[str] | None = None) -> None:
     impl = ControlRenderer(ctrl_win)
     install_pinch()     # the trackpad's pinch, which GLFW drops: GRAPH zooms on it
     # every contact, under the gesture recognizer, so GRAPH pans and zooms at
-    # once — only where [trackpad] multitouch asks for the private framework
+    # once — only where trackpad.multitouch asks for the private framework
     install_multitouch(bool(cfg["trackpad"]["multitouch"]))
     io = imgui.get_io()
     # hot-reloaded panel code can raise mid-window; let imgui unwind the
@@ -2583,7 +2558,7 @@ def main(argv: list[str] | None = None) -> None:
     rendering = [renderer]    # the renderers whose segment workers an exit closes
 
     def hands_setup(reg: Registry):
-        return _hand_settings(reg, cfg, home)   # before attach: "default" includes them
+        return _hand_settings(reg, home)        # before attach: "default" includes them
 
     plug: Hotplug | None = None         # displays coming and going; made once the panel is
 
@@ -2609,21 +2584,20 @@ def main(argv: list[str] | None = None) -> None:
     def load_table(reg: Registry) -> Bindings:
         # one binding table for keys, pad, MIDI and lanes — read before
         # attach for the same reason: the desk's shared meta param,
-        # `desk.slew`, is the table's, at the app's default until the show
-        # says otherwise
-        mc = cfg.get("midi", {})
-        return _desk_table(reg, Bindings.load(bindings_path(home), mc.get("profile", "apc40")))
+        # `desk.slew`, is the table's, at the app's default until the meta
+        # controller's values say otherwise
+        return _desk_table(reg, Bindings.load(bindings_path(home)))
 
     def panel_setup(reg: Registry, s: ViewState, *, clock, lfos, envs, seq,
                     output) -> Panel:
-        # the Joy-Con totem: off unless `[totem] on`
+        # the Joy-Con totem: off unless `totem.on`
         # says so or the pad window's word is clicked; never saved, so it may
         # register after attach (a fresh extra, library.py); `s` for the reset
         totem.register(reg, totem.TotemState())
         if totem.configured_on(cfg):
             reg["totem.on"].set(True)
         # the Joy-Con as a poi's handle: likewise; its
-        # dials start from `[poi]` (weight, length, spring, gravity, drag,
+        # dials start from `poi` (weight, length, spring, gravity, drag,
         # hand, depth), the only way they outlast a launch
         poi_cfg = poi.configured(cfg)
         swing = poi.PoiState()
@@ -2657,17 +2631,17 @@ def main(argv: list[str] | None = None) -> None:
         # `panel` and `hand_settings` are what those hooks returned
         if panel is None:
             raise RuntimeError("Deck.build: the devices hook needs the panel hook's Panel")
-        # the devices (devices.py): the pad, MIDI, the hands and
-        # the bridge, each opened behind its `[[devices]]` entry (the default
-        # list when there is none), polled by `frame` through the registry. What
-        # holds an adapter — the panel (Learn's hints, the desk page, the HANDS
-        # page, the Learn pad menu) and the ghost renderer (the tracker's
-        # skeletons) — is pointed at it now and again whenever the list changes
+        # the devices (devices.py): what is detected, the app's own and the
+        # meta controller's, each opened behind its device entry, polled by
+        # `frame` through the registry. What holds an adapter — the panel
+        # (Learn's hints, the desk page, the HANDS page, the Learn pad menu) and
+        # the ghost renderer (the tracker's skeletons) — is pointed at it now
+        # and again whenever the entries change
         device_reg = _open_devices(cfg, devices.Context(reg=reg, table=router.table, learn=learn,
                                                  audio=audio, hand_settings=hand_settings,
                                                  notes=cfg.setdefault("notes", []), home=home,
                                                  players=players),
-                            home, store=device_set)
+                            device_set)
 
         def point_at_devices() -> None:
             panel.midi = device_reg.adapter("midi")         # the first desk listed: the APC40's page
@@ -2711,7 +2685,7 @@ def main(argv: list[str] | None = None) -> None:
     # the meta controller's params, with what any deck's registry reads as it is built
     meta_reg = build_meta(control, audio, restart, media=media.state)
     worlds.register(meta_reg, world)          # `world.reset`: one world, every deck
-    meta_reg.dial_launch = _dial_launch(cfg)
+    meta_reg.dial_launch = dict(gamepad.DIAL_DEFAULT)
     deck = Deck.build(library=library, control=control, audio=audio, table=load_table,
                       renderer=renderer, media=media.state, restart=restart, meta_reg=meta_reg,
                       hands=hands_setup, outputs=outputs_setup, panel=panel_setup,
@@ -2791,7 +2765,6 @@ def main(argv: list[str] | None = None) -> None:
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
     meta.on_players.append(lambda: device_reg.apply(device_reg.entries))
-    device_reg.renamed = meta.rename_controller
     meta.presence = lambda role: device_reg.presence(role)        # what an undo of a move asks
     device_reg.listeners.append(lambda: meta.reseat())    # the list can change who holds a role
     for on in meta.decks:
@@ -2863,10 +2836,10 @@ def main(argv: list[str] | None = None) -> None:
     if router.table.said:                       # what the launch found in meta.desk
         cfg["notes"].append(router.table.said)
     # the panel's own rows (navigation.json): its keys, and its desk buttons
-    panel.nav = ui_nav.Table.load(home / ui_nav.FILE, cfg.get("midi", {}).get("profile", "apc40"))
+    panel.nav = ui_nav.Table.load(home / ui_nav.FILE)
     if panel.nav.said:
         cfg["notes"].append(panel.nav.said)
-    # …or that wants a section renamed, and what the device list did since
+    # …or that wants a key renamed, and what the device registry did since
     # (the registry appends to this very list, so the page follows)
     panel.config_notes = cfg["notes"]
     panel.start_screen = library.launch == LAUNCH_SCREEN
@@ -2968,7 +2941,7 @@ def main(argv: list[str] | None = None) -> None:
                 ctrl_win, slots[0].win, root_win]
 
     def save_windows() -> None:           # both exits: quit below, ⌘R in _restart
-        if args.laptop:                   # the show machine's spots are kept for it
+        if args.laptop:                   # the performance Mac's spots are kept for it
             return
         _save_windows(home, slots[0].win, ctrl_win, output, [sl.output for sl in slots[1:]], slots,
                       plug.away_spots() if plug is not None else None)

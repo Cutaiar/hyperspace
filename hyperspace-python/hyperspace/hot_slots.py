@@ -11,7 +11,7 @@ from __future__ import annotations
 
 
 class DeckMetaStateSlots:
-    """`library.DeckMetaState`'s own fields. The view shares its show's `__dict__`, so
+    """`library.DeckMetaState`'s own fields. The view shares its meta controller's `__dict__`, so
     nothing of its own can live there."""
 
     __slots__ = ("lib", "meta")

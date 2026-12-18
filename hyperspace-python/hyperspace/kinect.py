@@ -902,9 +902,10 @@ class KinectDevice(devices.Base):
 
     def place(self, **changes) -> str:
         """Change the entry's `near`, `far`, `centre`, `step` or `mirror` for
-        this run (`placed`): "" when it took, else why not. The entry is not
-        written — it is the device list's, which a role's is never rewritten
-        in — so opening the device again starts from the entry."""
+        this run (`placed`): "" when it took, else why not. Nothing is
+        written: the entry is detection's, over this Mac's device settings
+        (`devicesettings.settings`), which `place` leaves alone, so opening
+        the device again starts from the entry."""
         o, why = self.check_place(self._o, changes)
         if o is not None:
             self._o = o

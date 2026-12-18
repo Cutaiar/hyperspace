@@ -227,7 +227,7 @@ def test_a_load_never_touches_a_shared_meta_param(rig, tmp_path):
     rig.loaded_patch.load("MIRRORED")
     assert m.value is True
 
-    # tempo and the desk's slew keep their values through patch and install loads
+    # tempo and the desk's slew keep their values through a patch load and a bank slot's
     shared = {pid: reg[pid].value for pid in ("tempo.bpm", "desk.slew")}
     put(rig.home, "SHARED", values={"shape.1.form": 2})
     rig.loaded_patch.load("SHARED")

@@ -193,7 +193,7 @@ SINKS_NOTE = "the meta controller's — out to a sink · right-click a param: Le
 
 def _routing_headings(tmp_path, monkeypatch, width):
     with build_rig(tmp_path):
-        for title, note in (("meta controller", "its own rows — edit bindings.json"),
+        for title, note in (("meta controller", "its own rows — edit them in machine.json, meta.desk"),
                             ("sinks", SINKS_NOTE)):
             right, edge = _in_a_pane(width, lambda t=title, n=note: ui_routing._heading(t, n))
             assert right <= edge, (title, width)

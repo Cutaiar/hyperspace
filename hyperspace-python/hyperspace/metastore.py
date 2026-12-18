@@ -12,13 +12,17 @@
 - ``plays``: the playlist a launch starts, or null;
 - ``layout``: GRAPH's positions of the meta controller's nodes;
 - ``analyzers``: the analyzers by id, each ``{"source", "taps", "name"}``:
-  ``source`` a device catalog role, ``taps`` ``[channel, gain]`` pairs
+  ``source`` an audio input's role (`groupmeta`), ``taps`` ``[channel, gain]`` pairs
   (their tuning is in ``values``, ``band.<id>.*``);
 - ``groups``: each spawned group's meta members, by the group's patch name,
   ``{"patch", "members"}`` (`groupmeta`);
 - ``bridge``, ``osc``, ``midi_out``: its own outputs, the bridge's fields and
   each OSC and MIDI-out entry's by role;
 - ``clouds``: each recorded point cloud's entry (kind ``cloud``) by role.
+
+Two more keys of ``meta`` are written by their own owners, never by a
+`Saver`: ``desk``, the meta controller's rows (`routing.DESK`), and
+``players``, who holds which controller (`players.KEY`).
 
 A key the namespace lacks, or one that does not read as its type, is its
 empty value (`read`): a fresh Mac starts on the defaults.

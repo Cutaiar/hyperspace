@@ -290,10 +290,10 @@ class Channel:
 
 
 class AudioEngine:
-    """The environment's audio: its source buses, and the analyzer devices
+    """This Mac's audio: its source buses, and the analyzer devices
     that listen to them.
 
-    `buses` holds every source the environment has this frame, by name: an
+    `buses` holds every source there is this frame, by name: an
     `audio-in` device's (its role, all its channels; `attach_bus`), and the
     internal ones while they run — ``mic`` (the selected input device),
     ``file`` (the track, one column per channel of the file) and ``mix``
@@ -351,7 +351,7 @@ class AudioEngine:
         return self._devices
 
     def rescan(self) -> list[dict]:
-        """Read the device list again (the audio page's rescan button, and
+        """Read the audio devices again (the audio page's rescan button, and
         app.main once at startup). One scan: a list never read is not read
         first. The selection follows the device by name where it can, else
         the heuristic picks afresh; a running capture is left alone; a
@@ -387,7 +387,7 @@ class AudioEngine:
             return 1
         return max(1, int(devs[sel].get("channels", 1)))
 
-    # ---- the environment's source buses ----
+    # ---- the source buses ----
 
     def attach_bus(self, name: str, bus: Bus) -> None:
         """A source device's bus (`devices.AudioInDevice`), under its role.
@@ -428,7 +428,7 @@ class AudioEngine:
             self.analyzers_changed()
 
     def listed(self) -> list[Listener]:
-        """The analyzer devices this environment has, in the order listed."""
+        """The analyzer devices listed, in the order listed."""
         return [lst for lst in self.analyzers.values() if lst.listed]
 
     def analyzer(self, ident: str) -> Listener | None:

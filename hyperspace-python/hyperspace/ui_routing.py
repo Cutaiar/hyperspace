@@ -515,17 +515,17 @@ def answer(panel, replace_it: bool) -> None:
 # ---- the conflict sheet — a spawn's question ----
 #
 # The engine's ``spawn`` question: a patch whose control rows collide with the
-# loadable patch's, or whose devices the environment lists set up differently.
+# loadable patch's, or whose devices this Mac has set up differently.
 # Its `detail` says each conflict and device in words; the answers a person
 # picks before pressing Spawn (index → "patch" / "preset", every row the
-# patch's at first; a device by role, the environment's at first) are this
+# patch's at first; a device by role, this Mac's at first) are this
 # panel's until it answers (`sides`). The same modal draws it, ahead of the
 # Replace / Keep question, wider. While it is open the hands learn nothing
 # (the engine holds the `Learn`).
 
 SHEET_W = 560.0
-DEVICE_SHEET_TIP = ("Each device: which setup it has, the environment's or the group's. The "
-                    "group's changes the entry in the device list")
+DEVICE_SHEET_TIP = ("Each device: which setup it has, this Mac's or the group's. The "
+                    "group's changes it in the meta controller")
 SHEET_TIP = ("Each row: which keeps this control — the patch's row, or the one the loadable "
              "patch has. A row the loadable patch keeps is not added; the group says so")
 
@@ -543,8 +543,8 @@ def _sides(panel, q: dict) -> dict:
 
 
 def device_differs(panel, landing) -> dict[str, tuple[dict, dict]]:
-    """The sheet's device rows (`sheet`'s landing): each role the environment
-    lists set up differently, (its setup here, the group's)."""
+    """The sheet's device rows (`sheet`'s landing): each role this Mac has
+    set up differently, (its setup here, the group's)."""
     return landing.differ
 
 
@@ -572,7 +572,7 @@ def choose(panel, k: int, which: str) -> None:
 
 def choose_device(panel, role: str, which: str) -> None:
     """Device `role`'s row answered: ``"patch"`` (the group's setup) or
-    ``"preset"`` (the environment's). The answers are keyed by role beside
+    ``"preset"`` (this Mac's). The answers are keyed by role beside
     the conflicts' indexes."""
     q = engine_question(panel, "spawn")
     if q is not None and any(x["role"] == role for x in (q.get("detail") or {}).get("devices", ())):
@@ -583,7 +583,7 @@ def keep_all(panel, which: str = "preset") -> None:
     """**keep all existing** (every control row to the loadable patch) — or, with
     ``"patch"``, **take all** (every control row back to the patch). The device
     rows are not touched: each is answered on its own, since the group's
-    setup changes the shared device list."""
+    setup changes the meta controller."""
     q = engine_question(panel, "spawn")
     if q is not None:
         sides = _sides(panel, q)
@@ -704,16 +704,16 @@ def _forget_answers(panel, open_ids) -> None:
                 del held[qid]
 
 
-# ---- the removal sheet — deleting devices from the shared list ----
+# ---- the removal sheet — deleting devices from the meta controller ----
 #
-# The engine's ``removal`` question: the roles to take out of the device list,
+# The engine's ``removal`` question: the roles to take out of the meta controller,
 # each role's words and the routes that go dormant (its `detail`). The same
 # modal draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
 
-REMOVAL_TIP = ("The device list is the rig's, shared by every patch and both Macs: the "
-               "devices leave it for all of them, and no patch file is touched")
+REMOVAL_TIP = ("The meta controller's devices are every patch's: removing one takes it "
+               "out for all of them, and no patch file is touched")
 DORMANT_TIP = ("A row whose source is gone rests, and stays in the patch; it wakes when "
-               "a device of the same role is listed again")
+               "a device of the same role is back")
 
 
 def removal_sheet(panel):
@@ -742,11 +742,11 @@ def settle_removal(panel, go: bool):
 
 
 def _removal_body(panel, q: dict) -> None:
-    """The sheet's body: what leaves the list, the routes that rest, **Remove** /
+    """The sheet's body: what leaves the meta controller, the routes that rest, **Remove** /
     **Cancel**."""
     d = q.get("detail") or {}
     names = d.get("names", {})
-    ui._micro("remove from the device list")
+    ui._micro("remove from the meta controller")
     imgui.text_wrapped(q["words"][0])
     if imgui.is_item_hovered():
         ui.tooltip(REMOVAL_TIP)
@@ -849,19 +849,19 @@ def _short(words: str) -> str:
 
 
 def _device_rows(setups, panel, choices) -> None:
-    """The sheet's device rows: per role the environment lists set up
-    differently, **the environment's** / **the group's**, lit as answered
-    (the environment's at first: nothing listed is changed unasked)."""
+    """The sheet's device rows: per role this Mac has set up
+    differently, **this Mac's** / **the group's**, lit as answered
+    (this Mac's at first: nothing is changed unasked)."""
     imgui.spacing()
-    imgui.text_disabled(f"{len(setups)} device{'' if len(setups) == 1 else 's'} the "
-                        "environment lists set up differently: which keeps each?")
+    imgui.text_disabled(f"{len(setups)} device{'' if len(setups) == 1 else 's'} this "
+                        "Mac has set up differently: which keeps each?")
     if imgui.is_item_hovered():
         ui.tooltip(DEVICE_SHEET_TIP)
     for x in setups:
         role, have, mine = x["role"], x["here"], x["group"]
         imgui.text(f"{role}:")
         imgui.indent()
-        if ui.lit_chip(f"the environment's: {_short(device_words(have))}##sheet.{role}.env",
+        if ui.lit_chip(f"this Mac's: {_short(device_words(have))}##sheet.{role}.env",
                        choices.get(role) != "patch"):
             choose_device(panel, role, "preset")
         if imgui.is_item_hovered():

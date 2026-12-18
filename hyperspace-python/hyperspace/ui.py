@@ -775,7 +775,7 @@ def corner_dot(colour=RED) -> tuple[float, float, float, float]:
 
 def fit_text(text: str, width: float) -> str:
     """`text`, or its start and an ellipsis when it is wider than `width`
-    pixels in the current font (the footer's message beside the show's name)."""
+    pixels in the current font (the footer's message beside the loaded patch's name)."""
     if imgui.calc_text_size(text).x <= width:
         return text
     lo, hi = 0, len(text)
@@ -1532,7 +1532,7 @@ class Panel:
         left``), any other device on a param a lane can drive. Each arms
         what only that controller completes (`learn.only_want`; the hands'
         own side). A controller not connected has want None: drawn, not
-        armable. A plain function of the environment, so a test reads it."""
+        armable. A plain function of the devices there are, so a test reads it."""
         out: list[tuple[str, str | None]] = []
         for h in ui_players.learnable(self, number):
             kind = h.kind
@@ -1574,7 +1574,7 @@ class Panel:
         """What the armed learn waits for (its `want`), in the
         words the menu, the footer, ROUTING and SYSTEM all print, from the
         Learn's read (`PanelClient.learn_state`). A bare learn (`want` None)
-        waits for whatever this environment has."""
+        waits for whatever device there is."""
         said = self._learn_said() or {}
         want, only = said.get("want"), said.get("only")
         if only is not None:            # Learn ▸ Learn Player n ▸ <controller>
@@ -2787,8 +2787,8 @@ class Panel:
         standing = self._standing_shown(self._names_room())
         if note:
             # the message slot: one faint line (a warning in its colour),
-            # cut to the room left of the standing warnings and the show's
-            # name; the whole on hover
+            # cut to the room left of the standing warnings and the loaded
+            # patch's name; the whole on hover
             room = self._footer_room()
             line = f"·  {note}"
             if tip and imgui.calc_text_size(f"{line} ({tip})").x <= room:

@@ -40,7 +40,7 @@ Two more are asked by a command:
 
 - **The spawn's conflicts** (``spawn``): ``spawn`` of a patch whose control
   rows collide with the loadable patch's, or whose device members the
-  environment lists set up differently (`graphview.SpawnPlan.asks`), lands
+  device registry holds set up differently (`graphview.SpawnPlan.asks`), lands
   nothing and asks; *spawn* lands it with the answers per row and per device
   (``sides``: ``{"rows": {index: side}, "devices": {role: side}}``, a side
   ``patch`` or ``preset``, each unanswered one as `SpawnPlan.sides` has it),
@@ -50,9 +50,9 @@ Two more are asked by a command:
   was read off them.
 
 - **The device removal** (``removal``): ``drop`` on an interface or an
-  analyzer the shared device list holds (`graphview.device_removal`) names
-  the roles that leave the list for every patch and the routes that will
-  rest; *remove* takes them out in one edit of the list
+  analyzer the meta controller holds (`graphview.device_removal`) names
+  the roles that leave the meta controller for every patch and the routes
+  that will rest; *remove* takes them out in one edit of its analyzers
   (`graphview.unlist_devices`), no undo step, *cancel* changes nothing. A
   second such ``drop`` while one is open asks again, for both: the open one
   is withdrawn.
@@ -370,7 +370,7 @@ class Asked:
         question by the Learn's own settling, one undo step on the question's
         deck where the table changes (none pushed while a held control keeps a
         step open there: the change lands in it); a removal by one edit of the
-        device list; a spawn landed with `sides` (`read_sides`), one undo step
+        meta controller's analyzers; a spawn landed with `sides` (`read_sides`), one undo step
         on its deck labelled with client `by`; a route's through the table's
         doors, one undo step labelled with client `by`. Returns what to
         reply: the words said, and a landed spawn's nodes."""

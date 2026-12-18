@@ -169,27 +169,6 @@ def _meta(home, monkeypatch):
                           Players(home))
 
 
-def test_a_rename_moves_the_holder_the_seat_the_pointer_and_the_file(tmp_path, monkeypatch):
-    meta = _meta(tmp_path / "a", monkeypatch)
-    meta.move_player(2, Duty.OFF_AIR)
-    meta.register("foo", 2)
-    pointer = meta.pointer("foo")
-    meta.rename_controller("foo", "foo-2")
-    assert meta.players.player_of("foo-2").number == 2
-    assert meta.players.player_of("foo").number == 1 and "foo" not in meta.seats
-    assert meta.seats["foo-2"] == 2 and meta.pointer("foo-2") is pointer
-    assert meta.pointer("foo") is not pointer, "the name's the other Mac's controller now"
-    assert _held(tmp_path / "a")["controllers"] == {"foo-2": 2}
-    # a rename after its new name opened leaves that device its pointer
-    meta = _meta(tmp_path / "b", monkeypatch)
-    meta.move_player(2, Duty.OFF_AIR)
-    meta.register("foo", 2)
-    held_by_the_device = meta.pointer("foo-2")
-    meta.rename_controller("foo", "foo-2")
-    assert meta.pointer("foo-2") is held_by_the_device
-    assert held_by_the_device.deck is meta.off_air, "and it goes where its player is"
-
-
 def test_registering_goes_to_that_players_deck_and_tells_the_list(rig):
     told = []
     rig.meta.on_players.append(lambda: told.append(1))

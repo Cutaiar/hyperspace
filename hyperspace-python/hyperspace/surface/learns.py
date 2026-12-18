@@ -35,14 +35,14 @@ its own call, so each keeps the Learn's rules and words:
 A deck with no Learn refuses them all.
 
 `reading(deck, devices)` is the Learn as the panel's lines and menu say it:
-what is armed and for what, what the last verb said, and what this
-environment can complete a learn from. What a verb said (`Learn.last`) is
+what is armed and for what, what the last verb said, and what the
+devices plugged in can complete a learn from. What a verb said (`Learn.last`) is
 its result's ``said``, and a Learn that refused it once it landed
 (`Learn.refused`: a meta row, a port that is no sink's) says ``refused``
 there, nothing having changed.
 
 Imports `apc40`, the desk's rules (`desks`) and the board's words for a
-controller (`players.device`); the Learn and the device list are duck-typed."""
+controller (`players.device`); the Learn and the device registry are duck-typed."""
 
 from __future__ import annotations
 
@@ -175,7 +175,7 @@ def _said(lrn: Any, cmd: Command, **more: Any) -> dict[str, Any]:
 
 
 def _adapter(devices: Any, kind: str) -> Any:
-    """The open adapter of `kind` on the device list (`DeviceRegistry.adapter`;
+    """The open adapter of `kind` in the device registry (`DeviceRegistry.adapter`;
     a gamepad's, the one with its hardware now, `live_adapter`); None for none."""
     get = getattr(devices, "live_adapter" if kind == "gamepad" else "adapter", None)
     if get is None:
@@ -184,7 +184,7 @@ def _adapter(devices: Any, kind: str) -> Any:
 
 
 def reading(deck: Any, devices: Any) -> dict[str, Any] | None:
-    """The deck's Learn as the panel says it, with `devices` the device list:
+    """The deck's Learn as the panel says it, with `devices` the device registry:
     ``learning``, the id armed (None: none); ``want``, what may complete it
     (None: anything); ``only``, the controller an ``@<role>`` want names, as
     the board reads it (`players.device`), else None; ``pair_first``, the +

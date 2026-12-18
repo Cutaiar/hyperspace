@@ -31,9 +31,9 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
   `lines`): a group as its strip shows it, its files as a dialog opens on
   them, its patches by name, this Mac's recent ones, the trash, and the
   library's lines and the meta controller's.
-- **The device list** (`interface`, `editable`, `band_patch`): an
-  interface's analyzers on the shared device list, whether this Mac may edit
-  it, and the band patch each is on, read at once.
+- **The analyzers** (`interface`, `editable`, `band_patch`): an
+  interface and the meta controller's analyzers that tap it, whether this Mac
+  has analyzers to edit, and the band patch each is on, read at once.
 - **The media** (`media`, `media_sound`, `media_files`, `media_feeds`,
   `media_outputs`, `recorder`, `take_copy`): the deck's channels and bins,
   the folder, the live feeds, NDI out and the recorder, read at once.
@@ -89,7 +89,7 @@ the panel's to show.
 **The panel's own layout** (`Layout`, `PanelClient.layout`): where this panel
 has put GRAPH's nodes. A drag writes only here: no command, no undo step,
 nothing another panel sees. The engine's maps (a loaded patch's `layout`, the
-show's) are the starting positions, and the place the engine suggests for a
+meta controller's) are the starting positions, and the place the engine suggests for a
 node any client adds; this panel's own entries sit over them. A load gives
 every panel the file's layout: the engine moves the map's `layout_serial`,
 and the panel's entries over that map are put by; an undo of the load moves
@@ -362,7 +362,7 @@ class PanelClient:
         return got if isinstance(got, dict) else None
 
     def listing(self, group: str) -> list[str] | None:
-        """Group `group`'s patches by name (``installs``: the installs)
+        """Group `group`'s patches by name
         (`Surface.listing`). It lists a folder: asked on a poll. None: refused."""
         got = self.api.listing(self.me, group)
         return got if isinstance(got, list) else None
@@ -467,7 +467,7 @@ class PanelClient:
         return self._decks[0]
 
     def wants(self, fresh: bool = False) -> dict[str, Any]:
-        """What the loaded patch wants that this environment lacks (`Surface.wants`),
+        """What the loaded patch wants that this Mac lacks (`Surface.wants`),
         read once a frame; `fresh`: read now."""
         if not self._wants or fresh:
             got = self.api.wants(self.me)
@@ -598,13 +598,13 @@ class PanelClient:
         return got if isinstance(got, dict) else None
 
     def interface(self, role: str) -> dict[str, Any] | None:
-        """Interface `role` and its analyzers on the shared device list
+        """Interface `role` and the meta controller's analyzers that tap it
         (`Surface.interface`), read at once; None when refused."""
         got = self.api.interface(self.me, role)
         return got if isinstance(got, dict) else None
 
     def editable(self) -> bool:
-        """Has this Mac a device list to edit (`Surface.editable`), read at once."""
+        """Has this Mac analyzers to edit (`Surface.editable`), read at once."""
         return self.api.editable(self.me) is True
 
     def band_patch(self, role: str) -> dict[str, Any] | None:
@@ -1326,11 +1326,11 @@ class _PanelDeck:
     built with (`Panel.reg`); the router (its lanes), Learn, renderer, view,
     sequencer and envelopes its host set on the panel as plain attributes,
     which `ui.Panel` declares none of; and the playlist, the clock, the meta
-    controller, the device list (`HeldDevices` when it holds none), the band
+    controller, the device registry (`HeldDevices` when it holds none), the band
     patches' control, the displays' rows, the pad and the loaded patch the
     panel holds, the hot reloader, stall log, fade
     and desk the SYSTEM page reads, and the render watch the banner reads; no table, so no performer. The media verbs
-    and reads reach the panel's media folder and channels, device list,
+    and reads reach the panel's media folder and channels, device registry,
     outputs, recorder, audio engine and home; the OUTPUT page's read, its
     render window's overlay; GRAPH's canvas pictures, the panel's two
     `Preview`s."""
@@ -1367,7 +1367,7 @@ class _PanelDeck:
 
     @property
     def device_list(self) -> Any:
-        """The device list the panel holds, None for none: what GRAPH draws a node per device of."""
+        """The device registry the panel holds, None for none: what GRAPH draws a node per device of."""
         return getattr(self.panel, "devices", None)
 
     @property
@@ -1460,9 +1460,9 @@ class _PanelDeck:
 
 
 class HeldDevices:
-    """The device list as a deck over a panel reads it when the panel holds
-    none: the hands tracker and setup the panel holds now, the tracker under
-    the role ``hands``, as `app.main` points the panel at the list's."""
+    """The devices as a deck over a panel reads them when the panel holds no
+    registry: the hands tracker and setup the panel holds now, the tracker under
+    the role ``hands``, as `app.main` points the panel at the registry's."""
 
     def __init__(self, panel: Any):
         self.panel = panel

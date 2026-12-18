@@ -1,7 +1,7 @@
 """Every display's surface on this Mac: the ``surfaces`` key of this Mac's
 device settings (`machinestore.DEVICES`, ``<home>/machine.json``).
 
-The meta controller's, beside the display rows (`displays`) and kept the same way: a
+A device setting, beside the display rows (`displays`) and kept the same way: a
 display's surface is a fact about this Mac's projector, so each Mac holds its own. A row
 per display under its memory (`placement.memory`), each carrying `at`, when it was last
 chosen. No loadable patch reaches it. ::

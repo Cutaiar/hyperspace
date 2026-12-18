@@ -402,9 +402,9 @@ DEFAULT_MAP: list[dict] = [
     _note("tempo.tap", N_TAP), _note("tempo.nudge", N_NUDGE_P, op="step", value=1),
     _note("tempo.nudge", N_NUDGE_M, op="step", value=-1),
     _note("lfo.trigger", N_METRO), _note("preset.next", N_QUANT),
-    # OVERDUB is home: it loads the loadable patch the
-    # show's startup loadable patch. No layer, so invariant — the same on both layers, no
-    # Learn takes it, no loadable patch maps it. Lit while the show names a
+    # OVERDUB is home: it loads the meta controller's startup loadable
+    # patch. No layer, so invariant — the same on both layers, no
+    # Learn takes it, no loadable patch maps it. Lit while the meta controller names a
     # startup loadable patch (the trigger param carries the light, as METRONOME's does)
     _note("preset.home", N_OVERDUB),
     _note("shape.1.bright", N_UP, op="step", value=3, layer=P),

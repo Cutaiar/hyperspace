@@ -214,9 +214,9 @@ def test_with_nothing_installed_undo_does_nothing(stacks):
 
 
 def test_the_meta_controllers_rows_are_a_step_and_their_undo_writes_this_macs_store(stacks):
-    """A row of `bindings.json` is the meta controller's: learning or removing one
-    is a step on its stack, undone in every deck's table and in the file, which is
-    where the row lives. No deck's stack sees it."""
+    """A row of `meta.desk` is the meta controller's: learning or removing one
+    is a step on its stack, undone in every deck's table and in this Mac's store,
+    which is where the row lives. No deck's stack sees it."""
     rig = stacks
     t1, t2 = rig.one.table, rig.two.table
     meta_table = t1.meta_table

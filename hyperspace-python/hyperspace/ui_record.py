@@ -1,6 +1,6 @@
 """The recorder's controls (media/record.py): the meta controller's, on GRAPH's head.
 
-Recording is one thing for the whole rig, like the clock: output 1 to a
+Recording is one thing for the whole app, like the clock: output 1 to a
 file, whatever patch is loaded and whatever the side pane shows. So its
 block sits on the head between the decks' and the clock's
 (`ui_graph._head`), as tall as they are, `BLOCK_W` × `BLOCK_H`:
@@ -74,7 +74,7 @@ PAD_TIP = ("Record output 1 to {folder} at {label}, {w}×{h}, {fps} fps, H.264 w
            "chosen sound. Click to start, click to stop. A key or a desk can learn record.on.")
 PRESET_TIP = "The next recording's shape: {label}, {w}×{h}, {fps} fps"
 AUDIO_TIP = ("The sound a recording takes, now {now}: AUDIO's pick, a source the device "
-             "list has, or any input device (BlackHole for what this Mac plays). More than "
+             "registry has, or any input device (BlackHole for what this Mac plays). More than "
              "two channels: the first two.")
 
 

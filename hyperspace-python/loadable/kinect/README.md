@@ -18,7 +18,7 @@ It needs an Xbox 360 Kinect plugged in: the device with the role
 `cloud.colors` (off here: a dark room makes dark points) tints the points with
 the colour camera. Stand 1–3 m away, with nothing close in front of the
 sensor: an object filling its view at a few centimetres gave no reading over
-most of the picture, and on 2026-11-24 the whole depth went blank for 3–6 s
+most of the picture, and the whole depth has gone blank for 3–6 s
 in every 14 (in libfreenect's own library too). The cloud node is the patch's
 own: `{"kind": "cloud", "device": "kinect-360"}`, wired into the scene. A
 second Kinect, `kinect-360-2`, is picked on the node's menu (device ▸).

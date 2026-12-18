@@ -1,14 +1,11 @@
 """Idle lights: a controller's LEDs animate while nobody is using it.
 
-A `[[devices]]` MIDI entry opts in with an ``idle`` table (or just the name
-of a light set)::
+A MIDI device opts in with an ``idle`` setting (or just the name of a light
+set) among this Mac's settings for its role, ``devices.<role>`` in
+``machine.json``, laid over its detected entry (`devicesettings.over`)::
 
-    [[devices]]
-    role = "ddj-flx4"
-    kind = "midi"
-    profile = "generic"
-    port = "DDJ-FLX4"
-    idle = { lights = "ddj-flx4", after = 30, yield_to = ["rekordbox"] }
+    "devices": {"ddj-flx4": {"idle": {"lights": "ddj-flx4", "after": 30,
+                                      "yield_to": ["rekordbox"]}}}
 
 Nothing is toggled by hand. The animation starts on its own once nobody has
 touched the device for ``after`` seconds and ends on the frame someone does
@@ -356,7 +353,7 @@ def parse_never(items: Iterable[str]) -> set[tuple[str, int, int]]:
 
 def from_entry(idle, *, default_set: str | None = None, start_watch: bool = True,
                clock: Callable[[], float] = time.monotonic) -> IdleLights | None:
-    """The animator a `[[devices]]` entry's ``idle`` asks for, or None.
+    """The animator a MIDI device entry's ``idle`` asks for, or None.
     ``idle`` is absent / false (none), true (the profile's own set,
     `default_set`), a set's name, or a table: ``lights`` (a set's name),
     ``after`` (seconds), ``pattern``, ``yield_to`` (app names; default

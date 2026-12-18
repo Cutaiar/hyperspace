@@ -42,10 +42,10 @@ The rows are kept until the table, the model, the pad's role or node mode's
 rows move (`_key`), so a frame that changed nothing scans no row.
 
 The pad drawn is the one a deck over a panel holds (``pad``), else the
-device list's live gamepad (`DeviceRegistry.live_adapter`), as the app
+device registry's live gamepad (`DeviceRegistry.live_adapter`), as the app
 points the panel at it. Imports `gamepad`, `params`, `poi`, `routing`,
 `totem` and the `pads` leaves `gesture`, `layout` and `models`; the deck, the
-device list and the pad are duck-typed."""
+device registry and the pad are duck-typed."""
 
 from __future__ import annotations
 
@@ -213,7 +213,7 @@ def empty(reg: Any, rows: Any) -> list[str]:
 
 def drawn(surface: Any, deck: Any) -> Any:
     """The pad the panel draws: the one a deck over a panel holds, else the
-    device list's live gamepad; None with neither."""
+    device registry's live gamepad; None with neither."""
     if hasattr(deck, "pad"):
         return deck.pad
     devs = surface._held(deck)[1]

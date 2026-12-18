@@ -197,7 +197,7 @@ def _glyph_key(d: dict) -> tuple[str, str]:
         return glyph, (model["name"] if model is not None else "gamepad")
     if kind == "midi":
         apc = str(entry.get("profile") or "apc40") == "apc40"      # as `MidiDevice.profile`
-        # a generic desk by the port its entry names ("DDJ-FLX4"), the words it was adopted by
+        # a generic desk by the port its entry names ("DDJ-FLX4"), as detection found it
         return ("apc40", "APC40") if apc else ("midi", str(entry.get("port") or "MIDI desk"))
     if kind == "hands":
         return "hands", "Ultraleap hands"
@@ -698,7 +698,6 @@ def _board(panel, view: dict, s: float = 1.0) -> None:
     st["board_seen"] = imgui.get_frame_count()
     hold = {p["number"]: held(panel, p["number"], view) for p in view["players"]}
     duties = {p["number"]: Duty(p["duty"]) for p in view["players"]}
-    listed = view["list"]
     origin = imgui.get_cursor_screen_pos()
     room = max(imgui.get_content_region_avail().x, CARD_MIN + 2 * PAD)
     bd = lay_out(room, duties, {n: [h.role for h in hs] for n, hs in hold.items()}, s,
@@ -762,9 +761,6 @@ def _board(panel, view: dict, s: float = 1.0) -> None:
     imgui.push_text_wrap_pos(0.0)
     imgui.text_colored(ui.WARN if st.get("said_warn") else ui.TEXT if st["said"] else ui.FAINT,
                        st["said"] or HINT)
-    # what stands whatever was last done: the library not there
-    if listed is not None and listed["said"]:
-        imgui.text_colored(ui.WARN, listed["said"])
     imgui.pop_text_wrap_pos()
 
 

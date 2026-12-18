@@ -4,14 +4,18 @@ the meta controller (`library.MetaState.analyzers`), never in a deck's patch.
 **The group's form** (``analyzers`` in a patch file, beside its look members)::
 
     "analyzers": {
-      "kick": {"source": "scarlett-18i20", "taps": [[1, 1.0]], "name": "kick",
+      "kick": {"source": "blackhole-16ch", "taps": [[1, 1.0]], "name": "kick",
                "tuning": {"gain": 0.9, "layout": {"bands": [...]}, "0.atk": 0.2}},
-      "vox":  {"source": "scarlett-18i20", "taps": [[9, 0.5], [10, 0.5]]}
+      "vox":  {"source": "blackhole-16ch", "taps": [[9, 0.5], [10, 0.5]]}
     }
 
-An id is a role (lower case words joined by dashes); ``source`` a device
-catalog role with audio inputs, never a Mac's own name for a device; ``taps``
-``[channel, gain]`` pairs, the channel 1-based within the model's inputs;
+An id is a role (lower case words joined by dashes); ``source`` the role of an
+audio input as detection names it on every Mac: a catalog model's
+(``blackhole-16ch``), or for any other interface the slug of its name
+(``scarlett-18i20-usb``, `devicecatalog.role_of`), or one of the engine's own
+sources (`ENGINE_SOURCES`), and never a Mac's own name for a device; ``taps``
+``[channel, gain]`` pairs, the channel 1-based, and within the model's inputs
+where the catalog knows them;
 ``tuning`` the analyzer's own settings, what ``band.<id>.<key>`` holds
 (``layout`` a band layout object). `refusals` says why a group's analyzers
 would not land.
@@ -42,6 +46,9 @@ from typing import Any
 from . import devicecatalog as cat
 
 ANALYZERS = "analyzers"
+# the sources the audio engine runs itself (`audio.INTERNAL_SOURCES`, which this
+# leaf may not import: tests/graph/test_meta_members.py holds the two equal)
+ENGINE_SOURCES = ("mic", "file", "mix", "audio")
 ENTRY_KEYS = ("source", "taps", "name", "tuning")
 WHOLE = ("gain", "dyn", "trim", "layout")       # an analyzer's own settings past its bands'
 
@@ -94,10 +101,13 @@ def refusals(analyzers: Any, setting: Callable[[Any], bool] = loose_setting) -> 
             out.append(f"{aid}: no key {', '.join(map(repr, extra))} in an analyzer")
         source = entry.get("source")
         model = next((m for m in cat.MODELS if m.role == source), None)
-        if model is None:
-            out.append(f"{aid}: source {source!r} is no device the catalog knows")
-        elif model.bus != cat.AUDIO:
+        if model is not None and model.bus != cat.AUDIO:
             out.append(f"{aid}: source {source} is a {model.name}, which has no audio inputs")
+        elif model is None and source not in ENGINE_SOURCES and not (
+                isinstance(source, str) and cat.ROLE_RE.match(source)):
+            out.append(f"{aid}: source {source!r} is no device role: a catalog model's, an "
+                       "audio input's name as detection gives it (lower case words joined "
+                       f"by dashes), or one of {', '.join(ENGINE_SOURCES)}")
         taps = entry.get("taps", [[1, 1.0]])
         if not isinstance(taps, list) or not taps:
             out.append(f"{aid}: taps is a list of [channel, gain]")
@@ -201,13 +211,15 @@ def members_doc(lib: Any, patch: str) -> dict[str, dict]:
 
 def entries(analyzers: Mapping[str, Mapping], listed: set[str]) -> list[dict]:
     """The registry's entries for the meta controller's analyzers, and for each
-    source no entry in `listed` (roles) is: an ``audio-in`` by its catalog role."""
+    source no entry in `listed` (roles) is and the engine doesn't run itself: an
+    ``audio-in`` by its catalog role."""
     out: list[dict] = []
     sources: list[str] = []
     for aid, d in analyzers.items():
         out.append({"role": aid, "kind": "analyzer", "source": d["source"],
                     "taps": [list(t) for t in d.get("taps", [[1, 1.0]])],
                     **({"name": d["name"]} if d.get("name") else {})})
-        if d["source"] not in listed and d["source"] not in sources:
+        if (d["source"] not in listed and d["source"] not in sources
+                and d["source"] not in ENGINE_SOURCES):
             sources.append(d["source"])
     return [*({"role": s, "kind": "audio-in", "device": s, "catalog": True} for s in sources), *out]

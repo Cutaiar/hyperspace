@@ -83,8 +83,8 @@ The verbs and their arguments (`VERBS`):
 - ``rename``: analyzer `id` named ``name``; ``retap``: it listens to
   ``channels``, a list of its interface's channels; ``add_analyzer``: a new
   analyzer on interface `id`, on band patch ``patch`` when given;
-  ``band_patch``: band patch ``patch`` opened on analyzer `id`. The shared
-  device list's edits (`analyzers`), each a batch of its own, in the
+  ``band_patch``: band patch ``patch`` opened on analyzer `id`. The meta
+  controller's analyzer edits (`analyzers`), each a batch of its own, in the
   ``panel`` role alone.
 - ``link``, named by no id: the one clock follows Rekordbox's Link (``on``
   true) or runs free from where it is (``on`` false) (`tempo`). A batch of
@@ -147,7 +147,7 @@ The verbs and their arguments (`VERBS`):
   patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: at
   the canvas's origin), its pins open, or spliced into the picture cable ``into`` (``[from,
   to]``, as the edit layer names its ends). One whose rows collide with the
-  loadable patch's, or whose devices the environment lists set up
+  loadable patch's, or whose devices the device registry holds set up
   differently, asks instead (`questions`); the reply names the question.
   A graph verb.
 - ``save_patch``: group `id` of the loadable patch written as the library's
@@ -364,11 +364,11 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place")
-# the players' moves and the device list's (`players`)
+# the players' moves (`players`)
 PLAYER_VERBS = ("move_player", "register")
 # an analyzer's bands (`analyzers`)
 ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
-# an interface's analyzers on the shared device list, and an analyzer's bands (`analyzers`)
+# an interface's analyzers, the meta controller's, and an analyzer's bands (`analyzers`)
 DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the displays' rows (`displays`)
 DISPLAY_VERBS = ("display_target", "display_tick")

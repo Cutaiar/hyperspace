@@ -13,7 +13,7 @@ drafts (``held``), one batch a frame under one gesture (`PanelClient.drag`), sho
 projector as it goes and on the canvas at once; its let-go chooses, so a drag is one step.
 What is selected, the mode and the drag under way are the panel's own (`Editor`), never the
 engine's: the projector reads only the handles the editor sends. A row that changes other
-than by the editor's own choice (an undo, the other Mac's) drops the selection, which names
+than by the editor's own choice (an undo, another client's) drops the selection, which names
 handles by place.
 
 - **slices**: the list, in draw order (a later slice on top): select, tick on or off, move
@@ -77,7 +77,7 @@ MARGIN = 0.12
 
 TIP_OPEN = ("Slices and masks for this display: which part of the picture lands where on "
             "the surfaces the projector shows it on, and where light is let through. Kept "
-            "for this display on both Macs, and never in a loadable patch.")
+            "for this display on this Mac, and never in a loadable patch.")
 TIP_ON = "Off shows the picture as it is, and forgets nothing."
 TIP_CARD = "The projector shows a test grid in place of the picture, through the slices and masks."
 TIP_HANDLES = "The handles drawn on the projector too, while this is open."
@@ -282,8 +282,8 @@ def _let_go(e: Editor, label: str) -> None:
 
 def _follow(e: Editor, stored: Surface) -> None:
     """The display's surface as read this frame. A row the editor chose is read back, and
-    what it chose before it has landed or been refused; any other new row (an undo, the
-    other Mac's) drops the selection, which names handles by place."""
+    what it chose before it has landed or been refused; any other new row (an undo,
+    another client's) drops the selection, which names handles by place."""
     if stored is not e.seen and stored != e.seen:
         mine = next((i for i, s in enumerate(e.chosen) if s == stored), None)
         if mine is not None:

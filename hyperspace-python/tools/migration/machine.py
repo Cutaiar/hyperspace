@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from hyperspace import config, surfaces
+from hyperspace import config, deviceentry, surfaces
 from hyperspace.hands import core as hands_core
 
 from . import (
@@ -56,6 +56,12 @@ from . import (
     shapeids,
     slotids,
 )
+
+CAL_FILE = "hands.json"     # an older build's calibration file in the home
+# an older config's single-device tables, as an older build filled them in
+OLD_SECTIONS = {"midi": {"enabled": True, **deviceentry.MIDI},
+                "gamepad": {"enabled": True, **deviceentry.GAMEPAD},
+                "bridge": {"enabled": False, **deviceentry.BRIDGE}}
 
 # the old device tables, in their poll order: (section, kind, role; None: the
 # MIDI profile's name), and whether the kind was off with nothing said
@@ -128,7 +134,7 @@ def _ended(lines: list[str]) -> list[str]:
 
 
 def _midi_role(t: dict) -> str:
-    prof = t.get("profile", config.DEFAULTS["midi"]["profile"])
+    prof = t.get("profile", deviceentry.MIDI["profile"])
     return prof if isinstance(prof, str) and prof and ":" not in prof else "midi"
 
 
@@ -690,6 +696,28 @@ def read_config(path: Path) -> dict:
     return config.loads(text, path)
 
 
+def config_devices(path: Path) -> list[dict]:
+    """The device entries an older build opened from the config at `path`:
+    its ``[[devices]]`` tables once this tool has lifted it, else that
+    build's default list (`devicelistfile.DEFAULTS`), each checked as the app
+    checks an entry (`deviceentry.checked`). [] for a file that does not read."""
+    from . import devicelistfile
+    try:
+        text = path.read_text()
+        try:
+            text, _ = config_text(text)
+        except ValueError:
+            pass
+        data = tomllib.loads(text)
+    except (OSError, UnicodeError, ValueError):
+        return []
+    raw = data.get("devices")
+    raw = [dict(e) for e in devicelistfile.DEFAULTS] if raw is None else raw
+    if not isinstance(raw, list):
+        return []
+    return deviceentry.checked([e for e in raw if isinstance(e, dict)], path.parent)[0]
+
+
 # ---------------------------------------------------------------- hands.json
 
 def hands_doc(doc: dict) -> dict | None:
@@ -790,10 +818,10 @@ def old_seed(data: dict) -> tuple[list[dict], dict[str, bool]]:
     here: dict[str, bool] = {}
     for section, kind, role, off in OLD_TABLES:
         t = data.get(section) if isinstance(data.get(section), dict) else {}
-        base = hands_core.DEFAULTS if section == "hands" else config.DEFAULTS[section]
+        base = hands_core.DEFAULTS if section == "hands" else OLD_SECTIONS[section]
         full = {**base, **t}
         r = role or _midi_role(t)
-        defaults = config._kind_defaults(kind)
+        defaults = deviceentry.kind_defaults(kind)
         entry: dict[str, Any] = {"role": r, "kind": kind}
         if off:
             entry["enabled"] = bool(full.get("enabled", True))
@@ -940,14 +968,14 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
     # every hands entry's calibration: the config's seed, the shared device list the app
     # opens from and this Mac's copy of it (relative paths are this Mac's home's, as
     # `DeviceList` reads them)
-    cals = {home / hands_core.CAL_FILE}
-    entries = config.devices(read_config(cfg_path)) if cfg_path.is_file() else []
+    cals = {home / CAL_FILE}
+    entries = config_devices(cfg_path) if cfg_path.is_file() else []
     listed = library / "devices.json" if library is not None else None
     if listed is not None and listed.is_file():
         from tools.migration import devicelistfile as devicelist
         try:
             raw, _ = devicelist.parse(listed.read_bytes())
-            entries += config.listed_devices(raw, home)[0]
+            entries += deviceentry.checked(raw, home)[0]
         except (OSError, ValueError) as e:
             problems.append(f"{listed}: its calibration paths not read ({e})")
     # …and this Mac's copy of that list, which a launch with the library away opens from
@@ -965,7 +993,7 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
         raw = [e for e in doc["devices"] if isinstance(e, dict)]
         raw += [w["entry"] for w in doc.get("unwritten", ())
                 if isinstance(w, dict) and isinstance(w.get("entry"), dict)]
-        entries += config.listed_devices(raw, home)[0]
+        entries += deviceentry.checked(raw, home)[0]
     cals |= {Path(e["calibration"]) for e in entries
              if e.get("kind") == "hands" and isinstance(e.get("calibration"), str)
              and e["calibration"]}

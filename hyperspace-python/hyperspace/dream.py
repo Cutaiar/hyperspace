@@ -2,9 +2,8 @@
 (the effect file is `shaders/fx/dream.glsl`, its Python half
 `dreamhook.py`).
 
-Off by default; ``"enabled": true`` in the store's ``dream`` namespace
-(``<home>/machine.json``, config.py) opens it and
-app.py hangs it on ``renderer.fx.dream_source``. Nothing in the core
+On by default; ``"enabled": false`` in the store's ``dream`` namespace
+(``<home>/machine.json``, config.py) keeps it closed. Open, app.py hangs it on ``renderer.fx.dream_source``. Nothing in the core
 imports this module — like midi.py and bridge.py it depends on the core,
 never the reverse — and without torch it is never touched: the dream
 effect passes its picture through, said.
@@ -65,11 +64,12 @@ be had means no dream and the plain tracer, with the reason in the
 status line; never a crash. The trunk loads lazily in the worker on the
 first submit, so an app that never turns look-back on never reads it.
 
-    [dream]
-    enabled = false         # true opens the worker; off, it is never imported
-    device = "auto"         # "auto" (MPS when there, else CPU), "mps", "cpu"
-    precision = "fp32"      # or "fp16": 10 % faster on VGG, p99 outliers
-    weights_dir = ""        # where pretrained weights go; "" = <library home>/weights
+    "dream": {
+      "enabled": true       false: the worker is never imported
+      "device": "auto"      "auto" (MPS when there, else CPU), "mps", "cpu"
+      "precision": "fp32"   or "fp16": 10 % faster on VGG, p99 outliers
+      "weights_dir": ""     where pretrained weights go; "" = <library home>/weights
+    }
 """
 
 from __future__ import annotations
@@ -346,7 +346,7 @@ class Job:
 class DreamWorker:
     """The dream effect's worker: a `dreamhook.Source` on its own thread.
 
-    `cfg` is the ``[dream]`` section. `step_fn(D, mask, params) → D`
+    `cfg` is the store's ``dream`` namespace. `step_fn(D, mask, params) → D`
     replaces the net for tests; `alias` forces the copy path (None =
     probe). Its knobs come with each picture (`submit`'s ``params``), so a
     lane riding ``dream.<n>.step`` lands on the next job.

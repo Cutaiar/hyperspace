@@ -2,11 +2,11 @@
 played as a cloud device, drawn in the scene, and a body mask cutting the
 scene to the polygon their hands and feet make.
 
-Needs a home whose library's device list holds the recording as a cloud
-device, role ``rec``, at ``<home>/clouds/person.npz``. Run with ``--home <home>`` it
-writes one: a synthetic person waving and swaying, with depth pictures. A
-real recording (`tools/kinect_record.py`) copied there in its place, with
-that list, drives the same demo. Prints what the mask says and what the
+Needs a home whose meta controller holds the recording as a recorded cloud
+(``meta.clouds`` in its machine.json), role ``rec``, at ``<home>/clouds/person.npz``.
+Run with ``--home <home>`` it writes one: a synthetic person waving and swaying, with
+depth pictures, and that entry. A real recording (`tools/kinect_record.py`) copied
+there in its place drives the same demo. Prints what the mask says and what the
 fit costs in the app.
 
     uv run python tools/drive_body.py --home <home>

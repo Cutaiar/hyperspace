@@ -85,32 +85,38 @@ def test_midi_lists_no_port_of_our_own_nor_a_sinks(monkeypatch):
 
 def test_the_set_is_the_meta_controllers_devices_then_the_detected_then_its_analyzers():
     mine = [{"role": "bridge", "kind": "bridge", "enabled": False}]
-    held = {"kick": {"source": "audio", "taps": [[1, 1.0]]}}
+    held = {"kick": {"source": "blackhole-16ch", "taps": [[1, 1.0]]}}
     d = _detector()
     d.take([_edge(), cat.Found(cat.MIDI, "Akai APC40")])
     entries, problems, _notes = DeviceSet(d, analyzers=lambda: held, outputs=lambda: mine).checked()
     got = _roles(entries)
     assert problems == [] and [e["role"] for e in entries] == [
-        "bridge", "edge", "apc40", "audio", "kick"]
+        "bridge", "edge", "apc40", "blackhole-16ch", "kick"]
     assert got["kick"]["kind"] == "analyzer" and got["edge"]["kind"] == "gamepad"
     assert got["apc40"]["kind"] == "midi" and got["apc40"]["enabled"] is True
-    assert got["audio"]["kind"] == "audio-in", "the interface an analyzer taps is listed"
+    assert got["blackhole-16ch"]["kind"] == "audio-in", "the interface an analyzer taps is listed"
+
+
+def test_an_analyzer_on_an_engine_source_lists_no_interface():
+    held = {"room": {"source": "mic", "taps": [[1, 1.0]]}, "mix": {"source": "audio"}}
+    entries = DeviceSet(_detector(), analyzers=lambda: held).checked()[0]
+    assert [(e["role"], e["kind"]) for e in entries] == [("room", "analyzer"), ("mix", "analyzer")]
 
 
 def test_an_analyzer_edit_is_the_meta_controllers_and_the_next_look_relists():
-    held = {"kick": {"source": "audio", "taps": [[1, 1.0]]}}
+    held = {"kick": {"source": "blackhole-16ch", "taps": [[1, 1.0]]}}
     s = DeviceSet(_detector(), analyzers=lambda: held)
     s.checked()
     assert s.look() is False
     assert s.update("kick", taps=[[2, 1.0]], name="Kick") is True
-    assert held["kick"] == {"source": "audio", "taps": [[2, 1.0]], "name": "Kick"}
-    assert s.update("audio", taps=[[1, 1.0]]) is False, "an interface is no analyzer"
-    assert s.adopt({"role": "snare", "kind": "analyzer", "source": "audio",
+    assert held["kick"] == {"source": "blackhole-16ch", "taps": [[2, 1.0]], "name": "Kick"}
+    assert s.update("blackhole-16ch", taps=[[1, 1.0]]) is False, "an interface is no analyzer"
+    assert s.hold({"role": "snare", "kind": "analyzer", "source": "blackhole-16ch",
                     "taps": [[3, 1.0]]}) == "snare" and "snare" in held
     assert s.look() is True
     assert s.remove_many(["kick", "nobody", "kick"]) == ["kick"] and set(held) == {"snare"}
     s.checked()
-    assert [e["role"] for e in s.raw] == ["audio", "snare"] and s.is_on("snare")
+    assert [e["role"] for e in s.raw] == ["blackhole-16ch", "snare"] and s.is_on("snare")
     assert not s.is_on("kick")
 
 

@@ -16,7 +16,7 @@ lands with. A knob
 bumped during a hand learn does its own job; a hand waved during a desk
 learn does nothing. A bare ``arm(pid)`` (`want` None) takes whichever
 comes first. ``app.main`` builds one ``Learn`` over the live table whatever
-the MIDI gate says (``[midi] enabled = false``, or the adapter failing to
+the MIDI gate says (MIDI switched off, or the adapter failing to
 open, included) and hands it to both adapters and to the panel.
 
 A learn writes into the **loaded patch**: the row
@@ -772,7 +772,7 @@ class Learn:
         return la[1] >= 0 and la == lane(b)
 
     def wants(self) -> tuple[str, ...]:
-        """What a learn may wait for in this environment, in offer order: "desk"
+        """What a learn may wait for with the devices there are, in offer order: "desk"
         (the on-screen desk, and every MIDI role), then each listed
         device's (`DeviceRegistry.wants`: the pad's "pad", the hands'
         "hand:left" / "hand:right", a new device's role). With no registry,

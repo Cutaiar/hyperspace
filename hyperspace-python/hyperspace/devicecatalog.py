@@ -224,6 +224,14 @@ def role_of(model: Model, found: Found) -> str:
     return base
 
 
+def audio_role(name: str) -> str:
+    """The role detection gives an audio input the system calls `name`, the
+    same on every Mac: its model's, else the slug of the name (`role_of`)."""
+    found = Found(AUDIO, name)
+    model = recognise(found)
+    return role_of(model, found) if model is not None else slug(name)
+
+
 def seat(role: str, n: int) -> str:
     """The `n`th unit's role (1-based): `role` itself, then ``<role>-2`` …"""
     return role if n <= 1 else f"{role}-{n}"

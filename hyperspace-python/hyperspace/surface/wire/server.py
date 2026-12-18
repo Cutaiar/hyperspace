@@ -1,13 +1,15 @@
 """The control API's server: ZeroMQ on one machine, read on the frame thread.
 
-    [[devices]]
-    role = "control"
-    kind = "control"
-    transport = "ipc"          # Unix sockets in `dir`; "tcp": 127.0.0.1, ports picked at open
-    dir = "~/.hyperspace/control"   # the endpoints and the token, readable by this user alone
-    roles = ["performer", "plugin"] # the roles a client may say hello as over the wire
+The server is the app's own device ``control`` (`detected.OWN`), on by
+default. Its entry is this Mac's device settings for ``control`` (the
+``devices`` namespace of ``machine.json``, `devicesettings.over`) over
+``{"role": "control", "kind": "control"}``; each key has a default:
 
-An engine with no such entry, or with it switched off, opens no socket and
+    "transport": "ipc"                    Unix sockets in `dir`; "tcp": 127.0.0.1, ports picked at open
+    "dir": "~/.hyperspace/control"        the endpoints and the token, readable by this user alone
+    "roles": ["performer", "plugin"]      the roles a client may say hello as over the wire
+
+An engine with it switched off (``"enabled": false``) opens no socket and
 imports no `zmq`. The entry opens three sockets (DECISIONS, "The transport
 is ZeroMQ"):
 
@@ -474,7 +476,7 @@ class Server:
 
 
 class ControlDevice(Base):
-    """The server as a `[[devices]]` entry (see the module). It feeds no
+    """The server as the app's own ``control`` device (see the module). It feeds no
     lane and delivers no row: what its clients send lands through the
     registry's `ClientsDevice`, after every listed device."""
 

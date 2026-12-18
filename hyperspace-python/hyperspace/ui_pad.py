@@ -636,7 +636,7 @@ def state(panel) -> tuple[str, str]:
     the pad is read, or why there is none."""
     pad = _read(panel)["pad"]
     if pad is None:
-        return "off", "No pad is on: click one in the PLAYERS section to turn it on on this Mac."
+        return "off", "No pad is connected: plug one in, and the PLAYERS section lists it."
     source = pad["source"]
     read = "The pad is read raw, over Bluetooth or USB (gamepad.py)."
     if source == "usb":
