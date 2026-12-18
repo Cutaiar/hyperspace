@@ -1,9 +1,16 @@
-"""Meta controller configuration — an optional config.toml in the library home.
+"""This Mac's configuration: sections of its store, ``<home>/machine.json``.
 
-The home is ``$HYPERSPACE_HOME`` (default ``~/Hyperspace``, library.py);
-a config.toml still sitting in the working directory is copied there on
-the first run. Everything has a default, so the file is only for what
-differs on this machine. Adapters are enabled here, not in code
+The home is ``$HYPERSPACE_HOME`` (default ``~/Hyperspace``, library.py).
+Each section below (`SECTIONS`: ``library``, ``output``, ``record``,
+``dream``, ``trackpad``, ``totem``, ``segment``, ``poi``) is the store's
+namespace of that name (`machinestore`), read at a launch (`load`) and
+checked here: a value that is not one is a note, and its default stands.
+Everything has a default, so a namespace holds only what differs on this
+Mac. A hand edit of ``machine.json`` is for when the app is closed: its next
+write of a namespace may go over one made while it runs. There is no
+``config.toml``: an older build's is read by `tools/migrate_library.py`
+alone (`read_toml`, `loads`), which writes its sections here. The keys are
+written below in the file's older form, a table a section. Adapters are enabled here, not in code
 (BLUEPRINT §3.6). Three are on by default: the MIDI adapter (it is the one
 that also holds Learn) and the gamepad cost nothing when the device is
 absent, and the dream worker is part of the show (torch is a
@@ -127,7 +134,7 @@ and the file is left as it is (`older_form`).
                             # list below (`DEFAULT_DEVICES`)
     role = "apc40"          # the name rows and the SYSTEM page use; unique; no ":"
     kind = "midi"           # "midi", "gamepad", "hands", "bridge", "midi-out",
-                            # "osc", "cloud", "kinect", "ndi", "syphon",
+                            # "osc", "cloud", "kinect", "kinect2", "ndi", "syphon",
                             # "camera", "audio-in", "analyzer", "control";
                             # an unknown kind is an
                             # error line on the SYSTEM page, never a dead launch
@@ -144,19 +151,19 @@ and the file is left as it is (`older_form`).
                             # Several MIDI desks: one entry each, its
                             # own `profile` — "apc40", or "generic" (plain CC /
                             # note / pitch, no feedback; it needs a `port`). The
-                            # first MIDI entry whose profile is bindings.json's
+                            # first MIDI entry whose profile is meta.desk's
                             # ("apc40"), else the first listed, owns the
                             # unqualified rows (cc:0:7); another's carry its role
                             # (cc@launch:0:7), which Learn desk writes for you:
                             #   [[devices]]  role = "launch"  kind = "midi"
                             #                profile = "generic"  port = "Launch Control"
                             # SHIFT (desk.shift) is the first MIDI role's latch;
-                            # bindings.json's "profile" never overrides an entry's.
+                            # meta.desk's "profile" never overrides an entry's.
                             # **Read once per Mac, as the seed of
                             # devices.json in the library, which then says, on both
                             # Macs:** a new controller comes in by dragging it from the
                             # player board's tray, and an edit here lands nowhere.
-                            # devicelist.py has the rules. [dream] is a worker, not a device: it stays a table
+                            # [dream] is a worker, not a device: it stays a table
                             # Sinks send values out: the bridge's out
                             # half, and a "midi-out" entry — a MIDI port of its
                             # own, carrying a hands device's DAW messages and any
@@ -170,7 +177,7 @@ and the file is left as it is (`older_form`).
                             #   bridge's.) A hands entry's `out` becomes this entry
                             #   at load (one note when the file wrote it), unless the list has a
                             #   midi-out carrying that role already. What a sink
-                            #   sends is the meta controller's sink rows in bindings.json
+                            #   sends is the meta controller's sink rows in meta.desk
                             #   ("param:shape.1.bright" or "lane@analyzer:3" → "bridge:3"):
                             #   ROUTING's sinks, or right-click → Learn sink ▸.
                             #   A bridge's send becomes those rows the first launch
@@ -197,11 +204,21 @@ and the file is left as it is (`older_form`).
                             # not running): its live points are cloud:<role>, its
                             # pictures kinect:<role>/depth and …/color. Metres;
                             # kinect.py has what each key does:
-                            #   [[devices]]  role = "room"  kind = "kinect"
+                            #   [[devices]]  role = "kinect-360"  kind = "kinect"
                             #                near = 0.5  far = 4.5  centre = 2.0
                             #                step = 2  mirror = true  colors = false
                             #                motor = true  (false leaves the tilt, LED and
                             #                accelerometer part unopened)
+                            # An Xbox One Kinect (kinect2.py; needs its adapter
+                            # on a USB 3 port and tools/build_freenect2.sh run
+                            # once): cloud:<role>, and the pictures
+                            # kinect2:<role>/depth and …/color or …/ir:
+                            #   [[devices]]  role = "kinect-one"  kind = "kinect2"
+                            #                serial = ""  (or the sensor's, with two)
+                            #                near = 0.5  far = 4.5  centre = 2.0
+                            #                step = 2  mirror = true  colors = false
+                            #                pipeline = "auto"  (cpu, opengl, opencl)
+                            #                filters = true
                             # An audio interface (devices.AudioInDevice): every
                             # input channel of the device whose name holds
                             # `device`, on one stream, as the source
@@ -260,7 +277,7 @@ and the file is left as it is (`older_form`).
     cc = 16                 # cc14: the first lane's MSB controller, 0–31 (32−cc lanes)
     rate = 100              # messages a second per lane at most (0 = every frame)
     send = ["lane@analyzer:*"]   # what goes out, in lane order: "lane@kick:*", "lane@kick:3", "param:<id>"
-                            # — read once, into bindings.json's sink rows
+                            # — read once, into meta.desk's sink rows
     in_lanes = 16           # size of the `ext` vector the inbound lanes fill
 
     [dream]                 # the look-back's Deep Dream worker (dream.py, torch)
@@ -283,7 +300,8 @@ and the file is left as it is (`older_form`).
     presence = true         # note on/off to the DAW as a hand enters / leaves
     note = 120              # left hand's presence note, right is note+1
     min_confidence = 0.1
-    calibration = "hands.json"   # the box's ranges, relative to the library home
+    calibration = ""        # a calibration file instead of this Mac's own (machine.json
+                            # devices.leap), relative to this file; "" = this Mac's
     tape = ""               # a hand tape (tools/hands_tape.py record) to play instead
                             # of the camera, relative to this file; "" = the camera
 
@@ -312,8 +330,8 @@ and the file is left as it is (`older_form`).
                             # that cannot be reached, it stays there, and OUTPUT
                             # says so. The preset
                             # (Reel 9:16 or HD 16:9, both 60 fps) and the sound are
-                            # chosen on the OUTPUT page, and kept per Mac in
-                            # <home>/record.here.json
+                            # chosen on the OUTPUT page, and kept here as
+                            # preset and audio
 
     [library]               # where the loadable patches live
     path = ""               # the one place patches live: a folder, typically the
@@ -323,7 +341,7 @@ and the file is left as it is (`older_form`).
                             # It holds the library: presets/, projects/, the module
                             # groups (fx/, dream/, band/…) and trash/.
                             # Machine files stay in the home: this config.toml,
-                            # bindings.json, hands.json, machine.json,
+                            # meta.desk, machine.json,
                             # logs and weights/. `~` is expanded; a relative path is
                             # relative to this file's folder. If the folder is
                             # missing at launch it is never created: a warning says
@@ -342,7 +360,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import library, placement
+from . import library, machinestore, placement
 
 FILE = Path("config.toml")
 
@@ -762,10 +780,8 @@ def _devices(cfg: dict, data: dict, path: Path, problems: list[str]) -> None:
     folder (`_resolve`)."""
     raw = data.get("devices")
     listed = raw is not None
-    # what `devicelist` takes from this file: the seed of `<library>/devices.json`, what
-    # this Mac alone has said on or off, and whether it may look for MIDI ports at all
+    # whether the file listed devices, and whether it may look for MIDI ports at all
     cfg["device_seed_listed"] = listed
-    # (a file that didn't read seeds nothing: `DeviceList` then leaves its one read for later)
     readable = not cfg.get("error")
     if not listed:
         raw = [dict(e) for e in DEFAULT_DEVICES]
@@ -852,28 +868,6 @@ def devices(cfg: dict) -> list[dict]:
     return [dict(e) for e in lst if isinstance(e, dict)] if isinstance(lst, list) else []
 
 
-def read_devices(path: Path) -> tuple[list[dict], list[str]]:
-    """The device list of `path` as it is now, for the registry's watch:
-    (entries, problems) — a file that will not parse, or an entry that
-    had to be dropped, is a problem, and the registry keeps its old list.
-    An error elsewhere in the file (a scalar where a table should be) is
-    not the list's problem and does not block it. Nothing is printed: the
-    notes `load` would make are its own."""
-    import contextlib
-    import io
-
-    try:
-        data = tomllib.loads(path.read_text())
-    except (OSError, ValueError) as e:
-        return [], [f"config: {e}"]
-    what = older_form(data)
-    if what:
-        return [], [MIGRATE_WORDS.format(path=path, what=what)]
-    with contextlib.redirect_stderr(io.StringIO()):
-        cfg = load(path)
-    return devices(cfg), list(cfg.get("problems", []))
-
-
 def older_form(data: dict) -> str:
     """What makes parsed config `data` an older form than this build reads, in
     words naming its sections (`OLDER_SECTIONS`) and keys (`OLDER_KEYS`,
@@ -894,10 +888,49 @@ def _screen_entries(data: dict) -> list:
     return got if isinstance(got, list) else []
 
 
-def load(path: Path | None = None) -> dict:
-    """The config, defaults filled in; `path` defaults to the library home's."""
-    if path is None:
-        path = library.ensure_home() / FILE
+# the store's namespaces that are config sections (`load`)
+SECTIONS = ("library", "output", "record", "dream", "trackpad", "totem", "segment", "poi")
+LIBRARY_KEYS = ("path",)        # the `library` namespace's keys that are config's
+
+
+def numbered(screens: dict) -> list:
+    """The output namespace's ``screens`` (output number → its keys) as the
+    list `_screens` checks, in output order: a key that is not a number from 1
+    up is left out, and a gap in the numbers ends the list there."""
+    got = {}
+    for k, v in screens.items():
+        try:
+            n = int(k)
+        except (TypeError, ValueError):
+            continue
+        if n >= 1:
+            got[n] = v
+    out = []
+    while len(out) + 1 in got:
+        out.append(got[len(out) + 1])
+    return out
+
+
+def load(home: Path | None = None) -> dict:
+    """This Mac's config, defaults filled in: each of `SECTIONS` its store's
+    namespace (the module's words). `home` defaults to the library home; a
+    relative path in a section is relative to it."""
+    home = library.ensure_home() if home is None else Path(home)
+    data: dict = {}
+    for section in SECTIONS:
+        got = machinestore.read(home, section)
+        if section == "library":
+            got = {k: v for k, v in got.items() if k in LIBRARY_KEYS}
+        if section == "output" and isinstance(got.get("screens"), dict):
+            got["screens"] = numbered(got["screens"])
+        if got:
+            data[section] = got
+    return from_sections(data, home / machinestore.FILE)
+
+
+def read_toml(path: Path) -> dict:  # DEBT: config-toml-reader
+    """An older build's ``config.toml`` at `path`, read and checked as `load`
+    reads the store: for `tools/migrate_library.py`, which lifts it."""
     text = None
     if path.exists():
         try:
@@ -907,26 +940,35 @@ def load(path: Path | None = None) -> dict:
     return loads(text, path)
 
 
-def loads(text: str | None, path: Path, *, error: str = "") -> dict:
-    """The config `text` says, defaults filled in, as if it were the file at
-    `path` (a relative path in it is relative to that file's folder); None
+def loads(text: str | None, path: Path, *, error: str = "") -> dict:  # DEBT: config-toml-reader
+    """The config TOML `text` says, defaults filled in, as if it were the file
+    at `path` (a relative path in it is relative to that file's folder); None
     is no file. An older form (`older_form`) is refused whole: the defaults
     stand and ``cfg["error"]`` says why."""
-    cfg = copy.deepcopy(DEFAULTS)                 # a file may append to a list
-    if error:
-        cfg["error"] = error
     data: dict = {}
     if text is not None:
         try:
             data = tomllib.loads(text)
         except ValueError as e:
-            cfg["error"] = f"config: {e}"
+            error = error or f"config: {e}"
             data = {}
         what = older_form(data)
         if what:
-            cfg["error"] = MIGRATE_WORDS.format(path=path, what=what)
-            print(cfg["error"], file=sys.stderr)
+            error = MIGRATE_WORDS.format(path=path, what=what)
+            print(error, file=sys.stderr)
             data = {}
+    return from_sections(data, path, error=error)
+
+
+def from_sections(data: dict, path: Path, *, error: str = "") -> dict:
+    """The config `data` (section → its keys) says, each key checked and the
+    defaults filled in; `path` is where it was read (a relative path in it is
+    relative to that folder). ``cfg["error"]`` is `error`, or why a section is
+    not a table."""
+    cfg = copy.deepcopy(DEFAULTS)                 # a section may append to a list
+    if error:
+        cfg["error"] = error
+    if data:
         bad = []
         for section, values in data.items():
             if section == "devices":

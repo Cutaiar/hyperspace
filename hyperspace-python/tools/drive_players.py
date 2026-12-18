@@ -18,11 +18,17 @@ from types import SimpleNamespace as NS
 from support.ui_shell import deck_of
 
 from hyperspace import ui_graph, ui_players
-from hyperspace.devicelist import pad_entry
 from hyperspace.midiports import PortNames
 from hyperspace.pads import models
 from hyperspace.surface import players as players_api
 from hyperspace.ui import PAGE_KEYS
+
+
+def pad_entry(model) -> dict:
+    """The entry for a pad the Mac sees, by its model."""
+    if model is not None and model.id != "generic":
+        return {"role": model.id, "kind": "gamepad", "controller": model.id}
+    return {"role": "pad-generic", "kind": "gamepad", "controller": "generic"}
 
 
 def dev(kind, status="connected", model=None):
@@ -60,7 +66,7 @@ def script(d, panel):
     panel.devices.get = lambda role: FAKES.get(role) or real(role)
     meta.players.tell(list(FAKES), ("edge", "apc40"))
     meta.players.tell = lambda *a, **k: None
-    meta.players.path = None
+    meta.players.machine = None
     panel.render_watch = None     # the banner a covered render window raises sits on the footer
     for role, n in (("xbox", 2), ("joyl", 3), ("joyr", 3)):
         meta.players.held[role] = n

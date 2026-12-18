@@ -7,11 +7,10 @@ from __future__ import annotations
 import json
 
 import pytest
-from devices._13 import Clock, homes, lands
+from devices._13 import analyzer_set
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import devicelist, patches, ui_graph, ui_routing
-from hyperspace.devicelist import FILE, DeviceList
+from hyperspace import patches, ui_graph, ui_routing
 from hyperspace.devices import DeviceRegistry
 from hyperspace.library import PATCHES
 
@@ -88,10 +87,6 @@ def test_a_group_silent_on_a_field_makes_no_difference_and_one_off_the_list_is_n
     plan = patches.device_plan([{**KIT[1], "kind": "other"}], listed)
     assert list(plan.differ) == ["scar-1"] and plan.offered == {}
     assert "kept as this environment has them" in plan.words_for()
-
-
-def test_the_fields_a_group_may_set_are_the_device_list_s_editable_ones():
-    assert patches.DEVICE_FIELDS == devicelist.EDITABLE
 
 
 def test_a_respawn_over_other_taps_asks_and_the_environment_s_stands_by_default(rig):
@@ -174,48 +169,35 @@ def test_the_same_setup_shows_no_question_and_changes_nothing(rig):
     assert "already here" in ui_graph._state(rig.panel)["said"]
 
 
-# ---- over a real device list ----
+# ---- over the meta controller's analyzers ----
 
 def _real(rig, tmp_path, listed):
-    root, home, _ = homes(tmp_path)
-    lands(root, listed)
-    store = DeviceList(root, home, seed=[], clock=Clock())
-    store.sync()
+    store = analyzer_set(tmp_path, listed)
     rig.panel.devices.store = store
-    return root, store
+    return store
 
 
-def _disk(root):
-    return {e["role"]: e for e in json.loads((root / FILE).read_text())["devices"]}
-
-
-def _settle(store):
-    for _ in range(6):
-        store.sync()
-
-
-def test_the_group_s_taps_reach_the_file_and_the_entry_keeps_its_name(rig, tmp_path):
+def test_the_group_s_taps_reach_the_analyzer_and_it_keeps_its_name(rig, tmp_path):
     listed = [{**e, "name": "mine"} for e in KIT]
     listed[1]["taps"] = OTHER_TAPS
-    root, store = _real(rig, tmp_path, listed)
+    store = _real(rig, tmp_path, listed)
     assert ui_graph.spawn(rig.panel, "kick-room") is None
     ui_routing.choose_device(rig.panel, "scar-1", "patch")
     assert ui_routing.settle_sheet(rig.panel, True) is None
-    _settle(store)
-    assert _disk(root)["scar-1"]["taps"] == [[1, 1.0]] and _disk(root)["scar-1"]["name"] == "mine"
-    assert _disk(root)["scar-2"] == listed[2]
+    held = _roles(store)
+    assert held["scar-1"]["taps"] == [[1, 1.0]] and held["scar-1"]["name"] == "mine"
+    assert held["scar-2"]["taps"] == [[2, 1.0]] and held["scar-2"]["name"] == "mine"
     assert "now as the group has them" in ui_graph._state(rig.panel)["said"]
 
 
-def test_the_default_leaves_a_real_list_and_its_file_alone(rig, tmp_path):
+def test_the_default_leaves_the_analyzers_alone(rig, tmp_path):
     listed = [dict(e) for e in KIT]
     listed[1]["taps"] = OTHER_TAPS
-    root, store = _real(rig, tmp_path, listed)
-    before = (root / FILE).read_text()
+    store = _real(rig, tmp_path, listed)
+    before = store.raw
     assert ui_graph.spawn(rig.panel, "kick-room") is None
     assert ui_routing.settle_sheet(rig.panel, True) is None
-    _settle(store)
-    assert (root / FILE).read_text() == before
+    assert store.raw == before
     assert rig.relists == []
 
 

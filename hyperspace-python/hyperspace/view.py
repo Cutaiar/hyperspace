@@ -710,6 +710,7 @@ class CloudState(Placed):
         return True
 
 
+
 @dataclass
 class InstancesState:
     """An instancing node's values (`instances.<n>.*`: `params.declare_nodes`),
@@ -818,6 +819,9 @@ BODYMASK_QUADS = (("hands and feet", ("l_wrist", "r_wrist", "r_ankle", "l_ankle"
                   ("shoulders and hips", ("l_shoulder", "r_shoulder", "r_hip", "l_hip")),
                   ("hands and shoulders", ("l_wrist", "l_shoulder", "r_shoulder", "r_wrist")),
                   ("head, hands and feet", ("head", "l_wrist", "l_ankle", "r_ankle", "r_wrist")))
+# (its words, the source `DeviceRegistry.body` is asked for): what a body mask follows. A
+# device that finds no people (the 360) answers with its fitted skeleton for either.
+BODYMASK_BODIES = (("the first person found", "people"), ("the fitted skeleton", "fit"))
 BODYMASK_GROW = 64.0      # the most px a body mask grows (or shrinks) its polygon by
 BODYMASK_FEATHER = 32.0   # the most px a body mask's soft edge spans
 
@@ -827,11 +831,13 @@ class BodyMaskState:
     """One body mask's values (`bodymask.<n>.*`: `params.declare_nodes`),
     read once a frame by the renderer (`ViewState.nodes`,
     `graph.Frame.state`): `quad` an index into `BODYMASK_QUADS` (which
-    joints the polygon is made of), `grow` px the polygon is pushed out
+    joints the polygon is made of), `body` an index into `BODYMASK_BODIES`
+    (whose body: the first person found, or the fitted skeleton), `grow` px the polygon is pushed out
     (negative: pulled in), `feather` the soft edge's width in px (0: a
     one-pixel anti-aliased edge), `invert`. A value, never a rebuild."""
 
     quad: int = 0
+    body: int = 0
     grow: float = 0.0
     feather: float = 0.0
     invert: bool = False
@@ -942,6 +948,16 @@ class ShapeState(Placed, writes.Observed):
     # how the faces show a picture wired into them: 0 per face (`fx.PER_FACE`),
     # 1 in screen space (`fx.SCREEN`)
     face_map: int = 0
+    # how the pictures wired into the faces spread over them: 0 the first on
+    # every face, 1 the first two on alternate faces, 2 every one in turn
+    # (`nodespec.FACE_SPREADS`)
+    face_inputs: int = 0
+    # how each face's picture is turned (`paramspec.FACE_TURNS`): fixed to the face;
+    # upright on screen every pose (`render.upright_uv`); or held while the
+    # face is seen and turned toward the seen faces' while it is hidden
+    # (`render.FaceTurns`), over `face_settle` seconds
+    face_turn: int = 0
+    face_settle: float = 0.15
     three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
     playing: bool = True         # the spin's own play switch (`shape.1.rotate`)
     planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])

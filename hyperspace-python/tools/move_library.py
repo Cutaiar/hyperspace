@@ -6,12 +6,12 @@
 Copies the library — ``loadable/`` and ``patches/`` every folder down
 (hidden folders skipped), ``installs/``, ``playlists/`` — from HOME (default:
 ``$HYPERSPACE_HOME``, else ``~/Hyperspace``) into DEST, which it creates if
-missing. Then add the two lines it prints to HOME's config.toml
+missing. Then set the library path it prints in HOME's machine.json
 and start Hyperspace: the library is read and written in DEST from then on.
 
 It never overwrites: a file DEST already has is left alone — identical is
 ``have``, different is ``KEPT THEIRS`` (yours is kept, at the path it
-prints). The machine files (config.toml, bindings.json and its backups, hands.json,
+prints). The machine files (bindings.json and its backups, hands.json,
 machine.json, logs, weights/, media/, media-cache/), the trash,
 backups, dot-files and ``.git`` stay behind. A home still in an older build's
 folders (``presets/``, ``projects/``) is refused: tools/migrate_library.py goes
@@ -21,12 +21,13 @@ Then it clears HOME of the library (the shared folder is the one
 place patches live): every folder it copied from is moved, whole, into
 ``HOME/old-local-library-<date>-<time>/``, so nothing in HOME looks like a library and
 the app stops saying it holds one. Nothing is deleted — a ``KEPT THEIRS`` file is in
-there, at the path printed — and config.toml is never touched. ``--keep`` leaves HOME
+there, at the path printed — and machine.json is never touched. ``--keep`` leaves HOME
 as it was. Quit Hyperspace on every Mac first.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -169,10 +170,9 @@ def main(argv: list[str] | None = None) -> int:
         counts[what] = counts.get(what, 0) + 1
     print(("dry run: " if a.dry_run else "") + ", ".join(f"{n} {k}" for k, n in counts.items())
           if counts else "nothing to copy")
-    print(f"\n{'Then' if a.dry_run else 'Now'} add these lines to {home / 'config.toml'} "
-          "and start Hyperspace:\n")
-    print("[library]")
-    print(f'path = "{dest}"')
+    print(f"\n{'Then' if a.dry_run else 'Now'} set the library path in {home / 'machine.json'} "
+          "(quit Hyperspace first) and start it:\n")
+    print(json.dumps({"library": {"path": str(dest)}}))
     return 0
 
 

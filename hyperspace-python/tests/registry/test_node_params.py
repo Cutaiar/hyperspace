@@ -190,7 +190,7 @@ def test_the_cloud_test_patch_opens_with_its_clouds_declared(tmp_path):
     assert app.loaded_patch.notes == []
     spec = app.loaded_patch.graph.spec
     assert [(c.name, c.device) for c in spec.clouds] == [
-        ("cloud.1", "scan"), ("cloud.2", "room"), ("cloud.3", "")]
+        ("cloud.1", "scan"), ("cloud.2", "kinect-360"), ("cloud.3", "")]
     geo = [w.src for w in spec.wires if w.dst == "scene.geometry"]
     # cloud 1's copies are an instancing node's, in its place in the scene
     assert "instances.2" in geo and "cloud.2" in geo and "cloud.3" not in geo

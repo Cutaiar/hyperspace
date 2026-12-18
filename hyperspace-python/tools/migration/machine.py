@@ -63,6 +63,8 @@ OLD_TABLES = (("gamepad", "gamepad", "pad", False), ("midi", "midi", None, False
               ("hands", "hands", "leap", True), ("bridge", "bridge", "bridge", True))
 OLD_OUTPUT = "overlay"
 BACKUP_PREFIX = "machine-backup-"
+# an older build's surfaces: shared in the library, and this Mac's copy of them
+SURFACES_FILE, SURFACES_COPY = "surfaces.json", "surfaces.last.json"
 
 _HEADER = re.compile(r"^\s*(\[\[?)\s*([A-Za-z0-9_.\-\" ]+?)\s*(\]\]?)\s*(#.*)?$")
 _KEY = re.compile(r"^\s*([A-Za-z0-9_\-]+)\s*=")
@@ -807,7 +809,7 @@ def _usable_copy(home: Path) -> list[dict] | None:
     """This Mac's copy of the shared list (``devices.last.json``) as a launch with no
     shared file starts from: its entries and the adopts not yet written, unless the copy
     is marked ``held`` (a launch that read only defaults) or doesn't read."""
-    from hyperspace import devicelist
+    from tools.migration import devicelistfile as devicelist
     try:
         doc = json.loads((home / devicelist.COPY).read_bytes())
     except (OSError, ValueError):
@@ -827,9 +829,9 @@ def _usable_copy(home: Path) -> list[dict] | None:
 def seed_root(cfg: dict, home: Path) -> Path:
     """The library a launch on `cfg` (a config that reads) opens its device list in, by
     `DeviceList.open`'s rule."""
-    from hyperspace import devicelist, sharedfile
+    from tools.migration import devicelistfile as devicelist
     lp = cfg.get("library", {}).get("path", "")
-    root, _ = sharedfile.library_root(lp, False, home / devicelist.COPY, home, devicelist.FILE)
+    root, _ = devicelist.library_root(lp, False, home / devicelist.COPY, home, devicelist.FILE)
     return root
 
 
@@ -850,7 +852,7 @@ def seed_lifts(data: dict, home: Path, library: Path | None, cfg: dict
     finds the old tables and does the seed again. ([], why) when the seed has to wait:
     the library away, its list unreadable, or this run's library not the one the config
     names; then the config is not lifted either."""
-    from hyperspace import devicelist
+    from tools.migration import devicelistfile as devicelist
     tables = [s for s, *_ in OLD_TABLES if s in data]
     here_path = home / devicelist.HERE
     if not tables or "devices" in data or here_path.exists():
@@ -873,7 +875,7 @@ def seed_lifts(data: dict, home: Path, library: Path | None, cfg: dict
         return [], f"{path} does not read ({e}): this Mac's device seed waits for it"
     if old:
         try:
-            raw, doc = devicelist._parse(old)
+            raw, doc = devicelist.parse(old)
         except ValueError as e:
             return [], f"{path} does not read ({e}): this Mac's device seed waits for it"
         more = {k: v for k, v in doc.items() if k not in ("schema", "devices")}
@@ -891,7 +893,7 @@ def seed_lifts(data: dict, home: Path, library: Path | None, cfg: dict
     # (each entry's send by the id rule, in the one write of the list)
     new = (devices_doc({"devices": new}) or {"devices": new})["devices"]
     if new != (raw if old else None):
-        lifts.append(Lift(path, old, devicelist._text(new, **more).encode(), "library",
+        lifts.append(Lift(path, old, devicelist.text(new, **more).encode(), "library",
                           [f"{whence} {', '.join(said_new) or 'nothing'}"], chain="seed"))
     here = json.dumps({"schema": devicelist.HERE_SCHEMA, "on": said}, indent=2) + "\n"
     lifts.append(Lift(here_path, b"", here.encode(), "home",
@@ -942,14 +944,14 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
     entries = config.devices(read_config(cfg_path)) if cfg_path.is_file() else []
     listed = library / "devices.json" if library is not None else None
     if listed is not None and listed.is_file():
-        from hyperspace import devicelist
+        from tools.migration import devicelistfile as devicelist
         try:
-            raw, _ = devicelist._parse(listed.read_bytes())
+            raw, _ = devicelist.parse(listed.read_bytes())
             entries += config.listed_devices(raw, home)[0]
         except (OSError, ValueError) as e:
             problems.append(f"{listed}: its calibration paths not read ({e})")
     # …and this Mac's copy of that list, which a launch with the library away opens from
-    from hyperspace import devicelist
+    from tools.migration import devicelistfile as devicelist
     copy_path = home / devicelist.COPY
     try:
         doc = json.loads(copy_path.read_bytes())
@@ -988,9 +990,8 @@ def plan(home: Path, library: Path | None) -> tuple[list[Lift], list[str]]:
         got = _json_lift(path, where, devices_doc, 2, problems=problems)
         if got is not None:
             lifts.append(got)
-    from hyperspace import surfacelist
-    for path, where in ((home / surfacelist.COPY, "home"),
-                        *(((library / surfacelist.FILE, "library"),) if library else ())):
+    for path, where in ((home / SURFACES_COPY, "home"),
+                        *(((library / SURFACES_FILE, "library"),) if library else ())):
         got = _json_lift(path, where, surfaces_doc, 2, sort_keys=True, problems=problems)
         if got is not None:
             lifts.append(got)

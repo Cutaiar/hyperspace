@@ -151,10 +151,10 @@ def page(layout: str = "hex", motion: str = "circle", name: str = "view-page-lay
     control = Control(audio)
     v = ViewState()
     lib = Library(demo.HOME, period=0.0)
-    reg = build_registry(v, control, audio, lib.install)
+    reg = build_registry(v, control, audio, lib.meta_state)
     declare_nodes(reg, "instances", [COPIES])       # as a frame that copies the shape
     lib.attach(reg)
-    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
     panel.view = v
     reg[f"{COPIES}.count"].set(7)
     # case-folded: the names are lower case, and the command line in this

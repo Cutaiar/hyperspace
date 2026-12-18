@@ -1,0 +1,18 @@
+{
+  "filters_on": {
+    "frames": 239,
+    "std_p50_mm": 2.62,
+    "std_p95_mm": 9.48,
+    "flicker_share": 0.2032,
+    "flying_share": 0.00031,
+    "read_share": 0.74
+  },
+  "filters_off": {
+    "frames": 239,
+    "std_p50_mm": 7.19,
+    "std_p95_mm": 22.66,
+    "flicker_share": 0.2845,
+    "flying_share": 0.02048,
+    "read_share": 0.879
+  }
+}

@@ -17,6 +17,7 @@ from hyperspace.routing import (
     SCHEMA,
     Binding,
     Bindings,
+    DeskPlace,
     MetaTable,
     Router,
     bindings_path,
@@ -56,8 +57,8 @@ def test_two_decks_share_the_meta_rows_by_reference():
 
 def test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line(tmp_path):
     path = bindings_path(tmp_path)
-    assert path == tmp_path / "bindings.json"
-    assert bindings_path() == Path("bindings.json")
+    assert path == DeskPlace(tmp_path) and path.parent == tmp_path
+    assert bindings_path() == DeskPlace(".")
     # a load of a file not yet there is a meta table on that path
     fresh = Bindings.load(path)
     assert isinstance(fresh.meta_table, MetaTable) and fresh.meta_table.path == path
@@ -77,10 +78,10 @@ def test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line(tmp_pat
     assert {"source": "cc:0:99", "target": "view.zoom", "op": "abs"} in bound["bindings"]
     assert set(bound) == {"schema", "profile", "bindings", "units"}
     t.write()
-    text = path.read_text()
-    # one row per line, the meta controller's controls only
-    assert text.count("\n  {") == len(meta) + 1 < n + 1
-    doc = json.loads(text)
+    doc = json.loads(path.read_text())
+    # the meta controller's controls only; as text, one row per line
+    assert len(doc["bindings"]) == len(meta) + 1 < n + 1
+    assert t.dumps().count("\n  {") == len(meta) + 1
     assert doc["schema"] == SCHEMA
     assert set(doc) == {"schema", "profile", "bindings", "units"}
     assert all(routing.is_meta_row(Binding.from_json(d)) for d in doc["bindings"])
@@ -95,12 +96,12 @@ def test_bindings_json_holds_only_the_meta_controllers_rows_one_per_line(tmp_pat
     assert again.routes() == [] and again.desk() == []
     assert again.macros == {}
     assert r2.reg["macro.3"].value == 1.0
-    # a file that won't parse falls back to the factory table, reported
+    # rows that won't read fall back to the factory table, reported, and stay as they are
     factory = Bindings.factory().to_json()
-    path.write_text("{not json")
+    path.write_text('"not a table"')
     broken = Bindings.load(path)
     assert broken.error.startswith("bindings:") and broken.to_json() == factory
-    assert path.read_text() == "{not json"
+    assert path.read_text() == '"not a table"'
 
 
 def test_a_learn_on_one_view_lands_in_bindings_json(tmp_path):
@@ -270,7 +271,7 @@ def test_a_refused_file_takes_no_learned_row_and_says_so(tmp_path):
     before = [b.to_json() for b in t.bindings]
     learn.arm("shape.1.lines", "pad")
     assert not learn.learn_pad_button("pad:S")
-    assert learn.refused and "bindings.json was refused at launch" in learn.last
+    assert learn.refused and "the meta controller's rows were refused at launch" in learn.last
     assert learn.learn_sink("shape.1.bright", "bridge:3") is None and learn.refused
     assert [b.to_json() for b in t.bindings] == before and path.read_text() == text
 
