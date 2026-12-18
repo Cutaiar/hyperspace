@@ -243,12 +243,14 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # imgui_gl holds the control window's backend: one live object, made at launch
     # cli is the command line's process, never the running app's
     # browser is the browser bridge, a process of its own the app never imports
+    # panelmain and surface.wire.remote are the panel's process (`hyperspace
+    # panel`), which the engine never imports
     # dkit.dev is the kit's workbench (its tests, gallery, oracles): the app
     # never imports it
     cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
             "segment", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
-            "imgui_gl", "cli", "browser", "browser.bridge"}
+            "imgui_gl", "cli", "browser", "browser.bridge", "panelmain", "surface.wire.remote"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
 
@@ -979,5 +981,78 @@ def test_a_save_of_the_control_api_keeps_every_client_connected(tmp_path, monkey
         eng.close()
     finally:
         rig.close()
+        for o, cls in live:
+            o.__class__ = cls
+
+
+def test_a_save_of_the_control_api_keeps_a_panel_session_reading_and_landing(tmp_path, monkeypatch):
+    """The reloader over the control server's targets with a panel connected
+    over the wire (`surface.wire.remote`): after a save of `surface/engine.py`
+    re-classes the surface, the clients device and the server, the panel's
+    session is the same, its reads through the mirror still follow the
+    engine and its next batch lands and is answered."""
+    from support.wire import Engine as Served
+
+    from hyperspace import ui_client
+    from hyperspace.surface import Command
+    from hyperspace.surface.wire import server as wire_server  # imported, so it can be reloaded
+    from hyperspace.surface.wire.remote import Connection, RemoteDevice, RemoteSurface
+
+    names = ("surface.engine", "surface.device", "surface.wire.server")
+    assert wire_server.__name__ == "hyperspace.surface.wire.server"
+    copies = {}
+    for name in names:
+        mod = sys.modules[f"hyperspace.{name}"]
+        copy = tmp_path / f"{name}.py"
+        copy.write_text(Path(mod.__file__).read_text())
+        monkeypatch.setattr(mod, "__file__", str(copy))
+        copies[f"hyperspace.{name}"] = copy
+
+    def reload(m):
+        spec = importlib.util.spec_from_file_location(m.__name__, copies[m.__name__])
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+        monkeypatch.setitem(sys.modules, m.__name__, fresh)
+        return fresh
+
+    monkeypatch.setattr(hotreload, "importlib", SimpleNamespace(reload=reload))
+    served = Served(tmp_path / "home", entry={"owner": True}, meta=True)
+    live = [(o, type(o)) for o, _, _ in served.devices.targets()]
+    conn = None
+    try:
+        hot = HotReloader(served.devices.targets, modules=names, period=0.0)
+        served.start()
+        conn = Connection.connect(served.dir)
+        api = RemoteSurface(conn)
+        pc = ui_client.PanelClient(api, RemoteDevice(conn), held=lambda: False)
+
+        def panel_frame():
+            api.tick()
+            pc.frame()
+            return pc.base("shape.1.bright")
+
+        for _ in range(3):
+            panel_frame()
+        server, cid = served.control.io, conn.id
+        with served.held():
+            st = copies["hyperspace.surface.engine"].stat()
+            os.utime(copies["hyperspace.surface.engine"], (st.st_atime, st.st_mtime + 5))
+            assert hot.poll(now=1.0) and hot.error == "", hot.error
+            assert type(server) is sys.modules["hyperspace.surface.wire.server"].Server
+            assert served.control.io is server and cid in served.api.clients
+        heard = []
+        pc.send(Command("set", "shape.1.bright", {"value": 2.0}), heard=heard.append)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not (panel_frame() == pytest.approx(2.0) and heard):
+            time.sleep(0.005)
+        assert heard and heard[0].ok, heard
+        assert pc.base("shape.1.bright") == pytest.approx(2.0)
+        with served.held() as r:
+            assert r.reg["shape.1.bright"].base == pytest.approx(2.0)
+            assert list(served.api.clients) == [cid]
+    finally:
+        if conn is not None:
+            conn.close()
+        served.close()
         for o, cls in live:
             o.__class__ = cls

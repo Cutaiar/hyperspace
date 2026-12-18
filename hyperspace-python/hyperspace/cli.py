@@ -9,6 +9,7 @@ engine (`daemon`); with none, or with the app's own flags, it is the app
     hyperspace set kaleido.1.zoom 40%         # any param the API takes (40%: a norm)
     hyperspace record --format hd --for 30s   # output 1 to a file, waiting until it is saved
     hyperspace publish syphon on              # output 1 as a Syphon server (ndi likewise)
+    hyperspace panel                          # the control window, as a process of its own
 
 Each verb says ``hello`` with the owner's token (`daemon.owner`), sends one
 batch, prints the reply in the engine's own words and exits: 0 when it
@@ -23,7 +24,8 @@ the roles the control entry lists.
 
 The wire client is loaded from its file (`surface/wire/client.py`), never
 through the package, so the command line imports nothing of the engine's
-and answers in a fraction of a second."""
+and answers in a fraction of a second. ``panel`` is the exception: it runs
+the panel's own process (`panelmain`), with flags of its own."""
 
 from __future__ import annotations
 
@@ -42,7 +44,7 @@ from typing import Any
 from . import daemon
 
 OK, REFUSED, USAGE, NO_ENGINE = 0, 1, 2, 3
-VERBS = ("engine", "load", "record", "publish", "set")
+VERBS = ("engine", "load", "record", "publish", "set", "panel")
 NAME = "cli"                # the client name the command line says hello as
 ROLE = "panel"
 LOADABLE = "loadable"       # the library's group of loadable patches
@@ -454,11 +456,17 @@ def parser() -> argparse.ArgumentParser:
     pu.add_argument("kind", choices=("syphon", "ndi"))
     pu.add_argument("state", choices=("on", "off"))
     pu.add_argument("--output", type=int, default=1, metavar="N", help="which output (default 1)")
+    verbs.add_parser("panel", add_help=False,
+                     help="the control window as a process of its own, on this user's engine "
+                          "(`hyperspace panel -h`)")
     return p
 
 
 def main(argv: list[str]) -> int:
     """`argv` (the words after ``hyperspace``) carried out; the exit code."""
+    if argv[:1] == ["panel"]:            # the panel's own process and its own flags (`panelmain`)
+        from .panelmain import main as panel_main
+        return panel_main(argv[1:])
     args = parser().parse_args(argv)
     base = daemon.folder()
     if args.verb == "engine":

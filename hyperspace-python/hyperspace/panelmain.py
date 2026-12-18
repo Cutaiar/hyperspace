@@ -1,0 +1,284 @@
+"""The control window as a process of its own: ``hyperspace panel``, or
+``python -m hyperspace.panelmain``.
+
+    hyperspace panel [--dir DIR] [--supervised] [--frames N]
+
+It finds the engine through the engine's folder (``--dir``, else
+`daemon.folder`: ``control.json``, and ``owner.json`` whose token admits
+the ``panel`` role), says hello in the ``panel`` role over the wire
+(`surface.wire.remote.Connection`), opens its own GLFW window with its own
+GL context (shared with no other) and imgui, and builds `ui.Panel` with no
+engine handle: every page reads and writes through its client
+(`ui_client.PanelClient` over `remote.RemoteSurface` and
+`remote.RemoteDevice`). Its frame: the window's events, imgui's new frame,
+`PanelHost.keys` handed the window and the panel, the surface's `tick` (one
+read request a frame), the panel drawn, imgui rendered, the buffers swapped.
+
+**Its own preferences** are this Mac's, read and written here as the
+in-process panel does: the window's place in ``machine.json``'s
+``windows`` (``control``, `placement`), GRAPH's in its ``panel``
+(`ui_pane`), the panel's own rows in ``navigation.json`` (`ui_nav`), all in
+the machine home (`library.home`).
+
+**The engine going.** When the engine stops answering (`Connection.lost`)
+the panel says so on its window and connects again once an engine serves
+from the folder, as a new session; ``--supervised`` (an engine that started
+this process) exits instead, as it does when the engine says ``bye``
+unasked. Closing the window, SIGINT and SIGTERM say ``bye`` and exit 0.
+
+**What it cannot do yet** is said on its window where it would be drawn:
+the engine's pictures (the host's `pictures` provider: `remote.NoPictures`),
+GRAPH's canvas while its read cannot cross the wire (DEBT
+graph-read-dataclasses), the Kinect panes (DEBT kinect-pane-device-object).
+The keys are the host's `keys` hook (none: the panel's widgets take what
+imgui gives them, and nothing reaches the engine's key rows)."""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import os
+import signal
+import sys
+import time
+import traceback
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import glfw
+from imgui_bundle import imgui
+
+from . import daemon, placement, ui_client, ui_nav
+from .app import CONTROL_SIZE, TITLE, Front
+from .imgui_gl import ControlRenderer
+from .library import home as library_home
+from .surface.wire.remote import Connection, EngineGone, NoPictures, RemoteDevice, RemoteSurface
+from .ui import Panel, apply_style, load_fonts
+
+NAME = "panel"             # the name the panel says hello as
+ID_ENV = "HYPERSPACE_PANEL_ID"   # a supervisor's number for this panel, said in the title
+RETRY_S = 0.5              # how often a panel that lost its engine looks for one
+FLOOR_S = 1 / 240          # a frame's least time: a swap that does not wait never runs the loop away
+WAITING = "waiting for the engine at {where}: {why}"
+LOST = "the engine stopped answering; looking for it again"
+
+
+def _args(argv: list[str] | None = None) -> argparse.Namespace:
+    p = argparse.ArgumentParser(prog="hyperspace panel", description=(
+        "The control window as a process of its own, a client of this user's engine."))
+    p.add_argument("--dir", type=Path, default=None,
+                   help="the engine's folder (default: $HYPERSPACE_ENGINE, else ~/.hyperspace/control)")
+    p.add_argument("--supervised", action="store_true",
+                   help="started by the engine: exit when it goes, rather than wait for another")
+    p.add_argument("--frames", type=int, default=0, metavar="N",
+                   help="exit after N frames (0: run until the window closes)")
+    return p.parse_args(argv)
+
+
+class PanelHost:
+    """The panel's process: its window, imgui, the panel and its session.
+    `pictures` is handed to every `RemoteSurface` it makes (a provider of
+    the engine's pictures); `keys`, if set, is called once a frame after
+    imgui's new frame with the window and the panel; `made`, if set, is
+    handed the panel once it is built."""
+
+    def __init__(self, folder: Path, *, supervised: bool = False, pictures: Any = None,
+                 keys: Callable[[Any, Panel], None] | None = None,
+                 made: Callable[[Panel], None] | None = None):
+        self.folder, self.supervised = folder, supervised
+        self.pictures = pictures if pictures is not None else NoPictures()
+        self.keys, self.made = keys, made
+        self.conn: Connection | None = None
+        self.api: RemoteSurface | None = None
+        self.panel: Panel | None = None
+        self.said = ""                      # why there is no session now, drawn on the window
+        self.tried = 0.0
+        self.frames = 0
+        self.quitting = False
+        self.connects = 0                   # sessions made, the first included
+
+    # ---- the session ----
+
+    def connect(self) -> bool:
+        """A session with the engine, the panel built or handed its new client; False: none yet."""
+        self.tried = time.monotonic()
+        try:
+            conn = Connection.connect(self.folder, name=NAME)
+        except (EngineGone, OSError) as e:
+            self.said = WAITING.format(where=self.folder, why=getattr(e, "words", str(e)))
+            return False
+        api = RemoteSurface(conn, self.pictures)
+        client = ui_client.PanelClient(api, RemoteDevice(conn),
+                                       held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
+        self.conn, self.api, self.said = conn, api, ""
+        self.connects += 1
+        if self.panel is None:
+            self.panel = Panel(None, None, client=client)
+            if self.made is not None:
+                self.made(self.panel)
+        else:
+            self.panel.client = client
+        return True
+
+    def drop(self, said: str) -> None:
+        """The session let go (the engine went): said on the window."""
+        conn, self.conn, self.api = self.conn, None, None
+        if conn is not None:
+            conn.failed = True              # no bye to an engine that does not answer
+            with contextlib.suppress(Exception):
+                conn.close()
+        self.said = said
+
+    def close(self) -> None:
+        conn, self.conn = self.conn, None
+        if conn is not None:
+            with contextlib.suppress(Exception):
+                conn.close()
+
+    # ---- the frame ----
+
+    def frame(self, win: Any, dt: float, fps: float) -> None:
+        """One panel frame, inside imgui's (`new_frame` has run)."""
+        conn = self.conn
+        if conn is not None and (conn.told_bye or conn.lost):
+            if conn.told_bye or self.supervised:
+                self.quitting = True
+            self.drop(LOST)
+        if self.conn is None and not self.quitting and time.monotonic() - self.tried >= RETRY_S:
+            self.connect()
+        panel = self.panel
+        if self.keys is not None and panel is not None:
+            self.keys(win, panel)
+        if self.api is None or panel is None:
+            self._waiting()
+            return
+        self.api.tick()
+        panel.draw(dt, fps)
+
+    def _waiting(self) -> None:
+        io = imgui.get_io()
+        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+        imgui.set_next_window_size(io.display_size)
+        imgui.begin("##waiting", None, imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move)
+        imgui.text_wrapped(self.said or WAITING.format(where=self.folder, why="none yet"))
+        imgui.end()
+
+
+def _window(home: Path) -> Any:
+    """The control window, where this Mac's store says it was, with a GL context of its own."""
+    glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
+    glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 3)
+    glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
+    glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, True)
+    scr = placement.screens(glfw)
+    rect, note = placement.place("control", CONTROL_SIZE, scr, -1, placement.load(home).get("control"))
+    if note:
+        print(note, file=sys.stderr)
+    title = f"{TITLE} — controls" + (f" {os.environ[ID_ENV]}" if os.environ.get(ID_ENV) else "")
+    win = glfw.create_window(rect[2], rect[3], title, None, None)
+    if not win:
+        raise SystemExit("could not create the control window")
+    if scr:
+        glfw.set_window_pos(win, rect[0], rect[1])
+    return win
+
+
+def _save_place(home: Path, win: Any) -> None:
+    """Where the control window is, in this Mac's store; a minimised one keeps its old place."""
+    if glfw.get_window_attrib(win, glfw.ICONIFIED):
+        return
+    rect = (*glfw.get_window_pos(win), *glfw.get_window_size(win))
+    placement.save(home, rect, [], placement.screens(glfw))
+
+
+def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int:
+    """Run the panel until its window closes, it is told to go, or `--frames` run out; the exit code."""
+    args = _args(argv)
+    folder = args.dir if args.dir is not None else daemon.folder()
+    host = host if host is not None else PanelHost(folder, supervised=args.supervised)
+    stop = {"asked": False}
+
+    def asked(*_a: Any) -> None:
+        stop["asked"] = True
+
+    before = {s: signal.signal(s, asked) for s in (signal.SIGINT, signal.SIGTERM)}
+    fronting = Front().install()
+    if not glfw.init():
+        raise SystemExit(daemon.no_display("GLFW failed to initialise"))
+    home = library_home()
+    win = _window(home)
+    glfw.make_context_current(win)
+    glfw.swap_interval(1)
+    ctx = imgui.create_context()
+    apply_style()
+    load_fonts()
+    impl = ControlRenderer(win)
+    io = imgui.get_io()
+    io.config_error_recovery = True
+    io.config_error_recovery_enable_assert = False
+
+    def made(panel: Panel) -> None:
+        panel.graph_start_zoom = placement.window_zoom(glfw, win)
+        panel.nav = ui_nav.Table.load(home / ui_nav.FILE)    # the panel's own rows
+
+    host.made = made
+    host.connect()
+    last = time.perf_counter()
+    frame_s = 0.0
+    try:
+        while not (stop["asked"] or host.quitting or glfw.window_should_close(win)):
+            glfw.poll_events()
+            if fronting.take():
+                with contextlib.suppress(Exception):
+                    glfw.focus_window(win)
+            now = time.perf_counter()
+            took, last = now - last, now
+            frame_s = took if frame_s <= 0.0 else frame_s * 0.95 + took * 0.05
+            imgui.set_current_context(ctx)
+            impl.process_inputs()
+            imgui.new_frame()
+            try:
+                host.frame(win, min(took, 0.05), 1.0 / max(frame_s, 1e-6))
+            except Exception as e:  # noqa: BLE001 — a page that raises costs its frame, never the process
+                said = f"panel.draw: {type(e).__name__}: {e}"
+                if host.panel is not None:
+                    if host.panel.hot_error != said:     # said once on stderr, with where
+                        traceback.print_exc(file=sys.stderr)
+                    host.panel.hot_error = said
+            imgui.render()
+            impl.render(imgui.get_draw_data())
+            glfw.swap_buffers(win)
+            host.frames += 1
+            if args.frames and host.frames >= args.frames:
+                print(f"panel: {host.frames} frames, connected {host.connects}×", flush=True)
+                break
+            spare = FLOOR_S - (time.perf_counter() - now)
+            if spare > 0:
+                time.sleep(spare)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        with contextlib.suppress(Exception):
+            _save_place(home, win)
+        host.close()
+        if host.panel is not None:
+            with contextlib.suppress(Exception):
+                host.panel.close()
+        impl.shutdown()
+        imgui.destroy_context(ctx)
+        glfw.destroy_window(win)
+        glfw.terminate()
+        fronting.restore()
+        for s, h in before.items():
+            signal.signal(s, h)
+    return 0
+
+
+def run() -> None:
+    """The console entry point."""
+    sys.exit(main(sys.argv[1:]))
+
+
+if __name__ == "__main__":
+    run()

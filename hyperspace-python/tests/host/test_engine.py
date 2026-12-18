@@ -139,3 +139,17 @@ def test_a_crashed_engines_lock_and_files_do_not_stop_the_next_start(rig):
     assert got.returncode == cli.OK, got.stderr
     assert hs("engine", "stop").returncode == cli.OK
     assert _gone(second)
+
+
+@pytest.mark.slow
+@pytest.mark.timeout(UP_S + 4 * ASK_S)
+def test_a_panel_process_attaches_to_the_engine_draws_its_frames_and_goes(rig):
+    hs, base, _home = rig
+    pid = _started(hs("engine", "start", "--no-window", "--wait", str(UP_S), timeout=UP_S + 10), base)
+    got = hs("panel", "--frames", "60")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "panel: 60 frames, connected 1×" in got.stdout and "Traceback" not in got.stderr, got.stderr
+    st = hs("engine", "status")
+    assert st.returncode == cli.OK and f"pid {pid}" in st.stdout, st.stderr
+    assert "panel.2" not in st.stdout                         # its bye ended its session
+    assert hs("engine", "stop").returncode == cli.OK and _gone(pid)

@@ -117,7 +117,7 @@ def test_a_client_says_hello_and_reads_the_snapshot(rig, eng):
 
 def test_the_welcome_names_the_ops_and_the_verbs_the_role_may_send(rig, eng):
     w = eng.welcome
-    assert w["ops"] == [o for o in wire_server.OPS if o != "quit"]       # quit is the owner's
+    assert w["ops"] == [o for o in wire_server.OPS if o not in ("quit", *wire_server.PANEL_OPS)]  # the owner's, a panel's
     assert "set" in w["verbs"] and "load" not in w["verbs"] and w["verbs"] == sorted(w["verbs"])
     assert w["max_commands"] == wire_server.MAX_COMMANDS and w["max_bytes"] == wire_server.MAX_REQUEST
 
