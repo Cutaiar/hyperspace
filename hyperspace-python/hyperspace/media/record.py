@@ -62,7 +62,6 @@ file; only the app's exit (`close`) waits for it. Nothing here imports
 
 from __future__ import annotations
 
-import json
 import queue
 import shutil
 import sys
@@ -76,6 +75,7 @@ from typing import Any
 
 import numpy as np
 
+from .. import machinestore
 from . import live, pool
 from .publish import _Rate
 
@@ -108,7 +108,7 @@ AUDIO_BITRATE = 192_000
 POOL = 12                 # frames between the frame thread and the encoder (0.2 s at 60 fps)
 JOIN_S = 5.0              # how long the app's exit waits for a file to be finished
 MAX_FILL_S = 2.0          # a gap longer than this is left a gap, not filled with copies
-HERE = "record.here.json"
+CHOICE_KEYS = ("preset", "audio")    # this Mac's choice: keys of the store's `record`
 MADE_IN = "recording"     # the home's folder a file is made in
 SHARED = "recordings"     # the library's folder of recordings
 # BT.709 (AVCOL_PRI/TRC/SPC_BT709) and limited range (AVCOL_RANGE_MPEG), as libav numbers them
@@ -649,7 +649,7 @@ class Recorder:
     """Output 1's picture to a file (see the module docstring). The panel
     and ``record.on`` ask (`ask`); the frame carries it out (`take`,
     `publish`, `hear`). `preset` and `audio` are this Mac's choice, kept in
-    `<home>/record.here.json` (`choose`); a change applies to the next
+    the store's ``record`` namespace (`choose`); a change applies to the next
     recording. A file is made in `work` (`folder` with none) and moved to
     `folder` once whole; with no `folder` it stays in `work`. `say` is told
     each file saved or failed, once."""
@@ -930,24 +930,18 @@ class Recorder:
 
 
 def load_here(home) -> dict:
-    """{"preset": key, "audio": choice} as this Mac last chose; {} with none."""
+    """{"preset": key, "audio": choice} as this Mac last chose (the store's
+    ``record`` namespace); {} with none."""
     if home is None:
         return {}
-    try:
-        raw = json.loads((Path(home) / HERE).read_text())
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    return {k: v for k, v in raw.items() if k in ("preset", "audio") and isinstance(v, str)}
+    raw = machinestore.read(home, machinestore.RECORD)
+    return {k: v for k, v in raw.items() if k in CHOICE_KEYS and isinstance(v, str)}
 
 
 def save_here(home, chosen: dict) -> None:
-    """`chosen` into this Mac's file, whole (a temp file, then a rename)."""
-    p = Path(home) / HERE
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(chosen, indent=2, sort_keys=True) + "\n")
-    tmp.replace(p)
+    """`chosen` into this Mac's store, beside the ``record`` namespace's folder."""
+    machinestore.write(home, machinestore.RECORD,
+                       {k: v for k, v in chosen.items() if k in CHOICE_KEYS})
 
 
 # --------------------------------------------------------------------------

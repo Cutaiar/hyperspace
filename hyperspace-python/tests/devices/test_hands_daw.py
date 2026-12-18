@@ -129,7 +129,7 @@ def test_the_daw_sink_comes_through_the_list_and_only_where_the_hands_are_on(tmp
     assert daw["port"] == "My DAW" and daw["carries"] == "leap" and daw["enabled"]
     p = tmp_path / "config.toml"
     p.write_text('[[devices]]\nrole = "leap"\nkind = "hands"\nenabled = true\nout = "My DAW"\n')
-    assert next(e for e in config.devices(config.load(p)) if e["role"] == config.DAW_ROLE) == daw
+    assert next(e for e in config.devices(config.read_toml(p)) if e["role"] == config.DAW_ROLE) == daw
 
     raw = [{"role": "leap", "kind": "hands", "enabled": False, "out": "My DAW"}]
     assert not any(e["role"] == config.DAW_ROLE for e in config.listed_devices(raw, tmp_path)[0])

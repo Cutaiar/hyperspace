@@ -141,6 +141,7 @@ class Engine:
         self.held: deque[dict[str, Any]] = deque(maxlen=EVENT_HWM)   # events before a snapshot
         self.early: dict[int, dict[str, Any]] = {}       # answers to asks no longer waited on
         self.feed: dict[str, dict[str, Any]] = {}
+        self.watching: frozenset[str] | None = None      # the ids subscribed; None: any the feed says
         self.state: dict[str, Any] | None = None
         self.seq: int | None = None
         self.run: str | None = None
@@ -243,7 +244,9 @@ class Engine:
                     data = self.feed_sock.recv(zmq.NOBLOCK)
                 except zmq.Again:
                     break
-                self.feed = json.loads(data[len(self.topic):]).get("ids", {})
+                said = json.loads(data[len(self.topic):]).get("ids", {})
+                w = self.watching
+                self.feed = said if w is None else {k: v for k, v in said.items() if k in w}
 
     def _event(self, e: dict[str, Any]) -> None:
         if self.seq is None or self.stale:
@@ -286,9 +289,20 @@ class Engine:
         return self.ask({"op": "describe"})["describe"]
 
     def subscribe(self, ids: list[str]) -> dict[str, Any]:
-        """The fast feed watches `ids` (none: nothing); `feed` holds their newest values."""
-        got = self.ask({"op": "subscribe", "ids": list(ids)})["subscribed"]
-        self.feed = {}
+        """The fast feed watches `ids` (none: nothing); `feed` holds their
+        newest values, and no id it no longer watches. The feed and the
+        answer travel on different sockets, so the feed's first message may
+        land before the answer: it is kept. One the earlier subscription
+        sent may land after it, but always before the message that answers
+        this one, which the engine sends whole."""
+        before, self.watching = self.watching, None      # the new ids are not known until the answer
+        try:
+            got = self.ask({"op": "subscribe", "ids": list(ids)})["subscribed"]
+        except BaseException:
+            self.watching = before
+            raise
+        self.watching = frozenset(got["ids"])
+        self.feed = {k: v for k, v in self.feed.items() if k in self.watching}
         return got
 
     def picture(self, kind: str, pid: str = "", ids: list[str] | None = None) -> dict[str, Any]:

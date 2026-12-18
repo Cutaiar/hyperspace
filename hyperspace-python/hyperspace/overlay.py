@@ -204,7 +204,7 @@ class GlfwBackend:
 class Output:
     """The render window's output state, its params, and the once-per-frame apply."""
 
-    GATED = "off in the config: set [output] overlay = true in config.toml"
+    GATED = "off in the config: set output.overlay true in machine.json"
 
     def __init__(self, win, backend=None, *, allowed: bool = False):
         self.win = win

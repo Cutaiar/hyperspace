@@ -1,0 +1,14 @@
+{
+  "label": "mirror",
+  "pictures": [
+    "mirror-libfreenect2-depth.png",
+    "mirror-app-depth.png",
+    "mirror-app-ir.png",
+    "mirror-app-colour.png"
+  ],
+  "centre_median_m": 1.633,
+  "centre_read_share": 1.0,
+  "ir_p50": 1071.5,
+  "ir_p99": 8577.3,
+  "read_share": 0.743
+}

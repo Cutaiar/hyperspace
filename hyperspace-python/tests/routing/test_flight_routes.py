@@ -44,7 +44,7 @@ class Tilt(FakePad):
 def rig(tmp_path):
     audio, _ = engine()
     view = ViewState()
-    reg = build_registry(view, Control(audio), audio, Library(tmp_path).install)
+    reg = build_registry(view, Control(audio), audio, Library(tmp_path).meta_state)
     declare_nodes(reg, "camera", [CAM])
     table = Bindings.load(tmp_path / "bindings.json")
     router = Router(reg, table)

@@ -1,6 +1,6 @@
-"""The library's files and its install through the control API: a client
-renames, trashes, restores, moves and saves anew a patch, empties the trash,
-and opens, saves and starts an install; it reads a group's patches, the
+"""The library's files through the control API: a client renames, trashes,
+restores, moves and saves anew a patch and empties the trash; it reads a
+group's patches, the
 trash and the library's lines. The files' verbs make no undo step, every
 refusal is in the engine's words with nothing written, and every verb is the
 panel's alone."""
@@ -11,7 +11,7 @@ import pytest
 from support.undo import DT, SETTLE, boot
 
 from hyperspace import surface, undo
-from hyperspace.library import INSTALLS, LOADABLE, PATCHES
+from hyperspace.library import LOADABLE, PATCHES
 from hyperspace.surface import Batch, ClientsDevice, Command
 from hyperspace.surface.refusal import BAD_COMMAND, BAD_VALUE, FAILED, NOTHING, REFUSED, ROLE
 
@@ -112,19 +112,6 @@ def test_save_new_never_writes_over_a_file_and_a_folders_leaf_keeps_its_slash(ri
     assert rig.lib.current(LOADABLE) == f"{folder}/AC - DC"
 
 
-def test_the_install_opens_saves_and_starts_through_its_own_verbs(rig):
-    got = _send(rig, Command("install_save", INSTALLS, {"name": "club"}))
-    assert got.ok and got.results[0]["name"] == "club"
-    assert "club" in rig.api.listing(rig.panel, INSTALLS)
-    assert rig.api.lines(rig.panel)["install"]["name"] == "club"
-    meta = len(rig.meta_undo.stack)
-    assert _send(rig, Command("install_new", INSTALLS)).ok
-    assert rig.api.lines(rig.panel)["install"]["path"] is None
-    assert len(rig.meta_undo.stack) == meta + 1                 # the install's own step
-    got = _send(rig, Command("install_open", INSTALLS, {"name": "club"}))
-    assert got.ok and rig.api.lines(rig.panel)["install"]["stem"] == "club"
-
-
 def test_the_lines_read_says_the_librarys_warning_error_and_status(rig):
     rig.lib.say("loaded", warning="careful")
     rig.lib.error = "library: broken"
@@ -134,8 +121,7 @@ def test_the_lines_read_says_the_librarys_warning_error_and_status(rig):
     rig.lib.say("loaded")
     again = rig.api.lines(rig.panel)["said"]
     assert again["status"] == got["said"]["status"] + 1 and again["warning"] == got["said"]["warning"]
-    assert got["install"]["dirty"] is not None
-    assert rig.api.lines(rig.panel, dirty=False)["install"]["dirty"] is None
+    assert got["meta"] == ""                         # the meta controller saves
     assert rig.api.lines(rig.panel, dirty="no").code == "bad-value"
 
 
@@ -154,8 +140,6 @@ def test_the_strip_read_names_the_folder_and_whether_the_deck_is_on_air(rig):
     (Command("move_patch", LOADABLE, {"name": "moo", "folder": "no such"}), NOTHING),
     (Command("save_new", GROUP, {"name": "x"}), REFUSED),
     (Command("save_new", LOADABLE, {"name": "  "}), BAD_VALUE),
-    (Command("install_open", INSTALLS, {"name": "nothing such"}), NOTHING),
-    (Command("install_new", LOADABLE), BAD_COMMAND),
     (Command("trash", "../view", {"name": "x"}), BAD_COMMAND),
 ])
 def test_a_files_verb_the_engine_cannot_take_is_refused_in_its_words(rig, cmd, code):
@@ -178,8 +162,7 @@ def test_the_files_verbs_are_the_panels_alone_and_each_a_batch_of_its_own(rig):
     _saved(rig, "moo")
     t = rig.api.hello("telephone")
     for cmd in (Command("rename_patch", LOADABLE, {"name": "moo", "to": "x"}),
-                Command("trash", LOADABLE, {"name": "moo"}), Command("empty_trash"),
-                Command("install_new", INSTALLS)):
+                Command("trash", LOADABLE, {"name": "moo"}), Command("empty_trash")):
         got = _send(rig, cmd, c=t)
         assert not got.ok and got.refusal.code == ROLE
     got = _send(rig, Command("set", PID, {"norm": 0.5}), Command("trash", LOADABLE, {"name": "moo"}))

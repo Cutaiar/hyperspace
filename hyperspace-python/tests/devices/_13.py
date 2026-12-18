@@ -1,25 +1,20 @@
 """Helpers the display-hotplug tests of this part share: a stand-in monitor list and window
-system, a launch as `app.main` makes one with a `Hotplug` over it, and its rows."""
+system, a launch as `app.main` makes one with a `Hotplug` over it, and its rows; and the
+device list of a meta controller holding a kit of analyzers."""
 
 from __future__ import annotations
 
-import json
-import threading
 from dataclasses import dataclass
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from support.devicelist import XBOX, toml
 
-from hyperspace import app, config, devicelist, placement
-from hyperspace.devicelist import FILE, SCHEMA, DeviceList, midi_entry, pad_entry
+from hyperspace import app, config, detected, groupmeta, placement
 from hyperspace.displays import CONTROL, DisplayList, Running, row, wanted
 from hyperspace.hotplug import Hotplug
 from hyperspace.outputs import Root
 from hyperspace.overlay import GlfwBackend, Output
 from hyperspace.pacing import Pacer
-from hyperspace.pads import models
 
 
 @dataclass(eq=False)
@@ -199,7 +194,8 @@ class Rig:
         monkeypatch.setattr(app.Presenter, "release", release)
         (tmp_path / "Drive").mkdir(exist_ok=True)
         (tmp_path / "home").mkdir(exist_ok=True)
-        self.store = DisplayList(tmp_path / "Drive", tmp_path / "home", seed=rows)
+        (tmp_path / "home").mkdir(exist_ok=True)
+        self.store = DisplayList(tmp_path / "home", seed=rows)
         self.store.sync()
         scr = placement.screens(g)
         cfg = {"output": dict(config.DEFAULTS["output"])}
@@ -297,14 +293,6 @@ def _pair(rig):
 
 # ---------------------------------------------------------------- the shared device list
 
-LIST = [{"role": "pad", "kind": "gamepad", "controller": "any"},
-        {"role": "apc40", "kind": "midi", "port": "APC40"},
-        {"role": "p2", "kind": "gamepad", "controller": "edge", "light": "#ff0000"}]
-EDGE = pad_entry(models.MODELS["edge"])
-LAUNCH = midi_entry("Launch Control XL")
-WAIT_S = devicelist.SYNC_S       # how long a test waits on a worker's own signal: a ceiling, never a pace
-
-
 class Clock:
     t = 100.0
 
@@ -325,123 +313,10 @@ def macs(tmp_path):
     return homes(tmp_path)
 
 
-def looked(store) -> bool:
-    """A whole cycle of the worker, then what the registry's `watch` would ask."""
-    store.sync()
-    return store.look()
-
-
-def opened(cfg, home) -> DeviceList:
-    """A launch, and its own files written, as they are long before the next one."""
-    store = DeviceList.open(cfg, home)
-    store.sync()
+def analyzer_set(home, kit) -> detected.DeviceSet:
+    """The device list a launch on `home` watches, its meta controller holding `kit`'s
+    analyzers (an interface is listed by the analyzers that tap it)."""
+    held = {str(e["role"]): groupmeta.definition(e) for e in kit if e.get("kind") == "analyzer"}
+    store = detected.DeviceSet(detected.Detector(home, scans={}), analyzers=lambda: held)
+    store.checked()
     return store
-
-
-def lands(root, raw) -> None:
-    """Drive puts a list in the folder, from the other Mac."""
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "devices": raw}))
-
-
-def broken(root, home):
-    """A launch whose config.toml didn't read, though the library's path is known."""
-    cfg = toml(home, "[library")
-    cfg["library"]["path"] = str(root)
-    return opened(cfg, home)
-
-
-class Stalled:
-    """The shared folder as a File Provider having a bad day: every touch of it blocks its
-    worker until `free` is set. This Mac's own folder answers at once. **The frame's thread
-    doesn't block here, it fails by name:** a touch of the disk, a wait on a worker or a
-    `_put`, from the thread that built this while `watching`. A stopwatch would only say how
-    busy the machine was."""
-
-    PATH_CALLS = ("stat", "read_bytes", "read_text", "write_text", "write_bytes", "replace",
-                  "unlink", "is_dir", "exists", "open")
-
-    def __init__(self, monkeypatch, *folders):
-        self.free = threading.Event()
-        self.touched = threading.Event()
-        self.touches = 0
-        self.frame = threading.current_thread()
-        self.watching = False
-        self.on_frame: list[str] = []
-        self.folders = tuple(str(f) for f in folders)
-        real_stat, real_read, real_put, real_wait = (devicelist._stat, devicelist._read, devicelist._put,
-                                                     devicelist._Worker.wait)
-
-        def stalled(what):
-            self.frame_may_not(what)
-            self.touches += 1
-            self.touched.set()
-            self.free.wait(WAIT_S)
-
-        def stat(path, r):
-            stalled("_stat")
-            return real_stat(path, r)
-
-        def read(path, r):
-            stalled("_read")
-            return real_read(path, r)
-
-        def put(path, *a, **k):
-            self.frame_may_not("_put")
-            return real_put(path, *a, **k)
-
-        def wait(worker, timeout):
-            self.frame_may_not("_Worker.wait")
-            return real_wait(worker, timeout)
-        monkeypatch.setattr(devicelist, "_stat", stat)
-        monkeypatch.setattr(devicelist, "_read", read)
-        monkeypatch.setattr(devicelist, "_put", put)
-        monkeypatch.setattr(devicelist._Worker, "wait", wait)
-        for name in self.PATH_CALLS:
-            monkeypatch.setattr(Path, name, self._watched(getattr(Path, name), name))
-
-    def _watched(self, real, name):
-        def call(path, *a, **k):
-            if str(path).startswith(self.folders):
-                self.frame_may_not(f"Path.{name}")
-            return real(path, *a, **k)
-        return call
-
-    def frame_may_not(self, what: str) -> None:
-        if self.watching and threading.current_thread() is self.frame:
-            self.on_frame.append(what)
-            raise AssertionError(f"{what} on the frame's thread")
-
-
-def frames(store, clock, disk) -> None:
-    """All a frame or the panel asks of the list, with the library stalled."""
-    disk.watching = True
-    try:
-        for _ in range(200):
-            clock.t += 0.5
-            store.look()
-            store.role_for(XBOX)
-        assert store.adopt(XBOX) == "xbox"
-        store.set_here("xbox", True)
-        store.look()
-        assert store.checked()[0][-1]["role"] != ""
-    finally:
-        disk.watching = False
-
-
-
-class BusyHome:
-    """This Mac's folder too busy for the worker: its writes wait at `gate`. The quit's own
-    doesn't, as it's on the thread that built this."""
-
-    def __init__(self, monkeypatch):
-        self.gate = threading.Event()
-        self.reached = threading.Event()
-        frame, real = threading.current_thread(), devicelist._put
-
-        def put(path, *a, **k):
-            if threading.current_thread() is not frame:
-                self.reached.set()
-                self.gate.wait(WAIT_S)
-            return real(path, *a, **k)
-        monkeypatch.setattr(devicelist, "_put", put)
-

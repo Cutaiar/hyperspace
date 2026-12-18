@@ -441,7 +441,7 @@ def _pan(state: TotemState, motion, reg, dt: float, pad=None) -> None:
 
 
 def configured_on(cfg) -> bool:
-    """`[totem] on = true` in config.toml? (config.load keeps only a table
-    and reports a scalar `totem = true` in cfg["error"].)"""
+    """``"on": true`` in the store's `totem` namespace? (config.load keeps only a
+    table and reports a scalar `totem` in cfg["error"].)"""
     section = cfg.get("totem")
     return isinstance(section, dict) and section.get("on") is True

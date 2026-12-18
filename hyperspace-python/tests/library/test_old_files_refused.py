@@ -1,9 +1,9 @@
 """The app reads the current schema of each file and nothing else: a
-loadable patch of an older schema, an older patch or module preset, and a
-show from before install files and an older install file are each refused whole, in words naming
-tools/migrate_library.py — nothing lands, nothing is rewritten, the file is
+loadable patch of an older schema and an older patch or module preset are
+each refused whole, in words naming tools/migrate_library.py — nothing lands, nothing is rewritten, the file is
 byte for byte as it was, and the app goes on. A newer build's file says to
-update this one; a schema no build wrote is no file of the kind."""
+update this one; a schema no build wrote is no file of the kind. An install
+file or a show is not read at all."""
 
 from __future__ import annotations
 
@@ -14,12 +14,11 @@ import shutil
 from pathlib import Path
 
 import pytest
-from conftest import opened_last
 from support.analyzer import engine
 
 from hyperspace import headless, loadable, patches, schema
 from hyperspace.control import Control
-from hyperspace.library import INSTALL_SCHEMA, INSTALLS, LOADABLE, PATCHES, Library, LibraryError
+from hyperspace.library import INSTALLS, LOADABLE, PATCHES, Library, LibraryError
 from hyperspace.params import build_registry
 from hyperspace.view import ViewState
 from tools.migration import fragments
@@ -121,54 +120,22 @@ OLD_INSTALL = {"schema": "hyperspace.install/1", "name": "old", "bank": ["X"], "
                "modules": {"band": "Balanced"}}
 
 
-@pytest.mark.parametrize("old", ["hyperspace.project/2", "hyperspace.project/3",
-                                 "hyperspace.install/1"])
-def test_an_old_show_or_install_is_refused_whole_and_left_untouched(tmp_path, old):
-    app = headless.make_app(tmp_path)
-    tuning = app.lib.install.session
+@pytest.mark.parametrize("old", ["hyperspace.project/2", "hyperspace.install/1",
+                                 "hyperspace.install/2"])
+def test_an_install_or_show_in_the_library_is_never_read_and_left_untouched(tmp_path, old):
+    """Installs are an older build's: a launch is on this Mac's meta
+    controller, and the file is the migration's, byte for byte as it was."""
     path = tmp_path / INSTALLS / "old.json"
-    was = _write(path, {**OLD_INSTALL, "schema": old, "session": {"tempo.bpm": 99.0}})
-    with pytest.raises(LibraryError) as e:
-        app.lib.install.load("old")
-    assert INSTALL_SCHEMA == "hyperspace.install/2"
-    assert str(e.value) == (f"old.json is a {old} file: this build reads "
-                            f"{INSTALL_SCHEMA} only — {TOOL}. The file is untouched")
-    assert app.lib.install.session == tuning and app.lib.install.bank[0] is None
-    assert _as_it_was(path, was)
-
-
-def test_a_launch_on_a_remembered_old_install_opens_untitled_in_words(tmp_path):
-    path = tmp_path / INSTALLS / "old.json"
-    was = _write(path, OLD_INSTALL)
+    was = _write(path, {**OLD_INSTALL, "schema": old})
     audio, _lst = engine()
     control = Control(audio)
-    launch = Library(opened_last(tmp_path, "old"), period=0.0)
-    reg = build_registry(ViewState(), control, audio, launch.install)
+    launch = Library(tmp_path, period=0.0)
+    reg = build_registry(ViewState(), control, audio, launch.meta_state)
     control.library = launch
     launch.attach(reg)
-    assert launch.install.path is None and launch.install.bank[0] is None
-    assert "old.json is a hyperspace.install/1 file" in launch.error and TOOL in launch.error
-    with pytest.raises(LibraryError, match=TOOL):
-        launch.install.save("old")
-    assert launch.install.path is None and _as_it_was(path, was)
-
-
-@pytest.mark.parametrize("old", ["hyperspace.project/2", "hyperspace.install/1"])
-def test_a_save_never_writes_over_an_old_show_or_install(tmp_path, old):
-    """Saving an install over a file that holds an old show or install is
-    refused in the same words: the old file stays, byte for byte, for the
-    tool, and the open install keeps its own name and file."""
-    app = headless.make_app(tmp_path)
-    path = tmp_path / "installs" / "room.json"
-    was = _write(path, {**OLD_INSTALL, "schema": old, "name": "Room",
-                        "session": {"tempo.bpm": 99.0}})
-    pr = app.lib.install
-    held = (pr.name, pr.path)
-    assert pr.path_for("Room") == path
-    with pytest.raises(LibraryError, match=f"not written: room.json is a "
-                                           f"{old} file: .* {TOOL}"):
-        pr.save("Room")
-    assert _as_it_was(path, was) and (pr.name, pr.path) == held
+    launch.close_meta()
+    assert launch.meta_state.bank[0] is None and launch.error == ""
+    assert _as_it_was(path, was)
 
 
 def test_the_tools_ladder_lifts_every_fragment_to_the_current_patch():

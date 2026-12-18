@@ -6,7 +6,7 @@
 
 FOLDER is the library (the folder holding ``loadable/``), or its ``loadable/``
 (or old ``presets/``) folder itself; ``--library PATH`` says the same. With
-neither, the library is config.toml's ``[library] path``, else the home.
+neither, the library is machine.json's ``library.path``, else the home.
 
 Run it on the library with Hyperspace closed: a dry run first, then
 ``--apply``. The look is `ghost.SHOW_LOOK` (on, BONES, PLAIN), the one the
@@ -213,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("folder", type=Path, nargs="?", default=None,
                     help="the library, or its loadable/ folder (as --library)")
     ap.add_argument("--library", type=Path, default=None,
-                    help="the library folder (default: config.toml's [library] path, else the home)")
+                    help="the library folder (default: machine.json's library.path, else the home)")
     ap.add_argument("--apply", action="store_true",
                     help="back the library up, then write; the default is a dry run")
     ap.add_argument("--values", action="store_true", help="say every value that moves")

@@ -189,3 +189,18 @@ def test_save_as_patch_writes_its_own_file_only(rig):
     saved, said = patches.select(spec, None, ids)
     assert saved.render == ("scene", "warp.1") and saved.envs == ()
     assert len(said) == 2
+
+
+def test_a_picture_cables_insert_menu_opens_the_patch_picker_on_that_cable(rig):
+    from hyperspace import ui_menu
+    from hyperspace import ui_patch_picker as pick
+    cable = run_cable(rig)
+    m = ui_menu.Menu("graph.cable")
+    ui_graph._cable_menu(rig.panel, ui_graph._state(rig.panel)["view"], cable, (10.0, 20.0), m)
+    insert = next(r for r in m.rows if r.label == "insert")
+    row = next(r for r in insert.rows if r.id == "graph.insert.patches")
+    m.pick(row.id)
+    st = ui_graph._state(rig.panel)
+    assert pick.state(st)["cable"] == cable.id and pick.state(st)["at"] == (10.0, 20.0)
+    frame(rig.panel, "graph")
+    assert pick.state(st).get("up")

@@ -14,7 +14,7 @@ def make(tmp_path):
     control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path)
-    project = lib.install
+    project = lib.meta_state
     reg = build_registry(view, control, audio, project)
     declare_nodes(reg, "pattern", [PATTERN])
     declare_nodes(reg, "instances", ["instances.1"])

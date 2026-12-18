@@ -62,7 +62,7 @@ class Hidden:
         load_fonts()
         self.impl = GlfwRenderer(self.win)
         self.r = r = demo.boot()
-        self.panel = panel = Panel(r.control, r.audio, bank=r.lib.install,
+        self.panel = panel = Panel(r.control, r.audio, bank=r.lib.meta_state,
                                    registry=r.reg, library=r.lib)
         panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
         panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
