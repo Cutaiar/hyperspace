@@ -1292,7 +1292,7 @@ def json_value(doc: Any) -> Any:
         return [json_value(v) for v in doc]
     if not isinstance(doc, dict):
         return doc
-    tag, v = doc.get("$"), doc.get("v")
+    tag, v = str(doc.get("$")), doc.get("v", ())
     if tag == "float":
         return NONFINITE[v]
     if tag == "tuple":
@@ -1302,7 +1302,7 @@ def json_value(doc: Any) -> Any:
     if tag == "set":
         return {json_value(x) for x in v}
     if tag == "dict":
-        return {k: json_value(x) for k, x in v.items()}
+        return {k: json_value(x) for k, x in dict(v).items()}
     if tag == "pairs":
         return {json_value(k): json_value(x) for k, x in v}
     return VALUES[tag](**{k: json_value(x) for k, x in doc.items() if k != "$"})
@@ -1380,8 +1380,8 @@ def _pins_json(pins: dict[str, tuple[str, str]], t: Tables) -> list:
     for pin, (nid, pid) in pins.items():
         hit = where.get(pin)
         port = t.ports[hit[0]] if hit is not None else None
-        if port is not None and port.id == pid and owner.get(id(port)) == nid:
-            out.append(list(hit))
+        if hit is not None and port is not None and port.id == pid and owner.get(id(port)) == nid:
+            out.append([hit[0], hit[1]])
         else:
             out.append([pin, nid, pid])
     return out
@@ -1525,7 +1525,9 @@ class Held:
         self.serial: int | None = None
 
     def since(self) -> list[int] | None:
-        return None if self.view is None else [self.shape, self.serial]
+        if self.view is None or self.shape is None or self.serial is None:
+            return None
+        return [self.shape, self.serial]
 
     def take(self, doc: Any) -> View | None:
         if not isinstance(doc, dict):
@@ -1533,7 +1535,7 @@ class Held:
             return None
         if "view" in doc:
             self.view, self.tables = from_view_json(doc["view"])
-        elif doc.get("shape") != self.shape or self.view is None:
+        elif doc.get("shape") != self.shape or self.view is None or self.tables is None:
             self.view = self.tables = None      # what it answered is of a view not held
             return None
         elif "readings" in doc:

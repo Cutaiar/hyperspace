@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import imgui
 from support.graphview import _in_editor
-from support.ui_shell import answered, frame, graph_menus
+from support.ui_shell import answered, frame, graph_menus, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import graph as G
@@ -99,7 +99,7 @@ def test_a_group_made_taken_apart_and_remade_by_the_mouse(rig, monkeypatch):
     assert [g["id"] for g in pre.groups] == ["group.2"]
     escape(rig)
     frame(rig.panel)
-    # 4. open it, click a member, Delete: out of the list on that frame
+    # 4. open it, click a member, Delete: out of the list once the drop lands
     assert answered(rig.panel, ui_graph.set_open(rig.panel, "group.2", True)) is None
     frame(rig.panel)
     frame(rig.panel)
@@ -108,8 +108,9 @@ def test_a_group_made_taken_apart_and_remade_by_the_mouse(rig, monkeypatch):
     io = imgui.get_io()
     io.add_key_event(imgui.Key.delete, True)
     frame(rig.panel)                    # the key queues the selection for the editor…
-    frame(rig.panel)                    # …whose query on this frame drops the node
+    frame(rig.panel)                    # …whose query on this frame asks the node's drop…
     io.add_key_event(imgui.Key.delete, False)
+    landed(rig.panel)                   # …which lands in the next slot
     assert pre.groups == [{"id": "group.2", "name": "group 2", "nodes": ["render:acid.1"],
                            "open": True}], (pre.groups, st["note"], st["said"])
     assert "wobble.1" not in {w.src for w in pre.graph.spec.wires}

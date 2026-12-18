@@ -222,6 +222,8 @@ class PanelClient:
     _decks: tuple[dict[str, Any] | None, ...]
     _wants: tuple[dict[str, Any], ...]
     _groups: dict[tuple[str, str], dict[str, Any] | None]
+    answers: list[tuple[Asked, Callable[[Reply], Any] | None, Reply]]
+    _dry: Dry
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
