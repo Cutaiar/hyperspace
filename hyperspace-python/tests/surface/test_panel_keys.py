@@ -182,6 +182,50 @@ def test_tab_goes_through_a_text_field_to_the_rows_but_not_through_the_palette(f
     assert keys.pressed(TAB)
 
 
+def test_a_held_panel_key_never_fires_again_after_a_stall_or_a_claim(fake):
+    """A press is a panel's only edge: a key it holds past a stall (its
+    session silent past `STALE_S`), or the ⌘V it claimed for itself and
+    left out of its presses, is down and fires nothing."""
+    panels = _Panels()
+    keys = app.Keys("render", None, panels=panels)
+    panels.say(down=[B], pressed=[(B, 0)])
+    keys.begin()
+    assert keys.pressed(B)
+    panels.k.at -= K.STALE_S                        # the engine stalled
+    keys.begin()
+    assert not keys.down(B) and not keys.pressed(B)
+    panels.say(down=[B])                            # its resend, the key still held
+    keys.begin()
+    assert keys.down(B) and not keys.pressed(B)
+    panels.say(down=[SUPER, glfw.KEY_V], pressed=[(SUPER, K.MOD_SUPER)])
+    keys.begin()
+    assert keys.super() and not keys.pressed(glfw.KEY_V)
+
+
+def test_each_panel_press_reads_with_its_own_modifiers(fake):
+    panels = _Panels()
+    keys = app.Keys("render", None, panels=panels)
+    panels.say(pressed=[(B, 0), (glfw.KEY_C, K.MOD_SHIFT)])
+    keys.begin()
+    assert not keys.shift()                         # not every press held it
+    assert keys.pressed(B) and not keys.shift()
+    assert keys.pressed(glfw.KEY_C) and keys.shift()
+
+
+def test_cmd_z_goes_by_the_window_it_was_pressed_in(fake):
+    """With a panel in the app's own process too, ⌘Z goes by that panel's
+    place unless the press came from a panel process's window."""
+    panels = _Panels()
+    keys = app.Keys("render", None, panels=panels)
+    panels.say(where=True, pressed=[(Z, K.MOD_SUPER)])
+    keys.begin()
+    assert keys.where(lambda: "here") == "here"     # no press read yet
+    assert keys.pressed(Z) and keys.where(lambda: "here") is True
+    fake.keys.add(("render", glfw.KEY_X))
+    keys.begin()
+    assert keys.pressed(glfw.KEY_X) and keys.where(lambda: "here") == "here"
+
+
 def test_cmd_z_goes_by_where_the_panel_said_the_mouse_is(fake):
     """``where`` is the panel's `in_meta_section`, read by `undo.where` as
     the in-process panel's is."""

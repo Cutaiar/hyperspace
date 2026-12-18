@@ -314,19 +314,21 @@ class PanelClient:
     def _read_events(self, events: list[dict[str, Any]]) -> None:
         """The frame's events (read once a frame from the panel's one place in
         the feed, `seq` and `run`): the presses kept for the panel's own rows
-        (`take_presses`), and the files dropped on an output window that the
-        engine handed this panel (`take_dropped`). A gap loses only those."""
+        (`take_presses`), and whether the engine kept files dropped on an
+        output window for this panel (`take_dropped`). A gap loses only those."""
         presses = self.__dict__.setdefault("presses", [])
         presses += [(e["source"], e.get("layer")) for e in events if e.get("kind") == "pressed"]
-        dropped = self.__dict__.setdefault("dropped", [])
-        dropped += [str(p) for e in events if e.get("kind") == "dropped" and e.get("to") == self.me.id
-                    for p in e.get("paths", ())]
+        if any(e.get("kind") == "dropped" and e.get("to") == self.me.id for e in events):
+            self.__dict__["dropped"] = True
 
     def take_dropped(self) -> list[str]:
-        """The paths of the files dropped on an output window since the last
-        take (`Surface.dropped`), for the panel's own intake (`ui_media`)."""
-        got, self.__dict__["dropped"] = self.__dict__.get("dropped", []), []
-        return got
+        """The paths of the files dropped on an output window that the engine
+        kept for this panel (`Surface.take_dropped`), asked only once an event
+        said there are some, for the panel's own intake (`ui_media`)."""
+        if not self.__dict__.pop("dropped", False):
+            return []
+        got = self.api.take_dropped(self.me)
+        return [str(p) for p in got] if isinstance(got, list) else []
 
     def keys(self, keys: dict[str, Any]) -> Refusal | None:
         """The panel window's keys this frame (`surface.keys`, a ``keys``

@@ -23,8 +23,9 @@ them, then what is left goes to the engine as one ``keys`` message
 key rows; then the panel's own rows hear the same presses (`ui_nav.keys`),
 settled over the engine's rows (`PanelClient.key_chords`). A message is sent
 when anything in it changed, and at least every `surface.keys.RESEND_S`
-while a key is down, so the engine never holds a key a silent panel let go.
-A key counts for the panel's own rows by the same rule as for the engine's
+while a key is down, so the engine never holds a key a silent panel let go;
+its rows when they change, after a refusal and at least every
+`surface.keys.CHORDS_S` it sends, so a new session hears them. A key counts for the panel's own rows by the same rule as for the engine's
 (`surface.keys.free`)."""
 
 from __future__ import annotations
@@ -83,6 +84,7 @@ class Reader:
         self.typing = self.menu = False
         self.last: dict[str, Any] | None = None     # the last message sent, but its presses and chords
         self.chords: list | None = None             # the chords it last sent
+        self.chords_at = float("-inf")
         self.sent_at = float("-inf")
 
     def poll(self, typing: bool, menu: bool) -> None:
@@ -136,8 +138,8 @@ class Reader:
         if quiet and (not self.down or now - self.sent_at < wire_keys.RESEND_S):
             return None
         self.last, self.sent_at = state, now
-        if chords != self.chords:
-            self.chords = chords
+        if chords != self.chords or now - self.chords_at >= wire_keys.CHORDS_S:
+            self.chords, self.chords_at = chords, now
             return {**doc, "chords": chords}
         return doc
 
@@ -153,8 +155,8 @@ def frame(panel: Any, reader: Reader, io: Any) -> None:  # DEBT: output-window-k
     claim(panel, reader)
     client = ui_client.of(panel)
     doc = reader.message(panel)
-    if client is not None and doc is not None:
-        client.keys(doc)
+    if client is not None and doc is not None and client.keys(doc) is not None:
+        reader.chords = None                    # refused: the rows are said again next time
     ui_nav.keys(panel, reader, beside=client.key_chords() if client is not None else ())
     if ui_command.asked(panel):
         with contextlib.suppress(Exception):    # a window that cannot take focus keeps going

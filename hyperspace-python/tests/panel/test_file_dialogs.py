@@ -136,8 +136,12 @@ def test_a_file_dropped_on_an_output_window_goes_to_the_first_panels_intake(rig,
     api = rig.api                                   # the engine's side: its window's drop
     other = api.hello("telephone", role="performer")
     later = api.hello("panel", role=PANEL)          # a second panel, after the first
+    seq = api.events(-1)["seq"]
     to = api.dropped([str(png)])
     assert to == ui_client.of(rig.panel).me.id and to not in (other.id, later.id)
+    said = [e for e in api.events(seq)["events"] if e["kind"] == "dropped"]
+    assert len(said) == 1 and said[0]["to"] == to and "paths" not in said[0]   # whose, never what
+    assert api.take_dropped(other) == [] and api.take_dropped(later) == []
     ui_client.frame(rig.panel)                      # the event read
     ui_media.poll_intake(rig.panel)                 # taken in, as a drop on its own window
     ui_client.frame(rig.panel)                      # …and landed

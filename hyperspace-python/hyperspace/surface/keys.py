@@ -12,7 +12,9 @@ A message is one JSON object:
      "menu": bool,                   a menu's search field or the command palette has it
      "where": false | true | "<stack>" | null,   what ⌘Z goes by (`undo.where`)
      "chords": [[name, [modifier, ...]], ...]}   the panel's own key rows (`ui_nav.key_chords`);
-                                                 left out: as the last message said
+                                                 left out: as the last message said (a panel
+                                                 says them when they change, after a refusal,
+                                                 and at least every `CHORDS_S` it sends)
 
 A key is a GLFW key code and `mods` GLFW's modifier bits (`MOD_SHIFT` …); the
 modifiers are spelled as a key row spells them (``SHIFT``, ``SUPER``,
@@ -26,6 +28,9 @@ message that carried it.
 what the session holds down and its flags; its presses are added to those
 not yet taken (at most `KEPT`), so a tap shorter than a frame of either side
 is still one press, taken once by the next engine frame (`take_presses`).
+A press is the only edge a panel makes: a key that is down with no press
+(held since before a stall, or a chord the panel claimed for itself) fires
+nothing.
 
 **Nothing stays down.** The state is the session's: the session ends, and
 what it held goes with it (`ClientsDevice.panel_keys` keeps only live
@@ -55,6 +60,7 @@ MAX_CHORDS = 256            # chords one message may carry
 KEPT = 64                   # presses a session keeps untaken; older ones go first
 STALE_S = 0.5               # silence after which a session holds nothing down
 RESEND_S = 0.1              # a panel's longest silence while a key is down
+CHORDS_S = 1.0              # a panel's longest wait to say its rows again, in a message it sends
 
 WORDS = "keys takes {what}, not {got!r}"
 

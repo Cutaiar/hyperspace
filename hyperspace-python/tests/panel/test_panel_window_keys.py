@@ -175,3 +175,23 @@ def test_a_message_goes_on_a_change_and_again_while_a_key_is_held(rig):
     win.held.clear()
     r.poll(False, False)
     assert r.message(panel)["down"] == []                         # let go: said at once
+
+
+def test_the_rows_are_said_again_after_a_while_and_after_a_refusal(rig, monkeypatch):
+    panel = rig.panel
+    win, clock = Window(), Clock()
+    r = _reader(win, clock)
+    r.poll(False, False)
+    assert "chords" in r.message(panel)
+    win.held.add(glfw.KEY_B)
+    r.poll(False, False)
+    assert "chords" not in r.message(panel)
+    clock.t += K.CHORDS_S
+    win.held.clear()
+    r.poll(False, False)
+    assert "chords" in r.message(panel)             # a new session hears them in time
+    client = rig.panel.client
+    monkeypatch.setattr(client, "keys", lambda doc: K.read([]))      # refused
+    win.held.add(glfw.KEY_B)
+    ui_keys.frame(panel, r, _io())
+    assert r.chords is None

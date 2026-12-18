@@ -1561,14 +1561,16 @@ class Keys:
         self.from_panels: frozenset[int] = frozenset()      # down in a panel window, and counting
         self.in_panels: frozenset[int] = frozenset()        # down in a panel window at all
         self.panel_presses: dict[int, int] = {}             # key → mods, pressed there since the last frame
-        self.panel_mods = 0                                  # the modifiers those presses were made with
+        self.panel_mods = 0             # the modifiers of the panel press read last, else every one's
         self.panel_chords: list[tuple[str, frozenset[str]]] = []
         self.panel_where: bool | str | None = False
+        self.from_panel = False         # the last press read was a panel session's
 
     def begin(self, now: float | None = None) -> None:
         """Once a frame, before any key is read: what every panel session
         holds down and pressed since the last frame (`PanelKeys`), its
         presses taken."""
+        self.from_panel = False
         panels = getattr(self, "panels", None)
         got = panels() if panels is not None else []
         if not got:
@@ -1592,42 +1594,58 @@ class Keys:
                 where, latest = k.where, k.at
         self.from_panels, self.in_panels = frozenset(down), frozenset(raw)
         self.panel_presses = presses
-        mods = 0
+        # until a press is read, the modifiers every press was made with
+        mods = -1
         for m in presses.values():
-            mods |= m
-        self.panel_mods = mods
+            mods &= m
+        self.panel_mods = max(mods, 0)
         self.panel_chords, self.panel_where = chords, where
 
-    def where(self) -> bool | str | None:
-        """What ⌘Z goes by as the panel session heard last said it
-        (`undo.where`): False (the deck's stack) with none."""
-        return getattr(self, "panel_where", False)
+    def where(self, here: Callable[[], Any] | None = None) -> bool | str | None:
+        """What ⌘Z goes by (`undo.where`): where the panel session heard
+        last said it was, when the last press read came from a panel
+        session or there is no `here` to ask (no panel in this process);
+        else `here()`, the in-process panel's own answer. False with none."""
+        if here is None or getattr(self, "from_panel", False):
+            return getattr(self, "panel_where", False)
+        return here()
 
     def chords(self) -> list[tuple[str, frozenset[str]]]:
         """The panel sessions' own key rows as (key name, modifiers), for
         the engine's rows to settle a chord with (`Router.keys`)."""
         return getattr(self, "panel_chords", [])
 
-    def _down(self, key: int) -> bool:
+    def _here(self, key: int) -> bool:
+        """Down in one of this process's windows, and counting."""
         if self.render_win is not None and glfw.get_key(self.render_win, key) == glfw.PRESS:
             return True
         for win in getattr(self, "more", ()):
             if glfw.get_key(win, key) == glfw.PRESS:
                 return True
-        if key in getattr(self, "from_panels", ()):
-            return True
         if self.ctrl_win is None:
             return False
         free = not self.typing or (key in self.THROUGH and not getattr(self, "menu", False))
         return free and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
 
+    def _down(self, key: int) -> bool:
+        return self._here(key) or key in getattr(self, "from_panels", ())
+
     def pressed(self, key: int) -> bool:
-        down = self._down(key)
+        """An edge: down now in a window here and not at the last ask, or
+        pressed in a panel window since the last frame (a panel session's
+        press is its own edge, never its held keys')."""
+        here = self._here(key)
         was = self.prev.get(key, False)
-        self.prev[key] = (down or key in getattr(self, "in_panels", ())
+        self.prev[key] = (here or key in getattr(self, "in_panels", ())
                           or (self.ctrl_win is not None and glfw.get_key(self.ctrl_win, key) == glfw.PRESS))
-        tapped = getattr(self, "panel_presses", {}).pop(key, None) is not None
-        return (down and not was) or tapped
+        mods = getattr(self, "panel_presses", {}).pop(key, None)
+        if here and not was:
+            self.from_panel = False
+            return True
+        if mods is not None:
+            self.from_panel, self.panel_mods = True, mods
+            return True
+        return False
 
     def held(self, key: int, now: float) -> float:
         """Seconds the key has been continuously down at the frame's `now`;
@@ -1644,7 +1662,8 @@ class Keys:
         return self.down(*keys) or bool(getattr(self, "panel_mods", 0) & bit)
 
     # the modifier state the routing table's key rows read ("key:SHIFT+B"); a
-    # panel session's press counts with the modifiers it was made with
+    # panel session's press counts with the modifiers it was made with: the
+    # last one read's, or before any is read, those every one of them held
     def shift(self) -> bool:
         return self._mod(panel_keys.MOD_SHIFT, glfw.KEY_LEFT_SHIFT, glfw.KEY_RIGHT_SHIFT)
 
@@ -2848,9 +2867,6 @@ def main(argv: list[str] | None = None) -> None:
     meta.playing = panel.playing = playlist.Playing(meta, library, fade)
     playlist.register(deck.reg, meta.playing)
     playlist.at_launch(meta.playing, library.meta_state)     # `plays` in the meta controller
-    # what ⌘Z goes by; read off the class each time, as a reloaded
-    # `ui.py` re-classes the panel and a bound method would keep the old function
-    undos.where(lambda: panel.in_meta_section())
     device_reg.point(meta.pointer, meta.panel_pointer)
     # the control API: a client's batches land after every listed device, in the
     # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
@@ -2961,6 +2977,12 @@ def main(argv: list[str] | None = None) -> None:
     # …and from every panel session in another process, as each last said (`surface.keys`)
     keys = Keys(render_win, ctrl_win, [w for w in _slot_windows(slots) if w is not render_win],
                 panels=lambda: device_reg.clients.panel_keys())   # (read off the class: a reload)
+
+    # what ⌘Z goes by: the panel's place under the mouse, or a panel process's
+    # when the press came from its window (`Keys.where`); read off the class each
+    # time, as a reloaded `ui.py` re-classes the panel and a bound method would
+    # keep the old function
+    undos.where(lambda: keys.where(lambda: panel.in_meta_section()))
 
     def on_drop(_win: Any, paths: Any) -> None:    # (pyGLFW passes the list of paths)
         api.dropped(list(paths))                    # the first panel's to take in
