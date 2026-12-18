@@ -165,8 +165,8 @@ def _mapped(cache: dict, table: Any, model: Any, role: str, number: Callable[[],
     making numbered by `number`."""
     key = _key(table, model, role)
     got = cache.get((id(table), role))
-    if got is not None and got[0] == key and got[1] is table:
-        return got[2]
+    if got is not None and got[0] == key and got[1] is table and "made" in got[2]:
+        return got[2]          # one made before a hot reload has no `made`: made again
     node = {id(b) for b in _filled(table, role)}
     own = tuple(layout_of(model).rows)
     made: dict[int, dict[str, Any]] = {}
