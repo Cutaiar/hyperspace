@@ -32,7 +32,7 @@ def _window(size=(1920, 1080), flip_x=False, flip_y=True):
 def rig(tmp_path):
     """The rows of a Mac with a window open on "TV", the meta controller's stack
     holding them, and the panel as a client."""
-    store = SurfaceList(tmp_path / "Drive", tmp_path / "home")
+    store = SurfaceList(tmp_path / "home")
     windows = {"TV": (_window(), None)}
     run = SimpleNamespace(surfaces=store, window_on=windows.get)
     meta = undo.Undo(Registry(), NoRows())
@@ -165,8 +165,7 @@ def test_a_dry_edit_says_it_would_land_and_writes_nothing(rig):
 
 
 def _refused_rows(r):
-    r.store._copy_refused = "surfaces.last.json: surfaces/2 is an older schema"
-    r.store._shared_ok = False
+    r.store.refusal = lambda: "Surfaces can't be edited: this Mac's store can't be read"
     return r.store.refusal()
 
 

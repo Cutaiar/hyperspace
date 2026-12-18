@@ -1,6 +1,6 @@
 """The analyzers, as a client in the ``panel`` role reads and edits them:
-the entries of the shared device list (`devicelist.DeviceList`) that tap an
-interface's channels, which band patch each analyzer is on and its bands
+the meta controller's analyzers (`detected.DeviceSet`, over
+`MetaState.analyzers`), each tapping an interface's channels, which band patch each analyzer is on and its bands
 (`control.Control`), and each analyzer's analysis as the audio engine runs
 it (`audio.AudioEngine`, an `audio.Listener` each).
 
@@ -60,10 +60,10 @@ A band added or removed is one step on the analyzer's own stack
 (`undo.push_device`), holding its layout; opening a band, and saving a band
 patch, is none.
 
-A list edit lands through the list's own call (`DeviceList.update`,
-`adopt`) and then `DeviceRegistry.relist`: the device reopens, its
-`Listener` keeps its layout and knobs, and the other Mac follows. It is no
-undo step: the list is shared by both Macs and kept outside the stacks. A
+An analyzer edit lands through the list's own call (`DeviceSet.update`,
+`adopt`), which changes the meta controller's analyzers, and then
+`DeviceRegistry.relist`: the device reopens, its `Listener` keeps its layout
+and knobs. The meta controller saves it. A
 band patch opened is one step on the analyzer's own stack, the control's.
 What a verb said with nothing refused (a cut name, a patch that did not
 open) is its result's ``said``; a patch that did not open says ``refused``

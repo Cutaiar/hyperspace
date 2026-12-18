@@ -386,7 +386,7 @@ def test_a_hand_axis_learned_onto_a_camera_rides_the_framing_and_lets_go(tmp_pat
     from hyperspace.params import declare_nodes
     audio, _ = engine()
     view = ViewState()
-    reg = build_registry(view, Control(audio), audio, L.Library(tmp_path).install)
+    reg = build_registry(view, Control(audio), audio, L.Library(tmp_path).meta_state)
     declare_nodes(reg, "camera", ["camera.1"])
     table = Bindings.load(tmp_path / "bindings.json")
     lrn = Learn(reg, table)

@@ -350,16 +350,16 @@ def test_the_flips_come_from_the_config_never_a_loadable(tmp_path):
 
     p = tmp_path / "config.toml"
     p.write_text('[[output.screens]]\nflip_y = true\n[[output.screens]]\nflip_x = "yes"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     a, b = _slots(cfg)
     assert (a.switches.flip_x, a.switches.flip_y) == (False, True)
     assert (b.switches.flip_x, b.switches.flip_y) == (False, False)      # not a switch: off
     assert any("flip_x" in n for n in cfg["notes"])
     p.write_text("[output]\nflip_x = true\n")                            # the one-output form
-    (one,) = _slots(config.load(p))
+    (one,) = _slots(config.read_toml(p))
     assert (one.switches.flip_x, one.switches.flip_y) == (True, False)
     p.write_text('[output]\nflip_y = 1\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert _slots(cfg)[0].switches.flip_y is False and any("flip_y" in n for n in cfg["notes"])
 
 

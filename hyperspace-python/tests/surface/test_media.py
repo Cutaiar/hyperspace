@@ -14,11 +14,11 @@ from types import SimpleNamespace as NS
 
 import pytest
 from support.loadable import have_channels
-from support.media_library import FakeDevices, FakeFolder, FakeStore, entry
+from support.media_library import FakeDevices, FakeFolder, entry
 from support.undo import DT, SETTLE, boot
 
+from hyperspace import devicesettings, surface, undo
 from hyperspace import graph as G
-from hyperspace import surface, undo
 from hyperspace.media import publish, record
 from hyperspace.media.channels import BIN
 from hyperspace.outputs import Slot
@@ -153,18 +153,18 @@ def test_the_folder_read_lists_its_stills_and_clips_until_the_scan_moves(rig):
         assert read(rig.performer).code == ROLE
 
 
-def test_find_ndi_adds_the_entry_once_and_turns_it_on_here(rig):
-    _refused(rig, Command("find_ndi", "", {"on": True}), REFUSED)      # no device list
-    store = FakeStore()
-    rig.api.devices = devices = FakeDevices({"ndi:Resolume": NS(status="connected")}, store)
+def test_find_ndi_turns_the_apps_own_receiver_on_and_off_on_this_mac(rig, tmp_path):
+    _refused(rig, Command("find_ndi", "", {"on": True}), REFUSED)      # no device settings
+    rig.api.devices = devices = FakeDevices({"ndi:Resolume": NS(status="connected")}, tmp_path)
     assert rig.api.media_feeds(rig.panel) == {"feeds": [["ndi:Resolume", "connected"]],
-                                              "ndi": False}
+                                              "ndi": True}
+    got = _send(rig, Command("find_ndi", "", {"on": False}))
+    assert got.ok and got.results[0]["said"] == "stopped looking for NDI senders"
+    assert devicesettings.stored(tmp_path, "ndi") == {"enabled": False} and devices.relisted
+    assert rig.api.media_feeds(rig.panel)["ndi"] is False
     got = _send(rig, Command("find_ndi", "", {"on": True}))
     assert got.ok and got.results[0]["said"].startswith("looking for NDI senders")
-    assert store.raw == [M.NDI_ENTRY] and devices.relisted
     assert rig.api.media_feeds(rig.panel)["ndi"] is True
-    assert _send(rig, Command("find_ndi", "", {"on": False})).ok
-    assert rig.api.media_feeds(rig.panel)["ndi"] is False and len(store.raw) == 1
     _refused(rig, Command("find_ndi", "", {"on": "yes"}), BAD_VALUE)
     _refused(rig, Command("find_ndi", "", {"on": True}), ROLE, c=rig.performer)
 

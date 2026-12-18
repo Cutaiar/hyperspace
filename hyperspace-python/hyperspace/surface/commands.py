@@ -54,14 +54,11 @@ The verbs and their arguments (`VERBS`):
   ``centre``, ``step`` or ``mirror`` for this run. A Kinect's verbs
   (`kinects`), each a batch of its own, in the ``panel`` role alone.
 - ``move_player``: player `id` (its number) to ``duty``; ``register``: it
-  holds ``role``; ``adopt``: ``entry``, a controller the Mac sees, onto the
-  shared device list and held by it; ``here``: controller `id` (a role)
-  ``on`` or off on this Mac alone. The players' verbs (`players`), each a
-  batch of its own, in the ``panel`` role alone.
+  holds ``role``. The players' verbs (`players`), each a batch of its own,
+  in the ``panel`` role alone.
 - ``display_target``: display `id` shows ``target`` (words: ``""`` for
   nothing, ``control``, ``output.N``); ``display_tick``: its ``tick``
-  (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``; ``display_take``,
-  named by no id: what the other Mac chose for displays here acted on. The
+  (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``. The
   displays' rows' edits (`displays`), each a batch of its own, in the
   ``panel`` role alone.
 - ``surface``: display `id`'s surface is ``surface`` (a row as
@@ -169,9 +166,7 @@ The verbs and their arguments (`VERBS`):
   named by no id; ``retake`` on the loadable patches, a new thumbnail of the
   client's deck's patch; ``launch_opens`` (``opens``) on the loadable
   patches, what a launch opens on this Mac: the files' own verbs, each a batch of its own and no
-  undo step. ``install_open`` (``name``), ``install_save`` (``name``) and
-  ``install_new`` on the id ``installs``: the install's, each its own step.
-  Library verbs, the ``panel`` role's alone (`library`).
+  undo step. Library verbs, the ``panel`` role's alone (`library`).
 - ``choose``, ``create`` and ``append`` (``name``), ``remove`` (``at``,
   ``name``), ``dwell`` (``at``, ``name``, ``value``) and ``play_at_launch``
   (``on``): the playlist's verbs on the id ``playlist``, each a batch of its
@@ -285,9 +280,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "save_new": ((), ("name", "folder")),
     "retake": ((), ()),
     "launch_opens": ((), ("opens",)),
-    "install_open": ((), ("name",)),
-    "install_save": ((), ("name",)),
-    "install_new": ((), ()),
     "arm": ((), ("want",)),
     "disarm": ((), ()),
     "unbind": ((), ("desk", "routes")),
@@ -303,8 +295,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "switch_channels": ((), ()),
     "move_player": (("duty",), ()),
     "register": (("role",), ()),
-    "adopt": (("entry",), ()),
-    "here": (("on",), ()),
     "link": (("on",), ()),
     "light": (("velocity",), ()),
     "dismiss": ((), ()),
@@ -334,7 +324,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "band_patch": (("patch",), ()),
     "display_target": (("target",), ()),
     "display_tick": ((), ("tick", "on")),
-    "display_take": ((), ()),
     "surface": (("surface",), ("held",)),
     "surface_editor": ((), ("open", "testcard", "solo", "slice", "marks")),
     "bin_add": (("source", "file"), ("at",)),
@@ -378,13 +367,13 @@ LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place")
 # the players' moves and the device list's (`players`)
-PLAYER_VERBS = ("move_player", "register", "adopt", "here")
+PLAYER_VERBS = ("move_player", "register")
 # an analyzer's bands (`analyzers`)
 ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
 # an interface's analyzers on the shared device list, and an analyzer's bands (`analyzers`)
 DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the displays' rows (`displays`)
-DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
+DISPLAY_VERBS = ("display_target", "display_tick")
 # a display's surface and its editor (`projection`)
 SURFACE_VERBS = ("surface", "surface_editor")
 # the verbs that may name no id, and those that are a batch of their own
@@ -396,7 +385,7 @@ SOURCE_VERBS = ("play_file",)
 DECK_VERBS = ("crossfade", "copy_on_air", "point")
 # node mode's verbs (`nodemodes`)
 NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
-NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "display_take", "link", "find_ndi", "record_as",
+NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
          *SOURCE_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
@@ -411,11 +400,10 @@ GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture
                "switch_channels", *NODE_VERBS, *GROUP_VERBS)
 # a cable on GRAPH, named by its pins or its id (`cables`)
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
-# the files' own verbs, no undo step, and the install's (`library`)
+# the files' own verbs, no undo step (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new",
               "retake", "launch_opens")
-INSTALL_VERBS = ("install_open", "install_save", "install_new")
-LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
+LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
 TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "label_macro",
                "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
@@ -431,7 +419,7 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
                                      "move_patch": ("name", "folder"), "save_new": ("name",),
-                                     "install_open": ("name",), "launch_opens": ("opens",),
+                                     "launch_opens": ("opens",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),

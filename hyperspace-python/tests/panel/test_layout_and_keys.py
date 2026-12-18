@@ -3,8 +3,6 @@ keys the canvas owns."""
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from imgui_bundle import imgui
 from support.graph_edit import panel_edit
@@ -15,8 +13,8 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import graphmodel, graphview, ui_graph, ui_graph_layout, undo
-from hyperspace.library import INSTALL_SCHEMA, LOADABLE, Marks, layout_map
+from hyperspace import graphmodel, graphview, metastore, ui_graph, ui_graph_layout, undo
+from hyperspace.library import LOADABLE, Marks, layout_map
 from hyperspace.routing import Binding
 
 from ._3 import list_analyzer, segment_page
@@ -68,39 +66,32 @@ def test_saved_positions_are_kept_and_the_auto_layout_overlaps_nothing(shell_rig
 @pytest.mark.slow
 def test_undoing_a_load_puts_the_earlier_layout_back(tmp_path):
     """The marks carry the GRAPH page's positions: undoing a loadable patch load
-    over a plain loadable patch leaves no positions and no dirt; undoing a show
-    load gives the earlier show's map back, clean."""
+    over a plain loadable patch leaves no positions and no dirt. The meta
+    controller's map is its own: a load and its undo leave it, and it comes back
+    at the next launch with no save."""
     r = boot(tmp_path / "home")
     settle(r)
     r.undo.clear()
-    lib, loaded_patch, pr = r.lib, r.loaded_patch, r.lib.install
+    lib, loaded_patch, pr = r.lib, r.loaded_patch, r.lib.meta_state
     loaded_patch.save_as("plain")
     loaded_patch.layout["render:shape.1"] = [40, 80]
     loaded_patch.save_as("laid")
     lib.load(LOADABLE, "plain")
     settle(r)
+    pr.layout["lfo.1"] = [0, 10]
     lib.load(LOADABLE, "laid")
     settle(r)
     assert loaded_patch.layout == {"render:shape.1": [40, 80]}
     assert r.undo.undo()
     assert lib.current(LOADABLE) == "plain"
     assert loaded_patch.layout == {} and not lib.is_dirty(LOADABLE)
-    # the show
-    pr.save("show-plain")
-    pr.layout["lfo.1"] = [0, 10]
-    pr.save("show-laid")
-    pr.load("show-plain")
-    settle(r)
-    assert pr.layout == {} and not pr.is_dirty()
-    r.meta_undo.clear()
-    pr.load("show-laid")
-    settle(r)
+    # the meta controller's
     assert pr.layout == {"lfo.1": [0, 10]}
-    assert r.meta_undo.undo()                         # a show: the meta controller's
-    assert pr.name == "show-plain" and pr.layout == {} and not pr.is_dirty()
+    lib.close_meta()
+    assert boot(tmp_path / "home").lib.meta_state.layout == {"lfo.1": [0, 10]}
 
 
-def test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was(shell_rig):  # noqa: F811
+def test_a_meta_nodes_position_kept_by_the_meta_controller_lands_where_it_was(shell_rig):  # noqa: F811
     rig = shell_rig
     dev = list_analyzer(rig.panel)                    # an analyzer: a device of the environment
     view = graphview.build(rig.router.table, rig.reg, rig.router, rig.panel.devices, None, None)
@@ -109,20 +100,18 @@ def test_a_meta_nodes_position_saved_in_a_show_lands_where_it_was(shell_rig):  #
     pre, show = graphview.split(view, {node.id: (123, 456)})
     assert pre == {} and show == {node.id: [123, 456]}
 
-    project = rig.lib.install
-    project.layout.update(show)
-    path = project.save("words position")
-    doc = json.loads(path.read_text())
-    assert doc["layout"][node.id] == [123, 456]
+    meta = rig.lib.meta_state
+    meta.layout.update(show)
+    stored = meta.to_meta()
+    assert stored["layout"][node.id] == [123, 456]
+    rig.lib.close_meta()
 
-    project.layout.clear()
-    project.load("words position")
-    assert project.layout[node.id] == [123, 456]
-
-    # no key changed: the show's own keys as they were, and the section's word in none
-    assert doc["schema"] == INSTALL_SCHEMA and "tuning" in doc and "layout" in doc
-    assert not {graphview.META_SECTION, graphview.PATCH_SECTION} & set(doc)
-    assert graphview.META_SECTION not in set(doc["layout"])
+    meta.layout.clear()
+    meta._take_meta(metastore.read(rig.lib.machine))
+    assert meta.layout[node.id] == [123, 456]
+    # the section's word is in no key
+    assert not {graphview.META_SECTION, graphview.PATCH_SECTION} & set(stored)
+    assert graphview.META_SECTION not in set(stored["layout"])
 
 
 def test_saved_positions_are_read_in_the_scale_they_were_written_in():

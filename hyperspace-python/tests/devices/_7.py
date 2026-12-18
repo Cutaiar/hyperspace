@@ -32,7 +32,7 @@ def learn_rig(home):
     scratch library of their own at `home`: a fresh rig for a test that needs two."""
     home.mkdir()
     audio, _ = engine()
-    reg = build_registry(ViewState(), Control(audio), audio, Library(home).install)
+    reg = build_registry(ViewState(), Control(audio), audio, Library(home).meta_state)
     path = home / "bindings.json"
     table = routing.Bindings.load(path)
     router = routing.Router(reg, table)

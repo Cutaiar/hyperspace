@@ -60,7 +60,7 @@ def panel_over(r) -> Panel:
     io.backend_flags |= imgui.BackendFlags_.renderer_has_textures
     apply_style()
     load_fonts()
-    panel = Panel(r.control, r.audio, bank=r.lib.install, registry=r.reg, library=r.lib)
+    panel = Panel(r.control, r.audio, bank=r.lib.meta_state, registry=r.reg, library=r.lib)
     panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
     panel.midi = r.midi

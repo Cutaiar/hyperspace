@@ -139,7 +139,7 @@ def test_the_audio_source_is_what_audio_picks_as_one_mono_channel(fake_sd):
 
 def test_a_fresh_home_has_one_analyzer_on_the_audio_source(tmp_path):
     from hyperspace import config
-    cfg = config.load(tmp_path / "config.toml")
+    cfg = config.read_toml(tmp_path / "config.toml")
     analyzers = [e for e in config.devices(cfg) if e["kind"] == "analyzer"]
     assert [(e["role"], e["source"]) for e in analyzers] == [("analyzer", "audio")]
     eng = AudioEngine()

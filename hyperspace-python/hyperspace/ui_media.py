@@ -81,7 +81,7 @@ MEDIA_FILTER = ["Media", " ".join(f"*{e}" for e in sorted(STILL_EXT | VIDEO_EXT)
 DEAD = imgui.ImVec4(0.10, 0.10, 0.11, 1.0)       # a picture box with nothing in it
 FULL = imgui.ImVec4(0.42, 0.42, 0.45, 1.0)       # a bin cell holding a source
 JOG_HINT = "Learn the cue knob to channel.{c}.jog"
-NO_SHARED = "no shared folder: set [library] path in config.toml"
+NO_SHARED = "no shared folder: set library.path in machine.json"
 
 
 @dataclass(frozen=True)
@@ -259,16 +259,15 @@ def _rows(panel, st: dict, rows_shown: int) -> None:
 # ---- NDI both ways: the other Mac's picture as a live feed ----
 
 def ndi_listening(panel) -> bool:
-    """Does this Mac look for NDI senders (an `ndi` entry, on here)?"""
+    """Does this Mac look for NDI senders (the app's own receiver, on here)?"""
     client = ui_client.of(panel)
     got = client.media_feeds() if client is not None else None
     return bool(got and got["ndi"])
 
 
 def listen_ndi(panel, on: bool) -> None:
-    """Look for NDI senders on this Mac, or stop (`find_ndi`): the shared
-    device list gets an `ndi` entry the first time (both Macs then have it),
-    and it is turned on or off here alone. Said when it lands."""
+    """Look for NDI senders on this Mac, or stop (`find_ndi`): the app's own
+    receiver on or off in this Mac's settings. Said when it lands."""
     st, client = _state(panel), ui_client.of(panel)
     if client is None:
         return

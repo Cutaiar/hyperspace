@@ -17,7 +17,7 @@ from hyperspace import graph as G
 from hyperspace import headless, library, patches
 from hyperspace.control import Control
 from hyperspace.fx import FxState, retaper_of
-from hyperspace.library import LOADABLE, NEWER_WORDS, Library, LibraryError
+from hyperspace.library import INSTALL_SCHEMA, LOADABLE, NEWER_WORDS, Library, LibraryError
 from hyperspace.params import Kind, build_registry
 from hyperspace.routing import Bindings as _Bindings
 from hyperspace.routing import Router as _Router
@@ -51,7 +51,7 @@ def test_a_file_from_a_newer_build_is_refused_with_update_words(tmp_path, kind):
     if kind == "install":
         lib = Library(tmp_path, period=0.0)
         with pytest.raises(LibraryError, match="git pull and uv sync"):
-            lib.install._take({"schema": "hyperspace.install/3"}, None, "room.json")
+            lib.meta_state._take({"schema": "hyperspace.install/3"}, None, "room.json")
         return
     rig = boot_home(tmp_path / "h")
     path = _put(tmp_path / "h/loadable/next.json",
@@ -491,34 +491,31 @@ def _bare(home):
     pad's feel among them (routing._register_pad_feel, through the Router)."""
     audio, _ = engine()
     lib = Library(home, period=0.0)
-    reg = build_registry(ViewState(), Control(audio), audio, lib.install)
+    reg = build_registry(ViewState(), Control(audio), audio, lib.meta_state)
     table = _Bindings()
     _Router(reg, table)
     lib.attach(reg)
     return lib, table
 
 
-def test_the_tool_renames_an_old_stick_spring_and_the_install_opens_as_it_was(tmp_path):
+def test_the_tool_renames_an_old_stick_spring_and_the_meta_controller_lands_it(tmp_path):
     """An install saved before the stick spring's knobs became duration and
     bounce holds `desk.pad.hz` / `.damp`: the tool writes them as today's ids
-    (`shows.install_tidy`, a fixed point after), and the install then opens
-    with no unknown ids and the same spring, clean."""
+    (`shows.install_tidy`, a fixed point after), and the meta controller then
+    lands them with no unknown ids and the same spring."""
     lib, table = _bare(tmp_path)
-    pr = lib.install
-    pr.save("old")
-    show = pr.path
-    doc = json.loads(show.read_text())
+    pr = lib.meta_state
+    tuning = dict(pr.to_meta()["values"])
     for k in ("desk.pad.duration", "desk.pad.bounce"):
-        doc["tuning"].pop(k)
-    doc["tuning"].update({"desk.pad.hz": 4.0, "desk.pad.damp": 0.3, "desk.pad.feel": 2})
-    new = shows.install_tidy(doc)
+        tuning.pop(k)
+    tuning.update({"desk.pad.hz": 4.0, "desk.pad.damp": 0.3, "desk.pad.feel": 2})
+    new = shows.install_tidy({"schema": INSTALL_SCHEMA, "name": "old", "tuning": tuning})
     assert "desk.pad.hz" not in new["tuning"] and "desk.pad.damp" not in new["tuning"]
     assert (new["tuning"]["desk.pad.duration"], new["tuning"]["desk.pad.bounce"]) == \
         pytest.approx((0.25, 0.7))
     assert shows.install_tidy(new) is None
-    show.write_text(json.dumps(new))
     lib.warning = ""
-    assert pr.load(show) == [] and lib.warning == ""
+    pr._take_meta({"values": new["tuning"]})
+    assert pr._apply() == [] and lib.warning == ""
     m = table.pad_feel
     assert m.mode == "spring" and (m.hz, m.damp) == pytest.approx((4.0, 0.3))
-    assert not pr.is_dirty()

@@ -167,11 +167,12 @@ def test_the_tool_lifts_an_old_library_that_the_app_then_opens(tmp_path, monkeyp
     assert doc["values"]["camera.1.fov"] == 30.0 and doc["values"]["shape.1.position.x"] == 0.5
     assert doc["routes"] == [{"source": "lfo:0", "target": "shape.1.speed", "op": "push",
                               "value": 0.25}]
-    install = json.loads((lib / "installs" / "rig.json").read_text())
+    install = json.loads((lib / ".migrated" / "installs" / "rig.json").read_text())
     assert install["schema"] == "hyperspace.install/2" and "eye.fov" not in install["tuning"]
-    app = headless.make_app(lib, machine=tmp_path / "other")
+    assert machinestore.read(machine, machinestore.META)["values"] == install["tuning"]
+    app = headless.make_app(lib, machine=machine)
     assert app.lib.load(LOADABLE, "OLD") == [] and app.loaded_patch.notes == []
-    assert app.lib.install.load("rig", startup=False) == []
+    assert app.lib.error == ""
     # a second run finds nothing to do
     after = _tree(lib)
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
@@ -217,7 +218,7 @@ def test_a_library_of_shows_alone_is_lifted(tmp_path, monkeypatch):
     assert not (lib / "installs").exists()
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    doc = json.loads((lib / "installs" / "room.json").read_text())
+    doc = json.loads((lib / ".migrated" / "installs" / "room.json").read_text())
     assert doc["schema"] == "hyperspace.install/2" and doc["tuning"]["tempo.bpm"] == 128.0
     # and the run after (its emptied `projects/` gone) has nothing to do
     backups = sorted((tmp_path / "machine").iterdir())
@@ -373,7 +374,7 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     assert (machine / "last_show").exists() and (lib / "patches" / "dream").exists()
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    rig = json.loads((lib / "installs" / "rig.json").read_text())
+    rig = json.loads((lib / ".migrated" / "installs" / "rig.json").read_text())
     assert rig["schema"] == "hyperspace.install/2" and rig["tuning"] == {"tempo.bpm": 120.0}
     assert not (lib / "patches" / "dream").exists()
     trip = machine / "trash" / "loadable" / "party" / "trip.20261101-010101.json"
@@ -384,7 +385,8 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
     rig = json.loads((machine / "trash" / "installs" / "rig.20261101-010101.json").read_text())
     assert rig["schema"] == "hyperspace.install/2" and rig["tuning"] == {"tempo.bpm": 99.0}
     assert not (machine / "last_show").exists()
-    assert machinestore.read(machine, machinestore.LIBRARY) == {"last_install": "rig"}
+    assert machinestore.read(machine, machinestore.LIBRARY) == {}
+    assert machinestore.read(machine, machinestore.META)["values"] == {"tempo.bpm": 120.0}
     backups = sorted(p for p in machine.iterdir() if p.name.startswith(tool.BACKUP_PREFIX))
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
@@ -394,7 +396,7 @@ def test_apply_moves_what_an_older_build_left_in_the_library_and_the_home(tmp_pa
 def test_a_startup_patch_still_in_the_old_folder_is_kept(tmp_path, monkeypatch):
     """A library on the old layout alone (`presets/`, `projects/`): the show's startup
     and bank name a patch that is `loadable/`'s by the end of the run, so `--apply`
-    keeps them, and the install opens on it."""
+    keeps them, and the meta controller this Mac takes from it opens on it."""
     from hyperspace import headless
 
     tool = _tool()
@@ -410,11 +412,11 @@ def test_a_startup_patch_still_in_the_old_folder_is_kept(tmp_path, monkeypatch):
     monkeypatch.setenv("HYPERSPACE_HOME", str(tmp_path / "machine"))
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    doc = json.loads((lib / "installs" / "room.json").read_text())
+    doc = json.loads((lib / ".migrated" / "installs" / "room.json").read_text())
     assert doc["startup"] == "Intro" and doc["bank"][0] == "Intro"
     assert (lib / "loadable" / "intro.json").is_file() and not (lib / "presets").exists()
-    app = headless.make_app(lib, machine=tmp_path / "other")
-    assert app.lib.install.load("room", startup=False) == []
+    app = headless.make_app(lib, machine=tmp_path / "machine")
+    assert (app.lib.meta_state.startup, app.lib.meta_state.bank[0]) == ("Intro", "Intro")
     assert app.lib.path_of("loadable", "Intro", loose=True) is not None
 
 
@@ -459,7 +461,7 @@ def test_a_bare_name_of_a_patch_in_an_old_folder_takes_its_folder_or_is_left(tmp
     assert any("'Twin' could be any of a/Twin, b/Twin" in w for w in move.said)
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    doc = json.loads((lib / "installs" / "room.json").read_text())
+    doc = json.loads((lib / ".migrated" / "installs" / "room.json").read_text())
     assert doc["startup"] == "party/Intro" and doc["bank"][:2] == ["party/Intro", "Twin"]
     from hyperspace import headless
     app = headless.make_app(lib, machine=tmp_path / "other")
@@ -472,7 +474,7 @@ def test_an_old_band_scene_row_finds_its_preset_moved_in_the_same_run(tmp_path, 
     bindings table whose button picked that scene: the dry run reads the
     preset's place from the planned move and writes nothing, and `--apply`
     lands the row on it."""
-    from hyperspace.routing import FILE, refusal
+    from hyperspace.routing import FILE, bindings_path, refusal
 
     tool = _tool()
     lib, machine = tmp_path / "lib", tmp_path / "machine"
@@ -493,7 +495,7 @@ def test_an_old_band_scene_row_finds_its_preset_moved_in_the_same_run(tmp_path, 
     assert "note:2:53 → scene.select to note:2:53 → band.preset" in out and "dropped" not in out
     tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
               running=_closed)
-    doc = json.loads((machine / FILE).read_text())
+    doc = json.loads(bindings_path(machine).read_text())     # the meta controller's rows now
     assert refusal(doc) is None
     # Air & Lace, Kick & Sizzle: its place is 1 (a row's default value)
     assert {"source": "note:2:53", "target": "band.preset", "op": "set"} in doc["bindings"]
@@ -550,7 +552,7 @@ def test_a_show_whose_patch_cannot_move_waits_for_the_next_run(tmp_path, monkeyp
     (lib / "loadable" / "party" / "intro.json").rename(lib / "loadable" / "party" / "other.json")
     assert tool.main(["--library", str(lib), "--apply", "--closed"], picture=same_picture,
                      running=_closed) == 0
-    doc = json.loads((lib / "installs" / "room.json").read_text())
+    doc = json.loads((lib / ".migrated" / "installs" / "room.json").read_text())
     assert doc["startup"] == "party/Intro" and doc["bank"][0] == "party/Intro"
     from hyperspace import headless
     app = headless.make_app(lib, machine=tmp_path / "other")

@@ -110,7 +110,7 @@ LAYER_INFO: dict[str, tuple[str, str, str]] = {
 }
 DREAM_UNIT = 2              # the result's texture unit (fx: 2 is a hook's)
 
-NO_WORKER = ("no dream worker ([dream] enabled = true in config.toml, and torch): "
+NO_WORKER = ("no dream worker (dream.enabled true in machine.json, and torch): "
              "the picture passes through")
 ONE_DREAM = "one live dream at a time (one worker, one GPU job): {holder} holds it — this passes through"
 WAITING = "waiting for the dream worker"

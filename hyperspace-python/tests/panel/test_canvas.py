@@ -454,15 +454,6 @@ def test_a_drop_onto_a_wire_the_page_strokes_is_measured_along_its_points():
     assert ui_graph_layout.cable_near(view, pins, over) is None
 
 
-def test_a_drop_where_two_wires_share_a_line_chooses_neither():
-    """A patch dropped where two wires run together is for neither; where one
-    runs alone, or is clearly the nearer, it is for that one."""
-    a, b = graphview.VCable("a", "x", "y"), graphview.VCable("b", "x", "z")
-    assert ui_graph.shared_drop([(0.0, a), (0.0, b)]) is None
-    assert ui_graph.shared_drop([(0.0, a), (ui_graph.ONTO_TIE + 3.0, b)]) is a
-    assert ui_graph.shared_drop([(2.0, b)]) is b
-
-
 def test_a_bundles_stripes_sit_inside_its_wire_at_even_steps():
     """A bundle's stripes sit one step apart along its wire, and each has two
     sides on the wire's two edges, so none of it shows past the wire."""

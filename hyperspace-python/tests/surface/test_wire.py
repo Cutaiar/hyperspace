@@ -367,20 +367,88 @@ def test_a_gap_in_the_events_reads_the_snapshot_again(rig, eng):
 # ---- the fast feed ----
 
 
+def _fed(eng, want, wait: float = 30.0):
+    """The client's feed once `want` accepts it. The feed is the signal;
+    `wait` only bounds a feed that never comes."""
+    end = time.monotonic() + wait
+    while not want(eng.feed):
+        assert time.monotonic() < end, f"the feed never said it: {eng.feed}"
+        eng.poll(0.02)
+    return eng.feed
+
+
+def _session(rig, eng):
+    return next(s for s in rig.control.io.sessions.values() if s.client.id == eng.id)
+
+
+def _joined(rig, eng, joined: bool, wait: float = 30.0) -> None:
+    """Once the server has seen `eng`'s feed subscriber join (or leave);
+    `wait` only bounds one it never sees."""
+    end = time.monotonic() + wait
+    while True:
+        with rig.held():
+            if _session(rig, eng).joined is joined:
+                return
+        assert time.monotonic() < end, f"the server never saw the subscriber {'join' if joined else 'leave'}"
+        time.sleep(0.001)
+
+
 def test_the_fast_feed_holds_the_newest_of_each_watched_id(rig, eng):
     got = eng.subscribe(["shape.1.bright", "no.such.param"])
     assert got == {"ids": ["shape.1.bright"], "unknown": ["no.such.param"], "unwatched": []}
-    for _ in range(40):
-        eng.poll(0.05)
-        if eng.feed:
-            break
-    assert eng.feed["shape.1.bright"]["norm"] == pytest.approx(0.736, abs=1e-3)
+    feed = _fed(eng, lambda f: "shape.1.bright" in f)
+    assert list(feed) == ["shape.1.bright"]
+    assert feed["shape.1.bright"]["norm"] == pytest.approx(0.736, abs=1e-3)
     assert eng.set("shape.1.bright", value=2.0).ok
-    for _ in range(40):
-        eng.poll(0.05)
-        if eng.feed["shape.1.bright"]["norm"] == pytest.approx(0.8):
-            break
-    assert eng.feed["shape.1.bright"]["text"] == "2.00×"
+    feed = _fed(eng, lambda f: f["shape.1.bright"]["norm"] == pytest.approx(0.8))
+    assert feed["shape.1.bright"]["text"] == "2.00×"
+
+
+def test_a_feed_is_held_until_its_subscriber_joins_and_then_sent_whole(rig, eng):
+    """A PUB drops what it sends before a subscription reaches it; the feed
+    waits for its subscriber, and a subscriber that leaves and comes back
+    is told it whole again."""
+    topic = eng.topic
+    _joined(rig, eng, True)
+    eng.feed_sock.setsockopt(zmq.UNSUBSCRIBE, topic)
+    _joined(rig, eng, False)
+    eng.subscribe(["shape.1.bright"])
+    rig.frames(5)
+    with rig.held():
+        s = _session(rig, eng)
+        assert s.feed and not s.told            # read, and held
+    eng.feed_sock.setsockopt(zmq.SUBSCRIBE, topic)
+    feed = _fed(eng, lambda f: "shape.1.bright" in f)
+    assert feed["shape.1.bright"]["norm"] == pytest.approx(0.736, abs=1e-3)
+    eng.feed = {}
+    eng.feed_sock.setsockopt(zmq.UNSUBSCRIBE, topic)
+    eng.feed_sock.setsockopt(zmq.SUBSCRIBE, topic)
+    feed = _fed(eng, lambda f: "shape.1.bright" in f)       # nothing changed, yet it is told again
+    assert feed["shape.1.bright"]["norm"] == pytest.approx(0.736, abs=1e-3)
+
+
+def test_a_feed_that_lands_before_the_subscribe_answer_is_kept(rig, eng):
+    """The answer and the feed travel on different sockets: the client
+    reads the feed's first message while it waits for the answer, and
+    keeps it; a later subscription keeps none of the ids it dropped."""
+    read, first = eng._read, [True]
+
+    def feed_first(wait):
+        if first[0]:
+            first[0] = False
+            assert eng.feed_sock.poll(30_000)       # the feed has landed; the answer may not have
+        read(wait)
+
+    eng._read = feed_first
+    try:
+        eng.subscribe(["shape.1.bright"])
+    finally:
+        eng._read = read
+    assert eng.feed["shape.1.bright"]["norm"] == pytest.approx(0.736, abs=1e-3)
+    eng.subscribe(["shape.1.speed"])
+    assert "shape.1.bright" not in eng.feed
+    feed = _fed(eng, lambda f: "shape.1.speed" in f)
+    assert list(feed) == ["shape.1.speed"]
 
 
 # ---- what a client costs the frame ----

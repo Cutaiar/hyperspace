@@ -2,8 +2,8 @@
 
 BLUEPRINT §3.6: the pluggable edge that
 keeps FL Studio (or another Hyperspace, a lighting rig) connectable
-without the core knowing. Off by default; ``[bridge] enabled = true`` in
-config.toml opens it. Nothing in the core imports this module — app.py
+without the core knowing. Off by default; its device list entry
+(``kind = "bridge"``, enabled) opens it. Nothing in the core imports this module — app.py
 attaches it the way it attaches midi.py — and absent it costs nothing.
 
 Out. Every frame the lanes go to a virtual MIDI port (IAC on macOS,

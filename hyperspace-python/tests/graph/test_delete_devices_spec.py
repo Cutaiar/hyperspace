@@ -1,17 +1,16 @@
-"""Deleting an interface or an analyzer node on GRAPH takes it out of the shared device list,
+"""Deleting an interface or an analyzer node on GRAPH takes it out of the meta controller's
+analyzers (an interface goes with the analyzers that tap it),
 after a question that says what goes and how many routes rest; the routes stay in the patch."""
 
 from __future__ import annotations
 
 import pytest
-from devices._13 import Clock, lands, macs  # noqa: F401
+from devices._13 import analyzer_set
 from support.audio import fake_sd  # noqa: F401
-from support.devicelist import on_disk, roles
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import devices, graphview, ui_graph, ui_routing
 from hyperspace.audio import AudioEngine
-from hyperspace.devicelist import DeviceList
 from hyperspace.routing import Binding
 
 SCARLETT = {"name": "Focusrite Scarlett 18i20", "max_input_channels": 18}
@@ -33,25 +32,24 @@ ROUTES = (("lane@kick:0", "shape.1.bright"), ("lane@kick:2", "shape.1.speed"),
 
 
 @pytest.fixture()
-def world(shell_rig, macs, fake_sd):  # noqa: F811
-    """The panel with a real shared list and registry, the routes on the analyzers, and the
-    library's folders."""
-    root, home, other_home = macs
+def world(shell_rig, tmp_path, fake_sd):  # noqa: F811
+    """The panel with the meta controller's analyzers, a registry over them, and the routes
+    on the analyzers."""
     fake_sd.devices.append(dict(SCARLETT))
     fake_sd.devices.append(dict(UMC))
-    lands(root, FULL)
     eng = AudioEngine()
-    clock = Clock()
-    store = DeviceList(root, home, seed=FULL, clock=clock)
-    store.sync()
+    store = analyzer_set(tmp_path, FULL)
     reg = devices.DeviceRegistry(store.checked()[0], devices.Context(audio=eng), store=store)
     reg.open_all()
     shell_rig.panel.devices = shell_rig.api.devices = reg
     for src, dst in ROUTES:
         shell_rig.router.table.add(Binding(src, dst, "push", 0.2))
     shell_rig.eng, shell_rig.store, shell_rig.dev_reg = eng, store, reg
-    shell_rig.root, shell_rig.homes, shell_rig.clock = root, (home, other_home), clock
     return shell_rig
+
+
+def roles(raw) -> list[str]:
+    return [e["role"] for e in raw]
 
 
 def held(w) -> set[str]:
@@ -81,7 +79,6 @@ def editor_accepts(monkeypatch):
 
 def answer(w, go: bool):
     ui_routing.settle_removal(w.panel, go)
-    w.store.sync()
     w.dev_reg.watch()
 
 
@@ -101,11 +98,10 @@ def rests(w, role) -> bool:
 
 # ---- what goes ----
 
-def test_deleting_an_interface_removes_it_and_its_analyzers_from_list_file_and_registry(world):
+def test_deleting_an_interface_removes_it_and_its_analyzers_from_the_list_and_registry(world):
     delete(world, "scarlett")
-    assert listed(world) == ["umc", "hat", "room"]
-    assert roles(on_disk(world.root)) == ["umc", "hat", "room"]
-    assert held(world) == {"umc", "hat", "room"}
+    assert listed(world) == ["umc", "mic", "hat", "room"]
+    assert held(world) == {"umc", "mic", "hat", "room"}
 
 
 def test_analyzers_on_other_sources_stay_when_an_interface_is_deleted(world):
@@ -117,8 +113,7 @@ def test_analyzers_on_other_sources_stay_when_an_interface_is_deleted(world):
 
 def test_deleting_one_analyzer_removes_only_it(world):
     delete(world, "kick")
-    assert listed(world) == ["scarlett", "snare", "umc", "hat", "room"]
-    assert roles(on_disk(world.root)) == listed(world)
+    assert listed(world) == ["scarlett", "umc", "mic", "snare", "hat", "room"]
     assert held(world) == set(listed(world))
 
 
@@ -126,18 +121,6 @@ def test_deleting_an_analyzer_on_an_internal_source_removes_only_it(world):
     delete(world, "room")
     assert "room" not in listed(world) and "room" not in held(world)
     assert {"scarlett", "kick", "snare", "umc", "hat"} <= held(world)
-
-
-def test_a_bare_interface_deletes_and_counts_no_routes(world):
-    world.store.adopt({"role": "bare", "kind": "audio-in", "device": "Scarlett 18i20", "channels": 0})
-    world.store.sync()
-    world.dev_reg.relist()
-    press_delete(world, "bare")
-    removal, _names = ui_routing.removal_sheet(world.panel)
-    assert tuple(removal.roles) == ("bare",) and removal.dormant == 0
-    answer(world, True)
-    assert "bare" not in listed(world) and "bare" not in held(world)
-    assert roles(on_disk(world.root)) == listed(world)
 
 
 # ---- the question ----
@@ -164,7 +147,6 @@ def test_nothing_changes_before_the_question_is_answered(world):
     before = (list(world.store.raw), held(world), rows(world))
     press_delete(world, "scarlett")
     assert (list(world.store.raw), held(world), rows(world)) == before
-    assert roles(on_disk(world.root)) == roles(FULL)
 
 
 def test_cancelling_changes_nothing(world):
@@ -173,7 +155,6 @@ def test_cancelling_changes_nothing(world):
     answer(world, False)
     assert ui_routing.removal_sheet(world.panel) is None
     assert (list(world.store.raw), held(world), rows(world)) == before
-    assert roles(on_disk(world.root)) == roles(FULL)
     assert world.eng.analyzer("kick") is not None
 
 
@@ -207,9 +188,8 @@ def test_the_routes_are_live_again_when_an_entry_of_the_role_is_added_back(world
     before = rows(world)
     delete(world, "scarlett")
     assert rests(world, "kick")
-    for entry in (BOARD, KICK, SNARE):
+    for entry in (KICK, SNARE):
         world.store.adopt(dict(entry))
-    world.store.sync()
     world.dev_reg.relist()
     assert held(world) >= {"scarlett", "kick", "snare"}
     assert not rests(world, "kick") and not rests(world, "snare")
@@ -218,21 +198,17 @@ def test_the_routes_are_live_again_when_an_entry_of_the_role_is_added_back(world
 
 # ---- rig-wide ----
 
-def test_the_removal_is_rig_wide_another_mac_and_a_fresh_registry_lack_the_device(world):
+def test_a_fresh_registry_over_the_meta_controller_lacks_the_removed_devices(world):
     delete(world, "scarlett")
-    other = DeviceList(world.root, world.homes[1], seed=[], clock=world.clock)
-    other.sync()
-    assert "scarlett" not in roles(other.raw) and "kick" not in roles(other.raw)
-    fresh = devices.DeviceRegistry(other.checked()[0], devices.Context(audio=AudioEngine()),
-                                   store=other)
+    fresh = devices.DeviceRegistry(world.store.checked()[0], devices.Context(audio=AudioEngine()),
+                                   store=world.store)
     fresh.open_all()
-    assert {d.role for d in fresh} == {"umc", "hat", "room"}
+    assert {d.role for d in fresh} == {"umc", "mic", "hat", "room"}
 
 
 def test_a_patch_loaded_afterwards_does_not_bring_the_removed_devices_back(world):
     delete(world, "scarlett")
     for _ in range(3):
-        world.store.sync()
         world.dev_reg.watch()
     assert "scarlett" not in held(world) and "kick" not in held(world)
-    assert "scarlett" not in roles(on_disk(world.root))
+    assert "scarlett" not in listed(world)

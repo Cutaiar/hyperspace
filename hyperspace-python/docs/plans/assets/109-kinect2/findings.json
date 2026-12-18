@@ -1,0 +1,589 @@
+{
+  "usb": {
+    "system": "macOS 26.6",
+    "machine": "arm64",
+    "kinect2": [
+      {
+        "name": "NuiSensor Adaptor",
+        "vendor": "045e",
+        "product": "02d9",
+        "what": "Kinect v2 hub",
+        "speed": "5 Gb/s",
+        "location": "0x02200000",
+        "path": "USB 3.1 Bus / NuiSensor Adaptor"
+      },
+      {
+        "name": "Xbox NUI Sensor",
+        "vendor": "045e",
+        "product": "02c4",
+        "what": "Kinect v2 (preview)",
+        "speed": "5 Gb/s",
+        "location": "0x02210000",
+        "path": "USB 3.1 Bus / NuiSensor Adaptor / Xbox NUI Sensor"
+      },
+      {
+        "name": "NuiSensor Adaptor",
+        "vendor": "045e",
+        "product": "02d9",
+        "what": "Kinect v2 hub",
+        "speed": "480 Mb/s",
+        "location": "0x02100000",
+        "path": "USB 3.1 Bus / NuiSensor Adaptor"
+      }
+    ],
+    "seen": true,
+    "superspeed": true
+  },
+  "info": {
+    "shim": [
+      "/Users/dallman/antigrav_repos/hyperspace/.claude/worktrees/kinect2-spike/hyperspace-python/vendor/freenect2-shim/out/lib/libhs_freenect2.dylib"
+    ],
+    "pipelines": [
+      "cpu",
+      "opengl",
+      "opencl",
+      "opencl-kde"
+    ],
+    "count": 1,
+    "serials": [
+      "155853135147"
+    ],
+    "serial": "155853135147",
+    "firmware": "4.0.3917.0",
+    "opened_with": "cpu",
+    "ir_params": {
+      "fx": 366.81,
+      "fy": 366.81,
+      "cx": 258.3703,
+      "cy": 201.63879,
+      "k1": 0.08638,
+      "k2": -0.27195,
+      "k3": 0.10081,
+      "p1": 0.0,
+      "p2": 0.0
+    },
+    "color_params": {
+      "fx": 1081.37207,
+      "fy": 1081.37207,
+      "cx": 959.5,
+      "cy": 539.5
+    },
+    "frames_in_5s": 10,
+    "close_s": 4.125
+  },
+  "pipelines": {
+    "built": [
+      "cpu",
+      "opengl",
+      "opencl",
+      "opencl-kde"
+    ],
+    "seconds": 10.0,
+    "cases": [
+      {
+        "pipeline": "cpu",
+        "thread": "main",
+        "colour": false,
+        "opened": true,
+        "open_s": 0.733,
+        "used": "cpu",
+        "frames": 150,
+        "fps": 15.0,
+        "gaps_ms": {
+          "p50": 64.09,
+          "p95": 80.92,
+          "max": 82.29
+        },
+        "cpu_cores": 0.55,
+        "resample_ms": 1.03,
+        "read_share": 0.74,
+        "close_s": 4.151
+      },
+      {
+        "pipeline": "cpu",
+        "thread": "main",
+        "colour": true,
+        "opened": true,
+        "open_s": 0.747,
+        "used": "cpu",
+        "frames": 150,
+        "fps": 15.02,
+        "gaps_ms": {
+          "p50": 63.93,
+          "p95": 80.87,
+          "max": 84.57
+        },
+        "cpu_cores": 0.62,
+        "resample_ms": 1.023,
+        "read_share": 0.739,
+        "colour_frames": 142,
+        "colour_fps": 15.02,
+        "close_s": 4.262
+      },
+      {
+        "pipeline": "cpu",
+        "thread": "background",
+        "colour": false,
+        "opened": true,
+        "open_s": 0.745,
+        "used": "cpu",
+        "frames": 150,
+        "fps": 15.0,
+        "gaps_ms": {
+          "p50": 63.95,
+          "p95": 81.18,
+          "max": 81.89
+        },
+        "cpu_cores": 0.55,
+        "resample_ms": 1.021,
+        "read_share": 0.739,
+        "close_s": 4.155
+      },
+      {
+        "pipeline": "cpu",
+        "thread": "background",
+        "colour": true,
+        "opened": true,
+        "open_s": 0.745,
+        "used": "cpu",
+        "frames": 150,
+        "fps": 15.01,
+        "gaps_ms": {
+          "p50": 64.01,
+          "p95": 81.15,
+          "max": 85.21
+        },
+        "cpu_cores": 0.63,
+        "resample_ms": 1.01,
+        "read_share": 0.739,
+        "colour_frames": 141,
+        "colour_fps": 15.01,
+        "close_s": 4.258
+      },
+      {
+        "pipeline": "opengl",
+        "thread": "main",
+        "colour": false,
+        "opened": true,
+        "open_s": 0.896,
+        "used": "opengl",
+        "frames": 299,
+        "fps": 30.01,
+        "gaps_ms": {
+          "p50": 32.11,
+          "p95": 47.4,
+          "max": 50.23
+        },
+        "cpu_cores": 0.16,
+        "resample_ms": 1.389,
+        "read_share": 0.736,
+        "close_s": 4.173
+      },
+      {
+        "pipeline": "opengl",
+        "thread": "main",
+        "colour": true,
+        "opened": true,
+        "open_s": 0.903,
+        "used": "opengl",
+        "frames": 300,
+        "fps": 30.01,
+        "gaps_ms": {
+          "p50": 32.09,
+          "p95": 47.65,
+          "max": 50.01
+        },
+        "cpu_cores": 0.3,
+        "resample_ms": 1.234,
+        "read_share": 0.736,
+        "colour_frames": 143,
+        "colour_fps": 15.05,
+        "close_s": 4.266
+      },
+      {
+        "pipeline": "opengl",
+        "thread": "background",
+        "colour": false,
+        "opened": false,
+        "exit": -5,
+        "signal": "SIGTRAP",
+        "stderr": ""
+      },
+      {
+        "pipeline": "opengl",
+        "thread": "background",
+        "colour": true,
+        "opened": false,
+        "exit": -5,
+        "signal": "SIGTRAP",
+        "stderr": ""
+      },
+      {
+        "pipeline": "opencl",
+        "thread": "main",
+        "colour": false,
+        "opened": true,
+        "open_s": 0.778,
+        "used": "opencl",
+        "frames": 300,
+        "fps": 30.01,
+        "gaps_ms": {
+          "p50": 32.07,
+          "p95": 47.74,
+          "max": 49.36
+        },
+        "cpu_cores": 0.13,
+        "resample_ms": 1.616,
+        "read_share": 0.739,
+        "close_s": 4.138
+      },
+      {
+        "pipeline": "opencl",
+        "thread": "main",
+        "colour": true,
+        "opened": true,
+        "open_s": 0.776,
+        "used": "opencl",
+        "frames": 299,
+        "fps": 29.99,
+        "gaps_ms": {
+          "p50": 32.15,
+          "p95": 47.53,
+          "max": 49.53
+        },
+        "cpu_cores": 0.26,
+        "resample_ms": 1.239,
+        "read_share": 0.739,
+        "colour_frames": 142,
+        "colour_fps": 15.04,
+        "close_s": 4.256
+      },
+      {
+        "pipeline": "opencl",
+        "thread": "background",
+        "colour": false,
+        "opened": true,
+        "open_s": 0.779,
+        "used": "opencl",
+        "frames": 300,
+        "fps": 30.0,
+        "gaps_ms": {
+          "p50": 32.11,
+          "p95": 47.9,
+          "max": 49.71
+        },
+        "cpu_cores": 0.13,
+        "resample_ms": 1.677,
+        "read_share": 0.739,
+        "close_s": 4.164
+      },
+      {
+        "pipeline": "opencl",
+        "thread": "background",
+        "colour": true,
+        "opened": true,
+        "open_s": 0.78,
+        "used": "opencl",
+        "frames": 300,
+        "fps": 29.99,
+        "gaps_ms": {
+          "p50": 32.1,
+          "p95": 48.32,
+          "max": 50.32
+        },
+        "cpu_cores": 0.26,
+        "resample_ms": 1.253,
+        "read_share": 0.739,
+        "colour_frames": 143,
+        "colour_fps": 15.07,
+        "close_s": 4.271
+      },
+      {
+        "pipeline": "opencl-kde",
+        "thread": "main",
+        "colour": false,
+        "opened": true,
+        "open_s": 0.786,
+        "used": "opencl-kde",
+        "frames": 299,
+        "fps": 30.01,
+        "gaps_ms": {
+          "p50": 32.08,
+          "p95": 47.91,
+          "max": 51.23
+        },
+        "cpu_cores": 0.13,
+        "resample_ms": 1.68,
+        "read_share": 0.789,
+        "close_s": 4.171
+      },
+      {
+        "pipeline": "opencl-kde",
+        "thread": "main",
+        "colour": true,
+        "opened": true,
+        "open_s": 0.783,
+        "used": "opencl-kde",
+        "frames": 300,
+        "fps": 29.99,
+        "gaps_ms": {
+          "p50": 32.12,
+          "p95": 48.03,
+          "max": 49.55
+        },
+        "cpu_cores": 0.27,
+        "resample_ms": 1.267,
+        "read_share": 0.789,
+        "colour_frames": 143,
+        "colour_fps": 15.04,
+        "close_s": 4.261
+      },
+      {
+        "pipeline": "opencl-kde",
+        "thread": "background",
+        "colour": false,
+        "opened": true,
+        "open_s": 0.778,
+        "used": "opencl-kde",
+        "frames": 299,
+        "fps": 30.05,
+        "gaps_ms": {
+          "p50": 32.11,
+          "p95": 47.73,
+          "max": 49.75
+        },
+        "cpu_cores": 0.13,
+        "resample_ms": 1.667,
+        "read_share": 0.789,
+        "close_s": 4.167
+      },
+      {
+        "pipeline": "opencl-kde",
+        "thread": "background",
+        "colour": true,
+        "opened": true,
+        "open_s": 0.772,
+        "used": "opencl-kde",
+        "frames": 300,
+        "fps": 30.0,
+        "gaps_ms": {
+          "p50": 32.08,
+          "p95": 48.42,
+          "max": 78.45
+        },
+        "cpu_cores": 0.24,
+        "resample_ms": 1.196,
+        "read_share": 0.789,
+        "colour_frames": 142,
+        "colour_fps": 15.11,
+        "close_s": 4.25
+      }
+    ]
+  },
+  "reopen": {
+    "pipeline": "auto",
+    "rounds": [
+      {
+        "open_s": 0.692,
+        "frames_of_30": 30,
+        "close_s": 4.136
+      },
+      {
+        "open_s": 1.886,
+        "frames_of_30": 30,
+        "close_s": 4.141
+      },
+      {
+        "open_s": 2.302,
+        "frames_of_30": 30,
+        "close_s": 4.132
+      }
+    ],
+    "ok": true
+  },
+  "noise": {
+    "filters_on": {
+      "frames": 239,
+      "std_p50_mm": 2.62,
+      "std_p95_mm": 9.48,
+      "flicker_share": 0.2032,
+      "flying_share": 0.00031,
+      "read_share": 0.74
+    },
+    "filters_off": {
+      "frames": 239,
+      "std_p50_mm": 7.19,
+      "std_p95_mm": 22.66,
+      "flicker_share": 0.2845,
+      "flying_share": 0.02048,
+      "read_share": 0.879
+    }
+  },
+  "colour": {
+    "auto": {
+      "depth_fps": 29.98,
+      "colour_fps": 15.08,
+      "exposure_ms": 225.714,
+      "gain": 2.909
+    },
+    "manual_10ms_gain2": {
+      "depth_fps": 30.11,
+      "colour_fps": 14.93,
+      "exposure_ms": 23.181,
+      "gain": 2.0
+    },
+    "manual_40ms_gain1": {
+      "depth_fps": 30.11,
+      "colour_fps": 14.93,
+      "exposure_ms": 47.081,
+      "gain": 1.0
+    },
+    "auto_again": {
+      "depth_fps": 30.08,
+      "colour_fps": 15.29,
+      "exposure_ms": 225.97,
+      "gain": 3.2
+    },
+    "close_s": 4.257,
+    "manual_taken": false
+  },
+  "led": {
+    "sent": [
+      {
+        "led": "off",
+        "returned": 0
+      },
+      {
+        "led": "on",
+        "returned": 0
+      },
+      {
+        "led": "blink",
+        "returned": 0
+      },
+      {
+        "led": "on",
+        "returned": 0
+      }
+    ],
+    "seen": "owner: off, on, blink, on \u2014 followed all four"
+  },
+  "unplug": {
+    "events": [
+      {
+        "t": 10.71,
+        "wait": 0,
+        "said": ""
+      },
+      {
+        "t": 11.71,
+        "wait": 0,
+        "said": ""
+      },
+      {
+        "t": 12.72,
+        "wait": 0,
+        "said": ""
+      },
+      {
+        "t": 13.72,
+        "wait": 0,
+        "said": ""
+      },
+      {
+        "t": 14.73,
+        "wait": 0,
+        "said": ""
+      }
+    ],
+    "noticed_as": "timeouts",
+    "close_s": 4.109,
+    "close_hung": false
+  },
+  "device": {
+    "status": "connected",
+    "fps": 29.9,
+    "points": 39838,
+    "focal": 366.81,
+    "cloud_points": 39884,
+    "trace": [
+      {
+        "t": 0.25,
+        "status": "lost",
+        "fps": 0.0,
+        "points": 0,
+        "focal": 365.0
+      },
+      {
+        "t": 1.26,
+        "status": "lost",
+        "fps": 0.0,
+        "points": 0,
+        "focal": 365.0
+      },
+      {
+        "t": 2.28,
+        "status": "connected",
+        "fps": 0.0,
+        "points": 39926,
+        "focal": 366.81
+      },
+      {
+        "t": 3.29,
+        "status": "connected",
+        "fps": 30.1,
+        "points": 39875,
+        "focal": 366.81
+      },
+      {
+        "t": 4.31,
+        "status": "connected",
+        "fps": 29.8,
+        "points": 39945,
+        "focal": 366.81
+      },
+      {
+        "t": 5.32,
+        "status": "connected",
+        "fps": 29.8,
+        "points": 39943,
+        "focal": 366.81
+      },
+      {
+        "t": 6.34,
+        "status": "connected",
+        "fps": 30.3,
+        "points": 39949,
+        "focal": 366.81
+      },
+      {
+        "t": 7.36,
+        "status": "connected",
+        "fps": 29.9,
+        "points": 39856,
+        "focal": 366.81
+      }
+    ]
+  },
+  "record": {
+    "file": "take.npz",
+    "frames": 895,
+    "fps": 29.82,
+    "mb": 328.8,
+    "points_mean": 38368.0
+  },
+  "snap-mirror": {
+    "label": "mirror",
+    "pictures": [
+      "mirror-libfreenect2-depth.png",
+      "mirror-app-depth.png",
+      "mirror-app-ir.png",
+      "mirror-app-colour.png"
+    ],
+    "centre_median_m": 1.633,
+    "centre_read_share": 1.0,
+    "ir_p50": 1071.5,
+    "ir_p99": 8577.3,
+    "read_share": 0.743
+  }
+}

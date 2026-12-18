@@ -1,0 +1,21 @@
+{
+  "sent": [
+    {
+      "led": "off",
+      "returned": 0
+    },
+    {
+      "led": "on",
+      "returned": 0
+    },
+    {
+      "led": "blink",
+      "returned": 0
+    },
+    {
+      "led": "on",
+      "returned": 0
+    }
+  ],
+  "seen": "owner: off, on, blink, on \u2014 followed all four"
+}

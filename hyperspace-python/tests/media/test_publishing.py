@@ -112,7 +112,7 @@ def test_config_reads_each_outputs_publish_keys(tmp_path):
     p = tmp_path / "config.toml"
     p.write_text('[[output.screens]]\nsyphon = "RIG"\n'
                  '[[output.screens]]\nwindow = false\nndi = "RIG"\nsyphon = "TD"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     a, b = config.screens(cfg)
     assert (a["syphon"], a["ndi"], a["window"]) == ("RIG", "", True)
     assert (b["syphon"], b["ndi"], b["window"]) == ("TD", "RIG", False)
@@ -123,7 +123,7 @@ def test_config_reads_each_outputs_publish_keys(tmp_path):
 
     # a bad type is a config note and the default — never a dead launch
     p.write_text('[[output.screens]]\n[[output.screens]]\nndi = 5\nwindow = "no"\nsyphon = true\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     b = config.screens(cfg)[1]
     assert (b["syphon"], b["ndi"], b["window"]) == ("", "", True)
     notes = " | ".join(cfg["notes"])
@@ -132,24 +132,24 @@ def test_config_reads_each_outputs_publish_keys(tmp_path):
 
     # whether output 1 has a window is the display rows' to say, not this key (SC2)
     p.write_text('[[output.screens]]\nwindow = false\nsyphon = "RIG"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert config.screens(cfg)[0]["window"] is True
     assert any("output 1" in n and "the display rows' to say" in n for n in cfg["notes"])
 
     # the one-output form: [output] says for output 1
     p.write_text('[output]\nsyphon = "RIG"\nndi = "RIG"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     (one,) = config.screens(cfg)
     assert (one["syphon"], one["ndi"], one["window"]) == ("RIG", "RIG", True)
     p.write_text('[output]\nndi = 3\nwindow = false\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     (one,) = config.screens(cfg)
     assert (one["ndi"], one["window"]) == ("", True)
     notes = " | ".join(cfg["notes"])
     assert "[output] ndi = 3 is not a name" in notes and "the display rows' to say" in notes
     # with a list, the list says: [output] syphon is ignored, with the note
     p.write_text('[output]\nsyphon = "X"\n[[output.screens]]\nname = "a"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert config.screens(cfg)[0]["syphon"] == ""
     assert any("syphon" in n and "ignored" in n for n in cfg["notes"])
 
@@ -169,7 +169,7 @@ def test_a_publish_only_output_has_no_window_and_one_with_nothing_to_publish_is_
     p.write_text('[[output.screens]]\n'
                  '[[output.screens]]\nname = "td"\nwindow = false\nsyphon = "RIG"\nmonitor = 5\n'
                  '[[output.screens]]\nwindow = false\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     g = _PlaceGlfw()
     monkeypatch.setattr(app, "glfw", g)
     slots, ctrl = app._windows(False, cfg, tmp_path)
