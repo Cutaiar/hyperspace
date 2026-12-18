@@ -1121,10 +1121,10 @@ def test_the_client_refuses_a_lane_the_engine_would_drop_and_keeps_feeding_the_r
     with pytest.raises(EngineError) as more:
         daw.ingest("one-more", 0.5)
     assert more.value.code == "refused" and str(most) in str(more.value)
-    with rig.held():
-        daw.ingest("a0", 0.75)
-        _arrived(rig)
-    got = rig.frames(1, _lanes)
+    daw.ingest("a0", 0.75)
+    end = time.monotonic() + 5.0                  # the messages before it may still be on their way
+    while (got := rig.frames(1, _lanes)).get("daw.a0") != pytest.approx(0.75) and time.monotonic() < end:
+        pass
     assert len([n for n in got if n.startswith("daw.")]) == most
     assert got["daw.a0"] == pytest.approx(0.75)
 
