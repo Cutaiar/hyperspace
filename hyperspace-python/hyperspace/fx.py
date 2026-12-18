@@ -126,7 +126,7 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import dreamhook, flowhook, mandel, tapers, writes
+from . import accumhook, dreamhook, flowhook, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
 from .ladder import carried_step
 from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
@@ -170,7 +170,7 @@ FIELD_UNIT = 3                  # its texture unit (0 the input, 1 the aux, 2 a 
 # pre-passes a fragment shader alone cannot hold; the dream (`dreamhook`),
 # whose worker runs on its own thread; the Flow (`flowhook`), which keeps
 # the last frame and runs its estimate's passes.
-HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook}
+HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook, "accumulate": accumhook}
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _DIRECTIVE = re.compile(
@@ -1463,6 +1463,7 @@ class FxChain:
         self.dream = None
         self.dream_source = None
         self.flow = None        # `flowhook.Gl`: the Flow's pyramids and programs
+        self.accum = None       # `accumhook.Gl`: what each Accumulate holds
         self.said: dict[str, str] = {}
         self._build_copy()
 
@@ -1481,6 +1482,7 @@ class FxChain:
             self.mandel = None
         dreamhook.release(self)
         flowhook.release(self)
+        accumhook.release(self)
         self._copy_vao.release()
         self._copy.release()
         self._build_copy()
@@ -1495,6 +1497,7 @@ class FxChain:
         mandel.tick(self)       # the hook's objects for gone instances, or a reload
         dreamhook.tick(self)    # a holder that stopped lets the worker go
         flowhook.tick(self)     # the Flow's objects for gone instances, or a reload
+        accumhook.tick(self)    # the Accumulates' held fields, likewise
 
     def pool(self, size: tuple[int, int], n: int = 2
              ) -> list[tuple[moderngl.Texture, moderngl.Framebuffer]]:
@@ -1540,6 +1543,7 @@ class FxChain:
             self.mandel = None
         dreamhook.release(self)                 # the dream's
         flowhook.release(self)                  # the Flow's
+        accumhook.release(self)                 # the Accumulates'
         shown = getattr(self, "_show_field", None)
         if shown is not None:
             shown[2].release()

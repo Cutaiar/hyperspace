@@ -101,6 +101,7 @@ from .paramspec import (
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
+    BODYMASK_BODIES,
     BODYMASK_FEATHER,
     BODYMASK_GROW,
     BODYMASK_QUADS,
@@ -2477,12 +2478,15 @@ def _handmask_param(r: Registry, name: str, st: HandMaskState, pid: str,
 
 # ---- the body masks' values ----
 BODYMASK_GROUP = "bodymask"
-_BODYMASK_KEYS = ("quad", "grow", "feather", "invert")
+_BODYMASK_KEYS = ("quad", "body", "grow", "feather", "invert")
 
 
 _BODYMASK_TIPS = {
     "quad": "Which of the body's joints {name}'s polygon joins: both hands and both feet, "
             "the shoulders and hips, the hands and shoulders, or the head, hands and feet.",
+    "body": "Whose body {name} follows: the first person Apple Vision finds in the Kinect v2's "
+            "picture (the one found in the most frames), or the skeleton fitted to the cloud. "
+            "A Kinect that finds no people (the 360) gives its fitted skeleton either way.",
     "grow": "Pushes {name}'s polygon out by this many pixels, or pulls it in (negative).",
     "feather": "The width of {name}'s soft edge, in pixels: 0 keeps a crisp edge.",
     "invert": "{name} passes outside the body's polygon instead of inside it.",
@@ -2491,13 +2495,17 @@ _BODYMASK_TIPS = {
 
 def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
                     key: str) -> None:
-    """A body mask's param `key` (`quad` (an enum over `BODYMASK_QUADS`' names), `grow`
+    """A body mask's param `key` (`quad` (an enum over `BODYMASK_QUADS`' names), `body`
+    (an enum over `BODYMASK_BODIES`' words), `grow`
     ±`BODYMASK_GROW` px, `feather` 0–`BODYMASK_FEATHER` px and `invert`)."""
     label = f"{name} {key}"
     tip = _BODYMASK_TIPS[key].format(name=name)
     got = _attr(st, key)
     if key == "quad":
         r.enum(pid, label, *got, [q for q, _ in BODYMASK_QUADS], group=BODYMASK_GROUP,
+               tip=tip)
+    elif key == "body":
+        r.enum(pid, label, *got, [w for w, _ in BODYMASK_BODIES], group=BODYMASK_GROUP,
                tip=tip)
     elif key == "invert":
         r.toggle(pid, label, *got, group=BODYMASK_GROUP, tip=tip)

@@ -12,6 +12,10 @@ Top to bottom (`page`):
   a frame, the stalls), the deck card (the deck on air's GPU cost per node as
   one stacked bar, what the deck off air costs, what its draws raised), and
   the panel's own cost under a closed fold;
+- **Apple Vision**, while a listed Kinect v2 finds people: three small cards
+  (`vision_card`): Vision's cost per picture and what it runs on, the Neural
+  Engine's power (`hwload`: no busy share is readable without root), the
+  GPU's busy share and power;
 - **devices**: a tile per listed device (`tiles`) — its role, its state as a
   word in a chip, its kind and its last words; a state differs in border and
   brightness as well as colour; analyzers inside their source's tile; a
@@ -480,6 +484,63 @@ def small_cards(st: dict) -> None:
         _wide_line(stall["error"], ui.CAUTION_TEXT, ui.CAUTION)
     elif stall is not None and stall.get("line"):
         _wide_line(stall["line"], ui.CAUTION_TEXT, None)
+
+
+VISION_TIP = ("Apple Vision finds the people on a Kinect v2's infrared. Its cost is a picture's, "
+              "on the hardware it was put on. The Neural Engine's figure is its power over the last "
+              "second: macOS keeps no busy share for it that a program can read without root, and its "
+              "power is about 0 W idle. The GPU's is the share of the last second it was awake, "
+              "and its power.")
+ANE_NO_SHARE = "power: no busy share without root"
+
+
+def vision_cards(v: dict) -> list[tuple[str, str, tuple[str, ...]]]:
+    """The Vision card's three figures from the status read's ``vision``
+    (`surface.status.vision`): (title, value, its words under it from
+    longest to shortest). The tracker shown is the first one asked for, else
+    the first listed."""
+    ts = v.get("trackers") or []
+    t = next((t for t in ts if t["wanted"]), ts[0] if ts else None)
+    if t is None or not t["wanted"]:
+        vis = ("Vision", "—", ("not asked: find people on a Kinect v2", "not asked"))
+    elif t["said"] or not t["device"]:
+        vis = ("Vision", "—", (t["said"] or "starting", "waiting"))
+    else:
+        vis = ("Vision", f"{t['ms']:.1f} ms",
+               (f"{t['device']} · {t['rate']:.0f} /s · {t['role']}", f"{t['device']} · {t['rate']:.0f} /s",
+                t["device"]))
+    ane, gpu_w, busy = v.get("ane_w"), v.get("gpu_w"), v.get("gpu_busy")
+    ne = ("Neural Engine", "—" if ane is None else f"{ane:.1f} W", (ANE_NO_SHARE, "power"))
+    gw = "" if gpu_w is None else f" · {gpu_w:.1f} W"
+    gpu = ("GPU", "—" if busy is None else f"{busy * 100:.0f}%", (f"busy{gw}", "busy"))
+    return [vis, ne, gpu]
+
+
+def vision_card(st: dict) -> None:
+    """Apple Vision and the hardware it runs on (`vision_cards`): three small
+    cards abreast, or stacked where one would be under `SMALL_MIN_W`; why
+    the load is unknown under them. Nothing while no Kinect finds people."""
+    from . import ui
+    v = st.get("vision")
+    if not v:
+        return
+    heading("Apple Vision", tip=VISION_TIP)
+    cards = vision_cards(v)
+    dl, x, y, w = _block()
+    line = measure("0", "ui", TEXT_PX).y
+    h = PAD + line + measure("0", "num", NUM_PX).y + line + PAD
+    cw = (w - 2 * GAP) / 3
+    if cw >= SMALL_MIN_W:
+        for i, (title, value, subs) in enumerate(cards):
+            _small(dl, x + i * (cw + GAP), y, cw, h, title, value, subs, ui.TEXT, None)
+        _advance(w, h)
+    else:
+        for title, value, subs in cards:
+            dl, x, y, w = _block()
+            _small(dl, x, y, w, h, title, value, subs, ui.TEXT, None)
+            _advance(w, h)
+    if v.get("load_said"):
+        _wide_line(v["load_said"], ui.SOFT, None)
 
 
 def _wide_line(text: str, colour: imgui.ImVec4, border: imgui.ImVec4 | None) -> None:
@@ -1108,6 +1169,7 @@ def page(panel, dt: float) -> None:
     small_cards(st)
     deck_card(st)
     panel_cost(panel)
+    vision_card(st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))
     devices(st)
     imgui.dummy(imgui.ImVec2(0, TIGHT))

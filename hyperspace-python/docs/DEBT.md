@@ -210,9 +210,9 @@ fix deletes the entry and its pointers.
 
 ### kinect-pane-device-object
 
-- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls)
-- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device list, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
-- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed; GRAPH then hands the pane the device's role, not the device.
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`)
+- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device list (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`; the people tracker's `want()`, `reset()` and `settings.max_people`, and the device's `body_from`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device list, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
+- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device.
 - **Cost while it stays:** the pane cannot be drawn in another process, and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
 ### desk-words-for-the-pad
@@ -376,6 +376,41 @@ fix deletes the entry and its pointers.
 - **What a crop does about it:** crop quads (`crops.py`, on the patch's cloud node) placed by hand in front of the furniture take it out of the picture before the fit reads it, and the person is found: on the owner's recording `b` with two quads round the couch, sitting on it went from 13 of 110 frames tracked to 109. Without quads, or in a room nobody has cropped, the person touching furniture is still lost.
 - **The proper fix:** a background learned per pixel (the farthest depth seen while the person moves) beside the parts, so nothing has to be placed by hand.
 - **Cost while it stays:** each room's furniture has to be cropped in the Kinect pane, in each patch that fits a body there; uncropped, about a second of no body each time the person brushes a couch's arm, and none while they sit on it.
+
+### kinect2-body-fit-tuned-on-the-360
+
+- **Where:** `hyperspace/skeleton.py` (`JUMP`, `JUMP_Z2`, the flying-pixel ramp, `FLOOR_*`), reached from `hyperspace/kinect2.py` through `KinectDevice._made`
+- **What it does now:** the Kinect v2's cloud is fitted with the thresholds measured on the 360's structured-light depth: its depth step grows with distance squared (`JUMP_Z2`), and its flying pixels are ramps. A time-of-flight sensor's noise is another shape (flying pixels along every edge, multipath on shiny surfaces, a near limit of 0.5 m), and it has no accelerometer, so `skeleton.up_from_accel` gives the fit no up and it finds up from the floor alone.
+- **The proper fix:** give the fit an up for a sensor with no accelerometer (the floor's normal found once and held, or a placement), then fit the v2's recordings (`tools/kinect2_probe.py record`, then `tools/body_replay.py`) and give the fit's thresholds per sensor, carried on the cloud's view, as the focal length already is. Several people are found by another tracker beside the fit (`peopletrack`), which is not this.
+- **Cost while it stays:** measured, the body fit does not work on a Kinect v2. On a 30 s take in a furnished room it held a door jamb at the picture's edge as the person (tracking 1.00) and touched the person in one frame of 20; with that strip cropped it found nobody. The take is on the owner's Mac (`~/Hyperspace/kinect2-spike/take.npz`, 329 MB).
+
+### people-depth-from-a-window
+
+- **Where:** `hyperspace/people.py:lift` (`window_depths`, `Settings.window`, `Settings.depth_gate`)
+- **What it does now:** a joint's depth is the median of the readings in a 7 × 7 square of the depth picture round it. A joint at a limb's edge (a wrist, an ankle, a hand against the body) can take its square's median from what is behind or in front of it; only a depth more than `depth_gate` (1 m) off the torso's is dropped.
+- **The proper fix:** take each joint's depth from the person's own pixels: the nearest cluster of the square's readings, or a person mask (Vision's instance mask stops at four people, so a depth segmentation seeded at the torso), then measure on recorded takes of real people against a tape.
+- **Cost while it stays:** a limb's joint can sit up to a metre behind or in front of where it is, on the edge of an arm or a leg; a body mask's polygon and anything reading that joint jump with it. Unmeasured on real people.
+
+### people-identity-by-nearest-centroid
+
+- **Where:** `hyperspace/people.py:Tracks.step`
+- **What it does now:** each person found is given the number of the nearest track by the centroid of their joints, greedily, nearest pair first, never across 0.6 m; one not matched starts a new number, and a track not seen coasts 0.5 s.
+- **The proper fix:** predict each track forward by its speed before matching, match by an optimal assignment over a cost of the whole pose (not one point), and keep a lost track's number for someone who comes back where it was lost; measured on takes of people crossing.
+- **Cost while it stays:** two people crossing or passing close can swap numbers, and one who leaves and comes back (or is hidden for more than half a second) gets a new number. Nothing reads a number yet but the pane and `people.first`, whose body changes person when its holder is lost.
+
+### hwload-private-ioreport
+
+- **Where:** `hyperspace/hwload.py:_IOReport`
+- **What it does now:** reads the Neural Engine's and GPU's energy and the GPU's residency through `libIOReport.dylib`, a private macOS library with no headers, declared by hand over ctypes, its channel names (`ANE…`, `GPU Energy`, `GPUPH`) as an M3 Max on macOS 26 names them.
+- **The proper fix:** none public gives this without root; check the channel names on each new chip and macOS, or read them from a table keyed by the chip when they differ.
+- **Cost while it stays:** a macOS update or another chip can rename or drop a channel; the card then shows "—" with the reason, and nothing else depends on it.
+
+### kinect2-opencl-deprecated
+
+- **Where:** `hs_freenect2.cpp` ("auto": OpenCL, then the CPU)
+- **What it does now:** the Kinect v2's depth is decoded by OpenCL, which Apple deprecated in 2018 and still ships in macOS 26.
+- **The proper fix:** libfreenect2's depth kernels ported to Metal; nobody has done it.
+- **Cost while it stays:** none until a macOS drops OpenCL; then "auto" falls back to the CPU: 15 fps at 0.55 cores.
 
 ### kinect-crop-on-the-cloud
 

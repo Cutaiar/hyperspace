@@ -280,7 +280,7 @@ KINECT_CONTROLS = {
     "kinect.video.off", "kinect.video.color", "kinect.video.ir", "kinect.auto_exposure",
     "kinect.white_balance", "kinect.flicker", "kinect.exposure", "kinect.restart",
     "kinect.reconnect", "kinect.near", "kinect.far", "kinect.centre", "kinect.step",
-    "kinect.mirror", "kinect.radar", "kinect.body.on", "kinect.body", "kinect.body.rest",
+    "kinect.mirror", "kinect.radar", "kinect.body.fold", "kinect.body.on", "kinect.body", "kinect.body.rest",
     "kinect.body.iterations", "kinect.body.height", "kinect.body.reseed"}
 OPEN = {k: "" for k in ("tilt", "led", "ir", "video", "restart", "reconnect", "auto_exposure",
                         "white_balance", "flicker")}
@@ -341,7 +341,8 @@ class Dev:
 
 
 class KinectPane:
-    """The Kinect pane drawn in a window of a width, a frame at a time."""
+    """The Kinect pane drawn in a window of a width, a frame at a time, its
+    body fit's fold opened."""
 
     def __init__(self, r, monkeypatch, dev, width, height=1800):
         self.r, self.dev, self.size = r, dev, (width, height)
@@ -350,6 +351,9 @@ class KinectPane:
         self.d = Driver(step=self.frame)
         self.d.record(monkeypatch.setattr)
         self.d.run(self.d.wait(3))
+        if "kinect.body.fold" in self.d.rects:
+            self.d.run(self.d.reveal("kinect.body.fold"), self.d.click("kinect.body.fold"),
+                       self.d.park(), self.d.wait(2))
 
     def frame(self) -> None:
         r = self.r

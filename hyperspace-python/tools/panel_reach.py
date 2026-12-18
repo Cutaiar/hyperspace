@@ -17,7 +17,7 @@ library alone, no engine object) are neither side. Every
 other module of the package is the engine; of it, a leaf of pure functions
 and constants (`PURE`: `motion`; the faces' patterns, `patterns`; a pad's
 models, lanes, layout and gesture words in `pads`; a player's duty, `duty`; a band's
-edges and curves, `bandshape`; the Kinect's numbers, `kinectspec`; crop quads
+edges and curves, `bandshape`; the Kinects' numbers, `kinectspec` and `kinect2spec`; crop quads
 as values, `cropquads`; a fitted body's joints and bounds, `bodyspec`; an
 envelope's curve, `adsr`; the APC40's protocol numbers and layout,
 `apc40spec`; a display's surface as a value and its geometry, `surfaces`; a
@@ -111,7 +111,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
-        "bodyspec", "cropquads", "kinectspec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
+        "bodyspec", "cropquads", "kinectspec", "kinect2spec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
         "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
         "learnspec", "undospec", "routespec", "frametimes", "devicecatalog")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
@@ -191,7 +191,7 @@ MODULE_CLASS = {
     "apc40": "device", "poi": "device", "poi_guide": "device", "totem": "device",
     "bridge": "device", "pads": "device", "desk_heard": "device", "node_desk": "device",
     "generic": "device", "multitouch": "device", "displays": "device", "hotplug": "device",
-    "bodytrack": "device", "skeleton": "device", "handmesh": "device", "handmodels": "device",
+    "bodytrack": "device", "skeleton": "device", "people": "device", "peopletrack": "device", "hwload": "device", "handmesh": "device", "handmodels": "device",
     "pinch": "device", "grip": "device", "segment": "device",
     "bandrig": "device", "idle_lights": "device",
     "learn": "learn",
