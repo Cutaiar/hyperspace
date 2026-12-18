@@ -564,3 +564,15 @@ fix deletes the entry and its pointers.
 - **What it does now:** the host fits the sandbox goal only for the on-air deck's flying cameras; an off-air deck's flying camera flies on in the goal it last had (the default sphere about the origin until it is fitted).
 - **The proper fix:** fit each deck's flying cameras against that deck's own graph and world, as the off-air integrate already runs per deck (`_off_air`).
 - **Cost while it stays:** a camera flown off air is bounded by a stale or default sphere, so it can wander away from what its scenes draw until its deck goes on air.
+
+### joints-asks-every-frame
+
+- **What it does now:** an enabled `joints` device asks the registry for its body every frame it is open, so a Kinect v2's pose model (or the 360's fit) runs for as long as the entry is enabled, whether or not any route reads a lane.
+- **The proper fix:** ask only while a route reads one of its lanes (the router knows which sources are routed).
+- **What it costs while it stays:** the model's few milliseconds a frame on the Neural Engine, and the 360's fit, for as long as the entry is enabled; disable the entry when the lanes are not used.
+
+### vive-osc-untested-on-hardware
+
+- **What it does now:** `tools/vive_osc.py` turns SteamVR controller poses into OSC for the `osc` device; its maths and addresses are tested, the OpenVR calls (`getDeviceToAbsoluteTrackingPose`, `getControllerState`) have not been run against a Vive.
+- **The proper fix:** run it once on the SteamVR machine and check the lanes move on SYSTEM.
+- **What it costs while it stays:** the first run may need the trigger's axis index or the universe adjusted.

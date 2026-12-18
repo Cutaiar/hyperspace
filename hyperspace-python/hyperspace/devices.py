@@ -1987,6 +1987,7 @@ def kinds() -> dict[str, type[Base]]:
     `devices.KINDS` and `devices.HandsDevice` read through here too."""
     from .hands.device import HandsDevice
     from .kinect import KinectDevice  # (libfreenect is loaded on its own thread)
+    from .jointfeed import JointsDevice
     from .kinect2 import Kinect2Device  # (hs_freenect2 is loaded on its own thread)
     from .media.camera import CameraKind  # (each imports its library only in a scan or open)
     from .media.ndi import NdiKind
@@ -2000,6 +2001,7 @@ def kinds() -> dict[str, type[Base]]:
         "bridge": BridgeDevice,
         "midi-out": MidiOutDevice,          # a sink alone
         "osc": OscDevice,
+        "joints": JointsDevice,             # a depth sensor's body, a lane a joint axis
         "cloud": CloudDevice,
         "kinect": KinectDevice,             # a live cloud and its pictures
         "kinect2": Kinect2Device,           # the same, from an Xbox One Kinect
