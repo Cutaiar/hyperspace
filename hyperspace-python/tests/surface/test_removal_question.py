@@ -85,7 +85,7 @@ def test_a_drop_asks_and_removes_nothing_until_it_is_answered(rig):
     assert [e["id"] for e in events if e["kind"] == "question"] == [q.id]
     assert not [e for e in events if e["kind"] == "written"]
     _frame(rig, SETTLE)
-    assert _roles(rig) == ["scarlett", "mic", "scar-1", "scar-2", "vox"]
+    assert _roles(rig) == ["scarlett", "scar-1", "scar-2", "vox"]
     assert len(rig.undo.stack) == depth
     assert rig.api.snapshot(rig.panel)["questions"][0]["detail"]["roles"] == q.detail["roles"]
 
@@ -96,7 +96,7 @@ def test_remove_takes_them_out_of_the_list_once_and_a_second_answer_is_told(rig)
     other = rig.api.hello("panel", role=surface.PANEL)
     got = _answer(rig, other, qid, "remove")
     assert got.ok and got.results[0]["said"] == "removed from the device list: scarlett, scar-1, scar-2"
-    assert _roles(rig) == ["mic", "vox"] and [e["role"] for e in rig.store.raw] == ["mic", "vox"]
+    assert _roles(rig) == ["vox"] and [e["role"] for e in rig.store.raw] == ["vox"]
     late = _answer(rig, rig.panel, qid, "cancel")
     assert not late.ok and late.refusal.code == "answered"
     assert late.refusal.words == f"already answered: remove, by {other.id}"
@@ -109,7 +109,7 @@ def test_cancel_changes_nothing(rig):
     qid = _drop(rig, rig.panel, "scar-2").results[0]["question"]
     got = _answer(rig, rig.panel, qid, "cancel")
     assert got.ok and got.results[0]["said"] == graphview.REMOVE_CANCELLED
-    assert _roles(rig) == ["scarlett", "mic", "scar-1", "scar-2", "vox"]
+    assert _roles(rig) == ["scarlett", "scar-1", "scar-2", "vox"]
     assert not rig.api.asked.open
 
 
@@ -120,7 +120,7 @@ def test_a_second_drop_asks_again_for_both_and_the_first_answer_is_refused(rig):
     assert rig.api.asked.open[second].detail["roles"] == ["scar-1", "vox"]
     stale = _answer(rig, rig.panel, first, "remove")
     assert not stale.ok and stale.refusal.code == "no-question"
-    assert _roles(rig) == ["scarlett", "mic", "scar-1", "scar-2", "vox"]
+    assert _roles(rig) == ["scarlett", "scar-1", "scar-2", "vox"]
     assert _answer(rig, rig.panel, second, "remove").ok
     assert _roles(rig) == ["scarlett", "scar-2"]
 

@@ -49,7 +49,7 @@ def test_a_well_formed_group_passes(tool, tmp_path):
 
 
 @pytest.mark.parametrize(("entry", "words"), [
-    ({"source": "scarlett-99", "taps": [[1, 1.0]]}, "no device the catalog knows"),
+    ({"source": "Scarlett 18i20 USB", "taps": [[1, 1.0]]}, "no device role"),
     ({"source": "apc40", "taps": [[1, 1.0]]}, "no audio inputs"),
     ({"source": "test-18", "taps": [[19, 1.0]]}, "past the test-18's inputs (1 to 18)"),
     ({"source": "test-18", "taps": [[0, 1.0]]}, "past the test-18's inputs"),
@@ -62,6 +62,12 @@ def test_a_well_formed_group_passes(tool, tmp_path):
 def test_a_group_naming_what_cannot_spawn_is_refused_in_words(tool, entry, words):
     got = tool.refusals(_group(kick=entry))
     assert len(got) == 1 and words in got[0], got
+
+
+def test_an_interface_by_its_detected_role_or_an_engine_source_passes(tool):
+    doc = _group(kick={"source": "scarlett-18i20-usb", "taps": [[24, 1.0]]},
+                 room={"source": "mic"}, mix={"source": "audio", "taps": [[1, 1.0]]})
+    assert tool.refusals(doc) == []
 
 
 def test_an_id_that_is_no_role_is_refused(tool):
