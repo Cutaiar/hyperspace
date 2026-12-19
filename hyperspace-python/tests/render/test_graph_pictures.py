@@ -344,15 +344,18 @@ def test_a_file_that_does_not_compile_shows_the_plain_card_and_says_why(ctx, tmp
 
 
 @pytest.mark.slow
+@pytest.mark.usefixtures("every_frame")
 def test_a_small_fields_thumbnail_fills_its_grey(ctx):
     """Rings at Scale 1/16 count to about 0.06 at the corners: shown as it
     is, a thumbnail of it would be mid-grey everywhere. The thumbnail scales
-    the field to its own range, so its corners are white again."""
+    the field to its own range, so its corners are white again, once the
+    measure has been read (`FIELD_RANGE_LAG` frames after it is made)."""
     on = {**FIELD_ON, "rings": {"on": True, "scale": 0.0625}}
     r = _field_rig(ctx, FIELD_BASIC, on)
     _field_draw(ctx, r)
-    r.thumbs.want({"rings.1.slot.1": "picture"})
-    _field_draw(ctx, r)
+    for _ in range(render.FIELD_RANGE_LAG + 2):
+        r.thumbs.want({"rings.1.slot.1": "picture"})
+        _field_draw(ctx, r)
     tex = r.thumbs.get("rings.1.slot.1")
     assert tex is not None
     w, h = tex.size
