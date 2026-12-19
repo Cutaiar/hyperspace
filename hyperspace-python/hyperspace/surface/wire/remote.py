@@ -298,8 +298,9 @@ class Connection:
                 if not isinstance(got, dict):
                     continue
                 ask = got.get("ask")
-                then = self.waiting.pop(ask, None) if isinstance(ask, int) else None
-                if then is not None:
+                then = None
+                if isinstance(ask, int):
+                    then = self.waiting.pop(ask, None)
                     self.due.pop(ask, None)
                 if then is not None:
                     then(got)
