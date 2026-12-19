@@ -5,6 +5,7 @@ client holds (`Surface.graph_json`, `graphmodel.Held`)."""
 
 from __future__ import annotations
 
+import json
 import math
 import shutil
 from pathlib import Path
@@ -81,7 +82,9 @@ def test_every_loadable_patchs_view_crosses_as_json_and_reads_back_equal(patch, 
             view = r.api.graph(r.me, opened)
             doc = view.to_json()
             assert wire_server.unfit(doc) is None
-            back = graphmodel.View.from_json(_crossed(doc))
+            crossed = _crossed(doc)
+            assert json.dumps(crossed) == json.dumps(json.loads(wire_server.encode_json(doc)))
+            back = graphmodel.View.from_json(crossed)
             assert back == view
             assert back.to_json() == doc
             _shared(back)
@@ -292,12 +295,14 @@ def test_a_held_view_equals_a_whole_read_through_random_edits_undos_and_lost_ans
 # the loadable patch whose whole view is the largest (`tools/graph_json_cost.py`'s first row)
 LARGEST = "kinect/kinect-mirror"
 # a shape change's frame-thread stages, each at most this many times what
-# encoding the same answer costs (`wire.server.encode`, C's `json.dumps`), on
-# the same machine at the same time, so the budget scales with the machine;
-# each in the thread's own CPU time (`time.thread_time`), so a runner whose
-# other processes hold the CPU moves neither: on Linux the encoding is about
-# 1.2 ms, the writing (`graphmodel.view_json`) 1.7 times it and the build
-# (`graphread.read`) 7.5 times it
+# the standard library's `json` takes to encode the same answer
+# (`wire.server.encode_json`), on the same machine at the same time, so the
+# budget scales with the machine; each in the thread's own CPU time
+# (`time.thread_time`), so a runner whose other processes hold the CPU moves
+# none: on Linux that encoding is about 1.3 ms, the wire's own (`encode`,
+# orjson) 0.19 times it, the writing (`graphmodel.view_json`) 1.65 times it
+# and the build (`graphread.read`) 7.2 times it
+ENCODE_BUDGET = 0.4
 JSON_BUDGET = 3.0
 BUILD_BUDGET = 10.5
 
@@ -308,6 +313,7 @@ def test_a_shape_change_on_the_largest_patch_costs_the_frame_within_its_budget()
     from tools.graph_json_cost import engine, shape_change
     with engine(LARGEST) as r:
         runs = [shape_change(r, [], clock=time.thread_time) for _ in range(15)]
-    least = {k: min(x[k] for x in runs) for k in ("build", "json", "encode")}
-    assert least["json"] <= JSON_BUDGET * least["encode"], least
-    assert least["build"] <= BUILD_BUDGET * least["encode"], least
+    least = {k: min(x[k] for x in runs) for k in ("build", "json", "encode", "stdlib")}
+    assert least["encode"] <= ENCODE_BUDGET * least["stdlib"], least
+    assert least["json"] <= JSON_BUDGET * least["stdlib"], least
+    assert least["build"] <= BUILD_BUDGET * least["stdlib"], least

@@ -23,7 +23,7 @@ import hyperspace.app
 gated = ("leap", "torch", "pythonosc",
          "av", "pillow_heif", "syphon", "cyndilib", "AVFoundation",
          "Vision", "Vision._Vision", "CoreML", "torchvision", "hyperspace.hands.device",
-         "zmq", "hyperspace.surface.wire.server", "hyperspace.surface.wire.client",
+         "zmq", "orjson", "hyperspace.surface.wire.server", "hyperspace.surface.wire.client",
          "websockets", "hyperspace.browser", "hyperspace.browser.bridge")
 # a gated module of ours, and any split of it: midi.py, midi_x.py, midi/x.py. Not
 # hands: importing app imports that package on purpose, and only its device is gated
@@ -52,7 +52,7 @@ def test_importing_app_leaves_every_gated_adapter_unimported():
     need), Apple Vision through pyobjc, or torchvision — each imported
     inside the worker's first job. Nor the control API's server and
     client (`surface.wire`), read when the registry reads its kinds, nor
-    ZeroMQ, imported when a `control` entry opens. Nor the browser bridge or
+    ZeroMQ, imported when a `control` entry opens, nor orjson, the wire's JSON. Nor the browser bridge or
     `websockets`, which run in a process of their own. In a subprocess, because this
     test session has long since imported them all itself."""
     out = subprocess.run([sys.executable, "-c", IMPORT_SCRIPT], capture_output=True, text=True,
