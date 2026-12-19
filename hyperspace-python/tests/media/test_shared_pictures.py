@@ -431,7 +431,7 @@ def test_a_whole_picture_is_published_each_frame_with_its_corners_in_the_answer(
 
 def test_a_whole_picture_with_a_mark_is_published_only_when_it_changed(sh, made, ctx):
     src = Whole(ctx.texture((8, 8), 4), mark=1)
-    sh.ask_whole("a", "wire 1 shape", src)
+    sh.ask_whole("a", "wire 1", src)
     sh.frame(ctx)
     sh.frame(ctx)
     assert len(made.made[0].got) == 1
@@ -471,3 +471,23 @@ def test_two_pages_of_an_atlas_publish_in_different_frames(sh, made, clock, ctx)
         frames.append([len(m.got) - b for m, b in zip(made.made, before, strict=False)])
     assert len(made.made) == 2 and all(len(m.got) >= 13 for m in made.made)
     assert not any(f == [1, 1] for f in frames)
+
+
+def test_a_name_taking_a_freed_cell_is_drawn_there_whatever_the_last_names_mark(sh, made, clock, ctx):
+    th = Thumbs(ctx)
+    th.paint("a", (255, 0, 0))
+    th.paint("b", (0, 255, 0))
+    th.made = {"a": 1.0, "b": 1.0}             # both copied at the same time: one texture name apart
+    deck = _deck(th)
+    sh.ask_nodes("c", nodes_key(1), deck, _w({"a": "picture"}))
+    sh.frame(ctx)
+    th.tex["b"] = th.tex["a"]                  # b's texture took the name a's had
+    th.paint("b", (0, 255, 0))
+    clock.t += 1.0
+    sh.ask_nodes("c", nodes_key(1), deck, _w({"b": "picture"}))
+    sh.frame(ctx)                               # a's cell freed, b given it
+    clock.t += 1.0
+    sh.frame(ctx)
+    out = made.made[0]
+    x, y, w, h = cell_rect(0, (192, 108))
+    assert tuple(out.pixels[::-1][y + h // 2, x + w // 2][:3]) == (0, 255, 0)

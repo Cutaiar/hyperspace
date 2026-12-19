@@ -99,7 +99,8 @@ before that) and ``error`` while the server failed. Any role may ask:
 - ``patch``, with ``ids`` loadable patches: their thumbnails as one atlas,
   as ``node``'s. The ``panel`` role's alone.
 - ``wire`` ``<node>:<px>``: shape node `node`'s wireframe in a `px` square,
-  drawn and published each frame while held; ``uv0`` and ``uv1`` are its
+  drawn and published each frame while held, one a deck (the last asked,
+  as the renderer draws one); ``uv0`` and ``uv1`` are its
   picture's corners in what is published, as for every whole picture.
 - ``channel`` `id`: media channel `id`'s picture as the client's deck's
   renderer read it, published each frame while held. The ``panel`` role's
@@ -306,7 +307,8 @@ def _share_whole(surface: Any, by: Any, pics: Any, kind: str, pid: str) -> dict[
         node, px = _node_mode(pid)
         if not node or px <= 0:
             return Refusal(BAD_COMMAND, f"a wire picture's id is <node>:<px>, not {pid!r}")
-        return pics.ask_whole(by.id, shared_pictures.whole_key(shared_pictures.WIRE, deck, node),
+        # the renderer draws one wire, the last asked: one picture a deck, its source the last ask's
+        return pics.ask_whole(by.id, shared_pictures.whole_key(shared_pictures.WIRE, deck),
                               _WirePicture(_renderer(surface, by), node, px))
     if kind == CHANNEL:
         if not pid:

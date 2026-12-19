@@ -15,8 +15,9 @@ words (``glo``, ``uv0``, ``uv1``, ``size``, a node's ``made_from`` and
   (`surface.pictures.share`), which answers where it is published and the
   corners of the picture in it. A canvas picture is output 1's wherever it
   is the room's, so the inset, the backdrop and output 1's node read one
-  server then; it is asked again every `CANVAS_S`, as which picture it is
-  follows the decks.
+  server then. A whole picture is asked again every `WHOLE_S`, as which
+  picture it is (the decks) and its corners (a channel's rows) follow the
+  engine, and as soon as its id changes (a wire's size).
 - ``node``, ``effect``, ``thumb``, ``swatch`` and ``patch``: a cell of the
   engine's atlas of that kind, the names the pages asked for in a frame
   (`ask`) asked a page at a time, each page at most `media.shared.CELLS`
@@ -95,7 +96,7 @@ CELLS_S = 0.1             # an atlas with a name still lacking its cell is asked
 ATLAS_S = 0.5             # …and one whose every name has its cell, this often (its shades)
 LET_GO_S = 0.5            # a picture no page asked for this long is let go
 REFUSED_S = 1.0           # a picture the engine refused is asked again after this
-CANVAS_S = 0.25           # a canvas picture is asked again this often: which picture it is follows the decks
+WHOLE_S = 0.25            # a whole picture is asked again this often: which it is and its corners follow the engine
 PATTERN = (32, 18)        # the stand-in's test pattern, texels (scaled to the answer's size)
 
 NODE, EFFECT, THUMB, CANVAS, HUE = "node", "effect", "thumb", "canvas", "hue"
@@ -225,6 +226,7 @@ class _Ask:
     def __init__(self) -> None:
         self.asked: dict[str, str] | None = None    # an atlas page's names at the last ask
         self.asked_play: str | None = None
+        self.asked_pid = ""                    # a whole picture's id at the last ask
         self.at = -math.inf                    # when it was last asked
         self.answer: dict[str, Any] | None = None
         self.error = ""
@@ -304,15 +306,18 @@ class Pictures:
 
     def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
         """Picture `pid` of `kind` as a texture of this context, in the
-        in-process answer's words (see the module); None while there is none."""
-        if kind in WHOLE_KINDS:
-            key, wkind, ask_id = _whole_of(kind, pid)
-            return self._whole(self._wish(key, wkind, "" if kind == WIRE else ask_id))
+        in-process answer's words (see the module); None while there is none.
+        Only an ask holds a picture: drawing one no page asks for asks the
+        engine nothing."""
         if kind == GLYPH:
             return self._glyph(pid)
-        if kind not in ATLAS_KINDS:
+        if kind not in WHOLE_KINDS and kind not in ATLAS_KINDS:
             return None
-        w = self._wish(kind, kind)
+        w = self.wishes.get(_whole_of(kind, pid)[0] if kind in WHOLE_KINDS else kind)
+        if w is None:
+            return None
+        if kind in WHOLE_KINDS:
+            return self._whole(w)
         if kind == EFFECT and at is not None:
             w.play = pid
         return self._cell(w, pid)
@@ -402,6 +407,9 @@ class Pictures:
         for key in [k for k, w in self.wishes.items() if now - w.used >= LET_GO_S]:
             del self.wishes[key]
         for w in self.wishes.values():
+            if w.kind in ATLAS_KINDS and not w.names:
+                w.play = None
+                continue            # no page asked this frame: its pages kept as they are, none asked
             pages = self._paged(w) if w.kind in ATLAS_KINDS else [{}]
             del w.pages[max(len(pages), 1):]
             while len(w.pages) < len(pages):
@@ -450,8 +458,10 @@ class Pictures:
         if a.answer is None:
             return now - a.at >= (REFUSED_S if a.error else CELLS_S)
         hold = float(a.answer.get("hold") or 1.0)
-        if w.kind == CANVAS:
-            return now - a.at >= min(CANVAS_S, ASK_PART * hold)
+        if w.kind in WHOLE_KINDS:
+            if w.pid != a.asked_pid:
+                return now - a.at >= CHANGED_S
+            return now - a.at >= min(WHOLE_S, ASK_PART * hold)
         if w.kind not in ATLAS_KINDS:
             return now - a.at >= ASK_PART * hold
         if names != a.asked or w.play != a.asked_play:
@@ -471,6 +481,7 @@ class Pictures:
             a.asked, a.asked_play = names, w.play
         else:
             got = self.share(w.kind, w.pid, None)
+            a.asked_pid = w.pid
         self.asks += 1
         if isinstance(got, dict):
             a.answer, a.error = got, str(got.get("error", ""))

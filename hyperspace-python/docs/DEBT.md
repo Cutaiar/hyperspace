@@ -310,7 +310,7 @@ fix deletes the entry and its pointers.
 ### shared-picture-names-per-mac
 
 - **Where:** `hyperspace/media/shared.py:PREFIX` (`Shared.__init__`'s `prefix`)
-- **What it does now:** a picture a client asks for is published under a name fixed per Mac: `hyperspace onair` for output 1, `hyperspace nodes <deck>`, `hyperspace effects <deck>`, `hyperspace thumbs <deck>`, `hyperspace swatches <deck>` and `hyperspace patches <deck>` for a deck's atlases (`… page <n>` for a page past the first), `hyperspace wire <deck> <node>`, `hyperspace channel <deck> <channel>` and `hyperspace backdrop <deck>` for its whole pictures, and a panel process's GRAPH canvas under `hyperspace panel graph`.
+- **What it does now:** a picture a client asks for is published under a name fixed per Mac: `hyperspace onair` for output 1, `hyperspace nodes <deck>`, `hyperspace effects <deck>`, `hyperspace thumbs <deck>`, `hyperspace swatches <deck>` and `hyperspace patches <deck>` for a deck's atlases (`… page <n>` for a page past the first), `hyperspace wire <deck>`, `hyperspace channel <deck> <channel>` and `hyperspace backdrop <deck>` for its whole pictures, and a panel process's GRAPH canvas under `hyperspace panel graph`.
 - **The proper fix:** the name says which engine publishes it as well, from `publish.machine_name()` and the engine's pid, and the `picture` reply names it as it does now, so a client reads the one it asked.
 - **Cost while it stays:** two engines on one Mac publish under the same Syphon names, and a client may read the other engine's picture; an engine may read the other engine's panel's canvas.
 

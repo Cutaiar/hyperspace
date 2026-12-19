@@ -255,7 +255,7 @@ def test_a_canvas_picture_is_asked_by_its_id_then_again_as_the_decks_may_move(se
     _frames(seam, 1, pages=page)
     assert sorted(seam.eng.asked) == [("canvas", "backdrop", None), ("canvas", "on_air", None)]
     out.publish(tex, 1.0)
-    _frames(seam, int(R.CANVAS_S / PERIOD) - 2, pages=page)
+    _frames(seam, int(R.WHOLE_S / PERIOD) - 2, pages=page)
     assert len(seam.eng.asked) == 2
     _frames(seam, 4, pages=page)
     assert len(seam.eng.asked) == 4
@@ -628,13 +628,13 @@ def test_a_wire_is_asked_by_its_size_and_drawn_by_its_node(seam, ctx):
 
     def share(kind, pid, ids, page=0):
         seam.eng.asked.append((kind, pid, ids))
-        out = seam.loop.servers.get("hyperspace wire 1 shape.1")
-        return {"transport": "loopback", "server": "hyperspace wire 1 shape.1", "hold": 3.0,
+        out = seam.loop.servers.get("hyperspace wire 1")
+        return {"transport": "loopback", "server": "hyperspace wire 1", "hold": 3.0,
                 "size": [96, 96], "frame": 0 if out is None else out.frames,
                 "uv0": [0.0, 1.0], "uv1": [1.0, 0.0]}
 
     seam.pics.attach(share)
-    seam.loop.out("hyperspace wire 1 shape.1", ctx).publish(tex, 1.0)
+    seam.loop.out("hyperspace wire 1", ctx).publish(tex, 1.0)
 
     def page():
         seam.pics.ask("wire", ["shape.1:96"])
@@ -654,3 +654,70 @@ def test_the_engine_refuses_a_page_past_its_last_and_a_wire_with_no_size(ctx):
     assert P.share(surface, _panel(), "node", "", ["a"], 1)["server"] == "hyperspace nodes 1 page 2"
     assert isinstance(P.share(surface, _panel(), "wire", "shape.1"), Refusal)
     assert isinstance(P.share(surface, _panel(), "channel", ""), Refusal)
+
+
+def test_a_frame_with_no_ask_keeps_an_atlass_pages_and_their_readers(seam, ctx):
+    names = [f"fx{k}" for k in range(S.CELLS + 10)]
+    seam.eng.cells = {n: S.cell_answer(0, None, 1.0) for n in names}
+    seam.loop.out("hyperspace effects 1 page 2", ctx).publish(ctx.texture(S.ATLAS, 4), 1.0)
+
+    def page():
+        seam.pics.ask("effect", names)
+
+    page()
+    _frames(seam, 3, pages=page)
+    feed = seam.pics.feeds["hyperspace effects 1 page 2"]
+    _frames(seam, 1)                            # the page skipped its draw
+    assert seam.pics.feeds["hyperspace effects 1 page 2"] is feed
+    assert seam.pics.picture("effect", names[-1]) is not None
+
+
+def test_drawing_a_picture_no_page_asks_for_asks_the_engine_nothing(seam):
+    for _ in range(30):
+        seam.pics.picture("canvas", "output")
+        seam.pics.picture("channel", "a")
+        seam.pics.picture("node", "shape.1")
+        _frames(seam, 1)
+    assert seam.eng.asked == [] and seam.pics.wishes == {}
+
+
+def test_a_wire_whose_size_changes_is_asked_again_at_once(seam):
+    px = ["shape.1:96"]
+
+    def page():
+        seam.pics.ask("wire", px)
+
+    page()
+    _frames(seam, 2, pages=page)
+    assert seam.eng.asked == [("wire", "shape.1:96", None)]
+    px[0] = "shape.1:200"
+    _frames(seam, int(R.CHANGED_S / PERIOD) + 1, pages=page)
+    assert seam.eng.asked[-1] == ("wire", "shape.1:200", None)
+
+
+def test_the_wire_drawn_is_the_last_asked_so_going_back_to_a_shape_draws_it(ctx):
+    sh = S.Shared(R.Loopback().out, kind="loopback", clock=Clock(100.0))
+    asked = []
+    tex = ctx.texture((64, 64), 4)
+    rend = SimpleNamespace(wire_asked=None, wire_texture=lambda: tex)
+
+    def want_wire(px, name):
+        asked.append(name)
+        rend.wire_asked = (px, 0.0, name)
+
+    rend.want_wire = want_wire
+    surface = _surface(sh, SimpleNamespace(renderer=rend))
+    for node in ("shape.1", "shape.2", "shape.1"):
+        got = P.share(surface, _panel(), "wire", f"{node}:64")
+        sh.frame(ctx)
+    assert got["server"] == "hyperspace wire 1" and asked[-1] == "shape.1"
+    assert list(sh.pics) == ["wire 1"]
+
+
+def test_a_whole_pictures_first_answer_gives_its_sources_corners(ctx):
+    sh = S.Shared(R.Loopback().out, kind="loopback", clock=Clock(100.0))
+    tex = ctx.texture((32, 18), 4)
+    rend = SimpleNamespace(media_watch=set(), media_shown=lambda c: (tex, True))
+    surface = _surface(sh, SimpleNamespace(renderer=rend))
+    got = P.share(surface, _panel(), "channel", "a")
+    assert got["frame"] == 0 and (got["uv0"], got["uv1"]) == ([0.0, 0.0], [1.0, 1.0])

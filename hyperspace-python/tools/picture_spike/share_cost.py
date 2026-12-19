@@ -244,7 +244,7 @@ def run_kinds(a) -> dict:
             sh.ask_atlas(c, shared.atlas_key(shared.SWATCHES, 1), pictures._SwatchCells(r),
                          {f"{PATTERN}:{m}": (f"{PATTERN}:{m}", "") for m in range(N_PATTERNS)})
         elif kind == "wire":
-            sh.ask_whole(c, shared.whole_key(shared.WIRE, 1, SHAPE), pictures._WirePicture(r, SHAPE, 512))
+            sh.ask_whole(c, shared.whole_key(shared.WIRE, 1), pictures._WirePicture(r, SHAPE, 512))
         elif kind in ("channel", "backdrop"):
             sh.ask_whole(c, shared.whole_key(kind, 1, "a" if kind == "channel" else ""), Still(big))
         elif kind == "patch":

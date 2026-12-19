@@ -35,8 +35,8 @@ through the CPU.
   in-process answers give them; None while it has none), `mark(name)` (equal
   while the picture is unchanged) and `shade(name)`.
 - **A whole picture**, published as its source hands it, at most once a
-  frame and only when it changed: ``wire <deck> <node>``, a shape node's
-  wireframe (`Renderer.want_wire`); ``channel <deck> <channel>``, a media
+  frame and only when it changed: ``wire <deck>``, a shape node's
+  wireframe (`Renderer.want_wire`, one at a time, the last asked); ``channel <deck> <channel>``, a media
   channel's picture as the deck's renderer read it; ``backdrop <deck>``,
   what lies behind the GRAPH canvas when it is not output 1's picture (the
   Canvas node's own, or off air the deck's), copied by the panel window's
@@ -134,7 +134,7 @@ def _page_of(key: str) -> int:
 
 def whole_key(kind: str, deck: int, pid: str = "") -> str:
     """Whole picture `kind` (`WHOLES`) of deck number `deck`, of `pid`:
-    ``wire 1 shape``, ``channel 1 a``, ``backdrop 1``."""
+    ``channel 1 a``, ``wire 1``, ``backdrop 1``."""
     return f"{kind} {int(deck)} {pid}" if pid else f"{kind} {int(deck)}"
 
 
@@ -340,7 +340,8 @@ class Shared:
         self.wholes.add(key)
         out = self._answer(key)
         pic = self.pics.get(key)
-        uv0, uv1 = pic.corners if pic is not None else WHOLE
+        got = source.get() if pic is None or not pic.frames else None
+        uv0, uv1 = pic.corners if got is None and pic is not None else got[1:] if got is not None else WHOLE
         out["uv0"], out["uv1"] = [float(v) for v in uv0], [float(v) for v in uv1]
         return out
 
@@ -442,7 +443,8 @@ class Shared:
         free = sorted(set(range(CELLS)) - set(pic.cells.values()))
         for name in how:
             if name not in pic.cells and free and src.get(name) is not None:
-                pic.cells[name] = free.pop(0)
+                pic.cells[name] = i = free.pop(0)
+                pic.drawn.pop(i, None)          # a new name's cell is drawn whatever was there
         phase = _page_of(key) * PAGE_PHASE      # a page's publishes fall a frame after the page before's
         if pic.at is not None and math.floor(now * NODES_HZ + phase) <= math.floor(pic.at * NODES_HZ + phase):
             return
