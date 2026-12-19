@@ -1,0 +1,49 @@
+-- timer, inset on, repeat 0
+-- paced, inset on, repeat 0
+-- vsync, inset on, repeat 0
+-- late, inset on, repeat 0
+-- shown, inset on, repeat 0
+-- timer, inset off, repeat 0
+-- paced, inset off, repeat 0
+-- vsync, inset off, repeat 0
+-- late, inset off, repeat 0
+-- shown, inset off, repeat 0
+-- timer, inset on, repeat 1
+-- paced, inset on, repeat 1
+-- vsync, inset on, repeat 1
+-- late, inset on, repeat 1
+-- shown, inset on, repeat 1
+-- timer, inset off, repeat 1
+-- paced, inset off, repeat 1
+-- vsync, inset off, repeat 1
+-- late, inset off, repeat 1
+-- shown, inset off, repeat 1
+
+GPU: Apple M3 Max; transport s1; display window at 120.0 Hz, 1700.0 ppm off the engine; panel work 18.0 ms; 20.0 s a cell, a row a cell
+
+| pace | inset | seen | worst 1 s | on screen | read ms p50 / p99 | swap ms | screen ms | Hz | gap ms p50 / p99 | missed | CPU ms/frame | CPU ms/s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| timer | on | 24.8 % | 23.3 % | – | 6.6 / 11.2 | 38.5 / 41.3 | – | 30.5 | 33.3 / 36.8 | – | 18.50 | 567.7 |
+| paced | on | 24.8 % | 23.3 % | – | 14.5 / 31.5 | 33.1 / 50.8 | – | 30.5 | 33.3 / 36.7 | – | 18.62 | 572.1 |
+| vsync | on | 24.9 % | 24.6 % | – | 11.1 / 22.2 | 29.6 / 41.1 | – | 49.7 | 19.9 / 24.1 | 1094 | 18.48 | 922.3 |
+| late | on | 24.9 % | 25.0 % | – | 11.7 / 24.4 | 12.1 / 26.1 | – | 49.4 | 20.0 / 24.8 | 1087 | 18.59 | 921.4 |
+| shown | on | 24.5 % | 21.7 % | – | 14.6 / 32.1 | 33.8 / 53.5 | – | 30.0 | 33.3 / 37.8 | – | 18.69 | 566.4 |
+| timer | off | – | – | – | – | – | – | 51.1 | 19.3 / 23.4 | – | 18.32 | 939.6 |
+| paced | off | – | – | – | – | – | – | 50.7 | 19.4 / 23.5 | – | 18.34 | 933.5 |
+| vsync | off | – | – | – | – | – | – | 51.0 | 19.4 / 23.2 | 1122 | 18.36 | 939.6 |
+| late | off | – | – | – | – | – | – | 51.1 | 19.3 / 23.4 | 1126 | 18.38 | 943.7 |
+| shown | off | – | – | – | – | – | – | 33.8 | 33.0 / 37.2 | 745 | 18.34 | 624.6 |
+| timer | on | 24.9 % | 25.0 % | – | 8.3 / 26.3 | 40.0 / 49.6 | – | 34.2 | 33.0 / 36.4 | – | 18.52 | 636.6 |
+| paced | on | 24.8 % | 23.3 % | – | 29.6 / 31.8 | 48.1 / 52.1 | – | 30.2 | 33.3 / 38.0 | – | 18.63 | 566.3 |
+| vsync | on | 24.8 % | 23.3 % | – | 9.0 / 12.4 | 40.8 / 42.2 | – | 31.1 | 33.3 / 37.5 | 684 | 18.57 | 580.9 |
+| late | on | 24.8 % | 23.3 % | – | 27.3 / 28.4 | 40.9 / 45.4 | – | 30.2 | 33.3 / 36.3 | 665 | 18.63 | 567.7 |
+| shown | on | 24.8 % | 23.3 % | – | 29.6 / 31.6 | 48.1 / 51.3 | – | 30.4 | 33.3 / 36.8 | – | 18.64 | 571.0 |
+| timer | off | – | – | – | – | – | – | 30.4 | 33.3 / 37.2 | – | 18.31 | 561.3 |
+| paced | off | – | – | – | – | – | – | 51.2 | 19.3 / 25.7 | – | 18.28 | 939.2 |
+| vsync | off | – | – | – | – | – | – | 30.8 | 33.3 / 37.1 | 679 | 18.30 | 568.1 |
+| late | off | – | – | – | – | – | – | 51.1 | 19.3 / 23.3 | 1124 | 18.33 | 939.6 |
+| shown | off | – | – | – | – | – | – | 30.7 | 33.3 / 35.6 | 675 | 18.29 | 564.9 |
+
+Screens (NSScreen): Built-in Retina Display: 120.0 fps max, refresh 8.33–41.67 ms, granularity 4.17 ms
+
+written: docs/plans/assets/112-boundary-mac/pacing-builtin-120-work18.json

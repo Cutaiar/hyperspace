@@ -1,0 +1,176 @@
+{
+ "gl": "Apple M3 Max",
+ "size": [
+  1920,
+  1080
+ ],
+ "publisher": "syphon",
+ "frames": 300,
+ "kinds": [
+  {
+   "kind": "none",
+   "frame_ms": {
+    "p50": 3.104,
+    "p99": 4.939,
+    "mean": 3.108
+   },
+   "shared_frame_ms": {
+    "p50": 0.005,
+    "p99": 0.017,
+    "mean": 0.006
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.003,
+    "p99": 0.012,
+    "mean": 0.004
+   },
+   "published": {}
+  },
+  {
+   "kind": "swatch",
+   "frame_ms": {
+    "p50": 2.411,
+    "p99": 4.304,
+    "mean": 2.543
+   },
+   "shared_frame_ms": {
+    "p50": 0.02,
+    "p99": 0.58,
+    "mean": 0.121
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.019,
+    "p99": 0.181,
+    "mean": 0.038
+   },
+   "published": {
+    "swatches 1": 90
+   }
+  },
+  {
+   "kind": "wire",
+   "frame_ms": {
+    "p50": 2.53,
+    "p99": 4.461,
+    "mean": 2.637
+   },
+   "shared_frame_ms": {
+    "p50": 0.01,
+    "p99": 0.037,
+    "mean": 0.012
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.009,
+    "p99": 0.033,
+    "mean": 0.01
+   },
+   "published": {
+    "wire 1": 359
+   }
+  },
+  {
+   "kind": "channel",
+   "frame_ms": {
+    "p50": 2.449,
+    "p99": 3.842,
+    "mean": 2.558
+   },
+   "shared_frame_ms": {
+    "p50": 0.006,
+    "p99": 0.028,
+    "mean": 0.008
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.005,
+    "p99": 0.023,
+    "mean": 0.006
+   },
+   "published": {
+    "channel 1 a": 360
+   }
+  },
+  {
+   "kind": "backdrop",
+   "frame_ms": {
+    "p50": 2.524,
+    "p99": 3.951,
+    "mean": 2.568
+   },
+   "shared_frame_ms": {
+    "p50": 0.008,
+    "p99": 0.033,
+    "mean": 0.011
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.007,
+    "p99": 0.023,
+    "mean": 0.009
+   },
+   "published": {
+    "backdrop 1": 360
+   }
+  },
+  {
+   "kind": "patch",
+   "frame_ms": {
+    "p50": 2.672,
+    "p99": 4.415,
+    "mean": 2.641
+   },
+   "shared_frame_ms": {
+    "p50": 0.025,
+    "p99": 0.077,
+    "mean": 0.028
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.023,
+    "p99": 0.073,
+    "mean": 0.026
+   },
+   "published": {
+    "patches 1": 90
+   }
+  },
+  {
+   "kind": "pages",
+   "frame_ms": {
+    "p50": 2.944,
+    "p99": 5.895,
+    "mean": 3.025
+   },
+   "shared_frame_ms": {
+    "p50": 0.078,
+    "p99": 1.0,
+    "mean": 0.408
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.073,
+    "p99": 0.501,
+    "mean": 0.2
+   },
+   "published": {
+    "nodes 1": 90,
+    "nodes 1 page 2": 91
+   }
+  },
+  {
+   "kind": "none",
+   "frame_ms": {
+    "p50": 3.165,
+    "p99": 6.066,
+    "mean": 3.165
+   },
+   "shared_frame_ms": {
+    "p50": 0.006,
+    "p99": 0.035,
+    "mean": 0.008
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.004,
+    "p99": 0.02,
+    "mean": 0.005
+   },
+   "published": {}
+  }
+ ]
+}
