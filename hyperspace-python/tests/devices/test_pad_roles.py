@@ -13,7 +13,7 @@ from support.totem import DT
 
 import hyperspace.gamepad as gp
 from devices._7 import EDGE, JOYCON, ArmedLearn, layout_rig, press
-from hyperspace import config, devices, totem
+from hyperspace import deviceentry, devices, totem
 from hyperspace.devices import Context, PadDevice
 from hyperspace.gamepad import Pad
 from hyperspace.pads import hid, layout, models
@@ -149,29 +149,28 @@ def test_pads_take_joysticks_in_list_order_and_a_pin_holds_one(monkeypatch, tmp_
 
     # a gamepad entry's `joystick` is a GLFW index, 0-15: a whole number in range pins the
     # pad; anything else is a note and the pad takes the next free one
-    path = tmp_path / "config.toml"
-    path.write_text('[[devices]]\nrole = "pad"\nkind = "gamepad"\n'
-                    '[[devices]]\nrole = "p2"\nkind = "gamepad"\njoystick = "x"\n'
-                    '[[devices]]\nrole = "p3"\nkind = "gamepad"\njoystick = 2\n'
-                    '[[devices]]\nrole = "p4"\nkind = "gamepad"\njoystick = 16\n')
-    cfg = config.load(path)
-    ents = {e["role"]: e for e in config.devices(cfg)}
+    ents, problems, said = deviceentry.checked([
+        {"role": "pad", "kind": "gamepad"},
+        {"role": "p2", "kind": "gamepad", "joystick": "x"},
+        {"role": "p3", "kind": "gamepad", "joystick": 2},
+        {"role": "p4", "kind": "gamepad", "joystick": 16}], tmp_path)
+    ents = {e["role"]: e for e in ents}
     assert "joystick" not in ents["pad"] and "joystick" not in ents["p2"]
     assert ents["p3"]["joystick"] == 2 and "joystick" not in ents["p4"]
-    said = [n for n in cfg["notes"] if "joystick" in n]
+    said = [n for n in said if "joystick" in n]
     assert len(said) == 2 and "'x'" in said[0] and "16" in said[1]
-    assert len(gp.JOYSTICKS) == config.JOYSTICKS           # the two counts agree
+    assert len(gp.JOYSTICKS) == deviceentry.JOYSTICKS           # the two counts agree
     # one GLFW index, one pad: a second entry pinned to it is dropped, said
-    path.write_text('[[devices]]\nrole = "pad"\nkind = "gamepad"\njoystick = 1\n'
-                    '[[devices]]\nrole = "p2"\nkind = "gamepad"\njoystick = 1\n')
-    cfg = config.load(path)
-    assert [e["role"] for e in config.devices(cfg)] == ["pad"]
-    assert any("joystick = 1 is pinned by an earlier pad" in n for n in cfg["problems"])
+    ents, problems, _ = deviceentry.checked([{"role": "pad", "kind": "gamepad", "joystick": 1},
+                                              {"role": "p2", "kind": "gamepad", "joystick": 1}],
+                                             tmp_path)
+    assert [e["role"] for e in ents] == ["pad"]
+    assert any("joystick = 1 is pinned by an earlier pad" in n for n in problems)
 
 
 def config_entries(entries: list[dict]) -> list[dict]:
-    """Entries with the kind's defaults filled in, as config.devices gives them."""
-    return [{**config._kind_defaults(e["kind"]), **e} for e in entries]
+    """Entries with the kind's defaults filled in, as `deviceentry.checked` gives them."""
+    return [{**deviceentry.kind_defaults(e["kind"]), **e} for e in entries]
 
 
 class Rest:

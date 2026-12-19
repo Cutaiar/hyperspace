@@ -75,8 +75,8 @@ def capped(size: tuple[int, int], cap: tuple[int, int] | None) -> tuple[int, int
     """The frame's size: output 1's framebuffer `size`, shrunk with its
     aspect kept until it fits inside `cap` (w, h), whichever side binds;
     never grown; None is no cap. A 2× HiDPI screen that looks 1920×1080
-    is a 3840×2160 framebuffer — under a 1080p cap the scene, the
-    look-back, the dream and every effect run at 1920×1080 and each output
+    is a 3840×2160 framebuffer — under a 1080p cap the scene, every
+    delay, the dream and every effect run at 1920×1080 and each output
     shows the frame scaled (`fit`, linear)."""
     w, h = max(int(size[0]), 1), max(int(size[1]), 1)
     if cap is None:
@@ -131,7 +131,8 @@ class Handoff:
     them (otherwise it sees last frame's).
 
     `frame` may be a half-float texture of the effects' pool rather than
-    RGBA8 — an output's frame through an effect placed into it.
+    RGBA8 — an output's frame through effects of its own
+    (`graph.Output.folds`).
     The presenter wraps every name as "f1" (`Presenter._ext`); that
     declares the wrapper's dtype only, and a shader samples the texture
     by its name whatever its real format, so the picture is right."""
@@ -243,8 +244,8 @@ class Also:
 
 @dataclass
 class Slot:
-    """One output the config lists (`[[output.screens]]`, or the one
-    `[output]` window when there is no list), for the whole run: its place
+    """One output the config lists (``output.screens`` of machine.json, or the
+    one ``output`` window when there is none), for the whole run: its place
     `n` (1-based — `output.2.*` is always the second entry, opened or
     not), its name, its switches (the config's launch values; the
     output.N.* params write them), and its window — or, for a later
@@ -280,6 +281,7 @@ class Slot:
     syphon: str = ""
     ndi: str = ""
     ndi_asked: str | None = None    # the panel's ask, taken by the next frame (publish.take_ask)
+    syphon_asked: str | None = None  # a client's ask, likewise
     publishers: list = field(default_factory=list)
     offscreen: Any = None
     tap: Any = None

@@ -43,6 +43,7 @@ from . import (
     ui_browse,
     ui_client,
     ui_desk,
+    ui_dialog,
     ui_displays,
     ui_feel,
     ui_fields,
@@ -775,7 +776,7 @@ def corner_dot(colour=RED) -> tuple[float, float, float, float]:
 
 def fit_text(text: str, width: float) -> str:
     """`text`, or its start and an ellipsis when it is wider than `width`
-    pixels in the current font (the footer's message beside the show's name)."""
+    pixels in the current font (the footer's message beside the loaded patch's name)."""
     if imgui.calc_text_size(text).x <= width:
         return text
     lo, hi = 0, len(text)
@@ -1115,13 +1116,16 @@ class Panel:
     displays: Any = None  # set by app.py (displays.Running): a row per display (SC2)
     canvas: Any = None    # set by app.py (outputs.CanvasState): the picture behind GRAPH's nodes
 
-    def __init__(self, control: Any, audio: Any, bank=None, registry: Any = None, library=None):
+    def __init__(self, control: Any, audio: Any, bank=None, registry: Any = None, library=None, *,
+                 client: Any = None):
         """A panel over the handles its host hands it: the deck's control and
         audio engine, the registry it is built with, the bank and the library.
         It holds them for the host and its client (`ui_client`); everything of
         the deck's it draws it reads through its client. `reg` is the registry
         it was built with, never another deck's, and a panel no host gave a
-        client makes one over it (`ui_client._local`)."""
+        client makes one over it (`ui_client._local`). A panel in a process of
+        its own is handed its `client` (`ui_client.PanelClient` over the wire)
+        and no engine handle at all: every handle is None."""
         self.control = control
         self.audio = audio
         # app.restart (the SYSTEM page's button, Cmd+R's param) sets it; app.frame
@@ -1139,12 +1143,14 @@ class Panel:
         self.graph_selected: str | None = None
         self.graph_selected_at: int = 0
         self.library = library      # library.Library, or None: no strips, no project row
-        # the F1–F8 loadable patch bank: the open project's (library.Install), the host's to hand
+        # the F1–F8 loadable patch bank: the open project's (library.MetaState), the host's to hand
         self.bank = bank
-        if registry is None:
+        if registry is None and client is None:
             raise ValueError("a panel draws its deck's registry: its host builds it "
-                             "(params.build_registry) and hands it over")
+                             "(params.build_registry) and hands it over, or hands it a client")
         self.reg = registry
+        if client is not None:
+            self.client = client
         self.open = True
         self.cheatsheet = False     # off at every launch
         # GRAPH's side pane: open until this Mac's panel settings say it was left shut
@@ -1172,8 +1178,8 @@ class Panel:
         self.ghosts = 0             # ghost markers drawn this frame (tests read it)
         self._file_dialog = None
         self.reloader = None  # set by app.py; panel only reads status off it
-        self.config_error = ""  # set by app.py: config.toml failed to parse (SYSTEM page)
-        self.config_notes: list[str] = []  # set by app.py: config.toml wants a rename
+        self.config_error = ""  # set by app.py: a config section is not a table (SYSTEM page)
+        self.config_notes: list[str] = []  # set by app.py: what the config's checks said
         self.graph_start_zoom = 1.0  # set by app.py: GRAPH's first zoom, off the display
         # GRAPH frames every node in what the pane leaves of the canvas when it opens
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom
@@ -1475,10 +1481,6 @@ class Panel:
                 if self._desk_target(a):
                     m.item("Any desk", lambda: arm(a.id, "desk"))
                 self._learn_pairs(a, p, m)
-                # plugged in, held by nobody (the board's tray): said, so it is found
-                for h in ui_players.tray(self):
-                    m.note(f"{h.name}: nobody holds it — drag it to a player "
-                           "in the PLAYERS section")
             ui_graph.route_from_menu(self, p, m)
             self._learn_sinks(a, p, m)
             return
@@ -1536,7 +1538,7 @@ class Panel:
         left``), any other device on a param a lane can drive. Each arms
         what only that controller completes (`learn.only_want`; the hands'
         own side). A controller not connected has want None: drawn, not
-        armable. A plain function of the environment, so a test reads it."""
+        armable. A plain function of the devices there are, so a test reads it."""
         out: list[tuple[str, str | None]] = []
         for h in ui_players.learnable(self, number):
             kind = h.kind
@@ -1578,7 +1580,7 @@ class Panel:
         """What the armed learn waits for (its `want`), in the
         words the menu, the footer, ROUTING and SYSTEM all print, from the
         Learn's read (`PanelClient.learn_state`). A bare learn (`want` None)
-        waits for whatever this environment has."""
+        waits for whatever device there is."""
         said = self._learn_said() or {}
         want, only = said.get("want"), said.get("only")
         if only is not None:            # Learn ▸ Learn Player n ▸ <controller>
@@ -2631,32 +2633,25 @@ class Panel:
         return (st["text"], st["warn"]) if held or now - st["at"] < MESSAGE_S else ("", False)
 
     def _footer_names(self, *, widest: bool = False) -> list[tuple[str, bool, str]]:
-        """The names at the footer's right end, left to right: the loaded
-        patch, a separator, then the open install — each (text, dirty,
-        hover), a dirty name carrying its dot. No loaded patch leaves the install alone; no
-        library leaves nothing. `widest` gives every name its dot, for
-        measuring the room they can take."""
+        """The name at the footer's right end: the loaded patch, (text, dirty,
+        hover), a dirty name carrying its dot. No loaded patch, or no library,
+        leaves nothing. `widest` gives the name its dot, for measuring the room
+        it can take."""
         c = ui_client.of(self)
-        lines = c.lines() if c is not None else None
+        lines = c.lines(dirty=False) if c is not None else None
         if lines is None:
             return []
-        out = []
         loaded = ui_loadable._loaded(self)
         patch = loaded["current"] if loaded is not None else None
-        if patch:
-            dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
-            out.append((f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
-                        dirty, f"the loaded patch — {patch}"))
-            out.append(("·", False, ""))
-        install = lines["install"]
-        dirty = install["dirty"]
-        out.append((f"{install['name']}{' ●' if dirty or widest else ''}", dirty,
-                    "the open install — the system section"))
-        return out
+        if not patch:
+            return []
+        dirty = ui_loadable.dirty(self, ui_loadable.LOADABLE, polled=True)
+        return [(f"{ui_loadable.elide(patch)}{' ●' if dirty or widest else ''}",
+                 dirty, f"the loaded patch — {patch}")]
 
     def _names_room(self) -> float:
         """The width left on the footer's line, from the cursor to the
-        patch's and the install's names, which sit flush right."""
+        patch's name, which sits flush right."""
         room = imgui.get_content_region_avail().x
         gap = imgui.get_style().item_spacing.x
         names = self._footer_names(widest=True)
@@ -2798,8 +2793,8 @@ class Panel:
         standing = self._standing_shown(self._names_room())
         if note:
             # the message slot: one faint line (a warning in its colour),
-            # cut to the room left of the standing warnings and the show's
-            # name; the whole on hover
+            # cut to the room left of the standing warnings and the loaded
+            # patch's name; the whole on hover
             room = self._footer_room()
             line = f"·  {note}"
             if tip and imgui.calc_text_size(f"{line} ({tip})").x <= room:
@@ -3097,15 +3092,13 @@ class Panel:
                         heard=heard)
 
     def open_file_dialog(self, title: str, filters: list[str]):
-        """The native file dialog (portable_file_dialogs), or None with the
+        """The native file dialog (`ui_dialog`, opened in this process), or None with the
         reason in `self.dialog_error` — best effort: a Mac without it still
         has the rest of the page. Poll the dialog's `ready()` / `result()`
         on later frames, as the audio page's Load track does."""
         self.dialog_error = ""
         try:
-            from imgui_bundle import portable_file_dialogs as pfd
-
-            return pfd.open_file(title, "", filters)
+            return ui_dialog.open_file(title, "", filters)
         except Exception as e:  # noqa: BLE001 — dialog is best-effort
             self.dialog_error = f"file dialog unavailable: {e}"
             return None

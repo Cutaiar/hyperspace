@@ -6,13 +6,12 @@
     uv run python tools/hands_tape.py synth tests/fixtures/hands/synthetic.json
     uv run python tools/hands_tape.py styles tests/fixtures/hands/synthetic.json
 
-`record` needs the camera: it opens the tracker in `[hands] mode` (or
---mode) and keeps every frame for --seconds — features, confidence and
+`record` needs the camera: it opens the tracker in this Mac's Leap `mode`
+(``devices.leap`` in machine.json; or --mode) and keeps every frame for --seconds — features, confidence and
 the full skeleton of each hand — as JSON (hyperspace/hands/tape.py).
 Move both hands through the box, open and closed, in and out of it.
-Everyone else replays it: `[hands] tape = "<path>"` in config.toml plays
-it in the app instead of the camera (with `enabled = true`), and the
-tests replay every tape under tests/fixtures/hands/.
+The tests replay every tape under tests/fixtures/hands/. The app plays
+none: the Leap is not detected, so no hands run (DEBT `leap-not-listed`).
 
 `info` prints what a tape holds; `shots` renders it offscreen through
 the ghost hands over a running scene, a PNG every --every frames;
@@ -41,7 +40,7 @@ def main() -> None:
     rec = sub.add_parser("record", help="record from the camera")
     rec.add_argument("path", type=Path)
     rec.add_argument("--seconds", type=float, default=5.0)
-    rec.add_argument("--mode", help="desktop | screentop | hmd (default: [hands] mode)")
+    rec.add_argument("--mode", help="desktop | screentop | hmd (default: devices.leap's mode)")
     rec.add_argument("--cues", help="pose names, comma-separated: each is called in turn, "
                                     "held --hold seconds, and its span kept in the tape")
     rec.add_argument("--hold", type=float, default=3.0, help="seconds a cue is held")
@@ -71,10 +70,10 @@ def main() -> None:
 
 
 def _record(args) -> None:
-    from hyperspace import config
+    from hyperspace import devicesettings, library
     from hyperspace.hands.core import LeapSource
 
-    mode = args.mode or (config.hands_entry(config.load()) or {}).get("mode", "desktop")
+    mode = args.mode or devicesettings.settings(library.home(), devicesettings.LEAP).get("mode", "desktop")
     try:
         src = LeapSource(mode)
     except ImportError as e:

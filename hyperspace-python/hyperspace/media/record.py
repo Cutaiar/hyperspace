@@ -38,7 +38,7 @@ renames it to ``<name>.mp4`` once the file is whole.
 
 **Where the file goes.** A file is always made on this Mac's disk
 (`Recorder.work`: `MADE_IN` in the home) and, once whole, moved into the
-recordings folder (`record_folder`): ``[record] folder``, with none the
+recordings folder (`record_folder`): ``record.folder`` in ``machine.json``, with none the
 library's `SHARED` folder (``<library>/recordings``, in the cloud folder
 both Macs and a phone see). So a cloud folder's sync never sees a growing
 file and never slows the writer. With no such folder, or one that cannot
@@ -62,7 +62,7 @@ file; only the app's exit (`close`) waits for it. Nothing here imports
 
 from __future__ import annotations
 
-import json
+import collections
 import queue
 import shutil
 import sys
@@ -76,6 +76,7 @@ from typing import Any
 
 import numpy as np
 
+from .. import machinestore
 from . import live, pool
 from .publish import _Rate
 
@@ -108,7 +109,8 @@ AUDIO_BITRATE = 192_000
 POOL = 12                 # frames between the frame thread and the encoder (0.2 s at 60 fps)
 JOIN_S = 5.0              # how long the app's exit waits for a file to be finished
 MAX_FILL_S = 2.0          # a gap longer than this is left a gap, not filled with copies
-HERE = "record.here.json"
+CHOICE_KEYS = ("preset", "audio")    # this Mac's choice: keys of the store's `record`
+DONE_KEPT = 8             # the names of the files finished last, kept for a client to find its own
 MADE_IN = "recording"     # the home's folder a file is made in
 SHARED = "recordings"     # the library's folder of recordings
 # BT.709 (AVCOL_PRI/TRC/SPC_BT709) and limited range (AVCOL_RANGE_MPEG), as libav numbers them
@@ -116,7 +118,7 @@ BT709, LIMITED = 1, 1
 
 
 def record_folder(cfg: dict, home=None, library=None) -> Path | None:
-    """Where whole files are moved: ``[record] folder``, `~` expanded, a
+    """Where whole files are moved: the ``record`` namespace's ``folder``, `~` expanded, a
     relative path relative to the home; with none, `SHARED` in `library`
     (the library's folder); None with neither."""
     section = cfg.get("record") if isinstance(cfg, dict) else None
@@ -649,7 +651,7 @@ class Recorder:
     """Output 1's picture to a file (see the module docstring). The panel
     and ``record.on`` ask (`ask`); the frame carries it out (`take`,
     `publish`, `hear`). `preset` and `audio` are this Mac's choice, kept in
-    `<home>/record.here.json` (`choose`); a change applies to the next
+    the store's ``record`` namespace (`choose`); a change applies to the next
     recording. A file is made in `work` (`folder` with none) and moved to
     `folder` once whole; with no `folder` it stays in `work`. `say` is told
     each file saved or failed, once."""
@@ -673,6 +675,9 @@ class Recorder:
         self.dropped = 0
         self.src_size: tuple[int, int] | None = None
         self.last = ""              # what the last recording came to
+        self.finished = 0           # files finished, saved or failed (`_reap`)
+        self.starts = 0             # starts tried, begun or failed (`_start`)
+        self.done: collections.deque[str] = collections.deque(maxlen=DONE_KEPT)  # files finished, by name
         self.notes: list | None = None
         self._rate = _Rate(clock)
         self._pass: Nv12Pass | None = None
@@ -691,6 +696,12 @@ class Recorder:
     @property
     def name(self) -> str:
         return (self._rec or self.preset).key
+
+    @property
+    def file(self) -> str:
+        """The name of the file being recorded, "" while idle."""
+        w = self._writer
+        return w.path.name if w is not None else ""
 
     @property
     def fps(self) -> float:
@@ -769,6 +780,7 @@ class Recorder:
         return True
 
     def _start(self, ctx) -> None:
+        self.starts += 1
         p = self._rec = self.preset
         into = self.folder or self.work
         try:
@@ -820,6 +832,8 @@ class Recorder:
         """Say what each finished file came to, once."""
         for w in [w for w in self._finishing if w.done]:
             self._finishing.remove(w)
+            self.finished += 1
+            self.done.append(w.path.name)
             if w.error:
                 self._said(f"{w.path.name}: {w.error}")
             elif not w.frames:
@@ -930,24 +944,18 @@ class Recorder:
 
 
 def load_here(home) -> dict:
-    """{"preset": key, "audio": choice} as this Mac last chose; {} with none."""
+    """{"preset": key, "audio": choice} as this Mac last chose (the store's
+    ``record`` namespace); {} with none."""
     if home is None:
         return {}
-    try:
-        raw = json.loads((Path(home) / HERE).read_text())
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    return {k: v for k, v in raw.items() if k in ("preset", "audio") and isinstance(v, str)}
+    raw = machinestore.read(home, machinestore.RECORD)
+    return {k: v for k, v in raw.items() if k in CHOICE_KEYS and isinstance(v, str)}
 
 
 def save_here(home, chosen: dict) -> None:
-    """`chosen` into this Mac's file, whole (a temp file, then a rename)."""
-    p = Path(home) / HERE
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(chosen, indent=2, sort_keys=True) + "\n")
-    tmp.replace(p)
+    """`chosen` into this Mac's store, beside the ``record`` namespace's folder."""
+    machinestore.write(home, machinestore.RECORD,
+                       {k: v for k, v in chosen.items() if k in CHOICE_KEYS})
 
 
 # --------------------------------------------------------------------------
@@ -956,7 +964,7 @@ def save_here(home, chosen: dict) -> None:
 
 RECORD_ON = "record.on"
 RECORD_TIP = ("Record output 1 to a video file, Reel 9:16 or HD 16:9 at 60 fps, with the "
-              "chosen sound, into the [record] folder (the library's recordings with none). "
+              "chosen sound, into record.folder in machine.json (the library's recordings with none). "
               "Not kept in any patch.")
 
 

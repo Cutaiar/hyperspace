@@ -12,9 +12,9 @@
   deck off air's while there are two; ``gpu_decks`` the same as data
   (`gpu_rows`).
 - ``devices``: one line per listed device (`device_lines`), and ``listed``
-  how many there are; None with no device list. ``device_rows``: the same
-  devices as data (`device_rows`), None with no list. ``wanted``: what the
-  loaded patch's rows want that the list lacks (`devices.wanted_lines`);
+  how many there are; None with no device registry. ``device_rows``: the
+  same devices as data (`device_rows`), None with no registry. ``wanted``:
+  what the loaded patch's rows want that the registry lacks (`devices.wanted_lines`);
   ``wanted_rows`` the same as data (`want_rows`).
 - ``publish``: one line per output published out (`publish.lines`);
   ``publish_rows`` the same as data (`publish.rows`).
@@ -22,8 +22,12 @@
   ``desk_rows`` the same as data (`desk_log_rows`).
 - ``vision``: Apple Vision's people trackers and the hardware it runs on
   (`vision`), None while no listed device has a people tracker.
+- ``panel``: where the panel is drawn and, for a panel process the engine
+  supervises, how it is (`panelwatch.Watch.read`: its ``mode``, ``state``,
+  ``pid``, ``line`` and whether the line is a warning, ``bad``); None when
+  the app handed over no watch.
 
-`wants(surface, deck)` is what the loaded patch wants that this environment
+`wants(surface, deck)` is what the loaded patch wants that this Mac
 lacks, as the footer, the PRESET strip and OUTPUT say it: ``chip``, "2
 devices missing" (`devices.missing_chip`; None while every wanted device is
 there), ``lines``, one per device lacking (`devices.want_lines`), and
@@ -37,10 +41,11 @@ to dismiss. `dismiss(surface, deck)` is the ``dismiss`` verb's landing: the
 render watch lets its kept lines go, a live error or stall staying.
 `dream_rate(deck)` is the dream worker's steps a second, 0.0 with none.
 
-The reloader, the watchdog, the frame-time ring, the render watch and the fade are the app's, handed to the surface
+The reloader, the watchdog, the frame-time ring, the render watch, the fade
+and the panel watch are the app's, handed to the surface
 (`Surface.reloader` …); a surface of one deck and no meta controller reads
 the deck's own. Imports `devices`, `graphview`, `media.publish`, `pointer`, the
-package's `media` (`handle`) and `refusal`; the watchers, renderers and the device list are
+package's `media` (`handle`) and `refusal`; the watchers, renderers and the device registry are
 duck-typed."""
 
 from __future__ import annotations
@@ -123,8 +128,8 @@ def device_rows(registry: Any) -> list[dict[str, Any]]:
     `devices.kind_words`), ``status`` (``connected``, ``lost``, ``off`` or ``error: …``),
     ``sources`` (how many), ``last``, and ``under``: for an analyzer, the
     role of the listed device it listens to (`AnalyzerDevice.source`), ""
-    otherwise. In the list's order, but an analyzer under a listed source
-    stands right after that source, in list order; ``analyzer`` is True for
+    otherwise. In the registry's order, but an analyzer under a listed source
+    stands right after that source, in its order; ``analyzer`` is True for
     every analyzer, one on the engine's own source (mic, file, mix) or on a
     source not listed included."""
     sources = {d.role: str(getattr(d, "source", "")) for d in getattr(registry, "devices", ())
@@ -221,7 +226,7 @@ def frames(ring: Any) -> dict[str, Any] | None:
 
 def _midi(deck: Any, registry: Any) -> Any:
     """The desk whose log the page shows: the deck's own, else the first
-    MIDI adapter the device list has open."""
+    MIDI adapter the device registry has open."""
     if hasattr(deck, "midi"):
         return deck.midi
     find = getattr(registry, "adapter", None)
@@ -261,11 +266,25 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:  # DEBT: system-status-line
         "desk_log": desk_log_lines(midi),
         "desk_rows": desk_log_rows(midi),
         "vision": None if registry is None else vision(registry),
+        "panel": _panel(handle(surface, deck, "panels")),
     }
 
 
+def _panel(watch: Any) -> dict[str, Any] | None:
+    """The panel's line (`panelwatch.Watch.read`); None with no watch, or
+    one that raises: the status read never takes the page down."""
+    read = getattr(watch, "read", None)
+    if read is None:
+        return None
+    try:
+        return dict(read())
+    except Exception as e:  # noqa: BLE001 — said as the line, never raised into the page
+        return {"mode": "", "state": "", "pid": None, "line": f"panel watch: {type(e).__name__}: {e}"[:160],
+                "bad": True}
+
+
 def wants(surface: Any, deck: Any) -> dict[str, Any]:
-    """What `deck`'s loaded patch wants that this environment lacks (see the module)."""
+    """What `deck`'s loaded patch wants that this Mac lacks (see the module)."""
     registry = surface._held(deck)[1]
     table = getattr(getattr(deck, "router", None), "table", None)
     ws = (devices.wants(table, registry) if hasattr(registry, "lines") and table is not None

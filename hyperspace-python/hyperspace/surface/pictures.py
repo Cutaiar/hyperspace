@@ -70,21 +70,55 @@ None with no thumbnails.
   by (`patchpics`); None for a patch with none, or one that will not
   decode. The ``panel`` role's alone, as the library's files are.
 
+`share(surface, by, kind, pid, ids)` is a picture handed to a client in
+another process, which cannot sample the render context's textures: the
+name of the server it is published under, which the client reads from the
+GPU (`media.shared`, Syphon on macOS), its ``size`` and its ``frame``, the
+pictures published so far. The answer also gives ``transport``, ``hold``
+(an ask keeps the picture published this many seconds: a client asks again
+before that) and ``error`` while the server failed. Any role may ask:
+
+- ``output`` ``1``: output 1's picture, what the room sees.
+- ``node``, with ``ids`` the client's deck's render nodes (at most
+  `media.shared.CELLS`): their thumbnails as one atlas, each node's place in
+  it under ``cells`` (``rect``, ``uv0``, ``uv1``, ``shade``), at most
+  `media.shared.NODES_HZ` a second. A node gets its cell once its thumbnail
+  is first copied; a name with no picture (a text node, an id the graph
+  lacks) gets none. ``ids`` may instead map each thumbnail's name (a
+  ``node`` picture's id) to how it is found (`graphview.THUMBS`, the test
+  card's `graphmodel.CARD_PIC`, `UNWIRED_PIC`), as a ``node`` ask does.
+- ``effect``, with ``ids`` effect files: their picker tiles as one atlas,
+  as ``node``'s, each its still, and file `pid` (when given) its loop's
+  frame at the time it is drawn once the loop is whole.
+- ``thumb``, with ``ids`` media sources: their media folder thumbnails as
+  one atlas, as ``node``'s. The ``panel`` role's alone.
+- ``graph``: whether the engine reads ``panel:graph`` from this panel now
+  (``wanted``) and the name it reads it under (``server``): a panel in
+  another process publishes its GRAPH canvas there while it is wanted. One
+  panel at a time is the canvas, the first to ask; the ``panel`` role's
+  alone. An engine whose ``panel:graph`` is not read from another process
+  (`Surface.panel_graph` has no ``remote``) answers ``wanted`` false.
+
+An engine with no publisher for these (the app makes one on macOS) refuses.
+
 `effects(surface, by, query)` is what the effect picker lists: every effect
-file the client's deck's graph can add, each with the show's label, tip,
+file the client's deck's graph can add, each with its spec's label, tip,
 family and whether it reads an aux picture, grouped by family and answering
 `query` (`previews.families`), and the one Enter takes.
 
-Imports `previews` and the package's `media`, `onair` and `patchpics`; the surface is duck-typed
+Imports `previews`, `graph`, `graphview`, `media.shared` and the package's `media`, `onair` and `patchpics`; the surface is duck-typed
 (the glyph cache too: `glyphs` is the renderer's to import)."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterable, Mapping
 from types import SimpleNamespace
 from typing import Any
 
-from .. import previews
+from .. import graph as rgraph
+from .. import graphview, previews
+from ..media import shared as shared_pictures
 from ..render import SWATCH
 from . import media, onair, patchpics
 from .clients import PANEL
@@ -97,9 +131,16 @@ KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE, NODE, HUE, CANVAS, PA
 PANEL_KINDS = (CHANNEL, THUMB, NODE, HUE, CANVAS, PATCH)       # the ``panel`` role's alone
 BACKDROP, OUTPUT, ON_AIR = "backdrop", "output", "on_air"
 CANVAS_IDS = (BACKDROP, OUTPUT, ON_AIR)
-GL_UP = ((0.0, 1.0), (1.0, 0.0))        # a texture's cell, GL's rows bottom first
+GL_UP = ([0.0, 1.0], [1.0, 0.0])        # a texture's cell, GL's rows bottom first
 EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
+OUTPUT = "output"
+GRAPH = "graph"
+SHARED = (OUTPUT, NODE, EFFECT, THUMB, GRAPH)   # the kinds `share` hands another process
+ATLAS_OF = {NODE: shared_pictures.NODES, EFFECT: shared_pictures.EFFECTS, THUMB: shared_pictures.THUMBS}
+NOUNS = {NODE: "node", EFFECT: "effect file", THUMB: "media source"}     # what an atlas's ids name
+NO_SHARING = ("this engine shares no pictures with other processes: it has no publisher "
+              "for them (Syphon, on macOS)")
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
 GHOST = "ghost:"          # …and a hands node's ghost, by its node: ``ghost:hands.1``
 
@@ -172,6 +213,99 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
         return None
     tex, uv0, uv1 = got
     return {"glo": int(tex.glo), "uv0": tuple(uv0), "uv1": tuple(uv1)}
+
+
+def share(surface: Any, by: Any, kind: Any, pid: Any = "",
+          ids: Any = None) -> dict[str, Any] | Refusal:
+    """Picture `pid` of `kind`, or for an atlas the pictures `ids`, published
+    for a client in another process while it asks (the module's ``share``)."""
+    if kind not in SHARED:
+        return Refusal(BAD_COMMAND, f"no shared picture kind {kind!r}: they are {', '.join(SHARED)}")
+    pics = getattr(surface, "shared", None)
+    if pics is None:
+        return Refusal(REFUSED, NO_SHARING)
+    if kind in (THUMB, GRAPH) and (why := _panel(by, kind)) is not None:
+        return why
+    if kind == OUTPUT:
+        if pid != "1":
+            return Refusal(BAD_COMMAND, f"output {pid!r} is not shared: output 1's is")
+        return pics.ask_onair(by.id)
+    if kind == GRAPH:
+        reads = getattr(surface, "panel_graph", None)
+        read = reads is not None and getattr(reads, "remote", None) is not None and reads.wanted()
+        return pics.ask_graph(by.id, bool(read))
+    if isinstance(ids, Mapping) and kind == NODE:
+        if not all(isinstance(k, str) and isinstance(v, str) and v for k, v in ids.items()):
+            return Refusal(BAD_COMMAND, "a node picture's mapping is of thumbnail names to words, "
+                                        "how each is found")
+        names = list(ids)
+    elif isinstance(ids, (list, tuple)) and all(isinstance(i, str) for i in ids):
+        names = list(ids)
+    else:
+        return Refusal(BAD_COMMAND, f"a {kind} picture's ids are a list of {NOUNS[kind]} names")
+    if len(names) > shared_pictures.CELLS:
+        return Refusal(BAD_COMMAND, f"a {kind} picture names at most {shared_pictures.CELLS} "
+                                    f"{NOUNS[kind]}s, the atlas's cells")
+    if not isinstance(pid, str):
+        return Refusal(BAD_COMMAND, "a shared picture's id is words")
+    key = shared_pictures.atlas_key(ATLAS_OF[kind], surface.deck_number(by))
+    if kind == EFFECT:
+        cache = _cache(surface)
+        return pics.ask_atlas(by.id, key, _EffectCells(cache, pid or None),
+                              {name: (name, "") for name in names})
+    if kind == THUMB:
+        return pics.ask_atlas(by.id, key, _ThumbCells(surface, by), {name: (name, "") for name in names})
+    wants = {}
+    for name in names:
+        how = ids[name] if isinstance(ids, Mapping) else graphview.thumb_of(name)
+        if how is not None:
+            wants[name] = (name, how) if isinstance(ids, Mapping) else (rgraph.picture_of(name), how)
+    return pics.ask_nodes(by.id, key, surface.deck_of(by), wants)
+
+
+class _EffectCells:
+    """The effect picker's tiles as an atlas's source (`media.shared`'s
+    `Cells`): each file's still, and `play`'s loop frame at `clock`'s time."""
+
+    def __init__(self, cache: Any, play: str | None, clock: Any = time.monotonic):
+        self.cache, self.play, self.clock = cache, play, clock
+
+    def want(self, how: dict[str, str]) -> None:
+        if self.cache is not None and how:
+            self.cache.want(list(how), loop=self.play if self.play in how else None)
+
+    def get(self, name: str) -> Any:
+        if self.cache is None:
+            return None
+        return self.cache.picture(name, self.clock() if name == self.play else None)
+
+    def mark(self, name: str) -> Any:
+        got = self.get(name)
+        return None if got is None else (int(got[0].glo), tuple(got[1]), tuple(got[2]))
+
+    def shade(self, name: str) -> float:
+        return 1.0
+
+
+class _ThumbCells:
+    """The media folder's thumbnails as an atlas's source (`Cells`)."""
+
+    def __init__(self, surface: Any, by: Any):
+        self.surface, self.by = surface, by
+
+    def want(self, how: dict[str, str]) -> None:
+        if how:
+            media.ask_thumbs(self.surface, self.by, list(how))
+
+    def get(self, name: str) -> Any:
+        return media.thumb_texture(self.surface, self.by, name)
+
+    def mark(self, name: str) -> Any:
+        got = self.get(name)
+        return None if got is None else int(got[0].glo)
+
+    def shade(self, name: str) -> float:
+        return 1.0
 
 
 def ask(surface: Any, by: Any, kind: str, ids: Iterable[str] | Mapping[str, str],
@@ -250,9 +384,9 @@ def _node(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
     if tex is None and made_from is None:
         return None
     glo = int(getattr(tex, "glo", 0) or 0) if tex is not None else 0
-    size = tuple(int(v) for v in tex.size) if tex is not None and glo else None
-    return {"glo": glo, "uv0": GL_UP[0], "uv1": GL_UP[1], "size": size,
-            "made_from": tuple(made_from) if made_from is not None else None,
+    size = [int(v) for v in tex.size] if tex is not None and glo else None
+    return {"glo": glo, "uv0": list(GL_UP[0]), "uv1": list(GL_UP[1]), "size": size,
+            "made_from": list(made_from) if made_from is not None else None,
             "shade": float(th.shade(name))}
 
 
@@ -285,7 +419,7 @@ def _canvas(surface: Any, by: Any, pid: str) -> dict[str, Any] | None | Refusal:
     glo = int(getattr(tex, "glo", 0) or 0) if tex is not None else 0
     if tex is None or not glo:
         return None
-    return {"glo": glo, "uv0": GL_UP[0], "uv1": GL_UP[1], "size": tuple(int(v) for v in tex.size)}
+    return {"glo": glo, "uv0": list(GL_UP[0]), "uv1": list(GL_UP[1]), "size": [int(v) for v in tex.size]}
 
 
 def thumbnails(surface: Any, by: Any) -> dict[str, int] | None:
@@ -348,7 +482,7 @@ def render_error(surface: Any, by: Any, part: str) -> str | Refusal:
 
 
 def _specs(deck: Any) -> list[Any]:
-    """An effect spec per file the deck's graph can add: the show's own, or
+    """An effect spec per file the deck's graph can add: the loaded graph's own, or
     with none its name as its label."""
     gs = getattr(getattr(deck, "loaded_patch", None), "graph", None)
     files = sorted(gs.files()) if gs is not None and hasattr(gs, "files") else []

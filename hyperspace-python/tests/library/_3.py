@@ -6,7 +6,6 @@ import json
 import os
 from types import SimpleNamespace
 
-from conftest import opened_last
 from support import band_presets
 from support.analyzer import engine
 
@@ -21,17 +20,15 @@ from hyperspace.view import ViewState
 _clock = [1_000_000_000.0]
 
 
-def make(home, show: str | None = None):
-    """A library over `home`, the registry attached and a loader: the home
-    opens `show` last when one is named, else whatever it marks."""
-    if show:
-        opened_last(home, show)
+def make(home):
+    """A library over `home`, the registry attached and a loader, on the meta
+    controller `home`'s store holds."""
     audio, lst = engine()
     chain = lst.chain
     control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, control, audio, lib.install)
+    reg = build_registry(view, control, audio, lib.meta_state)
     control.library = lib
     lib.attach(reg)
     loaded_patch = LoadedPatch(lib, reg, Router(reg, Bindings()))
@@ -59,6 +56,6 @@ def edit(path, fn):
 
 def trash(home, group) -> list:
     # a group's patches sit under patches/<group>/, and so in the trash
-    d = home / library.TRASH / (group if group in ("loadable", "installs", "patches")
+    d = home / library.TRASH / (group if group in ("loadable", "patches")
                                 else f"patches/{group}")
     return sorted(d.iterdir()) if d.is_dir() else []

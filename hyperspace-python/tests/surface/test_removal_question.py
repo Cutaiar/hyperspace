@@ -7,13 +7,12 @@ refused, and a performer may not ask."""
 from __future__ import annotations
 
 import pytest
-from devices._13 import Clock, homes, lands
+from devices._13 import analyzer_set
 from support.undo import DT, SETTLE, boot
 
 from hyperspace import devices as D
 from hyperspace import graphview, surface, undo
 from hyperspace.audio import AudioEngine
-from hyperspace.devicelist import DeviceList
 from hyperspace.routing import Binding
 from hyperspace.surface import Batch, ClientsDevice, Command
 
@@ -29,10 +28,7 @@ def rig(tmp_path):
     r.table.set_routes([Binding("lane@scar-1:0", "shape.1.bright", "push", 0.2),
                         Binding("lane@vox:0", "shape.1.scale", "push", 0.2)])
     undo.install(r.undo)
-    root, home, _ = homes(tmp_path)
-    lands(root, KIT)
-    r.store = DeviceList(root, home, seed=[], clock=Clock())
-    r.store.sync()
+    r.store = analyzer_set(tmp_path / "home", KIT)
     r.devices = D.DeviceRegistry(r.store.checked()[0], D.Context(audio=AudioEngine()),
                                  store=r.store)
     r.devices.open_all()
@@ -99,7 +95,7 @@ def test_remove_takes_them_out_of_the_list_once_and_a_second_answer_is_told(rig)
     qid = _drop(rig, rig.panel, "scarlett").results[0]["question"]
     other = rig.api.hello("panel", role=surface.PANEL)
     got = _answer(rig, other, qid, "remove")
-    assert got.ok and got.results[0]["said"] == "removed from the device list: scarlett, scar-1, scar-2"
+    assert got.ok and got.results[0]["said"] == "removed from the meta controller: scarlett, scar-1, scar-2"
     assert _roles(rig) == ["vox"] and [e["role"] for e in rig.store.raw] == ["vox"]
     late = _answer(rig, rig.panel, qid, "cancel")
     assert not late.ok and late.refusal.code == "answered"

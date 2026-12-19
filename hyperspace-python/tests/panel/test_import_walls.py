@@ -76,8 +76,9 @@ def test_the_panel_never_modulates_and_only_ui_modules_import_ui():
                 assert not (isinstance(t, ast.Attribute) and t.attr == "_mod"), \
                     f"{name}:{node.lineno} writes an offset"
 
-    # only app, hands/panel.py and the ui* modules import ui*
-    allowed = {"app", "hands.panel"}
+    # only the two hosts (app, and panelmain, the panel's own process), hands/panel.py and the
+    # ui* modules import ui*
+    allowed = {"app", "panelmain", "hands.panel"}
     for name, path in mods.items():
         if _is_ui(name) or name in allowed or name.startswith("dkit.dev"):
             continue

@@ -9,8 +9,8 @@ already looks:
 
 - default: this Mac's own folder, ``<home>/media/`` (``$HYPERSPACE_HOME``,
   else ~/Hyperspace);
-- ``--shared``: the cloud folder, ``<library>/media/`` — the config's
-  ``[library] path`` — so the other Mac sees it too.
+- ``--shared``: the cloud folder, ``<library>/media/`` — ``library.path``
+  in machine.json — so the other Mac sees it too.
 
 The file is named after ``--name``, else the video's title, slugged the way
 loadable patch files are (``Ketchup & Marceline!`` → ``ketchup-marceline.mp4``);
@@ -46,10 +46,9 @@ def media_dir(shared: bool) -> Path:
     home = Path(library.home())
     if not shared:
         return home / MEDIA
-    cfg_path = home / config.FILE
-    lp = config.load(cfg_path).get("library", {}).get("path", "") if cfg_path.is_file() else ""
+    lp = config.load(home).get("library", {}).get("path", "")
     if not lp:
-        sys.exit(f"no shared folder: set [library] path in {cfg_path}")
+        sys.exit(f"no shared folder: set library.path in {home / 'machine.json'}")
     return Path(lp) / MEDIA
 
 

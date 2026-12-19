@@ -13,6 +13,7 @@ from support.save_live import _graph
 from support.ui_pane import WIDE, _focus_rig, _only, _sideways, _spills, _st, _tall_driver
 from support.ui_shell import (
     _output_page,
+    answered,
     build_rig,
     frame,
     page_frame,
@@ -193,19 +194,10 @@ SINKS_NOTE = "the meta controller's — out to a sink · right-click a param: Le
 
 def _routing_headings(tmp_path, monkeypatch, width):
     with build_rig(tmp_path):
-        for title, note in (("meta controller", "its own rows — edit bindings.json"),
+        for title, note in (("meta controller", "its own rows — edit them in machine.json, meta.desk"),
                             ("sinks", SINKS_NOTE)):
             right, edge = _in_a_pane(width, lambda t=title, n=note: ui_routing._heading(t, n))
             assert right <= edge, (title, width)
-
-
-def _show_line(tmp_path, monkeypatch, width):
-    def draw():
-        ui._micro(ui.fit_micro(ui_loadable.SHOW_LINE, imgui.get_content_region_avail().x))
-
-    with build_rig(tmp_path):
-        right, edge = _in_a_pane(width, draw)
-        assert right <= edge
 
 
 def _four_outputs(tmp_path, monkeypatch, width):
@@ -409,7 +401,6 @@ def _kinect_dead_sensor(tmp_path, monkeypatch, width):
 # case name -> (the test's width or None, what it runs)
 LONG_TEXT = {
     "routing headings": _routing_headings,
-    "show line": _show_line,
     "four outputs": _four_outputs,
     "video sound line": _video_sound_line,
     "silent line": _silent_line,
@@ -515,24 +506,6 @@ def _module_strips(tmp_path, monkeypatch, width):
                     assert not _overlap(items[a], items[b]), (a, b, items[a], items[b])
 
 
-def _show_row(tmp_path, monkeypatch):
-    with build_rig(tmp_path) as rig:
-        imgui.get_io().display_size = imgui.ImVec2(*CONTROL_SIZE)
-        # the install's row: the system section's, in its setup fold, open
-        monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
-        for _ in range(3):
-            page_frame(rig.panel, "system")
-        rects = ui_loadable._state(rig.panel)["rects"]
-        name, line = rects["show.name"], rects["show.line"]
-        assert line[3] <= name[1] and line[0] <= name[0]
-        keys = ["show.name", "show.menu", "show.save", "show.save_as", "show.new"]
-        for i, a in enumerate(keys):
-            for b in keys[i + 1:]:
-                assert not _overlap(rects[a], rects[b]), (a, b)
-            assert rects[a][1] < name[3] and name[1] < rects[a][3], a   # one row
-        assert rects["show.new"][2] <= ui_loadable._state(rig.panel)["show_right"] + 1
-
-
 LONG_GHOST_ERROR = ("ghost hands: ValueError: setting an array element with a sequence. The "
                     "requested array has an inhomogeneous shape after 1 dimensions.")
 
@@ -625,7 +598,6 @@ CHIP_CASES = [
     pytest.param(_tags_shown, (), id="tags_shown"),
     pytest.param(_band_tags, (), id="band tags"),
     *(pytest.param(_module_strips, (w,), id=f"strips at {w:g}") for w in (258.0, 340.0, 600.0)),
-    pytest.param(_show_row, (), id="the show row"),
     pytest.param(_ghost_controls, (CONTROL_SIZE, None), id="ghost at the control window"),
     pytest.param(_ghost_controls, ((320, CONTROL_SIZE[1]), None), id="ghost at MIN_SIZE"),
     pytest.param(_ghost_controls, (CONTROL_SIZE, 440), id="ghost at 440"),
@@ -664,12 +636,12 @@ def _kinect_radar(tmp_path, monkeypatch, width):
 
 def _players_layout(tmp_path, monkeypatch, width):
     """The board's boxes at one width, across scales and seat counts: cards inside their lanes,
-    cells inside their cards, lanes and tray inside the width."""
+    cells inside their cards, lanes inside the width."""
     for s in (1.0, 1.6, 2.4):
         for n in (0, 1, 5, 9):
             roles = [f"r{k}" for k in range(n)]
             duties = {1: Duty.ON_AIR, 2: Duty.OFF_AIR, 3: Duty.ON_AIR, 4: Duty.ON_AIR}
-            bd = ui_players.lay_out(width, duties, {1: roles, 2: roles}, s, tray=n)
+            bd = ui_players.lay_out(width, duties, {1: roles, 2: roles}, s)
             for c in bd.cards.values():
                 lane = bd.lanes[duties[c.number]]
                 assert lane[0] <= c.rect[0] and c.rect[2] <= lane[2] + 0.01
@@ -677,7 +649,7 @@ def _players_layout(tmp_path, monkeypatch, width):
                 for _role, cell in c.cells:
                     assert c.rect[0] <= cell[0] and cell[2] <= c.rect[2] + 0.01
                     assert c.rect[1] <= cell[1] and cell[3] <= c.rect[3] + 0.01
-            for b in (*bd.lanes.values(), bd.tray, *bd.tray_cells):
+            for b in bd.lanes.values():
                 assert 0 <= b[0] and b[2] <= width + 0.01
                 assert b[3] <= bd.h + 0.01
 
@@ -895,8 +867,8 @@ def test_a_folded_hands_over_groups_pane_holds_the_hands_controls_inside_it(tmp_
         d = _focus_rig(r, monkeypatch, layout)
         r.lib.loaded_patch.new((0.0, 0.0))
         d.run(d.wait(2))
-        assert ui_graph.add_starter(r.panel, "hands", ("scene", "output.all.image"),
-                                    (0.0, 0.0)) is None
+        assert answered(r.panel, ui_graph.add_starter(r.panel, "hands", ("scene", "output.all.image"),
+                                    (0.0, 0.0))) is None
         (group,) = r.lib.loaded_patch.groups
         assert group["name"] == "hands overlay" and not group.get("open")
         r.panel.select_graph_node("render:composite.2")     # a member: its folded group

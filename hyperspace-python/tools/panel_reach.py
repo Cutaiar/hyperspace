@@ -27,7 +27,8 @@ control's taper, `tapers`; the instances' layouts, `field`; a group's words,
 kinds, `libraryspec`; the hands' words and numbers, `hands.spec`; media's
 words, `media.spec`; GRAPH's model as values and the words on its pins,
 `graphmodel`; Learn's wants and answers, `learnspec`; undo's settle time and
-stack names, `undospec`; a route's ops and modifier kinds, `routespec`) is static to the panel, which may import it.
+stack names, `undospec`; a route's ops and modifier kinds, `routespec`; the
+supported device types, `devicecatalog`) is static to the panel, which may import it.
 `engine_imports` lists every import a panel module makes of an engine module
 that is none of these.
 
@@ -112,7 +113,7 @@ EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
         "bodyspec", "cropquads", "kinectspec", "kinect2spec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
         "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
-        "learnspec", "undospec", "routespec", "frametimes")
+        "learnspec", "undospec", "routespec", "frametimes", "devicecatalog")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
@@ -183,10 +184,10 @@ MODULE_CLASS = {
     "crops": "graph", "shapeframe": "graph", "placement": "graph", "framewords": "graph",
     "dream": "graph", "ghost": "graph", "hot_slots": "graph",
     "library": "library/file", "loadable": "library/file", "patches": "library/file",
-    "playlist": "library/file", "sharedfile": "library/file", "config": "library/file",
+    "playlist": "library/file", "filework": "library/file", "config": "library/file",
     "schema": "library/file", "offline": "library/file",
-    "devices": "device", "devicelist": "device", "midi": "device", "midiports": "device",
-    "osc": "device", "hands": "device", "gamepad": "device", "kinect": "device",
+    "devices": "device", "midi": "device", "midiports": "device",
+    "osc": "device", "ingest": "device", "hands": "device", "gamepad": "device", "kinect": "device",
     "apc40": "device", "poi": "device", "poi_guide": "device", "totem": "device",
     "bridge": "device", "pads": "device", "desk_heard": "device", "node_desk": "device",
     "generic": "device", "multitouch": "device", "displays": "device", "hotplug": "device",

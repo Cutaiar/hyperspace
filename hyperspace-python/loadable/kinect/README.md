@@ -8,18 +8,20 @@ a patch. It is not part of the app; copy it into the library's
 uv run python tools/copy_patches.py kinect
 ```
 
-It needs a device with the role `room` in the library's `devices.json`:
+It needs an Xbox 360 Kinect plugged in: the device with the role
+`kinect-360`. For its colour camera, this Mac's device settings say so, in
+`machine.json`:
 
-    { "role": "room", "kind": "kinect", "colors": true }
+    "devices": { "kinect-360": { "colors": true } }
 
 `colors` is optional: without it channel B's slot 2 is black.
 `cloud.colors` (off here: a dark room makes dark points) tints the points with
 the colour camera. Stand 1–3 m away, with nothing close in front of the
 sensor: an object filling its view at a few centimetres gave no reading over
-most of the picture, and on 2026-11-24 the whole depth went blank for 3–6 s
+most of the picture, and the whole depth has gone blank for 3–6 s
 in every 14 (in libfreenect's own library too). The cloud node is the patch's
-own (plan 93): `{"kind": "cloud", "device": "room"}`, wired into the scene. A
-device listed under another role is picked on the node's menu (device ▸).
+own: `{"kind": "cloud", "device": "kinect-360"}`, wired into the scene. A
+second Kinect, `kinect-360-2`, is picked on the node's menu (device ▸).
 
 | Switch | Look | What it uses |
 | --- | --- | --- |
@@ -36,7 +38,7 @@ faster, and two bands spin W. `cloud.scale` is how big you are.
 ## The body fit
 
 `kinect-body` is the quick test of the body fitted to the cloud (`skeleton.py`)
-and the body mask: the cloud node on `room`, a `bodymask` on it cutting the
+and the body mask: the cloud node on `kinect-360`, a `bodymask` on it cutting the
 scene. Stand 1.5–3 m away.
 
 | Switch | Look |

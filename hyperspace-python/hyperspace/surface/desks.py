@@ -57,7 +57,7 @@ FINE_ROW = Binding(f"note:{apc40.FINE[1]}:{apc40.FINE[0]}", FINE_PARAM, "momenta
                    feedback="led")
 # What a few targets do, where their label alone does not say it on the
 # desk: MASTER select and PAN only matter in overlay mode, which
-# config.toml's [output] overlay must allow; STOP ALL reloads the current
+# the output namespace's overlay must allow; STOP ALL reloads the current
 # analyzer patch; QUANT walks the bank, not the preset list
 DESK_WORDS = {
     "output.overlay": "Overlay (if config allows)",
@@ -263,7 +263,7 @@ def shows(reg: Any, b: Binding, filled: dict[int, bool] | None = None) -> dict[s
 
 def read(surface: Any, deck: Any, meta: Any, regs: Any) -> dict[str, Any]:
     """`deck`'s first desk as the diagram draws it (see the module); `meta`
-    the meta controller and `regs` the device list, which say which deck
+    the meta controller and `regs` the device registry, which say which deck
     the desk plays. With no table, only the deck's words (``table`` false)."""
     table = getattr(deck, "table", None)
     on = getattr(meta, "panel", None)

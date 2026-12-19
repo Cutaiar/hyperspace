@@ -51,6 +51,7 @@ from ..pointer import Pointer
 from ..routing import Binding, is_macro
 from . import (
     analyzers,
+    blob,
     cables,
     costs,
     desks,
@@ -84,6 +85,7 @@ from .clients import PANEL, PERFORMER, ROLES, Client
 from .commands import (
     ALONE,
     BANK_VERBS,
+    BLOB_VERBS,
     CABLE_VERBS,
     DECK_VERBS,
     DEVICE_VERBS,
@@ -164,6 +166,7 @@ Landing = Callable[[], dict[str, Any]]
 MAX_OVER = 3600       # the longest ramp, in its unit: an hour, or that many beats or bars
 SNAPSHOT_S = 0.25     # a client's snapshots are at least this far apart, in frame time
 DESCRIBE_S = 2.0      # …and its descriptions, which are larger and change with the graph
+DESCRIBED_MAX = 256   # the most params a client other than a panel asks to have described at once
 LFO_SAMPLES = 1024    # the most points an LFO read samples its shape at
 STACKS = ("deck", "meta")
 # the graph's nodes the meta controller owns: only the panel's role wires them
@@ -184,7 +187,7 @@ NOT_KIND = {
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
 NO_STEP = ("select", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
-           "crossfade", "point", *FILE_VERBS, *SOURCE_VERBS)
+           "crossfade", "point", "patch_out", *FILE_VERBS, *SOURCE_VERBS)
 
 
 class Surface:
@@ -198,10 +201,10 @@ class Surface:
     # the frame's time, as the scene-setter slot last stepped it (`step`): when a
     # ramp landed this frame starts
     now: float = 0.0
-    # the shared device list a removal question asks over and lands on
-    # (`devices.DeviceRegistry`), and the analyzers' band patches it forgets
-    # (`control.Control`); a Kinect's verbs reach the device through it too; the
-    # app hands both over, None: no device list
+    # the device registry a removal question asks over and lands on
+    # (`devices.DeviceRegistry`, its store the meta controller's analyzers), and
+    # the analyzers' band patches it forgets (`control.Control`); a Kinect's verbs
+    # reach the device through it too; the app hands both over, None: no registry
     devices: Any = None
     control: Any = None
     # the displays' rows and the windows open on them (`displays.Running`) the
@@ -229,10 +232,20 @@ class Surface:
     # app hands them over, None: the one deck's own
     preview: Any = None
     monitor: Any = None
+    # the pictures handed to clients in other processes (`media.shared.Shared`,
+    # `pictures.share`); the app hands it over where it can publish them, None: none
+    shared: Any = None
+    # `panel:graph` as the engine reads it (`media.panel.PanelSource`): with a
+    # ``remote``, read from a panel in another process, which `pictures.share`
+    # tells while it is wanted; the host hands it over, None: none
+    panel_graph: Any = None
     # the render window's health (`watchdog.RenderWatch`): the red banner's lines
     # (`alerts`) and their ``dismiss``; the app hands it over, None: the one deck's own
     render_watch: Any = None
-
+    # the panel's process, supervised (`panelwatch.Watch`): the SYSTEM page's
+    # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
+    # None: no panel this engine supervises or places
+    panels: Any = None
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
@@ -269,10 +282,39 @@ class Surface:
     def bye(self, cid: str) -> None:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
+        self.__dict__.get("drops", {}).pop(cid, None)
+        self.__dict__.get("windows", {}).pop(cid, None)
+        if self.shared is not None:
+            self.shared.forget(cid)
         self._end_gestures(cid)
         self._let_claims_go(cid)
         if c is not None:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
+
+    def dropped(self, paths: list[str]) -> str | None:
+        """Files dropped on an output window: kept for the first panel session
+        that draws a window (`draws`), whose intake puts them in (`ui_media`)
+        once it takes them (`take_dropped`), and a ``dropped`` event says to
+        whom, never what; the id of that session, or None with no panel
+        window here."""
+        to = next((cid for cid in self.__dict__.get("windows", {})
+                   if cid in self.clients and self.clients[cid].role == PANEL), None)
+        if to is not None:
+            self.__dict__.setdefault("drops", {}).setdefault(to, []).extend(str(p) for p in paths)
+            self.watched.say({"kind": "dropped", "to": to})
+        return to
+
+    def draws(self, by: Client) -> None:
+        """Session `by` draws a panel window: the host's own panel where it
+        draws it, a panel process once it sends its window's keys
+        (`ClientsDevice.keys`). A command-line session, or a panel built and
+        never drawn, is none."""
+        self.__dict__.setdefault("windows", {}).setdefault(by.id, True)
+
+    def take_dropped(self, by: Client) -> list[str]:
+        """The paths dropped on an output window kept for `by` (`dropped`)
+        since its last take; taken."""
+        return self.__dict__.get("drops", {}).pop(by.id, [])
 
     # ---- reading ----
 
@@ -286,20 +328,30 @@ class Surface:
         return got
 
     def snapshot(self, by: Client) -> dict[str, Any] | Refusal:
-        """`by`'s deck as it stands, built now (`read.snapshot`); at most one
-        a client every `SNAPSHOT_S` of frame time, else refused `busy`: a
-        snapshot is built on the frame thread."""
-        return self._paced("snapshot_at", SNAPSHOT_S, by, "a snapshot") or snapshot(self, by)
+        """`by`'s deck as it stands, built now (`read.snapshot`), with its
+        loaded patch as a client draws it (``loaded``: `blob.loaded`); at
+        most one a client every `SNAPSHOT_S` of frame time, else refused
+        `busy`: a snapshot is built on the frame thread."""
+        if (why := self._paced("snapshot_at", SNAPSHOT_S, by, "a snapshot")) is not None:
+            return why
+        return {**snapshot(self, by), "loaded": blob.loaded(self, self.deck_of(by))}
 
     def describe(self, by: Client, ids: Any = None) -> dict[str, Any] | Refusal:
         """Every param of `by`'s deck as the parameter surface describes it
         (`read.describe`); at most one a client every `DESCRIBE_S` of frame
         time, else refused `busy`. With `ids`, a list of param ids, only
         those, with what a control drawing each needs (`read.described`),
-        unpaced: a panel asks for the few it draws."""
+        unpaced for a panel, which asks for the few it draws; any other role
+        at most `DESCRIBED_MAX` ids, once every `SNAPSHOT_S`."""
         if ids is not None:
             if not isinstance(ids, (list, tuple)) or not all(isinstance(i, str) for i in ids):
                 return Refusal(BAD_COMMAND, "a description is asked for by a list of param ids")
+            if by.role != PANEL:
+                if len(ids) > DESCRIBED_MAX:
+                    return Refusal(BAD_VALUE, f"{len(ids)} params asked to be described at once; "
+                                              f"{DESCRIBED_MAX} at most, or the whole description")
+                if (why := self._paced("described_at", SNAPSHOT_S, by, "descriptions")) is not None:
+                    return why
             return described(self, by, ids)
         return self._paced("describe_at", DESCRIBE_S, by, "the descriptions") or describe(self, by)
 
@@ -322,8 +374,8 @@ class Surface:
         return libverbs.read(self, by, group, dirty=dirty)
 
     def listing(self, by: Client, group: str) -> list[str] | Refusal:
-        """Group `group`'s patches by name on `by`'s deck (`library.listing`;
-        ``installs``: the installs). It lists a folder: asked on a poll."""
+        """Group `group`'s patches by name on `by`'s deck (`library.listing`).
+        It lists a folder: asked on a poll."""
         return libverbs.listing(self, by, group)
 
     def trash(self, by: Client) -> list[dict[str, str]] | Refusal:
@@ -333,8 +385,8 @@ class Surface:
 
     def lines(self, by: Client, *, dirty: bool = True) -> dict[str, Any] | Refusal:
         """The library's warning, error and status lines on `by`'s deck, and
-        its install as the panel shows it (`library.lines`), whether the
-        install moved off its file only with `dirty`. Cheap enough to read a
+        the meta controller's as the panel shows it (`library.lines`), with
+        `dirty` whether it has changes not yet saved. Cheap enough to read a
         frame."""
         if not isinstance(dirty, bool):
             return Refusal(BAD_VALUE, f"lines takes dirty as true or false, not {dirty!r}")
@@ -377,8 +429,8 @@ class Surface:
                 return Refusal(BAD_COMMAND, f"the modifiers {what} are a list of names")
         return key_fires(self, by, key, held, beside)
 
-    def key_chords(self, by: Client) -> list[tuple[str, frozenset[str]]]:
-        """`by`'s deck's key rows as (key name, modifiers) (`read.key_chords`):
+    def key_chords(self, by: Client) -> list[list[Any]]:
+        """`by`'s deck's key rows as [key name, [modifiers]] (`read.key_chords`):
         what a client's own key rows settle a chord with."""
         return key_chords(self, by)
 
@@ -387,6 +439,12 @@ class Surface:
         """Picture `pid` of `kind` by name (`pictures.picture`): its texture's
         handle on the render context and its cell; None while not made yet."""
         return pictures.picture(self, by, kind, pid, at)
+
+    def share_picture(self, by: Client, kind: Any, pid: Any = "",
+                      ids: Any = None) -> dict[str, Any] | Refusal:
+        """A picture published for `by` in another process while it asks
+        (`pictures.share`): the server's name, its size and frame count."""
+        return pictures.share(self, by, kind, pid, ids)
 
     def ask_pictures(self, by: Client, kind: str, ids: Any, play: str | None = None) -> Refusal | None:
         """`by` shows these pictures this frame, and plays `play`'s loop (`pictures.ask`)."""
@@ -456,7 +514,7 @@ class Surface:
         return hands.read(self._devices(self.deck_of(by)), axis)
 
     def _devices(self, deck: Any) -> Any:
-        """The device list the app handed over, else `deck`'s own."""
+        """The device registry the app handed over, else `deck`'s own."""
         return self.devices if self.devices is not None else getattr(deck, "devices", None)
 
     def source(self, by: Client, source: str | None = None,
@@ -509,6 +567,22 @@ class Surface:
                 isinstance(i, str) for i in opened):
             return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
         return graphread.read(self, by, self.deck_of(by), opened)
+
+    def graph_json(self, by: Client, opened: Any = (), since: Any = None) -> dict[str, Any] | None | Refusal:
+        """`graph` as JSON, for a client in another process
+        (`graphread.read_json`): the whole view when `since` (the [shape,
+        serial] its `graphmodel.Held` holds) is not this view's shape, else
+        only the readings that moved since, else nothing but the shape and
+        serial. None while the deck has no router. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        if not isinstance(opened, (list, tuple, set, frozenset)) or not all(
+                isinstance(i, str) for i in opened):
+            return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
+        if since is not None and not (isinstance(since, list) and len(since) == 2 and all(
+                isinstance(i, int) and not isinstance(i, bool) for i in since)):
+            return Refusal(BAD_COMMAND, "a graph read's since is [shape, serial], or null")
+        return graphread.read_json(self, by, self.deck_of(by), opened, since)
 
     def holds(self, by: Client, nid: Any) -> bool | Refusal:
         """Does `by`'s deck's loadable patch as it stands hold canvas node `nid`
@@ -816,13 +890,6 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the players")
         return players.players(*self._held(self.deck_of(by)))
 
-    def loose(self, by: Client) -> dict[str, Any] | Refusal:
-        """What the Mac sees that no entry reads (`players.loose`). It looks at the
-        hardware: asked once a second at most. The ``panel`` role's alone."""
-        if by.role != PANEL:
-            return Refusal(ROLE, f"a {by.role} client may not read the devices")
-        return players.loose(self._held(self.deck_of(by))[1])
-
     def status(self, by: Client) -> dict[str, Any] | Refusal:
         """The SYSTEM page's status lines on `by`'s deck: the hot reloader's,
         the stall log's, the frame times, the GPU blocks, the devices, the outputs published
@@ -832,7 +899,7 @@ class Surface:
         return status.read(self, self.deck_of(by))
 
     def wants(self, by: Client) -> dict[str, Any] | Refusal:
-        """What `by`'s deck's loaded patch wants that this environment lacks:
+        """What `by`'s deck's loaded patch wants that this Mac lacks:
         devices and output windows (`status.wants`). The ``panel`` role's alone."""
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the devices")
@@ -904,17 +971,17 @@ class Surface:
         return self.meta, self.devices
 
     def interface(self, by: Client, role: str) -> dict[str, Any] | Refusal:
-        """Interface `role` and its analyzers as the shared device list holds
-        them (`analyzers.interface`); the ``panel`` role's alone."""
+        """Interface `role` and the meta controller's analyzers that tap
+        it (`analyzers.interface`); the ``panel`` role's alone."""
         if by.role != PANEL:
-            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+            return Refusal(ROLE, f"a {by.role} client may not read the devices")
         return analyzers.interface(*self._listed(self.deck_of(by)), role)
 
     def editable(self, by: Client) -> bool | Refusal:
-        """Has this Mac a device list a client may edit (`analyzers.editable`);
+        """Has this Mac analyzers a client may edit (`analyzers.editable`);
         the ``panel`` role's alone."""
         if by.role != PANEL:
-            return Refusal(ROLE, f"a {by.role} client may not read the device list")
+            return Refusal(ROLE, f"a {by.role} client may not read the devices")
         return analyzers.editable(self._listed(self.deck_of(by))[0])
 
     def band_patch(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
@@ -955,7 +1022,7 @@ class Surface:
         return self.audio
 
     def _listed(self, deck: Any) -> tuple[Any, Any]:
-        """The device list and the band patches' control: the ones the app
+        """The device registry and the band patches' control: the ones the app
         handed over, else, on a surface of one deck and no meta controller,
         that deck's own."""
         if self.meta is None:
@@ -1039,6 +1106,12 @@ class Surface:
         decks = list(getattr(self.meta, "decks", None) or ())
         return next((k for k, d in enumerate(decks, 1) if d is deck), 1)
 
+    def deck_id(self, by: Client) -> int:
+        """Which deck `by` is on, as a number no other deck has while this one
+        lives (its `id`): what a client keeps to see it moved decks, whether
+        or not a meta controller lists them."""
+        return id(self.deck_of(by))
+
     def words(self, deck: Any) -> str:
         """`deck` as the panel says it ("deck 1 · on air")."""
         return self.meta.words(deck) if self.meta is not None else "the deck"
@@ -1105,7 +1178,7 @@ class Surface:
                 stacks.add(getattr(got, "stack", "graph"))
             elif cmd.verb in media.BIN_VERBS:
                 stacks.add("bins")
-            elif cmd.verb in NODE_MODE_VERBS:   # an edit of the loaded patch: a load step
+            elif cmd.verb in NODE_MODE_VERBS or cmd.verb == "patch_in":   # an edit or a load: a load step
                 stacks.add("graph")
             elif cmd.verb in TABLE_VERBS or cmd.verb in BANK_VERBS:   # the deck's stack
                 stacks.add(getattr(got, "stack", "deck"))     # a sink's: the meta controller's
@@ -1145,7 +1218,8 @@ class Surface:
                 try:
                     results.append(landing())
                 except Exception as e:  # noqa: BLE001 — a write that raises is said, never the frame's end
-                    words = (f"{batch.commands[i].id} raised {type(e).__name__}: {e}; what landed "
+                    words = (f"{batch.commands[i].id or batch.commands[i].verb} raised "
+                             f"{type(e).__name__}: {e}; what landed "
                              "before it stays, in one undo step")
                     if i:
                         self._written(c, deck, batch.commands[:i])
@@ -1194,7 +1268,7 @@ class Surface:
         """The undo stack of `part` ("deck" or "meta") for a client on `deck`."""
         if part == "deck":
             return getattr(deck, "undo", None) or undo.watching(deck.reg)
-        return undo.installed_meta()
+        return undo.meta_stack()
 
     def _gesture_of(self, c: Client, batch: Batch) -> Hold | Refusal | None:
         """The hold a gesture's batch lands under: a new one for ``begin``,
@@ -1364,6 +1438,8 @@ class Surface:
             return onair.check(self, c, cmd)
         if cmd.verb in NODE_MODE_VERBS:
             return nodemodes.check(deck, cmd, self.words(deck))
+        if cmd.verb in BLOB_VERBS:
+            return blob.check(self, deck, cmd)
         if cmd.verb in ALONE:
             return self._undo(c, deck, cmd)
         if cmd.verb in NODE_VERBS or nodes.is_value_drop(cmd):
@@ -1493,7 +1569,7 @@ class Surface:
         (`questions.removal_question`), nothing removed until it is answered.
         One already open asks again for both, and is withdrawn."""
         if c.role != PANEL:
-            return Refusal(META, f"{cmd.id} is on the shared device list, the meta controller's; "
+            return Refusal(META, f"{cmd.id} is the meta controller's; "
                                  f"a {c.role}'s command may not remove it")
         listed = list(getattr(self.devices, "devices", ()) or ())
         store = getattr(self.devices, "store", None)
@@ -1503,11 +1579,11 @@ class Surface:
         resting = [str(d.role) for d in listed if store is not None and not store.is_on(str(d.role))]
         removal = graphview.device_removal(listed, ids, rows, resting)
         if removal is None or graphview.device_removal(listed, cmd.id) is None:
-            return Refusal(NO_NODE, f"{cmd.id} is no interface or analyzer the device list holds")
+            return Refusal(NO_NODE, f"{cmd.id} is no interface or analyzer the device registry holds")
         if store is None:
             return Refusal(REFUSED, graphview.NO_REMOVE)
         if c.refuse_questions:
-            return Refusal(WOULD_ASK, f"removing {cmd.id[len(DEVICE):]} from the device list asks "
+            return Refusal(WOULD_ASK, f"removing {cmd.id[len(DEVICE):]} from the meta controller asks "
                                       "a person first; this client asked to be refused instead")
 
         def land() -> dict[str, Any]:
@@ -1570,7 +1646,7 @@ class Surface:
         e = graphview.Edit(table, deck.reg, getattr(deck, "router", None), profile=profile,
                            graph=getattr(lp, "graph", None), push=push)
         e.loaded_patch = lp
-        e.show = getattr(getattr(lp, "lib", None), "install", None)
+        e.show = getattr(getattr(lp, "lib", None), "meta_state", None)
         store = getattr(self.devices, "store", None)
         e.device_entries = (lambda: list(store.raw)) if store is not None else (lambda: ())
         return e
@@ -1676,7 +1752,7 @@ class Surface:
         if which not in STACKS:
             return Refusal(BAD_VALUE, f"a stack is {' or '.join(STACKS)}, not {which!r}")
         stack = (getattr(deck, "undo", None) or undo.watching(deck.reg) if which == "deck"
-                 else undo.installed_meta())
+                 else undo.meta_stack())
         where = self.words(deck) if which == "deck" else "the meta controller"
         if stack is None:
             return Refusal(NOTHING, f"{where} keeps no undo stack")

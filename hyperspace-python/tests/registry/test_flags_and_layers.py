@@ -133,7 +133,7 @@ def _deck(which):
 def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
     """Every param, every persisted one included, is in exactly one of patch,
     shared meta and per-deck meta; each persisted id's first segment is its
-    group (`Install._is_session` splits an unattached file by it); a deck's dial
+    group (`MetaState._is_session` splits an unattached file by it); a deck's dial
     readings are its own."""
     if which == "panel":
         with build_rig(tmp_path) as r:
@@ -144,8 +144,8 @@ def test_every_param_of_the_app_is_in_exactly_one_layer(which, tmp_path):
             persisted = [p for p in reg if p.persist]
             for must in ("hands", "tempo", "lfo", "output", "macro", "analyzer", "desk"):
                 assert any(p.group == must for p in persisted), must
-            # the desk: knob smoothing is the meta controller's and a show
-            # keeps it; the layer latch beside it is still never saved
+            # the desk: knob smoothing is the meta controller's and is
+            # saved; the layer latch beside it is still never saved
             assert part_of(reg["desk.slew"]) == "shared_meta" and reg["desk.slew"].persist
             assert not reg["desk.shift"].persist and "desk" in SHARED_META_GROUPS
             assert all(not p.persist for p in reg if p.id.startswith("shape.1.phase."))

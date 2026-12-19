@@ -1,6 +1,7 @@
 """A headless engine serving the control API over ZeroMQ, its frames on a
 thread of their own, for the tests and tools that drive it through a client
-over the real socket."""
+over the real socket; and the panel's client with every call put through the
+wire's JSON (`Encoded`), the mode the panel suite runs in on CI."""
 
 from __future__ import annotations
 
@@ -14,7 +15,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from hyperspace import devices, library, surface, undo
+from hyperspace import devices, graphmodel, lfo, library, surface, ui_client, undo
+from hyperspace.deck import Deck, MetaController
+from hyperspace.surface import Batch, Client, Refusal, Reply
+from hyperspace.surface.wire import server as wire_server
 from support.undo import DT, boot
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,12 +27,19 @@ KINETIC_TUNNEL = ROOT / "loadable" / "kinetic" / "kinetic-tunnel.json"
 
 class Engine:
     """`boot`'s deck with `patch` loaded, a `surface.Surface` on it, and a
-    device registry whose one entry is the control server (`entry` merged
-    over the defaults) with the `ClientsDevice` last. `start` runs frames on
+    device registry whose first entry is the control server (`entry` merged
+    over the defaults), then `more`, with the `ClientsDevice` last; `quit` is
+    the host's door out an owner's ``quit`` asks; `meta`: the surface over a
+    meta controller of the deck and a second (`MetaController`), whose panel
+    pointer a panel's session lands through. `start` runs frames on
     a thread at about `hz` (frame time advances `DT` a frame whatever the
-    wall clock does); `held` stops them while a test reads the engine."""
+    wall clock does); `held` stops them while a test reads the engine.
+    `panels`, a `panelwatch.Watch` a test hands over, is ticked each frame,
+    as the app's loop ticks it; `stamps` is each frame's wall clock."""
 
-    def __init__(self, home: Path, *, patch: Path | None = KINETIC_TUNNEL, entry: dict | None = None):
+    def __init__(self, home: Path, *, patch: Path | None = KINETIC_TUNNEL, entry: dict | None = None,
+                 more: list[dict] | None = None, quit: Callable[[], None] | None = None,
+                 meta: bool = False):
         self.r = r = boot(home)
         if patch is not None:
             folder = Path(home) / library.LOADABLE / patch.parent.name
@@ -38,18 +49,26 @@ class Engine:
         r.undo.clear()
         # ipc paths are short: a folder of mode 0700 straight under the temp dir
         self.dir = Path(tempfile.mkdtemp(prefix="hs-"))
-        self.api = surface.Surface(deck=r.deck)
+        self.meta = None
+        if meta:            # a meta controller over the deck and a second, as `app.main` makes it
+            self.meta = MetaController(r.deck, Deck.beside(r.deck, lfos=lfo.LFOs(seed=1)))
+        self.api = surface.Surface(deck=r.deck) if self.meta is None else surface.Surface(meta=self.meta)
         self.clients = surface.ClientsDevice(self.api)
         e = {"role": "control", "kind": "control", "enabled": True, "dir": str(self.dir), **(entry or {})}
-        self.devices = devices.DeviceRegistry([e], devices.Context(reg=r.reg, table=r.table))
+        self.devices = devices.DeviceRegistry([e, *(more or [])], devices.Context(reg=r.reg, table=r.table, quit=quit))
         self.devices.clients = self.clients
         self.devices.open_all()
         self.control = self.devices.get("control")
         self.lock = threading.RLock()
         self.costs: list[float] = []            # the control device's poll, ms a frame
         self.reads: list[int] = []              # the requests it read a frame
+        self.ingested: list[int] = []           # the ingest messages it read a frame
+        self.ingest_costs: list[float] = []     # its ingest, ms a frame
         self.landing: list[float] = []          # the clients device's poll, ms a frame
         self.errors: list[str] = []
+        self.stamps: list[float] = []           # each frame's end, `time.perf_counter`
+        self.panels: Any = None
+        self.said: list[str] = []               # what the panel watch said for the log
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -59,17 +78,23 @@ class Engine:
             r.t += DT
             r.clock.tick(r.t)
             t0 = time.perf_counter()
-            self.devices.poll(DT, r.t, router=r.router)
+            self.devices.poll(DT, r.t, router=r.router, learn=r.learn)
             self.landing.append((time.perf_counter() - t0) * 1000.0)
             io = self.control.io
             self.costs.append(io.cost if io is not None else 0.0)
             self.reads.append(io.reads if io is not None else 0)
+            self.ingested.append(io.ingested if io is not None else 0)
+            self.ingest_costs.append(io.ingest_cost if io is not None else 0.0)
             if self.devices.error:
                 self.errors.append(self.devices.error)
+            self.devices.feed(r.router.sources)
             r.undo.tick(r.t)
             r.meta_undo.tick(r.t)
             r.router.modulate()
             r.reg.apply()
+            if self.panels is not None:
+                self.panels.tick(self.api, log=self.said.append)
+            self.stamps.append(time.perf_counter())
 
     def start(self, hz: float = 1000.0) -> Engine:
         def run() -> None:
@@ -104,3 +129,172 @@ class Engine:
         self.devices.close()
         undo.install(None)
         shutil.rmtree(self.dir, ignore_errors=True)
+
+
+# ---- the panel's client as a client in another process would be ----
+#
+# Every call `PanelClient` makes into the control API, and every answer, put
+# through the wire's JSON (`surface.wire.server.encode`) on the way.
+# `Encoded` stands in for a `Surface` and `EncodedDevice` for a
+# `ClientsDevice`: a call's arguments are encoded and decoded before the
+# surface sees them, and its answer before the panel does; a `Batch`, a
+# `Reply` and a `Refusal` as their `to_json`, read back with `from_json`,
+# anything else as the server would send it. The client's session (a
+# `Client`) is not sent: over the wire the connection is the session. What
+# JSON has no form for (`unfit`) fails the call, naming the call and where in
+# it. A read of an attribute that is no call fails: a client in another
+# process can only ask. A test that reaches the engine itself reads
+# `inner(api)`; one that writes an attribute (a spy) writes the surface's.
+# The hello crosses as the wire's does: its name and role, never the pointer,
+# which the engine holds for a panel (the server hands `Surface.hello` the
+# meta controller's panel pointer); its answer as the welcome's client id and
+# role, the session then found by that id, as a connection finds its own.
+# GRAPH's read crosses as a client in another process reads it: the JSON read
+# (`Surface.graph_json`) and the view held on this side (`graphmodel.Held`),
+# so the canvas draws the decoded view and is sent only what moved.
+# `EXEMPT` names the calls that cannot cross yet, each with its DEBT entry.
+# `encode_clients(monkeypatch)` makes every `PanelClient` built while it
+# holds speak through these (`tests/conftest.py`, for `tests/panel/` under
+# ``HYPERSPACE_ENCODED=1``).
+
+ENCODED_ENV = "HYPERSPACE_ENCODED"
+
+# call → the DEBT entry that says why it cannot cross the wire yet
+EXEMPT: dict[str, str] = {}
+
+
+class Unfit(TypeError):
+    """A call or its answer holds what JSON cannot carry."""
+
+
+class Traffic:
+    """The bytes the encoded calls carried, both ways, and how many calls."""
+
+    def __init__(self) -> None:
+        self.bytes = 0
+        self.calls = 0
+        self.by: dict[str, int] = {}
+
+    def add(self, name: str, n: int) -> None:
+        self.bytes += n
+        self.by[name] = self.by.get(name, 0) + n
+
+
+def crossed(x: Any, where: str, traffic: Traffic | None = None, name: str = "") -> Any:
+    """`x` as the other side of the wire reads it."""
+    if isinstance(x, Batch):
+        doc = x.to_json()
+        got = Batch.from_json(_through(doc, where, traffic, name))
+        if isinstance(got, Refusal):
+            raise Unfit(f"{where}: the batch does not read back: {got.words}")
+        return got
+    if isinstance(x, Reply):
+        return Reply.from_json(_through(x.to_json(), where, traffic, name))
+    if isinstance(x, Refusal):
+        return Refusal.from_json(_through(x.to_json(), where, traffic, name))
+    return _through(x, where, traffic, name)
+
+
+def _through(doc: Any, where: str, traffic: Traffic | None, name: str) -> Any:
+    bad = wire_server.unfit(doc)
+    if bad is not None:
+        raise Unfit(f"{where}: JSON cannot carry {bad}")
+    data = wire_server.encode(doc)
+    if traffic is not None:
+        traffic.add(name, len(data))
+    return wire_server.decode(data)
+
+
+class Encoded:
+    """A `Surface` reached as over the wire (see the module)."""
+
+    def __init__(self, api: Any, traffic: Traffic | None = None):
+        self.__dict__["_api"] = api
+        self.__dict__["traffic"] = traffic if traffic is not None else Traffic()
+
+    def __getattr__(self, name: str) -> Any:
+        got = getattr(self._api, name)
+        if name in EXEMPT:
+            return got
+        if name == "hello":
+            return lambda *args, **kwargs: self._hello(got, args, kwargs)
+        if not callable(got):
+            raise Unfit(f"Surface.{name} is no call: a client in another process cannot read it")
+        return lambda *args, **kwargs: self._call(name, got, args, kwargs)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        setattr(self._api, name, value)     # a test changing the engine's side (a spy)
+
+    def _hello(self, fn: Callable[..., Any], args: tuple, kwargs: dict[str, Any]) -> Any:
+        t = self.traffic
+        t.calls += 1
+        pointer = kwargs.pop("pointer", None)          # the engine's side of the session
+        sent = [crossed(a, f"Surface.hello argument {i}", t, "hello") for i, a in enumerate(args)]
+        named = {k: crossed(v, f"Surface.hello argument {k}", t, "hello") for k, v in kwargs.items()}
+        got = fn(*sent, pointer=pointer, **named)
+        if isinstance(got, Refusal):
+            return crossed(got, "Surface.hello's answer", t, "hello")
+        said = crossed({"client": got.id, "role": got.role}, "Surface.hello's answer", t, "hello")
+        return self._api.clients[said["client"]]
+
+    def graph(self, by: Client, opened: Any = ()) -> Any:
+        """GRAPH's read as a client in another process makes it: the JSON
+        read (`Surface.graph_json`) saying what this side holds, its answer
+        taken into the view held here (`graphmodel.Held`)."""
+        held = self.__dict__.setdefault("held", {}).setdefault(by.id, graphmodel.Held())
+        got = self._call("graph", self._api.graph_json, (by, list(opened)), {"since": held.since()})
+        return got if isinstance(got, Refusal) else held.take(got)
+
+    def _call(self, name: str, fn: Callable[..., Any], args: tuple, kwargs: dict[str, Any]) -> Any:
+        t = self.traffic
+        t.calls += 1
+        sent = [a if isinstance(a, Client) else crossed(a, f"Surface.{name} argument {i}", t, name)
+                for i, a in enumerate(args)]
+        named = {k: v if isinstance(v, Client) else crossed(v, f"Surface.{name} argument {k}", t, name)
+                 for k, v in kwargs.items()}
+        return crossed(fn(*sent, **named), f"Surface.{name}'s answer", t, name)
+
+
+class EncodedDevice:
+    """A `ClientsDevice` reached as over the wire: a batch sent, its reply
+    and a refusal read back, a panel's keys sent (see the module). `poll` is the engine's frame,
+    which the test stands in for, and passes as it is."""
+
+    def __init__(self, device: Any, traffic: Traffic):
+        self.device, self.traffic = device, traffic
+
+    def send(self, by: Client, batch: Batch, answer: Callable[[Reply], object] | None = None) -> Any:
+        t = self.traffic
+        t.calls += 1
+        heard = None if answer is None else (
+            lambda r: answer(crossed(r, "a batch's reply", t, "reply")))
+        got = self.device.send(by, crossed(batch, "a batch", t, "batch"), heard)
+        return None if got is None else crossed(got, "a batch's refusal", t, "batch")
+
+    def keys(self, by: Client, doc: Any) -> Any:
+        t = self.traffic
+        t.calls += 1
+        got = self.device.keys(by, crossed(doc, "a keys message", t, "keys"))
+        return None if got is None else crossed(got, "a keys message's refusal", t, "keys")
+
+    def poll(self, dt: float, now: float) -> None:
+        self.device.poll(dt, now)
+
+
+def inner(api: Any) -> Any:
+    """The `Surface` itself behind `api`, for a test that reads the engine's side."""
+    return api._api if isinstance(api, Encoded) else api
+
+
+def encode_clients(monkeypatch: Any) -> None:
+    """Every `PanelClient` built while `monkeypatch` holds speaks through
+    `Encoded` and `EncodedDevice`."""
+    made = ui_client.PanelClient.__init__
+
+    def init(self: Any, api: Any, device: Any, *args: Any, **kwargs: Any) -> None:
+        if not isinstance(api, Encoded):
+            traffic = Traffic()
+            api, device = Encoded(api, traffic), EncodedDevice(device, traffic)
+        made(self, api, device, *args, **kwargs)
+
+    monkeypatch.setattr(ui_client.PanelClient, "__init__", init)

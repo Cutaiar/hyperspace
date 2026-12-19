@@ -1,7 +1,7 @@
 """GRAPH's read: a client's deck's graph as values (`Surface.graph`).
 
 The edit layer builds the deck's view (`graphview.build`) from its table,
-registry, router, device list, the renderer's last graph and the loaded
+registry, router, device registry, the renderer's last graph and the loaded
 patch's graph section and groups, and a client is handed its copy as
 values (`graphview.values`: no live object, each node's and cable's `ref`
 a value). Both are kept per client and deck, and built again only when
@@ -13,7 +13,7 @@ client has expanded (`opened`) are read whole, a collapsed node only what
 its lines show; an expanded interface has its analyzers drawn. Each read
 says which deck it is of and the name its loaded patch landed as
 (`View.landing`), its two layout maps as values (`View.layouts`: the loaded
-patch's and the open show's, `library.layout_map`), the output pins whose
+patch's and the meta controller's, `library.layout_map`), the output pins whose
 picture is a node of its own
 (`View.pin_pictures`), and the render node each node's picture is kept
 under (`VNode.picture`). `lines` is what a collapsed node says under its title.
@@ -21,6 +21,11 @@ under (`VNode.picture`). `lines` is what a collapsed node says under its title.
 A group of it is read beside it by value (`group`: what it waits for, its
 boundary in words, a spawn's renames and open pins), and what its take-over
 chip would do (`take_over`).
+
+`read_json` is the same read for a client in another process: the view as
+JSON (`graphmodel.view_json`) when its shape is new to the client, else only
+the readings that moved, else nothing (`graphmodel.Held` is the client's
+side).
 
 `dive(surface, by, name)` is where the view of shape node `name` is
 inside its fractal, as values: what the shape's side pane says of it."""
@@ -32,7 +37,7 @@ from typing import Any
 
 from .. import devices as devmod
 from .. import graph as rgraph
-from .. import graphview
+from .. import graphmodel, graphview
 from ..library import layout_map
 from . import gamepads, onair
 
@@ -41,9 +46,9 @@ KEPT = 8
 
 
 def device_list(surface: Any, deck: Any) -> Any:
-    """The device list the canvas draws a node per device of: the one the
-    app handed the surface, else the deck's (`device_list` on a deck over a
-    panel: the list the panel holds); None for none."""
+    """The device registry the canvas draws a node per device of: the one
+    the app handed the surface, else the deck's (`device_list` on a deck over
+    a panel: the registry the panel holds); None for none."""
     if surface.devices is not None:
         return surface.devices
     if hasattr(deck, "device_list"):
@@ -64,9 +69,11 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     gs = getattr(lp, "graph", None)
     spec = getattr(gs, "spec", None)
     groups = getattr(lp, "groups", None)
+    meta_groups = getattr(getattr(getattr(lp, "lib", None), "meta_state", None), "meta_groups", None) or {}
     opened = frozenset(opened)
     open_ids = graphview.interfaces(devices, opened)
-    key = (graphview.key(table, reg, router, devices, render, spec), graphview.groups_key(groups), open_ids)
+    key = (graphview.key(table, reg, router, devices, render, spec), graphview.groups_key(groups), open_ids,
+           repr(sorted(meta_groups.items())))
     kept = surface.__dict__.setdefault("graph_reads", {})
     at = (by.id, id(deck))
     held = kept.get(at)
@@ -74,7 +81,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     if held is None or held[0] != key or held[3] is not deck:
         slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
         view = graphview.build(table, reg, router, devices, render, spec, slots=slots or (),
-                               groups=groups, open_clusters=open_ids)
+                               groups=groups, open_clusters=open_ids, meta_groups=meta_groups)
         clouds = rgraph.cloud_roles(getattr(getattr(gs, "renderer", None), "cloud_source", None))
         held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck), clouds=clouds),
                 deck)
@@ -89,9 +96,51 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
         graphview.refresh(held[1], reg, router, lambda nid: nid not in opened)
         graphview.refresh_values(held[2], held[1])
     held[2].epoch = surface.epoch_of(deck)
-    held[2].layouts = (layout_map(lp), layout_map(getattr(getattr(lp, "lib", None), "install", None)))
+    held[2].layouts = (layout_map(lp), layout_map(getattr(getattr(lp, "lib", None), "meta_state", None)))
     held[2].landing = (_deck_no(surface, by, deck), (getattr(lp, "landing", None) or (None,))[0])
     return held[2]
+
+
+def read_json(surface: Any, by: Any, deck: Any, opened: Iterable[str],
+              since: Any = None) -> dict[str, Any] | None:
+    """`read` as JSON for a client in another process, sent only as far as it
+    moved since what the client holds (`since`: [shape, serial], from its
+    `graphmodel.Held`): the whole view (``view``) when the client holds
+    another shape (or none), the readings that moved (``readings``,
+    `graphmodel.readings_diff`) when its shape holds, nothing more when
+    nothing moved. Each answer says the ``shape`` (the view's number, new at
+    each build) and ``serial`` (moved by each read that moved a reading).
+    None while the deck has no router."""
+    view = read(surface, by, deck, opened)
+    if view is None:
+        return None
+    sent = surface.__dict__.setdefault("graph_sent", {})
+    at = (by.id, id(deck))
+    held = sent.get(at)
+    if held is None or held["view"] is not view:
+        surface.graph_shapes = surface.__dict__.get("graph_shapes", 0) + 1
+        tables = graphmodel.Tables(view)
+        held = {"view": view, "shape": surface.graph_shapes, "serial": 0, "tables": tables,
+                "readings": graphmodel.view_readings(view, tables), "was": None}
+        sent.pop(at, None)
+        sent[at] = held
+        while len(sent) > KEPT:
+            del sent[next(iter(sent))]
+    else:
+        now = graphmodel.view_readings(view, held["tables"])
+        if now != held["readings"]:
+            held["was"], held["readings"] = held["readings"], now
+            held["serial"] += 1
+    shape, serial = held["shape"], held["serial"]
+    out: dict[str, Any] = {"shape": shape, "serial": serial}
+    if since == [shape, serial]:
+        return out
+    if isinstance(since, list) and since[:1] == [shape]:
+        was = held["was"] if since == [shape, serial - 1] else None
+        out["readings"] = graphmodel.readings_diff(was, held["readings"])
+        return out
+    out["view"] = graphmodel.view_json(view, held["tables"])
+    return out
 
 
 def _pictures(view: graphview.View) -> None:
@@ -129,7 +178,7 @@ def _entry(deck: Any, gid: str) -> dict | None:
 def group(surface: Any, by: Any, deck: Any, gid: str) -> dict[str, Any] | None:
     """Group `gid` of `deck`'s graph as values: ``waits`` (what its members'
     rows wait for, "waits for apc40 (lost): K1"; "" with every device there
-    or no device list), ``words`` (its boundary, `graphview.group_words`),
+    or no device registry), ``words`` (its boundary, `graphview.group_words`),
     ``kept`` (the rows a spawn's sheet kept for the loaded patch, in words),
     ``renames`` (a spawn's fresh ids) and ``open`` (a spawn's pins still open,
     `graphview.open_ports`). Over the view the client last read (else one

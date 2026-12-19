@@ -13,19 +13,18 @@ The hands are a geometry node of the render graph
 scene the wiring puts them in (`draw_solid`: solid, before the see-through
 shape, so the shape's depth puts a hand in front of or behind it). Hands
 over a finished picture are hands in a scene of their own, that scene laid
-over the picture by a composite at its over alpha: no effect, echo or
-dream before that composite touches them, and the default history
-(captured from the main scene) never sees them. Their guide is a picture
+over the picture by a composite at its over alpha: nothing wired before
+that composite touches them. Their guide is a picture
 of its own (`draw_guide`, the guide node's). Off, the hands do not draw at
 all and the frame is bit-identical to one without them.
 
 The camera: the scene's camera (`geometry.eye_matrix`) after the
 hands' pose, a calibration from the Leap's mm into the world's units
-(`calibration`, `hands.core.Units` in hands.json). Leap space (mm, origin
+(`calibration`, `hands.core.Units` in the Leap's calibration). Leap space (mm, origin
 at the camera, the table in hands/core.py) goes through the tracking
 mode's basis (`MODES`) into the *stage* — x right, y up, z toward the
 performer — and, by default, the calibration fits the calibrated box (the
-HANDS page's ranges, `<home>/hands.json`; the defaults without one) padded
+HANDS page's ranges, this Mac's `devices.leap.calibration`; the defaults without one) padded
 by a hand's reach into a 16:9 picture of the reference eye, tilted so the
 eye sees the hands from behind and above the performer.
 
@@ -241,7 +240,7 @@ def box_of(source) -> tuple[tuple[float, float], ...]:
     frame is exactly where a hand counts and its ghost fades at the edge).
     Otherwise, as before there was a box: the union over both hands of
     each hand's range — its calibrated range where the setup has that
-    axis (`HandsIO.axes` / `.state`, which hold hands.json's ranges),
+    axis (`HandsIO.axes` / `.state`, which hold the calibration's ranges),
     hands/core.py's default for that hand where it has not — so a hand is
     in frame whichever axes the setup keeps. Anything without axes gets
     both hands' defaults."""
@@ -274,7 +273,7 @@ def stage_box(box, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 # ------------------------------------------------------- the hands in the world
 #
 # The hands are a world object like the shape: their pose is the
-# calibration (`calibration`: the stage into the world, from hands.json's
+# calibration (`calibration`: the stage into the world, from the calibration's
 # units, hands.core.Units, or fitted to the box), placed by the world
 # (`world.World.sync`, its offset on the hands node's object), and seen
 # through the camera of the scene that draws them (`through_eye`,
@@ -304,7 +303,7 @@ def fitted(source, mirror: bool = False) -> tuple[np.ndarray, Pose]:
     """(the stage basis, the calibration) of hands tracker `source`: its
     tracking mode's basis (`basis`, `mirror` the room's `hands.mirror`),
     turned by the room's levelling when the tracker's **Level drawn hands**
-    is on (`levelled`), and `calibration` of its box and hands.json's
+    is on (`levelled`), and `calibration` of its box and the calibration's
     units — the one fit every
     hands node, the world's palms and the hands' placement read. Kept on the
     tracker and made again only when the mode, the mirror, the box or the

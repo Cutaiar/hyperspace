@@ -3,7 +3,7 @@
 finds in them with the infrared cut by the depth and without.
 
     T="uv run python tools/kinect2_people_take.py"
-    $T record OUT.npz [--seconds 60] [--rate 5] [--role room2]
+    $T record OUT.npz [--seconds 60] [--rate 5] [--near 0.5] [--far 4.5] [--centre 2]
     $T replay TAKE.npz [--people N] [--cut off] [--cut FAR,KERNEL,FILL ...]
     $T sheet TAKE.npz OUT.png [--cut FAR,KERNEL,FILL] [--frames 8]
 
@@ -11,8 +11,7 @@ finds in them with the infrared cut by the depth and without.
 infrared with every depth picture, as the device does while the people are
 asked for, and keeps `rate` pairs a second for `seconds`, with how the depth
 makes the cloud (`view`: focal, width, height, centre, mirror) and the
-entry's `near` and `far`. The entry is the config's of kind ``kinect2`` and
-`role`, its defaults without one. No crop quad applies.
+`near` and `far` given (the device's defaults). No crop quad applies.
 
 **replay** runs Apple Vision's body pose (`peopletrack.VisionPose`, the
 app's), `people.lift` and `people.Tracks` over the take once per setting:
@@ -45,7 +44,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from hyperspace import config, kinect2, kinect2spec, people, peopletrack
+from hyperspace import kinect2, kinect2spec, people, peopletrack
 
 KERNELS = (3, 5, 7)
 WRISTS = (people.P["l_wrist"], people.P["r_wrist"])
@@ -53,16 +52,7 @@ WRISTS = (people.P["l_wrist"], people.P["r_wrist"])
 
 # ---------------------------------------------------------------- record
 
-def entry_for(role: str) -> dict:
-    """The config's Kinect v2 entry of `role` (empty: the defaults)."""
-    for e in config.load().get("devices", ()):
-        if e.get("kind") == "kinect2" and e.get("role") == role:
-            return dict(e)
-    return {}
-
-
-def record(out: Path, seconds: float, rate: float, role: str) -> None:
-    o = kinect2spec.Options.of(entry_for(role))
+def record(out: Path, seconds: float, rate: float, o: kinect2spec.Options) -> None:
     s = kinect2.Sensor(o)
     s.open()
     s.ir_wanted = True
@@ -233,7 +223,9 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("out", type=Path)
     r.add_argument("--seconds", type=float, default=60.0)
     r.add_argument("--rate", type=float, default=5.0)
-    r.add_argument("--role", default="room2")
+    d = kinect2spec.Options()
+    for key in ("near", "far", "centre"):
+        r.add_argument(f"--{key}", type=float, default=getattr(d, key))
     p = sub.add_parser("replay")
     p.add_argument("take", type=Path)
     p.add_argument("--people", type=int, default=0)
@@ -245,7 +237,8 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--frames", type=int, default=8)
     a = ap.parse_args(argv)
     if a.cmd == "record":
-        record(a.out, a.seconds, a.rate, a.role)
+        record(a.out, a.seconds, a.rate,
+               kinect2spec.Options.of({"near": a.near, "far": a.far, "centre": a.centre}))
     elif a.cmd == "replay":
         replay(a.take, a.people, a.cut)
     else:

@@ -47,10 +47,10 @@ And the kinds that wrap what exists:
   wire order ending in an output's end (`Shown`, one per picture an output
   shows). An effect that is off reads its input through: no pass, no
   texture.
-- **The look-back** is no node: a delay keeps the pictures (its stack,
-  `stack.DelayStack`), the Trail and Read effects read them; the
-  migration makes a saved look-back those parts (`graphmigrate.lookbacks`),
-  and `read_graph` refuses a `lookback` entry as a kind it does not know.
+- **The past** is a delay (`Delay`): last frame's picture, and the
+  frames it keeps (its stack, `stack.DelayStack`) for the effects that
+  read one (Trail, Read). `read_graph` refuses a `lookback` entry as a
+  kind it does not know.
 - **The dream** is an effect file (`shaders/fx/dream.glsl`, its Python
   half `dreamhook.py`); the migration makes a saved one its folded chain
   (`graphmigrate.dreams`), and `read_graph` refuses an old `{"kind":
@@ -74,7 +74,7 @@ And the kinds that wrap what exists:
   input's branch is made (`Graph.pulled`).
 
 **Materialised and painted images.** A Scene or Layer node *makes* a
-texture that lives until the next frame (`image(frame)`); the History,
+texture that lives until the next frame (`image(frame)`); the
 Composite and FX nodes *paint* into whatever framebuffer their consumer
 hands them (`paint(frame, dst)`) — a composite paints straight into the
 chain's half-float input, the chain writes straight into the output's
@@ -84,8 +84,8 @@ decides where the picture lands:
 **a picture with one consumer at the frame size, unflipped, paints
 straight into that output; otherwise once into a frame texture that each
 of its outputs shows** (`Renderer._frame_target`, `_show`). A consumer
-that needs a texture of a painted node (the capture of a composite) gets
-it materialised once a frame (`Composite.image`).
+that binds a texture of a painted node (a matte or a key over a
+composite) gets it materialised once a frame (`Composite.image`).
 
 **What is static and what is per frame.** The node set, the wiring and
 the order are a function of the views' count and the renderer's `Wiring`
@@ -213,7 +213,7 @@ schema change:
 - the palette's ``palette`` value **out** — its slice (the hue, sat and
   val ends) and the ramp's anchors — for a lights sink to take;
 - an image-in ``sample`` port on the palette that would set its params
-  from a bitmap (a camera frame of a neighbouring install) — an `IMAGE`
+  from a bitmap (a camera frame of a neighbouring piece) — an `IMAGE`
   port whose reading becomes values.
 
 **No node publishes or reads a `VALUE` in this plan**: `Node.__init__`
@@ -272,7 +272,7 @@ RELIEF = "scene(relief)"
 # costs several times as much. render.py takes it from here
 FACE_PIC = 1024
 # how a picture of its own size (`Node.own_size`: a
-# delay's, a resize's, an echo's) is laid into a consumer of another shape
+# delay's, a resize's) is laid into a consumer of another shape
 # — `media_tex.COVER` (`media_tex.FITS[0]`), written out because this
 # module imports no media module; a test holds the two equal
 OWN_FIT = 0
@@ -289,7 +289,7 @@ class HandsAt:
     """One hands geometry node of the graph: its instance (`n`: node
     `hands.<n>`, its params `hands.<n>.*`, solid or as lines among them:
     `hands.<n>.draw`) and the tracker it follows (`device`: a hands device's role,
-    as a point cloud names its device; None, the one hands device listed).
+    as a point cloud names its device; None, the first hands device the registry has).
     Where it is drawn is its wires. Each node is its own `Ghost`
     (`Renderer.ghost_of`)."""
 
@@ -841,8 +841,8 @@ def _cut_entry(e: dict) -> CutAt:
 NODE_KINDS["cut"] = _cut_entry
 
 
-# a point cloud's device word on its entry — a role this Mac's device
-# list may hold (`[[devices]]`, a `cloud`, `kinect` or `kinect2` kind), or "" for none
+# a point cloud's device word on its entry — the role of a device the registry may
+# hold (a `cloud`, `kinect` or `kinect2` kind), or "" for none
 CLOUD_DEVICE_KEY = "device"
 CLOUD_CROP_KEY = "crop"         # its crop quads (`crops.py`), the patch's
 
@@ -1281,7 +1281,7 @@ UNWIRED_SECTION = ('a section is a wired frame ("frame": "wired"); one without i
 # ---------------------------------------------------------------- the meta controller's wires
 #
 # A window's port is fed by a drawn cable (`bus_wire`, `window_ports`);
-# `BusCuts` holds which the show cut. A cloud's wire into a
+# `BusCuts` holds which the loadable patch cut. A cloud's wire into a
 # scene is an ordinary wire of the patch.
 
 BUS_PORTS = ("image",)   # the port a bus cable feeds, per window
@@ -1319,7 +1319,7 @@ class BusCuts:
     (`loadable.LoadedPatch.bus`): the defaults the loadable patch has `cut` — every other default
     stands. Immutable: `cutting` and `joining` return the new word, so an
     undo mark holds one by reference. JSON (`to_json`, in the loadable patch's file
-    under ``bus``; an old show's under ``rig``, read once):
+    under ``bus``):
     ``{"cut": [{"from": …, "to": …}, …]}``, sorted; nothing cut is ``{}``."""
 
     cut: frozenset[Wire] = frozenset()
@@ -1345,8 +1345,8 @@ class BusCuts:
 
     @classmethod
     def read(cls, value: Any) -> BusCuts:
-        """A show file's ``rig`` value; what is not a wire is left out (a
-        hand-edited file never stops a show from opening)."""
+        """A loadable patch's ``bus`` value; what is not a wire is left out (a
+        hand-edited file never stops a patch from loading)."""
         cut = value.get("cut") if isinstance(value, dict) else None
         got: set[Wire] = set()
         for x in cut if isinstance(cut, list) else ():
@@ -2169,7 +2169,7 @@ class GraphSpec:
 
     def all_wires(self) -> list[Wire]:
         """Every wire this graph says (the migration's reader of an old
-        section counts its placements too, `oldsection.OldSpec`)."""
+        section, `oldsection.OldSpec`, has its own)."""
         return list(self.wires)
 
     def effect_counts(self) -> dict[str, int]:
@@ -2389,7 +2389,7 @@ def _through_missing(raw: Any, ctx: _WireCtx, wires: tuple[Wire, ...],
     return keep, [n for n in notes if not any(n.startswith(f"wire {w} — ") for w in back)]
 
 
-# the ports a picture goes into (a geometry port or the history's cover is no
+# the ports a picture goes into (a geometry, mask or camera port is no
 # picture): what `reaches` follows
 _PICTURE_PORTS = frozenset({"image", "aux", "under", "over", "media", *FACE_PORTS,
                             STACK_PORT, *SWITCH_PORTS})
@@ -2903,8 +2903,8 @@ class Node:
     """One node: a unique `name` (the SYSTEM page's line and the timer's
     key), typed input ports (`INPUTS`: port → type) wired to other nodes,
     one output of type `OUTPUT` (None for a sink), and `after`, ordering
-    dependencies that carry no image (the capture after every end and
-    each delay's write: `Capture.after`).
+    dependencies that carry no image (the build passes none: every
+    dependency is a wire).
 
     `run(frame)` is called once a frame, in the graph's order. A node
     whose picture is a texture overrides `image(frame)` (and `depth` when
@@ -2919,11 +2919,11 @@ class Node:
     SOLID = False             # a geometry drawn opaque, before the see-through shape
     # a node whose picture is a texture it made in `run` (the
     # scene, a layer): `image` None means no picture this frame, and an
-    # effect placed after it folds that texture once, in its own `run`
+    # effect wired after it folds that texture once, in its own `run`
     MAKES = False
     # the image ports that read something besides the picture
-    # (a depth, a guide, the face buffer): an effect placed `after` a node
-    # leaves these reading the node itself
+    # (a depth, a guide, the face buffer): they read the node itself,
+    # never an effect's fold of its picture
     REFS: ClassVar[frozenset[str]] = frozenset()
     # the image ports that ask a size of their own, not the
     # frame's (`size_for`: the faces, the pattern's layer) — an effect that
@@ -2985,8 +2985,8 @@ class Node:
 
     def own_size(self, frame: Frame) -> tuple[int, int] | None:
         """The size this node makes its picture at whatever its consumer
-        asks: a delay's held size, a resize's, an
-        echo's — or None, its consumer decides.
+        asks: a delay's held size, a resize's — or None, its consumer
+        decides.
         A consumer of another size gets the picture fitted by `OWN_FIT`."""
         return None
 
@@ -3424,7 +3424,7 @@ _CLOUD_DEFAULT = CloudState()
 
 # what a cloud node says of itself on GRAPH (`PointCloud.said`)
 CLOUD_NO_DEVICE = "no device: pick one on its menu"
-CLOUD_NOT_LISTED = "{role} is not listed on this Mac"
+CLOUD_NOT_LISTED = "{role} is not on this Mac"
 CLOUD_WAITING = "{role}: waiting for points"
 
 
@@ -3573,7 +3573,7 @@ class PointCloud(Node):
 def cloud_said(role: str, source) -> str:
     """What cloud node naming device `role` says of itself, from the device
     registry `source` (duck-typed, as `cloud_roles`): none named, a role
-    this Mac does not list, one listed and not yet publishing — or "" when
+    the registry does not have, one it has and not yet publishing — or "" when
     its points are there (the node's GPU line says the rest)."""
     if not role:
         return CLOUD_NO_DEVICE
@@ -3855,7 +3855,7 @@ class MediaNode(Node):
     by one small pass into a texture of the renderer's
     (`Renderer._media_fit`), premultiplied — so it keeps the `IMAGE` port's
     contract, a colour picture at the frame's size, and any image port may
-    read it: an output's, an effect's, the history's, a composite's.
+    read it: an output's, an effect's, a composite's.
 
     Made once a frame however many read it, and only when one does: the
     picture is pulled by its first consumer (`image`), so a channel whose
@@ -4257,8 +4257,8 @@ def delay_due(pair: Any, st: DelayState, t: float, beat: float, epoch: int = 0) 
 
 class DelayWrite(Node):
     """A delay's other half: `<delay>(write)`, its `image`
-    input painted into the pair's write side once a frame — before the
-    capture (`Capture.after`, as each `Shown` end is) — at the size it holds
+    input painted into the pair's write side once a frame — after every
+    end, in the build's order — at the size it holds
     (`held`: its input's own size, else the frame's), cleared to
     transparent black first. An input that reads nothing this frame leaves
     the pair unwritten: next frame the delay reads nothing, as a
@@ -4296,7 +4296,7 @@ class DelayWrite(Node):
             return
         # (a delay a reader takes as a stack keeps it whether or
         # not that reader is drawn this frame — the scene off on every output
-        # still records, as the look-back did)
+        # still records)
         g = frame.graph
         held = g.nodes.get(self.delay) if g is not None else None
         if getattr(held, "read_as_stack", False) and getattr(r, "delay_stack", None) is not None:
@@ -4512,7 +4512,7 @@ class MatteNode(Node):
 
     Made once a frame on the first ask (`made`, the root's data), into a
     frame target keyed `(<name>#mask, size)`; a mask consumer
-    (`lookback.cover`) binds it as it is, a picture consumer gets it through
+    (a cut's `mask`) binds it as it is, a picture consumer gets it through
     the promotion (`MaskPicture`, the build's). While its input reads
     nothing it makes no mask; fed by nothing it is not built and says so."""
 
@@ -4587,8 +4587,8 @@ class MatteNode(Node):
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
         """Its mask as a mask port binds it (the `MASK` contract: one
-        channel at the frame's size — `lookback.cover` fetches it 1:1 by
-        the frame's pixel): the mask itself when it is that size, else
+        channel at the frame's size, fetched 1:1 by the frame's pixel):
+        the mask itself when it is that size, else
         refitted by cover once a frame into `<name>#fit` (one R8 pass,
         `MaskPasses.fit`), so it lands where its promoted picture shows it."""
         return mask_port(self, frame)
@@ -4692,8 +4692,8 @@ def mask_made(node: Node, frame: Frame) -> moderngl.Texture | None:
 
 def mask_port(node: Node, frame: Frame) -> moderngl.Texture | None:
     """Mask node `node`'s mask as a mask port binds it (the `MASK`
-    contract: one channel at the frame's size, its first row at the bottom
-    — `lookback.cover` fetches it 1:1 by the frame's pixel): its own mask
+    contract: one channel at the frame's size, its first row at the bottom,
+    fetched 1:1 by the frame's pixel): its own mask
     (`mask_of`) when that is the frame's size and the right way up, else
     refitted by cover — and turned, when its rows are top first —
     once a frame into `<name>#fit` (one R8 pass, `MaskPasses.fit`)."""
@@ -5666,10 +5666,9 @@ class HandsGuide(Node):
 
 
 def _advance_fx(frame: Frame) -> None:
-    """Once a frame, before the outputs: any effect on, a
-    placed one too — its clock moves once a frame whether or not its edge
-    had a picture to fold (the first capture's, or the graph's
-    before its first output when nothing is recorded)."""
+    """Once a frame, before the first output runs: every live effect's
+    clock moves once a frame, whether or not its picture was made this
+    frame."""
     if frame.data.get("fx#advanced"):
         return
     frame.data["fx#advanced"] = True
@@ -5734,10 +5733,9 @@ class Composite(Node):
     `under` None is the ground (the clear at the
     renderer's `bg_alpha`); `under_alpha_of` names the composite whose
     under alpha `under` lies over that ground at (`alpha_of`; None: as it
-    is). Painted into its consumer's framebuffer (the
-    chain's input, before the effects: "through"), or made once a
-    frame into a texture of its own for a consumer that needs one (the
-    capture). A raise laying `over` is caught: the picture is `under`
+    is). Painted into its consumer's framebuffer (an effect's input, an
+    end), or made once a frame into a texture of its own for a consumer
+    that binds one. A raise laying `over` is caught: the picture is `under`
     alone, and a hands guide's `Ghost.error` says why."""
 
     KIND = "composite"
@@ -5824,8 +5822,8 @@ class Composite(Node):
 
     def image(self, frame: Frame) -> moderngl.Texture | None:
         """Painted once a frame into a texture of its own (the renderer's
-        frame texture under this node's name) for a consumer that needs a
-        texture — the capture."""
+        frame texture under this node's name) for a consumer that binds a
+        texture."""
         if self.name not in frame.data:
             tex, fbo = frame.r._frame_target(frame.key(self.name), frame.size)
             fbo.viewport = (0, 0, *frame.size)
@@ -5848,8 +5846,8 @@ def lay(frame: Frame, blend: str, over: Node, depth_of: Node | None,
 
 def _live_now(frame: Frame) -> frozenset[str]:
     """The effects of this frame's graph that are live (`FxState.live`: on
-    with mix above 0 — no target, no order), asked once a frame — the runs' and the
-    placed and wired ones', which `frame.fx_on` leaves out."""
+    with mix above 0 — no target, no order), asked once a frame — every
+    effect node's, not only the run's that `frame.fx_on` asks."""
     got = frame.data.get("fx#live")
     if got is None:
         st = frame.r.fx.state
@@ -5927,21 +5925,20 @@ class Effect(Node):
     (`image`) and shows that 1:1 into each.
 
     `run` does nothing: the pass runs when its consumer pulls it, like
-    the history's and the composites' (the class docstring of the module:
-    "materialised and painted images").
+    the composites' (the class docstring of the module: "materialised and
+    painted images").
 
-    **Placed** effects (`placed`: "after" / "into", or None for
-    one the wires put where it is). One placed after a node that makes a texture (the
-    scene, a guide: `MAKES`; or after such an effect) folds that
-    texture once, in its own `run`, into a pool texture held for the
-    frame (`makes`): every consumer then reads that one picture — the
-    history and the capture after the scene, the composites and the
-    outputs laying the hands — and a source with no picture this frame
-    (no hand drawn) leaves it none. On a layer (`see_through`) its pass
-    keeps a see-through pixel see-through (`u_opaque` 0), and it is laid
-    on at the layer's opacity, with its depth (`alpha`, `depth`). One on
-    an output's picture (`into: output.<n>`) is run by that output
-    (`fold`), on the frame texture the output settles on."""
+    `placed` is "wire" for an effect the build puts on a wire, None for
+    one of All outputs' run (`_run_of`, what `frame.fx_on` asks). One
+    on a wire from a node that makes a texture (the scene, a guide:
+    `MAKES`; or from such an effect) folds that texture once, in its own
+    `run`, into a pool texture held for the frame (`makes`): every
+    consumer then reads that one picture, and a source with no picture
+    this frame (no hand drawn) leaves it none. On a see-through picture
+    (`see_through`) its pass keeps a see-through pixel see-through
+    (`u_opaque` 0), and it is laid on at its source's opacity, with its
+    depth (`alpha`, `depth`). `fold` runs it on an output's frame
+    texture."""  # DEBT: render-graph-placement-leftovers
 
     KIND = "effect"
     INPUTS: ClassVar[dict[str, str]] = {"image": IMAGE, "aux": IMAGE}
@@ -5951,8 +5948,7 @@ class Effect(Node):
     # `_Build.laid_over`), so its pass keeps its own alpha — an opaque
     # ground there would cover the picture under it wherever it draws nothing
     laid_over = False
-    # `aux` is a second picture the pass reads, not the one it
-    # bends — an effect placed after a node leaves an aux reading that node
+    # `aux` is a second picture the pass reads, not the one it bends
     REFS: ClassVar[frozenset[str]] = frozenset({"aux"})
 
     def __init__(self, name: str, *, image: Node | None = None, node: str | None = None,
@@ -5970,7 +5966,7 @@ class Effect(Node):
         self.depths: dict[str, float] = {}      # knob → its wire's depth
         super().__init__(node if node is not None else name, after, image=image)
         self.effect = name
-        self.placed = placed          # "after" / "into" when the loadable patch places it
+        self.placed = placed          # "wire", or None in All outputs' run
 
     @property
     def makes(self) -> bool:
@@ -6055,8 +6051,8 @@ class Effect(Node):
 
     def fold(self, frame: Frame, tex: moderngl.Texture) -> moderngl.Texture:
         """`tex` (an output's frame) through this effect into a held pool
-        texture, once a frame — or `tex` itself while it is off (an
-        effect placed into an output's picture, run by the output)."""
+        texture, once a frame — or `tex` itself while it is off. Called by
+        `Output.run` for its `folds`."""
         if not self.on(frame):
             return tex
         if self.name not in frame.data:
@@ -6152,7 +6148,7 @@ class Effect(Node):
 
     def own_size(self, frame: Frame) -> tuple[int, int] | None:
         """Its `image` input's: an effect after a
-        delay, a resize or an echo runs at that size, in that size's pool,
+        delay or a resize runs at that size, in that size's pool,
         and is fitted into a consumer of another (`_own`). None when the
         input has no own size."""
         src = self.inputs["image"]
@@ -6558,10 +6554,10 @@ class Output(Node):
         return not getattr(frame.views[self.index].switches, "picture", True)
 
     @property
-    def folds(self) -> list[Effect]:
-        """The effects placed into this output's picture (`into: output.<n>`),
-        first applied first: they sit on its `image`
-        port, between it and the end it shows (`Shown`)."""
+    def folds(self) -> list[Effect]:  # DEBT: render-graph-placement-leftovers
+        """The effects between this output's `image` port and the end it
+        shows (`Shown`), first applied first. The build wires every output
+        straight to its end, so this is empty."""
         out: list[Effect] = []
         src = self.inputs["image"]
         while isinstance(src, Effect):
@@ -6586,7 +6582,7 @@ class Output(Node):
     def _stood_down(self, frame: Frame, folds: list[Effect]) -> None:
         """Each of `folds` dormant this frame in `Graph.dormant` (and
         `Graph.stood`, so the next frame takes the words out again):
-        `palette into output 2 — output 2 stands down this frame`."""
+        `palette.1 into output 2 — output 2 stands down this frame`."""
         g = frame.graph
         if g is None:
             return
@@ -6606,8 +6602,8 @@ class Output(Node):
             frames = frame.frames
             folds = self.folds
             if folds and end is not None and end.key not in frame.failed:
-                # the frame this output settled on, through the effects
-                # placed into it — this output's alone
+                # the frame this output settled on, through its own
+                # effects — this output's alone
                 tex = frame.frames.get(end.key)
                 if tex is not None:
                     for e in folds:
@@ -6641,11 +6637,10 @@ class Graph:
     renderer builds again when a file comes or goes), `run` the effects the
     wires reach, in the order the wires put them.
 
-    `insert` puts a placed effect on an edge after the graph is built
-    (`build_graph`), `dormant` says why a placed effect has no node in this
-    graph (`palette after hands — no hands guide this frame`), `notes` a
-    placement refused at build (a loop), `folds` the effects placed into an
-    output's picture."""
+    `dormant` says, by name, why something wired has no node in this graph
+    (`no output 3 this frame`, `cut.1 is fed by nothing here`), `notes`
+    what the build refused, `folds` whether an output's picture goes
+    through effects of its own (`Output.folds`)."""
 
     def __init__(self, key: tuple = (), wiring: Wiring | None = None):
         self.key = key
@@ -6656,14 +6651,14 @@ class Graph:
         # the instances that run with no input (`runs_unfed`), as the build
         # was asked them — the graph's key, the builder reads the rule
         self.generators: tuple[str, ...] = ()
-        self.dormant: dict[str, str] = {}        # placed effect → why it has no node
+        self.dormant: dict[str, str] = {}        # wired name → why it has no node
         # the entries of `dormant` written while the graph ran (an output's
         # folds skipped this frame: `Output.run`), taken out again before
         # the next frame runs — the build's own are never among them
         self.stood: set[str] = set()
-        self.notes: list[str] = []               # placements refused at build
-        # the effects placed by `after`/`into` (dormant ones included):
-        # the renderer's `fx_on` ("an effect bends the picture") leaves them out
+        self.notes: list[str] = []               # what the build refused
+        # the effect nodes on a wire (`Effect.placed`) — every one but
+        # All outputs' run  # DEBT: render-graph-placement-leftovers
         self.placed_names: frozenset[str] = frozenset()
         # the effects the wires reach, first to last — the renderer's `fx_on`
         # is any of them live
@@ -6693,7 +6688,7 @@ class Graph:
     def canvas_only(self) -> frozenset[str]:
         """The delay writes whose pictures only the canvas reads: each
         write of a delay on the canvas's side of the graph that no other
-        consumer (an output, the capture, another node nothing reads)
+        consumer (an output, another node nothing reads)
         reaches, a delay standing for its write. Unasked, the canvas pulls
         none of them (`pulled`) and they record nothing (`evaluate`)."""
         got = getattr(self, "_canvas_only", None)
@@ -6726,8 +6721,8 @@ class Graph:
         return only
 
     def folds(self, index: int) -> bool:
-        """Whether output `index`'s picture goes through an effect placed
-        into it: its end is then never painted direct."""
+        """Whether output `index`'s picture goes through effects of its own
+        (`Output.folds`): its end is then never painted direct."""
         return any(out.index == index and out.folds for out in self.outputs)
 
     def add(self, node: Node) -> Node:
@@ -6841,7 +6836,7 @@ class Graph:
 
     def pulled(self, frame: Frame) -> frozenset[str]:
         """The nodes some consumer pulls this frame: every node
-        on a path from one nothing reads (an output, the capture, the
+        on a path from one nothing reads (an output, the
         pattern, a delay's write; the canvas, and each write
         only it reads (`canvas_only`), while the GRAPH page asks for it)
         that runs through each switch's picked input alone. A branch only an unpicked input reads is not made: its folds
@@ -6894,7 +6889,7 @@ class Graph:
                                             or isinstance(node, (Effect, DelayWrite))):
                 continue
             if isinstance(node, Output):
-                _advance_fx(frame)       # (a frame with no capture too)
+                _advance_fx(frame)       # (once, before the first output)
             node.run(frame)
 
     def __repr__(self) -> str:
@@ -6926,7 +6921,7 @@ def build_graph(views: list[OutputDraw], wiring: Wiring | None = None,
                 generators: tuple[str, ...] = ()) -> Graph:
     """A wired frame as a graph: only what the
     wires reach (`reaches`: a path to an output's port, All outputs', or
-    the look-back's capture) is built — `{"frame": "wired"}` alone is the
+    the canvas's) is built — `{"frame": "wired"}` alone is the
     outputs and nothing else, black. No node is made before the wires say
     it; the switches build nothing (`Graph.key` is the views' count: a mute
     is the window's, read each frame by its `Output`).
@@ -6934,17 +6929,15 @@ def build_graph(views: list[OutputDraw], wiring: Wiring | None = None,
     The build, by `_Build`: every reached name its node, made once what it
     reads is made (the shape and the hands as geometry; the scene, the
     clouds and the `scene.geometry` wires' sources in wire order, drawn
-    see-through when a composite's `over` reads it; the look-back
-    over `lookback.image`, its cover the wire into `lookback.cover`
-    (`scene.cover`, the scene's mask pin); each hands guide drawing the
+    see-through when a composite's `over` reads it; the scene's pins
+    (`scene.cover`, `scene.depth`, `scene.relief`); each hands guide drawing the
     hands node wired into its `hands` (none: empty); the clouds by the section's wires into the scene, as the shape; a
     composite's depth the wire into its `depth`; effects, their slots,
     composites (each `under` at the composite's own under alpha, a channel
-    straight in fitted at it), switches, channels, the pattern, delays and
-    ring pictures);
+    straight in fitted at it), switches, channels, the pattern, delays,
+    resizes and the mask nodes);
     then one `Shown` per distinct picture an output or the canvas
-    (`canvas.image`, `Canvas`) takes; then the capture
-    (`lookback.capture`'s) after every end and every delay's write; then one
+    (`canvas.image`, `Canvas`) takes; then each delay's write; then one
     `Output` per view, its picture its own wire else All outputs' by the bus
     cable `bus_cuts` has standing (`window_ports`; None: the meta controller as it
     ships, every cable standing), through its window's mute.
@@ -6952,7 +6945,7 @@ def build_graph(views: list[OutputDraw], wiring: Wiring | None = None,
     Every frame is this one's, and nothing is built that the wiring does not
     say — None is the empty frame (`EMPTY`, black). The render nodes are
     named `hands.1`, `hands.1.guide`, `channel.a`,
-    `channel.a(composite)` (a composite's own fit of its `under`): the SYSTEM lines and `Graph.timed` say them. A wire into an output this environment
+    `channel.a(composite)` (a composite's own fit of its `under`): the SYSTEM lines and `Graph.timed` say them. A wire into an output this Mac
     has not open builds nothing (dormant, `no output 3 this frame`)."""
     wiring = wiring if wiring is not None else EMPTY
     g = Graph(graph_key(views), wiring)
@@ -7021,15 +7014,15 @@ def set_seen_through(built: list[Node]) -> None:
 
 class _Build:
     """`build_graph`'s work: the reached wires made into nodes, added to `g`
-    in the frame's order (the frame's own nodes, the run, each through's
-    composite and slots, the ends, the capture, the outputs)."""
+    in the frame's order (the frame's own nodes, the run, the ends, the
+    delays' writes, the outputs, the rest)."""
 
     def __init__(self, g: Graph, wiring: Wiring, count: int, bus_cuts: BusCuts | None = None):
         self.g, self.wiring, self.count = g, wiring, count
         self.bus_cuts = bus_cuts if bus_cuts is not None else BusCuts()     # the bus cables
         self.have = set(g.effects)
         wires = tuple(getattr(wiring, "wires", ()))
-        # a wire into an output this environment has not open (`output.3` with two
+        # a wire into an output this Mac has not open (`output.3` with two
         # windows) reaches nothing — what only it shows is not built (a window
         # opened is a new count, so a new graph that builds it); said dormant
         self.closed = [w for w in wires if _kind(w.node) == "output" and w.node != ALL_OUTPUTS
@@ -7442,8 +7435,7 @@ class _Build:
         outputs = [Output(f"output.{i + 1}", i, image=end) for i, end in enumerate(shown)]
         set_seen_through(self.built)
         # into the graph in the frame's order: the frame's own nodes, the
-        # run, the capture's picture, the ends, the writes, the capture,
-        # the outputs
+        # run, the ends, the delays' writes, the outputs, the canvas
         roots: list[Node | None] = [*(n for n in self.built if isinstance(n, PointCloud)),
                                     *sorted((n for n in self.built if isinstance(n, PatternNode)),
                                             key=_number_order),
@@ -7455,8 +7447,7 @@ class _Build:
             roots += [scene, self.covers.get(scene.name), self.reliefs.get(scene.name)]
         roots += [n for n in self.built if isinstance(n, MediaNode) and n.alpha_of]
         roots += [n for n in self.built if isinstance(n, HandsGuide)]
-        # (each end right after its chain: an effect placed into an output
-        # sits after it, `Graph.insert`)
+        # (All outputs' end right after its run)
         head = self._from(f"{ALL_OUTPUTS}.image")
         roots += [*run, self._ends.get(id(head)) if head is not None else None]
         roots += [*self.ends, *writes, *outputs, canvas, *self.built]
@@ -7565,7 +7556,7 @@ def _sig_class(n: Node) -> str:
 def _sig_what(n: Node) -> Any:
     """Which one of its class a node is, past its name: an
     effect's instance, a channel's letter, a hands node's (its guide's)
-    instance, a look-back frame's index."""
+    instance."""
     if isinstance(n, Effect):
         return n.effect
     if isinstance(n, (MediaNode, PatternNode)):
@@ -7581,8 +7572,8 @@ def _sig_what(n: Node) -> Any:
 def _sig_chain(n: Node | None, depth: int = 0) -> tuple | None:
     """`n`'s picture back to its sources, as (class, which, ((port, what it
     reads), …)) over every port that is wired — an effect's `image` and
-    `aux`, a switch's `inN`, a composite's `under`, `over` and `depth`, the
-    look-back's `cover` and `occluder`, the scene's geometry (every port,
+    `aux`, a switch's `inN`, a composite's `under`, `over` and `depth`, a
+    cut's `mask`, the scene's geometry (every port,
     named); an end (`Shown`) is passed through, so its name never counts."""
     while isinstance(n, Shown):
         n = n.inputs.get("image")
@@ -7594,7 +7585,7 @@ def _sig_chain(n: Node | None, depth: int = 0) -> tuple | None:
 
 
 def _live_nodes(g: Graph) -> set[int]:
-    """The nodes an output, the capture or a delay's write reads (through
+    """The nodes an output or a delay's write reads (through
     their inputs, the faces' pattern too): what the frame can show."""
     todo = [n for n in g.order if isinstance(n, (Output, DelayWrite))]
     seen: set[int] = set()
@@ -7611,11 +7602,12 @@ def signature(g: Graph) -> tuple:
     """What a graph shows, node for node: per output, (its index, its
     picture's chain); then every node the frame can show (`_live_nodes`) in
     the graph's order but the outputs and the ends (`Shown`), each (class, which, the ports wired).
-    Names never count — `fx` and `shown(lookback)` are one end — and a
+    Names never count — two ends that show one chain under two names are
+    one — and a
     slot counts as the `Effect` it draws again. A chain follows every wired
     port by name, and "which" is past the effect (`_sig_what`: a channel's
-    letter, a hands node's instance); last, each sink no output shows — the
-    capture, each delay's write — by the chain of what it reads."""
+    letter, a hands node's instance); last, each sink no output shows —
+    each delay's write — by the chain of what it reads."""
     outs = []
     for out in g.outputs:
         outs.append((out.index, _sig_chain(out.inputs["image"])))
@@ -7624,8 +7616,8 @@ def signature(g: Graph) -> tuple:
                    tuple(sorted(k for k, v in n.inputs.items() if v is not None)))
                   for n in g.order
                   if id(n) in live and not isinstance(n, (Output, Shown)))
-    # (the sinks no output shows — what the look-back records and what each
-    # delay writes — by what they read, port by port)
+    # (the sinks no output shows — what each delay writes — by what they
+    # read, port by port)
     sinks = tuple((_sig_class(n), getattr(n, "delay", None),
                    tuple((p, _sig_chain(v)) for p, v in sorted(n.inputs.items())
                          if v is not None))

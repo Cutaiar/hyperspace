@@ -26,7 +26,7 @@ def rig(sr: float = 48_000.0, tmp_path: Path | None = None, full: bool = False):
     control = Control(audio)
     view = ViewState()
     lib = Library(tmp_path) if full else None
-    project = lib.install if full else None
+    project = lib.meta_state if full else None
     reg = build_registry(view, control, audio, project)
     # the faces pattern node, as a loadable patch's graph that holds it declares it
     declare_nodes(reg, "pattern", [PATTERN])

@@ -2,8 +2,8 @@
 """Undo and the trash, shown headless.
 
 Builds the app's objects the way `app.main` does — library, registry,
-hands' settings, clock and LFOs, the router over the home's
-bindings.json, the loadable patches, a Learn, a MidiIO over fake ports, a HandsIO
+hands' settings, clock and LFOs, the router over the meta controller's
+desk rows (``meta.desk`` in the home's machine.json), the loadable patches, a Learn, a MidiIO over fake ports, a HandsIO
 over synthetic hands, the startup loadable patch, then the `Undo` — with no
 window, and prints a transcript: a slider drag, a knob sweep, a hand
 moving, a loadable patch load, Ctrl+Z down the stack with the status line the
@@ -14,7 +14,7 @@ It always runs on a fresh temp home of its own (`HYPERSPACE_HOME` is set
 here, before anything reads it), its library empty: it cannot touch
 ~/Hyperspace.
 
-  uv run python tools/undo_demo.py [--out docs/plans/assets/15-safety-net/undo-demo.txt]
+  uv run python tools/undo_demo.py [--out <scratch>/undo-demo.txt]
 """
 
 from __future__ import annotations
@@ -50,10 +50,10 @@ from fake_hands import hand
 
 from hyperspace import hands, lfo, tempo, undo
 from hyperspace.audio import AudioEngine
-from hyperspace.config import DEFAULT_ANALYZER
 from hyperspace.control import Control
 from hyperspace.fx import FxState
 from hyperspace.hands.core import features
+from hyperspace.headless import ANALYZER
 from hyperspace.learn import Learn
 from hyperspace.library import LOADABLE, TRASH, Library, Marks
 from hyperspace.loadable import LoadedPatch
@@ -131,11 +131,11 @@ def boot() -> SimpleNamespace:
     r = SimpleNamespace(t=0.0)
     # no audio device: the engine with a fresh home's one analyzer
     audio = AudioEngine()
-    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    audio.add_analyzer(ANALYZER, "audio")
     control = Control(audio)
     view = ViewState()
     lib = Library(HOME, period=0.0)
-    reg = build_registry(view, control, audio, lib.install, fx=FxState())
+    reg = build_registry(view, control, audio, lib.meta_state, fx=FxState())
     control.library = lib
     settings = hands.HandSettings.from_config({})
     hands.register(reg, settings)
@@ -152,7 +152,7 @@ def boot() -> SimpleNamespace:
     midi = MidiIO(reg, router.table, inp=ports, out=ports, learner=learn)
     tracker = Tracker(lambda: r.t)
     hands_io = hands.HandsIO(settings, {"out": ""}, source=tracker, clock=lambda: r.t)
-    lib.install.load_startup()
+    lib.meta_state.load_startup()
     u = undo.Undo(reg, router.table, marks=Marks(lib), on_restore=router.sync_macros)
     undo.install(u)
     r.__dict__.update(lib=lib, reg=reg, view=view, router=router, loaded_patch=loaded_patch,
@@ -211,7 +211,7 @@ def main() -> None:
     watched = [p for p in reg if undo.watched(p)]
     say("Hyperspace — undo and the trash, headless (tools/undo_demo.py)")
     say(f"home: {HOME}  (a temp folder made by this script)")
-    say(f"show: {lib.install.name}   preset: {lib.current(LOADABLE)}   "
+    say(f"preset: {lib.current(LOADABLE)}   "
         f"registry: {len(reg)} params, {len(watched)} watched   "
         f"table: {len(r.router.table.routes())} routes, {len(r.router.table.desk())} desk rows")
     frames(r, 30)

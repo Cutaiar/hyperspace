@@ -4,7 +4,7 @@ attention, read at a glance from across a room.
 Top to bottom (`page`):
 
 - **the loud lines**: a failed hot reload, a restart needed, a shared library
-  missing, config.toml unread, the dream worker off — one amber card, large,
+  missing, the config unread, the dream worker off — one amber card, large,
   never folded away (`loud`);
 - **performance**: the frame-time card (the mean and its jitter as large
   numbers, the last seconds as a trace against a dashed 60 fps line, its
@@ -28,7 +28,7 @@ Top to bottom (`page`):
 - **gamepad**: the sticks' feel and its plot;
 - **setup & files**: a closed fold titled with the hot reload's state — the
   switches, Restart, what a launch opens (`launch`), where the library is,
-  the install, config's notes.
+  a meta controller save that failed, config's notes.
 
 Everything is read through the panel's client (`PanelClient.status`,
 `surface.status.read`) and drawn on the window's draw list as cards, in the
@@ -86,7 +86,7 @@ GPU_WARN = 0.9          # the GPU's share of a frame over this is amber
 LAUNCH_WORDS = ("the startup patch", "the latest patch", "the start screen")
 LAUNCH_LABEL = "a launch opens"
 LAUNCH_W = 200.0        # px: its drop-down, at most
-LAUNCH_TIP = ("What this Mac opens when the app starts: the install's startup patch; the patch "
+LAUNCH_TIP = ("What this Mac opens when the app starts: the meta controller's startup patch; the patch "
               "loaded or saved last on this Mac; or the startup patch with a start screen of the "
               "recent patches over the panel. It takes hold at the next launch.")
 RECENT_PRESSES = 3      # the desk's presses shown as rows; the rest under the fold
@@ -94,12 +94,12 @@ RECENT_PRESSES = 3      # the desk's presses shown as rows; the rest under the f
 LEARN_TIP = "right-click any control to learn or unbind"
 STALL_TIP = ("a frame took over 2 s, or kill -USR1 asked for a dump: every thread's stack, "
              "newest at the end")
-LIBRARY_TIP = ("patches and installs as JSON, in the [library] path folder alone; edit a file "
+LIBRARY_TIP = ("patches as JSON, in the library.path folder (machine.json) alone; edit a file "
                "and the app follows")
-MACHINE_TIP = ("this machine's own files: config.toml, bindings.json, hands.json, "
-               "machine.json (what this Mac remembers), logs")
+MACHINE_TIP = ("this machine's own files: machine.json (what this Mac remembers, and its "
+               "meta controller, its rows among it), logs")
 NO_REGISTRY = "no device registry"
-NO_DEVICES = "no devices — drag one from the player board's tray"
+NO_DEVICES = "no devices — plug one in"
 
 
 def said(text: str, colour: imgui.ImVec4) -> None:
@@ -269,12 +269,15 @@ def _status(panel) -> dict:
 
 def loud_lines(panel, st: dict) -> list[str]:
     """What must not hide in a fold, in this order: the hot reload's error and
-    its restart, a shared library missing, config.toml's error, why the
-    dream worker is off."""
+    its restart, the panel process crashed, a shared library missing, the
+    config's error, why the dream worker is off."""
     out: list[str] = []
     rel = st.get("reload")
     if rel is not None:
         out += [s for s in (rel.get("error"), rel.get("restart")) if s]
+    pan = st.get("panel")
+    if pan is not None and pan.get("bad"):
+        out.append(f"panel: {pan.get('line', '')}")
     out += [text for text, bad in panel.library_lines() if bad]
     if panel.config_error:
         out.append(panel.config_error)
@@ -1120,8 +1123,10 @@ def launch(panel, lines: dict | None) -> None:
 def setup(panel, st: dict) -> None:
     """A fold closed until opened, titled with the hot reload's state: the
     switches, Restart, where the library is (a missing one is a loud line
-    instead), what a launch opens, the install and config's notes."""
-    from . import ui, ui_client, ui_knob_lab, ui_loadable, ui_nav
+    instead), what a launch opens, a meta controller save that failed, the
+    panel process's line (a crashed one is a loud line instead) and config's
+    notes."""
+    from . import ui, ui_client, ui_knob_lab, ui_nav
     rel = st.get("reload")
     title = "Setup & files" + (f" · hot reload {rel['status'] or 'watching'}"
                                if rel is not None else "")
@@ -1148,10 +1153,14 @@ def setup(panel, st: dict) -> None:
         imgui.text_colored(ui.SOFT, text)
         if imgui.is_item_hovered():
             ui.tooltip(MACHINE_TIP if text.startswith("machine:") else LIBRARY_TIP)
-    imgui.pop_text_wrap_pos()
-    if lines is not None:
-        ui_loadable.show_line(panel, lines)      # the install: the rig's, so it is here
-    imgui.push_text_wrap_pos(0.0)
+    if lines is not None and lines.get("meta"):
+        said(lines["meta"], ui.RED)              # the meta controller's save failed
+        imgui.text_colored(ui.RED, lines["meta"])
+    pan = st.get("panel")
+    if pan is not None and pan.get("mode") == "process" and not pan.get("bad"):
+        text = f"panel: {pan.get('line', '')}"   # a warning is a loud line instead
+        said(text, ui.SOFT)
+        imgui.text_colored(ui.SOFT, text)
     for note in panel.config_notes:
         said(note, ui.SOFT)
         imgui.text_colored(ui.SOFT, note)

@@ -28,8 +28,8 @@ def rig(tmp_path):
     audio, _ = engine()
     control = Control(audio)
     lib = Library(tmp_path)
-    reg = build_registry(ViewState(), control, audio, lib.install)
-    table = Bindings.load(tmp_path / "bindings.json")
+    reg = build_registry(ViewState(), control, audio, lib.meta_state)
+    table = Bindings.load(tmp_path / "desk.json")
     return NS(reg=reg, control=control, table=table, learn=Learn(reg, table))
 
 
@@ -40,7 +40,7 @@ def chase_rig(tmp_path):
 
 def desk_rig(home):
     """The app's construction with a MIDI adapter over fake ports on the same
-    table and one shared Learn; bindings.json written once so a later write
+    table and one shared Learn; the table written once so a later write
     would show."""
     r = loadable_boot(home)
     table = r.router.table

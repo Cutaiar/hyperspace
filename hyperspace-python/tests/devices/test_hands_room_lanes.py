@@ -162,7 +162,7 @@ def test_room_lanes_read_nan_when_there_is_no_frame(tmp_path):
     assert lane(run, "right.roll")[-1] == pytest.approx(0.5, abs=1e-3)
 
     # a hand the box keeps out is lost too
-    cal = tmp_path / "hands.json"
+    cal = tmp_path / "calibration.json"
     cal.write_text(json.dumps({"schema": hc.CAL_SCHEMA, "axes": {},
                                "box": {"x": [-500.0, 0.0], "y": None, "z": None}}))
     run = play(write_tape(tmp_path / "box.json", [UP_AWAY] * 3), cal=cal)

@@ -1,15 +1,16 @@
 """OSC devices: a phone app, a laptop patch or anything else
-that sends Open Sound Control over UDP, added by a `[[devices]]` entry
-alone — **no edit to `app.py`**. The only code that names this kind is this
-module and the registry's kind table (`devices.kinds`).
+that sends Open Sound Control over UDP, added by an entry of the meta
+controller's alone — **no edit to `app.py`**. The meta controller holds its
+OSC devices by role under ``meta.osc`` in ``machine.json``
+(`MetaState.device_entries` makes each a ``kind = "osc"`` entry). The only
+code that names this kind is this module and the registry's kind table
+(`devices.kinds`).
 
-    [[devices]]
-    role = "phone"            # the scheme its sources live under: phone:x, phone:hit
-    kind = "osc"
-    port = 9000               # UDP; host = "0.0.0.0" (every interface) by default
-    axes = ["/x", "/y"]       # continuous: phone:x, phone:y
-    hits = ["/hit"]           # triggers: phone:hit, velocity = the first number
-    rest = 0.5                # where the axes idle (or a table: rest = { "/y" = 0 })
+    "osc": {"phone": {             the role: the scheme its sources live under, phone:x, phone:hit
+        "port": 9000,              UDP; "host": "0.0.0.0" (every interface) by default
+        "axes": ["/x", "/y"],      continuous: phone:x, phone:y
+        "hits": ["/hit"],          triggers: phone:hit, velocity = the first number
+        "rest": 0.5}}              where the axes idle (or by address: {"/y": 0})
 
 **The role is the scheme** (the rule for any new device): an axis
 ``/x`` is the source ``phone:x`` — the address without its leading ``/``
@@ -29,7 +30,7 @@ pad button's press — a row on ``phone:hit`` with op `fire`, `toggle`,
 lands the velocity itself on the param (a trigger fires), `momentary`
 holds a toggle while the velocity is above 0 and lets go at 0. The
 velocity is the message's first number clamped to 0–1 (`range` is the
-axes' only), 1 when the message carries none. Hit rows are the meta controller's (`bindings.json`), as the pad's
+axes' only), 1 when the message carries none. Hit rows are the meta controller's (`meta.desk`), as the pad's
 are; a Learn armed for the role (`Learn <role>` in a param's menu) takes
 the next hit as a button row or the next axis moved `LEARN_TRAVEL` from
 its rest as a route.
@@ -56,6 +57,7 @@ import socket
 
 import numpy as np
 
+from .devicecatalog import CONTROL
 from .devices import BUILTIN_SCHEMES, CLOUD_SCHEME, Base, Context, Port
 
 DEFAULT_HOST = "0.0.0.0"     # every interface: a phone on the LAN reaches it
@@ -236,7 +238,7 @@ class OscDevice(Base):
         from .routing import is_continuous
 
         role = self.role
-        if not is_continuous(role) or role in BUILTIN_SCHEMES or role == CLOUD_SCHEME:
+        if not is_continuous(role) or role in BUILTIN_SCHEMES or role in (CLOUD_SCHEME, CONTROL):
             raise ValueError(f"role {role!r} is a scheme the app already reads — "
                              "give the device another role")
         layout = Layout(self.entry)

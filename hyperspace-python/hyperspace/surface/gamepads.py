@@ -15,9 +15,11 @@ does on the client's deck, and the totem and the poi its header names.
   now, else the one the entry names), by id; None, the Xbox face.
 - ``rows``: {source: row} for every control a row acts on (`rows`), and
   ``lanes`` the same by the exact address a row names (`source_rows`). A row
-  is its source, bare source, scheme, target, op, value, words and
-  `Binding.describe`; ``own`` when it is the model's own layout's, ``node``
+  is its number (``row``: the same row under two sources has one), source,
+  bare source, scheme, target, op, value, words and `Binding.describe`; ``own`` when it is the model's own layout's, ``node``
   when node mode fills it; ``poles`` a pair's two sources, (+, −).
+- ``made``: which making of the rows these are: a new number whenever they
+  are made again, so a client keeps what it made of them until it moves.
 - ``filled``: how many rows node mode fills on the pad, and ``away`` whether
   the pad is on the other `Deck` now (`Bindings.node_row_away`, asked each
   read); ``table`` false: the deck has no table, so no rows.
@@ -42,14 +44,15 @@ The rows are kept until the table, the model, the pad's role or node mode's
 rows move (`_key`), so a frame that changed nothing scans no row.
 
 The pad drawn is the one a deck over a panel holds (``pad``), else the
-device list's live gamepad (`DeviceRegistry.live_adapter`), as the app
+device registry's live gamepad (`DeviceRegistry.live_adapter`), as the app
 points the panel at it. Imports `gamepad`, `params`, `poi`, `routing`,
 `totem` and the `pads` leaves `gesture`, `layout` and `models`; the deck, the
-device list and the pad are duck-typed."""
+device registry and the pad are duck-typed."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import Any
 
 from .. import gamepad, poi, totem
@@ -144,9 +147,9 @@ def _key(table: Any, model: Any, role: str) -> tuple:
             getattr(table, "redraw_serial", 0), getattr(model, "id", ""), node)
 
 
-def _row(b: Binding, own: tuple, node: set[int]) -> dict[str, Any]:
+def _row(b: Binding, own: tuple, node: set[int], n: int) -> dict[str, Any]:
     poles = pair_poles(":".join(b.parts)) if b.scheme == PAIR_SCHEME else None
-    return {"source": b.source, "bare": b.bare, "scheme": b.scheme, "target": b.target,
+    return {"row": n, "source": b.source, "bare": b.bare, "scheme": b.scheme, "target": b.target,
             "op": b.op, "value": b.value, "words": getattr(b, "words", "") or "",
             "describe": b.describe(), "own": any(b is r for r in own),
             "node": id(b) in node,
@@ -156,13 +159,14 @@ def _row(b: Binding, own: tuple, node: set[int]) -> dict[str, Any]:
 KEPT = 8      # the rows kept, a table and a pad's role each: every deck's, every panel's
 
 
-def _mapped(cache: dict, table: Any, model: Any, role: str) -> dict[str, Any]:
+def _mapped(cache: dict, table: Any, model: Any, role: str, number: Callable[[], int]) -> dict[str, Any]:
     """The rows as `read` gives them, kept in `cache` per table and role
-    until `_key` moves, so panels on two decks each keep their own."""
+    until `_key` moves, so panels on two decks each keep their own; each
+    making numbered by `number`."""
     key = _key(table, model, role)
     got = cache.get((id(table), role))
-    if got is not None and got[0] == key and got[1] is table:
-        return got[2]
+    if got is not None and got[0] == key and got[1] is table and "made" in got[2]:
+        return got[2]          # one made before a hot reload has no `made`: made again
     node = {id(b) for b in _filled(table, role)}
     own = tuple(layout_of(model).rows)
     made: dict[int, dict[str, Any]] = {}
@@ -170,9 +174,9 @@ def _mapped(cache: dict, table: Any, model: Any, role: str) -> dict[str, Any]:
     def one(b: Binding) -> dict[str, Any]:
         r = made.get(id(b))
         if r is None:
-            r = made[id(b)] = _row(b, own, node)
+            r = made[id(b)] = _row(b, own, node, len(made))
         return r
-    out = {"rows": {s: one(b) for s, b in rows(table, model, role).items()},
+    out = {"made": number(), "rows": {s: one(b) for s, b in rows(table, model, role).items()},
            "lanes": {s: one(b) for s, b in source_rows(table, model, role).items()},
            "dialed": sorted(dialed(table)), "filled": len(node), "dial_rows": dial_rows(table)}
     cache.pop((id(table), role), None)
@@ -213,7 +217,7 @@ def empty(reg: Any, rows: Any) -> list[str]:
 
 def drawn(surface: Any, deck: Any) -> Any:
     """The pad the panel draws: the one a deck over a panel holds, else the
-    device list's live gamepad; None with neither."""
+    device registry's live gamepad; None with neither."""
     if hasattr(deck, "pad"):
         return deck.pad
     devs = surface._held(deck)[1]
@@ -387,6 +391,14 @@ def poi_state(reg: Any, pad: Any = None) -> dict[str, Any] | None:
 
 # ---------------------------------------------------------------- the read
 
+def _made(surface: Any) -> int:
+    """The next number a making of the rows is known by: on the surface, so
+    one a hot reload kept goes on counting."""
+    n = surface.__dict__.get("pad_rows_made", 0) + 1
+    surface.__dict__["pad_rows_made"] = n
+    return n
+
+
 def read(surface: Any, deck: Any) -> dict[str, Any]:
     """The pad window's read on `deck` (see the module)."""
     pad = drawn(surface, deck)
@@ -396,8 +408,8 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:
     here = _here(dev, deck)
     table = getattr(getattr(deck, "router", None), "table", None)
     cache = surface.__dict__.setdefault("pad_rows", {})
-    mapped = (_mapped(cache, table, model, role) if table is not None
-              else {"rows": {}, "lanes": {}, "dialed": [], "filled": 0, "dial_rows": {}})
+    mapped = (_mapped(cache, table, model, role, lambda: _made(surface)) if table is not None
+              else {"made": 0, "rows": {}, "lanes": {}, "dialed": [], "filled": 0, "dial_rows": {}})
     on = pad is not None and bool(getattr(pad, "on", False))
     dials = None
     read_dials = getattr(pad, "dials", None)

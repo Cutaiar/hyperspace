@@ -25,7 +25,6 @@ from types import SimpleNamespace
 
 from . import envelope, grip, lfo, loadable, routing, sequencer, tempo
 from .audio import AudioEngine
-from .config import DEFAULT_ANALYZER
 from .control import Control
 from .envelope import Envelopes
 from .fx import FxState
@@ -35,22 +34,24 @@ from .params import build_registry
 from .sequencer import Sequencer
 from .view import ViewState
 
+ANALYZER = "analyzer"     # the one analyzer the headless engine lists
+
 
 def make_app(home: Path, env_seq: bool = True, *, machine: Path | None = None):
     """The app's registry, library, router and loadable patches over the library at
-    `home` (`machine`: the home for this machine's files — bindings.json,
+    `home` (`machine`: the home for this machine's files — meta.desk,
     the machine store — default `home`); `env_seq` False builds
-    without envelopes and sequencer. Its audio engine lists the default
-    analyzer (`config.DEFAULT_ANALYZER`) on the ``audio`` source, as a fresh
-    home does, so a route scaled by its drive keeps its scale."""
+    without envelopes and sequencer. Its audio engine lists one analyzer,
+    `ANALYZER`, on the ``audio`` source, so a route scaled by its drive keeps
+    its scale through a load and a save."""
     home = Path(home)
     machine = home if machine is None else Path(machine)
     audio = AudioEngine()
-    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    audio.add_analyzer(ANALYZER, "audio")
     control = Control(audio)
     lib = Library(home, period=0.0) if machine == home else Library(
         home, machine=machine, period=0.0)
-    reg = build_registry(ViewState(), control, audio, lib.install,
+    reg = build_registry(ViewState(), control, audio, lib.meta_state,
                          fx=FxState())
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)

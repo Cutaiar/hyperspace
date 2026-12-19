@@ -546,7 +546,7 @@ def step_with360(a) -> dict:
 
 
 def step_device(a) -> dict:
-    """The app's own device, as a `kind = "kinect2"` entry runs it."""
+    """The app's own device, as the app runs a detected Xbox One Kinect."""
     d = kinect2.Kinect2Device("probe", {"pipeline": a.pipeline})
     d.open()
     seen = []

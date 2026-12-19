@@ -19,9 +19,8 @@ touches libfreenect and never waits):
   (the sensor closed and opened again).
 - *placement*: the entry's `near`, `far`, `centre`, `step` and `mirror`, for
   this run (the ``place`` command). They are the sensor's place, the entry's
-  and no param's or patch's, and they are **not saved**: `devicelist` never
-  rewrites a role's entry, and the entry is a file two Macs share. The pane
-  says so; to keep a placement, edit the entry.
+  and no param's or patch's, and they are **not saved**. The pane says so; to keep a
+  placement, set it in this Mac's device settings (`devicesettings`).
 - *crop*: the loaded patch's crop quads for this Kinect (`cropquads`): the
   `crop` of the patch's first cloud node naming this device
   (`PanelClient.cloud_crop`), set by the graph verb ``crop``, an edit of the
@@ -90,8 +89,8 @@ from .surface import Command, Reply
 
 KEY = "kinect.pane"
 TILT_STEP = 0.5                     # the tilt slider's detent, degrees
-NOT_SAVED = ("for this run: they are the entry's, and an entry in the device list is "
-             "never rewritten. Edit the entry to keep them.")
+NOT_SAVED = ("for this run: they are the entry's, and nothing writes them back. Set them "
+             "in this Mac's device settings (machine.json, devices) to keep them.")
 NO_SENSOR = "no Kinect is connected"
 DRIVEN = "driven by a sink row (ROUTING, sinks): it is the route's now"
 HOLD_TIP = "sent when you let go"
@@ -234,7 +233,7 @@ def _choice(panel, key: str, names, cur: int, tip: str = "", *, disabled: bool =
 def body(panel, dev) -> None:
     """The selected Kinect's pane. `dev` is its `KinectDevice` (or anything with
     `role`, `telemetry`, `options` and `status`); the commands the pane sends
-    reach it by its role, through the device list."""
+    reach it by its role, through the device registry."""
     st = _state(panel, str(getattr(dev, "role", "kinect")))
     # DEBT: kinect-pane-device-object
     watch = getattr(dev, "watch", None)

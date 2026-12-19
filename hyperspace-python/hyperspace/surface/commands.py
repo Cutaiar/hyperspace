@@ -54,14 +54,11 @@ The verbs and their arguments (`VERBS`):
   ``centre``, ``step`` or ``mirror`` for this run. A Kinect's verbs
   (`kinects`), each a batch of its own, in the ``panel`` role alone.
 - ``move_player``: player `id` (its number) to ``duty``; ``register``: it
-  holds ``role``; ``adopt``: ``entry``, a controller the Mac sees, onto the
-  shared device list and held by it; ``here``: controller `id` (a role)
-  ``on`` or off on this Mac alone. The players' verbs (`players`), each a
-  batch of its own, in the ``panel`` role alone.
+  holds ``role``. The players' verbs (`players`), each a batch of its own,
+  in the ``panel`` role alone.
 - ``display_target``: display `id` shows ``target`` (words: ``""`` for
   nothing, ``control``, ``output.N``); ``display_tick``: its ``tick``
-  (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``; ``display_take``,
-  named by no id: what the other Mac chose for displays here acted on. The
+  (``fullscreen``, ``flip_x``, ``flip_y``) set to ``on``. The
   displays' rows' edits (`displays`), each a batch of its own, in the
   ``panel`` role alone.
 - ``surface``: display `id`'s surface is ``surface`` (a row as
@@ -86,8 +83,8 @@ The verbs and their arguments (`VERBS`):
 - ``rename``: analyzer `id` named ``name``; ``retap``: it listens to
   ``channels``, a list of its interface's channels; ``add_analyzer``: a new
   analyzer on interface `id`, on band patch ``patch`` when given;
-  ``band_patch``: band patch ``patch`` opened on analyzer `id`. The shared
-  device list's edits (`analyzers`), each a batch of its own, in the
+  ``band_patch``: band patch ``patch`` opened on analyzer `id`. The meta
+  controller's analyzer edits (`analyzers`), each a batch of its own, in the
   ``panel`` role alone.
 - ``link``, named by no id: the one clock follows Rekordbox's Link (``on``
   true) or runs free from where it is (``on`` false) (`tempo`). A batch of
@@ -150,7 +147,7 @@ The verbs and their arguments (`VERBS`):
   patch as a group, its layout at ``at`` (``[x, y]``, layout units; none: at
   the canvas's origin), its pins open, or spliced into the picture cable ``into`` (``[from,
   to]``, as the edit layer names its ends). One whose rows collide with the
-  loadable patch's, or whose devices the environment lists set up
+  loadable patch's, or whose devices the device registry holds set up
   differently, asks instead (`questions`); the reply names the question.
   A graph verb.
 - ``save_patch``: group `id` of the loadable patch written as the library's
@@ -169,9 +166,7 @@ The verbs and their arguments (`VERBS`):
   named by no id; ``retake`` on the loadable patches, a new thumbnail of the
   client's deck's patch; ``launch_opens`` (``opens``) on the loadable
   patches, what a launch opens on this Mac: the files' own verbs, each a batch of its own and no
-  undo step. ``install_open`` (``name``), ``install_save`` (``name``) and
-  ``install_new`` on the id ``installs``: the install's, each its own step.
-  Library verbs, the ``panel`` role's alone (`library`).
+  undo step. Library verbs, the ``panel`` role's alone (`library`).
 - ``choose``, ``create`` and ``append`` (``name``), ``remove`` (``at``,
   ``name``), ``dwell`` (``at``, ``name``, ``value``) and ``play_at_launch``
   (``on``): the playlist's verbs on the id ``playlist``, each a batch of its
@@ -209,6 +204,7 @@ The verbs and their arguments (`VERBS`):
   the media folder's books; ``copy_shared``: file `id` copied into the
   shared folder; ``find_ndi`` (``on``), named by no id: this Mac looks for
   NDI senders; ``send_ndi`` (``on``): output `id` sends over NDI;
+  ``send_syphon`` (``on``): output `id` publishes as a Syphon server;
   ``record_as`` (``preset``, ``audio``), named by no id: the next
   recording's. The media verbs (`media`, which says what each does), the
   ``panel`` role's alone.
@@ -231,6 +227,12 @@ The verbs and their arguments (`VERBS`):
   deck's patch; ``leave_node_mode``: controller `id` off its node. Node
   mode's verbs (`nodemodes`), each a batch of its own and one step on the
   deck's stack, in the ``panel`` role alone.
+- ``patch_out``, named by no id: the client's deck's loaded patch as one
+  blob, its file's text and schema, in the reply's result; ``patch_in``
+  (``patch``, that text; ``air``): it loaded on the client's deck, off air
+  unless it says ``air``, one undo step. The blob verbs (`blob`, which says
+  what each does), each a batch of its own, in the ``panel`` and ``plugin``
+  roles.
 
 A **gesture** is a batch's `gesture` id and `phase`: ``begin`` opens one
 undo step the gesture holds, ``perform`` lands under it (a client's newer
@@ -284,9 +286,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "save_new": ((), ("name", "folder")),
     "retake": ((), ()),
     "launch_opens": ((), ("opens",)),
-    "install_open": ((), ("name",)),
-    "install_save": ((), ("name",)),
-    "install_new": ((), ()),
     "arm": ((), ("want",)),
     "disarm": ((), ()),
     "unbind": ((), ("desk", "routes")),
@@ -302,8 +301,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "switch_channels": ((), ()),
     "move_player": (("duty",), ()),
     "register": (("role",), ()),
-    "adopt": (("entry",), ()),
-    "here": (("on",), ()),
     "link": (("on",), ()),
     "light": (("velocity",), ()),
     "dismiss": ((), ()),
@@ -333,7 +330,6 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "band_patch": (("patch",), ()),
     "display_target": (("target",), ()),
     "display_tick": ((), ("tick", "on")),
-    "display_take": ((), ()),
     "surface": (("surface",), ("held",)),
     "surface_editor": ((), ("open", "testcard", "solo", "slice", "marks")),
     "bin_add": (("source", "file"), ("at",)),
@@ -342,6 +338,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "copy_shared": ((), ()),
     "find_ndi": (("on",), ()),
     "send_ndi": (("on",), ()),
+    "send_syphon": (("on",), ()),
     "record_as": ((), ("preset", "audio")),
     "add_band": ((), ()),
     "remove_band": (("band",), ()),
@@ -370,19 +367,21 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "point": ((), ()),
     "enter_node_mode": ((), ("role",)),
     "leave_node_mode": ((), ()),
+    "patch_out": ((), ()),
+    "patch_in": ((), ("patch", "air")),
 }
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
 KINECT_VERBS = ("request", "place")
-# the players' moves and the device list's (`players`)
-PLAYER_VERBS = ("move_player", "register", "adopt", "here")
+# the players' moves (`players`)
+PLAYER_VERBS = ("move_player", "register")
 # an analyzer's bands (`analyzers`)
 ANALYZER_VERBS = ("add_band", "remove_band", "open_band", "save_band_patch")
-# an interface's analyzers on the shared device list, and an analyzer's bands (`analyzers`)
+# an interface's analyzers, the meta controller's, and an analyzer's bands (`analyzers`)
 DEVICE_VERBS = ("rename", "retap", "add_analyzer", "band_patch", *ANALYZER_VERBS)
 # the displays' rows (`displays`)
-DISPLAY_VERBS = ("display_target", "display_tick", "display_take")
+DISPLAY_VERBS = ("display_target", "display_tick")
 # a display's surface and its editor (`projection`)
 SURFACE_VERBS = ("surface", "surface_editor")
 # the verbs that may name no id, and those that are a batch of their own
@@ -394,13 +393,15 @@ SOURCE_VERBS = ("play_file",)
 DECK_VERBS = ("crossfade", "copy_on_air", "point")
 # node mode's verbs (`nodemodes`)
 NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
-NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "display_take", "link", "find_ndi", "record_as",
+# the loaded patch as one blob, out and in (`blob`)
+BLOB_VERBS = ("patch_out", "patch_in")
+NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
-         *SOURCE_VERBS)
+         *SOURCE_VERBS, *BLOB_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
-         "copy_shared", "find_ndi", "send_ndi", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
-         *DECK_VERBS, *NODE_MODE_VERBS)
+         "copy_shared", "find_ndi", "send_ndi", "send_syphon", "record_as", *HANDS_VERBS, *SOURCE_VERBS,
+         *DECK_VERBS, *NODE_MODE_VERBS, *BLOB_VERBS)
 # a node added, a render node's setting (`nodes`)
 NODE_VERBS = ("add_node", "set_node")
 # the loaded patch's groups (`graphview.group_verb`)
@@ -409,17 +410,17 @@ GRAPH_VERBS = ("wire", "unwire", "drop", "spawn", "save_patch", "crop", "picture
                "switch_channels", *NODE_VERBS, *GROUP_VERBS)
 # a cable on GRAPH, named by its pins or its id (`cables`)
 CABLE_VERBS = ("connect", "disconnect", "insert_modifier", "put_onto", "depth")
-# the files' own verbs, no undo step, and the install's (`library`)
+# the files' own verbs, no undo step (`library`)
 FILE_VERBS = ("rename_patch", "trash", "restore", "empty_trash", "move_patch", "save_new",
               "retake", "launch_opens")
-INSTALL_VERBS = ("install_open", "install_save", "install_new")
-LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS, *INSTALL_VERBS)
+LIBRARY_VERBS = ("load", "step", "reset", "new", "save", "save_as", *FILE_VERBS)
 PLAYLIST_VERBS = ("choose", "create", "append", "remove", "dwell", "play_at_launch")
 TABLE_VERBS = ("route", "unroute", "enable", "gate", "move", "tune", "unmap", "label_macro",
                "add_sub", "edit_sub", "remove_sub", "add_modifier", "modifier_input",
                "remove_modifier")
 MODIFIER_VERBS = ("add_modifier", "modifier_input", "remove_modifier")   # named by no param
-MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "record_as")
+MEDIA_VERBS = ("bin_add", "bin_remove", "file_add", "copy_shared", "find_ndi", "send_ndi", "send_syphon",
+               "record_as")
 BANK_VERBS = ("add_voice", "remove_voice")
 PHASES = ("begin", "perform", "end")
 # verb → the arguments it cannot go without
@@ -428,7 +429,7 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
                                      "move_patch": ("name", "folder"), "save_new": ("name",),
-                                     "install_open": ("name",), "launch_opens": ("opens",),
+                                     "launch_opens": ("opens",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),
                                      "play_at_launch": ("on",),
@@ -444,7 +445,7 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "leave": ("moves",), "take_over": ("cuts", "wires"),
                                      "insert_modifier": ("kind",),
                                      "put_onto": ("node",), "depth": ("depth",),
-                                     "enter_node_mode": ("role",)}
+                                     "enter_node_mode": ("role",), "patch_in": ("patch",)}
 UNITS = ("s", "beats", "bars")
 
 
@@ -589,6 +590,14 @@ class Reply:
         if self.dry:
             out["dry"] = True
         return out
+
+    @classmethod
+    def from_json(cls, doc: dict[str, Any]) -> Reply:
+        """A reply as the engine wrote it (`to_json`)."""
+        r = doc.get("refusal")
+        return cls(bool(doc.get("ok")), Refusal.from_json(r) if isinstance(r, dict) else None,
+                   list(doc.get("results", [])), str(doc.get("deck", "")), int(doc.get("epoch", 0)),
+                   int(doc.get("serial", 0)), bool(doc.get("dry", False)))
 
 
 def finite(v: Any) -> bool:

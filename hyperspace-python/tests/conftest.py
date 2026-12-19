@@ -226,15 +226,18 @@ def _library_home(tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def _a_launch_waits_for_its_read(monkeypatch):
-    """A launch waits `devicelist.LAUNCH_S` for the first read of the shared list, which a
-    loaded machine can pass, and then says the library isn't answering, as it should (row
-    803). Tests are about what that read found, so the ceiling is out of reach; the
-    stalled tests of `tests/devices/test_device_list_disk.py` set their own."""
-    from hyperspace import devicelist, displays
+def _the_landing_never_runs_out_of_time(monkeypatch):
+    """The control API's drain stops landing other clients' batches once a
+    frame has spent `surface.device.BUDGET_MS` on them, and its server stops
+    reading once it has spent `wire.server.READ_MS`, which a loaded machine
+    can pass in a test that sends a few a frame. Tests are about what lands
+    and what is read, so both clocks stand still; the tests of the budgets
+    give them clocks of their own."""
+    from hyperspace.surface import device
+    from hyperspace.surface.wire import server
 
-    monkeypatch.setattr(devicelist, "LAUNCH_S", devicelist.SYNC_S)
-    monkeypatch.setattr(displays, "LAUNCH_S", displays.SYNC_S)
+    monkeypatch.setattr(device, "_clock", lambda: 0.0)
+    monkeypatch.setattr(server, "_clock", lambda: 0.0)
 
 
 @pytest.fixture(autouse=True)
@@ -364,23 +367,12 @@ def leave_no_undo() -> None:
     undo._loading = None
 
 
-def opened_last(home, show: str):
-    """A home whose last opened show is `show` (library.LAST_INSTALL)."""
-    from pathlib import Path
-
-    from hyperspace import machinestore
-
-    home = Path(home)
-    machinestore.write(home, machinestore.LIBRARY, {"last_install": show})
-    return home
-
-
 # ------------------------------------------------ a home like the owner's
 
 # in NIGHT TWO: a pad of clip row 4 the owner re-aimed, as its desk row,
 # and a device knob the owner learned (knob 1–8, target)
 OWNER_PAD = {"source": "note:2:56", "target": "acid.1.on", "op": "toggle", "feedback": "led"}
-# the meta row of bindings.json the owner changed: (source, new target)
+# the meta controller's desk row (`meta.desk`) the owner changed: (source, new target)
 OWNER_ROW = ("cc:0:15", "master.gain")
 
 
@@ -400,7 +392,7 @@ def old_shape_pads() -> list[dict]:
 
 def boot_home(home):
     """The app's construction order (app.main), headless, over `home`: the
-    library, the registry, the table from `<home>/bindings.json`, the router,
+    library, the registry, the table from `meta.desk` of `<home>/machine.json`, the router,
     the loadable patches and the startup loadable patch."""
     from types import SimpleNamespace
 
@@ -418,7 +410,7 @@ def boot_home(home):
     control = Control(audio)
     view = ViewState()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, control, audio, lib.install,
+    reg = build_registry(view, control, audio, lib.meta_state,
                          fx=FxState())
     control.library = lib
     clock = tempo.Clock(now=lambda: 0.0)
@@ -429,7 +421,7 @@ def boot_home(home):
     lib.attach(reg)
     router = routing.Router(reg, table)
     loaded_patch = loadable.LoadedPatch(lib, reg, router)
-    lib.install.load_startup()
+    lib.meta_state.load_startup()
     return SimpleNamespace(lib=lib, reg=reg, view=view, control=control, chain=chain,
                            router=router, loaded_patch=loaded_patch, clock=clock, home=home)
 
@@ -475,3 +467,23 @@ def undo_oracle():
     yield unmarked
     undo.oracle = None
     assert not unmarked, f"written with no mark (hyperspace/writes.py): {unmarked[:8]}"
+
+
+# ---------------------------------------------------------------- the encoded panel
+# With ``HYPERSPACE_ENCODED=1`` every panel client a test in tests/panel/
+# builds reaches the control API as a client in another process would: each
+# call and answer through the wire's JSON (`support.wire.Encoded`). CI's
+# fast tier runs so; a local `pytest` calls the API directly, as the app does.
+# tests/panel/test_direct_calls.py is never encoded: its handful keep the
+# direct path run on CI too.
+
+_PANEL = Path(__file__).resolve().parent / "panel"
+_DIRECT = _PANEL / "test_direct_calls.py"
+
+
+@pytest.fixture(autouse=True)
+def encoded_panel(request, monkeypatch):
+    path = Path(request.node.path)
+    if os.environ.get("HYPERSPACE_ENCODED") == "1" and _PANEL in path.parents and path != _DIRECT:
+        from support.wire import encode_clients
+        encode_clients(monkeypatch)

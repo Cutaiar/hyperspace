@@ -12,7 +12,7 @@ from support.graph_wires import _edit_rig
 from support.loadable import put
 from support.media_loadable import save_text
 from support.ui_pane import _focus_rig, _spills, _st
-from support.ui_shell import frame
+from support.ui_shell import frame, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import settle
 
@@ -72,6 +72,7 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     row = items[ui_graph.KEY_ITEM]
     assert row.checked is False
     assert m.pick(row.id)
+    landed(panel)
     assert panel.library.loaded_patch.graph.spec.keys == ("scene",)
     assert "scene.key.level" in shell_rig.reg
     frame(panel, "graph")

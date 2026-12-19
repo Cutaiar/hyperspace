@@ -5,15 +5,15 @@
 of that owner's keys::
 
     {"schema": "hyperspace.machine/1",
-     "library": {"last_install": "rig", "recent_patches": ["a", "b"],
-                 "launch_opens": "latest"},
+     "library": {"recent_patches": ["a", "b"], "launch_opens": "latest"},
+     "meta": {"values": {"tempo.bpm": 124.0}, "bank": ["kinect-mirror", null]},
      "panel": {"graph": {"side_w": 300.0, "side_open": true}},
      "windows": {"control": {...}, "render": [...], "displays": {...}}}
 
 A new preference is a key in its owner's namespace: the owner reads it with
 `read` and writes it with `write` or `keep`, and nothing here changes. A new
 owner is a name in `OWNERS`. What each owner's keys mean is the owner's to
-say (`library.py`, `ui_pane.py`, `placement.py`).
+say (`library.py`, `metastore.py`, `config.py`, `ui_pane.py`, `placement.py`).
 
 **One reader.** `read` is lenient and never raises: no file, one that does
 not parse, one that is not an object or one of another schema is an empty
@@ -53,8 +53,12 @@ from typing import Any
 
 FILE = "machine.json"
 SCHEMA = "hyperspace.machine/1"
-LIBRARY, PANEL, WINDOWS = "library", "panel", "windows"
-OWNERS = (LIBRARY, PANEL, WINDOWS)
+LIBRARY, PANEL, WINDOWS, META, DEVICES = "library", "panel", "windows", "meta", "devices"
+# this Mac's config sections (`config.SECTIONS`, the library's `path` in `LIBRARY`)
+OUTPUT, RECORD = "output", "record"
+PUBLISH = "publish"     # each output's NDI sender as this Mac last chose it (`media.publish`)
+CONFIG = (OUTPUT, RECORD, "dream", "trackpad", "totem", "segment", "poi")
+OWNERS = (LIBRARY, PANEL, WINDOWS, META, DEVICES, PUBLISH, *CONFIG)
 MIGRATE = "tools/migrate_library.py"
 
 # kept across a hot reload, which re-executes this module over the same globals: one

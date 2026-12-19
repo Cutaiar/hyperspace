@@ -12,7 +12,7 @@ The render grid is the real pipeline (render.py) on a standalone context:
 one row per layout — grid, hex, ring — at 7, 19 and 37 copies, and a last
 row with a motion on in each layout (mid-motion, the clock pinned). Each
 tile's camera is zoomed to fit its field, and its label says by how much.
-An offscreen render, not the environment: it shows what the scene pass puts in the
+An offscreen render, not the show Mac: it shows what the scene pass puts in the
 framebuffer, not what a projector shows.
 
 The page shot is an instancing node's panel (`ui_instances.draw`) at the
@@ -122,8 +122,8 @@ def page(layout: str = "hex", motion: str = "circle", name: str = "view-page-lay
     from hyperspace import ui_graph, ui_instances
     from hyperspace.app import CONTROL_SIZE
     from hyperspace.audio import AudioEngine
-    from hyperspace.config import DEFAULT_ANALYZER
     from hyperspace.control import Control
+    from hyperspace.headless import ANALYZER
     from hyperspace.library import Library
     from hyperspace.params import build_registry, declare_nodes
     from hyperspace.ui import Panel, apply_style, load_fonts
@@ -147,14 +147,14 @@ def page(layout: str = "hex", motion: str = "circle", name: str = "view-page-lay
     impl = GlfwRenderer(win)
 
     audio = AudioEngine()
-    audio.add_analyzer(DEFAULT_ANALYZER, "audio")
+    audio.add_analyzer(ANALYZER, "audio")
     control = Control(audio)
     v = ViewState()
     lib = Library(demo.HOME, period=0.0)
-    reg = build_registry(v, control, audio, lib.install)
+    reg = build_registry(v, control, audio, lib.meta_state)
     declare_nodes(reg, "instances", [COPIES])       # as a frame that copies the shape
     lib.attach(reg)
-    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
     panel.view = v
     reg[f"{COPIES}.count"].set(7)
     # case-folded: the names are lower case, and the command line in this

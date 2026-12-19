@@ -2,8 +2,9 @@
 
 BLUEPRINT §3.6: the pluggable edge that
 keeps FL Studio (or another Hyperspace, a lighting rig) connectable
-without the core knowing. Off by default; ``[bridge] enabled = true`` in
-config.toml opens it. Nothing in the core imports this module — app.py
+without the core knowing. Off by default; the meta controller's
+``bridge`` (``meta.bridge`` in ``machine.json``, `MetaState.device_entries`),
+enabled, opens it. Nothing in the core imports this module — app.py
 attaches it the way it attaches midi.py — and absent it costs nothing.
 
 Out. Every frame the lanes go to a virtual MIDI port (IAC on macOS,
@@ -90,7 +91,7 @@ import time
 import mido
 import numpy as np
 
-from .config import DEFAULTS
+from .deviceentry import BRIDGE
 from .midi import RECONNECT_S, Ports, retry_after
 from .midiports import port_names
 from .params import Kind, Registry
@@ -146,9 +147,9 @@ class Sender:
 
     @classmethod
     def of(cls, cfg: dict | None, clock=time.monotonic, *, who: str = "bridge") -> Sender:
-        """One from a config table's encoding / channel / cc / rate (the
-        `[bridge]` defaults fill what it leaves out)."""
-        c = {**DEFAULTS["bridge"], **(cfg or {})}
+        """One from an entry's encoding / channel / cc / rate (the
+        bridge's defaults, `deviceentry.BRIDGE`, fill what it leaves out)."""
+        c = {**BRIDGE, **(cfg or {})}
         return cls(c["encoding"], c["channel"], c["cc"], c["rate"], clock, who=who)
 
     @property
@@ -328,8 +329,8 @@ class Decoder:
 class Bridge:
     """Lanes out and ext lanes in over one pair of virtual ports.
 
-    `cfg` is the ``[bridge]`` section (config.py's defaults fill what it
-    leaves out). `inp`/`out` may be injected (tests: fakes with
+    `cfg` is the bridge's entry (the bridge's defaults in config.py fill
+    what it leaves out). `inp`/`out` may be injected (tests: fakes with
     iter_pending() and send()); otherwise the ports are found by name and
     reopened on their own (midi.Ports). `reg` reads through its pointer
     once it has one (`point`).
@@ -340,7 +341,7 @@ class Bridge:
     def __init__(self, registry: Registry, cfg: dict | None = None, *,
                  inp=None, out=None, clock=time.monotonic):
         self.reg = registry
-        c = {**DEFAULTS["bridge"], **(cfg or {})}
+        c = {**BRIDGE, **(cfg or {})}
         self.sender = Sender.of(c, clock)        # the outbound gate (raises on a bad encoding)
         self.encoding, self.channel, self.cc = (self.sender.encoding, self.sender.channel,
                                                 self.sender.cc)

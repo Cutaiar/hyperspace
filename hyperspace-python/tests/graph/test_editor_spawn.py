@@ -13,7 +13,7 @@ import pytest
 from support.graph_edit import panel_edit
 from support.graph_groups import save_as_patch, spawned, state, watch, wires
 from support.patches import ACID_WASH
-from support.ui_shell import frame
+from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import graph as G
@@ -58,13 +58,13 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     cable = run_cable(rig)
     before, depth = state(rig), closed(u)
     # the sheet asks first and lands nothing until it is answered
-    assert ui_graph.spawn(panel, "acid-wash", (100.0, 50.0), splice=cable) is None
+    assert answered(panel, ui_graph.spawn(panel, "acid-wash", (100.0, 50.0), splice=cable)) is None
     landing, _choices = ui_routing.sheet(panel)
     assert [(c.kind, c.control_or_source) for c in landing.conflicts] == [("desk", "cc:0:48")]
     assert state(rig) == before and closed(u, 20.0) == depth
     # keep all: the splice lands, the host's row on the control stays, one undo step
     ui_routing.keep_all(panel)
-    assert ui_routing.settle_sheet(panel, True) is None
+    assert answered(panel, ui_routing.settle_sheet(panel, True)) is None
     assert ("scene", "acid.1.slot.1.image") in wires(rig) and ("delay.1", UNDER) in wires(rig)
     assert ("scene", UNDER) not in wires(rig)
     desk = [(b.target) for b in table.bindings if b.source == "cc:0:48" and b.layer == "preset"]
@@ -91,7 +91,7 @@ def test_a_conflicting_spawn_or_splice_asks_once_and_keeps_the_hosts_rows(rig):
     two["ports"] = [*two["ports"],
                     {"id": "in2", "type": "image", "to": "wobble.1.slot.1.image", "was": "scene"}]
     (rig.lib.home / PATCHES / "two-in.json").write_text(json.dumps(two))
-    why = ui_graph.spawn(panel, "two-in", (1.0, 2.0), splice=cable)
+    why = answered(panel, ui_graph.spawn(panel, "two-in", (1.0, 2.0), splice=cable))
     assert why == graphview.SPLICE_ONE.format(name="two in", i=2, si="s", o=1, so="")
     assert ui_routing.sheet(panel) is None and state(rig) == before
 
@@ -105,14 +105,14 @@ def test_wire_as_saved_wires_only_free_ports(rig):
     gid = rig.lib.loaded_patch.groups[0]["id"]
     depth = closed(u)
     # the free inlet is wired, the taken outlet refused, in one undo step
-    assert ui_graph.wire_as_saved(panel, gid) == "output.all.image is taken"
+    assert answered(panel, ui_graph.wire_as_saved(panel, gid)) == "output.all.image is taken"
     assert ("scene", "acid.1.slot.1.image") in wires(rig)
     assert ("delay.1", "output.all.image") not in wires(rig)
     assert closed(u, 20.0) == depth + 1
     # the port freed, it wires
     assert panel_edit(panel, step=False).unwire("composite.9", "output.all.image") is None
     frame(panel, "graph")
-    assert ui_graph.wire_as_saved(panel, gid) is None
+    assert answered(panel, ui_graph.wire_as_saved(panel, gid)) is None
     assert ("delay.1", "output.all.image") in wires(rig)
     # a port naming a node the loadable patch lacks is refused, and nothing lands
     spec = G.read_graph({"frame": "wired", "wires": [{"from": "shape.1", "to": "scene.geometry"}],
@@ -169,7 +169,7 @@ def test_save_as_patch_writes_its_own_file_only(rig):
     assert files(home) == held
     # a group the canvas may hold but a patch cannot (a hands guide without its hands) is
     # refused, no file written
-    assert ui_graph.group_nodes(panel, ["render:hands.1.guide"]) is not None
+    assert answered(panel, ui_graph.group_nodes(panel, ["render:hands.1.guide"])) is not None
     hands = pre.groups[-1]["id"]
     why = save_as_patch(panel, hands, "hands thing")
     assert why is not None and why.startswith(f"{pre.groups[-1]['name']} not saved as a patch")

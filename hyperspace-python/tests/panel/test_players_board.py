@@ -1,23 +1,20 @@
-"""The players board: the screen of player tokens, lanes and the tray, driven by the mouse and
+"""The players board: the screen of player tokens and lanes, driven by the mouse and
 keys through the real panel and the real `MetaController`. The decks stand in: what a pointer's
 move does to a row belongs to the players tests; here, that the board moved it."""
 
-import json
 from types import SimpleNamespace
 
 import pytest
 from imgui_bundle import imgui
+from support.players_store import players_held
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import deck as deck_mod
-from hyperspace import devicelist, devices, ui_client, ui_graph, ui_players, undo
+from hyperspace import devices, ui_client, ui_graph, ui_players, undo
 from hyperspace.deck import MetaController
-from hyperspace.midiports import PortNames
-from hyperspace.pads import models
 from hyperspace.params import Registry
-from hyperspace.players import FILE, Duty, Players
-from hyperspace.surface import players as players_api
+from hyperspace.players import Duty, Players
 from hyperspace.ui import PAGE_KEYS
 
 WIDE = (1600, 900)
@@ -90,32 +87,6 @@ class Opened:
         pass
 
 
-@pytest.fixture()
-def tray(rig, tmp_path, monkeypatch):
-    """The board over a real registry and a real list in a scratch library, with what a
-    Mac would see stood in: a MIDI port, and a pad a hub reads."""
-    r = rig
-    monkeypatch.setattr(devices.MidiDevice, "open", lambda self: setattr(self, "io", Opened()))
-    monkeypatch.setattr(devices.PadDevice, "open", lambda self: setattr(self, "io", Opened()))
-    monkeypatch.setattr(players_api, "port_names", lambda: PortNames(r.ports, [], r.why))
-    r.ports, r.why = ["Launch Control XL"], ""
-    r.root = tmp_path / "Drive"
-    r.root.mkdir()
-    (tmp_path / "home").mkdir()
-    seed = [{"role": "pad", "kind": "gamepad", "enabled": False},
-            {"role": "apc40", "kind": "midi", "enabled": False}]
-    r.store = devicelist.DeviceList(r.root, tmp_path / "home", seed=seed)
-    r.store.sync()
-    ctx = devices.Context(players=r.meta.players, notes=[])
-    regs = devices.DeviceRegistry(r.store.checked()[0], ctx, store=r.store)
-    regs.point(r.meta.pointer, r.meta.panel_pointer)
-    r.meta.on_players.append(lambda: regs.apply(regs.entries))
-    r.panel.devices = regs
-    ui_players._state(r.panel)["loose_at"] = -1e9
-    r.d.run(r.d.wait(3))
-    return r
-
-
 def _corner(d, key):
     """A point on the lane its tokens leave free: its heading."""
     x0, y0, x1, _y1 = d.rect(key)
@@ -142,19 +113,6 @@ def _click(d, to):
 
 def _said(r):
     return ui_players._state(r.panel)["said"]
-
-
-def _lands(r, raw):
-    """The other Mac changes the list, and the registry sees it."""
-    (r.root / devicelist.FILE).write_text(json.dumps({"schema": devicelist.SCHEMA, "devices": raw}))
-    r.store.waiting.clear()     # (the seed's hold, long over by then)
-    r.store.sync()
-    assert r.panel.devices.watch()
-
-
-def _on_disk(r):
-    r.store.sync()
-    return {e["role"]: e for e in json.loads((r.root / devicelist.FILE).read_text())["devices"]}
 
 
 def _real_stack(r, monkeypatch):
@@ -248,7 +206,7 @@ def test_a_token_dragged_or_clicked_across_changes_duty_as_one_said_step(rig, tm
     move("off_air")
     assert meta.players.get(number).duty == Duty.OFF_AIR
     decks(Duty.OFF_AIR)
-    assert (tmp_path / FILE).exists(), "it stays: remembered"
+    assert players_held(tmp_path) is not None, "it stays: remembered"
     said = _said(r)
     assert said, "the line says it"
     assert ui_client.of(r.panel).noted == said, "on the footer too, the moment it happens"
@@ -336,23 +294,16 @@ def _controller_dragged_to_a_lane(r):
     return {}
 
 
-def _tray_item_dropped_on_nothing(r):
-    _drag(r.d, "players.tray.0", (1, 1))
-    assert set(_on_disk(r)) == {"pad", "apc40"} and not _said(r)
-    return {}
-
-
 @pytest.mark.parametrize("fixture,case", [
     ("rig", _lane_click_with_no_pick), ("rig", _drop_outside_any_lane), ("rig", _drop_in_own_lane),
-    ("rig", _stray_click_after_a_move), ("rig", _controller_dragged_to_a_lane),
-    ("tray", _tray_item_dropped_on_nothing)],
+    ("rig", _stray_click_after_a_move), ("rig", _controller_dragged_to_a_lane)],
     ids=lambda v: v if isinstance(v, str) else v.__name__)
 def test_a_drop_or_click_on_nothing_moves_nobody(request, tmp_path, fixture, case):
     r = request.getfixturevalue(fixture)
     duties = {p.number: p.duty for p in r.meta.players}
     moved = case(r)
     assert {p.number: p.duty for p in r.meta.players} == {**duties, **moved}
-    assert (tmp_path / FILE).exists() is bool(moved)
+    assert (players_held(tmp_path) is not None) is bool(moved)
 
 
 # ---------------------------------------------------------------- a drag that is let go of
@@ -390,244 +341,16 @@ def _esc(r):
 def test_a_drag_dies_with_its_board_or_esc(rig, tmp_path, case):
     r, d, meta = rig, rig.d, rig.meta
     case(r)
-    assert meta.players.get(2).duty == Duty.ON_AIR and not (tmp_path / FILE).exists()
+    assert meta.players.get(2).duty == Duty.ON_AIR and players_held(tmp_path) is None
     _drag(d, _head(d, "players.p2"), _corner(d, "players.lane.off_air"))
     assert meta.players.get(2).duty == Duty.OFF_AIR, "the next press drags as ever"
 
 
-# ---------------------------------------------------------------- the tray
+# ---------------------------------------------------------------- a move not kept
 
-def _a_pad_no_entry_reads(r):
-    claims = SimpleNamespace(taken={}, hub=SimpleNamespace(
-        readers={"a": SimpleNamespace(name="DualSense", model=models.MODELS["dualsense"]),
-                 "b": SimpleNamespace(name="Joy-Con (L)", model=models.MODELS["joycon-l"])},
-        held={"b": object()}))
-    r.panel.devices.ctx.pads = claims
-    loose = ui_players.loose(r.panel)
-    assert [(h.role, h.glyph) for h in loose] == [("DualSense", "sony")]
-    st = ui_players._state(r.panel)
-    assert ui_players._tray(r.panel, st, now=1e9) == loose
-    r.d.run(r.d.wait(2))
-    assert "players.tray.0" in r.d.rects
-
-
-def _a_pad_an_entry_is_off_for_or_waits_for(r):
-    edge = models.MODELS["edge"]
-    ctx = r.panel.devices.ctx
-    r.panel.devices.devices.append(devices.OffDevice("spare", "gamepad", {"controller": "edge"}, ctx))
-    ctx.pads = SimpleNamespace(taken={}, hub=SimpleNamespace(
-        readers={"a": SimpleNamespace(name="DualSense Edge", model=edge, vid=None, pid=None),
-                 "b": SimpleNamespace(name="DualSense Edge", model=edge, vid=None, pid=None)},
-        held={}))
-    assert [h.role for h in ui_players.loose(r.panel)] == ["DualSense Edge"], "one is spoken for"
-
-
-def _a_midi_port_nobody_lists(r):
-    assert [h.role for h in ui_players.loose(r.panel)] == ["Launch Control XL"]
-    r.d.run(r.d.wait(5))
-    assert "players.tray.0" in r.d.rects
-    assert set(_on_disk(r)) == {"pad", "apc40"}, "plugged in, and nothing is written"
-    assert r.panel.devices.get("launch-control-xl") is None
-
-
-def _a_port_an_entry_names_or_our_own(r):
-    r.ports = ["Akai APC40", "Hyperspace Hands", "My Box", "Launch Control XL"]
-    _lands(r, [*r.store.raw, {"role": "box", "kind": "midi", "profile": "generic", "port": "my box",
-                              "enabled": False}])
-    assert [h.role for h in ui_players.loose(r.panel)] == ["Launch Control XL"]
-
-
-def _two_pads_of_one_model(r):
-    joy = models.MODELS["joycon-l"]
-    one = ui_players.Held(joy.name, "joycon-l", joy.name, "on", devicelist.pad_entry(joy))
-    st = ui_players._state(r.panel)
-    st["loose"] = [one, one]
-    ui_players.adopt(r.panel, one, 2)
-    assert st["loose"] == [one]
-    ui_players.adopt(r.panel, one, 3)
-    r.d.run(r.d.wait(1))            # each lands in the next frame's slot, in the order sent
-    assert [k for k in _on_disk(r) if k.startswith("joycon")] == ["joycon-l", "joycon-l-2"]
-
-
-def _a_desk_like_another(r):
-    r.ports = ["Akai APC40", "APC40 mkII"]
-    got = ui_players.loose(r.panel)
-    assert [h.role for h in got] == ["APC40 mkII"], "the entry reads the first; the second is free"
-    assert got[0].entry["port"] == "APC40 mkII"
-    ui_players.adopt(r.panel, got[0], 2)
-    r.d.run(r.d.wait(1))
-    assert _on_disk(r)["apc40-2"]["port"] == "APC40 mkII"
-    assert not ui_players.loose(r.panel)
-
-
-@pytest.mark.parametrize("fixture,case", [
-    ("rig", _a_pad_no_entry_reads), ("rig", _a_pad_an_entry_is_off_for_or_waits_for),
-    ("tray", _a_midi_port_nobody_lists), ("tray", _a_port_an_entry_names_or_our_own),
-    ("tray", _two_pads_of_one_model), ("tray", _a_desk_like_another)],
-    ids=lambda v: v if isinstance(v, str) else v.__name__)
-def test_the_tray_lists_only_what_no_entry_reads(request, fixture, case):
-    case(request.getfixturevalue(fixture))
-
-
-# ---------------------------------------------------------------- adopting
-
-def _dragged_from_the_tray(r):
+def _a_move_the_store_did_not_keep(r, monkeypatch, tmp_path):
     d, meta = r.d, r.meta
-    meta.move_player(2, Duty.OFF_AIR)
-    d.run(d.wait(2))
-    _drag(d, "players.tray.0", lambda: _head(d, "players.p2"))
-    role = "launch-control-xl"
-    assert _on_disk(r)[role] == {"role": role, "kind": "midi", "profile": "generic",
-                                 "port": "Launch Control XL"}
-    assert list(_on_disk(r)) == ["pad", "apc40", role], "at the end: nothing else moves"
-    assert meta.players.player_of(role).number == 2
-    assert meta.pointer(role).deck is meta.off_air
-    assert r.panel.devices.get(role).status == "connected"
-    assert _said(r) == ("Launch Control XL adopted as launch-control-xl: player 2 holds it here, "
-                        "on deck 2. It goes on the list both Macs share.")
-    assert json.loads(r.meta.players.path.read_text())["controllers"] == {role: 2}, \
-        "who holds it is this Mac's"
-    assert "controllers" not in json.loads((r.root / devicelist.FILE).read_text())
-    ui_players._state(r.panel)["loose_at"] = -1e9
-    d.run(d.wait(2))
-    assert not ui_players._state(r.panel)["loose"], "and it has left the tray"
-
-
-def _clicked_then_a_token(r):
-    d, meta = r.d, r.meta
-    _click(d, "players.tray.0")
-    assert ui_players._state(r.panel)["sel"][0] == ui_players.SEL_TRAY
-    _click(d, _head(d, "players.p3"))
-    assert meta.players.player_of("launch-control-xl").number == 3
-    assert ui_players._state(r.panel)["sel"] is None
-
-
-def _a_pad_by_its_model(r):
-    d, meta = r.d, r.meta
-    r.ports = []
-    r.panel.devices.ctx.pads = SimpleNamespace(taken={}, hub=SimpleNamespace(
-        readers={"a": SimpleNamespace(name="Joy-Con (L)", model=models.MODELS["joycon-l"])}, held={}))
-    # (the list's own pad entry, off, would take this one: one that takes only an Edge)
-    _lands(r, [{"role": "pad", "kind": "gamepad", "controller": "edge", "enabled": False},
-               {"role": "apc40", "kind": "midi", "enabled": False}])
-    ui_players._state(r.panel)["loose_at"] = -1e9
-    d.run(d.wait(3))
-    _drag(d, "players.tray.0", lambda: _head(d, "players.p2"))
-    assert _on_disk(r)["joycon-l"]["controller"] == "joycon-l"
-    assert r.panel.devices.get("joycon-l").qualifier == "p2", "player 2's first pad: @p2's rows"
-    assert meta.players.player_of("joycon-l").number == 2
-
-
-def _an_apc40_as_apc40(r):
-    d = r.d
-    r.ports = ["Akai APC40"]
-    _lands(r, [e for e in r.store.raw if e["kind"] != "midi"])
-    ui_players._state(r.panel)["loose_at"] = -1e9
-    d.run(d.wait(3))
-    assert [(h.glyph, h.entry["role"]) for h in ui_players._state(r.panel)["loose"]] == \
-        [("apc40", "apc40")]
-    _drag(d, "players.tray.0", lambda: _head(d, "players.p1"))
-    assert _on_disk(r)["apc40"]["profile"] == "apc40"
-    assert r.panel.devices.midi_roles() == ("apc40",)
-
-
-def _the_same_cell_clicked_again(r):
-    d = r.d
-    r.ports = []
-    joy = models.MODELS["joycon-l"]
-    held = ui_players.Held(joy.name, "joycon-l", joy.name, "on", devicelist.pad_entry(joy))
-    st = ui_players._state(r.panel)
-    st["loose"], st["loose_at"] = [held], 1e12
-    d.run(d.wait(2))
-    _click(d, "players.tray.0")
-    _click(d, _head(d, "players.p2"))
-    assert held not in st["loose"], "not drawn again, this second or any other"
-    d.run(d.wait(1))
-    assert "players.tray.0" not in {k for k in d.rects if st["loose"]}
-    assert [role for role in _on_disk(r) if role.startswith("joycon")] == ["joycon-l"]
-
-
-def _its_own_undo_step(r):
-    d = r.d
-    calls = []
-    real = deck_mod.undos.push_meta
-    deck_mod.undos.push_meta = lambda words: (calls.append(words), real(words))
-    try:
-        _drag(d, "players.tray.0", lambda: _head(d, "players.p2"))
-    finally:
-        deck_mod.undos.push_meta = real
-    assert calls == ["launch-control-xl to player 2"], "a step of its own, like any move"
-    assert "⌘Z" not in _said(r), "it stays on the shared list, so ⌘Z isn't promised"
-
-
-@pytest.mark.parametrize("case", [
-    _dragged_from_the_tray, _clicked_then_a_token, _a_pad_by_its_model, _an_apc40_as_apc40,
-    _the_same_cell_clicked_again, _its_own_undo_step], ids=lambda f: f.__name__)
-def test_adopting_from_the_tray_writes_one_entry_and_one_undo_step(tray, case):
-    case(tray)
-
-
-# ---------------------------------------------------------------- what fails
-
-def _midi_look_fails(r, monkeypatch):
-    r.panel.devices.ctx.pads = SimpleNamespace(taken={}, hub=SimpleNamespace(
-        readers={"a": SimpleNamespace(name="Joy-Con (L)", model=models.MODELS["joycon-l"])}, held={}))
-    _lands(r, [{"role": "apc40", "kind": "midi", "enabled": False}])
-
-    def boom():
-        raise RuntimeError("no backend")
-    monkeypatch.setattr(players_api, "port_names", boom)
-    st = ui_players._state(r.panel)
-    assert [h.name for h in ui_players.loose(r.panel, st)] == ["Joy-Con (L)"]
-    assert "no backend" in st["midi_why"]
-    st["loose_at"] = -1e9
-    r.d.run(r.d.wait(3))            # a frame of the board draws through it
-
-
-def _midi_off(r, monkeypatch):
-    r.store.no_midi_look = True
-    monkeypatch.setattr(players_api, "port_names", lambda: pytest.fail("looked"))
-    assert not ui_players.loose(r.panel)
-
-
-def _no_midi_is_said(r, monkeypatch):
-    r.ports, r.why = [], "CoreMIDI refused a client (-10833)"
-    ui_players._state(r.panel)["loose_at"] = -1e9
-    r.d.run(r.d.wait(3))
-    assert ui_players._state(r.panel)["midi_why"] == r.why
-
-
-def _the_library_is_not_there(r, monkeypatch):
-    d, meta = r.d, r.meta
-    (r.root / devicelist.FILE).unlink()
-    r.root.rmdir()
-    r.store.sync()
-    d.run(d.wait(2))
-    assert "isn't there" in r.store.said
-    _drag(d, "players.tray.0", lambda: _head(d, "players.p2"))
-    assert meta.players.player_of("launch-control-xl").number == 2
-    assert r.panel.devices.get("launch-control-xl").status == "connected"
-    said = _said(r)
-    assert said.endswith(r.store.said) and "isn't there" in said
-    assert ui_players._state(r.panel)["said_warn"]
-    assert not r.root.exists()
-
-
-def _a_bad_entry(r, monkeypatch):
-    monkeypatch.setattr(devicelist, "midi_entry", lambda *a, **k: 1 / 0)
-    r.ports = ["Somebody's Box"]
-    assert ui_players.loose(r.panel) == []
-
-
-@pytest.mark.parametrize("case", [_midi_look_fails, _midi_off, _no_midi_is_said,
-                                  _the_library_is_not_there, _a_bad_entry], ids=lambda f: f.__name__)
-def test_the_board_survives_midi_library_and_entry_failures(tray, monkeypatch, case):
-    case(tray, monkeypatch)
-
-
-def _a_move_the_file_did_not_keep(r, monkeypatch, tmp_path):
-    d, meta = r.d, r.meta
-    meta.players.path = tmp_path / "no-such-folder" / FILE
+    meta.players.machine = tmp_path / "no-such-folder"
     _drag(d, _head(d, "players.p2"), _corner(d, "players.lane.off_air"))
     assert meta.players.get(2).duty == Duty.OFF_AIR
     said = _said(r)
@@ -635,12 +358,12 @@ def _a_move_the_file_did_not_keep(r, monkeypatch, tmp_path):
     assert ui_players._state(r.panel)["said_warn"] and ui_client.of(r.panel).warning == said
 
 
-def _a_file_that_did_not_follow_the_undo(r, monkeypatch, tmp_path):
+def _a_store_that_did_not_follow_the_undo(r, monkeypatch, tmp_path):
     d, meta = r.d, r.meta
     _real_stack(r, monkeypatch)
     _drop(d, _head(d, "players.p2"), lambda: _corner(d, "players.lane.off_air"))
     r.tick()
-    meta.players.path = tmp_path / "no" / "such" / FILE
+    meta.players.machine = tmp_path / "no" / "such"
     _over(d)
     undo.undo()
     r.tick()
@@ -666,38 +389,11 @@ def _a_controller_unplugged_since(r, monkeypatch, tmp_path):
     assert meta.players.player_of("leap").number == 1
 
 
-@pytest.mark.parametrize("case", [_a_move_the_file_did_not_keep, _a_file_that_did_not_follow_the_undo,
+@pytest.mark.parametrize("case", [_a_move_the_store_did_not_keep, _a_store_that_did_not_follow_the_undo,
                                   _a_controller_unplugged_since], ids=lambda f: f.__name__)
 def test_a_write_that_failed_or_a_controller_unplugged_is_said(rig, monkeypatch, tmp_path, case):
     case(rig, monkeypatch, tmp_path)
 
-
-def test_a_board_with_no_list_is_read_only(rig):
-    r, d, meta = rig, rig.d, rig.meta
-    r.panel.devices.ctx.pads = SimpleNamespace(taken={}, hub=SimpleNamespace(
-        readers={"a": SimpleNamespace(name="DualSense", model=models.MODELS["dualsense"])}, held={}))
-    ui_players._state(r.panel)["loose_at"] = -1e9
-    d.run(d.wait(3))
-    before = {n: meta.players.controllers_of(n) for n in (1, 2, 3, 4)}
-    _drag(d, "players.tray.0", lambda: _head(d, "players.p2"))
-    assert {n: meta.players.controllers_of(n) for n in (1, 2, 3, 4)} == before
-
-
-def test_the_chip_turns_a_controller_on_or_off_on_this_mac_alone(tray):
-    r, d = tray, tray.d
-    before = (r.root / devicelist.FILE).read_text()
-    assert r.panel.devices.get("pad").status.startswith("off")
-    _click(d, "players.ctl.pad")
-    d.run(d.wait(2))
-    _click(d, "players.here")
-    assert r.store.is_on("pad") and "on, on this Mac only" in _said(r)
-    assert not r.panel.devices.get("pad").status.startswith("off")
-    r.store.sync()
-    assert (r.root / devicelist.FILE).read_text() == before
-    assert json.loads((r.store.base / devicelist.HERE).read_text())["on"] == {"pad": True}
-
-
-# ---------------------------------------------------------------- keys
 
 # ---------------------------------------------------------------- keys
 

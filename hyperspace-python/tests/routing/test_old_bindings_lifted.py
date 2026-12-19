@@ -11,7 +11,7 @@ import pytest
 
 from hyperspace import apc40, routing, ui_nav
 from hyperspace.params import CHASE_PARAM, DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY
-from hyperspace.routing import SCHEMA, Binding, Bindings, bindings_path
+from hyperspace.routing import FILE, SCHEMA, Binding, Bindings
 from tools.migration import bindings as M
 from tools.migration.retaper import fx_files, retaper_depths
 
@@ -60,7 +60,7 @@ def _app(path: Path) -> Bindings:
 
 
 def test_the_tool_keeps_the_file_before_it_writes_and_never_over_a_copy(tmp_path, monkeypatch):
-    path = bindings_path(tmp_path)
+    path = (Path(tmp_path) / FILE)
     hand = path.with_name("bindings.json.bak-mine")
     hand.write_text("mine")
     v3 = {**Bindings.factory().to_json(), "schema": M.SCHEMA_V3}
@@ -87,7 +87,7 @@ def test_the_tool_keeps_the_file_before_it_writes_and_never_over_a_copy(tmp_path
 
 
 def test_the_tool_leaves_a_current_file_and_one_it_cannot_read_alone(tmp_path):
-    path = bindings_path(tmp_path)
+    path = (Path(tmp_path) / FILE)
     Bindings.factory(path=path).write()
     assert M.plan(tmp_path) is None
     text = json.dumps({"schema": "hyperspace.bindings/19", "bindings": []})
@@ -250,7 +250,7 @@ def test_an_old_crossfader_row_moves_to_the_decks(tmp_path, old):
                 assert d == {"source": xf, "target": "output.xfade", "op": "abs", "ring": 0}
                 d = {**d, "target": old, **change}
             rows.append(d)
-        path = bindings_path(home)
+        path = (Path(home) / FILE)
         path.parent.mkdir(parents=True, exist_ok=True)
         doc = {"schema": M.SCHEMA_V3, "profile": "apc40", "bindings": rows}
         path.write_text(json.dumps(doc))
@@ -308,9 +308,9 @@ def test_a_midi_map_is_read_into_a_bindings_json_and_left_as_it_is(tmp_path):
          "mode": "trigger"}]}))
     text = old.read_text()
     move = _lift(tmp_path)
-    assert move.source == old and move.path == bindings_path(tmp_path)
+    assert move.source == old and move.path == (Path(tmp_path) / FILE)
     assert old.read_text() == text
-    t = _app(bindings_path(tmp_path))
+    t = _app(Path(tmp_path) / FILE)
     assert t.of("key") and t.of("pad")
     # a knob off the factory's is a patch-layer row: the file keeps none
     assert t.for_param("view.zoom") is None
@@ -486,7 +486,7 @@ def test_a_kept_midi_map_row_is_retapered_and_a_seeded_factory_row_is_not(tmp_pa
     monkeypatch.setattr(table_tool, "factory_desk", lambda profile="apc40": [*factory, seeded])
     old = {"kind": "note", "channel": 0, "number": 53, "param": "warp.1.amount",
            "mode": "set", "value": 0.5}
-    path = bindings_path(tmp_path)
+    path = (Path(tmp_path) / FILE)
     path.write_text(json.dumps({"bindings": [old]}))
     move = table_tool.plan(tmp_path)
     assert move is not None and not table_tool.write(move)
@@ -511,7 +511,7 @@ def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the
     assert [n for n in notes if n.startswith("removed")] == [
         f"removed {b.source} → {b.target} (the number row shows the side pane's sections)"
         for b in old]
-    path = bindings_path(tmp_path)
+    path = (Path(tmp_path) / FILE)
     path.write_text(json.dumps(out))
     t = Bindings.load(path)
     got = {b.source: b.target for b in t.of("key") if b.source in tabs}

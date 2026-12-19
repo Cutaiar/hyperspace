@@ -90,3 +90,17 @@ def test_a_verb_outside_the_role_is_refused(rig):
         assert why is not None and why.code == "role" and why.words == "a probe client may not set"
     finally:
         del surface.clients.VERBS_OF["probe"]
+
+
+def test_the_plugin_role_has_the_performers_value_verbs_and_the_patch_blob_alone():
+    verbs = surface.clients.VERBS_OF
+    assert verbs[surface.PLUGIN] == {"set", "nudge", "press", "ramp", "cancel", "undo", "redo",
+                                     "select", "patch_out", "patch_in"}
+    assert verbs[surface.PERFORMER] & {"patch_out", "patch_in"} == set()
+
+
+@pytest.mark.parametrize("verb", ["wire", "load", "save", "route", "point", "crossfade"])
+def test_the_plugin_is_refused_the_graph_the_library_and_the_decks(rig, verb):
+    s = surface.Surface(deck=rig.deck)
+    why = s.hello("daw", role=surface.PLUGIN).may(verb)
+    assert why is not None and why.code == "role" and why.words == f"a plugin client may not {verb}"

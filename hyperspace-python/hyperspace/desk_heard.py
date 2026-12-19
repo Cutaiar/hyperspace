@@ -23,7 +23,7 @@ Read once at open; every new control is merged into the file on a worker of its 
 frame thread never waits on a disk. An entry with no port, or no home, keeps its controls for
 the run only.
 
-Imports nothing of the package but `sharedfile`.
+Imports nothing of the package but `filework`.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ import threading
 from itertools import pairwise
 from pathlib import Path
 
-from .sharedfile import Worker, put
+from .filework import Worker, put
 
 FILE = "desk-shapes.json"
 SCHEMA = "desk-shapes/1"

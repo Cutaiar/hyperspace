@@ -20,7 +20,7 @@ through `routing.Bindings`' own doors, the ``panel`` role's alone:
 - ``unroute`` (`Bindings.remove`): the routes from ``source`` into `id`
   (only those of ``op``, given) taken out, their depth subscribers with them.
   On a sink row (``source`` out to port `id`), ``unroute`` and ``enable``
-  take it out or switch it, writing `bindings.json`, their step on the
+  take it out or switch it, writing `meta.desk`, their step on the
   meta controller's stack; refused while two sink rows send that source to
   that port, and waking one the table refuses.
 - ``enable`` (`Bindings.enable`): those routes switched ``on`` or off. Waking
@@ -395,7 +395,7 @@ def _ask(surface: Any, by: Any, deck: Any, cmd: Command, make: Callable[[str], A
 
 def _sinks(table: Any, cmd: Command, hit: list[Binding]) -> Landing | Refusal:
     """``enable`` and ``unroute`` on the sink rows from ``source`` out to port
-    `id`: the meta controller's rows, so `bindings.json` is written, and the
+    `id`: the meta controller's rows, so `meta.desk` is written, and the
     step is on the meta controller's stack."""
     if len(hit) > 1:
         return Refusal(REFUSED, f"{len(hit)} sink rows send {cmd.args['source']} out to "
@@ -746,6 +746,19 @@ def _reading(router: Any, source: str | None) -> float | None:
     return None if math.isnan(u) else u
 
 
+def _stale(asks: Sequence[Callable[[str], bool | None]], source: str | None) -> bool:
+    """Whether `source` is a lane a client feeds that no client feeds now
+    (stopped sending, or gone): the first device that answers for its
+    scheme says (`ControlDevice.lane_stale`); False for any other source."""
+    if not source:
+        return False
+    for ask in asks:
+        got = ask(source)
+        if got is not None:
+            return bool(got)
+    return False
+
+
 def _at(router: Any, addrs: Sequence[str | None], addr: str | None) -> int:
     """Where `addr` is among `addrs`: the same string, else the same lane (a
     numeric ``hand:7`` is the entry that names its lane ``hand:right.y``);
@@ -764,7 +777,7 @@ def source_schemes(router: Any, table: Any = None) -> list[str]:
     """The continuous schemes a route's source combo offers, in order: the
     router's (the device registry's continuous schemes, `lfo`, then each
     listed device's feeds), then any other a performer row names, so a
-    loadable patch's row on a device this environment lacks still shows its
+    loadable patch's row on a device this Mac lacks still shows its
     source."""
     out = list(router.schemes())
     for b in (table if table is not None else router.table).routes():
@@ -848,7 +861,8 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
     source's own, scale, gate, feel and its source's own, the router's
     words, the target's label and whether it exists, is modulatable and
     wraps, the macros scaling it, why it is dormant, its source's reading and
-    what its feel makes of it this frame, and where its source and gate are
+    what its feel makes of it this frame, whether its source is a client's
+    lane no client feeds now (``stale``: its client stopped or went), and where its source and gate are
     among ``sources`` and ``gates``); ``sources``, [address, label] a route
     may read (`offered_sources`); ``gates``, [address, label] a row may be
     gated by; ``macros``, each macro param's ``label`` and ``subs`` (a base
@@ -883,10 +897,15 @@ def routing(surface: Any, by: Any) -> dict[str, Any]:
             key, _structure(surface, deck, table, router, reg), list(table.routes()),
             list(table.modifiers))
     _, out, routes, mods = held
+    devs = surface._devices(deck) if hasattr(surface, "_devices") else getattr(deck, "devices", None)
+    lane_stale: list[Any] = [          # each a `ControlDevice.lane_stale`
+        f for d in getattr(devs, "devices", None) or ()
+        if callable(f := getattr(d, "lane_stale", None))]
     for r, b in zip(out["routes"], routes):                 # what moves every frame
         feel = None if router is None else router.source_feel(b.scheme)
         on = b.motion is not None and b.motion.on
         r["reading"] = _reading(router, b.source)
+        r["stale"] = _stale(lane_stale, b.source)
         r["felt"] = router.felt_now(b) if on and router is not None else None
         r["dormant"] = dormant_words(reg, router, b, reg.get(b.target))
         r["rest_auto"] = router.rest_of(b.source) if router is not None else 0.5

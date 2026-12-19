@@ -30,7 +30,7 @@ are the command's own and open no step. A restore that writes the param
 ends the glide: undoing a ramp mid-way cancels it and puts the before back,
 and a redo lands the target at once.
 
-A **replacing action** — a loadable patch or show load, a Learn landing, an
+A **replacing action** — a loadable patch load, a Learn landing, an
 Unbind, a route or macro delete, Replace in the Replace / Keep prompt —
 calls `push(label)` *before* it changes anything: the step is then named
 by the caller and, with `load=True`, carries "what is loaded" (`marks`),
@@ -58,12 +58,12 @@ controller over `MetaRegistry` and `MetaTable` (`install_meta`,
 not during one, the meta controller's rows of the table (keys, pad,
 invariant and global-layer MIDI rows, sinks), who holds what (`moves`:
 `deck.MetaPlayers`) and the displays' surfaces (`aside`: `surfacelist.Kept`). Those
-rows live in `bindings.json`, the players in `players.json` and the surfaces in
-`surfaces.json` the moment they change, so their restores (`MetaTable.set_rows`,
-`MetaController.put_players`, `SurfaceList.set`) write those files: the three writes a
-restore makes.
+rows live in the store's `meta.desk`, the players in `meta.players` and the surfaces in
+`devices.surfaces`, each kept the moment it changes, so their restores
+(`MetaTable.set_rows`, `MetaController.put_players`, `SurfaceList.put_held`) keep them
+too: the three writes a restore makes, all to this Mac's ``machine.json``.
 
-**A device of the environment has a stack of its own** (`install_device`): an
+**A device with settings of its own has a stack of its own** (`install_device`): an
 analyzer device's settings live outside every patch, so its stack watches only
 its own params (`only`), no table, and holds its band layout as what is loaded,
 so a band added or removed is a step there (`push_device`, with `load`). The
@@ -114,6 +114,11 @@ removing an LFO is a step, pushed by the panel's chip like a modifier's.
 Each state holds every bank's ids beside the modifiers, and a restore
 puts the membership back before the bases — a voice that returns is
 declared afresh, then its knobs land.
+
+**One gesture on two stacks** (`link_newest`): a delete of a group with members
+in a deck's patch and in the meta controller makes a step on each, the same
+`Link` on both. Undoing or redoing either takes the other with it, when it is
+the newest on its own stack; one with newer steps over it stays, as any step does.
 
 Imports nothing from the package but its words (`undospec`, a leaf of the
 standard library): the registry and the table arrive as arguments and are
@@ -307,6 +312,15 @@ class Step:
     # as of the last quiet frame before it (`marks.lands()`), for `mend`
     lands: Any = None
     then: Any = None          # `Undo.moves.then()` as the step began
+    link: Any = None          # the `Link` it shares with another stack's step (`link_newest`)
+
+
+class Link:
+    """One gesture's steps on more than one stack (`link_newest`): `stacks`, weak."""
+
+    def __init__(self) -> None:
+        self.stacks: list = []
+        self.busy = False
 
 
 class Undo:
@@ -890,7 +904,7 @@ class Undo:
         Called **before** the change. `load`: the step also carries what
         is loaded (the library's names and references; a band layout).
         A second push with no tick since is the same action from the inside
-        (a show load that loads its startup loadable patch; Replace landing a held
+        (a load that loads another inside it; Replace landing a held
         learn): the outer label stands. Not so a load pushed under an open
         action that is no load — nothing nests that way, so it is another
         action (a delete at the end of one frame, an F-key at the start of
@@ -942,7 +956,7 @@ class Undo:
                 self._say(f"not {'undone' if verb == 'undid' else 'redone'}: {why}")
                 return False
             dst.append(Step(step.label, now, load=step.load, action=step.action,
-                            lands=self._read_lands(), then=self._then()))
+                            lands=self._read_lands(), then=self._then(), link=step.link))
             del dst[:-LIMIT]
             _moved()
             left = self._restore(step.before, load=step.load, lands=step.lands, then=then)
@@ -955,6 +969,8 @@ class Undo:
             self._lands = self._read_lands()
             self._quiet = self._quiet_take()
             self._absorb = ABSORB_FRAMES
+            if step.link is not None:
+                _follow(step.link, self, verb)
             return True
         self._say(none)
         return False
@@ -1062,11 +1078,11 @@ class Undo:
             if table.macros_doc() != state.macros:
                 table.set_macros(state.macros, reg)
             # 4¼. the meta controller's rows: through the table's
-            #     own call, which writes `bindings.json`, where they live
+            #     own call, which writes `meta.desk`, where they live
             if _rows(self._table_rows()) != _rows(state.rows):
                 table.set_rows(self._rows_for(state.rows, self._table_rows()))
             # 4⅓. who holds what and who is where, through the meta
-            #     controller, which writes `players.json`, where they live
+            #     controller, which writes them into the store, where they live
             if getattr(state, "moves", None) is not None and self._moves_doc() != state.moves:
                 self.moves.put(state.moves, then)
             # 4⅖. what is kept aside, through its own call, which writes its file
@@ -1208,7 +1224,7 @@ _hand_at: float | None = globals().get("_hand_at")   # the frame time the stacks
 _moves: int = globals().get("_moves", 0)      # every stack's history moves so far (`moves`)
 _room: Undo | None = globals().get("_room")   # the stack of the deck on air (`on_air`)
 _loading: Undo | None = globals().get("_loading")   # a load's step still open (`_await_load`)
-# each environment device's own stack, by its role (`install_device`)
+# each device's own stack, by its role (`install_device`)
 _devices: dict = globals().get("_devices") or {}
 
 
@@ -1266,7 +1282,7 @@ def where(inside_meta) -> None:
 
 
 def install_device(role: str, u: Undo | None) -> None:
-    """Make `u` the stack of environment device `role` (`deck.DeviceStacks`); None
+    """Make `u` the stack of device `role` (`deck.DeviceStacks`); None
     drops it, and focus on it goes nowhere."""
     global _focused
     old = _devices.pop(role, None)
@@ -1372,6 +1388,7 @@ def _heard(at: Undo) -> None:
     if at is _meta and moves is not None and _over_board():
         moves.heard = (at.status, not at.status.startswith(("undid ", "redid "))
                        or bool(moves.trouble()))
+        moves.heard_n = getattr(moves, "heard_n", 0) + 1
 
 
 def _focus(u: Undo | None) -> None:
@@ -1502,11 +1519,6 @@ def installed() -> Undo | None:
     return _installed
 
 
-def installed_meta() -> Undo | None:
-    """The meta controller's stack (`install_meta`), or None."""
-    return _meta
-
-
 def _guarded(what: str, fn, on: Undo | None = None) -> None:
     """The safety net must not be what breaks a load or a frame: a raise
     in here is said (stderr, the status line) and the caller goes on. `on`:
@@ -1526,6 +1538,42 @@ def push(label: str, *, load: bool = False, own: bool = False) -> None:
         _guarded("push", lambda u: u.push(label, load=load, own=own))
 
 
+def _follow(link: Link, by: Undo, verb: str) -> None:
+    """`by` has just undone (`verb` "undid") or redone a step of `link`: each other
+    stack whose newest step of that kind is `link`'s does the same."""
+    if link.busy:
+        return
+    link.busy = True
+    try:
+        for r in link.stacks:
+            u = r()
+            if u is None or u is by:
+                continue
+            src, dst = (u.stack, u.redos) if verb == "undid" else (u.redos, u.stack)
+            if src and src[-1].link is link:
+                u._swap(src, dst, verb, "")
+    finally:
+        link.busy = False
+
+
+def link_newest(*stacks: Undo | None) -> None:
+    """The newest step of each of `stacks` (an open one, else the top of its undo
+    stack) made one step across them: undoing or redoing one takes the others."""
+    link = Link()
+    for u in stacks:
+        if u is None:
+            continue
+        step = u._open if u._open is not None else (u.stack[-1] if u.stack else None)
+        if step is not None:
+            step.link = link
+            link.stacks.append(ref(u))
+
+
+def meta_stack() -> Undo | None:
+    """The meta controller's stack (`install_meta`); None with none."""
+    return _meta
+
+
 def push_on(reg, label: str, *, load: bool = False, own: bool = False) -> None:
     """`Undo.push` on the stack over `reg` (`watching`), whichever is installed
     (a load into a deck the panel is not on opens no step on
@@ -1540,7 +1588,7 @@ def push_on(reg, label: str, *, load: bool = False, own: bool = False) -> None:
 
 
 def push_meta(label: str, *, load: bool = False, own: bool = False) -> None:
-    """`Undo.push` on the meta controller's stack (a show, an analyzer loadable patch);
+    """`Undo.push` on the meta controller's stack (a group's spawn, an analyzer loadable patch);
     none installed: a no-op."""
     if _meta is not None:
         _guarded("push", lambda u: u.push(label, load=load, own=own), on=_meta)

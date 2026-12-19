@@ -6,8 +6,10 @@ drawn by the render graph's point-cloud node) and the pictures
 ``kinect2:<role>/depth`` (near white, far dark, no reading black), while
 chosen ``kinect2:<role>/color`` or ``kinect2:<role>/ir``, and
 ``kinect2:<role>/people`` (the infrared as the people's pose model is given
-it: cut by the depth). It feeds the Router
-nothing and has no sink channels.
+it: cut by the depth). It has no sink channels.
+With the setting `lanes` on it also feeds the first person's joints as route
+lanes under the scheme ``people`` (`jointfeed`: ``people:first/r_wrist.x``), and
+asks for the people for as long as it is on.
 
 **Where the work is.** Unlike the 360's, this sensor sends raw time-of-flight
 phase pictures, and libfreenect2 turns them into depth on this machine: its
@@ -29,7 +31,8 @@ fit's view (`skeleton.View`) and a recording's `view` hold for it unchanged.
 the 360 (`KinectDevice`, which this device is with another sensor, spec and
 media kind). The entry (all optional): `serial` (which sensor, "" the one at
 `index`), `index` (0), `near` and `far` (metres; 0.5, 4.5), `centre` (2.0),
-`step` (2: at most 54 272 points), `mirror` (true), `colors` (false: the
+`step` (2: at most 54 272 points), `mirror` (true), `lanes` (false; with `lanes_x`, `lanes_y` and `lanes_reach`, the
+lanes' middle and reach in metres), `colors` (false: the
 video it shows from the start is the colour picture), `pipeline` ("auto":
 OpenCL, then the CPU) and `filters` (true).
 
@@ -61,14 +64,17 @@ from __future__ import annotations
 import ctypes as C
 import ctypes.util
 import os
+import threading
 import time
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 
-from . import peopletrack, skeleton
+from . import devices, peopletrack, skeleton
+from .jointfeed import JointLanes
 from .kinect import Fault, KinectDevice, _rgba
 from .kinect2spec import (
     COMPENSATION,
@@ -87,11 +93,17 @@ from .kinect2spec import (
     placed,
 )
 from .people import Person
+from .people import first as first_person
 
 PUMP_MS = 50         # one wait for a depth frame: how soon a close is seen
 JOIN_S = 6.0         # closing waits this long for the thread: libfreenect2's close takes 4.1–4.3 s on macOS
 ABI = 1              # the hs_freenect2 this module is written against (HS_F2_ABI)
 SHIM_ENV = "HYPERSPACE_FREENECT2"     # a path to libhs_freenect2, to use instead of the built one
+# libfreenect2 has one context for every sensor in the process (hs_freenect2's own),
+# and it is not safe from two threads at once: a close while another sensor's thread
+# enumerates and opens frees what that one is reading. Every open and close holds
+# this, so two sensors' threads take turns (kept across a hot reload: one lock)
+CONTEXT: Any = globals().get("CONTEXT") or threading.Lock()
 SHIM_DIR = Path(__file__).resolve().parents[1] / "vendor" / "freenect2-shim" / "out" / "lib"
 SHIM_NAMES = ("libhs_freenect2.dylib", "libhs_freenect2.so")
 BUILD_HINT = "hs_freenect2 is not built (tools/build_freenect2.sh)"
@@ -253,9 +265,10 @@ class Sensor:
 
     def _open(self) -> None:
         lib, o = self.lib, self.o
-        dev = lib.hs_f2_open(o.serial.encode(), o.index, o.pipeline.encode(),
-                             1, o.near, o.far,
-                             1 if o.filters else 0, 1 if o.filters else 0)
+        with CONTEXT:
+            dev = lib.hs_f2_open(o.serial.encode(), o.index, o.pipeline.encode(),
+                                 1, o.near, o.far,
+                                 1 if o.filters else 0, 1 if o.filters else 0)
         if not dev:
             said = self._said()
             if "LIBUSB_ERROR_ACCESS" in said or "LIBUSB_ERROR_BUSY" in said:
@@ -279,7 +292,8 @@ class Sensor:
     def _close_device(self) -> None:
         dev, self._dev = self._dev, C.c_void_p()
         if dev and self._lib is not None:
-            self._lib.hs_f2_close(dev)
+            with CONTEXT:
+                self._lib.hs_f2_close(dev)
 
     def _read_gain(self) -> None:
         """The colour camera's analog gain as it reads it back. Its integration
@@ -447,10 +461,14 @@ class Kinect2Device(KinectDevice):
     sink_channels = ()
     options_type = Options
     more_pictures = ("people",)
+    schemes = feeds = ("people",)
+    repeatable = True
 
     def __init__(self, role: str, entry: dict | None = None, ctx=None, *, io=None, sensor=Sensor):
         self.people_tracker: peopletrack.PeopleTracker | None = None
         self._given_shown: tuple | None = None
+        self._lanes: JointLanes | None = None
+        self._heard = False
         super().__init__(role, entry, ctx, io=io, sensor=sensor)
 
     def _made(self, n: int, s, o, depth: np.ndarray, rgb: np.ndarray | None) -> None:
@@ -480,6 +498,63 @@ class Kinect2Device(KinectDevice):
         super()._close_trackers()
         if self.people_tracker is not None:
             self.people_tracker.close()
+
+    def _lane_set(self) -> JointLanes | None:
+        """The joint lanes this run's options say (`Options.lanes`), None while
+        they are off; made again when the middle or the reach moves."""
+        o = cast(Options, self._o)
+        if not o.lanes:
+            self._lanes = None
+            return None
+        mid = (o.lanes_x, o.lanes_y)
+        if self._lanes is None or (self._lanes.centre, self._lanes.reach) != (mid, o.lanes_reach):
+            self._lanes = JointLanes(mid, o.lanes_reach)
+        return self._lanes
+
+    @property
+    def sources(self) -> tuple[devices.Port, ...]:
+        lanes = self._lane_set()
+        return super().sources + (lanes.ports(self.feeds[0]) if lanes is not None else ())
+
+    def poll(self, dt: float, now: float) -> None:
+        """The cloud (`KinectDevice.poll`), and, with lanes on, the first
+        person's joints read into them; asking for the people keeps the pose
+        model running."""
+        super().poll(dt, now)
+        lanes, pt = self._lane_set(), self.people_tracker
+        if lanes is None or pt is None:
+            return
+        pt.want()
+        self._heard = lanes.read(first_person(pt.people)) or self._heard
+
+    def feed(self, sources) -> None:
+        """The lanes' names, labels and rests published once per open, then
+        the vector (None until a joint has been seen)."""
+        lanes, scheme = self._lane_set(), self.feeds[0]
+        self._sources = sources                 # told on close that the lanes are gone
+        if lanes is None:
+            self._withdraw(scheme)
+            return
+        names = self.__dict__.setdefault("_lane_names", {})
+        if names.get("names") != lanes.index:
+            names.clear()
+            names["names"] = dict(lanes.index)
+        if sources.names.get(scheme) is not names["names"]:
+            sources.labels[scheme] = list(lanes.names)
+            sources.rests[scheme] = [0.5] * len(lanes.names)
+            sources.names[scheme] = names["names"]
+        sources.feed(scheme, None if np.all(np.isnan(lanes.values)) else lanes.values.copy())
+
+    def _withdraw(self, scheme: str) -> None:
+        sources = self.__dict__.pop("_sources", None)
+        if sources is not None:
+            for d in (sources.feeds, sources.labels, sources.rests, sources.names):
+                d.pop(scheme, None)
+
+    def close(self) -> None:
+        if self.feeds:
+            self._withdraw(self.feeds[0])
+        super().close()
 
     @property
     def people(self) -> tuple[Person, ...]:

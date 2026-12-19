@@ -20,8 +20,8 @@ The files' own verbs write a file and make **no undo step** (the trash is
 their net, ARCHITECTURE §3.10):
 
 - ``rename_patch``: the patch ``name`` of a renamable group (`RENAMABLE`)
-  called ``to`` (`Library.rename`: the file, the name inside it, every
-  install that names it);
+  called ``to`` (`Library.rename`: the file, the name inside it, the meta
+  controller's bank where it names it);
 - ``trash``: the patch ``name`` sent to the trash (`Library.delete`);
 - ``restore``: the trashed file the id names (its path, as `trash` lists
   it) put back (`Library.restore_trash`, never over a file);
@@ -30,7 +30,7 @@ their net, ARCHITECTURE §3.10):
 - ``move_patch``: the loadable patch ``name`` moved into ``folder`` (``""``: the
   top) (`Library.move`);
 - ``save_new``: the client's deck saved as a new loadable patch ``name``,
-  never over a file, taking the next empty pad (`Install.save_named`); with
+  never over a file, taking the next empty pad (`MetaState.save_named`); with
   ``folder`` the name is one leaf, a ``/`` in it part of the name
   (`harmless`), saved in that folder;
 - ``retake``, on the loadable patches: a new thumbnail of the client's deck's
@@ -40,12 +40,6 @@ their net, ARCHITECTURE §3.10):
   Mac from the next launch on, ``opens`` one of `library.LAUNCH_OPENS`
   (`Library.set_launch`).
 
-The install's verbs, on the id ``installs``, are the install's own steps
-(`Install.load` and `new` push theirs): ``install_open`` (``name``),
-``install_save`` (as ``name`` when given, else over its own file) and
-``install_new``. Opening or starting an install brings up its startup
-patch, as a person opening it always has.
-
 A verb that loads (``load``, ``step``, ``reset``, ``new``) lands a loadable
 patch **off air** unless it says ``air``: on a deck that is on air it is
 refused, so a client never replaces the look the room sees by default. With
@@ -54,10 +48,11 @@ the client is: its strip steps a module's patches on the deck that shows them.
 
 ``load`` with ``off_air`` loads a loadable patch onto the deck **off air**,
 whichever deck the client is on, by the meta controller's road
-(`DeckInstall.load_named`, a pad's): refused while the crossfader is between
+(`DeckMetaState.load_named`, a pad's): refused while the crossfader is between
 its ends or fading, and where there is no deck off air; the library says what
 loaded on its status line. With no meta controller it loads onto the
-client's one deck, as a pick always could.
+client's one deck, as a pick always could. A ``load``'s reply names the deck it landed
+on (``deck``, the panel's words for it) where there are two.
 
 Each is a batch of its own, in no gesture, and is the ``panel`` role's only
 (`clients.VERBS_OF`). Its undo step is the library's, where the library has
@@ -71,11 +66,11 @@ failed call, and the reply carries the same words.
 patch and the folder it is in, whether its values have moved off it,
 whether that patch has a file, its default, and the deck as the panel says
 it and whether it is on air. `listing(surface, by, group)` is the
-group's patches by name (``installs``: the installs), and `trash(surface,
+group's patches by name, and `trash(surface,
 by)` the files the trash holds, each with its group's word; both list a
 folder, so they are asked on a poll, never once a frame. `lines(surface,
-by)` is the library's warning, error and status lines, the install as
-the panel shows it and where the library is (`where`). `files(surface, by, group)`
+by)` is the library's warning, error and status lines, the meta controller's
+save and where the library is (`where`). `files(surface, by, group)`
 is what a file dialog opens on: the group's folder, the folder its current
 patch's file is in, its patches by name, the name a new save would take, and
 the name a file is listed by; it reads the disk, so it is asked when a dialog
@@ -96,7 +91,6 @@ from typing import Any
 
 from ..groupwords import group_word
 from ..library import (
-    INSTALLS,
     LAUNCH_OPENS,
     LAUNCH_STARTUP,
     LOADABLE,
@@ -108,7 +102,6 @@ from ..library import (
 )
 from .clients import PANEL
 from .commands import FILE_VERBS as FILES
-from .commands import INSTALL_VERBS as INSTALL
 from .refusal import BAD_COMMAND, BAD_VALUE, NOTHING, REFUSED, ROLE, Refusal
 
 LOADS = ("load", "step", "reset", "new")    # the verbs that load: off air unless they say air
@@ -178,8 +171,8 @@ def read(surface: Any, by: Any, group: str, *, dirty: bool = True) -> dict[str, 
 
 
 def listing(surface: Any, by: Any, group: str) -> list[str] | Refusal:
-    """Group `group`'s patches by name on client `by`'s deck (`Library.list`);
-    ``installs``: the installs by stem (`Install.list`). It lists a folder.
+    """Group `group`'s patches by name on client `by`'s deck (`Library.list`).
+    It lists a folder.
     A folder that cannot be listed is said on the library's error line."""
     if (why := bad_group(group) or _panel_only(by, "the library's files")) is not None:
         return why
@@ -188,7 +181,7 @@ def listing(surface: Any, by: Any, group: str) -> list[str] | Refusal:
     if lib is None:
         return Refusal(REFUSED, f"{surface.words(deck)} has no library")
     try:
-        return lib.install.list() if group == INSTALLS else lib.list(group)
+        return lib.list(group)
     except (LibraryError, OSError) as e:
         lib.error = f"library: {e}"
         return Refusal(REFUSED, lib.error)
@@ -217,11 +210,9 @@ def trash(surface: Any, by: Any) -> list[dict[str, str]] | Refusal:
 def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refusal:
     """The library's lines on client `by`'s deck (``warning``, ``error``,
     ``status``), how many times each of ``status`` and ``warning`` was said
-    (``said``: the same words said again are news again), and its install as
-    the panel shows it (``install``: its ``name``, ``path``, ``stem``, and
-    ``dirty`` while the live state
-    differs from its file; None with `dirty` false, since it compares every
-    meta param), ``where`` (`where`), ``machine``, the folder this Mac's
+    (``said``: the same words said again are news again), why the meta
+    controller's last save failed (``meta``, "" while it saves), ``where``
+    (`where`), ``machine``, the folder this Mac's
     own files are kept in (`Library.machine`), and ``launch``, what a launch
     opens here (`Library.launch`). Cheap enough to read a frame."""
     if (why := _panel_only(by, "the library's lines")) is not None:
@@ -230,12 +221,10 @@ def lines(surface: Any, by: Any, *, dirty: bool = True) -> dict[str, Any] | Refu
     lib = library_of(deck)
     if lib is None:
         return Refusal(REFUSED, f"{surface.words(deck)} has no library")
-    inst = lib.install
-    path = getattr(inst, "path", None)
+    saver = getattr(getattr(lib, "base", lib), "meta_saver", None)
     return {"warning": lib.warning, "error": lib.error, "status": lib.status,
             "said": {k: int(v) for k, v in (getattr(lib, "said", None) or {}).items()},
-            "install": {"name": inst.name, "path": str(path) if path else None,
-                        "stem": inst.stem, "dirty": bool(inst.is_dirty()) if dirty else None},
+            "meta": str(getattr(saver, "error", "") or ""),
             "where": where(lib), "machine": str(getattr(lib, "machine", lib.home)),
             "launch": getattr(lib, "launch", LAUNCH_STARTUP)}
 
@@ -249,8 +238,8 @@ def where(lib: Any) -> list[list[Any]]:
     machine = getattr(lib, "machine", root)
     missing = getattr(lib, "missing", None)
     if missing is not None and missing.name == NO_LIBRARY:
-        out = [[("library: none set — saves are off (put [library] path in "
-                 "config.toml, then restart)"), True]]
+        out = [[("library: none set — saves are off (put library.path in "
+                 "machine.json, then restart)"), True]]
     elif missing is not None:
         out = [[f"library: {missing} — not found, saves are off (restart once it is there)", True]]
     else:
@@ -300,9 +289,12 @@ def files(surface: Any, by: Any, group: str, *, off_air: bool = False,
     none): ``home``, the group's folder; ``folder``, the folder its current
     patch's file is in, else ``home``; ``current``; ``items``, its patches by
     name; for the loadable patches ``save_name``, the name a one-press save of
-    the client's deck would give (`Install.next_save_name`); and with `at`, a
+    the client's deck would give (`MetaState.next_save_name`); and with `at`, a
     file's path, ``at``: the name that file is listed by (`Library.name_at`),
-    None for a file that is no patch of the group."""
+    None for a file that is no patch of the group, ``there``: whether a file is
+    there, and ``save_name``'s for it, ``saves_as``: the name a save at that
+    place takes, None for a place outside the group's folder. So a dialog's
+    pick is read where the library is, never by the panel's process."""
     if (why := bad_group(group)) is not None:
         return why
     if not isinstance(off_air, bool):
@@ -333,10 +325,28 @@ def files(surface: Any, by: Any, group: str, *, off_air: bool = False,
         "items": lib.list(group),
     }
     if group == LOADABLE:
-        out["save_name"] = own.install.next_save_name()
+        out["save_name"] = own.meta_state.next_save_name()
     if at is not None:
         out["at"] = lib.name_at(Path(at), group)
+        out["there"] = Path(at).exists()
+        out["saves_as"] = save_name(home, Path(at))
     return out
+
+
+def save_name(home: Path, path: Path) -> str | None:
+    """The patch name a file picked in a save dialog stands for: its folder under
+    the group's folder `home` and its file name less ``.json`` (``party/moo final``);
+    None for a place outside that folder."""
+    path = Path(path)
+    stem = path.name[:-5] if path.name.lower().endswith(".json") else path.name
+    try:
+        rel = path.parent.resolve().relative_to(Path(home).resolve())
+    except (ValueError, OSError):
+        return None
+    folder = rel.as_posix()
+    if not stem.strip():
+        return None
+    return stem if folder in ("", ".") else f"{folder}/{stem}"
 
 
 def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
@@ -345,7 +355,7 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
     lib = library_of(deck)
     if lib is None:
         return Refusal(REFUSED, f"{words} has no library")
-    if cmd.verb in FILES or cmd.verb in INSTALL:
+    if cmd.verb in FILES:
         return _file(lib, cmd)
     group, args = cmd.id, cmd.args
     if (why := bad_group(group)) is not None:
@@ -373,7 +383,10 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
         name = args["name"]
         if name not in lib.list(group):
             return Refusal(NOTHING, f"no patch {name!r} in {group}")
-        return _landing(lib, verb, group, lambda: lib.load(group, name), name)
+        land = _landing(lib, verb, group, lambda: lib.load(group, name), name)
+        if surface.meta is None:
+            return land
+        return lambda: {**land(), "deck": words}
     if verb == "step":
         by = args["by"]
         if by not in (1, -1) or isinstance(by, bool):
@@ -408,7 +421,7 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
 
 
 def _file(lib: Any, cmd: Any) -> Landing | Refusal:
-    """A files' or an install's verb `cmd` checked on library `lib`: its
+    """A files' verb `cmd` checked on library `lib`: its
     landing, or why not. A folder that cannot be listed while it is checked
     is said on the library's error line and refused; what the library
     refuses as it lands is said on its warning line (a rename, a restore, an
@@ -430,21 +443,6 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
             return Refusal(NOTHING, f"no file {group} in the trash")
         return _landing(lib, verb, item.group,
                         lambda: {"name": lib.restore_trash(item)}, warn=True, at=group)
-    if verb in INSTALL:
-        if group != INSTALLS:
-            return Refusal(BAD_COMMAND, f"{verb} acts on {INSTALLS}, not {group!r}")
-        inst = lib.install
-        if verb == "install_open":
-            name = args["name"]
-            if name not in inst.list():
-                return Refusal(NOTHING, f"no install {name!r}")
-            return _landing(lib, verb, group, lambda: {"name": name, "missing": inst.load(name)})
-        if verb == "install_save":
-            name = args.get("name")
-            if name is not None and not name.strip():
-                return Refusal(BAD_VALUE, "an install needs a name")
-            return _landing(lib, verb, group, lambda: (inst.save(name), {"name": inst.name})[1])
-        return _landing(lib, verb, group, lambda: (inst.new(), {"name": inst.name})[1])
     if (why := bad_group(group)) is not None:
         return why
     if verb == "save_new":
@@ -460,8 +458,8 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
             name = f"{folder}/{name}" if folder else name
 
         def save() -> dict[str, Any]:
-            if not lib.install.save_named(name):    # said on the library's own lines
-                raise RuntimeError(lib.install.bank_error or f"{name}: not saved")
+            if not lib.meta_state.save_named(name):    # said on the library's own lines
+                raise RuntimeError(lib.meta_state.bank_error or f"{name}: not saved")
             return {"name": lib.current(LOADABLE)}
         return _landing(lib, verb, group, save, warn=True)
     if verb == "launch_opens":
@@ -510,7 +508,7 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
 
 def _off_air(surface: Any, name: str) -> Landing | Refusal:
     """Loadable patch `name` loaded onto the deck off air by the meta
-    controller's road (`DeckInstall.load_named`), or why not."""
+    controller's road (`DeckMetaState.load_named`), or why not."""
     meta = surface.meta
     if (why := meta.bars_load()) is not None:
         return Refusal(REFUSED, f"{name}: {why}")
@@ -549,8 +547,8 @@ def _landing(lib: Any, verb: str, group: str, call: Callable[[], Any],
             lib.error = f"library: {e}"
             raise RuntimeError(lib.error) from e
         out: dict[str, Any] = {"verb": verb, "id": at if at is not None else group,
-                               "current": lib.current(group) if group and group != INSTALLS else None}
-        if verb in FILES or verb in INSTALL:
+                               "current": lib.current(group) if group else None}
+        if verb in FILES:
             out.update(got)
             return out
         if verb == "load" and isinstance(got, list):

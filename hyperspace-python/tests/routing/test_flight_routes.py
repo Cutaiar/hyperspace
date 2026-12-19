@@ -44,9 +44,9 @@ class Tilt(FakePad):
 def rig(tmp_path):
     audio, _ = engine()
     view = ViewState()
-    reg = build_registry(view, Control(audio), audio, Library(tmp_path).install)
+    reg = build_registry(view, Control(audio), audio, Library(tmp_path).meta_state)
     declare_nodes(reg, "camera", [CAM])
-    table = Bindings.load(tmp_path / "bindings.json")
+    table = Bindings.load(tmp_path / "desk.json")
     router = Router(reg, table)
     cam = view.nodes[CAM]
     cam.aim_sandbox(Sphere((0.0, 0.0, 0.0), 40.0))      # room to fly in the free zone

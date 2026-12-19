@@ -22,7 +22,7 @@ holds no row on it: the panel keeps its own rows and acts on them itself.
   reaches a machine whose file was written before it. A file this build does
   not read is refused in words and left as it is, and the factory's stand
   in. The panel never writes it; `tools/migrate_library.py` writes the
-  differences (`differences`) an older ``bindings.json``'s rows make.
+  differences (`differences`) the panel rows of an old binding table make.
 - **Keys** (`keys`): the panel's key rows, each frame, from the edges the
   loop reads (`app.frame`). A chord is settled over the panel's rows and the
   engine's on the same key together, as one table would: ``key:B`` and
@@ -374,7 +374,7 @@ def _field_refusal(d: dict[str, Any]) -> str | None:
 
 
 def dumps(rows: Iterable[Row]) -> str:
-    """A table's file text: one row per line, as ``bindings.json`` is written."""
+    """A table's file text: one row per line, as ``meta.desk`` is written."""
     lines = ",\n".join(f"  {json.dumps(r.to_json(), ensure_ascii=False)}" for r in rows)
     return f'{{\n "schema": "{SCHEMA}",\n "bindings": [\n{lines}\n ]\n}}\n'
 

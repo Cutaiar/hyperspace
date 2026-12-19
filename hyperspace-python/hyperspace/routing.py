@@ -2,7 +2,8 @@
 
 Keys, the gamepad, a MIDI controller and the analyzer's lanes share one
 table: a list of `Binding` rows, each "this source does this op to
-this param", persisted as one JSON file (`bindings.json`). app.py's
+this param", the meta controller's rows persisted in this Mac's store
+(`meta.desk`, `DeskPlace`). app.py's
 `Keys` / gamepad's `Pad` and midi.py's `MidiIO` are the *adapters*: they
 poll hardware and look up the rows of their scheme. The analyzer is a
 source like any other, read by the `Router` once per frame.
@@ -39,7 +40,7 @@ Sources are one string, ``scheme:address``:
   lfo:<i>          LFO i's output in [0, 1], resting at 0.5 (lfo.py)
   hand:<name>      an Ultraleap hand lane by name (hands/core.py `Layout`):
                    an axis's output in [0, 1]
-                   as `[hands] dofs` spells it (``hand:left.x`` …
+                   as the hands' `dofs` spell it (``hand:left.x`` …
                    ``hand:right.yaw``), a hand's presence
                    (``hand:left.present``), a pinch switch
                    (``hand:right.pinch.index`` … ``.pinky``; the `when`
@@ -55,7 +56,7 @@ Sources are one string, ``scheme:address``:
                    "target": "bridge:3", "op": "send"}`` sends it out on a
                    sink port (``<role>:<channel>``); ``lane@<id>:<i>`` and
                    ``lane@<id>:*`` are a sink row's other sources. The
-                   meta controller's rows (bindings.json), never performers
+                   meta controller's rows (meta.desk), never performers
                    (`SINK_OP`, `sink_values`)
 
 Numeric addresses are 0-based (``lfo:0`` is "LFO 1", ``hand:0`` the first
@@ -141,7 +142,7 @@ One performer per parameter — the model::
 
 A *performer* is an enabled row whose source is a continuous scheme
 (`is_continuous`: anything but a key, pad, D-pad or MIDI row — which
-continuous schemes this environment has is the device registry's, `Router.schemes`)
+continuous schemes there are is the device registry's, `Router.schemes`)
 and whose op is in MOD_OPS. A target has at most one:
 `Bindings.add` / `bind` raise `Owned(existing, new)` when another enabled
 performer already has it (`Bindings.owner`), and the caller asks — the
@@ -210,7 +211,7 @@ is the driven value, not the idle one.
 The house presets carry the same routes on bases of 1, so a plane
 keeps its un-driven spin and a lane rides on top.
 
-The file (``bindings.json``, schema ``hyperspace.bindings/18``) holds the
+The store's ``meta.desk`` (`DeskPlace`, schema ``hyperspace.bindings/18``) holds the
 **meta controller's controls**: the keys, the pad, and the
 invariant and global-layer MIDI rows — never a row that moves the panel
 (its page, its windows: the panel's own table, `ui_nav`) — never a performer row, a
@@ -266,7 +267,7 @@ from typing import Any, NamedTuple, Protocol
 
 import numpy as np
 
-from . import apc40, envelope, lfo, modgraph, modifiers, motion, seq_page, writes
+from . import apc40, envelope, lfo, machinestore, modgraph, modifiers, motion, seq_page, writes
 from . import undo as undo_steps
 from .bands import BANDS, CEIL
 from .modifiers import Modifier, ModState
@@ -320,9 +321,9 @@ from .view import before_id_rule
 
 SCHEMA = "hyperspace.bindings/18"
 SCHEMA_VERSION = 18
-FILE = "bindings.json"
+FILE = "bindings.json"     # the old file of the rows: tools/migration reads it
 # the factory meta table as a file (`write_factory`): what a fresh
-# bindings.json holds — outside library/, since it is no group's loadable patch
+# meta.desk holds — outside library/, since it is no group's loadable patch
 FACTORY_FILE = Path(__file__).with_name("bindings.default.json")
 
 # the modulator banks (modbank.py) the modulation patch knows,
@@ -363,7 +364,7 @@ HOLD_S = 0.6       # midi.HOLD_S is the note's; tests hold the two equal
 # ``lane@<id>:*`` for every lane from the row's channel on) sent to a sink port,
 # ``<role>:<channel>`` (a device's `sinks`: the bridge's lane k, a
 # `midi-out`'s lane k). Its op is `SINK_OP`; it is the meta controller's
-# (bindings.json keeps it), never a performer, never asks
+# (meta.desk keeps it), never a performer, never asks
 # Replace / Keep, and nothing in the modulation pass reads it — the sink
 # device does, after `reg.apply()` (`sink_values`)
 SINK_OP = "send"
@@ -405,8 +406,8 @@ SEQ_PAGE_SOURCE = f"note:0:{apc40.N_SEND_A}"
 # than a slow frame, so one knob turn is still one undo step
 # (tests/undo/test_gestures.py pins the two together). A bare table has it off —
 # the adapter then applies the knob unsmoothed, to the bit;
-# SLEW_DEFAULT_S is what the app sets on its table before the show's
-# meta controller values land (app.main), so a show that saved the number keeps it.
+# SLEW_DEFAULT_S is what the app sets on its table before the meta
+# controller's values land (app.main), so a meta controller that saved the number keeps it.
 SLEW_PARAM = "desk.slew"
 SLEW_MAX_S = 0.25
 SLEW_DEFAULT_S = 0.08
@@ -454,7 +455,7 @@ APC_NEW_ROWS = (
 # Undo and redo are on both ⌘ and Ctrl: ⌘Z / Ctrl+Z fire `edit.undo`,
 # ⌘⇧Z / Ctrl+⇧Z fire `edit.redo` — a chord fires only its own row
 # (`Router.keys`). Home (fn ← on a laptop) fires `preset.home`, which loads
-# the show's startup loadable patch.
+# the meta controller's startup loadable patch.
 LOOP_KEY_ROWS = (
     ("R", "shape.1.reset", "fire"),
     *[(f"F{k + 1}", f"preset.load.{k}", "fire") for k in range(F_KEYS)],
@@ -996,13 +997,13 @@ def sink_refusal(b: Binding) -> str | None:
 
 def sink_rows_from_send(role: str, send: Iterable, lanes: int | None = None
                         ) -> tuple[list[Binding], list[str]]:
-    """The bridge's old ``[bridge] send`` list as sink rows on `role`
+    """The bridge's ``send`` list as sink rows on `role`
     translated once: (rows, what could not be). Slot k of the
     list — "lane@analyzer:*", "lane@analyzer:3", "param:shape.1.bright" in
     lane order, the stars expanded — becomes the row on ``<role>:<k>``. A
     star is one row, on its first channel, and takes `lanes` channels (the
     default band layout's count when None) before the next entry, as the
-    old list did on an install with that many bands (`sink_values`: a row on a
+    old list did on a meta controller with that many bands (`sink_values`: a row on a
     channel a star also fills wins it)."""
     n = len(BANDS) if lanes is None else int(lanes)
     rows: list[Binding] = []
@@ -1081,10 +1082,60 @@ def sink_values(rows: Iterable[Binding], reg: Registry, analyzer=None) -> dict[i
     return out
 
 
-def bindings_path(home: Path | str | None = None) -> Path:
-    """Where the table lives: <home>/bindings.json, home = the working
-    directory unless told otherwise."""
-    return Path(home if home is not None else ".") / FILE
+DESK = "desk"     # the store's `meta` key that holds the meta controller's rows
+
+
+class DeskPlace:
+    """The meta controller's rows in this Mac's store (``meta.desk`` of
+    ``<machine>/machine.json``), read and written as the table's file would be
+    (`exists`, `read_text`, `write_text`, `name`, `parent`). The meta
+    controller's own saver (`metastore`) never writes this key."""
+
+    def __init__(self, machine: Path | str):
+        self.machine = Path(machine)
+        self.parent = self.machine            # where an old MIDI map would wait
+        self.name = f"{machinestore.FILE}'s {machinestore.META}.{DESK}"
+
+    def __repr__(self) -> str:
+        return f"DeskPlace({str(self.machine)!r})"
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, DeskPlace) and other.machine == self.machine
+
+    def __hash__(self) -> int:
+        return hash(("desk", self.machine))
+
+    def __fspath__(self) -> str:
+        return str(self.machine / machinestore.FILE)
+
+    @property
+    def parents(self):
+        return (self.machine / machinestore.FILE).parents
+
+    def stat(self):
+        """The store file's: what a write of the rows moves."""
+        return (self.machine / machinestore.FILE).stat()
+
+    def exists(self) -> bool:
+        return DESK in machinestore.read(self.machine, machinestore.META)
+
+    def read_text(self) -> str:
+        """The rows' document as text; OSError with none."""
+        got = machinestore.read(self.machine, machinestore.META).get(DESK)
+        if got is None:
+            raise FileNotFoundError(self.name)
+        return json.dumps(got)
+
+    def write_text(self, text: str) -> int:
+        """`text` (a table's document) as the key; OSError when the store would not take it."""
+        machinestore.write(self.machine, machinestore.META, {DESK: json.loads(text)})
+        return len(text)
+
+
+def bindings_path(home: Path | str | None = None) -> Any:
+    """Where the table lives: the meta controller's rows in the store under
+    `home` (`DeskPlace`), home = the working directory unless told otherwise."""
+    return DeskPlace(home if home is not None else ".")
 
 
 def keymap() -> list[Binding]:
@@ -1540,7 +1591,7 @@ def register_desk(reg: Registry, table: Bindings) -> None:
     saves instead of loading (midi.py); never saved, never performed.
     `desk.fine`: the desk's FINE held, the same shape. And
     `desk.slew`: the table's knob smoothing, a shared meta param
-    a show keeps and no loadable patch may name. The first table a registry meets
+    the meta controller keeps and no loadable patch may name. The first table a registry meets
     keeps each. Every one is a shared meta param (group `desk`),
     so a deck's registry hands it to the meta controller registry and a second
     deck finds it there — declared once; each reads and writes the meta controller
@@ -1714,7 +1765,7 @@ def dumps_doc(d: dict) -> str:
 
 
 def is_meta_row(b: Binding) -> bool:
-    """A row `bindings.json` keeps: anything but a performer
+    """A row `meta.desk` keeps: anything but a performer
     row (push / position, disabled ones too) and a patch-layer MIDI row —
     those are the loaded patch's. A sink row (`SINK_OP`) is
     the meta controller's."""
@@ -1723,21 +1774,21 @@ def is_meta_row(b: Binding) -> bool:
     return b.op not in MOD_OPS and not (b.layer == "preset" and b.is_midi)
 
 
-# what a refused `bindings.json` is told: the tool that lifts an older one
+# what a refused `meta.desk` is told: the tool that lifts an older one
 MIGRATE_TOOL = "tools/migrate_library.py"
-# midi.py's old map, which the tool reads into a `bindings.json` where none is
+# midi.py's old map, which the tool reads into a `meta.desk` where none is
 MIDI_MAP = "midi_map.json"
-MIDI_MAP_WORDS = ("bindings: no bindings.json, but {file} — run " + MIGRATE_TOOL
+MIDI_MAP_WORDS = ("bindings: no meta controller rows yet, but {file} — run " + MIGRATE_TOOL
                   + " to read it into one. Nothing is written until then")
-MIDI_MAP_UNSEEN_WORDS = ("bindings: no bindings.json, and the MIDI map config.toml names can't "
-                         "be looked at ({why}) — fix [midi] map, or run " + MIGRATE_TOOL
+MIDI_MAP_UNSEEN_WORDS = ("bindings: no meta controller rows yet, and the MIDI map an old config.toml "
+                         "names can't be looked at ({why}) — fix its [midi] map, or run " + MIGRATE_TOOL
                          + ". Nothing is written until then")
 
 
 def old_midi_map(home: Path) -> Path | None:
     """The old MIDI map waiting in `home` for the tool, or None: the file
-    `config.toml`'s ``[midi] map`` (or its first MIDI ``[[devices]]`` entry's
-    `map`) names, relative to `home`, when the key is there, else
+    an old ``config.toml`` left in `home` names in ``[midi] map`` (or in its first
+    MIDI ``[[devices]]`` table's `map`), relative to `home`, when the key is there, else
     ``midi_map.json``; only if it exists. None of its rows are
     read, and nothing else of the config. OSError, naming the map, when
     whether it exists can't be told (a ``~user`` no one is, a folder that
@@ -1816,7 +1867,7 @@ META_TABLE_ATTRS = ("path", "profile", "slew", "pad_feel", "said", "midi_roles",
 
 class MetaTable:
     """The meta controller's half of the binding table: the meta controller's rows
-    and the file they live in — `bindings.json`, which holds only them
+    and the file they live in — `meta.desk`, which holds only them
     (`is_meta_row`: key, pad, hat, invariant and global-layer MIDI rows,
     sink rows) — and the meta controller's own state: the knob smoothing
     (`desk.slew`), the pad's feel, the desk's layer latch per MIDI role
@@ -1834,7 +1885,7 @@ class MetaTable:
     table) and written here: `to_json`, `dumps`, `write`."""
 
     # knob smoothing in seconds (`desk.slew`, register_desk; midi.py reads
-    # it): the meta controller's — a show keeps it, bindings.json never does. On
+    # it): the meta controller's — its `values` keep it, meta.desk never does. On
     # the class, so a meta controller from before a hot reload has it too
     slew: float = 0.0
     # the surface page up on the desk (`Bindings.page`): the desk's, so it
@@ -1855,7 +1906,7 @@ class MetaTable:
     refused: bool = False
     # the MIDI devices' roles (the device registry sets them,
     # `DeviceRegistry.midi_roles`: the desk of this table's profile first,
-    # then `[[devices]]` order): an unqualified MIDI row is the first
+    # then the device set's order): an unqualified MIDI row is the first
     # one's, another device's rows carry its role (``cc@launch:0:7``).
     # Empty — a bare table, the tests' — every unqualified row is the
     # one desk's, as before
@@ -1867,7 +1918,7 @@ class MetaTable:
     # ``pad@p2:S``). Empty — a bare table — names no role
     primaries: dict[str, str] = {}  # noqa: RUF012 — never mutated: replaced whole
     # the schemes delivered as rows, never read as lanes (`_check`): the
-    # table's own kinds, and any a device of this environment adds (`Router.use`)
+    # table's own kinds, and any a listed device adds (`Router.use`)
     row_schemes: tuple[str, ...] = ROW_SCHEMES
 
     def __init__(self, path: Path | None = None, profile: str = "apc40"):
@@ -2000,6 +2051,13 @@ class MetaTable:
         written over a file the launch refused (`refused`): it stays as the
         owner had it for the tool that lifts it, and `error` says why."""
         if self.path is None or self.refused:
+            return
+        if isinstance(self.path, DeskPlace):
+            try:
+                self.path.write_text(self.dumps(rows))
+                self.error = ""
+            except OSError as e:
+                self.error = f"bindings: {e}"
             return
         try:
             # a temp file beside it, then renamed over: a crash
@@ -2190,7 +2248,7 @@ class Bindings:
         stays as it is (`MetaTable.refused`) for `tools/migrate_library.py`,
         which lifts an older one. With no file but an old MIDI map waiting
         (`old_midi_map`), the table is refused the same way, so no write
-        makes a ``bindings.json`` before the tool has read the old map."""
+        makes a ``meta.desk`` before the tool has read the old map."""
         try:
             old = (old_midi_map(path.parent) if path is not None and not path.exists()
                    else None)
@@ -2728,7 +2786,7 @@ class Bindings:
 
     def _lane_only(self, b: Binding) -> bool:
         """Is `b`'s source read only as a lane — continuous, and not a
-        scheme some device of this environment delivers as rows (`row_schemes`)?"""
+        scheme some listed device delivers as rows (`row_schemes`)?"""
         if b.scheme == PAIR_SCHEME and b.op == "step":   # `Router.pad`'s row
             return False
         return is_continuous(b.scheme) and b.scheme not in getattr(self, "row_schemes", ())
@@ -2815,7 +2873,7 @@ class Bindings:
         """Right-click → Unbind: the loaded patch's desk rows on `pid` go
         — the loadable patch is edited, not saved, so no file is
         written; a meta row (invariant or global) stays, it is edited in
-        `bindings.json`. Returns the rows removed."""
+        `meta.desk`. Returns the rows removed."""
         gone = [b for b in self.bindings
                 if b.target == pid and b.is_midi and b.layer == "preset"]
         self.bindings = [b for b in self.bindings if not any(b is g for g in gone)]
@@ -4291,7 +4349,7 @@ def _modifier_node(m) -> str:
 # --------------------------------------------------------------- factory file
 
 def write_factory(path: Path = FACTORY_FILE) -> Path:
-    """Export the factory meta table — the file a fresh `bindings.json`
+    """Export the factory meta table — the file a fresh `meta.desk`
     would be (`python -m hyperspace.routing`); tests/routing/test_factory_table.py guards it
     against drift. Outside the library tree: it is no group's loadable patch."""
     path.write_text(Bindings.factory().dumps())

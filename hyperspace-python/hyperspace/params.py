@@ -28,8 +28,8 @@ after a hot reload or after an analyzer's trackers are made afresh at its
 source's rate (getters go through ``Listener.chain``, not a captured analyzer).
 
 Two flags say what a param is *for*: ``persist`` (it belongs in a
-snapshot — a loadable patch's values when its group is performance, a project's
-meta controller part when it is meta controller, `part_of`; off for transient UI state,
+snapshot — a loadable patch's values when its group is performance, the meta
+controller's values when it is meta controller, `part_of`; off for transient UI state,
 transport and triggers) and ``modulatable``
 (a continuous source such as an audio lane may drive it — off for things
 like which screen the output is on). An ``alias`` (band.sel.*, band.ctl.*) is neither.
@@ -229,7 +229,7 @@ SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.sel
 # step and no dirty dot
 POSE_IDS = tuple(f"{SHAPE}.phase.{name}" for name in PLANE_NAMES)
 # the meta controller's params that are one per `Deck`. They
-# close over one deck (`preset.*` its `DeckInstall`, `deck.chase` its registry's
+# close over one deck (`preset.*` its `DeckMetaState`, `deck.chase` its registry's
 # `chasing`, `totem.*` and `poi.*` their `on_reg`), so they cannot be a shared meta param,
 # which `Registry.add` makes one object on every deck. They count as the meta controller's
 # for `routing.meta_refusal` and the one-layer test, and stay each deck's own object.
@@ -320,7 +320,7 @@ class Param:
     # no further, nothing is written. None: nobody asks
     touched: Callable[[float], bool] | None = field(repr=False, default=None)
     # what the param is for
-    persist: bool = True         # belongs in a snapshot: a loadable patch or a project's session (part_of)
+    persist: bool = True         # belongs in a snapshot: a loadable patch or the meta controller's values (part_of)
     modulatable: bool = True     # a lane may drive it; never on a meta param (`__post_init__`)
     alias: bool = False          # a view onto another param (band.sel.*)
     # modulation state — runtime only
@@ -1437,7 +1437,7 @@ class MetaRegistry(Registry):
     here is added to or removed from every deck at once, in the order it
     came. A patch param is refused: it is a deck's."""
 
-    # the launch readings of the sticks' dials ({"L": …, "R": …}; `app._dial_launch`), set
+    # the launch readings of the sticks' dials ({"L": …, "R": …}; `gamepad.DIAL_DEFAULT`, app.py), set
     # before any deck's registry is built: where each deck's start, and so the fresh values
     # a loadable patch naming none gets. None: `DIAL_SIDES`'s defaults
     dial_launch: dict[str, str] | None = None
@@ -1445,14 +1445,14 @@ class MetaRegistry(Registry):
     def __init__(self):
         super().__init__()
         self._decks: list[Any] = []       # weak references to the following registries
-        # values of analyzers this environment does not list yet, by id
+        # values of analyzers the device registry does not list yet, by id
         # (`hold`): landed when the analyzer is listed (`build_meta`)
         self.held: dict[str, Any] = {}
 
     def hold(self, values: dict[str, Any]) -> list[str]:
         """Keep each value of `values` that is an analyzer device's
-        (`is_analyzer_id`) until that analyzer is listed — a show's tuning
-        lands before the devices open; returns the ids it did not keep."""
+        (`is_analyzer_id`) until that analyzer is listed — the meta controller's
+        tuning lands before the devices open; returns the ids it did not keep."""
         held = self.__dict__.setdefault("held", {})
         rest = []
         for pid, v in values.items():
@@ -2744,8 +2744,8 @@ def build_registry(view, control, audio, bank=None, fx=None,
     effects' values, the dream's among them, `dream.<n>.*`) — a
     fresh one stands in when there is no renderer — and `media` (media.channels.MediaState, the
     channels the ``channel.<c>.*`` params write; kept as ``r.media``, the
-    one the loadable patch's bins and the renderer read). `bank` is the open project
-    (library.Install), whose loadable patch slots the ``preset.*`` params
+    one the loadable patch's bins and the renderer read). `bank` is the meta controller
+    (library.MetaState), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to
     restart the process (``app.restart``; app.py polls a flag) — a no-op
     without a host. The panel adds nothing: its own state is no param.
@@ -2842,8 +2842,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
 
     # ---- the analyzer devices ----
     # One block per analyzer the engine lists (`AudioEngine.listed`), each
-    # under ``band.<id>.``, group `analyzer`: its layout as text (what a
-    # show saves; landing it rebuilds this block), its three master knobs,
+    # under ``band.<id>.``, group `analyzer`: its layout as text (what the
+    # meta controller keeps; landing it rebuilds this block), its three master knobs,
     # a strip per band and each band's reset.
     def analyzer_params(lst) -> None:
         g = "analyzer"
@@ -2867,7 +2867,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
 
         r.text(f"{pre}.layout", f"{lst.label} layout",
                lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
-               tip="The analyzer's bands, where each listens. Saved with the show.")
+               tip="The analyzer's bands, where each listens. Kept by the meta controller.")
         master_params(pre, lst.label, ch, g)
         for i, name in enumerate(ch().band_names):
             band_params(f"{pre}.{i}", (lambda i=i: i),
@@ -3051,7 +3051,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
     media channels' (`media`, the deck's `Channels`), the
     shape's look, spin and placement, the clouds' and the hands' looks, the
     effects (the dream among them), the macros — and the bank's
-    (`bank`, the show's loadable patch slots, which load into this deck), on a
+    (`bank`, the meta controller's loadable patch slots, which load into this deck), on a
     registry that follows `meta_reg` (the meta controller's params by reference: one
     `Param` in every deck). `meta_reg` None: a fresh one of its own. The
     other arguments are `build_registry`'s."""
@@ -3137,7 +3137,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                          "own from → to. Own it with a hand or LFO to ride the depths.")
 
     # ---- the loadable patch bank ----
-    if bank is not None:                   # library.Install: the bank of loadable patch names
+    if bank is not None:                   # library.MetaState: the bank of loadable patch names
         g = "preset"
         names = lambda: [n or f"SLOT {k + 1}" for k, n in enumerate(bank.bank)]
         # active is −1 until a loadable patch loads: no choice selected, no LED lit
@@ -3153,7 +3153,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                # SAVE held and a pad tapped: a new loadable patch into
                # that slot, filled or empty; the old loadable patch stays listed
                save_into=bank.save_into,
-               tip="The install's twenty-four pads: the desk's clip rows 1, 4 and 5, the "
+               tip="The meta controller's twenty-four pads: the desk's clip rows 1, 4 and 5, the "
                    "first eight on F1–F8. Each one points at a patch — the whole "
                    "performance: the look, its routes, its LFOs and macros, never the "
                    "tempo, the hands or the analyzer. Hold SAVE (track 8's clip stop) "
@@ -3197,11 +3197,11 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                   group=g,
                   tip="Load the previous patch of the PATCHES section's list into the deck "
                       "off air, wrapping at the start. The room does not move.")
-        # home: the show's startup loadable patch. Lit
-        # while the show names one — the light the desk's OVERDUB shows
+        # home: the meta controller's startup loadable patch. Lit
+        # while it names one — the light the desk's OVERDUB shows
         r.trigger("preset.home", "Home", bank.home, group=g,
                   lit=lambda: bool(bank.startup),
-                  tip="Home: load this install's startup patch into the deck off air — "
+                  tip="Home: load the meta controller's startup patch into the deck off air — "
                       "the Home key (fn ← on a laptop) and OVERDUB (B11) on the desk. "
                       "The room does not move. The line at the foot of the window says "
                       "whether ⌘Z takes it back.")

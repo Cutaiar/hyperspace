@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from hyperspace import machinestore
 from hyperspace.media import record
 from hyperspace.media.record import PRESETS, Pace, Recorder, cover, preset_of
 
@@ -315,7 +316,9 @@ def test_the_choice_is_this_macs_and_stands_at_the_next_launch(tmp_path, monkeyp
     rec.choose(preset="hd", audio="device:BlackHole 2ch")
     again = Recorder(home=tmp_path)
     assert again.preset.key == "hd" and again.audio == "device:BlackHole 2ch"
-    (tmp_path / record.HERE).write_text("[not a dict]")
+    assert machinestore.read(tmp_path, machinestore.RECORD) == {
+        "preset": "hd", "audio": "device:BlackHole 2ch"}
+    machinestore.write(tmp_path, machinestore.RECORD, {"preset": 3})
     assert Recorder(home=tmp_path).preset.key == "reel"
 
 

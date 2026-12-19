@@ -1,0 +1,334 @@
+"""The panel over the wire: its hello makes its session on the engine's side,
+on the meta controller's panel pointer; a ``read`` answers the named
+`Surface` reads a panel makes, together, refusing the rest in words, within
+its time on the frame; and `PanelClient` over `remote.RemoteSurface` reads
+through a mirror that costs one request a panel frame once warm, while its
+batches land through the engine's frame and their replies reach it."""
+
+from __future__ import annotations
+
+import time
+from collections import deque
+from types import SimpleNamespace
+
+import pytest
+from support.wire import Engine as Served
+
+from hyperspace import surface, ui_client
+from hyperspace.surface import Batch, Command, Refusal, Reply
+from hyperspace.surface.wire import remote
+from hyperspace.surface.wire import server as wire_server
+from hyperspace.surface.wire.client import Engine, EngineError
+from hyperspace.surface.wire.remote import Connection, EngineGone, RemoteDevice, RemoteSurface
+
+BRIGHT = "shape.1.bright"
+
+
+@pytest.fixture()
+def served(tmp_path):
+    r = Served(tmp_path / "home", entry={"owner": True}, meta=True).start()
+    yield r
+    r.close()
+
+
+@pytest.fixture()
+def conn(served):
+    c = Connection.connect(served.dir)
+    yield c
+    c.close()
+
+
+def _read(conn, *reads) -> list:
+    got = conn.ask({"op": "read", "reads": [list(r) for r in reads]})
+    assert got["op"] == "read", got
+    return [remote.answer_of(a) for a in got["read"]]
+
+
+# ---- the hello ----
+
+def test_a_panel_says_hello_over_the_wire_on_the_meta_controllers_panel_pointer(served, conn):
+    w = conn.welcome
+    assert w["role"] == surface.PANEL and w["client"] == conn.id and w["topic"]
+    assert w["reads"] == sorted(wire_server.READS) and w["max_reads"] == wire_server.MAX_READS
+    assert "read" in w["ops"] and "quit" in w["ops"]        # the owner's token admitted it
+    with served.held():
+        session = served.api.clients[conn.id]
+        assert session.role == surface.PANEL and session.pointer is served.meta.panel_pointer
+
+
+def test_a_panel_is_admitted_by_control_jsons_token_only_when_the_entry_lists_it(tmp_path):
+    closed = Served(tmp_path / "a", meta=True).start()
+    try:
+        with pytest.raises(EngineGone) as e:
+            Connection.connect(closed.dir)
+        assert e.value.code == "role" and "panel" in e.value.words
+    finally:
+        closed.close()
+    listed = Served(tmp_path / "b", entry={"roles": ["panel"]}, meta=True).start()
+    try:
+        c = Connection.connect(listed.dir)
+        assert c.role == surface.PANEL and "quit" not in c.welcome["ops"]
+        c.close()
+    finally:
+        listed.close()
+
+
+def test_a_performers_welcome_names_no_read_and_its_read_is_refused_in_words(served):
+    with Engine.connect(served.dir, name="telephone") as eng:
+        assert "read" not in eng.welcome["ops"] and "reads" not in eng.welcome
+        with pytest.raises(EngineError) as e:
+            eng.ask({"op": "read", "reads": [["tempo", [], {}]]})
+        assert e.value.code == "role" and "only a panel reads by name" in e.value.words
+
+
+# ---- the read op ----
+
+def test_a_read_answers_every_read_it_names_together_in_order(served, conn):
+    with served.held() as r:
+        r.reg[BRIGHT].set(1.5)
+        epoch = served.api.graph_epoch(served.api.clients[conn.id])
+    got = _read(conn, ["graph_epoch", [], {}], ["values", [[BRIGHT]], {}], ["open_questions", [], {}],
+                ["inlets", ["nope"], {}])
+    assert got[0] == epoch
+    assert got[1][BRIGHT]["value"] == pytest.approx(1.5)
+    assert got[2] == [] and got[3] == []
+
+
+def test_a_read_refuses_in_words_a_name_no_panel_reads(served, conn):
+    for name in ("snapshot", "land", "hello", "bye", "__class__", "take_feed"):
+        (got,) = _read(conn, [name, [], {}])
+        assert isinstance(got, Refusal) and got.code == "bad-command", name
+        assert got.words == wire_server.READ_NAME.format(name=name)
+    (got,) = _read(conn, ["tempo"])               # not [name, args, kwargs]
+    assert isinstance(got, Refusal) and got.code == "bad-command"
+    many = conn.ask({"op": "read", "reads": [["tempo", [], {}]] * (wire_server.MAX_READS + 1)})
+    assert many["op"] == "refusal" and many["refusal"]["code"] == "bad-command"
+
+
+def test_an_answer_json_cannot_carry_is_refused_unfit_and_one_with_to_json_crosses_as_its_type(
+        served, conn, monkeypatch):
+    monkeypatch.setattr(type(served.api), "tempo", lambda self, by: SimpleNamespace(bpm=120.0))
+    monkeypatch.setattr(type(served.api), "decks", lambda self, by: Reply(True, deck="deck 1", serial=7))
+    tempo, decks = _read(conn, ["tempo", [], {}], ["decks", [], {}])
+    assert isinstance(tempo, Refusal) and tempo.code == "unfit"
+    assert tempo.words == wire_server.READ_UNFIT.format(name="tempo", what="SimpleNamespace")
+    assert isinstance(decks, Reply) and decks.ok and decks.deck == "deck 1" and decks.serial == 7
+
+
+def test_a_read_that_raises_is_refused_in_words_and_the_frame_goes_on(served, conn, monkeypatch):
+    def broken(self, by):
+        raise ValueError("no such thing")
+    monkeypatch.setattr(type(served.api), "tempo", broken)
+    tempo, epoch = _read(conn, ["tempo", [], {}], ["graph_epoch", [], {}])
+    assert isinstance(tempo, Refusal) and "ValueError: no such thing" in tempo.words
+    assert isinstance(epoch, int) and not served.errors
+
+
+def test_reads_past_the_requests_time_are_answered_busy(served, conn, monkeypatch):
+    monkeypatch.setattr(wire_server, "READS_MS", 0.0)
+    got = _read(conn, *[["graph_epoch", [], {}]] * 5)
+    assert isinstance(got[0], int)                      # one read is always answered
+    assert all(isinstance(g, Refusal) and g.code == "busy" for g in got[1:])
+
+
+def test_the_reads_cost_the_frame_within_their_time(served, conn):
+    reads = [["values", [[BRIGHT]], {}], ["tempo", [], {}], ["decks", [], {}], ["sequencer", [], {}],
+             ["routing", [], {}], ["status", [], {}], ["alerts", [], {}], ["wants", [], {}]] * 8
+    costs = []
+    for _ in range(30):
+        conn.ask({"op": "read", "reads": reads})
+        costs.append(served.frames(1, lambda r: served.control.io.read_cost))
+    # reads stop at READS_MS, so a request costs about that and one read more
+    assert max(costs) < wire_server.READS_MS + 25.0, costs
+
+
+# ---- the panel's client over the wire ----
+
+@pytest.fixture()
+def over(served, conn):
+    api = RemoteSurface(conn)
+    pc = ui_client.PanelClient(api, RemoteDevice(conn), held=lambda: False)
+    return SimpleNamespace(served=served, conn=conn, api=api, pc=pc)
+
+
+def _panel_frame(o, read=(BRIGHT,)) -> None:
+    """One panel frame: the surface's tick, the client's frame, the reads a page makes."""
+    o.api.tick()
+    o.pc.frame()
+    for pid in read:
+        o.pc.view(pid)
+    o.pc.tempo()
+    o.pc.decks()
+
+
+def test_the_mirror_waits_for_a_first_read_then_sends_one_request_a_frame(over):
+    _panel_frame(over)
+    assert over.api.misses > 0
+    for _ in range(5):                 # warm: a refresh in flight is answered by the next frames
+        _panel_frame(over)
+        time.sleep(0.01)
+    misses, sent = over.api.misses, over.conn.requests
+    for _ in range(20):
+        _panel_frame(over)
+        time.sleep(0.005)
+    assert over.api.misses == misses
+    assert 1 <= over.conn.requests - sent <= 20          # at most one a frame, none waited on
+
+
+def test_a_read_through_the_mirror_follows_the_engine_within_frames(over):
+    for _ in range(3):
+        _panel_frame(over)
+    with over.served.held() as r:
+        r.reg[BRIGHT].set(2.5)
+    end = time.monotonic() + 5
+    while time.monotonic() < end and over.pc.base(BRIGHT) != pytest.approx(2.5):
+        _panel_frame(over)
+        time.sleep(0.005)
+    assert over.pc.base(BRIGHT) == pytest.approx(2.5)
+
+
+def test_a_batch_lands_through_the_engines_frame_and_its_reply_reaches_the_client(over):
+    heard: list[Reply] = []
+    _panel_frame(over)
+    assert over.pc.send(Command("set", BRIGHT, {"value": 2.0}), label="brighter", heard=heard.append)
+    end = time.monotonic() + 5
+    while time.monotonic() < end and not heard:
+        _panel_frame(over)
+        time.sleep(0.005)
+    assert heard and heard[0].ok, heard
+    with over.served.held() as r:
+        assert r.reg[BRIGHT].base == pytest.approx(2.0)
+    asked = over.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))     # queued, heard at a later frame
+    end = time.monotonic() + 5
+    while time.monotonic() < end and not asked.done:
+        _panel_frame(over)
+        time.sleep(0.005)
+    refused = asked.value
+    assert asked.done and not refused.ok and refused.refusal.code == "no-param"
+
+
+def test_the_events_come_over_the_feed_and_a_gap_or_a_load_lets_go_of_descriptions(over):
+    _panel_frame(over)
+    over.pc.describe(BRIGHT)
+    key = next(k for k, r in over.api.kept.items() if r.name == "describe")
+    log = over.conn.log
+    seq, run = over.pc.seq, over.pc.run
+    log.extend([{"run": run, "seq": seq + 1, "kind": "serial"}, {"run": run, "seq": seq + 2, "kind": "x"}])
+    got = over.api.events(seq, run)
+    assert [e["seq"] for e in got["events"]] == [seq + 1, seq + 2] and got["seq"] == seq + 2
+    assert not over.api.kept[key].pending
+    log.append({"run": run, "seq": seq + 4, "kind": "serial"})          # one lost
+    got = over.api.events(seq + 2, run)
+    assert got["events"] == [{"seq": seq + 4, "kind": "gap"}]
+    assert over.api.kept[key].pending                                   # asked again, the last meanwhile
+    answer = over.api.describe(over.pc.me, [BRIGHT])
+    assert answer[BRIGHT]["provisional"] is True
+    over.conn.log = deque([{"run": "another", "seq": 1, "kind": "serial"}])
+    got = over.api.events(seq + 4, run)
+    assert got["run"] == "another" and got["events"][0]["kind"] == "gap"
+
+
+def test_a_provisional_description_is_used_and_not_kept(over):
+    _panel_frame(over)
+    over.api._forget_kept()
+    over.pc.described.clear()
+    got = over.pc.describe(BRIGHT)
+    assert got is not None and BRIGHT not in over.pc.described
+
+
+def test_an_engine_that_stops_answering_is_lost(over, monkeypatch):
+    assert not over.conn.lost
+    monkeypatch.setattr(remote, "LOST_S", 0.0)
+    time.sleep(0.01)
+    assert over.conn.lost
+
+
+def test_a_bye_the_engine_sends_unasked_is_heard(over):
+    with over.served.held():
+        s = next(iter(over.served.control.io.sessions.values()))
+        over.served.control.io.send(s.ident, {"op": "bye"})
+    end = time.monotonic() + 5
+    while time.monotonic() < end and not over.conn.told_bye:
+        over.conn.pump(0.01)
+    assert over.conn.told_bye
+
+
+def test_a_description_a_stale_answer_lacked_is_asked_afresh_not_kept_missing(over):
+    _panel_frame(over)
+    assert over.api.describe(over.pc.me, ["nope.1.x"]) == {}          # the deck lacks it
+    over.api._forget_kept()                                            # a load: it may be there now
+    misses = over.api.misses
+    over.api.describe(over.pc.me, ["nope.1.x"])
+    assert over.api.misses == misses + 1                               # asked, not answered provisionally
+    over.api._forget_kept()
+    got = over.api.describe(over.pc.me, [BRIGHT])
+    assert got[BRIGHT]["provisional"] is True and over.api.misses == misses + 1
+
+
+def test_a_request_that_waits_in_vain_is_a_timeout_and_the_connection_goes_on(over):
+    got = over.conn.ask({"op": "ping"}, timeout=0.0)
+    assert got["op"] == "refusal" and got["refusal"]["code"] == remote.TIMEOUT
+    assert not over.conn.lost and over.conn.ask({"op": "ping"})["op"] == "pong"
+
+
+def test_a_refresh_asks_at_most_max_reads_and_one_unanswered_is_asked_again(over, monkeypatch):
+    for pid in ("shape.1.bright", "shape.1.speed", "kaleido.1.segments", "fade.1.level", "hueturn.1.turn"):
+        over.api.values(over.pc.me, [pid])
+    for r in over.api.kept.values():
+        r.asked = True
+    over.conn.welcome["max_reads"] = 2
+    over.api.tick()
+    assert len(over.api.inflight_reads) == 2
+    first = over.api.inflight
+    over.conn.waiting.pop(first)                                        # its answer lost on the way
+    monkeypatch.setattr(remote, "ASK_S", 0.0)
+    over.api.tick()
+    assert over.api.inflight not in (None, first) and len(over.api.inflight_reads) == 2
+
+
+def test_a_discovery_file_naming_no_endpoint_is_said_in_words(tmp_path):
+    folder = tmp_path / "ctl"
+    folder.mkdir(mode=0o700)
+    (folder / wire_server.DISCOVERY).write_text('{"proto": "hyperspace.control/1", "token": "x"}')
+    with pytest.raises(EngineGone) as e:
+        Connection.connect(folder)
+    assert e.value.code == "no-engine" and "names no endpoint" in e.value.words
+
+
+def test_the_client_knows_it_is_a_panel_in_its_own_process(over, served):
+    assert over.pc.remote is True
+    with served.held():
+        here = ui_client.PanelClient(served.api, served.clients)
+    assert here.remote is False
+
+
+def test_a_shared_picture_is_asked_over_the_picture_op(over):
+    got = over.api.share_picture(over.pc.me, "output", "1")
+    assert isinstance(got, (dict, Refusal))          # no publisher on this machine: refused in words
+    if isinstance(got, Refusal):
+        assert got.words
+
+
+def test_an_answer_waited_on_past_its_time_is_a_timeout_and_a_lost_graph_read_is_asked_again(over):
+    heard: list[Reply] = []
+    _panel_frame(over)
+    device = RemoteDevice(over.conn)
+    device.send(over.pc.me, Batch(over.pc.me.id, (Command("set", BRIGHT, {"value": 1.0}),)), heard.append)
+    over.api.held.view, over.api.graph_opened = object(), []
+    over.api.graph(over.pc.me, [])                       # a frame's read: asked at the next tick
+    over.api.tick()
+    assert over.api.graph_inflight and len(over.conn.due) == 2
+    for ask in list(over.conn.due):
+        over.conn.due[ask] = 0.0                         # their time is up before any answer is read
+    over.conn.expire()
+    assert heard and not heard[0].ok and heard[0].refusal.code == remote.TIMEOUT
+    assert not over.api.graph_inflight and not over.conn.due
+
+
+def test_a_take_answer_is_handed_out_once_and_never_overwritten_before_it_is(over):
+    r = remote._Read("take_copy", ["take_copy", [], {}], {"id": "x", "to": "y"}, 0)
+    over.api.kept["k"] = r
+    over.api._refreshed([r], {"read": [{"v": None}]}, over.api.frames)    # a later refresh's None
+    assert r.answer == {"id": "x", "to": "y"}
+    over.api._refreshed([r], {"read": [{"v": {"id": "x", "running": True}}]}, over.api.frames)
+    assert r.answer == {"id": "x", "running": True}
