@@ -74,6 +74,7 @@ from . import (
     playlists,
     projection,
     rows,
+    seen,
     status,
     streams,
 )
@@ -898,6 +899,20 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the status lines")
         return status.read(self, self.deck_of(by))
+
+    def probe(self, by: Client, parts: Any = seen.PARTS) -> dict[str, Any] | Refusal:
+        """The `parts` of what a person reads off the screen (`seen.read`): the
+        frame times, the GPU cost of each node and the state of the decks, the
+        devices, the desk, the undo stacks, the people and the analyzers. Copies
+        of what the app keeps, read when asked. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the probe")
+        if isinstance(parts, str) or not isinstance(parts, (list, tuple)):
+            return Refusal(BAD_VALUE, f"probe takes a list of parts, not {parts!r}")
+        try:
+            return seen.read(self, by, parts)
+        except ValueError as e:
+            return Refusal(BAD_VALUE, str(e))
 
     def wants(self, by: Client) -> dict[str, Any] | Refusal:
         """What `by`'s deck's loaded patch wants that this Mac lacks:

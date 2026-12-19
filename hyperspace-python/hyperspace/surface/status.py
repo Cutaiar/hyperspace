@@ -224,7 +224,7 @@ def frames(ring: Any) -> dict[str, Any] | None:
     return None if ring is None else ring.read()
 
 
-def _midi(deck: Any, registry: Any) -> Any:
+def midi_of(deck: Any, registry: Any) -> Any:
     """The desk whose log the page shows: the deck's own, else the first
     MIDI adapter the device registry has open."""
     if hasattr(deck, "midi"):
@@ -244,7 +244,7 @@ def read(surface: Any, deck: Any) -> dict[str, Any]:  # DEBT: system-status-line
     fade, renderer = handle(surface, deck, "fade"), getattr(deck, "renderer", None)
     ws = [] if registry is None or table is None else devices.wants(table, registry)
     slots = handle(surface, deck, "outputs")
-    midi = _midi(deck, registry)
+    midi = midi_of(deck, registry)
     rows = None if registry is None else device_rows(registry)
     return {
         "reload": None if reloader is None else {
