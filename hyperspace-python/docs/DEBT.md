@@ -726,3 +726,18 @@ fix deletes the entry and its pointers.
 - **What it does now:** the host fits the sandbox goal only for the on-air deck's flying cameras; an off-air deck's flying camera flies on in the goal it last had (the default sphere about the origin until it is fitted).
 - **The proper fix:** fit each deck's flying cameras against that deck's own graph and world, as the off-air integrate already runs per deck (`_off_air`).
 - **Cost while it stays:** a camera flown off air is bounded by a stale or default sphere, so it can wander away from what its scenes draw until its deck goes on air.
+
+### probe-no-cpu-per-pass
+
+- **Where:** `hyperspace/probe.py:passes`, `hyperspace/surface/seen.py:_passes`
+- **What it does now:** `hyperspace probe passes` says each node's GPU time (the renderer's timer-query median over the last 60 frames) and no CPU time per pass, because the renderer keeps none; `probe sample` says where the whole frame thread's CPU goes, by stack, not by node.
+- **The proper fix:** a per-node CPU timer in the renderer's pass loop (one `perf_counter` pair a node, kept beside `PassTimer`'s medians) read by `status.gpu_rows`, once its cost on the frame is measured.
+- **Cost while it stays:** a node that is slow on the CPU (a Python hook, an upload) shows as cheap in `passes`; it can be found only by sampling.
+
+### probe-old-engine-by-status
+
+- **Where:** `hyperspace/probe.py:state`, `activity`, `_parts`
+- **What it does now:** an engine that does not list the `probe` read (an older build) is asked by `status`, `decks`, `analyzers` and a snapshot instead, which cannot say the undo depth, the patch of the deck the client is not on, the people found or the analyzers' levels (`missing` lists them), and costs the frame the whole SYSTEM status read.
+- **The proper fix:** delete the fallback once no engine in use lacks the `probe` read.
+- **Cost while it stays:** a second path through `probe.py` that only an old engine takes, and `status`'s extra cost (its device rows, and the Vision hardware sampler while a people tracker is listed) on each ask.
+

@@ -241,7 +241,7 @@ def test_every_package_module_but_the_cold_core_is_watched():
     # outlive a reload
     # hot_slots is what a hot class's slots stand on across a reload
     # imgui_gl holds the control window's backend: one live object, made at launch
-    # cli is the command line's process, never the running app's
+    # cli, probe and probe_sample are the command line's process, never the running app's
     # browser is the browser bridge, a process of its own the app never imports
     # panelmain and surface.wire.remote are the panel's process (`hyperspace
     # panel`), which the engine never imports
@@ -251,7 +251,7 @@ def test_every_package_module_but_the_cold_core_is_watched():
     cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
             "segment", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
-            "imgui_gl", "cli", "browser", "browser.bridge", "panelmain", "surface.wire.remote",
+            "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "surface.wire.remote",
             "controlwindow"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))

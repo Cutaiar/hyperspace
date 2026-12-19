@@ -225,7 +225,7 @@ READS = frozenset({
     "media_channels", "media_feeds", "media_files", "media_outputs", "media_sound",
     "modulators", "movers", "node_lines", "node_menu", "node_mode", "onto_refusals",
     "open_questions", "outputs_page", "pad", "pad_feel", "params", "patches", "picker",
-    "picture", "picture_choices", "players", "playlist", "projection", "recent",
+    "picture", "picture_choices", "players", "playlist", "probe", "projection", "recent",
     "recorder_read", "render_error", "routing", "rows", "selection", "sequencer", "shape",
     "shape_graph", "shape_menu", "source", "status", "take_copy", "take_dropped", "take_over",
     "tempo", "thumbnails", "trash", "undo_said", "values", "wants", "wires",
