@@ -147,11 +147,16 @@ def bucket(path: Path_) -> tuple[str, str]:
 
 def summarise(report: str, thread: str = "main", top: int = TOP) -> dict[str, Any]:
     """The self time of one thread of `report` in buckets (see the module). `thread`
-    is ``main``, or a substring of a thread's header line. Raises ValueError with no
-    such thread."""
+    is ``main``, or a substring of a thread's header line. ``main`` is the thread
+    on `MAIN`'s queue, else the report's first thread: ``sample`` lists the main
+    thread first, and a process that names its main thread (the engine's is
+    ``Hyperspace``) heads it with that name in place of the queue. Raises
+    ValueError with no such thread."""
     ts = threads(report)
     want = MAIN if thread == "main" else thread
     pick = [t for t in ts if want in t["name"]]
+    if not pick and thread == "main" and ts:
+        pick = ts[:1]
     if not pick:
         raise ValueError(f"no thread of the report has {want!r} in its name; it has "
                          f"{', '.join(t['name'][:40] for t in ts[:5]) or 'none'}")

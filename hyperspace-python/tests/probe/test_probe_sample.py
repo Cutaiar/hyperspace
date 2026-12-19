@@ -119,3 +119,10 @@ def test_people_and_analyzer_levels_are_read_from_what_the_app_keeps():
     assert seen._levels(audio) == [{"id": "bh", "label": "BlackHole", "source": "bh", "live": True,
                                     "levels": [0.123, 0.5, 0.25], "peak": 0.5}]
     assert seen._levels(None) == [] and surface.PANEL == "panel"
+
+
+def test_main_is_the_first_thread_when_none_is_on_the_main_queue():
+    named = REPORT.replace("DispatchQueue_1: com.apple.main-thread  (serial)", "Thread name: Hyperspace")
+    got = probe_sample.summarise(named)
+    assert got["thread"].endswith("Hyperspace") and got["samples"] == 1000
+    assert _by(got["buckets"], "waiting in glTexSubImage2D") == 300
