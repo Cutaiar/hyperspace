@@ -324,6 +324,9 @@ class VNode:
     # the render node its picture and its GPU time are kept under (a client's
     # read: `graph.picture_of`, an effect's its slot 1's); None: its own name
     picture: str | None = None
+    # what the build says of the node's object in words (a point cloud's
+    # device, `graph.cloud_said`), the first of its lines; "" none
+    said: str = ""
 
     def port(self, pid: str) -> VPort | None:
         return next((p for p in self.ports if p.id == pid), None)
@@ -1087,7 +1090,7 @@ def summary(n: VNode) -> list[str]:
             lines.append(_count(len(pics), "picture port"))
         if params:
             lines.append(_loudest(p for p in params if p.patched))
-        said = getattr(n.ref, "said", "")   # the node's own words
+        said = n.said or getattr(n.ref, "said", "")   # the node's own words
         if said:
             lines.insert(0, said)
         if is_a(n.ref, "SwitchNode"):

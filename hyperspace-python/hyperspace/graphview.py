@@ -106,7 +106,7 @@ from __future__ import annotations
 import copy
 import json
 import math
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -1319,6 +1319,28 @@ def frame_of(spec, render_graph=None):
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME})
 
 
+class _PortSpec:
+    """A port as `build` makes it, before the view holds it: what a `VPort`
+    is made of (its arguments, but its readings), each node's in the order
+    its ports are drawn; `port(hit)` the `VPort`, `patched` where a cable of
+    the view (its pins `hit`) ends on one of its pins."""
+
+    __slots__ = ("addr", "bipolar", "direction", "group", "id", "layer", "name", "param", "pins",
+                 "type")
+
+    def __init__(self, id: str, name: str, direction: str, type: str = VALUE, group: str = "", *,
+                 pins: tuple[str, ...] = (), param: str | None = None, addr: str | None = None,
+                 bipolar: bool = False, layer: str = "") -> None:
+        self.id, self.name, self.direction, self.type, self.group = id, name, direction, type, group
+        self.pins = pins or (id,)
+        self.param, self.addr, self.bipolar, self.layer = param, addr, bipolar, layer
+
+    def port(self, hit: Container[str]) -> VPort:
+        return VPort(self.id, self.name, self.direction, self.type, self.group,
+                     patched=any(pin in hit for pin in self.pins), pins=self.pins,
+                     param=self.param, addr=self.addr, bipolar=self.bipolar, layer=self.layer)
+
+
 class Reuse:
     """What one client's builds keep for the next (`build`'s `reuse`): each
     param's render node (`owner_id`: whether this graph has it is asked of
@@ -1385,7 +1407,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         nodes[n.id] = n
         return n
 
-    def add_port(n: VNode, port: VPort) -> VPort:
+    def add_port(n: VNode, port: _PortSpec) -> _PortSpec:
         n.ports.append(port)
         for pin in port.pins:
             view.pins[pin] = (n.id, port.id)
@@ -1398,7 +1420,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         if key in src_pins:
             return src_pins[key]
         pin = f"out:{addr}"
-        add_port(n, VPort(pin, name, OUT, _port_type(kind), group, addr=addr,
+        add_port(n, _PortSpec(pin, name, OUT, _port_type(kind), group, addr=addr,
                           bipolar=bipolar))
         src_pins[key] = pin
         return pin
@@ -1425,7 +1447,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 port.layer = layer
         else:
             pin = f"out:{addr}|{n.layer}"
-            add_port(n, VPort(pin, name, OUT, _port_type(kind), group, addr=addr,
+            add_port(n, _PortSpec(pin, name, OUT, _port_type(kind), group, addr=addr,
                               bipolar=bipolar, layer=layer))
         lpins[k] = pin
         return pin
@@ -1470,7 +1492,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     for m in _modifiers(table):
         n = add_node(VNode(m.id, "modifier", f"{m.id} {m.kind}", ref=m))
         for k in range(modmod.INPUTS.get(m.kind, len(m.inputs))):
-            add_port(n, VPort(f"in:{m.id}.{k}", f"in {k + 1}" if modmod.INPUTS.get(
+            add_port(n, _PortSpec(f"in:{m.id}.{k}", f"in {k + 1}" if modmod.INPUTS.get(
                 m.kind, 1) > 1 else "in", IN))
         add_source(n, m.address, "out", m.out)
 
@@ -1608,7 +1630,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         if kind == "effect":
             for port, typ in _takes(kind, name).items():
                 if f"{name}.{port}" in wired_to:
-                    add_port(n, VPort(f"rin:{name}/{port}", port, IN, typ))
+                    add_port(n, _PortSpec(f"rin:{name}/{port}", port, IN, typ))
         for slot in slot_names(frame, name) if kind == "effect" else [name]:
             k = rgraph.slot_parts(slot)[1] if kind == "effect" else 1
             tail = f" {k}" if k > 1 else ""
@@ -1617,26 +1639,26 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 if port == rgraph.AUX and kind == "effect" and not aux_shown(
                         reg, name, f"{slot}.{port}" in aux_wired):
                     continue                    # a file that reads no aux has no port
-                add_port(n, VPort(f"rin:{slot}/{port}", port + tail, IN, typ))
+                add_port(n, _PortSpec(f"rin:{slot}/{port}", port + tail, IN, typ))
             made = _makes(skind, slot)
             if made is not None:
-                add_port(n, VPort(f"rout:{slot}", made + tail, OUT, made))
+                add_port(n, _PortSpec(f"rout:{slot}", made + tail, OUT, made))
         if kind == rgraph.ALL_OUTPUTS:           # the bus's pins, one a port
             for port in rgraph.BUS_PORTS:
-                add_port(n, VPort(f"rout:{name}.{port}", port, OUT, IMAGE))
+                add_port(n, _PortSpec(f"rout:{name}.{port}", port, OUT, IMAGE))
         if name == rgraph.CANVAS_FOLLOWS.src:    # output 1's picture, on to the canvas
-            add_port(n, VPort(f"rout:{name}", "to canvas", OUT, IMAGE))
+            add_port(n, _PortSpec(f"rout:{name}", "to canvas", OUT, IMAGE))
         if kind == "segment":                    # every instance's three pins
             for p, typ in rgraph.SEGMENT_PINS.items():
-                add_port(n, VPort(f"rout:{name}.{p}", p, OUT, typ))
+                add_port(n, _PortSpec(f"rout:{name}.{p}", p, OUT, typ))
         if kind == "scene":                      # every scene's own cover, depth and relief
             for p in ("cover", "depth", "relief"):
                 typ = rgraph.WIRED_MAKES[rgraph.DEPTH_PORT if p == "depth" else p]
-                add_port(n, VPort(f"rout:{name}.{p}", p, OUT, typ))
+                add_port(n, _PortSpec(f"rout:{name}.{p}", p, OUT, typ))
         if isinstance(r, rgraph.PointCloud):
             # what its device is doing, in words (none picked, not
             # listed here, waiting) — its body's first line
-            r.said = rgraph.cloud_said(r.role, devices)
+            n.said = rgraph.cloud_said(r.role, devices)
     ctx.names = set(refs)
 
     # ---- the params: every one a cable can reach ----
@@ -1674,7 +1696,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     kept = (reuse if reuse is not None else Reuse()).holding(
         (getattr(reg, "serial", len(reg)), owner_id, _sub_group))
 
-    def param_port(pid: str, p: Param) -> VPort:
+    def param_port(pid: str, p: Param) -> _PortSpec:
         typ = TRIGGER if p.kind is Kind.TRIGGER else VALUE
         pins = (f"{BASE}:{pid}", f"{MOD}:{pid}", f"{DEPTH}:{pid}") if pid in depth_of else (
             f"{BASE}:{pid}", f"{MOD}:{pid}")
@@ -1682,7 +1704,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         group = kept.group.get(at)
         if group is None:
             group = kept.group[at] = _sub_group(pid, p)
-        return VPort(f"param:{pid}", p.label or pid, IN, typ, group=group, pins=pins, param=pid)
+        return _PortSpec(f"param:{pid}", p.label or pid, IN, typ, group=group, pins=pins, param=pid)
 
     for pid in targets:
         p = reg.get(pid)
@@ -1690,7 +1712,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             nid = f"group:{MISSING}"
             owner = nodes.get(nid) or add_node(VNode(nid, "group", "missing params", grey=True,
                                                      status="ids no param has"))
-            add_port(owner, VPort(f"param:{pid}", pid, IN, VALUE, pins=(
+            add_port(owner, _PortSpec(f"param:{pid}", pid, IN, VALUE, pins=(
                 f"{BASE}:{pid}", f"{MOD}:{pid}", *((f"{DEPTH}:{pid}",) if pid in depth_of else ())),
                 param=pid))
             continue
@@ -1709,7 +1731,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 m = macros.get(pid)
                 owner = add_node(VNode(pid, "macro", (m.label if m and m.label else pid),
                                        ref=m))
-                add_port(owner, VPort(f"bus:{pid}", "out", OUT, VALUE, param=pid))
+                add_port(owner, _PortSpec(f"bus:{pid}", "out", OUT, VALUE, param=pid))
         else:
             at = (pid, p.group)
             if at in kept.owner:
@@ -1793,7 +1815,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             if at is not None and view.pins.get(dst, ("",))[0] != h.node:
                 dst = f"{NODE_PIN}:{h.node}|{b.target}"
                 if dst not in view.pins:
-                    add_port(at, VPort(f"node:{h.node}|{b.target}",
+                    add_port(at, _PortSpec(f"node:{h.node}|{b.target}",
                                        (p.label if p is not None else "") or b.target, IN, VALUE,
                                        group=_sub_group(b.target, p), pins=(dst,),
                                        param=b.target))
@@ -1895,13 +1917,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     # ---- what is patched; the nodes in column order ----
     hit = {c.src_port for c in view.cables} | {c.dst_port for c in view.cables}
     for n in nodes.values():
-        for port in n.ports:
-            port.patched = any(pin in hit for pin in port.pins)
-    for c in view.cables:                       # each node's cable count
-        ends = {node_of(view, c.src_port), node_of(view, c.dst_port)}
-        for nid in ends:
-            if nid in nodes:
-                nodes[nid].wires += 1
+        n.ports = [q.port(hit) for q in n.ports]
+    wires: dict[str, int] = {}                  # each node's cable count
+    for c in view.cables:
+        for nid in {node_of(view, c.src_port), node_of(view, c.dst_port)}:
+            wires[nid] = wires.get(nid, 0) + 1
+    for nid, n in nodes.items():
+        n.wires = wires.get(nid, 0)
     # a Kinect's point cloud is its own kind of cloud — made of the sensor's depth by
     # the sensor's own calibration, so not one to take for any cloud's — and is titled so
     # (by the device the cloud node names)
@@ -2200,7 +2222,10 @@ def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str]
     clouds = tuple(clouds)
 
     def valued(n: VNode) -> VNode:
-        return _with(n, ref=node_ref(n.ref, pad), home=home(n), outside=outside(n),
+        ref = node_ref(n.ref, pad)
+        if n.said and ref is not None:
+            ref = replace(ref, said=n.said)
+        return _with(n, ref=ref, home=home(n), outside=outside(n),
                      words=node_words(n, view.spec, clouds))
     nodes = {id(n): valued(n) for n in view.nodes}
     cables = {id(c): _with(c, ref=cable_ref(c.ref), words=cable_words(view, c),
