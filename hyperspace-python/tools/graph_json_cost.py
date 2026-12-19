@@ -125,19 +125,22 @@ def wire() -> Iterator[Any]:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def _timed(fn: Any, *args: Any) -> tuple[float, Any]:
-    t0 = time.perf_counter()
+def _timed(fn: Any, *args: Any, clock: Any = time.perf_counter) -> tuple[float, Any]:
+    t0 = clock()
     got = fn(*args)
-    return (time.perf_counter() - t0) * 1000.0, got
+    return (clock() - t0) * 1000.0, got
 
 
-def shape_change(r: SimpleNamespace, opened: list[str], send: Any = None) -> dict[str, float]:
+def shape_change(r: SimpleNamespace, opened: list[str], send: Any = None,
+                 clock: Any = time.perf_counter) -> dict[str, float]:
     """One shape change on engine `r` (`engine`): a route added if it is not
     there, else taken away, a frame run, and GRAPH's read for a client in
     another process made of the new view, stage by stage (`STAGES`), in ms,
     as `Surface.graph_json` and the server pay them; ``send`` 0 without a
     `wire`. Also ``kb``, the whole view's size, and ``take``, the client's
-    reading of it."""
+    reading of it. `clock` times each stage: the wall's by default;
+    `time.thread_time`, the thread's own CPU time, leaves out the time
+    another process held the CPU."""
     if r.route in r.table.bindings:
         r.table.remove(r.route)
     else:
@@ -145,15 +148,15 @@ def shape_change(r: SimpleNamespace, opened: list[str], send: Any = None) -> dic
     r.step()
     held = r.api.__dict__.get("graph_reads", {}).get((r.me.id, id(r.deck)))
     out: dict[str, float] = {}
-    out["build"], view = _timed(graphread.read, r.api, r.me, r.deck, opened)
+    out["build"], view = _timed(graphread.read, r.api, r.me, r.deck, opened, clock=clock)
     assert held is None or held[2] is not view, "the route moved no shape"
-    t0 = time.perf_counter()
+    t0 = clock()
     tables = graphmodel.Tables(view)
     graphmodel.view_readings(view, tables)
-    out["tables"] = (time.perf_counter() - t0) * 1000.0
-    out["json"], doc = _timed(graphmodel.view_json, view, tables)
+    out["tables"] = (clock() - t0) * 1000.0
+    out["json"], doc = _timed(graphmodel.view_json, view, tables, clock=clock)
     answer = {"op": "read", "ask": 1, "read": [{"v": {"shape": 1, "serial": 0, "view": doc}}]}
-    out["encode"], data = _timed(wire_server.encode, answer)
+    out["encode"], data = _timed(wire_server.encode, answer, clock=clock)
     out["send"] = _timed(send, data)[0] if send is not None else 0.0
     out["kb"] = len(data) / 1024.0
     got = json.loads(data)["read"][0]["v"]

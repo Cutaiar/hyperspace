@@ -293,18 +293,21 @@ def test_a_held_view_equals_a_whole_read_through_random_edits_undos_and_lost_ans
 LARGEST = "kinect/kinect-mirror"
 # a shape change's frame-thread stages, each at most this many times what
 # encoding the same answer costs (`wire.server.encode`, C's `json.dumps`), on
-# the same machine at the same time, so the budget scales with the machine
-# and with a loaded runner: on Linux the encoding is about 1.2 ms, the
-# writing (`graphmodel.view_json`) 1.7 times it and the build
+# the same machine at the same time, so the budget scales with the machine;
+# each in the thread's own CPU time (`time.thread_time`), so a runner whose
+# other processes hold the CPU moves neither: on Linux the encoding is about
+# 1.2 ms, the writing (`graphmodel.view_json`) 1.7 times it and the build
 # (`graphread.read`) 7.5 times it
 JSON_BUDGET = 3.0
 BUILD_BUDGET = 10.5
 
 
 def test_a_shape_change_on_the_largest_patch_costs_the_frame_within_its_budget():
+    import time
+
     from tools.graph_json_cost import engine, shape_change
     with engine(LARGEST) as r:
-        runs = [shape_change(r, []) for _ in range(15)]
+        runs = [shape_change(r, [], clock=time.thread_time) for _ in range(15)]
     least = {k: min(x[k] for x in runs) for k in ("build", "json", "encode")}
     assert least["json"] <= JSON_BUDGET * least["encode"], least
     assert least["build"] <= BUILD_BUDGET * least["encode"], least
