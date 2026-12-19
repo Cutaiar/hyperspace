@@ -596,9 +596,12 @@ class RemoteSurface:
         key = encode(msg).decode()
         last = self.shared.get(key)
         if last is not None:
-            self.conn.send(msg, lambda got, k=key: self._shared(k, got))
+            self.conn.send(msg, lambda got, k=key: self._keep(k, got))
             return last
         return self._shared(key, self.conn.ask(msg))
+
+    def _keep(self, key: str, got: dict[str, Any]) -> None:
+        self._shared(key, got)
 
     def _shared(self, key: str, got: dict[str, Any]) -> dict[str, Any] | Refusal:
         if got.get("op") == "picture":

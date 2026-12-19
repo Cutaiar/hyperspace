@@ -169,10 +169,10 @@ fix deletes the entry and its pointers.
 
 ### engine-builds-panel-object
 
-- **Where:** `hyperspace/app.py:main` (`panel_setup`, `draw_panel`, `_no_panel`, the loop's imgui frame; `--panel process`, `--panel none`, `--no-window`)
+- **Where:** `hyperspace/app.py:main` (`panel_setup`, `draw_panel`, `_no_panel`, the loop's imgui frame, `api.undrawn`; `--panel process`, `--panel none`, `--no-window`), `hyperspace/surface/engine.py:Surface.undrawn`
 - **What it does now:** an engine with no control window drawn here (`--panel process`, `--panel none`, `--no-window`) does not draw the panel (no imgui frame, no swap, `Host.draw_panel` a no-op), but still builds `ui.Panel`, its in-process `PanelClient` session, the imgui context and the hidden control window: the engine's own objects hang off the panel (the displays' rows, the outputs, the recorder, GRAPH's preview and monitor, the canvas tap, the playlist) and `app.frame` reads it (the panel's key rows, ⌘[ / ⌘], a paste, `restart_requested`).
 - **The proper fix:** those objects on an engine-side holder that the surface reads, what `frame` reads of the panel object moved to the engine or to the panel client, and no `ui.Panel`, control window or imgui built at all with no panel drawn here.
-- **Cost while it stays:** memory and startup time for a panel no one sees; its idle session takes the client id `panel`, so a panel process is `panel.2` and `hyperspace engine status` lists the engine's own panel session though nothing draws it; the hidden control window is on macOS's window list.
+- **Cost while it stays:** memory and startup time for a panel no one sees; its idle session takes the client id `panel`, so a panel process is `panel.2` and `hyperspace engine status` lists the engine's own panel session though nothing draws it; the hidden control window is on macOS's window list; and its session has to be named to the surface as one no window draws (`Surface.undrawn`), so a file dropped on an output window goes to a panel that can take it.
 
 ### cli-publish-unconfirmed
 
@@ -250,13 +250,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** a panel in its own process answers a read it has asked before from its mirror at once, but the first ask of a read (a param's description and values, a section's reads) waits for its answer, a round trip of up to an engine frame each. Measured on Linux against an engine at 60 Hz: opening the SEQ page the first time asks 73 such reads (a description and its values asked together, `BESIDE`) and takes about 1.3 s, OUTPUT 23 and about 0.4 s, SYSTEM 7 and about 0.1 s; warm, a frame of any of them takes 1–3 ms and sends one request. A load or a gap does not wait: the last description is used, marked provisional, until the fresh one arrives.
 - **The proper fix:** a page's first reads asked together: a `ParamView` that draws while its description is on its way (a placeholder widget for a frame), or a page that names its ids before it draws, so a frame's first asks are one request.
 - **Cost while it stays:** the first visit to a page full of params stalls the panel's own window for up to a second or so (never the engine's frames); a visit within `FORGET_FRAMES` (about ten seconds) is free.
-
-### panel-process-keys-and-pictures
-
-- **Where:** `hyperspace/panelmain.py:PanelHost` (`keys`, `pictures`)
-- **What it does now:** the panel's own process draws no picture of the engine's (its pictures provider is `remote.NoPictures`: no node thumbnails, no backdrop, no inset) and sends no key: its widgets take what imgui gives them, but its own key rows (`ui_nav`), ⌘[ / ⌘] and the table's key rows hear nothing from its window, and GRAPH's canvas is published as `panel:graph` by no one.
-- **The proper fix:** a pictures provider that reads the engine's shared pictures (Syphon on the Mac) and a `keys` hook that sends the window's keys to the engine as events landing ahead of step 1; then `panel:graph` published by the panel process.
-- **Cost while it stays:** a panel in its own process draws no pictures and takes no key chords; the in-process panel (`--panel here`, the default) has both.
 
 ### two-panel-hosts
 
