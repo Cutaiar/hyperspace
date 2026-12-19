@@ -1,4 +1,4 @@
-# Plan 111 — the engine boundary, verified on the Mac
+# Plan 112 — the engine boundary, verified on the Mac
 
 **A spike plan, not a build** (2026-12-19). Plan 104 split the panel from the
 engine in four phases. Every number behind its budgets and defaults was
@@ -21,6 +21,22 @@ Phases 2 and 3:
 - which pacing is the default (`paced` now, `shown` recommended);
 - whether GRAPH's frame-thread costs are within budget after the per-node
   rebuild, or need the shape delta (DEBT `graph-json-whole-on-the-frame`).
+
+## 0a. Tonight: the show comes first
+
+The show runs on one Mac with the panel in the engine's own process
+(`--panel here`, the default). Nothing on the network and no panel process
+is in the show. So tonight's order is:
+
+1. **R0, the show rehearsal**, on the show's own setup. If it fails, stop:
+   the failure is what gets fixed before the show, and the rest waits.
+2. **The measurement runs R1–R4**, which only read and never change the
+   setup.
+3. **The panel-process runs R5–R7**, only if there is time. Their results
+   are for after the show; `--panel process` stays off for the show.
+
+Leave the Mac as the show needs it: quit everything the runs started
+(`hyperspace engine stop`), and relaunch Hyperspace the way the show does.
 
 ## 1. The estimates under test
 
@@ -48,37 +64,55 @@ Phases 2 and 3:
   off, and close every external app that draws.
 - Say which displays are attached: the built-in screen (ProMotion, 120 Hz) and
   the external one with its top rate, and whether it offers variable refresh.
-- Make a results folder: `docs/plans/assets/111-boundary-mac/`. Every run
+- Make a results folder: `docs/plans/assets/112-boundary-mac/`. Every run
   below writes its JSON there, named as the run's row.
 
-## 2a. Tools to add before the run
+## 2a. Gaps in the tools
 
-- **A flooding client for `control_cost.py`** (`--flood N`, a client sending
-  batches as fast as it can). Without it, E2 is measured only by the Linux
-  test.
-- **`--json` for `graph_build_cost.py` and `graph_json_cost.py`.** Both print
-  a table today; until they write JSON, paste the table into the results
-  folder as text.
+- **No flooding client:** `control_cost.py` has none, so E2 is held only by
+  the Linux test tonight. A single-machine show has no outside clients, so it
+  doesn't matter for the show.
+- **No `--json`:** `graph_build_cost.py` and `graph_json_cost.py` print a
+  table; R4 keeps the table as text.
 
 ## 3. The runs, in order
 
 Run from `hyperspace-python/`. Each block is about 5–15 minutes.
 
+**R0 — the show rehearsal (before anything else)**
+
+On the show's setup, with the show's displays, desk, pads and Kinect attached:
+
+- Pull `main`. Run `uv sync`, `tools/migrate_library.py --apply` (once since
+  plan 108), and a full restart (not a hot reload).
+- Launch Hyperspace the way the show does (`--panel here`, the default).
+- Load each patch of the show's set in order. Check its devices come up on
+  GRAPH, its routes answer the desk and pads, and the Kinect sees people
+  (with #813's depth cut, if it has merged).
+- Undo and redo a few edits. The footer should say "undid: …".
+- Record 60 s of a moving patch, then run
+  `.venv/bin/python tools/record_frames.py <file>`. The pass line is 0 frames
+  missing.
+- Watch SYSTEM's frame-time card for 5 minutes on the heaviest patch of the
+  set. The pass line is no frame over 16.7 ms that you can see.
+- Quit and relaunch: the meta controller (analyzers, desk rows, tempo) comes
+  back as it was.
+
 **R1 — the control server's cost (E1, E2, E11)**
 
-    .venv/bin/python tools/control_cost.py --seconds 30 --clients 0 1 2 --out docs/plans/assets/111-boundary-mac/control-cost.json
+    .venv/bin/python tools/control_cost.py --seconds 30 --clients 0 1 2 --out docs/plans/assets/112-boundary-mac/control-cost.json
 
 E2, the flood, has no Mac tool yet: `control_cost.py` takes only
 `--seconds`, `--clients` and `--out`. See §2a.
 
 **R2 — pictures' cost (E3, E4)**
 
-    uv run python -m tools.picture_spike.share_cost --publisher syphon --json docs/plans/assets/111-boundary-mac/share-cost.json
-    uv run python -m tools.picture_spike.share_cost --kinds --publisher syphon --json docs/plans/assets/111-boundary-mac/share-kinds.json
+    uv run python -m tools.picture_spike.share_cost --publisher syphon --json docs/plans/assets/112-boundary-mac/share-cost.json
+    uv run python -m tools.picture_spike.share_cost --kinds --publisher syphon --json docs/plans/assets/112-boundary-mac/share-kinds.json
 
 **R3 — pacing, one row per display (E5, E6)**
 
-    uv run python -m tools.picture_spike.pacing --display window --screen 0 --hz 120 --insets on,off --repeat 2 --seconds 20 --json docs/plans/assets/111-boundary-mac/pacing-builtin-120.json
+    uv run python -m tools.picture_spike.pacing --display window --screen 0 --hz 120 --insets on,off --repeat 2 --seconds 20 --json docs/plans/assets/112-boundary-mac/pacing-builtin-120.json
 
 Then again for:
 - the built-in screen at 60 Hz;
@@ -90,8 +124,8 @@ The table to fill is in `docs/plans/assets/104-engine-boundary/panel-pacing.md`.
 
 **R4 — GRAPH (E7, E8)**
 
-    .venv/bin/python tools/graph_build_cost.py --edits 20 | tee docs/plans/assets/111-boundary-mac/graph-build.txt
-    .venv/bin/python tools/graph_json_cost.py --changes 20 | tee docs/plans/assets/111-boundary-mac/graph-json.txt
+    .venv/bin/python tools/graph_build_cost.py --edits 20 | tee docs/plans/assets/112-boundary-mac/graph-build.txt
+    .venv/bin/python tools/graph_json_cost.py --changes 20 | tee docs/plans/assets/112-boundary-mac/graph-json.txt
     .venv/bin/python -m pytest -n0 tests/surface/test_graph_json.py -k budget
 
 **R5 — the show: the panel in its own process, killed while recording (E9, E12)**
