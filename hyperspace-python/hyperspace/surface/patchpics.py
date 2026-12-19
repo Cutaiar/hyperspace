@@ -114,7 +114,9 @@ def texture(surface: Any, by: Any, name: str) -> tuple[Any, Any, Any] | None:
     the corners of its picture, ``uv0`` and ``uv1``); None until the
     renderer has it."""
     r = _renderer(surface, by)
-    key = _key(surface, by, name) if r is not None else None
+    if r is None:
+        return None
+    key = _key(surface, by, name)
     tex = r.ui_texture(key) if key is not None else None
     return None if tex is None else (tex, *media._uv(True))
 
