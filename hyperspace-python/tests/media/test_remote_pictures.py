@@ -200,9 +200,9 @@ class Engine:
         self.cells: dict[str, dict] = {}
         self.wanted = False
 
-    def __call__(self, kind, pid, ids):
-        self.asked.append((kind, pid, ids))
-        if kind == "output":
+    def __call__(self, kind, pid, ids, page=0):
+        self.asked.append((kind, pid, ids) if not page else (kind, pid, ids, page))
+        if kind in ("output", "canvas"):
             out = self.loop.servers.get("hyperspace onair")
             shown = out is not None and out.tex is not None
             return {"transport": "loopback", "server": "hyperspace onair", "hold": 3.0,
@@ -212,8 +212,10 @@ class Engine:
                     "wanted": self.wanted}
         if kind == "thumb":
             return Refusal("refused", "no")
-        out = self.loop.servers.get(f"hyperspace {kind}s 1")
-        return {"transport": "loopback", "server": f"hyperspace {kind}s 1", "hold": 3.0,
+        server = f"hyperspace {kind}s 1"
+        server = server if not page else f"{server} page {page + 1}"
+        out = self.loop.servers.get(server)
+        return {"transport": "loopback", "server": server, "hold": 3.0,
                 "size": list(S.ATLAS), "frame": 0 if out is None else out.frames,
                 "cells": {n: c for n, c in self.cells.items() if n in ids}}
 
@@ -241,27 +243,28 @@ def test_a_texture_picture_is_the_seams_and_a_hue_is_numbers_through_the_api():
     assert not R.Pictures.owns("hue")
 
 
-def test_the_inset_is_asked_once_then_again_before_its_hold_runs_out(seam, ctx):
+def test_a_canvas_picture_is_asked_by_its_id_then_again_as_the_decks_may_move(seam, ctx):
     tex = ctx.texture((64, 36), 4)
     out = seam.loop.out("hyperspace onair", ctx)
 
     def page():
-        seam.pics.ask("canvas", ["on_air"])
+        seam.pics.ask("canvas", ["on_air", "backdrop"])
         seam.pics.picture("canvas", "on_air")
 
     page()
     _frames(seam, 1, pages=page)
-    assert seam.eng.asked == [("output", "1", None)]
+    assert sorted(seam.eng.asked) == [("canvas", "backdrop", None), ("canvas", "on_air", None)]
     out.publish(tex, 1.0)
-    _frames(seam, 60, pages=page)               # a second: under 0.4 of the hold
-    assert len(seam.eng.asked) == 1
-    _frames(seam, 20, pages=page)
+    _frames(seam, int(R.WHOLE_S / PERIOD) - 2, pages=page)
     assert len(seam.eng.asked) == 2
+    _frames(seam, 4, pages=page)
+    assert len(seam.eng.asked) == 4
     got = seam.pics.picture("canvas", "on_air")
     assert got["glo"] == tex.glo and got["size"] == [64, 36]
     assert (got["uv0"], got["uv1"]) == ([0.0, 1.0], [1.0, 0.0])
-    # the backdrop and output 1's node are the same picture
+    # the backdrop the engine answers with output 1's server: the same picture, one reader
     assert seam.pics.picture("canvas", "backdrop")["glo"] == tex.glo
+    assert list(seam.pics.feeds) == ["hyperspace onair"]
 
 
 def test_a_picture_no_page_asks_for_is_let_go_and_never_asked_again(seam, ctx):
@@ -272,8 +275,9 @@ def test_a_picture_no_page_asks_for_is_let_go_and_never_asked_again(seam, ctx):
     assert "hyperspace onair" in seam.pics.feeds
     _frames(seam, int(R.LET_GO_S / PERIOD) + 2)
     assert seam.pics.feeds == {} and seam.pics.wishes == {}
+    n = len(seam.eng.asked)
     _frames(seam, 300)
-    assert len(seam.eng.asked) == 1
+    assert len(seam.eng.asked) == n
 
 
 def test_an_atlas_is_asked_with_the_pages_names_soon_after_they_change(seam, ctx):
@@ -338,7 +342,7 @@ def test_the_stand_in_draws_a_test_pattern_for_a_picture_published_in_another_pr
     pics.frame()
     got = pics.picture("canvas", "on_air")
     assert got is not None and got["size"] == [1920, 1080]
-    assert got["glo"] != 0 and got["glo"] == pics._patterns["onair"].glo
+    assert got["glo"] != 0 and got["glo"] == pics._patterns["canvas"].glo
     pics.close()
 
 
@@ -521,7 +525,7 @@ def test_a_node_ask_takes_the_test_cards_words_as_the_in_process_ask_does(ctx):
     assert th.wants[-1] == {"fx.1.slot.1": "card", "fx.2.slot.1": "unwired", "shape.1": "scene"}
 
 
-def test_a_page_asking_more_than_an_atlas_holds_asks_its_cells_first_and_no_more(seam):
+def test_a_page_asking_more_than_an_atlas_holds_asks_the_rest_as_a_second_page(seam):
     names = [f"fx{k}" for k in range(S.CELLS + 12)]
     shown = list(names)
 
@@ -530,17 +534,21 @@ def test_a_page_asking_more_than_an_atlas_holds_asks_its_cells_first_and_no_more
 
     page()
     _frames(seam, 1, pages=page)
-    assert seam.eng.asked[-1][2] == names[:S.CELLS]
-    seam.eng.cells = {n: S.cell_answer(0, None, 1.0) for n in names[37:40]}
+    first = [a for a in seam.eng.asked if len(a) == 3]
+    second = [a for a in seam.eng.asked if len(a) == 4]
+    assert first[-1][2] == names[:S.CELLS]
+    assert second[-1][2] == names[S.CELLS:] and second[-1][3] == 1
+    seam.eng.cells = {n: S.cell_answer(0, None, 1.0) for n in names}
     _frames(seam, int(R.CELLS_S / PERIOD) + 1, pages=page)
     shown[:] = names[S.CELLS:] + names[:S.CELLS]            # the page scrolled: its last tiles first
     _frames(seam, int(R.CHANGED_S / PERIOD) + 1, pages=page)
-    kind, _, ids = seam.eng.asked[-1]
-    assert kind == "effect" and len(ids) == S.CELLS
-    assert ids[:3] == names[37:40] and ids[3:15] == names[S.CELLS:]
+    first = [a for a in seam.eng.asked if len(a) == 3]
+    second = [a for a in seam.eng.asked if len(a) == 4]
+    # every name keeps the page it was asked on: nothing moves, nothing is asked again
+    assert first[-1][2] == names[:S.CELLS] and second[-1][2] == names[S.CELLS:]
     n = len(seam.eng.asked)
     _frames(seam, int(R.CHANGED_S / PERIOD) + 1, pages=page)
-    assert len(seam.eng.asked) == n             # the same capped names: not asked again at once
+    assert len(seam.eng.asked) == n
 
 
 def test_the_remote_canvas_is_opened_by_the_channels_first_hold_and_closed_by_its_last():
@@ -569,3 +577,147 @@ def test_a_named_syphon_source_is_one_per_server_and_outlives_the_scans():
     assert kind.by_name("hyperspace panel graph").name == "hyperspace panel graph"
     src.open()
     assert src.running
+
+
+# ---- the engine's side: the canvas's pictures, wires and pages
+
+
+def test_a_canvas_picture_is_output_1s_where_it_is_and_the_backdrops_publish_where_it_is_not(ctx):
+    loop, clock = R.Loopback(), Clock(100.0)
+    sh = S.Shared(loop.out, kind="loopback", clock=clock)
+    surface = _surface(sh)
+    surface.preview = SimpleNamespace(own=False, tex=ctx.texture((32, 18), 4), want=lambda: None)
+    by = _panel()
+    for pid in ("backdrop", "output", "on_air"):            # on air, the Canvas node drawing nothing
+        assert P.share(surface, by, "canvas", pid)["server"] == "hyperspace onair"
+    surface.preview.own = True                              # the Canvas node's own picture behind
+    assert P.share(surface, by, "canvas", "backdrop")["server"] == "hyperspace backdrop 1"
+    assert P.share(surface, by, "canvas", "output")["server"] == "hyperspace onair"
+    assert P.share(surface, by, "canvas", "on_air")["server"] == "hyperspace onair"
+    sh.frame(ctx)
+    assert loop.servers["hyperspace backdrop 1"].tex is surface.preview.tex
+    assert isinstance(P.share(surface, by, "canvas", "floor"), Refusal)
+    assert isinstance(P.share(surface, SimpleNamespace(id="o", role="observer"), "canvas", "on_air"), Refusal)
+
+
+def test_off_air_the_backdrop_is_the_decks_own_and_output_1_is_none_while_the_canvas_node_draws(
+        ctx, monkeypatch):
+    sh = S.Shared(R.Loopback().out, kind="loopback", clock=Clock(100.0))
+    surface = _surface(sh)
+    surface.preview = SimpleNamespace(own=False, tex=None, want=lambda: None)
+    monkeypatch.setattr(P.onair, "off_air", lambda s, by: True)
+    assert P.share(surface, _panel(), "canvas", "backdrop")["server"] == "hyperspace backdrop 1"
+    assert P.share(surface, _panel(), "canvas", "output")["server"] == "hyperspace backdrop 1"
+    surface.preview.own = True
+    assert P.share(surface, _panel(), "canvas", "output")["server"] is None
+    assert P.share(surface, _panel(), "canvas", "on_air")["server"] == "hyperspace onair"
+
+
+def test_a_canvas_picture_the_engine_has_none_of_draws_nothing(seam):
+    def nothing(kind, pid, ids, page=0):
+        return {"transport": "loopback", "server": None, "size": None, "frame": 0, "hold": 3.0}
+
+    seam.pics.attach(nothing)
+    seam.pics.ask("canvas", ["output"])
+    _frames(seam, 3)
+    assert seam.pics.picture("canvas", "output") is None and seam.pics.feeds == {}
+
+
+def test_a_wire_is_asked_by_its_size_and_drawn_by_its_node(seam, ctx):
+    tex = ctx.texture((96, 96), 4)
+
+    def share(kind, pid, ids, page=0):
+        seam.eng.asked.append((kind, pid, ids))
+        out = seam.loop.servers.get("hyperspace wire 1")
+        return {"transport": "loopback", "server": "hyperspace wire 1", "hold": 3.0,
+                "size": [96, 96], "frame": 0 if out is None else out.frames,
+                "uv0": [0.0, 1.0], "uv1": [1.0, 0.0]}
+
+    seam.pics.attach(share)
+    seam.loop.out("hyperspace wire 1", ctx).publish(tex, 1.0)
+
+    def page():
+        seam.pics.ask("wire", ["shape.1:96"])
+
+    page()
+    _frames(seam, 2, pages=page)
+    assert seam.eng.asked == [("wire", "shape.1:96", None)]
+    got = seam.pics.picture("wire", "shape.1")
+    assert got["glo"] == tex.glo and got["size"] == [96, 96]
+
+
+def test_the_engine_refuses_a_page_past_its_last_and_a_wire_with_no_size(ctx):
+    sh = S.Shared(R.Loopback().out, kind="loopback", clock=Clock(100.0))
+    surface = _surface(sh, SimpleNamespace(renderer=None))
+    assert isinstance(P.share(surface, _panel(), "node", "", ["a"], S.PAGES), Refusal)
+    assert isinstance(P.share(surface, _panel(), "node", "", ["a"], True), Refusal)
+    assert P.share(surface, _panel(), "node", "", ["a"], 1)["server"] == "hyperspace nodes 1 page 2"
+    assert isinstance(P.share(surface, _panel(), "wire", "shape.1"), Refusal)
+    assert isinstance(P.share(surface, _panel(), "channel", ""), Refusal)
+
+
+def test_a_frame_with_no_ask_keeps_an_atlass_pages_and_their_readers(seam, ctx):
+    names = [f"fx{k}" for k in range(S.CELLS + 10)]
+    seam.eng.cells = {n: S.cell_answer(0, None, 1.0) for n in names}
+    seam.loop.out("hyperspace effects 1 page 2", ctx).publish(ctx.texture(S.ATLAS, 4), 1.0)
+
+    def page():
+        seam.pics.ask("effect", names)
+
+    page()
+    _frames(seam, 3, pages=page)
+    feed = seam.pics.feeds["hyperspace effects 1 page 2"]
+    _frames(seam, 1)                            # the page skipped its draw
+    assert seam.pics.feeds["hyperspace effects 1 page 2"] is feed
+    assert seam.pics.picture("effect", names[-1]) is not None
+
+
+def test_drawing_a_picture_no_page_asks_for_asks_the_engine_nothing(seam):
+    for _ in range(30):
+        seam.pics.picture("canvas", "output")
+        seam.pics.picture("channel", "a")
+        seam.pics.picture("node", "shape.1")
+        _frames(seam, 1)
+    assert seam.eng.asked == [] and seam.pics.wishes == {}
+
+
+def test_a_wire_whose_size_changes_is_asked_again_at_once(seam):
+    px = ["shape.1:96"]
+
+    def page():
+        seam.pics.ask("wire", px)
+
+    page()
+    _frames(seam, 2, pages=page)
+    assert seam.eng.asked == [("wire", "shape.1:96", None)]
+    px[0] = "shape.1:200"
+    _frames(seam, int(R.CHANGED_S / PERIOD) + 1, pages=page)
+    assert seam.eng.asked[-1] == ("wire", "shape.1:200", None)
+
+
+def test_the_wire_drawn_is_the_last_asked_so_going_back_to_a_shape_draws_it(ctx):
+    sh = S.Shared(R.Loopback().out, kind="loopback", clock=Clock(100.0))
+    asked = []
+    tex = ctx.texture((64, 64), 4)
+    rend = SimpleNamespace(wire_asked=None, wire_texture=lambda: tex)
+
+    def want_wire(px, name):
+        asked.append(name)
+        rend.wire_asked = (px, 0.0, name)
+
+    rend.want_wire = want_wire
+    surface = _surface(sh, SimpleNamespace(renderer=rend))
+    for node in ("shape.1", "shape.2", "shape.1"):
+        got = P.share(surface, _panel(), "wire", f"{node}:64")
+        sh.frame(ctx)
+    assert got["server"] == "hyperspace wire 1" and asked[-1] == "shape.1"
+    assert list(sh.pics) == ["wire 1"]
+
+
+def test_a_whole_pictures_first_answer_gives_its_sources_corners(ctx):
+    sh = S.Shared(R.Loopback().out, kind="loopback", clock=Clock(100.0))
+    tex = ctx.texture((32, 18), 4)
+    rend = SimpleNamespace(media_watch=set(), media_shown=lambda c: (tex, True))
+    surface = _surface(sh, SimpleNamespace(renderer=rend))
+    got = P.share(surface, _panel(), "channel", "a")
+    assert got["frame"] == 0 and (got["uv0"], got["uv1"]) == ([0.0, 0.0], [1.0, 1.0])
