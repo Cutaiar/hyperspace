@@ -155,7 +155,7 @@ def test_the_model_is_handed_the_picture_cut_by_the_depth_and_the_lift_the_whole
     real = people.lift
     monkeypatch.setattr(people, "lift", lambda *a, **k: (lifted.append(a), real(*a, **k))[1])
     tr = peopletrack.PeopleTracker("t", backend=lambda: model, start=False)
-    tr.settings.kernel = 3
+    tr.settings.kernel, tr.settings.fill = 3, "black"
     got = tr.step_once((pic, d, 0.0, 0, LOOK, 0.5, 4.5))
     seen = model.seen[0]
     assert np.array_equal(seen, people.cut_picture(pic, d, 0.5, 4.5, 3, 0))
@@ -275,7 +275,7 @@ def test_holding_a_kinect2_s_people_picture_asks_for_the_people_and_shows_what_t
 
         assert until(shown)
         px = src.latest().pixels
-        assert px.shape == (*d.shape, 4) and (px[:30, ..., :3] == 0).all()
+        assert px.shape == (*d.shape, 4) and (px[:30, ..., :3] == 77 // 2).all()
         saw = model.seen[-1]
         assert np.array_equal(px[..., 0], saw[:, ::-1] if dev.options.mirror else saw)
     finally:

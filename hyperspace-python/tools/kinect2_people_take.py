@@ -16,8 +16,8 @@ makes the cloud (`view`: focal, width, height, centre, mirror) and the
 **replay** runs Apple Vision's body pose (`peopletrack.VisionPose`, the
 app's), `people.lift` and `people.Tracks` over the take once per setting:
 ``off`` (no cut) and each ``FAR,KERNEL,FILL`` (FAR in metres or ``far`` for
-the take's, FILL ``black`` or ``grey``); with no `--cut`, off and every
-kernel 3, 5, 7 × fill at the take's far. A take holds `--people` real
+the take's, FILL one of `people.FILLS`); with no `--cut`, off and every
+kernel 1, 3, 5 × fill at the take's far. A take holds `--people` real
 people (0 for an empty room): the tracks found in the most frames are
 theirs, every other track is a false person. It prints, per setting, a
 Markdown row: Vision's people a picture, the tracks made, the false
@@ -46,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from hyperspace import kinect2, kinect2spec, people, peopletrack
 
-KERNELS = (3, 5, 7)
+KERNELS = (1, 3, 5)
 WRISTS = (people.P["l_wrist"], people.P["r_wrist"])
 
 

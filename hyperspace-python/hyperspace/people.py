@@ -104,8 +104,8 @@ class Settings:
 
     cut: bool = True             # the picture cut by the depth before the model sees it
     cut_far: float | None = None  # metres; None: the sensor's far
-    kernel: int = 5              # pixels: the square every reading round a kept pixel must be in range over
-    fill: str = "black"          # what the cut leaves: "black", or "grey" (the picture's mean)
+    kernel: int = 1              # pixels: the square every reading round a kept pixel must be in range over
+    fill: str = "dark"           # what the cut leaves (`cut_fill`)
     window: int = 7              # pixels: the depth square round a joint, odd
     min_confidence: float = 0.3
     min_joints: int = 6          # joints over `min_confidence` with a depth
@@ -143,7 +143,7 @@ class Found:
         return float(self.confidence[self.ok].sum())
 
 
-FILLS = ("black", "grey")
+FILLS = ("dark", "black", "grey")
 
 
 def in_range(depth: np.ndarray, near: float, far: float, kernel: int) -> np.ndarray:
@@ -168,7 +168,7 @@ def in_range(depth: np.ndarray, near: float, far: float, kernel: int) -> np.ndar
 
 
 def cut_picture(picture: np.ndarray, depth: np.ndarray, near: float, far: float,
-                kernel: int = 5, fill: float = 0.0) -> np.ndarray:
+                kernel: int = 1, fill: float = 0.0) -> np.ndarray:
     """A new picture: `picture` (H×W grey or H×W×C, aligned with `depth`)
     where `in_range` holds, `fill` everywhere else. `picture` is not
     changed."""
@@ -179,8 +179,10 @@ def cut_picture(picture: np.ndarray, depth: np.ndarray, near: float, far: float,
 
 
 def cut_fill(picture: np.ndarray, fill: str) -> float:
-    """The value a cut leaves for `fill` ("black" or "grey", the picture's mean)."""
-    return float(picture.mean()) if fill == "grey" else 0.0
+    """The value a cut leaves for `fill`: "dark" is half the picture's mean,
+    "grey" its mean, "black" 0. A person far away is about as bright as the
+    mean and is lost against it; against black, a limb's cut edge is lost."""
+    return 0.0 if fill == "black" else float(picture.mean()) * (0.5 if fill == "dark" else 1.0)
 
 
 def window_depths(depth: np.ndarray, cols: np.ndarray, rows: np.ndarray, window: int) -> np.ndarray:

@@ -122,6 +122,7 @@ def test_the_fill_is_what_the_cut_leaves_and_the_picture_is_never_written():
     before = ir.copy()
     grey = people.cut_fill(ir, "grey")
     assert grey == pytest.approx(float(ir.mean())) and people.cut_fill(ir, "black") == 0.0
+    assert people.cut_fill(ir, "dark") == pytest.approx(grey / 2)
     out = people.cut_picture(ir, d, NEAR, 3.0, kernel=5, fill=grey)
     assert out[0, 0] == int(grey) and out[250, 250] == 200
     assert np.array_equal(ir, before) and out is not ir
