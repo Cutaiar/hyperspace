@@ -12,11 +12,13 @@ scenario's own.
 A scenario is a module-level function `scenario(probe, **kwargs)` in an
 importable module. It builds what it needs, then calls
 `probe(label, call, limit)` for each call to measure. A call whose peak
-reaches its limit is run once more under a profile hook that snapshots the
-traces at every call and return; the biggest allocation seen is reported
-by file, line and source, from the call inward, so a failure names what
-allocated. Only the first such call is named: the hook makes a call
-hundreds of times slower."""
+reaches its limit is run once more under a trace hook that snapshots the
+traces at every bytecode; the biggest allocation seen is reported by file,
+line and source, from the call inward, so a failure names what allocated.
+What is made and freed inside one C call is never held at a bytecode, so
+the report gives the size of the allocation it names beside the peak.
+Only the first such call is named: the hook makes a call thousands of
+times slower."""
 
 from __future__ import annotations
 
@@ -53,30 +55,33 @@ def _measure(call) -> int:
     return tracemalloc.get_traced_memory()[1] - base
 
 
-def _where(call) -> list[str]:
-    """The largest allocation held at any call or return inside `call`, as
+def _where(call, peak: int) -> list[str]:
+    """The largest allocation held at any bytecode inside `call`, as
     traceback lines, most recent last. Traces are cleared first, so each
     snapshot holds only what `call` allocated."""
     ours = (tracemalloc.Filter(False, __file__), tracemalloc.Filter(False, tracemalloc.__file__))
     biggest: list = [0, None]
 
-    def hook(_frame, _event, _arg):
+    def look(frame, _event, _arg):
+        frame.f_trace_opcodes = True
         snap = tracemalloc.take_snapshot().filter_traces(ours)
         for stat in snap.statistics("traceback"):
             if stat.size > biggest[0]:
                 biggest[:] = [stat.size, stat.traceback]
+        return look
 
+    tracemalloc.take_snapshot().filter_traces(ours)     # its patterns compiled, not counted
     tracemalloc.clear_traces()
-    sys.setprofile(hook)
+    sys.settrace(look)
     try:
         call()
     finally:
-        sys.setprofile(None)
+        sys.settrace(None)
     if not biggest[0]:
-        return []
+        return [f"nothing held at a bytecode: the {peak} bytes were inside one C call"]
     frames = list(biggest[1])
     inside = [i for i, f in enumerate(frames) if f.filename == __file__]
-    lines = [f"{biggest[0]} bytes at"]
+    lines = [f"largest held: {biggest[0]} bytes, at"]
     for f in frames[inside[-1] + 1:] if inside else frames:
         lines += [f"  {f.filename}:{f.lineno}", "    " + linecache.getline(f.filename, f.lineno).strip()]
     return lines
@@ -92,7 +97,7 @@ def _run(module: str, scenario: str, kwargs: dict) -> list[dict]:
             raise RuntimeError(f"threads besides main would be measured too: {others}")
         peak = _measure(call)
         named = any(r["where"] for r in records)
-        where = _where(call) if peak >= limit and not named else []
+        where = _where(call, peak) if peak >= limit and not named else []
         records.append({"label": label, "peak": peak, "limit": limit, "where": where})
         return peak
 

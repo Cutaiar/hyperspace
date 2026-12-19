@@ -235,13 +235,18 @@ def _warm_callback(probe, short):
         raise AssertionError(f"{d.mx.errors} read errors")
 
 
-def _builds_a_list_per_block(probe):
-    """A stand-in callback that allocates what a real one must not."""
+def _allocates_per_block(probe, kind):
+    """A stand-in callback that allocates what a real one must not: a list,
+    or a numpy temporary made and freed within one statement."""
     out = np.zeros((N, 2), np.float32)
+    mix = np.zeros((N, 2), np.float32)
 
     def callback():
-        scratch = [0.5] * N
-        out[0, 0] = scratch[-1]
+        if kind == "list":
+            scratch = [0.5] * N
+            out[0, 0] = scratch[-1]
+        else:
+            out[:] = mix * 0.5
 
     callback()
     probe("block", callback, 2 * N)
@@ -273,10 +278,12 @@ def test_the_callback_allocates_nothing_once_warm(short):
     assert not over(records), over(records)
 
 
-def test_an_allocation_in_the_callback_is_caught_and_named():
-    records = peaks(__name__, "_builds_a_list_per_block")
-    said = over(records)
-    assert said.startswith("block: ") and "scratch = [0.5] * N" in said, said
+@pytest.mark.parametrize(("kind", "line"), [("list", "scratch = [0.5] * N"),
+                                            ("temporary", "out[:] = mix * 0.5")])
+def test_an_allocation_in_the_callback_is_caught_and_named(kind, line):
+    said = over(peaks(__name__, "_allocates_per_block", kind=kind))
+    assert said.startswith("block: ") and line in said, said
+    assert int(said.splitlines()[1].split()[2]) >= N * 8, said
 
 
 def test_the_mix_lands_in_the_analyzers_ring_as_heard():
