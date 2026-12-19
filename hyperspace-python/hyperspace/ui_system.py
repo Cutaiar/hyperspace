@@ -269,12 +269,15 @@ def _status(panel) -> dict:
 
 def loud_lines(panel, st: dict) -> list[str]:
     """What must not hide in a fold, in this order: the hot reload's error and
-    its restart, a shared library missing, the config's error, why the
-    dream worker is off."""
+    its restart, the panel process crashed, a shared library missing, the
+    config's error, why the dream worker is off."""
     out: list[str] = []
     rel = st.get("reload")
     if rel is not None:
         out += [s for s in (rel.get("error"), rel.get("restart")) if s]
+    pan = st.get("panel")
+    if pan is not None and pan.get("bad"):
+        out.append(f"panel: {pan.get('line', '')}")
     out += [text for text, bad in panel.library_lines() if bad]
     if panel.config_error:
         out.append(panel.config_error)
@@ -1120,8 +1123,9 @@ def launch(panel, lines: dict | None) -> None:
 def setup(panel, st: dict) -> None:
     """A fold closed until opened, titled with the hot reload's state: the
     switches, Restart, where the library is (a missing one is a loud line
-    instead), what a launch opens, a meta controller save that failed and
-    config's notes."""
+    instead), what a launch opens, a meta controller save that failed, the
+    panel process's line (a crashed one is a loud line instead) and config's
+    notes."""
     from . import ui, ui_client, ui_knob_lab, ui_nav
     rel = st.get("reload")
     title = "Setup & files" + (f" · hot reload {rel['status'] or 'watching'}"
@@ -1152,6 +1156,11 @@ def setup(panel, st: dict) -> None:
     if lines is not None and lines.get("meta"):
         said(lines["meta"], ui.RED)              # the meta controller's save failed
         imgui.text_colored(ui.RED, lines["meta"])
+    pan = st.get("panel")
+    if pan is not None and pan.get("mode") == "process" and not pan.get("bad"):
+        text = f"panel: {pan.get('line', '')}"   # a warning is a loud line instead
+        said(text, ui.SOFT)
+        imgui.text_colored(ui.SOFT, text)
     for note in panel.config_notes:
         said(note, ui.SOFT)
         imgui.text_colored(ui.SOFT, note)

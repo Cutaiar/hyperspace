@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import frame_runs
 import pytest
-from support.ui_shell import frame
+from support.ui_shell import answered, frame, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import graphview, ui_graph, ui_kit, ui_menu, ui_routing
@@ -46,8 +46,9 @@ def test_a_node_the_sprout_menu_added_takes_the_one_port_that_fits(rig):
     frame(panel, "graph")
     p = _free_param(rig)
     st = _arm(panel, f"{graphview.MOD}:{p.id}")
-    m = table.modifier(ui_graph.add_modifier(panel, "smooth", at=(300.0, 40.0)))
+    m = table.modifier(answered(panel, ui_graph.add_modifier(panel, "smooth", at=(300.0, 40.0))))
     frame(panel, "graph")                       # `_sprout_settle` runs here
+    landed(panel)
     assert [b.source for b in table.routes_to(p.id)] == [m.address]
     assert st["sprout_wire"] is None and st["land"] is None
 
@@ -56,7 +57,7 @@ def test_a_node_with_several_ports_asks_which_one(rig):
     panel, table = rig.panel, rig.router.table
     frame(panel, "graph")
     st = _arm(panel, "out:lane@analyzer:0")
-    m = table.modifier(ui_graph.add_modifier(panel, "combine", at=(300.0, 40.0)))     # two inputs
+    m = table.modifier(answered(panel, ui_graph.add_modifier(panel, "combine", at=(300.0, 40.0))))     # two inputs
     frame(panel, "graph")
     assert table.modifier(m.id).inputs == ("", "")      # nothing taken yet
     held = st["land"]
@@ -67,6 +68,7 @@ def test_a_node_with_several_ports_asks_which_one(rig):
     ui_graph._land_menu(panel, st, st["view"], menu)
     assert menu.labels()[:2] == ["in 1", "in 2"]
     assert menu.pick(f"in:{m.id}.1")
+    landed(panel)
     assert table.modifier(m.id).inputs == ("", "lane@analyzer:0")
 
 
@@ -76,7 +78,7 @@ def test_a_picture_node_wired_from_a_pin_it_cannot_take_says_so(rig):
     panel = rig.panel
     frame(panel, "graph")
     st = _arm(panel, "rout:hands.1")
-    ui_graph.add_render(panel, "resize")
+    answered(panel, ui_graph.add_render(panel, "resize"))
     frame(panel, "graph")
     assert st["view"].node("render:resize.1") is not None
     assert st["land"] is None and st["sprout_wire"] is None
@@ -88,7 +90,7 @@ def test_a_node_that_fits_is_wired_from_a_render_pin(rig):
     panel = rig.panel
     frame(panel, "graph")
     st = _arm(panel, "rout:hands.1")
-    ui_graph.add_render(panel, "scene")
+    answered(panel, ui_graph.add_render(panel, "scene"))
     frame(panel, "graph")       # the settle wires it …
     frame(panel, "graph")       # … and the next view holds the cable
     # (the rig's patch has the scene and the hands' own scene, so the new
@@ -111,7 +113,7 @@ def test_the_pin_a_drag_comes_from_reads_through_a_one_output_stub(rig):
     panel = rig.panel
     frame(panel, "graph")
     st = ui_graph._state(panel)
-    m = rig.router.table.modifier(ui_graph.add_modifier(panel, "smooth", at=(300.0, 40.0)))
+    m = rig.router.table.modifier(answered(panel, ui_graph.add_modifier(panel, "smooth", at=(300.0, 40.0))))
     frame(panel, "graph")
     view = st["view"]
     # a collapsed modifier's out stub stands for its one lane, so the drag

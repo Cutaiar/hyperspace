@@ -538,7 +538,13 @@ def _add_files(client, st: dict, paths: list[str]) -> None:
 # ---- drop and paste (a file onto the window, an image from the clipboard) ----
 
 MEDIA_EXT = frozenset(STILL_EXT) | frozenset(VIDEO_EXT)
-DROPPED: list[str] = []      # paths the windows' drop callback leaves for the frame loop
+DROPPED: list[str] = []      # paths the panel window's drop callback leaves for the frame loop
+
+
+def on_drop(_win, paths) -> None:
+    """The panel window's drop callback (GLFW's, ``(window, paths)``): the
+    files go in at the next `poll_intake`."""
+    DROPPED.extend(str(p) for p in paths)
 
 
 def media_paths(paths) -> list[str]:
@@ -573,8 +579,9 @@ def intake(panel, paths) -> str:
     """Files dropped on the window: each into the next empty cell of the
     channel last selected on GRAPH (then the next channel with room), the
     channel's slot cued on the last one. A patch with no channel gets one
-    first (GRAPH's add, its own undo step). One undo step for the files,
-    landed in the next scene-setter slot. Returns what it said (also in the
+    first (GRAPH's add, its own undo step), the files put in once its reply
+    is heard. One undo step for the files, landed in the next scene-setter
+    slot. Returns what it said (also in the
     channel's side pane)."""
     st = _state(panel)
     client = ui_client.of(panel)
@@ -584,14 +591,27 @@ def intake(panel, paths) -> str:
     if not files:
         st["said"] = "nothing to add: drop a picture or a clip"
         return st["said"]
-    chans = channels(panel)
-    if not chans:
+    if not channels(panel):
         from . import ui_graph  # (GRAPH's edit; imported late: a cycle)
-        why = ui_graph.add_render(panel, "channel")
-        chans = channels(panel)
-        if why is not None or not chans:
-            st["said"] = why or "no channel to put it in"
-            return st["said"]
+
+        def made(why: str | None) -> str:
+            if why is not None or not channels(panel):
+                st["said"] = why or NO_CHANNEL
+                return st["said"]
+            return _put(panel, st, client, files)
+        ui_graph.add_render(panel, "channel").then(made)
+        st["said"] = MAKING_CHANNEL
+        return st["said"]
+    return _put(panel, st, client, files)
+
+
+NO_CHANNEL = "no channel to put it in"
+MAKING_CHANNEL = "a channel first: the files go in once it is made"
+
+
+def _put(panel, st: dict, client, files: list[str]) -> str:
+    """`intake`'s files into the channels' free cells, one undo step."""
+    chans = channels(panel)
     pending = st.setdefault("pending", set())
     cells = _free_cells(chans, _sel(st, chans), pending)
     put = list(zip(cells, files))
@@ -619,7 +639,7 @@ def intake(panel, paths) -> str:
     return st["said"]
 
 
-def _clipboard_job(local_dir) -> list[str]:
+def _clipboard_job(local_dir) -> list[str]:  # DEBT: panel-paste-writes-the-media-folder
     """Off the UI thread: the clipboard's files, or its image written as a
     PNG in the local media folder. [] when it holds neither."""
     from PIL import ImageGrab
@@ -658,10 +678,15 @@ def paste(panel) -> None:
 
 
 def poll_intake(panel) -> None:
-    """Once a frame: the drop callback's paths and a finished paste go in."""
+    """Once a frame: the files dropped on the panel window (`on_drop`) and
+    those the engine handed this panel from an output window
+    (`PanelClient.take_dropped`), then a finished paste, go in."""
     st = _state(panel)
-    if DROPPED:
-        paths, DROPPED[:] = list(DROPPED), []
+    client = panel.__dict__.get("client")
+    take = getattr(client, "take_dropped", None)
+    handed = take() if take is not None else []
+    if DROPPED or handed:
+        paths, DROPPED[:] = [*DROPPED, *handed], []
         intake(panel, paths)
     fut = st.get("paste")
     if fut is not None and fut.done():
@@ -955,14 +980,14 @@ def keyed(panel, c: str) -> bool:
     return bool(ch and ch["keyed"])
 
 
-def set_keyed(panel, c: str, on: bool) -> str | None:
+def set_keyed(panel, c: str, on: bool) -> ui_client.Asked:
     """Black is clear on channel `c`, or off: GRAPH's node verb on its node
-    (``set_node`` with ``key``), one undo step, said on the footer. The
-    refusal, or None."""
+    (``set_node`` with ``key``), one undo step, said on the footer. Comes to
+    the refusal, or None."""
     from . import ui_graph  # (the page's edits are GRAPH's; imported late: a cycle)
     ch = channels(panel).get(c)
     if ch is None:
-        return f"channel {c.upper()} is not this patch's"
+        return ui_client.Asked.now(f"channel {c.upper()} is not this patch's")
     return ui_graph.set_node(panel, ch["node"], "key", on)
 
 

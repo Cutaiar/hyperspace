@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import imgui
 from support.graphview import _in_editor
-from support.ui_shell import frame, graph_menus
+from support.ui_shell import answered, frame, graph_menus, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
 from hyperspace import graph as G
@@ -99,8 +99,8 @@ def test_a_group_made_taken_apart_and_remade_by_the_mouse(rig, monkeypatch):
     assert [g["id"] for g in pre.groups] == ["group.2"]
     escape(rig)
     frame(rig.panel)
-    # 4. open it, click a member, Delete: out of the list on that frame
-    assert ui_graph.set_open(rig.panel, "group.2", True) is None
+    # 4. open it, click a member, Delete: out of the list once the drop lands
+    assert answered(rig.panel, ui_graph.set_open(rig.panel, "group.2", True)) is None
     frame(rig.panel)
     frame(rig.panel)
     centre_node(rig, probe, "render:wobble.1")
@@ -108,8 +108,9 @@ def test_a_group_made_taken_apart_and_remade_by_the_mouse(rig, monkeypatch):
     io = imgui.get_io()
     io.add_key_event(imgui.Key.delete, True)
     frame(rig.panel)                    # the key queues the selection for the editor…
-    frame(rig.panel)                    # …whose query on this frame drops the node
+    frame(rig.panel)                    # …whose query on this frame asks the node's drop…
     io.add_key_event(imgui.Key.delete, False)
+    landed(rig.panel)                   # …which lands in the next slot
     assert pre.groups == [{"id": "group.2", "name": "group 2", "nodes": ["render:acid.1"],
                            "open": True}], (pre.groups, st["note"], st["said"])
     assert "wobble.1" not in {w.src for w in pre.graph.spec.wires}
@@ -151,11 +152,11 @@ def test_a_member_leaves_its_group_by_a_drag_out_and_the_last_takes_the_group(ri
     gs, probe = free_node_rig(rig, monkeypatch, {"kind": "effect", "file": "wobble",
                                                  "instance": 2}, "render:wobble.2")
     st = ui_graph._state(rig.panel)
-    assert ui_graph.group_nodes(rig.panel, ["render:wobble.2"]) is not None
+    assert answered(rig.panel, ui_graph.group_nodes(rig.panel, ["render:wobble.2"])) is not None
     for _ in range(3):
         frame(rig.panel)
     g = st["view"].groups[0]
-    ui_graph.set_open(rig.panel, g.id, True)
+    answered(rig.panel, ui_graph.set_open(rig.panel, g.id, True))
     for _ in range(4):
         frame(rig.panel)
     c, mid = cable_mid(rig, "rin:output.all/image")
@@ -178,12 +179,12 @@ def test_a_group_opens_where_its_node_was_and_the_canvas_makes_room(rig, monkeyp
     drag_rig(rig, monkeypatch, *pairs, layout=places, effects=("acid.1", "wobble.1"),
              on=("acid.1", "wobble.1"))
     st = ui_graph._state(rig.panel)
-    gid = ui_graph.group_nodes(rig.panel, ["render:acid.1", "render:wobble.1"])
+    gid = answered(rig.panel, ui_graph.group_nodes(rig.panel, ["render:acid.1", "render:wobble.1"]))
     for _ in range(3):
         frame(rig.panel)
     (gx, gy), _size = node_box(rig, gid)
     (ox, oy), _size = node_box(rig, "render:output.all")
-    assert ui_graph.set_open(rig.panel, gid, True) is None
+    assert answered(rig.panel, ui_graph.set_open(rig.panel, gid, True)) is None
     for _ in range(4):
         frame(rig.panel)
     x0, y0, x1, _y1 = st["regions"][gid]
@@ -193,7 +194,7 @@ def test_a_group_opens_where_its_node_was_and_the_canvas_makes_room(rig, monkeyp
     assert wx == ax + graphview.COL_W and x1 == wx + ww + graphview.GAP    # strewn: laid again
     (nx, ny), _size = node_box(rig, "render:output.all")
     assert nx > x1 and ny == oy                       # what came after it: past its edge
-    assert ui_graph.set_open(rig.panel, gid, False) is None
+    assert answered(rig.panel, ui_graph.set_open(rig.panel, gid, False)) is None
     for _ in range(4):
         frame(rig.panel)
     assert node_box(rig, gid)[0] == (gx, gy)

@@ -43,6 +43,7 @@ from . import (
     ui_browse,
     ui_client,
     ui_desk,
+    ui_dialog,
     ui_displays,
     ui_feel,
     ui_fields,
@@ -1115,13 +1116,16 @@ class Panel:
     displays: Any = None  # set by app.py (displays.Running): a row per display (SC2)
     canvas: Any = None    # set by app.py (outputs.CanvasState): the picture behind GRAPH's nodes
 
-    def __init__(self, control: Any, audio: Any, bank=None, registry: Any = None, library=None):
+    def __init__(self, control: Any, audio: Any, bank=None, registry: Any = None, library=None, *,
+                 client: Any = None):
         """A panel over the handles its host hands it: the deck's control and
         audio engine, the registry it is built with, the bank and the library.
         It holds them for the host and its client (`ui_client`); everything of
         the deck's it draws it reads through its client. `reg` is the registry
         it was built with, never another deck's, and a panel no host gave a
-        client makes one over it (`ui_client._local`)."""
+        client makes one over it (`ui_client._local`). A panel in a process of
+        its own is handed its `client` (`ui_client.PanelClient` over the wire)
+        and no engine handle at all: every handle is None."""
         self.control = control
         self.audio = audio
         # app.restart (the SYSTEM page's button, Cmd+R's param) sets it; app.frame
@@ -1141,10 +1145,12 @@ class Panel:
         self.library = library      # library.Library, or None: no strips, no project row
         # the F1–F8 loadable patch bank: the open project's (library.MetaState), the host's to hand
         self.bank = bank
-        if registry is None:
+        if registry is None and client is None:
             raise ValueError("a panel draws its deck's registry: its host builds it "
-                             "(params.build_registry) and hands it over")
+                             "(params.build_registry) and hands it over, or hands it a client")
         self.reg = registry
+        if client is not None:
+            self.client = client
         self.open = True
         self.cheatsheet = False     # off at every launch
         # GRAPH's side pane: open until this Mac's panel settings say it was left shut
@@ -3086,15 +3092,13 @@ class Panel:
                         heard=heard)
 
     def open_file_dialog(self, title: str, filters: list[str]):
-        """The native file dialog (portable_file_dialogs), or None with the
+        """The native file dialog (`ui_dialog`, opened in this process), or None with the
         reason in `self.dialog_error` — best effort: a Mac without it still
         has the rest of the page. Poll the dialog's `ready()` / `result()`
         on later frames, as the audio page's Load track does."""
         self.dialog_error = ""
         try:
-            from imgui_bundle import portable_file_dialogs as pfd
-
-            return pfd.open_file(title, "", filters)
+            return ui_dialog.open_file(title, "", filters)
         except Exception as e:  # noqa: BLE001 — dialog is best-effort
             self.dialog_error = f"file dialog unavailable: {e}"
             return None

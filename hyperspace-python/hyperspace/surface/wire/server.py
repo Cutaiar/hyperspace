@@ -16,7 +16,11 @@ is ZeroMQ"), and a fourth for what clients feed:
 
 - **ROUTER** for the requests and their answers: `hello`, `snapshot`,
   `describe` (with ``ids``, a list of param ids: only those, with what a
-  control drawing each needs, `Surface.describe`), `subscribe`, `picture`, `batch`, `ping`, `bye`, and the owner's `quit`. A ``picture``
+  control drawing each needs, `Surface.describe`), `subscribe`, `picture`, `batch`, `ping`, `bye`,
+  the panel's `read`, the owner's `quit`, and a ``panel`` session's `panel`: how the
+  panel process the engine supervises is (`panelwatch.Watch.read`), with
+  ``"do": "restart"`` started again first (`Watch.restart`), refused in words
+  when the engine supervises none (`Surface.panels`). A ``picture``
   (``kind``, ``id``, and for a node atlas ``ids``) is answered with where
   the client reads it from the GPU (`Surface.share_picture`), never a
   texture of this process; asked again before its ``hold`` runs out, it
@@ -88,6 +92,25 @@ protocol's name and version as this engine speaks it, that token, and a
 role from `roles`; the panel's role is not admitted over the wire unless the
 entry lists it.
 
+**The panel.** A hello in the ``panel`` role (admitted by the owner's
+token, or by `control.json`'s when the entry lists ``panel``) makes the
+panel's session on this side, on the meta controller's panel pointer
+(`MetaController.panel_pointer`), the one the panel in the engine's own
+process lands through, so a panel in another process moves the same deck
+the in-process one does. Its welcome names the reads it may ask (`READS`).
+A ``read`` is a list of named `Surface` reads, each ``[name, args,
+kwargs]`` with JSON arguments, asked of the session's client (but the
+names in `UNASKED`, which take none) and answered together, one answer a
+read, in order: ``{"v": value}``; ``{"t": type, "v": doc}`` for an answer
+with a ``to_json`` (`Refusal`, `Reply`, any type that has one), which the
+panel reads back with that type's ``from_json``; or ``{"r": refusal}``.
+A name not in `READS` is refused in words, as is an answer JSON has no
+form for (an object with no ``to_json``). A read request holds at most
+`MAX_READS` reads, and its reading stops once it has spent `READS_MS`:
+the reads not reached are answered ``busy``, and the panel keeps what it
+had and asks again. So the reads cost the frame at most about `READS_MS`
+a panel request; a panel sends one a frame (`remote.RemoteSurface`).
+
 **The owner.** With ``owner = true`` the server makes a second token at each
 open and writes it, with the pid and the command endpoint, to `owner.json`
 (mode 0600), which only the engine's own command line reads (`daemon`). A
@@ -142,6 +165,7 @@ from typing import Any
 from ... import __version__
 from ...daemon import alive
 from ...devices import Base, Port
+from ...graphmodel import View
 from ...ingest import LANE, MAX_LANES, SCHEME, Lanes, unpublish
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
@@ -149,9 +173,11 @@ from ..refusal import (
     BAD_COMMAND,
     BAD_TOKEN,
     BAD_VALUE,
+    BUSY,
     NO_CLIENT,
     REFUSED,
     ROLE,
+    UNFIT,
     WRONG_PROTOCOL,
     Refusal,
 )
@@ -177,7 +203,31 @@ MAX_INGEST = 256           # ingest messages read a frame, every client's togeth
 INGEST_MS = 1.0            # the ingest's time a frame; one message is always read
 INGEST_HWM = 16            # ingest messages queued from one client before it waits
 KEY_LEN = 32               # an ingest key's length, in bytes (hex)
-OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "ping", "bye", "quit")
+OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "keys", "ping", "bye",
+       "read", "quit", "panel")
+PANEL_OPS = ("read", "keys", "panel")  # the ops a panel's session alone may send
+MAX_READS = 512            # the reads one ``read`` request names
+READS_MS = 4.0             # a read request's time; the reads not reached are answered ``busy``
+# the `Surface` reads a panel may name in a ``read``: the ones `ui_client.PanelClient` calls.
+# Each is asked of the session's client but those in `UNASKED`, which take none (a
+# selection names its client by id).
+READS = frozenset({
+    "alerts", "analyzer", "analyzers", "ask_pictures", "audio_source", "band_patch",
+    "band_patches", "black_outputs", "cloud_crop", "costs", "deck_id", "deck_number", "decks",
+    "describe", "desk", "desk_control", "desk_lines", "desk_offer", "displays", "dive",
+    "dream_rate", "editable", "effect", "effect_ends", "effect_errors", "effects", "events",
+    "feel", "files", "folders", "gates", "graph", "graph_epoch", "graph_json", "group", "hands",
+    "holds", "inlets", "interface", "key_chords", "key_fires", "land_choices", "lane_planes",
+    "learn_state", "learning", "lfo", "library", "lines", "listing", "matching",
+    "media_channels", "media_feeds", "media_files", "media_outputs", "media_sound",
+    "modulators", "movers", "node_lines", "node_menu", "node_mode", "onto_refusals",
+    "open_questions", "outputs_page", "pad", "pad_feel", "params", "patches", "picker",
+    "picture", "picture_choices", "players", "playlist", "projection", "recent",
+    "recorder_read", "render_error", "routing", "rows", "selection", "sequencer", "shape",
+    "shape_graph", "shape_menu", "source", "status", "take_copy", "take_dropped", "take_over",
+    "tempo", "thumbnails", "trash", "undo_said", "values", "wants", "wires",
+})
+UNASKED = frozenset({"events", "open_questions", "inlets", "selection"})
 
 PROTOCOL_WORDS = "this engine speaks {ours}, not {theirs!r}; update the client"
 TOKEN_WORDS = "the token is not this engine's; read it again from {path}"
@@ -188,6 +238,14 @@ HELLO_FIRST = "say hello first"
 INSTANCE_WORDS = "an instance is 1 to 32 letters, digits, '_' or '-', not {instance!r}"
 QUIT_OWNER = "only the engine's owner may stop it: `hyperspace engine stop`"
 QUIT_NONE = "this engine is not stopped over the wire: quit it where it runs"
+READ_ROLE = "only a panel reads by name; a {role} reads the snapshot and its feed"
+READ_FORM = "a read is a list of [name, args, kwargs], at most {most} of them"
+READ_NAME = "{name!r} is no read a panel may ask over the wire: the reads are the welcome's"
+READ_UNFIT = "{name}'s answer cannot cross the wire: JSON has no form for {what}"
+READ_BUSY = "the frame's reading time ran out before this read; ask again"
+PANEL_ROLE = "a {role} client may not ask after the panel"
+PANEL_NONE = "this engine supervises no panel process"
+PANEL_DO = "a panel op does nothing or \"restart\", not {do!r}"
 
 
 @dataclass
@@ -284,6 +342,8 @@ def _finite(x: Any) -> Any:
     its words."""
     if hasattr(x, "tolist"):
         return _finite(x.tolist())
+    if isinstance(x, View):
+        return _finite(x.to_json())
     if isinstance(x, float):
         return x if math.isfinite(x) else None
     if isinstance(x, dict):
@@ -296,9 +356,13 @@ def _finite(x: Any) -> Any:
 
 
 def _listed(x: Any) -> Any:
-    """An array (a stream's spectrum) as its list, at C speed; anything else JSON cannot hold refused."""
+    """An array (a stream's spectrum) as its list, at C speed; GRAPH's view
+    as its JSON (`graphmodel.View.to_json`); anything else JSON cannot hold
+    refused."""
     if hasattr(x, "tolist"):
         return x.tolist()
+    if isinstance(x, View):
+        return x.to_json()
     raise TypeError(type(x).__name__)
 
 
@@ -337,6 +401,8 @@ def unfit(x: Any, at: str = "") -> str | None:
         return None
     if hasattr(x, "tolist") and hasattr(x, "dtype"):
         return None
+    if isinstance(x, View):
+        return None
     return f"{at or 'the value'}: {type(x).__name__}"
 
 
@@ -352,6 +418,8 @@ class Server:
     ingested = 0
     ingest_cost = 0.0
     unkeyed = unread = 0
+    read_cost = 0.0                 # the last frame's ``read`` requests, in ms
+    reads_answered = 0              # …and the reads they answered
 
     def __init__(self, folder: Path, transport: str = "ipc", roles: tuple[str, ...] = (PERFORMER, PLUGIN),
                  owner: bool = False, quit: Callable[[], None] | None = None):
@@ -438,6 +506,7 @@ class Server:
         self._publish(surface)
         zmq = self.zmq
         self.reads = 0
+        self.read_cost, self.reads_answered = 0.0, 0
         start = _clock()
         for n in range(MAX_MESSAGES):
             if n and (_clock() - start) * 1000.0 >= READ_MS:
@@ -600,6 +669,10 @@ class Server:
                          surface.share_picture(c, msg.get("kind"), msg.get("id", ""), msg.get("ids")))
         elif op == "batch":
             self._batch(s, ask, msg.get("batch"), clients)
+        elif op == "keys":    # DEBT: panel-keys-read-in-step-2
+            why = clients.keys(c, msg.get("keys"))
+            if why is not None:
+                self._refuse(ident, ask, why)
         elif op == "ping":
             self.send(ident, {"op": "pong", "ask": ask})
         elif op == "bye":
@@ -607,6 +680,10 @@ class Server:
             self.send(ident, {"op": "bye", "ask": ask})
         elif op == "quit":
             self._quit(s, ask)
+        elif op == "read":
+            self._read(s, ask, msg.get("reads"), surface)
+        elif op == "panel":
+            self._panel(s, ask, msg.get("do"), surface)
         else:
             self._refuse(ident, ask, Refusal(BAD_COMMAND, f"no op {op!r}: the ops are {', '.join(OPS)}"))
 
@@ -634,7 +711,11 @@ class Server:
         if old is not None:
             self._end(old, surface)
         build = msg.get("build")
-        got = surface.hello(msg.get("name", ""), role, refuse_questions=msg.get("refuse_questions") is True,
+        # a panel's session lands through the meta controller's panel pointer, as the
+        # in-process panel's does; any other role's through a pointer of its own
+        pointer = getattr(getattr(surface, "meta", None), "panel_pointer", None) if role == PANEL else None
+        got = surface.hello(msg.get("name", ""), role, pointer=pointer,
+                            refuse_questions=msg.get("refuse_questions") is True,
                             build=build if isinstance(build, str) else None)
         if isinstance(got, Refusal):
             self._refuse(ident, ask, got)
@@ -645,10 +726,13 @@ class Server:
         welcome = {"op": "welcome", "ask": ask, "proto": PROTOCOL, "build": __version__,
                    "client": got.id, "role": got.role, "topic": topic.decode(),
                    "events": self.addr["events"], "feed": self.addr["feed"],
-                   "ops": [o for o in OPS if owner or o != "quit"],
+                   "ops": [o for o in OPS if (owner or o != "quit")
+                           and (got.role == PANEL or o not in PANEL_OPS)],
                    "verbs": sorted(VERBS if verbs is None else verbs),
                    "max_bytes": MAX_BYTES if got.role == PANEL else MAX_REQUEST,
                    "max_commands": None if got.role == PANEL else MAX_COMMANDS}
+        if got.role == PANEL:
+            welcome.update(reads=sorted(READS), max_reads=MAX_READS)
         lanes = self.lanes
         if got.role in INGEST_ROLES and self.pull is not None and lanes is not None:
             s.key = secrets.token_hex(KEY_LEN // 2).encode()
@@ -676,6 +760,54 @@ class Server:
         if why is not None:
             self.send(s.ident, {"op": "reply", "ask": ask, "reply": Reply(False, why).to_json()})
 
+    def _read(self, s: Session, ask: Any, reads: Any, surface: Any) -> None:
+        """A panel's reads, answered together (see the module)."""
+        role = s.client.role
+        if role != PANEL:
+            self._refuse(s.ident, ask, Refusal(ROLE, READ_ROLE.format(role=role)))
+            return
+        if not isinstance(reads, list) or len(reads) > MAX_READS:
+            self._refuse(s.ident, ask, Refusal(BAD_COMMAND, READ_FORM.format(most=MAX_READS)))
+            return
+        t0 = _clock()
+        out: list[dict[str, Any]] = []
+        for n, one in enumerate(reads):
+            if n and (_clock() - t0) * 1000.0 >= READS_MS:
+                busy = {"r": Refusal(BUSY, READ_BUSY).to_json()}
+                out.extend(busy for _ in range(len(reads) - n))
+                break
+            out.append(self._one_read(s.client, one, surface))
+        self.read_cost += (_clock() - t0) * 1000.0
+        self.reads_answered += len(reads)
+        self.send(s.ident, {"op": "read", "ask": ask, "read": out})
+
+    @staticmethod
+    def _one_read(client: Any, one: Any, surface: Any) -> dict[str, Any]:
+        """One read's answer: ``{"v": …}``, ``{"t": type, "v": …}`` or ``{"r": refusal}``."""
+        if (not isinstance(one, list) or len(one) != 3 or not isinstance(one[0], str)
+                or not isinstance(one[1], list) or not isinstance(one[2], dict)):
+            return {"r": Refusal(BAD_COMMAND, READ_FORM.format(most=MAX_READS)).to_json()}
+        name, args, kwargs = one
+        if name not in READS:
+            return {"r": Refusal(BAD_COMMAND, READ_NAME.format(name=name)).to_json()}
+        fn = getattr(surface, name, None)
+        if fn is None:
+            return {"r": Refusal(BAD_COMMAND, READ_NAME.format(name=name)).to_json()}
+        try:
+            got = fn(*args, **kwargs) if name in UNASKED else fn(client, *args, **kwargs)
+        except TypeError as e:
+            return {"r": Refusal(BAD_COMMAND, f"{name}: {e}").to_json()}
+        except Exception as e:  # noqa: BLE001 — one read that raises never stops the frame's serving
+            return {"r": Refusal(REFUSED, f"{name} raised {type(e).__name__}: {e}").to_json()}
+        if isinstance(got, Refusal):
+            return {"r": got.to_json()}
+        if got is None or isinstance(got, (dict, list, tuple, str, int, float, bool)):
+            return {"v": got}
+        to_json = getattr(got, "to_json", None)
+        if callable(to_json):
+            return {"t": type(got).__name__, "v": to_json()}
+        return {"r": Refusal(UNFIT, READ_UNFIT.format(name=name, what=type(got).__name__)).to_json()}
+
     def _quit(self, s: Session, ask: Any) -> None:
         if not getattr(s, "owner", False):
             self._refuse(s.ident, ask, Refusal(ROLE, QUIT_OWNER))
@@ -686,6 +818,23 @@ class Server:
             return
         self.send(s.ident, {"op": "quitting", "ask": ask, "pid": os.getpid()})
         door()
+
+    def _panel(self, s: Session, ask: Any, do: Any, surface: Any) -> None:
+        if s.client.role != PANEL:
+            self._refuse(s.ident, ask, Refusal(ROLE, PANEL_ROLE.format(role=s.client.role)))
+            return
+        if do not in (None, "restart"):
+            self._refuse(s.ident, ask, Refusal(BAD_COMMAND, PANEL_DO.format(do=do)))
+            return
+        watch = getattr(surface, "panels", None)
+        if watch is None:
+            self._refuse(s.ident, ask, Refusal(REFUSED, PANEL_NONE))
+            return
+        why = watch.restart() if do == "restart" else None
+        if why is not None:
+            self._refuse(s.ident, ask, Refusal(REFUSED, why))
+            return
+        self._answer(s.ident, ask, "panel", watch.read())
 
     def _replier(self, ident: bytes, ask: Any) -> Callable[[Reply], None]:
         return lambda reply: self.send(ident, {"op": "reply", "ask": ask, "reply": reply.to_json()})

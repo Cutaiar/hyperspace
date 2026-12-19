@@ -235,10 +235,17 @@ class Surface:
     # the pictures handed to clients in other processes (`media.shared.Shared`,
     # `pictures.share`); the app hands it over where it can publish them, None: none
     shared: Any = None
+    # `panel:graph` as the engine reads it (`media.panel.PanelSource`): with a
+    # ``remote``, read from a panel in another process, which `pictures.share`
+    # tells while it is wanted; the host hands it over, None: none
+    panel_graph: Any = None
     # the render window's health (`watchdog.RenderWatch`): the red banner's lines
     # (`alerts`) and their ``dismiss``; the app hands it over, None: the one deck's own
     render_watch: Any = None
-
+    # the panel's process, supervised (`panelwatch.Watch`): the SYSTEM page's
+    # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
+    # None: no panel this engine supervises or places
+    panels: Any = None
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
@@ -275,12 +282,39 @@ class Surface:
     def bye(self, cid: str) -> None:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
+        self.__dict__.get("drops", {}).pop(cid, None)
+        self.__dict__.get("windows", {}).pop(cid, None)
         if self.shared is not None:
             self.shared.forget(cid)
         self._end_gestures(cid)
         self._let_claims_go(cid)
         if c is not None:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
+
+    def dropped(self, paths: list[str]) -> str | None:
+        """Files dropped on an output window: kept for the first panel session
+        that draws a window (`draws`), whose intake puts them in (`ui_media`)
+        once it takes them (`take_dropped`), and a ``dropped`` event says to
+        whom, never what; the id of that session, or None with no panel
+        window here."""
+        to = next((cid for cid in self.__dict__.get("windows", {})
+                   if cid in self.clients and self.clients[cid].role == PANEL), None)
+        if to is not None:
+            self.__dict__.setdefault("drops", {}).setdefault(to, []).extend(str(p) for p in paths)
+            self.watched.say({"kind": "dropped", "to": to})
+        return to
+
+    def draws(self, by: Client) -> None:
+        """Session `by` draws a panel window: the host's own panel where it
+        draws it, a panel process once it sends its window's keys
+        (`ClientsDevice.keys`). A command-line session, or a panel built and
+        never drawn, is none."""
+        self.__dict__.setdefault("windows", {}).setdefault(by.id, True)
+
+    def take_dropped(self, by: Client) -> list[str]:
+        """The paths dropped on an output window kept for `by` (`dropped`)
+        since its last take; taken."""
+        return self.__dict__.get("drops", {}).pop(by.id, [])
 
     # ---- reading ----
 
@@ -533,6 +567,22 @@ class Surface:
                 isinstance(i, str) for i in opened):
             return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
         return graphread.read(self, by, self.deck_of(by), opened)
+
+    def graph_json(self, by: Client, opened: Any = (), since: Any = None) -> dict[str, Any] | None | Refusal:
+        """`graph` as JSON, for a client in another process
+        (`graphread.read_json`): the whole view when `since` (the [shape,
+        serial] its `graphmodel.Held` holds) is not this view's shape, else
+        only the readings that moved since, else nothing but the shape and
+        serial. None while the deck has no router. The ``panel`` role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the graph")
+        if not isinstance(opened, (list, tuple, set, frozenset)) or not all(
+                isinstance(i, str) for i in opened):
+            return Refusal(BAD_COMMAND, "a graph read's opened nodes are a list of node ids")
+        if since is not None and not (isinstance(since, list) and len(since) == 2 and all(
+                isinstance(i, int) and not isinstance(i, bool) for i in since)):
+            return Refusal(BAD_COMMAND, "a graph read's since is [shape, serial], or null")
+        return graphread.read_json(self, by, self.deck_of(by), opened, since)
 
     def holds(self, by: Client, nid: Any) -> bool | Refusal:
         """Does `by`'s deck's loadable patch as it stands hold canvas node `nid`

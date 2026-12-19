@@ -29,8 +29,9 @@ it in save mode (`open_save`) on the folder of the patch the panel's deck
 holds, else the patches' folder (on the owner's Mac, the library is in Google
 Drive, so that is ``My Drive/Hyperspace/loadable``). The folder picked is the
 patch's folder (a new one made in the dialog too) and the file name typed its
-name (`save_name`); a place outside the library's patches folder is refused in
-words, as a pick is, since no load, pad or list would find a patch there. A
+name, both read by the engine (`files` with ``at``: ``saves_as``, ``there``); a
+place outside the library's patches folder is refused in words, as a pick is,
+since no load, pad or list would find a patch there. A
 name that is free is `MetaState.save_named`'s new patch (`ui_loadable.save_named`);
 a file already there is the one the dialog asked to replace, so the deck is
 written over that patch and its old text goes to the trash (``save_as``,
@@ -55,7 +56,7 @@ from pathlib import Path
 
 from imgui_bundle import imgui
 
-from . import ui_client, ui_nav
+from . import ui_client, ui_dialog, ui_nav
 from .libraryspec import LOADABLE
 from .surface import Command
 from .surface.refusal import FAILED
@@ -137,9 +138,7 @@ def open_patches(panel) -> None:
         return
     st["saving"] = False
     try:
-        from imgui_bundle import portable_file_dialogs as pfd
-
-        st["native"] = pfd.open_file(TITLE, said["folder"], FILTER)
+        st["native"] = ui_dialog.open_file(TITLE, said["folder"], FILTER)
     except Exception as e:  # noqa: BLE001 — a dialog is best effort
         _warn(panel, f"browse: no file dialog ({e})")
 
@@ -179,10 +178,8 @@ def open_save(panel) -> None:
     st["saving"] = True
     leaf = said["save_name"].rsplit("/", 1)[-1]
     try:
-        from imgui_bundle import portable_file_dialogs as pfd
-
-        st["native"] = pfd.save_file(SAVE_TITLE, str(Path(said["folder"]) / f"{leaf}.json"),
-                                     FILTER)
+        st["native"] = ui_dialog.save_file(SAVE_TITLE, str(Path(said["folder"]) / f"{leaf}.json"),
+                                           FILTER)
     except Exception as e:  # noqa: BLE001 — a dialog is best effort
         st["saving"] = False
         _warn(panel, f"save: no file dialog ({e})")
@@ -293,22 +290,6 @@ def load_named(panel, name: str) -> None:
     _send(panel, Command("load", LOADABLE, {"name": name, "off_air": True}), f"load {name}")
 
 
-def save_name(home: Path, path: Path) -> str | None:
-    """The patch name a file picked in the save dialog stands for: its folder under
-    the patches' folder `home` and its file name less ``.json`` (``party/moo final``);
-    None for a place outside that folder."""
-    path = Path(path)
-    stem = path.name[:-5] if path.name.lower().endswith(".json") else path.name
-    try:
-        rel = path.parent.resolve().relative_to(Path(home).resolve())
-    except (ValueError, OSError):
-        return None
-    folder = rel.as_posix()
-    if not stem.strip():
-        return None
-    return stem if folder in ("", ".") else f"{folder}/{stem}"
-
-
 def save_at(panel, path: Path) -> str | None:
     """Save the panel's deck at `path`, picked in the save dialog: a new patch
     where the name is free (`MetaState.save_named`), and over that patch where a
@@ -325,17 +306,16 @@ def save_at(panel, path: Path) -> str | None:
     change under every pad and startup entry holding it."""
     from . import ui_loadable
 
-    there = Path(path).exists()
-    said = _files(panel, at=path if there else None)
+    said = _files(panel, at=path)
     if said is None:
         return None
-    name = save_name(Path(said["home"]), path)
+    name = said.get("saves_as")
     if name is None:
         _warn(panel, f"{path}: not saved — a patch saves under the library's "
                      f"patches folder, {said['home']}, where open and "
                      "the pads can find it")
         return None
-    if not there:
+    if not said.get("there"):
         return ui_loadable.save_named(panel, name)
     over = said["at"]
     if over is None:

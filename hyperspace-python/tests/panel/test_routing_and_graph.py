@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
-from support.ui_shell import deck_of, frame, rig  # noqa: F401
+from support.ui_shell import answered, deck_of, frame, landed, rig  # noqa: F401
 
 from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import TAKE_OVER, Learn
@@ -24,7 +24,7 @@ def test_a_route_added_on_routing_is_a_cable_on_graph_next_frame(rig):  # noqa: 
     canvas the next frame, and gone when ROUTING deletes it."""
     frame(rig.panel, "graph")
     n0 = sum(1 for c in ui_graph._state(rig.panel)["view"].cables if c.kind == "route")
-    ui_routing.add_route(rig.panel, "shape.1.bright", "lane@analyzer:2", 0.4)
+    answered(rig.panel, ui_routing.add_route(rig.panel, "shape.1.bright", "lane@analyzer:2", 0.4))
     b = rig.router.table.owner("shape.1.bright")
     frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
@@ -116,6 +116,7 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
                 if go:                      # a route's × is on GRAPH's side pane
                     rows(panel) if what == "route" else frame(panel, "routing")
         assert not go, f"the page never drew a {what} ×"
+        landed(panel)
         quiet()
 
     quiet()
@@ -139,12 +140,12 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     quiet()
     # Replace: one step; the owner comes back with an undo. Keep: none.
     owner = table.routes()[1]
-    assert ui_routing.asked(ui_routing.add_route(panel, owner.target, source="lfo:0", depth=0.5))
-    ui_routing.answer(panel, False)
+    assert ui_routing.asked(answered(panel, ui_routing.add_route(panel, owner.target, source="lfo:0", depth=0.5)))
+    answered(panel, ui_routing.answer(panel, False))
     quiet()
     assert u.stack == [] and state() == was
-    assert ui_routing.asked(ui_routing.add_route(panel, owner.target, source="lfo:0", depth=0.5))
-    ui_routing.answer(panel, True)
+    assert ui_routing.asked(answered(panel, ui_routing.add_route(panel, owner.target, source="lfo:0", depth=0.5)))
+    answered(panel, ui_routing.answer(panel, True))
     quiet()
     assert [s.label for s in u.stack] == [f"panel: replace {owner.target}"]
     assert table.owner(owner.target).source == "lfo:0"
@@ -156,7 +157,7 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     lrn.learn_source("hand:1")
     assert lrn.pending is not None
     frame(panel)                                    # the engine reads the held learn's question
-    ui_routing.answer(panel, True)
+    answered(panel, ui_routing.answer(panel, True))
     quiet()
     assert [s.label for s in u.stack] == [f"panel: replace {owner.target}"]
     assert table.owner(owner.target).source == "hand:1"
@@ -223,7 +224,7 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
             table.remove(x)
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5))
     ui_client.of(panel).frame()
-    got = ui_routing._move_source(panel, ui_routing._route_of(panel, graphmodel.row_key(b)), UP_DOWN)
+    got = answered(panel, ui_routing._move_source(panel, ui_routing._route_of(panel, graphmodel.row_key(b)), UP_DOWN))
     if not taken:
         assert b.source == UP_DOWN and not ui_routing.asked(got)
         assert ui_routing.route_asked(panel) is None
@@ -231,7 +232,7 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
     assert b.source == "lfo:0"
     asked = ui_routing.route_asked(panel)
     assert asked is not None and asked["id"] == got["question"] and asked["type"] == "pair"
-    assert ui_routing.answer_question(panel, asked, TAKE_OVER).ok
+    assert answered(panel, ui_routing.answer_question(panel, asked, TAKE_OVER)).ok
     assert b.source == UP_DOWN and table.owner(TARGET) is b
     assert not any(x.source in ("hat:N", "hat:S") for x in table.bindings)
 

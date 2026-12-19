@@ -2,7 +2,7 @@
 Syphon, as Telephone or the plugin would: macOS only, with the app running
 and serving the control API (`surface.wire.server`).
 
-    uv run python -m tools.picture_spike.watch [--seconds 20] [--read every|signal] [--nodes shape.1 ...]
+    uv run python -m tools.picture_spike.watch [--seconds 20] [--read every|signal|paced] [--nodes shape.1 ...]
 
 It connects over the control API (`surface.wire.client`), asks for output
 1's picture (and, with ``--nodes``, the node atlas), asks again every second
@@ -16,6 +16,11 @@ each picture over the run:
   (`SyphonSource.signalled`), and their share of those published;
 - **read**: this reader's frames that read a picture, and the size it read
   against the size the engine answered;
+- **seen**: the share of the signalled frames this reader saw, counted from
+  the signals between two of its reads (`media.remote.Seen`): what a panel
+  process's inset sees. With ``--read paced`` the loop sleeps as a panel
+  process's does (`media.remote.Pace`, half a frame behind output 1's
+  signals); the panel process needs at least 95 % here;
 - the reader's frame CPU ms (p50, p99) and its read's wall ms.
 
 Every frame the reader reads is taken as it is, so a picture published
@@ -44,13 +49,14 @@ def _ms(xs):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--seconds", type=float, default=20.0)
-    ap.add_argument("--read", choices=("every", "signal"), default="every")
+    ap.add_argument("--read", choices=("every", "signal", "paced"), default="every")
     ap.add_argument("--nodes", nargs="*", default=[], help="node names for the atlas")
     ap.add_argument("--control", default=None, help="the control folder (default the engine's)")
     a = ap.parse_args(argv)
     if not C.MACOS:
         print("Syphon needs macOS", file=sys.stderr)
         return 2
+    from hyperspace.media.remote import Pace, Seen
     from hyperspace.media.syphon import SyphonSource
     from hyperspace.media_tex import MediaTextures
     from hyperspace.surface.wire.client import Engine
@@ -70,11 +76,12 @@ def main(argv=None) -> int:
             print(f"{name}: {ans['server']} ({ans['transport']}), size {ans['size']}, "
                   f"frame {ans['frame']}" + (f", {len(ans.get('cells', {}))} cells" if "cells" in ans else ""))
         time.sleep(0.2)
-        srcs = {}
+        srcs, paces = {}, {name: Pace() for name in first}
+        counted = {name: Seen() for name in first}
         for name, ans in first.items():
             found = find_syphon(ans["server"], gl.poll)
             src = SyphonSource(f"syphon:watch/{ans['server']}", lambda f=found: f,
-                               every_frame=a.read == "every")
+                               every_frame=a.read != "signal", heard=paces[name].signal)
             src._opened()
             srcs[name] = src
         start = ask()
@@ -89,6 +96,7 @@ def main(argv=None) -> int:
             gl.poll()
             for name, src in srcs.items():
                 f = src.gl_poll()
+                counted[name].read(src.signalled)
                 tex = media.texture(name, f) if f is not None else None
                 if tex is not None:
                     reads[name] += 1
@@ -99,6 +107,9 @@ def main(argv=None) -> int:
             if time.monotonic() - asked >= 1.0:
                 asked = time.monotonic()
                 ask()
+            if a.read == "paced" and len(paces["onair"].times) >= 2:
+                time.sleep(paces["onair"].wait(time.monotonic()))
+                continue
             nxt += period
             left = nxt - time.perf_counter()
             if left > 0:
@@ -110,7 +121,9 @@ def main(argv=None) -> int:
             published = last[name]["frame"] - start[name]["frame"]
             signalled = src.signalled - base[name]
             share = f"{100 * signalled / published:.0f} %" if published else "–"
-            print(f"{name}: published {published}, signalled {signalled} ({share}), read {reads[name]} "
+            seen = counted[name].share
+            print(f"{name}: published {published}, signalled {signalled} ({share}), "
+                  f"seen {'–' if seen is None else f'{100 * seen:.1f} %'}, read {reads[name]} "
                   f"reader frames; read size {sorted(sizes[name])} against {last[name]['size']}")
             src._drop()
         print(f"reader frame CPU p50 / p99 {_ms(cpu)} ms, read wall p50 / p99 {_ms(wall)} ms "

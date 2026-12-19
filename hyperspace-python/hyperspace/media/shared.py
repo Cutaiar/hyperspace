@@ -7,15 +7,25 @@ the client with no copy through the CPU.
   rate. It rides output 1's view as one more publisher (`onair`), so it is
   handed the same picture output 1's other publishers are
   (`Renderer._publish`), through output 1's tap.
-- **``nodes <deck>``**: the thumbnails of the nodes clients named on that
-  deck (`outputs.PreviewTextures`, which copies each at its own rate), drawn
-  into one atlas of `GRID` cells of `CELL` texels and published at most
-  `NODES_HZ` times a second. At most `CELLS` names are asked of the
-  thumbnails, those holding a cell first. A name takes the first free cell
-  once its thumbnail has been copied, so a name the deck makes no picture
-  for never holds one, and keeps it while any client names it. Only the
-  cells whose thumbnail was copied since the atlas's last publish are drawn
-  again, a draw each.
+- **An atlas** of small named pictures, one per source a client names on a
+  deck: ``nodes <deck>``, the thumbnails of the nodes clients named
+  (`outputs.PreviewTextures`, which copies each at its own rate,
+  `NodeCells`); ``effects <deck>``, the effect picker's tiles
+  (`previews.EffectPreviews`, a still each and the one tile played, its
+  loop's frame at the clock's time); ``thumbs <deck>``, the media folder's
+  thumbnails. Each is drawn into one atlas of `GRID` cells of `CELL` texels
+  and published at most `NODES_HZ` times a second. At most `CELLS` names are
+  asked of the source, those holding a cell first. A name takes the first
+  free cell once its source has a picture for it, so a name with no picture
+  never holds one, and keeps it while any client names it. Only the cells
+  whose picture changed since the atlas's last publish are drawn again, a
+  draw each.
+
+  A source (`Cells`) is duck-typed: `want(how)` (the names asked this frame,
+  each with how it is found), `get(name)` (its texture and the corners of
+  its picture in it, ``uv0`` top left and ``uv1`` bottom right, as the
+  in-process answers give them; None while it has none), `mark(name)` (equal
+  while the picture is unchanged) and `shade(name)`.
 
 One publisher per picture serves every client: a second client asking for
 the same picture adds no second server. A picture is published only while a
@@ -26,7 +36,7 @@ closed and its textures freed, so an engine nobody watches pays nothing.
 The publishers are made by `make(name, ctx)` (a `media.publish.Publisher`:
 `SyphonOut` on macOS, which the app hands over), on the frame thread with the
 render context current (`onair`, `frame`); an ask (`ask_onair`,
-`ask_nodes`) only records the wish, so the first answer may name a server
+`ask_nodes`, `ask_atlas`) only records the wish, so the first answer may name a server
 that is made at the next frame.
 
 **Rows.** Every picture has GL's rows, bottom first, as the renderer's
@@ -49,6 +59,10 @@ from . import live
 
 ONAIR = "onair"
 NODES = "nodes"
+EFFECTS = "effects"
+GRAPH = "panel graph"     # the name a panel in another process publishes its GRAPH canvas under
+THUMBS = "thumbs"
+ATLASES = (NODES, EFFECTS, THUMBS)
 PREFIX = "hyperspace"     # a server's name starts with this: ``hyperspace onair``  # DEBT: shared-picture-names-per-mac
 HOLD_S = 3.0              # an ask keeps its picture published this long
 NODES_HZ = 15.0           # the node atlas is published this many times a second at most
@@ -61,16 +75,31 @@ COPY_FS = """
 #version 330
 in vec2 v_uv;
 uniform sampler2D u_src;
+uniform vec2 u_lo;      // the picture's bottom-left corner in the source, GL's rows
+uniform vec2 u_hi;      // …and its top-right
 out vec4 f_color;
 void main() {
-    f_color = vec4(texture(u_src, v_uv).rgb, 1.0);
+    f_color = vec4(texture(u_src, mix(u_lo, u_hi, v_uv)).rgb, 1.0);
 }
 """
+WHOLE = ((0.0, 1.0), (1.0, 0.0))     # a whole texture in GL's rows, as uv0 (top left), uv1
 
 
 def nodes_key(deck: int) -> str:
     """The node atlas of deck number `deck` (from 1)."""
-    return f"{NODES} {int(deck)}"
+    return atlas_key(NODES, deck)
+
+
+def atlas_key(atlas: str, deck: int) -> str:
+    """Atlas `atlas` (`ATLASES`) of deck number `deck` (from 1)."""
+    return f"{atlas} {int(deck)}"
+
+
+def gl_corners(uv0: Any, uv1: Any) -> tuple[tuple[float, float], tuple[float, float]]:
+    """A picture's corners as an answer gives them (``uv0`` top left, ``uv1``
+    bottom right, in texture coordinates) as its bottom-left and top-right
+    corners in GL's rows: what the atlas's copy samples between."""
+    return (float(uv0[0]), float(uv1[1])), (float(uv1[0]), float(uv0[1]))
 
 
 def fitted(size: tuple[int, int] | None, cell: tuple[int, int] = CELL) -> tuple[int, int]:
@@ -111,11 +140,37 @@ def thumbs_of(deck: Any) -> Any:
     return getattr(getattr(deck, "renderer", None), "thumbs", None)
 
 
+class NodeCells:
+    """A deck's node thumbnails as an atlas's source (`Cells`): each a whole
+    texture, the same copy while its texture and its copy's time are."""
+
+    def __init__(self, deck: Any):
+        self.th = thumbs_of(deck)
+
+    def want(self, how: dict[str, str]) -> None:
+        if self.th is not None and how:
+            self.th.want(how)
+
+    def get(self, name: str) -> tuple[Any, Any, Any] | None:
+        tex = self.th.get(name) if self.th is not None else None
+        return None if tex is None else (tex, *WHOLE)
+
+    def mark(self, name: str) -> Any:
+        tex = self.th.get(name) if self.th is not None else None
+        made = getattr(self.th, "made", None)
+        # with no times to go by, every publish draws it again
+        return (getattr(tex, "glo", 0), made.get(name)) if made is not None else object()
+
+    def shade(self, name: str) -> float:
+        th = self.th
+        return float(th.shade(name)) if th is not None and hasattr(th, "shade") else 0.0
+
+
 @dataclass
 class Picture:
     """One shared picture and its publisher. For ``onair`` it is itself the
-    publisher on output 1's view (`publish`, `fail`, `tap`); for a node
-    atlas it holds the atlas and which node is in which cell."""
+    publisher on output 1's view (`publish`, `fail`, `tap`); for an atlas
+    it holds the atlas and which name is in which cell."""
 
     key: str
     name: str
@@ -124,9 +179,9 @@ class Picture:
     frames: int = 0                         # pictures handed to the publisher
     size: tuple[int, int] | None = None     # the last one's
     tap: Any = None                         # output 1's copy (``onair``)
-    cells: dict[str, int] = field(default_factory=dict)       # node → cell
+    cells: dict[str, int] = field(default_factory=dict)       # name → cell
     drawn: dict[int, Any] = field(default_factory=dict)       # cell → the copy drawn there
-    sizes: dict[str, tuple[int, int]] = field(default_factory=dict)  # node → its thumbnail's size
+    sizes: dict[str, tuple[int, int]] = field(default_factory=dict)  # name → its picture's size
     tex: Any = None
     fbo: Any = None
     at: float | None = None                 # the atlas's last publish
@@ -165,9 +220,10 @@ class Shared:
                  clock: Any = time.monotonic):
         self.make, self.kind, self.prefix, self.clock = make, kind, prefix, clock
         self.asked: dict[str, dict[str, float]] = {}            # picture → client → when it last asked
-        # node atlas → client → {node as the client names it: (its thumbnail's name, how)}
+        # atlas → client → {a name as the client says it: (the name its source keeps it under, how)}
         self.named: dict[str, dict[str, dict[str, tuple[str, str]]]] = {}
-        self.atlas_decks: dict[str, Any] = {}                   # node atlas → its deck
+        self.sources: dict[str, Any] = {}                       # atlas → its source (`Cells`)
+        self.graph: dict[str, float] = {}                       # panel → when it last asked of the canvas
         self.pics: dict[str, Picture] = {}                      # the pictures published
         self.cost_ms = 0.0                                      # `frame`'s last, ms
         self._prog: Any = None                                  # the copy's program, made once
@@ -203,27 +259,47 @@ class Shared:
         """`client` reads the thumbnails of the nodes `wants` names on `deck`,
         atlas `key` (`nodes_key`): each node as the client names it, mapped to
         the name its thumbnail is kept under and how its picture is found
-        (`graphview.THUMBS`). Where to read the atlas, and ``cells``, by the
-        client's names, each node's cell that has one (`cell_answer`)."""
+        (`graphview.THUMBS`). As `ask_atlas`."""
+        return self.ask_atlas(client, key, NodeCells(deck), wants)
+
+    def ask_atlas(self, client: str, key: str, source: Any,
+                  wants: dict[str, tuple[str, str]]) -> dict[str, Any]:
+        """`client` reads the pictures `wants` names of `source` (`Cells`),
+        atlas `key` (`atlas_key`): each as the client names it, mapped to the
+        name the source keeps it under and how it is found. Where to read the
+        atlas, and ``cells``, by the client's names, each one's cell that has
+        one (`cell_answer`)."""
         self._hold(key, client)
         self.named.setdefault(key, {})[client] = dict(wants)
-        self.atlas_decks[key] = deck
+        self.sources[key] = source
         out = self._answer(key)
         out["rate"] = NODES_HZ
         pic = self.pics.get(key)
-        th = thumbs_of(deck)
         cells = {}
-        for name, (thumb, _) in wants.items():
-            i = pic.cells.get(thumb) if pic is not None else None
+        for name, (kept, _) in wants.items():
+            i = pic.cells.get(kept) if pic is not None else None
             if pic is None or i is None:
                 continue
-            shade = th.shade(thumb) if th is not None and hasattr(th, "shade") else 0.0
-            cells[name] = cell_answer(i, pic.sizes.get(thumb), shade)
+            cells[name] = cell_answer(i, pic.sizes.get(kept), source.shade(kept))
         out["cells"] = cells
         return out
 
+    def ask_graph(self, client: str, read: bool) -> dict[str, Any]:
+        """Panel `client` asks whether its GRAPH canvas is wanted: `read`, the
+        engine reads ``panel:graph`` from another process now. Of the panels
+        that asked in the last `HOLD_S` the first is the canvas, so two
+        panels never publish under one name. Where to publish it
+        (``server``) and whether to (``wanted``)."""
+        now = self.clock()
+        self.graph = {c: at for c, at in self.graph.items() if now - at < HOLD_S}
+        self.graph[client] = now
+        first = next(iter(self.graph))
+        return {"transport": self.kind, "server": self.server(GRAPH),
+                "wanted": bool(read) and first == client, "hold": HOLD_S}
+
     def forget(self, client: str) -> None:
         """`client` has gone: it holds no picture any more."""
+        self.graph.pop(client, None)
         for key in list(self.asked):
             self.asked[key].pop(client, None)
             self.named.get(key, {}).pop(client, None)
@@ -237,7 +313,7 @@ class Shared:
             if not held:
                 del self.asked[key]
                 self.named.pop(key, None)
-                self.atlas_decks.pop(key, None)
+                self.sources.pop(key, None)
 
     # ---- the frame thread, the render context current
 
@@ -273,14 +349,14 @@ class Shared:
             self.pics.pop(key).release()
         for key in [k for k in self.asked if k != ONAIR]:
             try:
-                self._nodes(ctx, key, now)
+                self._atlas(ctx, key, now)
             except Exception as e:  # noqa: BLE001 — a client's picture must not take the frame down
                 pic = self.pics.get(key)
                 if pic is not None:
                     pic.fail(f"{type(e).__name__}: {e}")
         self.cost_ms = (time.perf_counter() - t0) * 1000.0
 
-    def _nodes(self, ctx: Any, key: str, now: float) -> None:
+    def _atlas(self, ctx: Any, key: str, now: float) -> None:
         asked: dict[str, str] = {}
         for wants in self.named.get(key, {}).values():
             for thumb, h in wants.values():
@@ -291,12 +367,11 @@ class Shared:
             pic.sizes.pop(name, None)
         order = [n for n in asked if n in pic.cells] + [n for n in asked if n not in pic.cells]
         how = {n: asked[n] for n in order[:CELLS]}
-        th = thumbs_of(self.atlas_decks.get(key))
-        if th is not None and how:
-            th.want(how)
+        src = self.sources.get(key) or NodeCells(None)
+        src.want(how)
         free = sorted(set(range(CELLS)) - set(pic.cells.values()))
         for name in how:
-            if name not in pic.cells and free and th is not None and th.get(name) is not None:
+            if name not in pic.cells and free and src.get(name) is not None:
                 pic.cells[name] = free.pop(0)
         if pic.at is not None and math.floor(now * NODES_HZ) <= math.floor(pic.at * NODES_HZ):
             return
@@ -306,54 +381,55 @@ class Shared:
             pic.fbo = ctx.framebuffer(color_attachments=[pic.tex])
             pic.fbo.clear(0.0, 0.0, 0.0, 1.0)
             pic.drawn.clear()
-        self._draw(ctx, pic, th)
+        self._draw(ctx, pic, src)
         pic.out.publish(pic.tex, now)
         pic.frames += 1
         pic.size = ATLAS
 
-    def _draw(self, ctx: Any, pic: Picture, th: Any) -> None:  # DEBT: shared-atlas-copies
-        """Each cell whose thumbnail changed drawn again, an emptied one cleared."""
-        made = getattr(th, "made", None)
+    def _draw(self, ctx: Any, pic: Picture, src: Any) -> None:  # DEBT: shared-atlas-copies
+        """Each cell whose picture changed drawn again, an emptied one cleared."""
         todo: list[tuple[int, str | None, Any]] = []
         held = set(pic.cells.values())
         for i in [i for i in pic.drawn if i not in held]:
             todo.append((i, None, None))
             del pic.drawn[i]
         for name, i in pic.cells.items():
-            tex = th.get(name) if th is not None else None
-            if tex is None:
+            got = src.get(name)
+            if got is None:
                 if i in pic.drawn:
                     todo.append((i, name, None))
                     del pic.drawn[i]
                 continue
-            # a thumbnail is the same copy while its texture and its copy's time are
-            # (with no times to go by, every publish draws it again)
-            mark = (tex.glo, made.get(name)) if made is not None else object()
+            mark = src.mark(name)
             if pic.drawn.get(i) == mark:
                 continue
-            todo.append((i, name, tex))
+            todo.append((i, name, got))
             pic.drawn[i] = mark
         if not todo:
             return
         prev, vp = ctx.fbo, ctx.viewport
         ctx.disable(moderngl.BLEND)
         try:
-            for i, name, tex in todo:
+            for i, name, got in todo:
                 pic.fbo.clear(0.0, 0.0, 0.0, 1.0, viewport=_gl_rect(i, None))
-                if tex is None or name is None:
+                if got is None or name is None:
                     if name is not None:
                         pic.sizes.pop(name, None)
                     continue
-                size = (int(tex.size[0]), int(tex.size[1]))
+                tex, uv0, uv1 = got
+                lo, hi = gl_corners(uv0, uv1)
+                size = (max(1, round(int(tex.size[0]) * abs(hi[0] - lo[0]))),
+                        max(1, round(int(tex.size[1]) * abs(hi[1] - lo[1]))))
                 pic.sizes[name] = size
-                self._copy(ctx, pic.fbo, tex, _gl_rect(i, size))
+                self._copy(ctx, pic.fbo, tex, _gl_rect(i, size), (lo, hi))
         finally:
             ctx.enable(moderngl.BLEND)
             if prev is not None:
                 prev.use()
             ctx.viewport = vp
 
-    def _copy(self, ctx: Any, fbo: Any, tex: Any, rect: tuple[int, int, int, int]) -> None:
+    def _copy(self, ctx: Any, fbo: Any, tex: Any, rect: tuple[int, int, int, int],
+              corners: Any = ((0.0, 0.0), (1.0, 1.0))) -> None:
         if self._prog is None:
             self._prog = ctx.program(vertex_shader=QUAD_VS, fragment_shader=COPY_FS)
             self._vao = ctx.vertex_array(self._prog, [])
@@ -364,6 +440,7 @@ class Shared:
         tex.use(location=0)
         self._sampler.use(location=0)
         self._prog["u_src"].value = 0
+        self._prog["u_lo"].value, self._prog["u_hi"].value = corners
         self._vao.render(moderngl.TRIANGLES, vertices=3)
         self._sampler.clear(location=0)
 
@@ -374,7 +451,8 @@ class Shared:
         self.pics.clear()
         self.asked.clear()
         self.named.clear()
-        self.atlas_decks.clear()
+        self.sources.clear()
+        self.graph.clear()
         for res in (self._vao, self._prog, self._sampler):
             if res is not None:
                 live._quiet(res.release)

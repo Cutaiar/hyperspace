@@ -16,6 +16,7 @@ from support.ui_shell import (
     _click,
     _learn_over,
     _selected_frame,
+    answered,
     build_rig,
     deck_of,
     frame,
@@ -510,7 +511,7 @@ def _lands_at_lane_depth(rig, monkeypatch, tmp_path):
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
     reg["band.select"].set(2)
-    assert ui_routing.add_route(panel, "shape.1.bright")["source"] == "lane@analyzer:2"
+    assert answered(panel, ui_routing.add_route(panel, "shape.1.bright"))["source"] == "lane@analyzer:2"
     b = router.table.owner("shape.1.bright")
     assert (b.source, b.op, b.value, b.rest) == ("lane@analyzer:2", "push", LANE_DEPTH, None)
     cable = learn.row_for("lane@analyzer:2", reg["shape.1.bright"])

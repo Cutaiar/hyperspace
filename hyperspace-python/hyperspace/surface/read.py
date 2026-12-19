@@ -29,11 +29,17 @@ feed, and the fast feeds it subscribed to.
   went or selected another node, a question opened or was answered, a desk
   note or a pad button was pressed (``pressed``: its source as a row names it
   and the layer up on its desk, whatever rows took it, so a client's own
-  bindings hear it), the recorder tried a start, stopped, failed or
+  bindings hear it), files were dropped on an output window (``dropped``:
+  ``to`` the panel session that takes them in, which reads their paths by
+  `Surface.take_dropped`), the recorder tried a start, stopped, failed or
   finished a file (``recorder``: whether it runs, the files it has finished,
   whether its last start failed (``error``), its line, the name of the file it records, and the names of the files it
   finished last, so a client finds its own; the surface's `recorder`), a deck's loaded patch was edited (``edited``: its
-  ``name`` and whether it is now ``dirty``). `Watch.observe` compares a few
+  ``name`` and whether it is now ``dirty``); and, said by the engine's watch
+  on its panel process rather than by `Watch.observe` (`panelwatch.Watch.tick`),
+  the panel process started, crashed, started again, was left down, was
+  closed or stopped (``panel``: its ``state``, ``pid``, an exit's ``code`` or
+  ``signal``, and its ``line``). `Watch.observe` compares a few
   numbers once a frame, in the scene-setter slot: an idle engine costs that
   and nothing more. ``edited`` alone compares a whole patch
   (`LoadedPatch.signature`), and only while a client other than a panel is

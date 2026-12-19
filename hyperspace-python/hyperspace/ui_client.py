@@ -37,15 +37,21 @@ A page moved onto the API reaches the engine through `PanelClient` alone:
 - **The media** (`media`, `media_sound`, `media_files`, `media_feeds`,
   `media_outputs`, `recorder`, `take_copy`): the deck's channels and bins,
   the folder, the live feeds, NDI out and the recorder, read at once.
-- **Asking and answering** (`ask`, `questions`): a command that asks a
-  question (a device's ``drop``) or answers one lands at once, outside the
-  slot, and its reply comes back to the caller: the sheet a person opened
-  or answered is up, or gone, on the frame of the click, and what the
-  answer landed is said there. `questions` are the engine's open questions,
-  which the panel's modal draws.
-- **GRAPH's pictures and costs** (`picture`, `ask_pictures`, `thumbnails`,
+- **Asking and answering** (`ask`, `would`, `questions`): a command whose
+  reply the page acts on (a device's ``drop`` or a ``spawn``, which may ask
+  a question, an ``answer``, GRAPH's node, cable and group verbs) is queued
+  for the scene-setter slot as every command is, and handed back as an
+  `Asked`: what the page does with the reply runs at the panel's frame after
+  it lands (`frame`), so a sheet opens, or closes, when the engine says its
+  question did. `would` asks a batch ``dry`` as a read, latest-wins: what
+  it says of a batch is its answer once that has come back, a frame or two
+  after it is first asked, and nothing until then. `questions` are the engine's open
+  questions, which the panel's modal draws.
+- **GRAPH's pictures and costs** (`picture`, `ask_pictures`, `share`, `thumbnails`,
   `costs`, `effect_errors`, `wants`, `holds`, `graph_epoch`, `node_lines`): a node's
-  thumbnail, the canvas's backdrop and inset by name, what each render node
+  thumbnail, the canvas's backdrop and inset by name (in a panel process
+  through the host's `pictures`, a `media.remote.Pictures`, which reads
+  what the engine publishes into the panel's own context), what each render node
   costs on the GPU, the effects that do not compile, what the patch wants
   that is not here, whether it holds a node and its graph's epoch, read at
   once (`wants` once a frame).
@@ -218,10 +224,12 @@ class PanelClient:
     _decks: tuple[dict[str, Any] | None, ...]
     _wants: tuple[dict[str, Any], ...]
     _groups: dict[tuple[str, str], dict[str, Any] | None]
+    answers: list[tuple[Asked, Callable[[Reply], Any] | None, Reply]]
+    _dry: Dry
 
     def __init__(self, api: Any, device: Any, pointer: Any = None, *,
                  held: Callable[[], bool] | None = None, lands: bool = False,
-                 seconds: Callable[[], float] = time.monotonic):
+                 seconds: Callable[[], float] = time.monotonic, pictures: Any = None):
         self.api, self.device = api, device
         got = api.hello("panel", role=PANEL, pointer=pointer)
         if not hasattr(got, "id"):
@@ -241,6 +249,9 @@ class PanelClient:
         now = api.events(-1)                    # the feed's place now: a gap, its sequence number
         self.seq, self.run = now["seq"], now["run"]
         self.presses: list[tuple[str, str | None]] = []   # heard, until `take_presses`
+        self.pictures = pictures                # the panel process's pictures, None in the engine's
+        if pictures is not None:
+            pictures.attach(self.share)
         self._kept()
 
     def _kept(self) -> None:
@@ -267,6 +278,15 @@ class PanelClient:
         d.setdefault("_decks", ())              # (the decks as this client sees them,) …
         d.setdefault("_wants", ())              # (what the loaded patch wants and lacks,) …
         d.setdefault("_groups", {})             # (read, group id) → a group read, this frame
+        d.setdefault("graph_refused", "")       # why the last graph read was refused, in the engine's words
+        d.setdefault("answers", [])             # (asked, its follow-up, the reply) landed, not yet heard
+        d.setdefault("_dry", Dry())             # `would`'s batches and their answers
+
+    @property
+    def remote(self) -> bool:
+        """Is this the client of a panel in a process of its own (`surface.wire.remote`),
+        which can hold no device object and no texture of the engine's?"""
+        return getattr(self.api, "remote", False) is True
 
     # ---- the frame ----
 
@@ -274,6 +294,9 @@ class PanelClient:
         if self.lands:
             self._ticks += 1 / 60
             self.device.poll(1 / 60, self._ticks)
+        pics = self.__dict__.get("pictures")
+        if pics is not None:
+            pics.frame()
         for pid, e in self.api.take_feed(self.me).items():
             self.mirror[pid] = e
         got = self.api.events(self.__dict__.get("seq", -1), self.__dict__.get("run"))
@@ -310,13 +333,48 @@ class PanelClient:
             if not down and now - at >= linger:
                 del self.drags[key]
                 self.send_batch(Batch(self.me.id, (), gesture=gid, phase="end"))
+        self._dry.frame()
+        self.hear()
+
+    def hear(self) -> None:
+        """What the page asked to do with each reply that has landed since
+        the last frame (`ask`), in the order they landed. One that raises
+        leaves the rest to run, and is raised once they have."""
+        got, self.answers = self.answers, []
+        failed: Exception | None = None
+        for asked, then, reply in got:
+            try:
+                asked.settle(reply if then is None else then(reply))
+            except Exception as e:  # noqa: BLE001 — one page's follow-up never loses the others'
+                failed = failed or e
+        if failed is not None:
+            raise failed
 
     def _read_events(self, events: list[dict[str, Any]]) -> None:
         """The frame's events (read once a frame from the panel's one place in
         the feed, `seq` and `run`): the presses kept for the panel's own rows
-        (`take_presses`). A gap loses only presses."""
+        (`take_presses`), and whether the engine kept files dropped on an
+        output window for this panel (`take_dropped`). A gap loses only those."""
         presses = self.__dict__.setdefault("presses", [])
         presses += [(e["source"], e.get("layer")) for e in events if e.get("kind") == "pressed"]
+        if any(e.get("kind") == "dropped" and e.get("to") == self.me.id for e in events):
+            self.__dict__["dropped"] = True
+
+    def take_dropped(self) -> list[str]:
+        """The paths of the files dropped on an output window that the engine
+        kept for this panel (`Surface.take_dropped`), asked only once an event
+        said there are some, for the panel's own intake (`ui_media`)."""
+        if not self.__dict__.pop("dropped", False):
+            return []
+        got = self.api.take_dropped(self.me)
+        return [str(p) for p in got] if isinstance(got, list) else []
+
+    def keys(self, keys: dict[str, Any]) -> Refusal | None:
+        """The panel window's keys this frame (`surface.keys`, a ``keys``
+        message), the engine's next frame's to read ahead of its key rows
+        (`ClientsDevice.keys`). Why not, or None."""
+        got = self.device.keys(self.me, keys)
+        return got if isinstance(got, Refusal) else None
 
     def take_presses(self) -> list[tuple[str, str | None]]:
         """The desk notes and pad buttons pressed since the last take, as
@@ -434,14 +492,27 @@ class PanelClient:
 
     def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
         """Picture `pid` of `kind`: its texture handle and cell (`Surface.picture`);
-        None while it is not made, or refused."""
+        None while it is not made, or refused. In a panel process a texture
+        is its own context's, read from what the engine publishes (`pictures`)."""
+        pics = self.__dict__.get("pictures")
+        if pics is not None and pics.owns(kind):
+            return pics.picture(kind, pid, at)
         got = self.api.picture(self.me, kind, pid, at)
         return got if isinstance(got, dict) else None
 
     def ask_pictures(self, kind: str, ids: list[str] | dict[str, str], play: str | None = None) -> None:
         """These pictures are shown this frame, and `play`'s loop plays
         (`Surface.ask_pictures`); a ``node`` ask may map each to how it is found."""
+        pics = self.__dict__.get("pictures")
+        if pics is not None and pics.owns(kind):
+            pics.ask(kind, ids, play)
+            return
         self.api.ask_pictures(self.me, kind, ids, play)
+
+    def share(self, kind: str, pid: str = "", ids: Any = None) -> dict[str, Any] | Refusal:
+        """A picture published for this panel in another process while it
+        asks (`Surface.share_picture`): where to read it, its size and frame."""
+        return self.api.share_picture(self.me, kind, pid, ids)
 
     def thumbnails(self) -> dict[str, int] | None:
         """What GRAPH's thumbnails cost the last frame (`Surface.thumbnails`); None: none."""
@@ -510,6 +581,8 @@ class PanelClient:
                 self._seen = (self.api.deck_id(self.me), self.seq, self.run)
             read = self.api.describe(self.me, [pid])
             got = read.get(pid) if isinstance(read, dict) else None
+            if got is not None and got.get("provisional"):
+                return got                  # the last answer while a fresh one is asked: not kept
             if got is None:
                 self.described.pop(pid, None)
                 self._missing.add(pid)
@@ -732,8 +805,7 @@ class PanelClient:
         return got if isinstance(got, list) else []
     def routing(self, fresh: bool = False) -> dict[str, Any]:
         """The deck's routes, macros, modifiers and sinks as ROUTING draws
-        them (`Surface.routing`), read once a frame and again after a write
-        this client lands at once (`ask`), or when `fresh`."""
+        them (`Surface.routing`), read once a frame, or again when `fresh`."""
         if fresh or not self.__dict__.get("_routing"):   # (the read,) once read this frame
             self._routing = (self.api.routing(self.me),)
         return self._routing[0]
@@ -741,15 +813,15 @@ class PanelClient:
     def graph(self, opened: frozenset[str] = frozenset()) -> Any:
         """The deck's graph as GRAPH draws it, as values (`Surface.graph`: a
         `graphmodel.View`, its `epoch` the graph epoch its ids are good for),
-        its nodes `opened` expanded; read once a frame for the same `opened`,
-        and again after a write this client lands at once (`ask`). None: no
-        router, or refused. The view is the engine's copy: read it, never
+        its nodes `opened` expanded; read once a frame for the same `opened`.
+        None: no router, or refused. The view is the engine's copy: read it, never
         write into it."""
         asked = frozenset(opened)
         held = self.__dict__.get("_graph")
         if not held or held[0][0] != asked:
             got = self.api.graph(self.me, sorted(asked))
             self._graph = ((asked, None if isinstance(got, Refusal) else got),)
+            self.graph_refused = got.words if isinstance(got, Refusal) else ""
         return self._graph[0][1]
 
     def node_menu(self, nid: str) -> dict[str, Any] | None:
@@ -1014,24 +1086,32 @@ class PanelClient:
             if "text" in c.args:
                 self.pending[c.id] = {"value": c.args["text"], "text": c.args["text"]}
 
-    def ask(self, *commands: Command, label: str = "", epoch: int | None = None) -> Reply:
-        """`commands` as one batch landed now, its reply returned: a question
-        asked, or answered, or a graph verb whose nodes the page places.
+    def ask(self, *commands: Command, label: str = "", epoch: int | None = None,
+            dry: bool = False, heard: Callable[[Reply], Any] | None = None) -> Asked:
+        """`commands` as one batch queued for the next scene-setter slot (a
+        question asked or answered, a graph verb whose nodes the page places),
+        and what comes of it: an `Asked` settled at the panel's frame after
+        it lands with `heard(reply)` (the reply itself with no `heard`).
         `epoch`: the graph epoch its ids were read under (refused when the
-        graph has moved since)."""
-        # DEBT: panel-asks-at-once
-        reply = self.api.land(Batch(self.me.id, tuple(commands), label, epoch), self.me)
-        self._heard(reply)
-        self._routing = ()
-        self._graph = ()
-        self._groups = {}
-        return reply
+        graph has moved since); `dry`: checked, nothing written."""
+        asked = Asked()
+
+        def landed(reply: Reply) -> None:
+            self.answers.append((asked, heard, reply))
+        busy = self.device.send(self.me, Batch(self.me.id, tuple(commands), label, epoch, dry),
+                                lambda r: (self._heard(r), landed(r)))
+        if busy is not None:
+            self.said = busy.words
+            landed(Reply(False, busy))
+        return asked
 
     def would(self, *commands: Command, epoch: int | None = None) -> str | None:
-        """Why `commands` as one batch would be refused, asked ``dry``: nothing
-        is written. None when it would land (or ask)."""
-        reply = self.api.land(Batch(self.me.id, tuple(commands), epoch=epoch, dry=True), self.me)
-        return None if reply.ok else (reply.refusal.words if reply.refusal is not None else "")
+        """Why `commands` as one batch would be refused, asked ``dry`` as a
+        read: nothing is written. Latest-wins (`Dry`): the answer to these
+        very commands once it has come back, a frame or two after they are
+        first asked. None when it would land (or ask), or until its answer
+        has come back."""
+        return self._dry.ask(self, tuple(commands), epoch)
 
     def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
         """The pins of `node` a drag from pin `fixed` could land on, each
@@ -1058,6 +1138,90 @@ class PanelClient:
     def targets(self) -> list[tuple]:
         """The hot reloader's swap target: this client."""
         return [(self, "ui_client", "PanelClient")]
+
+
+class Asked:
+    """What comes of a batch the panel asked (`PanelClient.ask`): `done`
+    once its reply has landed and the panel's frame has heard it, `value`
+    then what the asker made of the reply. `then(fn)` is another `Asked`,
+    settled with `fn(value)` when this one is; `Asked.now(value)` is one
+    settled already (a verb the page answers itself, with no client)."""
+
+    __slots__ = ("done", "next", "value")
+
+    def __init__(self) -> None:
+        self.done, self.value = False, None
+        self.next: list[tuple[Asked, Callable[[Any], Any]]] = []
+
+    @classmethod
+    def now(cls, value: Any = None) -> Asked:
+        got = cls()
+        got.settle(value)
+        return got
+
+    def settle(self, value: Any) -> None:
+        if isinstance(value, Asked):            # a follow-up that asked again: settled by that
+            value.then(self.settle)
+            return
+        self.done, self.value = True, value
+        waiting, self.next = self.next, []
+        for got, fn in waiting:
+            got.settle(fn(value))
+
+    def then(self, fn: Callable[[Any], Any]) -> Asked:
+        got = Asked()
+        if self.done:
+            got.settle(fn(self.value))
+        else:
+            self.next.append((got, fn))
+        return got
+
+
+class Dry:
+    """`PanelClient.would`'s reads: one dry batch in flight at a time, the
+    newest asked sent next (latest-wins), each answer kept by the batch it
+    answers while the page goes on asking it. A frame in which nothing was
+    asked lets every answer go (the engine may have moved by the next ask),
+    and an answer to a batch asked before that comes to nothing."""
+
+    def __init__(self) -> None:
+        self.known: dict[str, str | None] = {}      # a batch's key → why it would be refused
+        self.flying: str | None = None              # the key of the batch in flight
+        self.wanted: tuple | None = None            # (key, commands, epoch) to send next
+        self.asked = False                          # was anything asked this frame
+        self.age = 0                                # moved each time the answers are let go
+
+    def ask(self, client: PanelClient, commands: tuple[Command, ...], epoch: int | None) -> str | None:
+        key = repr(([c.to_json() for c in commands], epoch))
+        self.asked = True
+        if key in self.known:
+            return self.known[key]
+        if self.flying is None:
+            self._send(client, key, commands, epoch)
+        elif self.flying != key:
+            self.wanted = (key, commands, epoch)
+        return None
+
+    def _send(self, client: PanelClient, key: str, commands: tuple[Command, ...], epoch: int | None) -> None:
+        self.flying, self.wanted, age = key, None, self.age
+
+        def answered(reply: Reply) -> None:
+            self.flying = None
+            if age == self.age:
+                self.known[key] = None if reply.ok else (
+                    reply.refusal.words if reply.refusal is not None else "")
+            if self.wanted is not None:
+                self._send(client, *self.wanted)
+        busy = client.device.send(client.me, Batch(client.me.id, commands, epoch=epoch, dry=True), answered)
+        if busy is not None:
+            self.flying = None
+
+    def frame(self) -> None:
+        if not self.asked and (self.known or self.wanted is not None):
+            self.known.clear()
+            self.wanted = None
+            self.age += 1
+        self.asked = False
 
 
 class Detents:

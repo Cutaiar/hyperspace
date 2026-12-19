@@ -22,6 +22,11 @@ A group of it is read beside it by value (`group`: what it waits for, its
 boundary in words, a spawn's renames and open pins), and what its take-over
 chip would do (`take_over`).
 
+`read_json` is the same read for a client in another process: the view as
+JSON (`graphmodel.view_json`) when its shape is new to the client, else only
+the readings that moved, else nothing (`graphmodel.Held` is the client's
+side).
+
 `dive(surface, by, name)` is where the view of shape node `name` is
 inside its fractal, as values: what the shape's side pane says of it."""
 
@@ -32,7 +37,7 @@ from typing import Any
 
 from .. import devices as devmod
 from .. import graph as rgraph
-from .. import graphview
+from .. import graphmodel, graphview
 from ..library import layout_map
 from . import gamepads, onair
 
@@ -94,6 +99,48 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     held[2].layouts = (layout_map(lp), layout_map(getattr(getattr(lp, "lib", None), "meta_state", None)))
     held[2].landing = (_deck_no(surface, by, deck), (getattr(lp, "landing", None) or (None,))[0])
     return held[2]
+
+
+def read_json(surface: Any, by: Any, deck: Any, opened: Iterable[str],
+              since: Any = None) -> dict[str, Any] | None:
+    """`read` as JSON for a client in another process, sent only as far as it
+    moved since what the client holds (`since`: [shape, serial], from its
+    `graphmodel.Held`): the whole view (``view``) when the client holds
+    another shape (or none), the readings that moved (``readings``,
+    `graphmodel.readings_diff`) when its shape holds, nothing more when
+    nothing moved. Each answer says the ``shape`` (the view's number, new at
+    each build) and ``serial`` (moved by each read that moved a reading).
+    None while the deck has no router."""
+    view = read(surface, by, deck, opened)
+    if view is None:
+        return None
+    sent = surface.__dict__.setdefault("graph_sent", {})
+    at = (by.id, id(deck))
+    held = sent.get(at)
+    if held is None or held["view"] is not view:
+        surface.graph_shapes = surface.__dict__.get("graph_shapes", 0) + 1
+        tables = graphmodel.Tables(view)
+        held = {"view": view, "shape": surface.graph_shapes, "serial": 0, "tables": tables,
+                "readings": graphmodel.view_readings(view, tables), "was": None}
+        sent.pop(at, None)
+        sent[at] = held
+        while len(sent) > KEPT:
+            del sent[next(iter(sent))]
+    else:
+        now = graphmodel.view_readings(view, held["tables"])
+        if now != held["readings"]:
+            held["was"], held["readings"] = held["readings"], now
+            held["serial"] += 1
+    shape, serial = held["shape"], held["serial"]
+    out: dict[str, Any] = {"shape": shape, "serial": serial}
+    if since == [shape, serial]:
+        return out
+    if isinstance(since, list) and since[:1] == [shape]:
+        was = held["was"] if since == [shape, serial - 1] else None
+        out["readings"] = graphmodel.readings_diff(was, held["readings"])
+        return out
+    out["view"] = graphmodel.view_json(view, held["tables"])
+    return out
 
 
 def _pictures(view: graphview.View) -> None:

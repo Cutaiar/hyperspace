@@ -13,6 +13,7 @@ from support.save_live import _graph
 from support.ui_pane import WIDE, _focus_rig, _only, _sideways, _spills, _st, _tall_driver
 from support.ui_shell import (
     _output_page,
+    answered,
     build_rig,
     frame,
     page_frame,
@@ -866,8 +867,8 @@ def test_a_folded_hands_over_groups_pane_holds_the_hands_controls_inside_it(tmp_
         d = _focus_rig(r, monkeypatch, layout)
         r.lib.loaded_patch.new((0.0, 0.0))
         d.run(d.wait(2))
-        assert ui_graph.add_starter(r.panel, "hands", ("scene", "output.all.image"),
-                                    (0.0, 0.0)) is None
+        assert answered(r.panel, ui_graph.add_starter(r.panel, "hands", ("scene", "output.all.image"),
+                                    (0.0, 0.0))) is None
         (group,) = r.lib.loaded_patch.groups
         assert group["name"] == "hands overlay" and not group.get("open")
         r.panel.select_graph_node("render:composite.2")     # a member: its folded group

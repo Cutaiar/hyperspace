@@ -12,6 +12,7 @@ import pytest
 from support.audio import FakeStream, fake_sd  # noqa: F401
 from support.graph_edit import panel_edit
 from support.graph_groups import spawned
+from support.ui_shell import answered, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import SETTLE, boot, frames
 
@@ -135,7 +136,7 @@ def test_update_patch_writes_the_members_as_they_run_tuning_included(rig):
 def test_a_group_naming_a_macs_own_name_for_a_device_is_refused_and_nothing_lands(rig):
     doc = _doc({"kick": {"source": "Scarlett 18i20 USB", "taps": [[1, 1.0]]}})
     (rig.lib.home / PATCHES / "bad.json").write_text(json.dumps(doc))
-    why = ui_graph.spawn(rig.panel, "bad", (0.0, 0.0))
+    why = answered(rig.panel, ui_graph.spawn(rig.panel, "bad", (0.0, 0.0)))
     assert why is not None and "no device role" in why
     assert rig.lib.meta_state.analyzers == {}
 
@@ -151,7 +152,7 @@ def test_a_group_naming_an_interface_with_no_catalog_record_spawns_by_its_detect
     doc = _doc({"kick": {"source": role, "taps": [[1, 1.0]], "name": "kick"},
                 "room": {"source": "mic", "name": "room"}})
     (rig.lib.home / PATCHES / "scarlett.json").write_text(json.dumps(doc))
-    assert ui_graph.spawn(rig.panel, "scarlett", (0.0, 0.0)) is None
+    assert answered(rig.panel, ui_graph.spawn(rig.panel, "scarlett", (0.0, 0.0))) is None
     assert set(rig.lib.meta_state.analyzers) == {"kick", "room"}
     assert rig.lib.meta_state.analyzers["kick"]["source"] == role
 
@@ -218,8 +219,9 @@ def test_a_group_picked_in_the_patch_picker_lands_its_analyzers_in_the_meta_cont
     monkeypatch.setattr(ui_patch_picker, "draw",
                         lambda st, panel, rows, on_pick, *a, **k: (on_pick("full-band"), "full-band")[1])
     assert ui_graph.patch_picker(rig.panel, st) == "full-band"
+    landed(rig.panel)
     if ui_routing.sheet(rig.panel) is not None:
-        ui_routing.settle_sheet(rig.panel, True)
+        answered(rig.panel, ui_routing.settle_sheet(rig.panel, True))
     meta = rig.lib.meta_state
     assert set(meta.analyzers) == {"kick", "vox"}
     assert meta.meta_groups["full-band"]["members"] == ["kick", "vox"]

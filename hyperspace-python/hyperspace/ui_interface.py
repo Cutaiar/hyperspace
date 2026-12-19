@@ -141,15 +141,16 @@ def add_analyzer(panel, device, preset: str | None = None) -> None:
     _send(panel, Command("add_analyzer", device.role, args), f"add an analyzer on {device.role}")
 
 
-def remove_analyzer(panel, role: str) -> None:
+def remove_analyzer(panel, role: str) -> ui_client.Asked:
     """Ask the engine's removal question for analyzer `role` (a ``drop`` of its node,
-    which the panel's modal draws). What it was refused in is said."""
+    which the panel's modal draws), queued: what it was refused in is said
+    when its reply is heard."""
     client = ui_client.of(panel)
     if client is None:
         _said(panel, NO_LIST)
-        return
-    reply = client.ask(Command("drop", f"device:{role}"), label=f"remove {role}")
-    _said(panel, "" if reply.ok or reply.refusal is None else reply.refusal.words)
+        return ui_client.Asked.now(None)
+    return client.ask(Command("drop", f"device:{role}"), label=f"remove {role}",
+               heard=lambda r: _said(panel, "" if r.ok or r.refusal is None else r.refusal.words))
 
 
 # ---- drawing ----

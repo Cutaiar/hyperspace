@@ -373,8 +373,11 @@ def test_a_refused_batch_comes_back_as_a_refusal_the_client_says(over_json):
     over_json.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
     _frame(over_json)
     assert over_json.pc.said == "there is no param nope.1.x on the deck"
-    reply = over_json.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))
-    assert not reply.ok and isinstance(reply.refusal, Refusal) and reply.refusal.code == "no-param"
+    asked = over_json.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))
+    assert not asked.done                       # queued: it lands in the next slot
+    _frame(over_json)
+    reply = asked.value
+    assert asked.done and not reply.ok and isinstance(reply.refusal, Refusal) and reply.refusal.code == "no-param"
     assert reply.refusal.at == 0
 
 
@@ -403,3 +406,62 @@ def test_descriptions_follow_the_deck_by_its_id_and_go_when_the_panel_moves_deck
     assert over_json.api.deck_number(over_json.pc.me) == 1
     _frame(over_json)
     assert over_json.pc.described == {}
+
+
+def test_two_clients_answering_one_question_are_answered_once(rig):
+    """Two panels answer the engine's one open question in the same frame:
+    the first answer to land closes it, as one undo step; the second is
+    refused in words, and nothing of it lands."""
+    other = ui_client.PanelClient(rig.api, rig.cd)
+    rig.table.add(routing.Binding("hand:0", "shape.1.speed", "push", 0.25))
+    asked = rig.pc.ask(Command("route", "shape.1.speed", {"source": "lfo:0"}))
+    _frame(rig)
+    assert "question" in asked.value.results[0]
+    other.frame()
+    qid = asked.value.results[0]["question"]
+    assert [q["id"] for q in other.questions()] == [qid]
+    _frame(rig, 2)
+    before = len(rig.undo.stack)
+    mine = rig.pc.ask(Command("answer", qid, {"choice": "replace"}))
+    theirs = other.ask(Command("answer", qid, {"choice": "keep"}))
+    _frame(rig)
+    other.frame()
+    assert mine.done and theirs.done
+    assert mine.value.ok and not theirs.value.ok and theirs.value.refusal.words
+    assert rig.table.owner("shape.1.speed").source == "lfo:0"
+    assert rig.pc.questions() == [] and other.questions() == []
+    _frame(rig, SETTLE)
+    assert len(rig.undo.stack) == before + 1
+
+
+def test_a_dry_read_says_only_what_its_own_batch_was_answered(rig):
+    """`would` asks dry and answers a batch with its own reply once that has
+    come back: none before, never another batch's words, and none from an
+    answer to a batch asked before the asking stopped."""
+    bad = Command("set", "nope.1.x", {"norm": 0.4})
+    good = Command("set", "shape.1.bright", {"norm": 0.4})
+    assert rig.pc.would(bad) is None
+    _frame(rig)
+    assert rig.pc.would(bad) == "there is no param nope.1.x on the deck"
+    assert rig.pc.would(good) is None
+    _frame(rig)
+    assert rig.pc.would(good) is None and rig.pc.would(bad) == "there is no param nope.1.x on the deck"
+    rig.pc.frame()
+    rig.pc.frame()                      # a frame that asked nothing: every answer let go
+    assert rig.pc.would(bad) is None
+    rig.pc.frame()
+    rig.pc.frame()                      # …and again, before the batch asked has been answered
+    _frame(rig)
+    assert rig.pc.would(bad) is None    # that answer came to nothing: asked again
+    _frame(rig)
+    assert rig.pc.would(bad) == "there is no param nope.1.x on the deck"
+
+
+def test_a_follow_up_that_raises_leaves_the_others_heard_and_is_raised_after(rig):
+    def boom(reply):
+        raise RuntimeError("a page's follow-up raised")
+    first = rig.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}), heard=boom)
+    second = rig.pc.ask(Command("set", "nope.1.y", {"norm": 0.4}))
+    with pytest.raises(RuntimeError, match="follow-up raised"):
+        _frame(rig)
+    assert not first.done and second.done and not second.value.ok
