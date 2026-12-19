@@ -15,7 +15,9 @@ edit kind (`KINDS`), each the median of ``--edits`` reads, in ms:
 - **node**: a smooth modifier added and dropped;
 - **param**: an effect's on switch turned off and on (`graphview.key` reads it);
 - **load**: another loadable patch loaded on air, then this one again;
-- **held**: a read whose shape held, for scale.
+- **held**: a read whose shape held, for scale;
+
+a kind the patch cannot make (no wire, no effect switched on) is "–".
 
 `edit_cost` is the measurement."""
 
@@ -54,10 +56,13 @@ def _land(r: SimpleNamespace, *cmds: Command) -> None:
 
 
 def edits(r: SimpleNamespace, name: str) -> dict[str, Callable[[bool], None]]:
-    """Each edit kind of `KINDS` on engine `r` (loaded with `name`): called
-    with True, the edit away from the patch as loaded; with False, back."""
-    wire = r.loaded_patch.graph.spec.wires[0]
-    fx = next(p.id for p in r.reg.group("fx") if p.id.endswith(".on") and p.value)
+    """Each edit kind of `KINDS` on engine `r` (loaded with `name`) that
+    the patch can make: called with True, the edit away from the patch as
+    loaded; with False, back. A patch with no wire has no ``cable``, one
+    with no effect switched on no ``param``."""
+    spec = getattr(r.loaded_patch.graph, "spec", None)
+    wire = next(iter(getattr(spec, "wires", None) or ()), None)
+    fx = next((p.id for p in r.reg.group("fx") if p.id.endswith(".on") and p.value), None)
 
     def route(on: bool) -> None:
         (r.table.add if on else r.table.remove)(r.route)
@@ -81,7 +86,12 @@ def edits(r: SimpleNamespace, name: str) -> dict[str, Callable[[bool], None]]:
 
     def held(on: bool) -> None:
         r.step()
-    return {"route": route, "cable": cable, "node": node, "param": param, "load": load, "held": held}
+    got = {"route": route, "cable": cable, "node": node, "param": param, "load": load, "held": held}
+    if wire is None:
+        del got["cable"]
+    if fx is None:
+        del got["param"]
+    return got
 
 
 def edit_cost(r: SimpleNamespace, edit: Callable[[bool], None], n: int,
@@ -103,12 +113,18 @@ def edit_cost(r: SimpleNamespace, edit: Callable[[bool], None], n: int,
     return out
 
 
-def measure(name: str, n: int) -> dict[str, float]:
-    got = {}
+def measure(name: str, n: int) -> dict[str, float | None]:
+    """Each edit kind's median read on loadable patch `name`; None for a
+    kind the patch cannot make."""
+    got: dict[str, float | None] = {}
     for kind in KINDS:
         with engine(name, also=(other(name),)) as r:
+            edit = edits(r, name).get(kind)
+            if edit is None:
+                got[kind] = None
+                continue
             moved: list[bool] = []
-            got[kind] = statistics.median(edit_cost(r, edits(r, name)[kind], n, moved=moved))
+            got[kind] = statistics.median(edit_cost(r, edit, n, moved=moved))
             assert all(moved) if kind != "held" else not any(moved), (name, kind, moved)
     return got
 
@@ -122,7 +138,7 @@ def main() -> None:
     print("|---|" + "---:|" * len(KINDS))
     for name in args.patches or PATCHES:
         m = measure(name, args.edits)
-        print(f"| {name} | " + " | ".join(f"{m[k]:.2f}" for k in KINDS) + " |")
+        print(f"| {name} | " + " | ".join("–" if m[k] is None else f"{m[k]:.2f}" for k in KINDS) + " |")
 
 
 if __name__ == "__main__":

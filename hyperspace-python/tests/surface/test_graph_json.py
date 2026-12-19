@@ -209,18 +209,14 @@ def test_the_json_read_is_the_panels_and_says_what_it_holds_as_two_numbers(tunne
 OTHER = ROOT / "loadable" / "flow" / "flow-obstacle.json"
 
 
-def _as_cold(r, opened: list[str]) -> None:
-    graph_edits.as_cold(r, opened)
-
-
 @pytest.mark.parametrize("seed", [*range(2), *(pytest.param(k, marks=pytest.mark.slow) for k in range(2, 8))])
 def test_a_held_view_equals_a_whole_read_through_random_edits_undos_and_lost_answers(tmp_path, seed):
-    """After each random edit (`_edit`) the client reads as a panel in another
+    """After each random edit (`graph_edits.edit`) the client reads as a panel in another
     process does; one answer in about six is lost, and one in about eight is
     held back and taken after a newer one. Every answer taken in order
     leaves the client's view equal to a whole read of the engine's, and the
     engine's view, built again from what the client's last build kept, equals
-    one a client that never read builds whole (`_as_cold`)."""
+    one a client that never read builds whole (`graph_edits.as_cold`)."""
     import random
     rng = random.Random(seed)
     r = _engine(tmp_path / "home", TUNNEL)
@@ -233,7 +229,7 @@ def test_a_held_view_equals_a_whole_read_through_random_edits_undos_and_lost_ans
         for _ in range(40):
             opened = graph_edits.edit(r, rng, opened, lambda: _step(r), [_name(TUNNEL), _name(OTHER)],
                                       SETTLE)
-            _as_cold(r, opened)
+            graph_edits.as_cold(r, opened)
             got = _crossed(r.api.graph_json(r.me, opened, held.since()))
             shapes.add(got["shape"])
             luck = rng.random()
@@ -290,7 +286,7 @@ def test_a_layered_row_is_shadowed_once_an_invariant_row_takes_its_control_and_f
 
     def shadowed() -> bool:
         c = next(c for c in r.api.graph(r.me).cables if c.id == cid)
-        _as_cold(r, [])
+        graph_edits.as_cold(r, [])
         return "under an invariant control" in c.label and c.off
     assert not shadowed()
     taken = {x.target for x in r.table.bindings}
