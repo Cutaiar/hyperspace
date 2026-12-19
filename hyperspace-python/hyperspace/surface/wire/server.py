@@ -710,7 +710,8 @@ class Server:
             self._answer(ident, ask, "subscribed", got)
         elif op == "picture":
             self._answer(ident, ask, "picture",
-                         surface.share_picture(c, msg.get("kind"), msg.get("id", ""), msg.get("ids")))
+                         surface.share_picture(c, msg.get("kind"), msg.get("id", ""), msg.get("ids"),
+                                               msg.get("page", 0)))
         elif op == "batch":
             self._batch(s, ask, msg.get("batch"), clients)
         elif op == "keys":    # DEBT: panel-keys-read-in-step-2

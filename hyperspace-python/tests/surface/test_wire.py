@@ -782,7 +782,11 @@ def test_a_picture_that_cannot_be_shared_is_refused_in_words(rig, eng):
     assert e.value.words == "a node picture's ids are a list of node names"
     with pytest.raises(EngineError) as e:
         eng.picture("node", ids=[f"effect.{k}" for k in range(shared.CELLS + 1)])
-    assert e.value.words == "a node picture names at most 40 nodes, the atlas's cells"
+    assert e.value.words == "a node picture names at most 40 nodes a page, the atlas's cells"
+    with pytest.raises(EngineError) as e:
+        eng.picture("node", ids=["shape.1"], page=shared.PAGES)
+    assert e.value.code == "bad-command"
+    assert eng.picture("node", ids=["shape.1"], page=1)["server"] == "hyperspace nodes 1 page 2"
 
 
 def test_closing_the_device_ends_every_session_and_removes_its_files(tmp_path):
