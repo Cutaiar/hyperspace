@@ -11,6 +11,8 @@ engine (`daemon`); with none, or with the app's own flags, it is the app
     hyperspace set kaleido.1.zoom 40%         # any param the API takes (40%: a norm)
     hyperspace record --format hd --for 30s   # output 1 to a file, waiting until it is saved
     hyperspace publish syphon on              # output 1 as a Syphon server (ndi likewise)
+    hyperspace undo [--stack meta]            # one step back on the panel's deck (redo likewise)
+    hyperspace probe frames|passes|state|activity|sample   # what the screen shows, as JSON (`probe`)
     hyperspace panel                          # the control window, as a process of its own:
                                               # the engine's supervised one started again, if it has one
 
@@ -37,6 +39,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import importlib.util
+import json
 import os
 import re
 import signal
@@ -49,7 +52,7 @@ from typing import Any
 from . import daemon
 
 OK, REFUSED, USAGE, NO_ENGINE = 0, 1, 2, 3
-VERBS = ("engine", "load", "record", "publish", "set", "panel")
+VERBS = ("engine", "load", "record", "publish", "set", "undo", "redo", "probe", "panel")
 NAME = "cli"                # the client name the command line says hello as
 ROLE = "panel"
 LOADABLE = "loadable"       # the library's group of loadable patches
@@ -394,6 +397,53 @@ def do_load(eng: Any, name: str, air: bool) -> int:
     return OK
 
 
+def do_step(eng: Any, back: bool, stack: str) -> int:
+    """One step back (or, with `back` false, forward again) on `stack`, as the engine says it."""
+    w = wire()
+    r = _batch(eng, [w.command("undo" if back else "redo", stack=stack)], "undo" if back else "redo")
+    if not r.ok:
+        return REFUSED
+    got = _landed(r)
+    if not got.get("done"):
+        _say(str(got.get("said") or f"nothing to {'undo' if back else 'redo'}"))
+        return REFUSED
+    _say(str(got.get("said") or got.get("step") or ("undone" if back else "redone")))
+    return OK
+
+
+def do_probe(eng: Any, args: argparse.Namespace) -> int:
+    """``probe frames|passes|state|activity``: the JSON on stdout, the probe's words
+    on stderr when it could not be answered."""
+    from . import probe
+    try:
+        if args.what == "frames":
+            doc = probe.frames(eng, args.seconds)
+        elif args.what == "passes":
+            doc = probe.passes(eng, args.top)
+        elif args.what == "state":
+            doc = probe.state(eng)
+        else:
+            doc = probe.activity(eng, args.seconds)
+    except probe.ProbeError as e:
+        _err(str(e))
+        return REFUSED
+    _say(json.dumps(doc, indent=2))
+    return OK
+
+
+def do_sample(args: argparse.Namespace, base: Path) -> int:
+    """``probe sample``: the engine's frame thread's self time, as JSON."""
+    from . import probe_sample
+    try:
+        doc = probe_sample.probe(args.pid, args.seconds, args.interval_ms, args.thread, args.top,
+                                 args.from_file, base)
+    except (OSError, ValueError) as e:
+        _err(str(e))
+        return NO_ENGINE if "no engine" in str(e) else REFUSED
+    _say(json.dumps(doc, indent=2))
+    return OK
+
+
 def do_publish(eng: Any, kind: str, on: bool, output: int) -> int:
     w = wire()  # DEBT: cli-publish-unconfirmed
     verb = {"syphon": "send_syphon", "ndi": "send_ndi"}[kind]
@@ -539,6 +589,35 @@ def parser() -> argparse.ArgumentParser:
     r.add_argument("--sound", help="the recording's sound, as the panel names it")
     r.add_argument("--for", dest="length", type=seconds, metavar="DURATION",
                    help="how long: 30s, 2m, 1h (default: until Ctrl-C)")
+    for name, words in (("undo", "one step back"), ("redo", "the step an undo took, landed again")):
+        u = verbs.add_parser(name, help=f"{words} on the panel's deck (the engine's own stack, "
+                                        "as the footer's undo says it)")
+        u.add_argument("--stack", choices=("deck", "meta"), default="deck",
+                       help="the deck's stack or the meta controller's (default deck)")
+    pr = verbs.add_parser("probe", help="read what the screen shows as JSON: frame times, GPU "
+                                        "cost per node, the state, where the frame thread waits")
+    pv = pr.add_subparsers(dest="what", required=True)
+    pf = pv.add_parser("frames", help="frame time now and over the last seconds: mean, p50, p99, "
+                                      "max, frames over 16.7 / 20 / 33.4 ms, the loop's Hz")
+    pf.add_argument("--seconds", type=float, default=10.0, metavar="S",
+                    help="the window, at most the 10 s the ring keeps (default 10)")
+    pp = pv.add_parser("passes", help="GPU ms of each render node, dearest first, as SYSTEM lists them")
+    pp.add_argument("--top", type=int, default=10, metavar="N", help="nodes a deck (default 10)")
+    pv.add_parser("state", help="each deck's patch, the devices, the desk's last presses, undo "
+                                "depth, the footer, people found, analyzer levels")
+    pa = pv.add_parser("activity", help="wait, then say which params' bases moved and which "
+                                        "desk controls were pressed in that time")
+    pa.add_argument("--seconds", type=float, default=5.0, metavar="S", help="how long to watch (default 5)")
+    ps = pv.add_parser("sample", help="where the engine's main thread spends its time: macOS's "
+                                      "`sample`, summarised as self time in buckets")
+    ps.add_argument("--pid", type=int, help="the process (default: this user's engine)")
+    ps.add_argument("--seconds", type=float, default=3.0, metavar="S",
+                    help="how long to sample, whole seconds (default 3)")
+    ps.add_argument("--interval-ms", type=int, default=10, metavar="MS", help="between samples (default 10)")
+    ps.add_argument("--thread", default="main", metavar="NAME",
+                    help="`main`, or a word of a thread's name in the report (default main)")
+    ps.add_argument("--top", type=int, default=15, metavar="N", help="buckets and frames listed (default 15)")
+    ps.add_argument("--from-file", metavar="REPORT", help="summarise a saved `sample` report instead of sampling")
     pu = verbs.add_parser("publish", help="publish an output over Syphon or NDI, or stop")
     pu.add_argument("kind", choices=("syphon", "ndi"))
     pu.add_argument("state", choices=("on", "off"))
@@ -560,12 +639,18 @@ def main(argv: list[str]) -> int:
         if args.what == "start":
             return start(base, args.no_window, args.wait, args.panel)
         return stop(base) if args.what == "stop" else status(base)
+    if args.verb == "probe" and args.what == "sample":
+        return do_sample(args, base)
     try:
         eng = connect(base)
     except Unreachable as e:
         _err(e.words)
         return e.code
     try:
+        if args.verb == "probe":
+            return do_probe(eng, args)
+        if args.verb in ("undo", "redo"):
+            return do_step(eng, args.verb == "undo", args.stack)
         if args.verb == "set":
             return do_set(eng, args.id, args.value, args.form)
         if args.verb == "load":

@@ -30,6 +30,8 @@ control API"). The protocol is `PROTOCOL`, ``hyperspace.control/1``.
   what it is made of moves and its readings refreshed in place.
 - `patching`: GRAPH's picker items and the library's patches as values, and
   a group saved as a patch (save_patch) with the client's layout.
+- `seen`: what a person reads off the screen as data (frame times, GPU cost per
+  node, the decks' state), for `hyperspace probe`.
 - `seq`: the step sequencer and its envelopes as a client reads them, and
   the envelope bank's verbs (add_voice, remove_voice) through the bank's own.
 
