@@ -14,7 +14,16 @@ time, its passes' GPU time, and when it sent each canvas frame. With ``--read
 paced`` its loop sleeps until `media.remote.Pace` says (half a frame behind
 output 1's Syphon signals, as a panel process's loop does) instead of on a
 fixed 60 Hz clock, and it reports the share seen as its signals count it
-(`media.remote.Seen`) beside the stamps' share."""
+(`media.remote.Seen`) beside the stamps' share.
+
+With ``--display`` its swap is handed to that display
+(`tools.picture_spike.pacing`), and with ``--pace`` other than ``timer``
+its loop is a panel process's under that pacing (`media.remote.Pacing`):
+``--work`` ms of CPU for the pages, the pictures
+read at the frame's start or, ``late``, after the work, and only while the
+inset is shown (``--inset``). It then also reports, per frame, when it read
+and when its swap returned, which of output 1's frames it read, and what the
+display showed."""
 
 from __future__ import annotations
 
@@ -39,6 +48,15 @@ def parse(argv=None):
     ap.add_argument("--window", choices=("auto", "on", "off"), default="auto")
     ap.add_argument("--timing", choices=C.TIMINGS, default="query")
     ap.add_argument("--read", choices=T.READS, default="every")
+    ap.add_argument("--pace", default="timer", help="timer, or one of media.remote.PACINGS")
+    ap.add_argument("--inset", choices=("on", "off"), default="on")
+    ap.add_argument("--display", default="none", help="none, or sim, vrr or window (tools.picture_spike.pacing)")
+    ap.add_argument("--hz", type=float, default=60.0)
+    ap.add_argument("--ppm", type=float, default=0.0)
+    ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--work", type=float, default=0.0, help="the pages' CPU ms a frame")
+    ap.add_argument("--spike", type=int, default=0)
+    ap.add_argument("--spike-ms", type=float, default=25.0)
     return ap.parse_args(argv)
 
 
@@ -53,11 +71,14 @@ def wait(conn, gl, timeout: float):
 
 
 def run(a) -> dict:
-    from hyperspace.media.remote import Pace, Seen
+    from hyperspace.media.remote import Pace, Pacing, Seen
     from hyperspace.media_tex import MediaTextures
 
+    from . import pacing as P
+
     out: dict = {"index": a.index}
-    gl = C.Context(window_of(a.window))
+    timed = a.pace == P.TIMER
+    gl = C.Context(True, visible=True) if a.display == "window" else C.Context(window_of(a.window))
     ctx = gl.ctx
     conn = Client(a.sock, family="AF_UNIX")
     ins: dict[str, T.In] = {}
@@ -72,8 +93,8 @@ def run(a) -> dict:
             painter = C.Painter(ctx)
         conn.send({"index": a.index, "graph": graph.desc if graph is not None else None})
         descs = wait(conn, gl, 30.0)["descs"]
-        paced = a.read == "paced"
-        paces = {name: Pace() for name in descs} if paced else {}
+        paced = a.read == "paced" and timed
+        paces = {name: Pace() for name in descs}
         try:
             for name, desc in descs.items():
                 ins[name] = T.inp(a.option, desc, ctx, poll=gl.poll, every_frame=a.read != "signal",
@@ -86,6 +107,12 @@ def run(a) -> dict:
         if msg.get("stop"):
             out["error"] = msg.get("error", "stopped before go")
             return out
+        display = None if a.display == "none" else P.display_of(a, gl)
+        inset = P.Inset(paces.get("onair"), a.inset == "on")
+        pacing = None if display is None or timed else Pacing(a.pace, display.swap_interval)
+        read_ns: dict[int, int] = {}
+        swapped_ns: dict[int, int] = {}
+        frame_seq: dict[int, int] = {}
         media = MediaTextures(ctx)
         stamps = {name: C.StampReader(ctx) for name in ins}
         counted = {name: Seen() for name in ins}
@@ -95,20 +122,31 @@ def run(a) -> dict:
         timer.WINDOW = 1 << 20
         cpu: list[float] = []
         period, nxt, n, t = 1.0 / C.RATE, time.perf_counter(), 0, 0.0
+        def read_all(k: int) -> None:
+            for name, src in ins.items():
+                with timer.time(f"read.{name}"):
+                    if name == "onair" and not inset.shown:
+                        continue
+                    f = src.frame()
+                    counted[name].read(int(getattr(getattr(src, "src", None), "signalled", 0)))
+                    tex = media.texture(name, f) if f is not None else None
+                    for seq, k0 in stamps[name].issue(tex, k):
+                        seen[name].setdefault(seq, read_ns.get(k0, 0))
+                        if name == "onair":
+                            frame_seq[k0] = seq
+            read_ns[k] = C.now_ns()
+
         while True:
+            if pacing is not None:
+                pacing.before(inset)
             c0 = time.thread_time()
             gl.poll()
             n += 1
             t += period
-            ran = []
-            for name, src in ins.items():
-                ran.append(f"read.{name}")
-                with timer.time(f"read.{name}"):
-                    f = src.frame()
-                    counted[name].read(int(getattr(getattr(src, "src", None), "signalled", 0)))
-                    tex = media.texture(name, f) if f is not None else None
-                    for seq, when in stamps[name].issue(tex, C.now_ns()):
-                        seen[name].setdefault(seq, when)
+            ran = [f"read.{name}" for name in ins]
+            if not inset.late:
+                read_all(n)
+            P.busy(a.spike_ms if a.spike and n % a.spike == 0 else a.work)
             if sends:
                 ran.append("pub.graph")
                 with timer.time("pub.graph"):
@@ -116,14 +154,22 @@ def run(a) -> dict:
                     C.stamp(canvas_fbo, size, n)
                     graph.publish(canvas, canvas_fbo)
                 sent[n] = C.now_ns()
+            if inset.late:
+                read_all(n)
             timer.end_frame(ran)
             cpu.append((time.thread_time() - c0) * 1e3)
+            if display is not None:
+                display.swap(n)
+                swapped_ns[n] = C.now_ns()
             if conn.poll(0):
                 msg = conn.recv()
                 if msg.get("stop"):
                     break
+            if pacing is not None:
+                pacing.after()
+                continue
             pace = paces.get("onair")
-            if pace is not None and len(pace.times) >= 2:
+            if paced and pace is not None and len(pace.times) >= 2:
                 time.sleep(pace.wait(time.monotonic()))
                 nxt = time.perf_counter()
                 continue
@@ -133,6 +179,12 @@ def run(a) -> dict:
                 time.sleep(left)
             else:
                 nxt = time.perf_counter()
+        if display is not None:
+            out.update({"times": {"read": {str(k): v for k, v in read_ns.items()},
+                                  "swapped": {str(k): v for k, v in swapped_ns.items()}},
+                        "frame_seq": {str(k): q for k, q in frame_seq.items()},
+                        "landed": {str(q): t for q, t in getattr(ins.get("onair"), "landed", {}).items()},
+                        "shown": display.shown(C.now_ns()), "screens": P.screens()})
         out.update({"frames": n, "cpu_ms": cpu, "timer": timer.note or "on",
                     "passes": {k: list(v) for k, v in timer._ms.items()},
                     "seen": {name: {str(k): v for k, v in d.items()} for name, d in seen.items()},

@@ -106,7 +106,8 @@ def launch(cell: dict, a, work: Path) -> dict:
             for k in range(cell["readers"]):
                 readers.append(subprocess.Popen([*py, "tools.picture_spike.reader", *common,
                                                  "--index", str(k), "--canvas", a.canvas,
-                                                 "--read", getattr(a, "read", "every")],
+                                                 "--read", getattr(a, "read", "every"),
+                                                 *getattr(a, "reader_args", [])],
                                                 cwd=C.ROOT))
         budget = (a.warm + a.frames) / C.RATE + 120.0
         try:

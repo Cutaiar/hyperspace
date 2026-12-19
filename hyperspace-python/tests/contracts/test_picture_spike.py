@@ -237,3 +237,87 @@ def test_a_shared_memory_cell_runs_end_to_end_with_two_panels(tmp_path):
     assert s3["panels"][0]["uploads"] > 0
     # nothing crosses with none: nothing is ever seen
     assert all(v["seen"] == 0.0 for v in cells[("none", 1)]["latency"].values())
+
+
+# ---- pacing: the panel's loop against a display
+
+
+def test_shared_memory_says_when_each_of_its_newest_frames_landed():
+    from tools.picture_spike import transports as T2
+
+    name = f"ps-sig-{time.monotonic_ns() % 10**9}"
+    ring = C.ShmRing(name, (4, 2), create=True)
+    try:
+        for k in range(C.SIGNALS + 3):
+            ring.write(np.full(32, k, np.uint8))
+        got = ring.signals(C.SIGNALS)
+        assert [q for q, _ in got] == [C.SIGNALS + 1, C.SIGNALS + 2, C.SIGNALS + 3]
+        assert all(a <= b for (_, a), (_, b) in zip(got, got[1:], strict=False))
+        heard = []
+        reader = T2.ShmIn({"shm": name}, None, pace=SimpleNamespace(signal=heard.append))
+        reader.frame()
+        assert reader.signalled == C.SIGNALS + 3 and len(heard) == C.SIGNALS
+        assert heard[-1] == pytest.approx(got[-1][1] / 1e9)
+        reader.close()
+    finally:
+        ring.close()
+
+
+def test_a_simulated_display_shows_the_newest_frame_at_each_refresh_and_waits_only_with_vsync():
+    from tools.picture_spike import pacing as P
+
+    d = P.SimDisplay(hz=100.0, seed=1)
+    d.t0, d.period = 0.0, 0.01
+    d.log = [(1, 1_000_000), (2, 3_000_000), (3, 12_000_000), (4, 25_000_000)]
+    assert d.shown(40_000_000) == [(2, 10_000_000), (3, 20_000_000), (4, 30_000_000)]
+    v = P.SimDisplay(hz=100.0, vrr=True)
+    v.log = list(d.log)
+    assert [k for k, _ in v.shown(40_000_000)] == [1, 2, 3, 4]      # following its content
+    s = P.SimDisplay(hz=50.0)
+    t0 = time.monotonic()
+    s.swap(1)
+    assert time.monotonic() - t0 < 0.01                              # interval 0: at once
+    s.swap_interval(1)
+    s.swap(2)
+    assert abs((time.monotonic() - s.t0) / s.period - round((time.monotonic() - s.t0) / s.period)) < 0.2
+
+
+def _pacing_log(shown_frames, frame_seq, pace="vsync"):
+    pub = {q: q * 16_000_000 for q in range(1, 31)}
+    reads = {k: k * 16_000_000 + 8_000_000 for k in range(1, 31)}
+    return {"first": 1, "last": 30, "published": {"onair": {str(q): t for q, t in pub.items()}},
+            "readers_log": [{"index": 0, "cpu_ms": [2.0] * 30,
+                             "times": {"read": {str(k): t for k, t in reads.items()},
+                                       "swapped": {str(k): t + 4_000_000 for k, t in reads.items()}},
+                             "frame_seq": {str(k): q for k, q in frame_seq.items()},
+                             "shown": shown_frames}]}
+
+
+def test_a_pacing_cells_summary_counts_frames_seen_on_screen_and_the_rate():
+    from tools.picture_spike import pacing as P
+
+    every_other = {k: k - (k % 2) or 1 for k in range(1, 31)}       # 1, 2, 2, 4, 4, …
+    log = _pacing_log([(k, k * 16_000_000 + 20_000_000) for k in range(1, 31)], every_other)
+    cell = {"pace": "vsync", "inset": "on", "hz": 60.0}
+    got = P.summarise(log, cell)
+    assert got["seen"] == pytest.approx(16 / 30, abs=0.01)
+    assert got["read_ms"][0] == pytest.approx(8.0)
+    assert got["swap_ms"][0] == pytest.approx(12.0)
+    assert got["on_screen"] == got["seen"]
+    assert got["hz"] == pytest.approx(62.5)
+    assert got["cpu_ms"] == 2.0 and got["missed"] == 0
+    assert "| vsync | on | 53.3 %" in P.report({"args": vars(P.parse([])) | {"spike": 0}, "cells": [got]})
+
+
+def test_a_pacing_cell_runs_end_to_end_with_shared_memory_and_a_simulated_display(tmp_path):
+    from tools.picture_spike import pacing as P
+
+    out = tmp_path / "pp.json"
+    assert P.main(["--paces", "paced,late", "--seconds", "1", "--work", "1", "--json", str(out)]) == 0
+    import json
+
+    cells = json.loads(out.read_text())["cells"]
+    assert [c["pace"] for c in cells] == ["paced", "late"]
+    for c in cells:
+        assert not c.get("error"), c
+        assert c["seen"] > 0.5 and c["hz"] > 40 and c["on_screen"] > 0.5

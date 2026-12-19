@@ -78,9 +78,11 @@ class Context:
     """A GL context as the app has one: on macOS a hidden GLFW window's (the
     app's root window), whose event poll also spins the main run loop that
     Syphon's server directory hears servers on; elsewhere, or with
-    `window` False, a standalone context. `poll()` once a frame."""
+    `window` False, a standalone context. `poll()` once a frame. `visible`:
+    the window is shown, as a panel's is, so its swap can wait on the
+    display (`swap_interval`, `swap`)."""
 
-    def __init__(self, window: bool | None = None):
+    def __init__(self, window: bool | None = None, visible: bool = False):
         window = MACOS if window is None else window
         self._glfw = None
         if window:
@@ -88,12 +90,13 @@ class Context:
 
             if not glfw.init():
                 raise RuntimeError("glfw.init failed")
-            glfw.window_hint(glfw.VISIBLE, glfw.FALSE)
+            glfw.window_hint(glfw.VISIBLE, glfw.TRUE if visible else glfw.FALSE)
             glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 4)
             glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 1)
             glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
             glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, glfw.TRUE)
-            win = glfw.create_window(64, 64, "picture spike", None, None)
+            side = 480 if visible else 64
+            win = glfw.create_window(side, side, "picture spike", None, None)
             if not win:
                 raise RuntimeError("glfw.create_window failed")
             glfw.make_context_current(win)
@@ -106,6 +109,14 @@ class Context:
     def poll(self) -> None:
         if self._glfw is not None:
             self._glfw.poll_events()
+
+    def swap_interval(self, n: int) -> None:
+        if self._glfw is not None:
+            self._glfw.swap_interval(n)
+
+    def swap(self) -> None:
+        if self._glfw is not None:
+            self._glfw.swap_buffers(self._win)
 
     def close(self) -> None:
         if self._glfw is not None:
@@ -285,14 +296,18 @@ class Scene:
 # ---------------------------------------------------------------- shared memory
 
 _HEAD = struct.Struct("<QQII")     # seq, the slot it is in, w, h
-HEAD_BYTES = 64
+_SIGNAL = struct.Struct("<QQ")     # a frame's seq and when it landed, `now_ns`
+SIGNALS = 16                       # the newest frames' landings kept, a ring after the header
+SIGNALS_AT = 32
+HEAD_BYTES = SIGNALS_AT + SIGNALS * _SIGNAL.size
 
 
 class ShmRing:
     """One picture in shared memory: a header and two slots of w × h × 4 bytes,
     the writer filling the slot a reader is not about to read and then
-    publishing its number. `ShmRing(name, size, create=True)` makes it;
-    `ShmRing(name)` opens it."""
+    publishing its number. The header also keeps when each of the newest
+    `SIGNALS` frames landed (`signals`), a new-frame signal as Syphon's is.
+    `ShmRing(name, size, create=True)` makes it; `ShmRing(name)` opens it."""
 
     def __init__(self, name: str, size: tuple[int, int] | None = None, create: bool = False):
         from multiprocessing import shared_memory
@@ -323,7 +338,15 @@ class ShmRing:
         slot = self.seq & 1
         self._slots[slot][:] = flat
         w, h = self.size
+        _SIGNAL.pack_into(self.shm.buf, SIGNALS_AT + (self.seq % SIGNALS) * _SIGNAL.size,
+                          self.seq, now_ns())
         _HEAD.pack_into(self.shm.buf, 0, self.seq, slot, w, h)
+
+    def signals(self, after: int) -> list[tuple[int, int]]:
+        """(seq, when it landed in ns) of each frame kept newer than `after`, oldest first."""
+        got = [_SIGNAL.unpack_from(self.shm.buf, SIGNALS_AT + k * _SIGNAL.size)
+               for k in range(SIGNALS)]
+        return sorted((q, t) for q, t in got if q > after)
 
     def read(self, last: int) -> tuple[int, np.ndarray | None]:
         """(the newest number, a copy of its picture as h × w × 4, top row

@@ -1,7 +1,7 @@
 """The control window as a process of its own: ``hyperspace panel``, or
 ``python -m hyperspace.panelmain``.
 
-    hyperspace panel [--dir DIR] [--supervised] [--frames N]
+    hyperspace panel [--dir DIR] [--supervised] [--frames N] [--pace MODE]
 
 It finds the engine through the engine's folder (``--dir``, else
 `daemon.folder`: ``control.json``, and ``owner.json`` whose token admits
@@ -18,6 +18,11 @@ window's keys sent as a ``keys`` message, the panel's own rows), the
 surface's `tick` (one read request a frame), the panel drawn, imgui
 rendered, the GRAPH canvas grabbed into its tap when the engine reads
 ``panel:graph`` from this panel (`replay.grab`), the buffers swapped.
+That sleep and swap are the default pacing; ``--pace`` (else ``panel.pace``
+in ``machine.json``) picks another of `media.remote.PACINGS`
+(`media.remote.Pacing`): swaps on the display's refresh, the pictures read
+at the frame's start (``vsync``) or just before it renders (``late``), or
+the default only while the inset is shown (``shown``).
 
 **The engine's pictures** reach it through `media.remote.for_this_mac`, the
 client's pictures seam: output 1 and the atlases read over Syphon into this
@@ -47,7 +52,7 @@ A read the wire refuses is said in the engine's words where it would be drawn (G
 Imports the panel (`ui`, `ui_client`, `ui_keys`, `ui_media`, `ui_nav`), the
 wire's panel side (`surface.wire.remote`), the pictures' (`media.remote`,
 `outputs.CanvasTap`, `replay`) and the hosts' leaves (`controlwindow`,
-`placement`, `config`, `daemon`); nothing of the engine's frame."""
+`placement`, `config`, `daemon`) and `ui_pane`'s settings; nothing of the engine's frame."""
 
 from __future__ import annotations
 
@@ -67,7 +72,7 @@ import glfw
 import moderngl
 from imgui_bundle import imgui
 
-from . import config, daemon, placement, replay, ui_client, ui_keys, ui_media, ui_nav
+from . import config, daemon, placement, replay, ui_client, ui_keys, ui_media, ui_nav, ui_pane
 from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .imgui_gl import ControlRenderer
 from .library import home as library_home
@@ -80,7 +85,7 @@ NAME = "panel"             # the name the panel says hello as
 ID_ENV = "HYPERSPACE_PANEL_ID"   # a supervisor's number for this panel, said in the title
 CLOSED, GONE = 0, 1         # the exit codes: the window closed (or --frames ran out); anything else
 RETRY_S = 0.5              # how often a panel that lost its engine looks for one
-FLOOR_S = 1 / 240          # a frame's least time: a swap that does not wait never runs the loop away
+PACE_KEY = "pace"          # this Mac's pacing in machine.json's ``panel`` (`media.remote.PACINGS`)
 WAITING = "waiting for the engine at {where}: {why}"
 LOST = "the engine stopped answering; looking for it again"
 
@@ -94,7 +99,17 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="started by the engine: exit when it goes, rather than wait for another")
     p.add_argument("--frames", type=int, default=0, metavar="N",
                    help="exit after N frames (0: run until the window closes)")
+    p.add_argument("--pace", choices=remote_pictures.PACINGS, default=None,
+                   help="how the loop keeps pace: sleep to output 1's frames ('paced', the default), "
+                        "swap on the display's refresh and read at the frame's start ('vsync') or "
+                        "just before rendering ('late'), or 'paced' only while the inset is shown "
+                        "('shown'); default: machine.json's panel.pace, else 'paced'")
     return p.parse_args(argv)
+
+
+def pace_of(args: argparse.Namespace, home: Path) -> str:
+    """The loop's pacing: ``--pace``, else this Mac's ``panel.pace``, else the default."""
+    return remote_pictures.pacing_of(args.pace or ui_pane.read_doc(home).get(PACE_KEY))
 
 
 class PanelHost:
@@ -257,7 +272,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     home = library_home()
     win = _window(home)
     glfw.make_context_current(win)
-    glfw.swap_interval(0)           # paced by the pictures (`Pictures.wait`), not the display
+    pacing = remote_pictures.Pacing(pace_of(args, home), glfw.swap_interval)
     gl = moderngl.create_context()
     tap = CanvasTap(gl)
     pics = remote_pictures.for_this_mac(gl, tap=tap)
@@ -289,7 +304,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             if glfw.window_should_close(win):
                 closed = True
                 break
-            time.sleep(pics.wait())
+            pacing.before(pics)
             glfw.poll_events()
             if fronting.take():
                 with contextlib.suppress(Exception):
@@ -309,6 +324,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                         traceback.print_exc(file=sys.stderr)
                     host.panel.hot_error = said
             imgui.render()
+            if pics.late:
+                pics.read()
             impl.render(imgui.get_draw_data())
             if host.panel is not None:
                 replay.grab(tap, impl, imgui.get_draw_data(), host.panel.canvas_px)
@@ -318,9 +335,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                 print(f"panel: {host.frames} frames, connected {host.connects}×", flush=True)
                 closed = True
                 break
-            spare = FLOOR_S - (time.perf_counter() - now)
-            if spare > 0:
-                time.sleep(spare)
+            pacing.after()
     except KeyboardInterrupt:
         pass
     finally:
