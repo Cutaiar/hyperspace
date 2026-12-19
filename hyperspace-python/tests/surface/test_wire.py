@@ -782,7 +782,11 @@ def test_a_picture_that_cannot_be_shared_is_refused_in_words(rig, eng):
     assert e.value.words == "a node picture's ids are a list of node names"
     with pytest.raises(EngineError) as e:
         eng.picture("node", ids=[f"effect.{k}" for k in range(shared.CELLS + 1)])
-    assert e.value.words == "a node picture names at most 40 nodes, the atlas's cells"
+    assert e.value.words == "a node picture names at most 40 nodes a page, the atlas's cells"
+    with pytest.raises(EngineError) as e:
+        eng.picture("node", ids=["shape.1"], page=shared.PAGES)
+    assert e.value.code == "bad-command"
+    assert eng.picture("node", ids=["shape.1"], page=1)["server"] == "hyperspace nodes 1 page 2"
 
 
 def test_closing_the_device_ends_every_session_and_removes_its_files(tmp_path):
@@ -1381,7 +1385,7 @@ def test_what_json_cannot_hold_is_made_so_and_never_raises():
     doc = {"nan": math.nan, "inf": -math.inf, "spectrum": np.arange(3, dtype=np.float32),
            "mode": _Mode.ON, 3: "three"}
     got = wire_server.decode(wire_server.encode(doc))
-    assert got == {"nan": None, "inf": None, "spectrum": [0.0, 1.0, 2.0], "mode": "_Mode.ON", "3": "three"}
+    assert got == {"nan": None, "inf": None, "spectrum": [0.0, 1.0, 2.0], "mode": "on", "3": "three"}
 
 
 @pytest.mark.parametrize(("doc", "named"), [

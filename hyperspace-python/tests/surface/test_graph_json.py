@@ -5,12 +5,13 @@ client holds (`Surface.graph_json`, `graphmodel.Held`)."""
 
 from __future__ import annotations
 
+import json
 import math
 import shutil
 from pathlib import Path
 
 import pytest
-from support.undo import DT, boot
+from support.undo import DT, SETTLE, boot
 
 from hyperspace import graphmodel, library, routing, surface, undo
 from hyperspace.surface import Command, Refusal
@@ -81,7 +82,9 @@ def test_every_loadable_patchs_view_crosses_as_json_and_reads_back_equal(patch, 
             view = r.api.graph(r.me, opened)
             doc = view.to_json()
             assert wire_server.unfit(doc) is None
-            back = graphmodel.View.from_json(_crossed(doc))
+            crossed = _crossed(doc)
+            assert json.dumps(crossed) == json.dumps(json.loads(wire_server.encode_json(doc)))
+            back = graphmodel.View.from_json(crossed)
             assert back == view
             assert back.to_json() == doc
             _shared(back)
@@ -196,3 +199,179 @@ def test_the_json_read_is_the_panels_and_says_what_it_holds_as_two_numbers(tunne
         got = r.api.graph_json(r.me, [], since)
         assert isinstance(got, Refusal) and got.code == BAD_COMMAND
     assert r.api.graph_json(r.me, "x", None).code == BAD_COMMAND
+
+
+# a randomized client's edits: a route on and off, a modifier added, a node
+# dropped, a group made and let go, the other patch loaded (a new layout
+# serial), undo and redo, other nodes opened, and frames with nothing edited
+EDITS = ("route", "unroute", "add_node", "drop", "group", "ungroup", "load", "undo", "undo",
+         "redo", "open", "frames")
+OTHER = ROOT / "loadable" / "flow" / "flow-obstacle.json"
+
+
+def _edit(r, rng, opened: list[str]) -> list[str]:
+    """One random edit of `EDITS` on engine `r`, landed and settled; the
+    nodes the client has opened after it."""
+    view = r.api.graph(r.me, opened)
+    kind = rng.choice(EDITS)
+    cmd = None
+    if kind == "route":
+        taken = {b.target for b in r.table.bindings}
+        free = sorted(p.id for p in r.reg if p.modulatable and p.id not in taken)
+        cmd = Command("route", rng.choice(free), {"source": f"lfo:{rng.randrange(4)}", "depth": 0.3})
+    elif kind == "unroute":
+        rows = [c.ref for c in view.cables if c.kind == "route"]
+        if rows:
+            row = rng.choice(rows)
+            cmd = Command("unroute", row.target, {"source": row.source})
+    elif kind == "add_node":
+        cmd = Command("add_node", "modifier", {"of": rng.choice(("smooth", "scale"))})
+    elif kind == "drop":
+        ids = [n.id for n in view.nodes if n.id.startswith("render:") or n.kind == "modifier"]
+        if ids:
+            cmd = Command("drop", rng.choice(ids))
+    elif kind == "group":
+        frame = [n.id for n in view.nodes if n.id.startswith("render:")]
+        if frame:
+            cmd = Command("group", "", {"nodes": rng.sample(frame, min(len(frame), rng.randint(1, 2)))})
+    elif kind == "ungroup":
+        if view.groups:
+            cmd = Command("ungroup", rng.choice(view.groups).id)
+    elif kind == "load":
+        here = (r.loaded_patch.landing or (None,))[0]
+        name = next(f"{p.parent.name}/{p.stem}" for p in (TUNNEL, OTHER)
+                    if f"{p.parent.name}/{p.stem}" != here)
+        cmd = Command("load", library.LOADABLE, {"name": name, "air": True})
+    elif kind in ("undo", "redo"):
+        cmd = Command(kind)
+    elif kind == "open":
+        ids = sorted(n.id for n in view.nodes)
+        opened = sorted(rng.sample(ids, rng.randint(0, min(len(ids), 6))))
+    if cmd is not None:
+        r.cd.send(r.me, surface.Batch(r.me.id, (cmd,)))
+    for _ in range(SETTLE):
+        _step(r)
+    return opened
+
+
+def _structure(view: graphmodel.View) -> dict:
+    """`view` as JSON less its ports' readings, which a read refreshes only
+    as far as a collapsed node shows (`graphread.read`)."""
+    doc = view.to_json()
+    for p in doc["ports"]:
+        p.pop("live", None)
+    return doc
+
+
+def _as_cold(r, opened: list[str]) -> None:
+    """The view `r`'s client reads, built again from what it was, equals one
+    a client that never read builds whole: the same JSON, but for the readings
+    of ports a collapsed node does not show."""
+    cold = r.api.hello("cold", role=surface.PANEL)
+    try:
+        warm, whole = r.api.graph(r.me, opened), r.api.graph(cold, opened)
+        assert _structure(warm) == _structure(whole)
+    finally:
+        r.api.bye(cold.id)
+
+
+@pytest.mark.parametrize("seed", [*range(2), *(pytest.param(k, marks=pytest.mark.slow) for k in range(2, 8))])
+def test_a_held_view_equals_a_whole_read_through_random_edits_undos_and_lost_answers(tmp_path, seed):
+    """After each random edit (`_edit`) the client reads as a panel in another
+    process does; one answer in about six is lost, and one in about eight is
+    held back and taken after a newer one. Every answer taken in order
+    leaves the client's view equal to a whole read of the engine's, and the
+    engine's view, built again from what the client's last build kept, equals
+    one a client that never read builds whole (`_as_cold`)."""
+    import random
+    rng = random.Random(seed)
+    r = _engine(tmp_path / "home", TUNNEL)
+    folder = tmp_path / "home" / library.LOADABLE / OTHER.parent.name
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(OTHER, folder / OTHER.name)
+    try:
+        _step(r)
+        held, opened, late, shapes = graphmodel.Held(), [], None, set()
+        for _ in range(40):
+            opened = _edit(r, rng, opened)
+            _as_cold(r, opened)
+            got = _crossed(r.api.graph_json(r.me, opened, held.since()))
+            shapes.add(got["shape"])
+            luck = rng.random()
+            if luck < 0.16:
+                continue                                    # lost
+            if luck < 0.28 and late is None:
+                late = got                                  # taken after the next
+                continue
+            held.take(got)
+            assert held.view is not None and held.view == r.api.graph(r.me, opened)
+            if late is not None:
+                held.take(late)                             # an older answer, out of order
+                late = None
+                _step(r)
+                held.take(_crossed(r.api.graph_json(r.me, opened, held.since())))
+                assert held.view is not None and held.view == r.api.graph(r.me, opened)
+        assert len(shapes) > 8                              # the edits moved the shape
+    finally:
+        undo.install(None)
+
+
+# the loadable patch whose whole view is the largest (`tools/graph_json_cost.py`'s first row)
+LARGEST = "kinect/kinect-mirror"
+# a shape change's frame-thread stages, each at most this many times what
+# the standard library's `json` takes to encode the same answer
+# (`wire.server.encode_json`), on the same machine at the same time, so the
+# budget scales with the machine; each in the thread's own CPU time
+# (`time.thread_time`), so a runner whose other processes hold the CPU moves
+# none: on Linux that encoding is about 1.3 ms, the wire's own (`encode`,
+# orjson) 0.18 times it, the writing (`graphmodel.view_json`) 1.7 times it
+# and the build (`graphread.read`, again from what the client's last build
+# kept) 5.2 times it
+ENCODE_BUDGET = 0.4
+JSON_BUDGET = 3.0
+BUILD_BUDGET = 6.5
+
+
+def test_a_shape_change_on_the_largest_patch_costs_the_frame_within_its_budget():
+    import time
+
+    from tools.graph_json_cost import engine, shape_change
+    with engine(LARGEST) as r:
+        runs = [shape_change(r, [], clock=time.thread_time) for _ in range(15)]
+    least = {k: min(x[k] for x in runs) for k in ("build", "json", "encode", "stdlib")}
+    assert least["encode"] <= ENCODE_BUDGET * least["stdlib"], least
+    assert least["json"] <= JSON_BUDGET * least["stdlib"], least
+    assert least["build"] <= BUILD_BUDGET * least["stdlib"], least
+
+
+def test_a_layered_row_is_shadowed_once_an_invariant_row_takes_its_control_and_freed_after(tunnel):
+    r = tunnel
+    b = next(x for x in r.table.bindings if x.is_midi and x.layer is not None)
+    cid = f"set:{b.source}>{b.target}"
+
+    def shadowed() -> bool:
+        c = next(c for c in r.api.graph(r.me).cables if c.id == cid)
+        _as_cold(r, [])
+        return "under an invariant control" in c.label and c.off
+    assert not shadowed()
+    taken = {x.target for x in r.table.bindings}
+    free = next(p.id for p in sorted(r.reg, key=lambda p: p.id) if p.id not in taken and not p.alias)
+    inv = routing.Binding(b.source, free, "abs")
+    r.table.add(inv)
+    _step(r)
+    assert shadowed()
+    r.table.remove(inv)
+    _step(r)
+    assert not shadowed()
+
+
+def test_what_a_client_kept_is_let_go_when_the_functions_that_read_it_are_new(tunnel, monkeypatch):
+    from hyperspace import graphview
+    r = tunnel
+    r.api.graph(r.me)
+    monkeypatch.setattr(graphview, "_sub_group", lambda pid, p: "reloaded")   # a reload's new function
+    r.table.add(routing.Binding("lfo:0", "shape.1.speed", "push", 0.25))
+    view = r.api.graph(r.me)
+    groups = {p.group for n in view.nodes for p in n.ports
+              if p.id.startswith("param:") and r.reg.get(p.param) is not None}
+    assert groups == {"reloaded"}
