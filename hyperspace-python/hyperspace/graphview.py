@@ -351,9 +351,9 @@ class _Ctx:
     names: set[str] = field(default_factory=set)          # the render graph's node names
 
 
-def render_owner(p: Param, ctx: _Ctx) -> str | None:
-    """The render node (`render:<name>`) that owns param `p`, or None: no
-    render node does (or not in this graph)."""
+def owner_id(p: Param, ctx: _Ctx) -> str | None:
+    """The render node (`render:<name>`) param `p` is of, read off its id and
+    group (`node_owner`, `OWNERS`), in this graph or not; None: none."""
     name = node_owner(p.id)
     if name is not None:
         name = canvas_node(name)        # (a slot's black is clear is on its effect's node)
@@ -362,9 +362,7 @@ def render_owner(p: Param, ctx: _Ctx) -> str | None:
         if rule is None:
             return None
         name = rule(p.id, ctx) if callable(rule) else rule
-    if name is None or name not in ctx.names:
-        return None
-    return f"render:{name}"
+    return None if name is None else f"render:{name}"
 
 
 # ---------------------------------------------------------------- reading
@@ -1321,9 +1319,41 @@ def frame_of(spec, render_graph=None):
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME})
 
 
+class Reuse:
+    """What one client's builds keep for the next (`build`'s `reuse`): each
+    param's render node (`owner_id`: whether this graph has it is asked of
+    the build's nodes) and its port's group (`_sub_group`), by its id and
+    group, both read off the id; good while the registry's params hold (its
+    add / remove serial: whether an id is an effect's is read off the effect
+    files) and the functions that read them are the same (a reload makes new
+    ones), let go when either moves. And whether a layered row is shadowed by
+    an invariant control (`shadowing`)."""
+
+    def __init__(self) -> None:
+        self.key: tuple | None = None
+        self.owner: dict[tuple[str, str], str | None] = {}
+        self.group: dict[tuple[str, str], str] = {}
+        self.shadow_key: tuple | None = None
+        self.shadow: dict[str, bool] = {}
+
+    def shadowing(self, key: tuple) -> dict[str, bool]:
+        """Whether a layered row's control is invariant (`Bindings.is_invariant`),
+        by its source: good while the invariant rows' sources, the MIDI roles,
+        the desk's profile and `is_invariant` itself hold (`key`)."""
+        if key != self.shadow_key:
+            self.shadow_key, self.shadow = key, {}
+        return self.shadow
+
+    def holding(self, key: tuple) -> Reuse:
+        if key != self.key:
+            self.key, self.owner, self.group = key, {}, {}
+        return self
+
+
 def build(table: Bindings, reg: Registry, router: Router | None = None, devices=None,
           render_graph: rgraph.Graph | None = None, spec=None, *, slots=(), bus_cuts=None,
-          groups=None, open_clusters: Iterable[str] = (), meta_groups=None) -> View:
+          groups=None, open_clusters: Iterable[str] = (), meta_groups=None,
+          reuse: Reuse | None = None) -> View:
     """The view of `table`, `reg`, `router`, the device registry `devices`
     and the render graph `render_graph` (the renderer's last), with the
     loadable patch's graph `spec` kept on the view. `slots` the meta
@@ -1334,12 +1364,21 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     (`loadable.GROUPS_KEY` entries: `View.groups`); `open_clusters` the
     interface nodes (``device:<role>``) whose analyzers are drawn
     (`attach_clusters`); `meta_groups` the meta controller's groups (patch →
-    ``{"members", "name"}``), a node each (`META_GROUP`), whatever patch is loaded."""
+    ``{"members", "name"}``), a node each (`META_GROUP`), whatever patch is loaded.
+    `reuse`: what the client's last build kept (`Reuse`); the view is the
+    same with it or without."""
     view = View(spec=spec)
     if bus_cuts is None:
         bus_cuts = getattr(render_graph, "bus_cuts", None)
     nodes: dict[str, VNode] = {}
     src_pins: dict[tuple | str, str] = {}       # lane key → pin
+    lanes: dict[str, tuple | str] = {}          # address → its lane key, once a build
+
+    def lane_key(addr: str) -> tuple | str:
+        got = lanes.get(addr)
+        if got is None:
+            got = lanes[addr] = _lane_key(router, addr)
+        return got
     pin_type: dict[str, str] = {}
 
     def add_node(n: VNode) -> VNode:
@@ -1355,7 +1394,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
 
     def add_source(n: VNode, addr: str, name: str, kind: str = VALUE,
                    group: str = "", bipolar: bool = False) -> str:
-        key = _lane_key(router, addr)
+        key = lane_key(addr)
         if key in src_pins:
             return src_pins[key]
         pin = f"out:{addr}"
@@ -1439,7 +1478,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         """The pin a row's source address leaves from: a published port's,
         else a port added for it on the node its scheme belongs to (a lost
         device publishes no ports; the keys are no device)."""
-        key = _lane_key(router, addr)
+        key = lane_key(addr)
         if key in src_pins:
             return src_pins[key]
         scheme = addr.partition(":")[0]
@@ -1613,10 +1652,11 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             seen_t.add(pid)
             targets.append(pid)
 
+    canvas = params_of(rgraph.CANVAS)
     for p in reg:
         if p.modulatable and not p.alias:       # (no meta param is)
             want(p.id)
-        elif _under(p.id, params_of(rgraph.CANVAS)):
+        elif _under(p.id, canvas):
             want(p.id)      # the Canvas node's own: its rows are its side pane's controls
     # what the loadable patch's node mode derives, drawn whether or not it acts here
     node_desk = getattr(table, "node_desk", None)
@@ -1631,14 +1671,18 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     depth_of = {b.target for b in routes}
     depth_of |= {s.depth[1] for m in macros.values() for s in m.subs if s.depth is not None}
 
-    def param_port(pid: str, p: Param | None) -> VPort:
-        typ = TRIGGER if p is not None and p.kind is Kind.TRIGGER else VALUE
-        pins = [f"{BASE}:{pid}", f"{MOD}:{pid}"]
-        if pid in depth_of:
-            pins.append(f"{DEPTH}:{pid}")
-        name = p.label if p is not None and p.label else pid
-        return VPort(f"param:{pid}", name, IN, typ, group=_sub_group(pid, p),
-                     pins=tuple(pins), param=pid, live=_norm(p))
+    kept = (reuse if reuse is not None else Reuse()).holding(
+        (getattr(reg, "serial", len(reg)), owner_id, _sub_group))
+
+    def param_port(pid: str, p: Param) -> VPort:
+        typ = TRIGGER if p.kind is Kind.TRIGGER else VALUE
+        pins = (f"{BASE}:{pid}", f"{MOD}:{pid}", f"{DEPTH}:{pid}") if pid in depth_of else (
+            f"{BASE}:{pid}", f"{MOD}:{pid}")
+        at = (pid, p.group)
+        group = kept.group.get(at)
+        if group is None:
+            group = kept.group[at] = _sub_group(pid, p)
+        return VPort(f"param:{pid}", p.label or pid, IN, typ, group=group, pins=pins, param=pid)
 
     for pid in targets:
         p = reg.get(pid)
@@ -1646,6 +1690,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             nid = f"group:{MISSING}"
             owner = nodes.get(nid) or add_node(VNode(nid, "group", "missing params", grey=True,
                                                      status="ids no param has"))
+            add_port(owner, VPort(f"param:{pid}", pid, IN, VALUE, pins=(
+                f"{BASE}:{pid}", f"{MOD}:{pid}", *((f"{DEPTH}:{pid}",) if pid in depth_of else ())),
+                param=pid))
+            continue
         elif (p.group in BANK_SCHEMES and pid.startswith(f"{p.group}.")
               and pid.split(".")[1].isdigit()):
             owner = (nodes.get(f"{p.group}.{pid.split('.')[1]}")
@@ -1661,10 +1709,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 m = macros.get(pid)
                 owner = add_node(VNode(pid, "macro", (m.label if m and m.label else pid),
                                        ref=m))
-                add_port(owner, VPort(f"bus:{pid}", "out", OUT, VALUE, param=pid,
-                                      live=_norm(p)))
+                add_port(owner, VPort(f"bus:{pid}", "out", OUT, VALUE, param=pid))
         else:
-            rid = render_owner(p, ctx)
+            at = (pid, p.group)
+            if at in kept.owner:
+                rid = kept.owner[at]
+            else:
+                rid = kept.owner[at] = owner_id(p, ctx)
             owner = nodes.get(rid) if rid is not None else None
             if owner is None:
                 owner = _group_node(nodes, ON_GROUP.get(pid, p.group or "misc"), add_node)
@@ -1703,10 +1754,17 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                   depth=depth, label=said, addr=b.source,
                                   held=route_rest.get(id(b), "")))
     inv_rows = table.invariant_rows() if hasattr(table, "invariant_rows") else []
+    shadows = kept.shadowing((tuple(x.source for x in inv_rows),
+                              tuple(getattr(table, "midi_roles", ()) or ()),
+                              getattr(table, "profile", None),
+                              getattr(type(table), "is_invariant", None)))
     for b in setters:
         # a layered row on an invariant control never acts
-        shadowed = (b.is_midi and b.layer is not None and hasattr(table, "is_invariant")
-                    and table.is_invariant(b, inv_rows))
+        shadowed = False
+        if b.is_midi and b.layer is not None and hasattr(table, "is_invariant"):
+            shadowed = shadows.get(b.source)
+            if shadowed is None:
+                shadowed = shadows[b.source] = table.is_invariant(b, inv_rows)
         src, inside = row_pin(b, shadowed)
         dst = f"{BASE}:{b.target}"
         p = reg.get(b.target)
@@ -1738,7 +1796,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                     add_port(at, VPort(f"node:{h.node}|{b.target}",
                                        (p.label if p is not None else "") or b.target, IN, VALUE,
                                        group=_sub_group(b.target, p), pins=(dst,),
-                                       param=b.target, live=_norm(p)))
+                                       param=b.target))
             view.cables.append(node_mode_cable(
                 h.player, src, dst, word(h.role, b) if word is not None else b.source,
                 (p.label if p is not None else "") or b.target, dormant=not h.on_here,
@@ -1775,7 +1833,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         running = seq_running(reg)
         for li, env, on, mute in seq_lanes(reg):
             dst = f"{BASE}:{envmod.GROUP}.{env}.fire"
-            src = src_pins.get(_lane_key(router, f"{SEQ}:{li}"))
+            src = src_pins.get(lane_key(f"{SEQ}:{li}"))
             if src is None or dst not in view.pins or not (on or running):
                 continue
             why = "  (muted)" if mute else "" if running else "  (stopped)"
@@ -2120,6 +2178,15 @@ def node_words(n: VNode, spec: Any = None, clouds: Iterable[str] = ()) -> NodeWo
         asks=inlet_choices(name) if frame else (), source=is_source(name) if frame else False)
 
 
+def _with(x: VNode | VCable, **changes: Any) -> Any:
+    """`dataclasses.replace` for a node or a cable, which have no
+    `__post_init__` and hold only their fields: a copy of its fields with
+    `changes`, without `replace`'s walk of the class's fields."""
+    out = object.__new__(type(x))
+    out.__dict__.update(x.__dict__, **changes)
+    return out
+
+
 def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str] = ()) -> View:
     """`view` as a client may hold it: the same nodes, cables, groups and
     clusters, each `ref` a value (`node_ref`, `cable_ref`), each node's
@@ -2133,12 +2200,12 @@ def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str]
     clouds = tuple(clouds)
 
     def valued(n: VNode) -> VNode:
-        return replace(n, ref=node_ref(n.ref, pad), home=home(n), outside=outside(n),
-                       words=node_words(n, view.spec, clouds))
+        return _with(n, ref=node_ref(n.ref, pad), home=home(n), outside=outside(n),
+                     words=node_words(n, view.spec, clouds))
     nodes = {id(n): valued(n) for n in view.nodes}
-    cables = {id(c): replace(c, ref=cable_ref(c.ref), words=cable_words(view, c),
-                             depths=tuple(depth_choices(c.ref)) if (
-                                 c.kind == "render" and c.depth is not None) else ())
+    cables = {id(c): _with(c, ref=cable_ref(c.ref), words=cable_words(view, c),
+                           depths=tuple(depth_choices(c.ref)) if (
+                               c.kind == "render" and c.depth is not None) else ())
               for c in view.cables}
 
     def node(n: VNode) -> VNode:
