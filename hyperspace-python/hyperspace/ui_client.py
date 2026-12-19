@@ -509,9 +509,12 @@ class PanelClient:
             return
         self.api.ask_pictures(self.me, kind, ids, play)
 
-    def share(self, kind: str, pid: str = "", ids: Any = None) -> dict[str, Any] | Refusal:
+    def share(self, kind: str, pid: str = "", ids: Any = None, page: int = 0) -> dict[str, Any] | Refusal:
         """A picture published for this panel in another process while it
-        asks (`Surface.share_picture`): where to read it, its size and frame."""
+        asks, an atlas's page `page` (`Surface.share_picture`): where to read
+        it, its size and frame."""
+        if page:
+            return self.api.share_picture(self.me, kind, pid, ids, page)
         return self.api.share_picture(self.me, kind, pid, ids)
 
     def thumbnails(self) -> dict[str, int] | None:

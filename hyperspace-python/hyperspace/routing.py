@@ -678,6 +678,13 @@ class Binding(writes.Observed):
         """Two MIDI rows on one physical control: the same device (the same
         qualifier), the same kind and number on the same
         channel, or either one on any channel."""
+        a, o = _control_of(self.source), _control_of(other.source)
+        if a is not None and o is not None:
+            if a[0] is None or o[0] != a[0] or o[1] != a[1]:
+                return False
+            if a[2] is not None and o[2] is not None and a[2] != o[2]:
+                return False
+            return a[0] == "pitch" or a[3] == o[3]
         if not (self.is_midi and other.kind == self.kind and other.device == self.device):
             return False
         if None not in (self.channel, other.channel) and self.channel != other.channel:
@@ -771,6 +778,18 @@ writes.watch(Binding, *undo_steps.ROW_FIELDS)
 
 
 _SHIFT = Binding(SHIFT_SOURCE, SHIFT_PARAM, "toggle")    # the latch's control
+
+
+@lru_cache(maxsize=4096)
+def _control_of(source: str) -> tuple[str | None, str, int | None, int] | None:
+    """The control a row's `source` names, as `Binding.overlaps` compares
+    it: (kind, device, channel, number), parsed once a source; None for a
+    MIDI source whose channel or number is not a number."""
+    b = Binding(source, "")
+    try:
+        return (b.kind, b.device, b.channel, b.number)
+    except ValueError:
+        return None
 
 
 @lru_cache(maxsize=1024)

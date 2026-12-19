@@ -281,10 +281,17 @@ fix deletes the entry and its pointers.
 
 ### graph-json-whole-on-the-frame
 
-- **Where:** `hyperspace/surface/graphread.py:read_json` (`graphmodel.view_json`)
-- **What it does now:** when a client in another process reads GRAPH and its view's shape is new to it (a load, a spawn, an edit that adds or removes a node or a cable), the engine writes the whole view as JSON on the frame thread: about 200 KB, 8–10 ms on Linux for kinetic-tunnel (`Surface.graph_json`, `tools/graph_json_cost.py`). A frame whose shape held writes a kilobyte or less.
-- **The proper fix:** write the view's JSON off the frame thread: hand a copy of the built view (its readings taken on the frame) to a worker that encodes it and the server sends when it is done, the client drawing its held view meanwhile; or write only the nodes and cables that changed between two shapes.
-- **Cost while it stays:** a structural edit costs a remote panel's engine one frame about 9 ms longer on Linux (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **write** column); the in-process panel pays nothing.
+- **Where:** `hyperspace/surface/graphread.py:read_json` (`graphmodel.view_json`, `wire.server.encode`)
+- **What it does now:** when a client in another process reads GRAPH and its view's shape is new to it (a load, a spawn, an edit that adds or removes a node or a cable, an undo of one, other nodes opened), the engine writes the whole view as JSON on the frame thread and encodes it there: 146–210 KB, about 4 ms on Linux for the largest (kinect-mirror: tables 0.3 ms, writing 2.2, encoding 1.4, send 0.3; `tools/graph_json_cost.py`, its **wire** column). A frame whose shape held writes a kilobyte or less.
+- **The proper fix:** send only what changed between two shapes, keyed by node and cable id: the server compares the view of the shape the client holds with the new one (about 0.5 ms for kinect-mirror; one added route changes 5 of its 63 nodes and 1 of its 210 cables) and the client's `Held` applies the change and makes its tables again, the whole view kept for a load, a first read and a client that holds no shape the server kept. The encoding at C speed for what is still sent whole (`orjson`: 1.2 ms to 0.15 ms for the same answer), a new dependency. A worker thread is no fix while the engine's Python holds the GIL: a worker writing the view stretched the frame thread's own work from 0.8 ms to 4–5 ms. The owner chose the C encoder, `orjson`, and it is being built; the shape delta is not to be built (DECISIONS, "GRAPH's whole view is written on the frame thread, not on a worker").
+- **Cost while it stays:** a structural edit costs a remote panel's engine one frame about 4 ms longer on Linux than the in-process panel's (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **wire** column).
+
+### graph-built-whole-on-a-shape-change
+
+- **Where:** `hyperspace/surface/graphread.py:read` (`graphview.build`, `graphview.values`)
+- **What it does now:** every shape change (a load, an edit that adds or removes a node, a cable or a group, an undo of one, other nodes opened) builds the edit layer's view and the client's copy again, whole, on the frame thread: 7–10 ms on Linux (kinect-mirror 9.7 ms, `tools/graph_json_cost.py`, its **build** column), for the in-process panel and a panel in another process alike. No one part dominates: `build` is about three quarters, `values` a quarter.
+- **The proper fix:** build what the change touched: the nodes and cables of the rows, modifiers, render nodes and groups that moved (`graphview.key`'s parts say which), the rest of the last view kept. The owner chose this fix, and it is being built (DECISIONS, "GRAPH's whole view is written on the frame thread, not on a worker").
+- **Cost while it stays:** a structural edit's frame is about 9 ms longer on Linux than a frame whose shape held (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **build** column).
 
 ### panel-keys-read-in-step-2
 
@@ -310,23 +317,23 @@ fix deletes the entry and its pointers.
 ### shared-picture-names-per-mac
 
 - **Where:** `hyperspace/media/shared.py:PREFIX` (`Shared.__init__`'s `prefix`)
-- **What it does now:** a picture a client asks for is published under a name fixed per Mac: `hyperspace onair` for output 1, `hyperspace nodes <deck>`, `hyperspace effects <deck>` and `hyperspace thumbs <deck>` for a deck's atlases, and a panel process's GRAPH canvas under `hyperspace panel graph`.
+- **What it does now:** a picture a client asks for is published under a name fixed per Mac: `hyperspace onair` for output 1, `hyperspace nodes <deck>`, `hyperspace effects <deck>`, `hyperspace thumbs <deck>`, `hyperspace swatches <deck>` and `hyperspace patches <deck>` for a deck's atlases (`… page <n>` for a page past the first), `hyperspace wire <deck>`, `hyperspace channel <deck> <channel>` and `hyperspace backdrop <deck>` for its whole pictures, and a panel process's GRAPH canvas under `hyperspace panel graph`.
 - **The proper fix:** the name says which engine publishes it as well, from `publish.machine_name()` and the engine's pid, and the `picture` reply names it as it does now, so a client reads the one it asked.
 - **Cost while it stays:** two engines on one Mac publish under the same Syphon names, and a client may read the other engine's picture; an engine may read the other engine's panel's canvas.
 
 ### shared-atlas-copies
 
 - **Where:** `hyperspace/media/shared.py:Shared._draw`
-- **What it does now:** each atlas a client in another process reads is made by copying its source's textures into its cells, a draw per cell whose picture changed since the atlas's last publish, at most `NODES_HZ` a second: the node thumbnails (`outputs.PreviewTextures`, a texture per node), the effect picker's tiles (`previews.EffectPreviews`, an atlas per file, the cell drawn copied) and the media folder's thumbnails (an uploaded texture each). The sources are still made as the in-process panel reads them.
+- **What it does now:** each atlas a client in another process reads is made by copying its source's textures into its cells, a draw per cell whose picture changed since the atlas's last publish, at most `NODES_HZ` a second: the node thumbnails (`outputs.PreviewTextures`, a texture per node), the effect picker's tiles (`previews.EffectPreviews`, an atlas per file, the cell drawn copied), the media folder's and the loadable patches' thumbnails (an uploaded texture each) and a pattern node's swatches (a texture per mode). The sources are still made as the in-process panel reads them.
 - **The proper fix:** `PreviewTextures` draws each thumbnail straight into its cell of one atlas texture and hands out a cell (texture and rectangle) instead of a texture per node; the in-process panel draws its cell, the shared atlas is that texture, and `_draw` goes.
-- **Cost while it stays:** one more draw per changed picture at up to 15 Hz while a client holds the atlas (all 40 cells: about 2 ms a publishing frame on llvmpipe; three atlases of 40 changed cells, a panel process with every picture page open, 2.2 ms of `Shared.frame` CPU at p99 and 0.05 ms at p50; the spike measured the whole node atlas's Syphon publish at 0.05 ms on the Mac), and a texture per node besides the atlas. The effect tiles and the media thumbnails would need their own sources to draw into cells of one atlas.
+- **Cost while it stays:** one more draw per changed picture at up to 15 Hz while a client holds the atlas (all 40 cells: about 2 ms a publishing frame on llvmpipe; three atlases of 40 changed cells, a panel process with every picture page open, 2.2 ms of `Shared.frame` CPU at p99 and 0.05 ms at p50; the spike measured the whole node atlas's Syphon publish at 0.05 ms on the Mac), and a texture per node besides the atlas. The effect tiles, the media and patch thumbnails and the swatches would need their own sources to draw into cells of one atlas.
 
-### panel-process-pictures
+### panel-pictures-off-macos
 
-- **Where:** `hyperspace/media/remote.py:Pictures.picture`, `for_this_mac`
-- **What it does now:** a panel in a process of its own draws output 1's picture (the inset, the GRAPH backdrop and output 1's node), the node thumbnails, the effect picker's tiles and the media folder's thumbnails from what the engine publishes. A swatch, a shape's wireframe, a glyph, a loadable patch's picture and a media channel's live picture answer None there, so their pages draw them empty; the backdrop is always output 1's picture, where the in-process panel shows the Canvas node's own picture or, off air, its deck's. Off macOS the pictures are a stand-in: one published in the same process is read as it is, one from another process is a test pattern at its size.
-- **The proper fix:** each of those kinds published as an atlas or a picture of its own (`share`'s kinds, additive), an atlas that grows past 40 cells or a second atlas for the rest, a ``canvas`` share that answers the backdrop and the off-air deck's output as the in-process answer does, and off macOS a transport that crosses processes (shared memory, as the spike's S3).
-- **Cost while it stays:** in a panel process the pattern, shape map and patch browser pages and a channel's MEDIA preview draw no pictures, a page showing more than an atlas's 40 pictures at once (the effect picker unfiltered, GRAPH zoomed far out) draws the rest empty, an off-air panel's backdrop shows what is on air, and on Linux a panel process shows test patterns.
+- **Where:** `hyperspace/media/remote.py:for_this_mac`, `engine_shared`, `Loopback`
+- **What it does now:** off macOS the shared pictures cross no process: a server published in the panel's own process is read as it is (the tests run engine and panel in one process), and one the engine publishes from another process reads as a test pattern at the answer's size.
+- **The proper fix:** a transport that crosses processes off macOS, behind the same publisher and reader seams: shared memory with a readback, as the picture spike's S3.
+- **Cost while it stays:** a panel process on Linux shows test patterns where the engine's pictures would be; only the stand-in's tests and CI see that case, since the app's panel process is macOS's.
 
 ### kinect-pane-device-object
 

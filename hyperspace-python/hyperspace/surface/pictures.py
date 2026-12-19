@@ -87,11 +87,35 @@ before that) and ``error`` while the server failed. Any role may ask:
   lacks) gets none. ``ids`` may instead map each thumbnail's name (a
   ``node`` picture's id) to how it is found (`graphview.THUMBS`, the test
   card's `graphmodel.CARD_PIC`, `UNWIRED_PIC`), as a ``node`` ask does.
+  More than `media.shared.CELLS` pictures are asked a page at a time:
+  ``page`` (from 0, below `media.shared.PAGES`) is an atlas of its own.
 - ``effect``, with ``ids`` effect files: their picker tiles as one atlas,
   as ``node``'s, each its still, and file `pid` (when given) its loop's
   frame at the time it is drawn once the loop is whole.
 - ``thumb``, with ``ids`` media sources: their media folder thumbnails as
   one atlas, as ``node``'s. The ``panel`` role's alone.
+- ``swatch``, with ``ids`` swatches (``<node>:<mode>``): one pattern node's
+  swatches as one atlas, as ``node``'s, drawn while it is held.
+- ``patch``, with ``ids`` loadable patches: their thumbnails as one atlas,
+  as ``node``'s. The ``panel`` role's alone.
+- ``wire`` ``<node>:<px>``: shape node `node`'s wireframe in a `px` square,
+  drawn and published each frame while held, one a deck (the last asked,
+  as the renderer draws one); ``uv0`` and ``uv1`` are its
+  picture's corners in what is published, as for every whole picture.
+- ``channel`` `id`: media channel `id`'s picture as the client's deck's
+  renderer read it, published each frame while held. The ``panel`` role's
+  alone.
+- ``canvas`` ``backdrop``, ``output`` or ``on_air``: the GRAPH canvas's
+  picture of that name as `picture`'s ``canvas`` resolves it. Where it is
+  output 1's picture the answer is output 1's (``output`` ``1``); the
+  Canvas node's own picture, or off air the deck's, is published from the
+  panel window's `outputs.Preview` while held; with none (``output`` off
+  air while the Canvas node's picture is the backdrop) ``server`` is None.
+  The ``panel`` role's alone. A client asks again often, as which picture
+  it is follows the decks.
+
+A ``glyph`` is no shared picture: the client draws the catalog's glyphs
+itself (`glyphs.ShapeGlyphs` in its own context), by their ids.
 - ``graph``: whether the engine reads ``panel:graph`` from this panel now
   (``wanted``) and the name it reads it under (``server``): a panel in
   another process publishes its GRAPH canvas there while it is wanted. One
@@ -136,9 +160,13 @@ EFFECT_W, EFFECT_H = previews.PREVIEW_W, previews.PREVIEW_H
 SWATCH_W = SWATCH
 OUTPUT = "output"
 GRAPH = "graph"
-SHARED = (OUTPUT, NODE, EFFECT, THUMB, GRAPH)   # the kinds `share` hands another process
-ATLAS_OF = {NODE: shared_pictures.NODES, EFFECT: shared_pictures.EFFECTS, THUMB: shared_pictures.THUMBS}
-NOUNS = {NODE: "node", EFFECT: "effect file", THUMB: "media source"}     # what an atlas's ids name
+# the kinds `share` hands another process; a glyph is drawn by the client itself
+SHARED = (OUTPUT, NODE, EFFECT, THUMB, SWATCH_KIND, PATCH, CANVAS, WIRE, CHANNEL, GRAPH)
+SHARED_PANEL = (THUMB, PATCH, CANVAS, CHANNEL, GRAPH)            # the ``panel`` role's alone
+ATLAS_OF = {NODE: shared_pictures.NODES, EFFECT: shared_pictures.EFFECTS, THUMB: shared_pictures.THUMBS,
+            SWATCH_KIND: shared_pictures.SWATCHES, PATCH: shared_pictures.PATCHES}
+NOUNS = {NODE: "node", EFFECT: "effect file", THUMB: "media source", SWATCH_KIND: "swatch",
+         PATCH: "patch"}     # what an atlas's ids name
 NO_SHARING = ("this engine shares no pictures with other processes: it has no publisher "
               "for them (Syphon, on macOS)")
 PARTS = ("pattern",)      # the renderer's parts `render_error` speaks for
@@ -216,16 +244,19 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
 
 
 def share(surface: Any, by: Any, kind: Any, pid: Any = "",
-          ids: Any = None) -> dict[str, Any] | Refusal:
-    """Picture `pid` of `kind`, or for an atlas the pictures `ids`, published
-    for a client in another process while it asks (the module's ``share``)."""
+          ids: Any = None, page: Any = 0) -> dict[str, Any] | Refusal:
+    """Picture `pid` of `kind`, or for an atlas the pictures `ids` on its
+    page `page`, published for a client in another process while it asks
+    (the module's ``share``)."""
     if kind not in SHARED:
         return Refusal(BAD_COMMAND, f"no shared picture kind {kind!r}: they are {', '.join(SHARED)}")
     pics = getattr(surface, "shared", None)
     if pics is None:
         return Refusal(REFUSED, NO_SHARING)
-    if kind in (THUMB, GRAPH) and (why := _panel(by, kind)) is not None:
+    if kind in SHARED_PANEL and (why := _panel(by, kind)) is not None:
         return why
+    if not isinstance(pid, str):
+        return Refusal(BAD_COMMAND, "a shared picture's id is words")
     if kind == OUTPUT:
         if pid != "1":
             return Refusal(BAD_COMMAND, f"output {pid!r} is not shared: output 1's is")
@@ -234,6 +265,8 @@ def share(surface: Any, by: Any, kind: Any, pid: Any = "",
         reads = getattr(surface, "panel_graph", None)
         read = reads is not None and getattr(reads, "remote", None) is not None and reads.wanted()
         return pics.ask_graph(by.id, bool(read))
+    if kind in (CANVAS, WIRE, CHANNEL):
+        return _share_whole(surface, by, pics, kind, pid)
     if isinstance(ids, Mapping) and kind == NODE:
         if not all(isinstance(k, str) and isinstance(v, str) and v for k, v in ids.items()):
             return Refusal(BAD_COMMAND, "a node picture's mapping is of thumbnail names to words, "
@@ -245,22 +278,165 @@ def share(surface: Any, by: Any, kind: Any, pid: Any = "",
         return Refusal(BAD_COMMAND, f"a {kind} picture's ids are a list of {NOUNS[kind]} names")
     if len(names) > shared_pictures.CELLS:
         return Refusal(BAD_COMMAND, f"a {kind} picture names at most {shared_pictures.CELLS} "
-                                    f"{NOUNS[kind]}s, the atlas's cells")
-    if not isinstance(pid, str):
-        return Refusal(BAD_COMMAND, "a shared picture's id is words")
-    key = shared_pictures.atlas_key(ATLAS_OF[kind], surface.deck_number(by))
+                                    f"{NOUNS[kind]}s a page, the atlas's cells")
+    if isinstance(page, bool) or not isinstance(page, int) or not 0 <= page < shared_pictures.PAGES:
+        return Refusal(BAD_COMMAND, f"an atlas's page is a whole number from 0 to "
+                                    f"{shared_pictures.PAGES - 1}")
+    key = shared_pictures.atlas_key(ATLAS_OF[kind], surface.deck_number(by), page)
+    plain = {name: (name, "") for name in names}
     if kind == EFFECT:
-        cache = _cache(surface)
-        return pics.ask_atlas(by.id, key, _EffectCells(cache, pid or None),
-                              {name: (name, "") for name in names})
+        return pics.ask_atlas(by.id, key, _EffectCells(_cache(surface), pid or None), plain)
     if kind == THUMB:
-        return pics.ask_atlas(by.id, key, _ThumbCells(surface, by), {name: (name, "") for name in names})
+        return pics.ask_atlas(by.id, key, _ThumbCells(surface, by), plain)
+    if kind == SWATCH_KIND:
+        return pics.ask_atlas(by.id, key, _SwatchCells(_renderer(surface, by)), plain)
+    if kind == PATCH:
+        return pics.ask_atlas(by.id, key, _PatchCells(surface, by), plain)
     wants = {}
     for name in names:
         how = ids[name] if isinstance(ids, Mapping) else graphview.thumb_of(name)
         if how is not None:
             wants[name] = (name, how) if isinstance(ids, Mapping) else (rgraph.picture_of(name), how)
     return pics.ask_nodes(by.id, key, surface.deck_of(by), wants)
+
+
+def _share_whole(surface: Any, by: Any, pics: Any, kind: str, pid: str) -> dict[str, Any] | Refusal:
+    """A ``canvas``, ``wire`` or ``channel`` picture shared (the module's ``share``)."""
+    deck = surface.deck_number(by)
+    if kind == WIRE:
+        node, px = _node_mode(pid)
+        if not node or px <= 0:
+            return Refusal(BAD_COMMAND, f"a wire picture's id is <node>:<px>, not {pid!r}")
+        # the renderer draws one wire, the last asked: one picture a deck, its source the last ask's
+        return pics.ask_whole(by.id, shared_pictures.whole_key(shared_pictures.WIRE, deck),
+                              _WirePicture(_renderer(surface, by), node, px))
+    if kind == CHANNEL:
+        if not pid:
+            return Refusal(BAD_COMMAND, "a channel picture's id is its channel")
+        return pics.ask_whole(by.id, shared_pictures.whole_key(shared_pictures.CHANNEL, deck, pid),
+                              _ChannelPicture(surface, by, pid))
+    if pid not in CANVAS_IDS:
+        return Refusal(BAD_COMMAND, f"no canvas picture {pid!r}: they are {', '.join(CANVAS_IDS)}")
+    pv = _held(surface, by, "preview")
+    own, off = bool(getattr(pv, "own", False)), onair.off_air(surface, by)
+    if pid == ON_AIR or not (own or off):
+        return pics.ask_onair(by.id)
+    if pid == OUTPUT and own:
+        return pics.nothing() if off else pics.ask_onair(by.id)
+    if pv is None:
+        return pics.nothing()
+    return pics.ask_whole(by.id, shared_pictures.whole_key(shared_pictures.BACKDROP, deck),
+                          _PreviewPicture(pv))
+
+
+class _WirePicture:
+    """Shape node `node`'s wireframe as a whole picture's source (`media.shared`'s
+    `Whole`), drawn into a `px` square while asked: a new picture every frame."""
+
+    def __init__(self, renderer: Any, node: str, px: int):
+        self.r, self.node, self.px = renderer, node, px
+
+    def want(self) -> None:
+        want = getattr(self.r, "want_wire", None)
+        if want is not None:
+            want(self.px, self.node)
+
+    def get(self) -> Any:
+        asked = getattr(self.r, "wire_asked", None)
+        tex = self.r.wire_texture() if asked and asked[2] == self.node else None
+        return None if tex is None or not getattr(tex, "glo", 0) else (tex, *GL_UP)
+
+    def mark(self) -> Any:
+        return None
+
+
+class _ChannelPicture:
+    """Media channel `c`'s picture as its deck's renderer read it, as a whole
+    picture's source (`Whole`): read while asked, a new picture every frame."""
+
+    def __init__(self, surface: Any, by: Any, c: str):
+        self.surface, self.by, self.c = surface, by, c
+
+    def want(self) -> None:
+        media.ask_channels(self.surface, self.by, [self.c])
+
+    def get(self) -> Any:
+        r = _renderer(self.surface, self.by)
+        shown = r.media_shown(self.c) if r is not None and hasattr(r, "media_shown") else None
+        if shown is None:
+            return None
+        tex, flipped = shown
+        return (tex, *media._uv(flipped))
+
+    def mark(self) -> Any:
+        return None
+
+
+class _PreviewPicture:
+    """The panel window's backdrop (`outputs.Preview`) as a whole picture's
+    source (`Whole`): copied the frame after each it is asked in."""
+
+    def __init__(self, preview: Any):
+        self.pv = preview
+
+    def want(self) -> None:
+        self.pv.want()
+
+    def get(self) -> Any:
+        tex = getattr(self.pv, "tex", None)
+        return None if tex is None or not getattr(tex, "glo", 0) else (tex, *GL_UP)
+
+    def mark(self) -> Any:
+        return None
+
+
+class _SwatchCells:
+    """A pattern node's swatches as an atlas's source (`media.shared`'s
+    `Cells`), each named ``<node>:<mode>``: the node named first is drawn."""
+
+    def __init__(self, renderer: Any):
+        self.r = renderer
+
+    def want(self, how: dict[str, str]) -> None:
+        want = getattr(self.r, "want_swatches", None)
+        node = next((n for n, _ in map(_node_mode, how) if n), None)
+        if want is not None and node is not None:
+            want(node)
+
+    def get(self, name: str) -> Any:
+        node, mode = _node_mode(name)
+        get = getattr(self.r, "swatch", None)
+        tex = get(mode, node) if get is not None and node and mode >= 0 else None
+        return None if tex is None else (tex, *GL_UP)
+
+    def mark(self, name: str) -> Any:
+        node, mode = _node_mode(name)
+        drawn = getattr(self.r, "swatch_drawn", None)
+        return (node, mode, drawn(mode)) if drawn is not None else object()
+
+    def shade(self, name: str) -> float:
+        return 1.0
+
+
+class _PatchCells:
+    """The loadable patches' thumbnails as an atlas's source (`Cells`)."""
+
+    def __init__(self, surface: Any, by: Any):
+        self.surface, self.by = surface, by
+
+    def want(self, how: dict[str, str]) -> None:
+        if how:
+            patchpics.ask(self.surface, self.by, list(how))
+
+    def get(self, name: str) -> Any:
+        return patchpics.texture(self.surface, self.by, name)
+
+    def mark(self, name: str) -> Any:
+        got = self.get(name)
+        return None if got is None else int(got[0].glo)
+
+    def shade(self, name: str) -> float:
+        return 1.0
 
 
 class _EffectCells:
