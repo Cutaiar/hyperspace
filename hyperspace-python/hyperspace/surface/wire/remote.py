@@ -22,9 +22,11 @@ in steady state, and a value is a frame or two old. A read not asked for
 (a description, `describe`) is let go too when an event may have changed it
 (`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
 
-A read that takes what it answers is never mirrored: `take_dropped` is
-asked at once, and `take_copy`'s answer is handed out once, the next ask
-answered None until a refresh brings another (`ONCE`).
+A read that takes what it answers, or reads the disk for a dialog, is never
+mirrored: `take_dropped` and `files` are asked at once (`AT_ONCE`), and
+`take_copy`'s answer is handed out once, the next ask answered None until a
+refresh brings another, a refresh's None never taking the place of an answer
+not yet handed out (`ONCE`).
 
 **GRAPH** (`graph`) reads `Surface.graph_json` and keeps the view in a
 `graphmodel.Held`: the first read, and a read of other nodes opened, waits
@@ -35,7 +37,8 @@ in flight at a time, the answer taken into the held view in place.
 **The rest.** The events come over the engine's event feed (`events`), the
 fast feed over the session's own topic (`take_feed`); `subscribe` asks at
 once. A batch sent to the device (`RemoteDevice.send`) goes as a ``batch``
-and its reply reaches its ``answer`` at a later `tick`; the window's keys go
+and its reply reaches its ``answer`` at a later `tick` (one not come within
+`LOST_S` reaches it as a refusal ``timeout``); the window's keys go
 as a ``keys`` message (`RemoteDevice.keys`), its refusal said at the next.
 A texture is no read: the host hands the client a pictures seam
 (`media.remote.Pictures`), whose asks for where a picture is published go
@@ -82,7 +85,8 @@ KEPT_BY_CLIENT = ("describe",)    # reads the panel keeps itself across frames
 # the reads asked beside a read asked for the first time, in the same request,
 # since the panel asks them next: a param's description is followed by its values
 BESIDE: dict[str, str] = {"describe": "values"}
-AT_ONCE = ("take_dropped",)      # reads that take what they answer: asked at once, never kept
+AT_ONCE = ("take_dropped", "files")   # reads that take what they answer, or read the disk for a
+                                      # dialog: asked at once, never kept
 ONCE: dict[str, Any] = {"take_copy": None}   # reads whose answer is handed out once, then this
 NUMBERS = ("hue",)               # picture kinds whose answer is numbers, read over the wire
 TIMEOUT = "timeout"
@@ -167,6 +171,7 @@ class Connection:
         self.heard = time.monotonic()
         self.failed = False                            # the socket refused a request
         self.unanswered: deque[int] = deque(maxlen=QUIET_KEEP)   # asks sent answered only if refused
+        self.due: dict[int, float] = {}                # an ask waited on by a callback → when it times out
         self.refused: Refusal | None = None            # …the last such refusal, until taken
         self.told_bye = False
         self.requests = 0                              # requests sent, each a round trip
@@ -222,19 +227,36 @@ class Connection:
 
     # ---- requests ----
 
-    def send(self, msg: dict[str, Any], then: Callable[[dict[str, Any]], None] | None = None) -> int:
-        """`msg` sent, its answer handed to `then` when a `pump` reads it; its ask."""
+    def send(self, msg: dict[str, Any], then: Callable[[dict[str, Any]], None] | None = None,
+             within: float | None = None) -> int:
+        """`msg` sent, its answer handed to `then` when a `pump` reads it; its
+        ask. With `within`, an answer not come in that many seconds is handed
+        to `then` as a refusal ``timeout`` at the next `expire`."""
         self.asked += 1
         ask = self.asked
         if then is not None:
             self.waiting[ask] = then
+            if within is not None:
+                self.due[ask] = time.monotonic() + within
         self.requests += 1
         try:
             self.dealer.send(encode({**msg, "ask": ask}), zmq.NOBLOCK)
         except zmq.ZMQError:
             self.waiting.pop(ask, None)
+            self.due.pop(ask, None)
             self.failed = True
         return ask
+
+    def expire(self) -> None:
+        """Every answer waited on past its time (`send`'s `within`) handed
+        to its callback as a refusal ``timeout``."""
+        now = time.monotonic()
+        for ask in [a for a, at in self.due.items() if at <= now]:
+            del self.due[ask]
+            then = self.waiting.pop(ask, None)
+            if then is not None:
+                then({"op": "refusal", "ask": ask, "refusal": Refusal(TIMEOUT, TIMEOUT_WORDS.format(
+                    op="a request")).to_json()})
 
     def tell(self, msg: dict[str, Any]) -> None:
         """`msg` sent with no answer awaited: the engine answers it only to
@@ -277,6 +299,8 @@ class Connection:
                     continue
                 ask = got.get("ask")
                 then = self.waiting.pop(ask, None) if isinstance(ask, int) else None
+                if then is not None:
+                    self.due.pop(ask, None)
                 if then is not None:
                     then(got)
                 elif got.get("op") == "refusal" and ask in self.unanswered:
@@ -378,6 +402,7 @@ class RemoteSurface:
         and every read asked since the last refresh sent was answered asked
         again, in one request, unless the last is still on its way."""
         self.conn.pump(0.0)
+        self.conn.expire()
         self.frames += 1
         if self.inflight is not None and time.monotonic() - self.sent_at > ASK_S:
             self.conn.waiting.pop(self.inflight, None)       # its answer lost: asked again
@@ -400,7 +425,7 @@ class RemoteSurface:
             self.graph_inflight = True
             want, self.graph_want = self.graph_want, None
             self.conn.send({"op": "read", "reads": [["graph_json", [want], {"since": self.held.since()}]]},
-                           lambda got, w=want: self._graph_heard(w, got))
+                           lambda got, w=want: self._graph_heard(w, got), within=ASK_S)
         if self.frames % 60 == 0:
             old = self.frames - FORGET_FRAMES
             for key in [k for k, r in self.kept.items() if r.frame < old and not r.asked]:
@@ -421,6 +446,8 @@ class RemoteSurface:
             if r.pending and r.name in KEPT_BY_CLIENT and sent <= self.stale_frame:
                 r.asked = True                      # read before what made it stale was heard
                 continue
+            if r.name in ONCE and a == ONCE[r.name] and r.answer != ONCE[r.name]:
+                continue                            # an answer not yet handed out stays
             r.answer, r.pending = a, False
             if r.name == "deck_id" and a != self._deck:
                 if self._deck is not None:
@@ -642,7 +669,7 @@ class RemoteDevice:
                 r = got.get("refusal")
                 answer(Reply(False, Refusal.from_json(r) if isinstance(r, dict)
                              else Refusal(REFUSED, "no reply")))
-        self.conn.send({"op": "batch", "batch": batch.to_json()}, heard)
+        self.conn.send({"op": "batch", "batch": batch.to_json()}, heard, within=LOST_S)
         return None
 
     def keys(self, by: Any, doc: Any) -> Refusal | None:

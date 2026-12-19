@@ -246,10 +246,6 @@ class Surface:
     # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
     # None: no panel this engine supervises or places
     panels: Any = None
-    # panel sessions no window draws (the engine's own panel when it is drawn
-    # elsewhere or nowhere): never handed files dropped on an output window
-    undrawn: frozenset[str] = frozenset()
-
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
@@ -287,6 +283,7 @@ class Surface:
         """The client `cid` has gone: its session ends."""
         c = self.clients.pop(cid, None)
         self.__dict__.get("drops", {}).pop(cid, None)
+        self.__dict__.get("windows", {}).pop(cid, None)
         if self.shared is not None:
             self.shared.forget(cid)
         self._end_gestures(cid)
@@ -295,17 +292,24 @@ class Surface:
             self.watched.say({"kind": "client", "id": cid, "role": c.role, "here": False})
 
     def dropped(self, paths: list[str]) -> str | None:
-        """Files dropped on an output window: kept for the panel session that
-        came first of those a window draws (not `undrawn`), whose intake puts
-        them in (`ui_media`) once it takes them (`take_dropped`), and a
-        ``dropped`` event says to whom, never what; the id of that session,
-        or None with no panel here."""
-        to = next((c.id for c in self.clients.values() if c.role == PANEL and c.id not in self.undrawn),
-                  None)
+        """Files dropped on an output window: kept for the first panel session
+        that draws a window (`draws`), whose intake puts them in (`ui_media`)
+        once it takes them (`take_dropped`), and a ``dropped`` event says to
+        whom, never what; the id of that session, or None with no panel
+        window here."""
+        to = next((cid for cid in self.__dict__.get("windows", {})
+                   if cid in self.clients and self.clients[cid].role == PANEL), None)
         if to is not None:
             self.__dict__.setdefault("drops", {}).setdefault(to, []).extend(str(p) for p in paths)
             self.watched.say({"kind": "dropped", "to": to})
         return to
+
+    def draws(self, by: Client) -> None:
+        """Session `by` draws a panel window: the host's own panel where it
+        draws it, a panel process once it sends its window's keys
+        (`ClientsDevice.keys`). A command-line session, or a panel built and
+        never drawn, is none."""
+        self.__dict__.setdefault("windows", {}).setdefault(by.id, True)
 
     def take_dropped(self, by: Client) -> list[str]:
         """The paths dropped on an output window kept for `by` (`dropped`)

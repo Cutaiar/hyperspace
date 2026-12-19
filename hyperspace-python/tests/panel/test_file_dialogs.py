@@ -134,14 +134,18 @@ def test_a_file_dropped_on_an_output_window_goes_to_the_first_panels_intake(rig,
     png = tmp_path / "dropped.png"
     Image.new("RGB", (4, 4)).save(png)
     api = rig.api                                   # the engine's side: its window's drop
+    line = api.hello("cli", role=PANEL)             # a panel session that draws no window
     other = api.hello("telephone", role="performer")
-    later = api.hello("panel", role=PANEL)          # a second panel, after the first
+    later = api.hello("panel", role=PANEL)          # a second panel window, after the first
+    assert api.dropped([str(png)]) is None          # no panel window yet
+    api.draws(ui_client.of(rig.panel).me)
+    api.draws(later)
     seq = api.events(-1)["seq"]
     to = api.dropped([str(png)])
-    assert to == ui_client.of(rig.panel).me.id and to not in (other.id, later.id)
+    assert to == ui_client.of(rig.panel).me.id and to not in (line.id, other.id, later.id)
     said = [e for e in api.events(seq)["events"] if e["kind"] == "dropped"]
     assert len(said) == 1 and said[0]["to"] == to and "paths" not in said[0]   # whose, never what
-    assert api.take_dropped(other) == [] and api.take_dropped(later) == []
+    assert api.take_dropped(other) == [] and api.take_dropped(later) == [] and api.take_dropped(line) == []
     ui_client.frame(rig.panel)                      # the event read
     ui_media.poll_intake(rig.panel)                 # taken in, as a drop on its own window
     ui_client.frame(rig.panel)                      # …and landed

@@ -15,7 +15,7 @@ import pytest
 from support.wire import Engine as Served
 
 from hyperspace import surface, ui_client
-from hyperspace.surface import Command, Refusal, Reply
+from hyperspace.surface import Batch, Command, Refusal, Reply
 from hyperspace.surface.wire import remote
 from hyperspace.surface.wire import server as wire_server
 from hyperspace.surface.wire.client import Engine, EngineError
@@ -307,3 +307,28 @@ def test_a_shared_picture_is_asked_over_the_picture_op(over):
     assert isinstance(got, (dict, Refusal))          # no publisher on this machine: refused in words
     if isinstance(got, Refusal):
         assert got.words
+
+
+def test_an_answer_waited_on_past_its_time_is_a_timeout_and_a_lost_graph_read_is_asked_again(over):
+    heard: list[Reply] = []
+    _panel_frame(over)
+    device = RemoteDevice(over.conn)
+    device.send(over.pc.me, Batch(over.pc.me.id, (Command("set", BRIGHT, {"value": 1.0}),)), heard.append)
+    over.api.held.view, over.api.graph_opened = object(), []
+    over.api.graph(over.pc.me, [])                       # a frame's read: asked at the next tick
+    over.api.tick()
+    assert over.api.graph_inflight and len(over.conn.due) == 2
+    for ask in list(over.conn.due):
+        over.conn.due[ask] = 0.0                         # their time is up before any answer is read
+    over.conn.expire()
+    assert heard and not heard[0].ok and heard[0].refusal.code == remote.TIMEOUT
+    assert not over.api.graph_inflight and not over.conn.due
+
+
+def test_a_take_answer_is_handed_out_once_and_never_overwritten_before_it_is(over):
+    r = remote._Read("take_copy", ["take_copy", [], {}], {"id": "x", "to": "y"}, 0)
+    over.api.kept["k"] = r
+    over.api._refreshed([r], {"read": [{"v": None}]}, over.api.frames)    # a later refresh's None
+    assert r.answer == {"id": "x", "to": "y"}
+    over.api._refreshed([r], {"read": [{"v": {"id": "x", "running": True}}]}, over.api.frames)
+    assert r.answer == {"id": "x", "running": True}

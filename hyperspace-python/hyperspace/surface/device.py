@@ -104,6 +104,8 @@ class ClientsDevice:
         if isinstance(got, Refusal):
             return got
         held = self.__dict__.setdefault("held_keys", {})
+        if by.id not in held:
+            self.surface.draws(by)                  # its keys come from a window: a panel's
         held.setdefault(by.id, PanelKeys()).take(got, _keys_clock() if now is None else now)
         return None
 

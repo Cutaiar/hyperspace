@@ -2873,8 +2873,8 @@ def main(argv: list[str] | None = None) -> None:
     panel.client = ui_client.PanelClient(
         api, device_reg.clients, meta.panel_pointer,
         held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
-    if not drawn:
-        api.undrawn = frozenset({panel.client.me.id})     # DEBT: engine-builds-panel-object
+    if drawn:
+        api.draws(panel.client.me)          # the panel window here: a drop on output 1 is its
     # a save no panel asked for (the desk's, a key's, the bank's) writes this panel's layout
     library_saver(panel.client.layout)
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
@@ -3166,10 +3166,12 @@ def main(argv: list[str] | None = None) -> None:
             # with the 1.87+ event queue, want_capture_keyboard only holds this
             # frame's value once new_frame() has run — reading it earlier sees
             # last frame's. The render window has no imgui to defer to.
+            # With the panel not drawn here the frame is an empty one, never
+            # rendered, so the panel code `frame` runs reads imgui inside a frame
+            imgui.set_current_context(ui_ctx)
+            impl.process_inputs()
+            imgui.new_frame()
             if drawn:
-                imgui.set_current_context(ui_ctx)
-                impl.process_inputs()
-                imgui.new_frame()
                 # a menu's search field takes characters with no ImGui text item
                 # active, so `want_capture_keyboard` does not cover it and a
                 # letter typed into the field would fire the key row learned
