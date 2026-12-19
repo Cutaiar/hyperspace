@@ -66,20 +66,23 @@ def patches() -> list[str]:
 
 
 @contextlib.contextmanager
-def engine(name: str) -> Iterator[SimpleNamespace]:
+def engine(name: str, also: tuple[str, ...] = ()) -> Iterator[SimpleNamespace]:
     """A headless engine with loadable patch `name` loaded and a panel's
-    session on it (`api`, `me`); `step()` runs one frame."""
+    session on it (`api`, `me`, and its clients' slot `slot`, where a batch
+    lands); `step()` runs one frame. The loadable patches `also` are in its
+    library too, to load."""
     home = Path(tempfile.mkdtemp(prefix="hs-graph-"))
     try:
         r = boot(home)
-        src = ROOT / "loadable" / f"{name}.json"
-        folder = home / library.LOADABLE / src.parent.name
-        folder.mkdir(parents=True, exist_ok=True)
-        shutil.copy(src, folder / src.name)
+        for each in (name, *also):
+            src = ROOT / "loadable" / f"{each}.json"
+            folder = home / library.LOADABLE / src.parent.name
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copy(src, folder / src.name)
         assert r.loaded_patch.load(name) == [], name
         r.api = surface.Surface(deck=r.deck)
         r.me = r.api.hello("panel", role=surface.PANEL)
-        slot = surface.ClientsDevice(r.api)
+        slot = r.slot = surface.ClientsDevice(r.api)
 
         def step() -> None:
             r.t += DT
