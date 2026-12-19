@@ -1,7 +1,7 @@
 # Plan 111 — The infrared cut by the depth before Vision sees it
 
-**Status:** built and measured on recorded takes 2026-12-19 (§7); the check in
-the running app is still to do. The owner's idea (plan 110 §9).
+**Status:** built, measured on recorded takes and checked by the owner in the
+running app, 2026-12-19 (§7). The owner's idea (plan 110 §9).
 The session prompt is `111-ir-depth-cut-session-prompt.md`.
 
 ## 1. Why
@@ -155,6 +155,8 @@ grey and kernel 3, and 100 % with the choice.
 - **Why these:** the picture's mean is about as bright as a person at 4 m,
   who is lost against it; black loses the edges of limbs; a wider kernel
   loses more of them. Closing holes (E5) gave no clear gain.
+- **In the app:** the owner ran the check (one person at 2–3 m, out past the
+  far, the empty room, the MEDIA picture) and said it looks right.
 - **Still open:** in the 3 m take the choice kept the plant, 4 m away, as a
   person in 7 % of pictures (kernel 3: 2 %; no cut: none). The far does not
   remove a chair inside it: this one goes because its mesh reads little
