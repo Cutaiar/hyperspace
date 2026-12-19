@@ -11,6 +11,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from support import graph_edits
 from support.undo import DT, SETTLE, boot
 
 from hyperspace import graphmodel, library, routing, surface, undo
@@ -53,6 +54,10 @@ def tunnel(tmp_path):
     _step(r)                            # the router's first frame names its voices: a new shape
     yield r
     undo.install(None)
+
+
+def _name(patch: Path) -> str:
+    return f"{patch.parent.name}/{patch.stem}"
 
 
 def _crossed(doc):
@@ -201,78 +206,11 @@ def test_the_json_read_is_the_panels_and_says_what_it_holds_as_two_numbers(tunne
     assert r.api.graph_json(r.me, "x", None).code == BAD_COMMAND
 
 
-# a randomized client's edits: a route on and off, a modifier added, a node
-# dropped, a group made and let go, the other patch loaded (a new layout
-# serial), undo and redo, other nodes opened, and frames with nothing edited
-EDITS = ("route", "unroute", "add_node", "drop", "group", "ungroup", "load", "undo", "undo",
-         "redo", "open", "frames")
 OTHER = ROOT / "loadable" / "flow" / "flow-obstacle.json"
 
 
-def _edit(r, rng, opened: list[str]) -> list[str]:
-    """One random edit of `EDITS` on engine `r`, landed and settled; the
-    nodes the client has opened after it."""
-    view = r.api.graph(r.me, opened)
-    kind = rng.choice(EDITS)
-    cmd = None
-    if kind == "route":
-        taken = {b.target for b in r.table.bindings}
-        free = sorted(p.id for p in r.reg if p.modulatable and p.id not in taken)
-        cmd = Command("route", rng.choice(free), {"source": f"lfo:{rng.randrange(4)}", "depth": 0.3})
-    elif kind == "unroute":
-        rows = [c.ref for c in view.cables if c.kind == "route"]
-        if rows:
-            row = rng.choice(rows)
-            cmd = Command("unroute", row.target, {"source": row.source})
-    elif kind == "add_node":
-        cmd = Command("add_node", "modifier", {"of": rng.choice(("smooth", "scale"))})
-    elif kind == "drop":
-        ids = [n.id for n in view.nodes if n.id.startswith("render:") or n.kind == "modifier"]
-        if ids:
-            cmd = Command("drop", rng.choice(ids))
-    elif kind == "group":
-        frame = [n.id for n in view.nodes if n.id.startswith("render:")]
-        if frame:
-            cmd = Command("group", "", {"nodes": rng.sample(frame, min(len(frame), rng.randint(1, 2)))})
-    elif kind == "ungroup":
-        if view.groups:
-            cmd = Command("ungroup", rng.choice(view.groups).id)
-    elif kind == "load":
-        here = (r.loaded_patch.landing or (None,))[0]
-        name = next(f"{p.parent.name}/{p.stem}" for p in (TUNNEL, OTHER)
-                    if f"{p.parent.name}/{p.stem}" != here)
-        cmd = Command("load", library.LOADABLE, {"name": name, "air": True})
-    elif kind in ("undo", "redo"):
-        cmd = Command(kind)
-    elif kind == "open":
-        ids = sorted(n.id for n in view.nodes)
-        opened = sorted(rng.sample(ids, rng.randint(0, min(len(ids), 6))))
-    if cmd is not None:
-        r.cd.send(r.me, surface.Batch(r.me.id, (cmd,)))
-    for _ in range(SETTLE):
-        _step(r)
-    return opened
-
-
-def _structure(view: graphmodel.View) -> dict:
-    """`view` as JSON less its ports' readings, which a read refreshes only
-    as far as a collapsed node shows (`graphread.read`)."""
-    doc = view.to_json()
-    for p in doc["ports"]:
-        p.pop("live", None)
-    return doc
-
-
 def _as_cold(r, opened: list[str]) -> None:
-    """The view `r`'s client reads, built again from what it was, equals one
-    a client that never read builds whole: the same JSON, but for the readings
-    of ports a collapsed node does not show."""
-    cold = r.api.hello("cold", role=surface.PANEL)
-    try:
-        warm, whole = r.api.graph(r.me, opened), r.api.graph(cold, opened)
-        assert _structure(warm) == _structure(whole)
-    finally:
-        r.api.bye(cold.id)
+    graph_edits.as_cold(r, opened)
 
 
 @pytest.mark.parametrize("seed", [*range(2), *(pytest.param(k, marks=pytest.mark.slow) for k in range(2, 8))])
@@ -293,7 +231,8 @@ def test_a_held_view_equals_a_whole_read_through_random_edits_undos_and_lost_ans
         _step(r)
         held, opened, late, shapes = graphmodel.Held(), [], None, set()
         for _ in range(40):
-            opened = _edit(r, rng, opened)
+            opened = graph_edits.edit(r, rng, opened, lambda: _step(r), [_name(TUNNEL), _name(OTHER)],
+                                      SETTLE)
             _as_cold(r, opened)
             got = _crossed(r.api.graph_json(r.me, opened, held.since()))
             shapes.add(got["shape"])
