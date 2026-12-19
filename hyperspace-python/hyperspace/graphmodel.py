@@ -1263,12 +1263,48 @@ def _same(a: Any, b: Any) -> bool:
     return type(a) is type(b) and a == b
 
 
+def _plan(cls: type) -> tuple[tuple[str, str | None, Any], ...]:
+    """Class `cls`'s fields as `value_json` and `_model_json` walk them: each
+    (name, how its `TABLED` entry names a table, its default or MISSING),
+    worked out once a class."""
+    got = _PLANS.get(cls)
+    if got is None:
+        tabled = TABLED.get(cls.__name__, {})
+        got = _PLANS[cls] = tuple((f.name, tabled.get(f.name), _default(f)) for f in fields(cls))
+    return got
+
+
+# each class's `_plan`, by the class (a reloaded module's classes are new keys)
+_PLANS: dict[type, tuple[tuple[str, str | None, Any], ...]] = {}
+# the types JSON holds as they are
+_PLAIN = frozenset({str, bool, int, type(None)})
+
+
 def value_json(x: Any) -> Any:
     """`x` as JSON that `json_value` reads back equal, of the same types."""
-    if x is None or isinstance(x, (bool, int, str)):
+    tx = type(x)
+    if tx in _PLAIN:
+        return x
+    if tx is float:
+        return x if math.isfinite(x) else {"$": "float", "v": repr(x)}
+    if tx is tuple:
+        if all(type(v) is str for v in x):
+            return {"$": "tuple", "v": list(x)}
+        return {"$": "tuple", "v": [value_json(v) for v in x]}
+    if tx is list:
+        return [value_json(v) for v in x]
+    name = tx.__name__
+    if VALUES.get(name) is tx:
+        out: dict[str, Any] = {"$": name}
+        for f, _, d in _plan(tx):
+            v = getattr(x, f)
+            if type(v) is not type(d) or v != d:
+                out[f] = v if type(v) in _PLAIN else value_json(v)
+        return out
+    if isinstance(x, (bool, int, str)):
         return x
     if isinstance(x, float):
-        return x if math.isfinite(x) else {"$": "float", "v": repr(x)}
+        return value_json(float(x))
     if isinstance(x, list):
         return [value_json(v) for v in x]
     if isinstance(x, tuple):
@@ -1279,10 +1315,6 @@ def value_json(x: Any) -> Any:
         if all(isinstance(k, str) for k in x):
             return {"$": "dict", "v": {k: value_json(v) for k, v in x.items()}}
         return {"$": "pairs", "v": [[value_json(k), value_json(v)] for k, v in x.items()]}
-    name = type(x).__name__
-    if VALUES.get(name) is type(x):
-        return {"$": name, **{f.name: value_json(v) for f in fields(x)
-                              if not _same(v := getattr(x, f.name), _default(f))}}
     raise TypeError(f"GRAPH's view holds a {name}, which has no JSON form")
 
 
@@ -1349,21 +1381,25 @@ class Tables:
 
 def _model_json(x: Any, t: Tables) -> dict[str, Any]:
     """A model object's fields as JSON, its tabled ones by index."""
-    tabled = TABLED.get(type(x).__name__, {})
+    at, held = t.at, x.__dict__
     out: dict[str, Any] = {}
-    for f in fields(x):
-        v = getattr(x, f.name)
-        how = tabled.get(f.name)
-        if how in ("ports", "nodes"):
-            out[f.name] = [t.of(o) for o in v]
-        elif how == "node":
-            out[f.name] = t.of(v)
-        elif how == "rows":
-            out[f.name] = {pin: [t.of(c) for c in cs] for pin, cs in v.items()}
-        elif f.name == "pins" and isinstance(x, VPort) and v == (x.id,):
+    for name, how, d in _plan(type(x)):
+        v = held[name]
+        if how is not None:
+            if how == "node":
+                out[name] = at[id(v)]
+            elif how == "rows":
+                out[name] = {pin: [at[id(c)] for c in cs] for pin, cs in v.items()}
+            else:
+                out[name] = [at[id(o)] for o in v]
+            continue
+        tv = type(v)
+        if tv is type(d) and v == d:
+            continue
+        if name == "pins" and tv is tuple and len(v) == 1 and v[0] == getattr(x, "id", None) \
+                and isinstance(x, VPort):
             continue                            # what `VPort` makes of none
-        elif not _same(v, _default(f)):
-            out[f.name] = value_json(v)
+        out[name] = v if tv in _PLAIN else value_json(v)
     return out
 
 

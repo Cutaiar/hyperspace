@@ -78,7 +78,7 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     at = (by.id, id(deck))
     held = kept.get(at)
     surface.__dict__.setdefault("graph_opened", {})[at] = opened
-    if held is None or held[0] != key or held[3] is not deck:
+    if held is None or held[0] != key or held[3] is not deck:  # DEBT: graph-built-whole-on-a-shape-change
         slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
         view = graphview.build(table, reg, router, devices, render, spec, slots=slots or (),
                                groups=groups, open_clusters=open_ids, meta_groups=meta_groups)
@@ -139,7 +139,7 @@ def read_json(surface: Any, by: Any, deck: Any, opened: Iterable[str],
         was = held["was"] if since == [shape, serial - 1] else None
         out["readings"] = graphmodel.readings_diff(was, held["readings"])
         return out
-    out["view"] = graphmodel.view_json(view, held["tables"])
+    out["view"] = graphmodel.view_json(view, held["tables"])    # DEBT: graph-json-whole-on-the-frame
     return out
 
 

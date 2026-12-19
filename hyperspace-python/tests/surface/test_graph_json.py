@@ -10,7 +10,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from support.undo import DT, boot
+from support.undo import DT, SETTLE, boot
 
 from hyperspace import graphmodel, library, routing, surface, undo
 from hyperspace.surface import Command, Refusal
@@ -196,3 +196,115 @@ def test_the_json_read_is_the_panels_and_says_what_it_holds_as_two_numbers(tunne
         got = r.api.graph_json(r.me, [], since)
         assert isinstance(got, Refusal) and got.code == BAD_COMMAND
     assert r.api.graph_json(r.me, "x", None).code == BAD_COMMAND
+
+
+# a randomized client's edits: a route on and off, a modifier added, a node
+# dropped, a group made and let go, the other patch loaded (a new layout
+# serial), undo and redo, other nodes opened, and frames with nothing edited
+EDITS = ("route", "unroute", "add_node", "drop", "group", "ungroup", "load", "undo", "undo",
+         "redo", "open", "frames")
+OTHER = ROOT / "loadable" / "flow" / "flow-obstacle.json"
+
+
+def _edit(r, rng, opened: list[str]) -> list[str]:
+    """One random edit of `EDITS` on engine `r`, landed and settled; the
+    nodes the client has opened after it."""
+    view = r.api.graph(r.me, opened)
+    kind = rng.choice(EDITS)
+    cmd = None
+    if kind == "route":
+        taken = {b.target for b in r.table.bindings}
+        free = sorted(p.id for p in r.reg if p.modulatable and p.id not in taken)
+        cmd = Command("route", rng.choice(free), {"source": f"lfo:{rng.randrange(4)}", "depth": 0.3})
+    elif kind == "unroute":
+        rows = [c.ref for c in view.cables if c.kind == "route"]
+        if rows:
+            row = rng.choice(rows)
+            cmd = Command("unroute", row.target, {"source": row.source})
+    elif kind == "add_node":
+        cmd = Command("add_node", "modifier", {"of": rng.choice(("smooth", "scale"))})
+    elif kind == "drop":
+        ids = [n.id for n in view.nodes if n.id.startswith("render:") or n.kind == "modifier"]
+        if ids:
+            cmd = Command("drop", rng.choice(ids))
+    elif kind == "group":
+        frame = [n.id for n in view.nodes if n.id.startswith("render:")]
+        if frame:
+            cmd = Command("group", "", {"nodes": rng.sample(frame, min(len(frame), rng.randint(1, 2)))})
+    elif kind == "ungroup":
+        if view.groups:
+            cmd = Command("ungroup", rng.choice(view.groups).id)
+    elif kind == "load":
+        here = (r.loaded_patch.landing or (None,))[0]
+        name = next(f"{p.parent.name}/{p.stem}" for p in (TUNNEL, OTHER)
+                    if f"{p.parent.name}/{p.stem}" != here)
+        cmd = Command("load", library.LOADABLE, {"name": name, "air": True})
+    elif kind in ("undo", "redo"):
+        cmd = Command(kind)
+    elif kind == "open":
+        ids = sorted(n.id for n in view.nodes)
+        opened = sorted(rng.sample(ids, rng.randint(0, min(len(ids), 6))))
+    if cmd is not None:
+        r.cd.send(r.me, surface.Batch(r.me.id, (cmd,)))
+    for _ in range(SETTLE):
+        _step(r)
+    return opened
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_a_held_view_equals_a_whole_read_through_random_edits_undos_and_lost_answers(tmp_path, seed):
+    """After each random edit (`_edit`) the client reads as a panel in another
+    process does; one answer in about six is lost, and one in about eight is
+    held back and taken after a newer one. Every answer taken in order
+    leaves the client's view equal to a whole read of the engine's."""
+    import random
+    rng = random.Random(seed)
+    r = _engine(tmp_path / "home", TUNNEL)
+    folder = tmp_path / "home" / library.LOADABLE / OTHER.parent.name
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(OTHER, folder / OTHER.name)
+    try:
+        _step(r)
+        held, opened, late, shapes = graphmodel.Held(), [], None, set()
+        for _ in range(30):
+            opened = _edit(r, rng, opened)
+            got = _crossed(r.api.graph_json(r.me, opened, held.since()))
+            shapes.add(got["shape"])
+            luck = rng.random()
+            if luck < 0.16:
+                continue                                    # lost
+            if luck < 0.28 and late is None:
+                late = got                                  # taken after the next
+                continue
+            held.take(got)
+            assert held.view is not None and held.view == r.api.graph(r.me, opened)
+            if late is not None:
+                held.take(late)                             # an older answer, out of order
+                late = None
+                _step(r)
+                held.take(_crossed(r.api.graph_json(r.me, opened, held.since())))
+                assert held.view is not None and held.view == r.api.graph(r.me, opened)
+        assert len(shapes) > 8                              # the edits moved the shape
+    finally:
+        undo.install(None)
+
+
+# the loadable patch whose whole view is the largest (`tools/graph_json_cost.py`'s first row)
+LARGEST = "kinect/kinect-mirror"
+# a shape change's frame-thread stages, each at most this many times what
+# encoding the same answer costs (`wire.server.encode`, C's `json.dumps`), on
+# the same machine at the same time, so the budget scales with the machine
+# and with a loaded runner: on Linux the encoding is about 1.2 ms, the
+# writing (`graphmodel.view_json`) 1.7 times it and the build
+# (`graphread.read`) 7.5 times it
+JSON_BUDGET = 3.0
+BUILD_BUDGET = 10.5
+
+
+def test_a_shape_change_on_the_largest_patch_costs_the_frame_within_its_budget():
+    from tools.graph_json_cost import engine, shape_change
+    with engine(LARGEST) as r:
+        runs = [shape_change(r, []) for _ in range(15)]
+    least = {k: min(x[k] for x in runs) for k in ("build", "json", "encode")}
+    assert least["json"] <= JSON_BUDGET * least["encode"], least
+    assert least["build"] <= BUILD_BUDGET * least["encode"], least

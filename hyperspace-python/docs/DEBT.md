@@ -281,10 +281,17 @@ fix deletes the entry and its pointers.
 
 ### graph-json-whole-on-the-frame
 
-- **Where:** `hyperspace/surface/graphread.py:read_json` (`graphmodel.view_json`)
-- **What it does now:** when a client in another process reads GRAPH and its view's shape is new to it (a load, a spawn, an edit that adds or removes a node or a cable), the engine writes the whole view as JSON on the frame thread: about 200 KB, 8–10 ms on Linux for kinetic-tunnel (`Surface.graph_json`, `tools/graph_json_cost.py`). A frame whose shape held writes a kilobyte or less.
-- **The proper fix:** write the view's JSON off the frame thread: hand a copy of the built view (its readings taken on the frame) to a worker that encodes it and the server sends when it is done, the client drawing its held view meanwhile; or write only the nodes and cables that changed between two shapes.
-- **Cost while it stays:** a structural edit costs a remote panel's engine one frame about 9 ms longer on Linux (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **write** column); the in-process panel pays nothing.
+- **Where:** `hyperspace/surface/graphread.py:read_json` (`graphmodel.view_json`, `wire.server.encode`)
+- **What it does now:** when a client in another process reads GRAPH and its view's shape is new to it (a load, a spawn, an edit that adds or removes a node or a cable, an undo of one, other nodes opened), the engine writes the whole view as JSON on the frame thread and encodes it there: 146–210 KB, about 4 ms on Linux for the largest (kinect-mirror: tables 0.3 ms, writing 2.2, encoding 1.4, send 0.3; `tools/graph_json_cost.py`, its **wire** column). A frame whose shape held writes a kilobyte or less.
+- **The proper fix:** send only what changed between two shapes, keyed by node and cable id: the server compares the view of the shape the client holds with the new one (about 0.5 ms for kinect-mirror; one added route changes 5 of its 63 nodes and 1 of its 210 cables) and the client's `Held` applies the change and makes its tables again, the whole view kept for a load, a first read and a client that holds no shape the server kept. The encoding at C speed for what is still sent whole (`orjson`: 1.2 ms to 0.15 ms for the same answer), a new dependency. A worker thread is no fix while the engine's Python holds the GIL: a worker writing the view stretched the frame thread's own work from 0.8 ms to 4–5 ms.
+- **Cost while it stays:** a structural edit costs a remote panel's engine one frame about 4 ms longer on Linux than the in-process panel's (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **wire** column).
+
+### graph-built-whole-on-a-shape-change
+
+- **Where:** `hyperspace/surface/graphread.py:read` (`graphview.build`, `graphview.values`)
+- **What it does now:** every shape change (a load, an edit that adds or removes a node, a cable or a group, an undo of one, other nodes opened) builds the edit layer's view and the client's copy again, whole, on the frame thread: 7–10 ms on Linux (kinect-mirror 9.7 ms, `tools/graph_json_cost.py`, its **build** column), for the in-process panel and a panel in another process alike. No one part dominates: `build` is about three quarters, `values` a quarter.
+- **The proper fix:** build what the change touched: the nodes and cables of the rows, modifiers, render nodes and groups that moved (`graphview.key`'s parts say which), the rest of the last view kept.
+- **Cost while it stays:** a structural edit's frame is about 9 ms longer on Linux than a frame whose shape held (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **build** column).
 
 ### panel-keys-read-in-step-2
 
