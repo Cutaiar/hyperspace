@@ -1,6 +1,7 @@
 # Plan 111 — The infrared cut by the depth before Vision sees it
 
-**Status:** proposed 2026-12-17, the owner's idea (plan 110 §9). Not built.
+**Status:** built and measured on recorded takes 2026-12-19 (§7); the check in
+the running app is still to do. The owner's idea (plan 110 §9).
 The session prompt is `111-ir-depth-cut-session-prompt.md`.
 
 ## 1. Why
@@ -111,3 +112,53 @@ No tuning tooling (plan 110 D7), but a fair before/after needs takes:
 The people node (plan 110 §8, D4), identity across crossings (DEBT
 `people-identity-by-nearest-centroid`), the 360 (finds no people), and any
 learned segmentation (the segment node exists for that).
+
+## 7. Answers and results
+
+**The owner's answers (2026-12-17):** E1 to E6 as recommended: the entry's
+far with a pane override for this run, on by default, fill and kernel
+measured, strict holes, the MEDIA picture. On 2026-12-19 the owner agreed a
+third fill, dark grey (half the picture's mean).
+
+**Chosen: dark grey, kernel 1 (no erosion).** Takes of 60 s at about 5
+pictures a second, far 4.5 m, the owner alone, Vision on the Neural Engine.
+The sensor was raised to about 3 ft before the 3 m take and moved back about
+2 ft before the 4 m one, so the first two empty takes are from another place.
+
+Empty room: the share of pictures with a false person kept.
+
+| setting | no chair (plant) | chair at 2.4 m | last place, jacket on the chair |
+|---|---|---|---|
+| no cut | 8 % | 9 % | 0 % |
+| black, kernel 5 | 0 % | 1 % | 0 % |
+| grey, kernel 3 | under 1 % | 1 % | not run |
+| dark grey, kernel 3 | 0 % | 0 % | 0 % |
+| **dark grey, kernel 1** | **0 %** | **0 %** | **0 %** |
+
+One person: joints of 15 and wrists found, over the pictures they were
+tracked in under their longest-held number.
+
+| setting | 2 m (read 1.9) | 3 m (read 2.65) | 4 m (read 3.95) |
+|---|---|---|---|
+| no cut | 15.0, 100 % | 14.3, 97 % | 14.2, 80 % |
+| black, kernel 5 | 14.1, 90 % | 12.4, 89 % | 12.9, 36 % |
+| grey, kernel 3 | 14.9, 100 % | 14.3, 96 % | 13.1, 36 % |
+| dark grey, kernel 3 | 14.9, 100 % | 13.9, 96 % | 14.0, 78 % |
+| **dark grey, kernel 1** | **15.0, 100 %** | **14.3, 98 %** | **14.5, 89 %** |
+
+At 4 m the person was in view in 94 % of pictures with no cut, 73 % with
+grey and kernel 3, and 100 % with the choice.
+
+- **Walking out past the far:** tracked to 4.4 m, gone by 19 s, and nothing
+  found in the last 30 s; with no cut Vision still made 6 finds there.
+- **Cost:** 0.44 to 0.85 ms a picture (median of a take).
+- **Why these:** the picture's mean is about as bright as a person at 4 m,
+  who is lost against it; black loses the edges of limbs; a wider kernel
+  loses more of them. Closing holes (E5) gave no clear gain.
+- **Still open:** in the 3 m take the choice kept the plant, 4 m away, as a
+  person in 7 % of pictures (kernel 3: 2 %; no cut: none). The far does not
+  remove a chair inside it: this one goes because its mesh reads little
+  depth. No clothing dark in infrared was tried. About twenty settings were
+  compared on the first five takes; only the walk-out and the last empty
+  room were recorded after the choice was narrowed, and that last room kept
+  nobody without the cut either, so it shows no harm rather than a gain.
