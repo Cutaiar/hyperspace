@@ -6,4 +6,6 @@ sending nothing (``none``), with one and with two panels reading.
     uv run python -m tools.picture_spike.run            # the whole matrix, from hyperspace-python/
 
 `run.py` is the driver, `producer.py` the render side, `reader.py` a panel,
-`transports.py` the three options and `common.py` what they share."""
+`transports.py` the three options and `common.py` what they share;
+`pacing.py` runs a panel's pacings against a display (`python -m
+tools.picture_spike.pacing`)."""
