@@ -123,7 +123,8 @@ class NodeRef:
     its own first (`is_a`); a render node's `name` and an effect's `effect`
     instance; a device's or a modifier's `kind`, a device's `role`, `status`
     and list `entry`, a modifier's `id` and `inputs`; the render node's own
-    `said` words and a mask's `refused` ones; a macro's `subs`; an
+    `said` words (a point cloud's, its view node's: `VNode.said`) and a
+    mask's `refused` ones; a macro's `subs`; an
     interface's `channels`; and `primary`, a gamepad whose adapter is the
     pad the panel draws."""
 
@@ -324,6 +325,9 @@ class VNode:
     # the render node its picture and its GPU time are kept under (a client's
     # read: `graph.picture_of`, an effect's its slot 1's); None: its own name
     picture: str | None = None
+    # what the build says of the node's object in words (a point cloud's
+    # device, `graph.cloud_said`), the first of its lines; "" none
+    said: str = ""
 
     def port(self, pid: str) -> VPort | None:
         return next((p for p in self.ports if p.id == pid), None)
@@ -1037,6 +1041,15 @@ def _count(k: int, noun: str) -> str:
     return f"{k} {noun}{'' if k == 1 else 's'}"
 
 
+def node_said(n: VNode) -> str:
+    """What node `n`'s object says of itself, its first line: a point
+    cloud's is its view node's alone (`VNode.said`, set by each build), any
+    other's its object's own (`said`)."""
+    if is_a(n.ref, "PointCloud"):
+        return getattr(n, "said", "")       # (a node made before a reload has none)
+    return getattr(n, "said", "") or getattr(n.ref, "said", "") or ""
+
+
 def summary(n: VNode) -> list[str]:
     """A collapsed node's lines under its title — at most `SUMMARY_LINES`,
     the same number every frame (only the readings move): what it holds
@@ -1087,7 +1100,7 @@ def summary(n: VNode) -> list[str]:
             lines.append(_count(len(pics), "picture port"))
         if params:
             lines.append(_loudest(p for p in params if p.patched))
-        said = getattr(n.ref, "said", "")   # the node's own words
+        said = node_said(n)                 # the node's own words
         if said:
             lines.insert(0, said)
         if is_a(n.ref, "SwitchNode"):

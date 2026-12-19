@@ -737,6 +737,7 @@ class KinectDevice(devices.Base):
     kind_words = "Kinect"
     join_s = JOIN_S                     # how long a close waits for the device's thread
     media = "kinect"                    # its pictures' media kind: ``<media>:<role>/depth``
+    more_pictures: tuple[str, ...] = ()  # pictures of its own beside the depth and the video
     size = (W, H)                       # the full depth picture, pixels
     focal_guess = FOCAL                 # until the sensor says
     sink_channels = SINK_CHANNELS
@@ -793,7 +794,7 @@ class KinectDevice(devices.Base):
     def open(self) -> None:
         """The entry checked and the thread started; nothing here waits."""
         o = self._o = self.options_type.of(self.entry)
-        names = ("depth", o.video) if o.video != "off" else ("depth",)
+        names = (("depth", o.video) if o.video != "off" else ("depth",)) + self.more_pictures
         self._pictures = {sid: Picture(sid, kind=self.media)
                           for sid in (f"{self.media}:{self.role}/{n}" for n in names)}
         self._fault, self._live, self.cloud, self._fresh, self._fps = "", False, None, None, 0.0
