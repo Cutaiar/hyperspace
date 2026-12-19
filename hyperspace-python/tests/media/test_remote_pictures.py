@@ -604,27 +604,30 @@ def test_paced_never_waits_on_the_display_sleeps_to_the_pictures_and_keeps_a_flo
     assert pics.late is False
 
 
-def test_vsync_and_late_swap_on_the_refresh_and_never_sleep_and_late_reads_before_rendering():
+def test_vsync_and_late_swap_on_the_refresh_and_sleep_only_to_the_floor_and_late_reads_before_rendering():
     for mode, late in ((R.VSYNC, False), (R.LATE, True)):
-        pacing, set_to, slept, _clock = _pacing(mode)
+        pacing, set_to, slept, clock = _pacing(mode)
         pics = Pics()
         pacing.before(pics)
+        clock.t += 0.0166                       # the swap waited for the refresh
         pacing.after()
         assert set_to == [1] and slept == []
         assert pics.late is late
+        pacing.before(pics)
+        clock.t += 0.001                        # a driver that does not wait
+        pacing.after()
+        assert slept == [pytest.approx(R.FLOOR_S - 0.001)]
 
 
 def test_shown_paces_while_the_inset_is_shown_and_swaps_on_the_refresh_while_not():
     pacing, set_to, slept, _clock = _pacing(R.SHOWN)
     pics = Pics(shown=False)
-    pacing.before(pics)
-    pics.shown = True
-    pacing.before(pics)
-    pacing.before(pics)
-    pics.shown = False
-    pacing.before(pics)
+    for shown in (False, True, True, False):
+        pics.shown = shown
+        pacing.before(pics)
+        pacing.after()
     assert set_to == [1, 0, 1]
-    assert slept == [0.005, 0.005]
+    assert slept == [R.FLOOR_S, 0.005, R.FLOOR_S, 0.005, R.FLOOR_S, R.FLOOR_S]
 
 
 def test_a_pacing_is_one_of_the_named_and_an_unknown_word_is_the_default():

@@ -6,6 +6,7 @@ need macOS and are not run here."""
 from __future__ import annotations
 
 import time
+from itertools import pairwise
 from types import SimpleNamespace
 
 import numpy as np
@@ -251,13 +252,15 @@ def test_shared_memory_says_when_each_of_its_newest_frames_landed():
         for k in range(C.SIGNALS + 3):
             ring.write(np.full(32, k, np.uint8))
         got = ring.signals(C.SIGNALS)
-        assert [q for q, _ in got] == [C.SIGNALS + 1, C.SIGNALS + 2, C.SIGNALS + 3]
-        assert all(a <= b for (_, a), (_, b) in zip(got, got[1:], strict=False))
+        assert [q for q, _, _ in got] == [C.SIGNALS + 1, C.SIGNALS + 2, C.SIGNALS + 3]
+        assert [s for _, s, _ in got] == [C.unstamp(bytes([k] * 4)) for k in range(C.SIGNALS, C.SIGNALS + 3)]
+        assert all(a <= b for (_, _, a), (_, _, b) in pairwise(got))
         heard = []
         reader = T2.ShmIn({"shm": name}, None, pace=SimpleNamespace(signal=heard.append))
         reader.frame()
         assert reader.signalled == C.SIGNALS + 3 and len(heard) == C.SIGNALS
-        assert heard[-1] == pytest.approx(got[-1][1] / 1e9)
+        assert heard[-1] == pytest.approx(got[-1][2] / 1e9)
+        assert reader.landed[got[-1][1]] == got[-1][2]
         reader.close()
     finally:
         ring.close()

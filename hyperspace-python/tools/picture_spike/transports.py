@@ -217,15 +217,15 @@ class ShmIn(In):
         self.ring = C.ShmRing(desc["shm"])
         self.seq, self.last = 0, None
         self.pace, self.signalled = pace, 0
-        self.landed: dict[int, int] = {}     # each frame heard: when it landed, ns
+        self.landed: dict[int, int] = {}     # each frame heard, by its stamp: when it landed, ns
         self.src = self             # where the reader looks for `signalled`, as on a Syphon reader
 
     def frame(self):
         from hyperspace.media.frame import MediaFrame
 
-        for q, t in self.ring.signals(self.signalled):
+        for q, stamp, t in self.ring.signals(self.signalled):
             self.signalled = q
-            self.landed[q] = t
+            self.landed[stamp] = t
             if self.pace is not None:
                 self.pace.signal(t / 1e9)
         seq, px = self.ring.read(self.seq)

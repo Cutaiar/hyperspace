@@ -26,8 +26,8 @@ and the app's own: ``paced``, ``vsync``, ``late``, ``shown``.
   display shows, at each refresh, the newest frame swapped before it.
 - ``vrr``, the same with a refresh at each swap, no sooner than 1/``--hz``
   after the last: a display that follows its content (adaptive sync).
-- ``window``, a visible GLFW window's own swap and swap interval: the
-  display's real vsync on a Mac. Under xvfb and Mesa's llvmpipe a swap never
+- ``window``, a visible GLFW window's own swap and swap interval, on
+  ``--screen``: the display's real vsync on a Mac. Under xvfb and Mesa's llvmpipe a swap never
   waits, whatever the interval, so a ``window`` run there measures nothing
   about vsync.
 
@@ -263,7 +263,7 @@ def summarise(log: dict, cell: dict) -> dict:
         out["swap_ms"] = [_q([(swap_ns[k] - pub[q]) / 1e6 for q, k in seen.items() if k in swap_ns], p)
                           for p in (0.5, 0.99)]
     shown = r.get("shown") or []
-    if shown and pub:
+    if shown and pub and cell["inset"] == "on":
         on: dict[int, int] = {}
         for k, at in shown:
             q = frame_seq.get(int(k))
@@ -334,7 +334,9 @@ def parse(argv=None):
     ap.add_argument("--paces", default=",".join(PACES), help="comma separated: " + ", ".join(PACES))
     ap.add_argument("--insets", default="on", help="inset shown, comma separated: on, off")
     ap.add_argument("--display", choices=DISPLAYS, default="window" if C.MACOS else "sim")
-    ap.add_argument("--hz", type=float, default=60.0, help="the display's refresh (sim, vrr: its fastest)")
+    ap.add_argument("--hz", type=float, default=60.0,
+                    help="the display's refresh (sim, vrr: its fastest; window: for counting missed frames)")
+    ap.add_argument("--screen", type=int, default=0, help="window: the screen it opens on (GLFW's monitor)")
     ap.add_argument("--ppm", type=float, default=1700.0,
                     help="sim: the display's clock off the engine's (1700: every phase in ten seconds)")
     ap.add_argument("--work", type=float, default=6.0, help="the panel's CPU ms a frame")
@@ -354,7 +356,7 @@ def parse(argv=None):
 
 def reader_args(a, pace: str, inset: str) -> list[str]:
     out = ["--pace", pace, "--inset", inset, "--display", a.display, "--hz", str(a.hz),
-           "--ppm", str(a.ppm), "--work", str(a.work), "--spike", str(a.spike),
+           "--ppm", str(a.ppm), "--screen", str(a.screen), "--work", str(a.work), "--spike", str(a.spike),
            "--spike-ms", str(a.spike_ms), "--graph", "off"]
     if a.seed is not None:
         out += ["--seed", str(a.seed)]

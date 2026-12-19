@@ -52,6 +52,7 @@ def parse(argv=None):
     ap.add_argument("--inset", choices=("on", "off"), default="on")
     ap.add_argument("--display", default="none", help="none, or sim, vrr or window (tools.picture_spike.pacing)")
     ap.add_argument("--hz", type=float, default=60.0)
+    ap.add_argument("--screen", type=int, default=0)
     ap.add_argument("--ppm", type=float, default=0.0)
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--work", type=float, default=0.0, help="the pages' CPU ms a frame")
@@ -78,7 +79,7 @@ def run(a) -> dict:
 
     out: dict = {"index": a.index}
     timed = a.pace == P.TIMER
-    gl = C.Context(True, visible=True) if a.display == "window" else C.Context(window_of(a.window))
+    gl = C.Context(True, visible=True, screen=a.screen) if a.display == "window" else C.Context(window_of(a.window))
     ctx = gl.ctx
     conn = Client(a.sock, family="AF_UNIX")
     ins: dict[str, T.In] = {}

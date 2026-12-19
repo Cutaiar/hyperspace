@@ -101,7 +101,7 @@ PATTERN = (32, 18)        # the stand-in's test pattern, texels (scaled to the a
 
 PACED, VSYNC, LATE, SHOWN = "paced", "vsync", "late", "shown"
 PACINGS = (PACED, VSYNC, LATE, SHOWN)
-FLOOR_S = 1 / 240         # a frame's least time while the swap does not wait on the display
+FLOOR_S = 1 / 240         # a frame's least time, whatever the swap waits for
 
 ONAIR, NODE, EFFECT, THUMB, CANVAS, HUE = "onair", "node", "effect", "thumb", "canvas", "hue"
 ATLAS_KINDS = (NODE, EFFECT, THUMB)
@@ -499,8 +499,8 @@ class Pacing:
     one of `PACINGS`; `interval(n)` sets the window's swap interval
     (``glfw.swap_interval``), called only when it changes. `before(pics)`
     starts a frame (the interval set, `pics.late` set, the sleep slept),
-    `after()` ends it (a frame whose swap did not wait takes `floor` at
-    least)."""
+    `after()` ends it: a frame takes `floor` at least, so a driver that
+    does not honour the interval never runs the loop away."""
 
     def __init__(self, mode: str, interval: Callable[[int], None], *, floor: float = FLOOR_S,
                  sleep: Callable[[float], None] = time.sleep,
@@ -509,7 +509,7 @@ class Pacing:
             raise ValueError(f"no pacing {mode!r}: {', '.join(PACINGS)}")
         self.mode, self.interval, self.floor = mode, interval, floor
         self.sleep, self.clock = sleep, clock
-        self.vsync: bool | None = None       # the interval last set: True, 1
+        self.vsync: bool | None = None       # whether the interval last set was 1
         self.began = clock()
 
     def wants_vsync(self, shown: bool) -> bool:
@@ -528,10 +528,9 @@ class Pacing:
         self.began = self.clock()
 
     def after(self) -> None:
-        if not self.vsync:
-            spare = self.floor - (self.clock() - self.began)
-            if spare > 0:
-                self.sleep(spare)
+        spare = self.floor - (self.clock() - self.began)
+        if spare > 0:
+            self.sleep(spare)
 
 
 def pacing_of(chosen: Any) -> str:

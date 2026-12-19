@@ -69,6 +69,7 @@ def main(argv=None) -> int:
     ap.add_argument("--inset", choices=("on", "off"), default="on")
     ap.add_argument("--work", type=float, default=6.0, help="with --pace: the pages' CPU ms a frame")
     ap.add_argument("--hz", type=float, default=60.0, help="with --pace: the display's refresh, for 'missed'")
+    ap.add_argument("--screen", type=int, default=0, help="with --pace: the screen its window opens on")
     a = ap.parse_args(argv)
     if not C.MACOS:
         print("Syphon needs macOS", file=sys.stderr)
@@ -83,7 +84,7 @@ def main(argv=None) -> int:
     if a.pace is not None and a.pace not in PACINGS:
         print(f"no pace {a.pace!r}: {', '.join(PACINGS)}", file=sys.stderr)
         return 2
-    gl = C.Context(True, visible=a.pace is not None)
+    gl = C.Context(True, visible=a.pace is not None, screen=a.screen)
     media = MediaTextures(gl.ctx)
     with Engine.connect(a.control, name="picture-watch", read=False) as eng:
 

@@ -79,10 +79,10 @@ class Context:
     app's root window), whose event poll also spins the main run loop that
     Syphon's server directory hears servers on; elsewhere, or with
     `window` False, a standalone context. `poll()` once a frame. `visible`:
-    the window is shown, as a panel's is, so its swap can wait on the
-    display (`swap_interval`, `swap`)."""
+    the window is shown, as a panel's is, on GLFW's monitor `screen`, so its
+    swap can wait on that display (`swap_interval`, `swap`)."""
 
-    def __init__(self, window: bool | None = None, visible: bool = False):
+    def __init__(self, window: bool | None = None, visible: bool = False, screen: int = 0):
         window = MACOS if window is None else window
         self._glfw = None
         if window:
@@ -99,6 +99,10 @@ class Context:
             win = glfw.create_window(side, side, "picture spike", None, None)
             if not win:
                 raise RuntimeError("glfw.create_window failed")
+            monitors = glfw.get_monitors() or []
+            if visible and 0 <= screen < len(monitors):
+                x, y = glfw.get_monitor_pos(monitors[screen])
+                glfw.set_window_pos(win, x + 100, y + 100)
             glfw.make_context_current(win)
             self._glfw, self._win = glfw, win
             self.ctx = moderngl.create_context()
@@ -296,7 +300,7 @@ class Scene:
 # ---------------------------------------------------------------- shared memory
 
 _HEAD = struct.Struct("<QQII")     # seq, the slot it is in, w, h
-_SIGNAL = struct.Struct("<QQ")     # a frame's seq and when it landed, `now_ns`
+_SIGNAL = struct.Struct("<QQQ")    # a frame's seq, its stamp and when it landed, `now_ns`
 SIGNALS = 16                       # the newest frames' landings kept, a ring after the header
 SIGNALS_AT = 32
 HEAD_BYTES = SIGNALS_AT + SIGNALS * _SIGNAL.size
@@ -339,14 +343,15 @@ class ShmRing:
         self._slots[slot][:] = flat
         w, h = self.size
         _SIGNAL.pack_into(self.shm.buf, SIGNALS_AT + (self.seq % SIGNALS) * _SIGNAL.size,
-                          self.seq, now_ns())
+                          self.seq, unstamp(bytes(flat[:4])), now_ns())
         _HEAD.pack_into(self.shm.buf, 0, self.seq, slot, w, h)
 
-    def signals(self, after: int) -> list[tuple[int, int]]:
-        """(seq, when it landed in ns) of each frame kept newer than `after`, oldest first."""
+    def signals(self, after: int) -> list[tuple[int, int, int]]:
+        """(seq, its stamp, when it landed in ns) of each frame kept newer
+        than `after`, oldest first; a picture's stamp is its top-left pixel's."""
         got = [_SIGNAL.unpack_from(self.shm.buf, SIGNALS_AT + k * _SIGNAL.size)
                for k in range(SIGNALS)]
-        return sorted((q, t) for q, t in got if q > after)
+        return sorted(g for g in got if g[0] > after)
 
     def read(self, last: int) -> tuple[int, np.ndarray | None]:
         """(the newest number, a copy of its picture as h × w × 4, top row

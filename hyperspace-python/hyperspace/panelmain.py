@@ -98,7 +98,8 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--supervised", action="store_true",
                    help="started by the engine: exit when it goes, rather than wait for another")
     p.add_argument("--frames", type=int, default=0, metavar="N",
-                   help="exit after N frames (0: run until the window closes)")
+                   help="exit after N frames (0: run until the window closes), and say its rate, "
+                        "its CPU a frame and the share of each picture's frames it saw")
     p.add_argument("--pace", choices=remote_pictures.PACINGS, default=None,
                    help="how the loop keeps pace: sleep to output 1's frames ('paced', the default), "
                         "swap on the display's refresh and read at the frame's start ('vsync') or "
@@ -296,7 +297,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
 
     host.made = made
     host.connect()
-    last = time.perf_counter()
+    last = start = time.perf_counter()
+    cpu0 = time.thread_time()
     frame_s = 0.0
     closed = False
     try:
@@ -332,7 +334,9 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             glfw.swap_buffers(win)
             host.frames += 1
             if args.frames and host.frames >= args.frames:
-                print(f"panel: {host.frames} frames, connected {host.connects}×", flush=True)
+                print(f"panel: {host.frames} frames, connected {host.connects}×, "
+                      f"{_measured(pics, pacing, host.frames, time.perf_counter() - start, time.thread_time() - cpu0)}",
+                      flush=True)
                 closed = True
                 break
             pacing.after()
@@ -357,6 +361,13 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
         for s, h in before.items():
             signal.signal(s, h)
     return CLOSED if closed else GONE
+
+
+def _measured(pics: Any, pacing: Any, frames: int, secs: float, cpu: float) -> str:
+    """A ``--frames`` run in words: its pacing, its rate, its CPU and each picture's share seen."""
+    seen = ", ".join(f"{s} {100 * v:.1f} %" for s, v in pics.seen().items() if v is not None)
+    return (f"pace {pacing.mode}: {frames / max(secs, 1e-6):.1f} Hz, "
+            f"CPU {1e3 * cpu / max(frames, 1):.2f} ms a frame; seen: {seen or 'none'}")
 
 
 def run() -> None:
