@@ -370,6 +370,46 @@ Rules that follow from the order:
   `library.attach(reg)`, which takes the registry as it stands as "fresh"
   and then lands the meta controller's values from this Mac's store.
 
+### GL calls that wait
+
+On the show Mac (Apple silicon), OpenGL runs over Metal, and some GL calls
+return only once the GPU has finished every command queued before them. The
+frame thread then waits for however deep the GPU's queue is: 0.13 ms or 11 ms
+for the same upload, 0 or 130 ms for the same read. Linux's Mesa does not wait
+this way, so a test there never shows the cost. Plan 113 has the model and its
+sources.
+
+**Calls that wait**, never made by the frame thread inside a running frame:
+
+| Kind (`glguard.KINDS`) | moderngl | Instead |
+|---|---|---|
+| `readback` | `fbo.read()`; `read_into` an array; a texture's `read`, `read_into` an array | pack into a `Buffer` (`fbo.read_into(buf)`, `tex.read_into(buf)`), read the buffer later (below) |
+| `upload` | a texture's `write` from bytes or an array | orphan a `Buffer`, `buf.write(data)`, then `tex.write(buf)` (`media_tex.MediaTextures`) |
+| `buffer_read` | `buf.read()`, `read_into`, `read_chunks` of a buffer packed fewer than 8 frames ago | read it 8 or more frames after its pack (`render.FIELD_RANGE_LAG`) |
+| `finish` | `ctx.finish()` | none: nothing in a frame waits for the whole queue |
+| `query` | a query's `elapsed`, `samples`, `primitives` fewer than 8 frames after it ended | read it later; skip the frame rather than wait |
+
+**A late read waits unless the queue has drained past its pack.** Measured:
+a read 3 frames after its pack still waited and 8 frames after did not; a
+buffer read on the call after its pack, when calls come faster than the queue
+drains, waited worse than a direct read. So the lag is 8 frames until a fence
+can say a pack is done. The sites that still read sooner, upload from memory
+or read back into memory are DEBT entries (`pass-timer-reads-at-lag-3`,
+`late-reads-at-a-fixed-lag`, `mask-readback-on-the-frame`,
+`dream-picture-round-trip`, `uploads-from-memory`, `gpu-queue-unbounded`).
+
+A call that waits is allowed outside a running frame: at launch before the
+first frame, in a tool or a test (`render_offscreen`, the golden rig), and in
+a worker's own context on its own thread.
+
+**The guard.** `glguard.install(thread)` records every call of these kinds
+made on one thread, by site (``module:qualname``), and, with `timed`, how
+long each took. Nothing is patched while no guard is installed.
+`tests/render/test_frame_thread_calls.py` draws every golden fixture through
+the renderer under it: a site of the package not in
+`tools/glguard_allow.json` fails, and every entry there names its DEBT entry.
+The list only shrinks.
+
 ### Drawing: the render graph, a picture per output
 
 `app._draw_render` makes output 1 current, builds one `outputs.OutputDraw` per
@@ -2390,6 +2430,7 @@ docstring has the rest.
 | `placement.py` | where the windows open and where they were, the `windows` namespace of this Mac's store | `place`, `screens`, `load` / `save`, `read`, `named`, `kept`, `match`, `resolve`, `settle`, `labels`, `start_zoom`, `window_zoom` | a leaf but for `machinestore`, itself one; a screen by name is resolved once at the launch; a remembered rect is used only when enough of it is on a connected screen (`tests/host/test_placement.py`) |
 | `hot_slots.py` | the slots a hot class can't declare over a hot base (row 802); a cold leaf | `DeckLibrarySlots`, `DeckMetaStateSlots` | imports nothing; `library` is its only user; a slot added there needs a restart (`tests/contracts/test_kept_for_other_parts.py`) |
 | `frametimes.py` | the control loop's recent frame times: a ring of the last `CAP` frames, `app.main` adding each frame's time; `read` the last `SPAN_S` seconds' in ms with their mean, jitter (±1σ), worst and rate; handed to the surface (`Surface.frames`) and read by `surface.status.read` as ``frames`` | `FrameTimes`, `SPAN_S`, `CAP`, `BUDGET_MS` | a pure leaf of the standard library, the panel's to import (`PURE`) (`tests/host/test_frame_times.py`) |
+| `glguard.py` | which GL calls that wait for the GPU one thread makes, and from where (§2, "GL calls that wait"): moderngl's waiting methods wrapped on their classes while a guard is installed, each call on the watched thread recorded as (kind, site), timed if asked | `install`, `watching`, `Guard`, `KINDS`, `of_package` | imports moderngl and the standard library alone; cold, like `watchdog` (a reload would wrap its wrappers); nothing is patched while no guard is installed (`tests/render/test_frame_thread_calls.py`) |
 | `watchdog.py` | the stall log and the render watch | `Watchdog`, `RenderWatch` | never stops the show; cold, like `app` (`tests/host/test_watchdog.py`) |
 | `offline.py` | the tests' offline analysis driver | — | part of the audio stack's boundary (`tests/audio/test_import_boundary.py`) |
 
