@@ -441,10 +441,11 @@ class Surface:
         return pictures.picture(self, by, kind, pid, at)
 
     def share_picture(self, by: Client, kind: Any, pid: Any = "",
-                      ids: Any = None) -> dict[str, Any] | Refusal:
+                      ids: Any = None, page: Any = 0) -> dict[str, Any] | Refusal:
         """A picture published for `by` in another process while it asks
-        (`pictures.share`): the server's name, its size and frame count."""
-        return pictures.share(self, by, kind, pid, ids)
+        (`pictures.share`), an atlas's page `page`: the server's name, its
+        size and frame count."""
+        return pictures.share(self, by, kind, pid, ids, page)
 
     def ask_pictures(self, by: Client, kind: str, ids: Any, play: str | None = None) -> Refusal | None:
         """`by` shows these pictures this frame, and plays `play`'s loop (`pictures.ask`)."""

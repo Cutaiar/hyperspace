@@ -613,14 +613,17 @@ class RemoteSurface:
 
     # ---- pictures: the host's provider ----
 
-    def share_picture(self, by: Any, kind: Any, pid: Any = "", ids: Any = None) -> dict[str, Any] | Refusal:
-        """Where picture `pid` of `kind` is published for another process
-        (`Surface.share_picture`, the ``picture`` op): the first ask of it
-        waits for the answer; later ones return the last answer and ask
-        again, its answer kept for the next."""
+    def share_picture(self, by: Any, kind: Any, pid: Any = "", ids: Any = None,
+                      page: Any = 0) -> dict[str, Any] | Refusal:
+        """Where picture `pid` of `kind` (an atlas's page `page`) is published
+        for another process (`Surface.share_picture`, the ``picture`` op):
+        the first ask of it waits for the answer; later ones return the last
+        answer and ask again, its answer kept for the next."""
         msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
         if ids is not None:
             msg["ids"] = dict(ids) if isinstance(ids, dict) else list(ids)
+        if page:
+            msg["page"] = page
         key = encode(msg).decode()
         last = self.shared.get(key)
         if last is not None:

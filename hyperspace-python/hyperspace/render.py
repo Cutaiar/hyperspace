@@ -4309,6 +4309,11 @@ class Renderer:
         got = self._swatches.get(mode)
         return None if got is None else got[0]
 
+    def swatch_drawn(self, mode: int) -> int:
+        """The swatch frame mode `mode`'s swatch was last drawn at (0: never):
+        equal while its picture is unchanged."""
+        return int(self.__dict__.get("_swatch_at", {}).get(mode, 0))
+
     def _swatch_step(self, s: ViewState, t: float) -> bool:
         """While a page wants them, one mode's swatch a frame, round robin:
         what face 0 shows of that mode on this view's inputs (its mix and
@@ -4331,6 +4336,7 @@ class Renderer:
             one = replace(pattern_of(s, name), mode=mode, mix=1.0, media_alpha=0.0)
             ptime = self._ptime.get(name, (0.0, 0.0))[0]
             self._tile_draw(got[1], SWATCH, s, t, ptime, 0.0, opaque=True, pat=one, name=name)
+            self.__dict__.setdefault("_swatch_at", {})[mode] = self._swatch_frame
             self.swatch_error = ""
         except Exception as e:  # noqa: BLE001 — a swatch must not take the frame down
             self.swatch_error = f"swatch: {type(e).__name__}: {e}"[:160]

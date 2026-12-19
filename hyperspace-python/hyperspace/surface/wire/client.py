@@ -341,12 +341,15 @@ class Engine:
         self.feed = {k: v for k, v in self.feed.items() if k in self.watching}
         return got
 
-    def picture(self, kind: str, pid: str = "", ids: list[str] | None = None) -> dict[str, Any]:
-        """Where picture `pid` of `kind` is published (see the module), and
-        kept published for the answer's ``hold`` seconds."""
+    def picture(self, kind: str, pid: str = "", ids: list[str] | None = None,
+                page: int = 0) -> dict[str, Any]:
+        """Where picture `pid` of `kind` (an atlas's page `page`) is published
+        (see the module), and kept published for the answer's ``hold`` seconds."""
         msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
         if ids is not None:
             msg["ids"] = list(ids)
+        if page:
+            msg["page"] = int(page)
         return self.ask(msg)["picture"]
 
     @property

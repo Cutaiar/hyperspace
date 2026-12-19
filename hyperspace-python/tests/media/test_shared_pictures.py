@@ -396,3 +396,78 @@ def test_a_failing_atlas_is_said_on_its_publisher_and_costs_the_frame_nothing(sh
     sh.ask_nodes("t", nodes_key(1), _deck(None), _w({"a.1": "picture"}))
     sh.frame(None)                              # no context: the atlas cannot be made
     assert made.made[0].failed and made.made[0].failed[0].startswith("AttributeError")
+
+
+# ---- whole pictures and pages
+
+
+class Whole:
+    """A whole picture's source: a texture, its corners, and a mark."""
+
+    def __init__(self, tex, corners=((0.0, 0.0), (1.0, 1.0)), mark=None):
+        self.tex, self.corners, self.marked = tex, corners, mark
+        self.wants = 0
+
+    def want(self):
+        self.wants += 1
+
+    def get(self):
+        return None if self.tex is None else (self.tex, *self.corners)
+
+    def mark(self):
+        return self.marked
+
+
+def test_a_whole_picture_is_published_each_frame_with_its_corners_in_the_answer(sh, made, ctx):
+    src = Whole(ctx.texture((32, 18), 4))
+    got = sh.ask_whole("a", shared.whole_key(shared.CHANNEL, 1, "a"), src)
+    assert got["server"] == "hyperspace channel 1 a" and got["frame"] == 0
+    for _ in range(3):
+        sh.frame(ctx)
+    assert src.wants == 3 and made.made[0].got == [(32, 18)] * 3
+    got = sh.ask_whole("a", shared.whole_key(shared.CHANNEL, 1, "a"), src)
+    assert got["size"] == (32, 18) and (got["uv0"], got["uv1"]) == ([0.0, 0.0], [1.0, 1.0])
+
+
+def test_a_whole_picture_with_a_mark_is_published_only_when_it_changed(sh, made, ctx):
+    src = Whole(ctx.texture((8, 8), 4), mark=1)
+    sh.ask_whole("a", "wire 1 shape", src)
+    sh.frame(ctx)
+    sh.frame(ctx)
+    assert len(made.made[0].got) == 1
+    src.marked = 2
+    sh.frame(ctx)
+    assert len(made.made[0].got) == 2
+
+
+def test_a_whole_picture_with_none_yet_makes_no_publisher(sh, made, ctx):
+    src = Whole(None)
+    got = sh.ask_whole("a", "backdrop 1", src)
+    sh.frame(ctx)
+    assert src.wants == 1 and made.made == [] and got["frame"] == 0
+    assert sh.nothing()["server"] is None
+
+
+def test_an_atlass_pages_past_the_first_are_named_after_it():
+    assert shared.atlas_key(shared.NODES, 2) == "nodes 2"
+    assert shared.atlas_key(shared.NODES, 2, 1) == "nodes 2 page 2"
+    assert shared.whole_key(shared.BACKDROP, 1) == "backdrop 1"
+
+
+def test_two_pages_of_an_atlas_publish_in_different_frames(sh, made, clock, ctx):
+    th = Thumbs(ctx)
+    names = [f"n{k}" for k in range(CELLS + 5)]
+    for n in names:
+        th.paint(n, (10, 20, 30))
+    deck = _deck(th)
+    frames = []
+    for _ in range(60):
+        clock.t += 1 / 60
+        for p in range(2):
+            page = names[p * CELLS:(p + 1) * CELLS]
+            sh.ask_nodes("a", shared.atlas_key(shared.NODES, 1, p), deck, _w(dict.fromkeys(page, "picture")))
+        before = [len(m.got) for m in made.made]
+        sh.frame(ctx)
+        frames.append([len(m.got) - b for m, b in zip(made.made, before, strict=False)])
+    assert len(made.made) == 2 and all(len(m.got) >= 13 for m in made.made)
+    assert not any(f == [1, 1] for f in frames)
