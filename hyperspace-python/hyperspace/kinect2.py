@@ -3,8 +3,10 @@ pictures, through libfreenect2.
 
 A ``kind = "kinect2"`` entry publishes ``cloud:<role>`` (`devices.PointCloud`,
 drawn by the render graph's point-cloud node) and the pictures
-``kinect2:<role>/depth`` (near white, far dark, no reading black) and, while
-chosen, ``kinect2:<role>/color`` or ``kinect2:<role>/ir``. It has no sink channels.
+``kinect2:<role>/depth`` (near white, far dark, no reading black), while
+chosen ``kinect2:<role>/color`` or ``kinect2:<role>/ir``, and
+``kinect2:<role>/people`` (the infrared as the people's pose model is given
+it: cut by the depth). It has no sink channels.
 With the setting `lanes` on it also feeds the first person's joints as route
 lanes under the scheme ``people`` (`jointfeed`: ``people:first/r_wrist.x``), and
 asks for the people for as long as it is on.
@@ -45,7 +47,10 @@ everyone in the sensor's infrared picture while asked (`people`,
 `DeviceRegistry.people`). While they are asked for, the sensor reads the
 infrared with every depth picture, shown or not (`Sensor.ir_wanted`): it
 comes out of the same undistortion and resample as the depth, so it is the
-depth's own frame pixel for pixel (`people_picture`). Which a body mask
+depth's own frame pixel for pixel (`people_picture`). The tracker cuts it
+by that depth before the model sees it (`people.cut_picture`). Holding
+``/people`` asks for the people, and is filled with each picture the model
+was given, mirrored as the cloud. Which a body mask
 follows, the fit or the first person, is the mask's (`bodymask.<n>.body`,
 `DeviceRegistry.body`).
 
@@ -70,7 +75,7 @@ import numpy as np
 
 from . import devices, peopletrack, skeleton
 from .jointfeed import JointLanes
-from .kinect import Fault, KinectDevice
+from .kinect import Fault, KinectDevice, _rgba
 from .kinect2spec import (
     COMPENSATION,
     EXPOSURE_MAX,
@@ -455,14 +460,33 @@ class Kinect2Device(KinectDevice):
     focal_guess = FOCAL
     sink_channels = ()
     options_type = Options
+    more_pictures = ("people",)
     schemes = feeds = ("people",)
     repeatable = True
 
     def __init__(self, role: str, entry: dict | None = None, ctx=None, *, io=None, sensor=Sensor):
         self.people_tracker: peopletrack.PeopleTracker | None = None
+        self._given_shown: tuple | None = None
         self._lanes: JointLanes | None = None
         self._heard = False
         super().__init__(role, entry, ctx, io=io, sensor=sensor)
+
+    def _made(self, n: int, s, o, depth: np.ndarray, rgb: np.ndarray | None) -> None:
+        super()._made(n, s, o, depth, rgb)
+        self._show_given(o)
+
+    def _show_given(self, o) -> None:
+        """While ``/people`` is held: the people asked for, and each picture
+        the pose model was given put once, mirrored as the cloud."""
+        pic = self._pictures.get(f"{self.media}:{self.role}/people")
+        pt = self.people_tracker
+        if pic is None or pt is None or not pic.held:
+            return
+        pt.want()
+        given = pt.given
+        if given is not None and given is not self._given_shown:
+            self._given_shown = given
+            pic.put(_rgba(given[0], o))
 
     def _new_trackers(self) -> None:
         """The body fit's tracker and the people tracker, made again before

@@ -293,7 +293,8 @@ def test_the_device_publishes_its_cloud_and_its_pictures_under_its_own_kind(shim
         assert until(lambda: (d.poll(0, time.monotonic()), d.cloud)[1] is not None)
         assert d.cloud.n == 1
         assert np.allclose(d.cloud.points[0], (0.0, 0.0, 0.0), atol=1e-3)   # on the axis, at `centre`
-        assert set(d.media_sources()) == {"kinect2:room/depth", "kinect2:room/color"}
+        assert set(d.media_sources()) == {"kinect2:room/depth", "kinect2:room/color",
+                                         "kinect2:room/people"}
         assert d.sinks == ()
         assert d.telemetry.size == (W, H)
         assert until(lambda: (d.watch(), d.telemetry.focal)[1] == pytest.approx(FX))   # measured while watched

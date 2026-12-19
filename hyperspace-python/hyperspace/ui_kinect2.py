@@ -21,8 +21,10 @@ fold after the body fit's at the very end of the pane, closed until opened:
 fold open or closed (a body mask following the first person asks too,
 `bodymask.<n>.body`); how many were seen and kept, what the pose model runs
 on and costs; each person's number, state, confidence, joints and place;
-everyone seen from the front; the most kept; **forget** (everyone gets new
-numbers). The most kept is this run's and not saved.
+everyone seen from the front; the most kept; *cut by depth* (Vision is shown
+only the infrared nearer than the cut's far, the cloud's `far` until moved;
+**cloud's far** gives it back); **forget** (everyone gets new numbers). The
+most kept and the cut are this run's and not saved.
 
 Each control above is a ``request`` command through the panel's client (`surface.kinects`),
 served on the device's own thread. Ids are `kinect.*`, as the 360's pane's:
@@ -61,8 +63,12 @@ PEOPLE_TIP = ("Finds everyone in the sensor's infrared picture with Apple Vision
               "in view.")
 CROWD_TIP = ("Everyone found, seen from the sensor and mirrored as the cloud: bright while in view, "
              "faint while they coast; each with their number and their left hand ringed.")
-PEOPLE_NOT_SAVED = ("the most kept is this run's: it is not saved. Which body a body mask "
-                    "follows is the mask's own (its body)")
+PEOPLE_NOT_SAVED = ("the most kept and the cut are this run's: not saved. Which body a body "
+                    "mask follows is the mask's own (its body)")
+CUT_FAR_MAX = 8.0                   # metres, the cut far's top (the placement's far's)
+CUT_TIP = ("Vision is shown only the infrared whose depth, and every depth round it, lies between "
+           "the near and the cut's far: a busy background past it is never found as a person. "
+           "MEDIA's kinect2:<role>/people shows what Vision sees.")
 
 VIDEO_TIPS = ("no video picture",
               ("the colour camera, registered onto the depth (it joins the cloud's colours; "
@@ -189,7 +195,8 @@ def _people(panel, dev, pt, st: dict) -> None:
         K._why(pt.said)
     else:
         K._kv("found", f"{len(ps)} kept · {pt.found} seen · {pt.device or '—'}")
-        K._kv("cost", f"{pt.ms:.1f} ms · {pt.rate:.0f} /s · {pt.drops} dropped")
+        cut = f" · cut {pt.cut_ms:.2f} ms" if pt.settings.cut else ""
+        K._kv("cost", f"{pt.ms:.1f} ms{cut} · {pt.rate:.0f} /s · {pt.drops} dropped")
     if pt.error:
         K._why(pt.error)
     for p in ps:
@@ -200,10 +207,32 @@ def _people(panel, dev, pt, st: dict) -> None:
                  "%d people", "The most people kept at once: the surest first", whole=True)
     if got.changed:
         pt.settings.max_people = int(got.value)
+    _cut(panel, dev, pt.settings)
     if ui.chip("forget##kinect.people.reset"):
         pt.reset()
     K._tip("Forget everyone: the next frame's people get new numbers")
     K._why(PEOPLE_NOT_SAVED)
+
+
+def _cut(panel, dev, s) -> None:
+    """The cut by the depth: on or off, and its far, the cloud's until moved
+    (then **cloud's far** gives it back)."""
+    changed, on = ui.checkbox("cut by depth##kinect.people.cut", bool(s.cut))
+    if changed:
+        s.cut = on
+    K._tip(CUT_TIP)
+    if not s.cut:
+        return
+    o = dev.options
+    far = float(o.far if s.cut_far is None else s.cut_far)
+    label = "cut far" + (" · the cloud's" if s.cut_far is None else "")
+    got = K._field(panel, "people.cut_far", label, far, o.near + 0.05, CUT_FAR_MAX, "%.2f m",
+                   "Vision sees only what is nearer than this")
+    if got.changed:
+        s.cut_far = float(got.value)
+    if s.cut_far is not None and ui.chip("cloud's far##kinect.people.cut_far_reset"):
+        s.cut_far = None
+    K._tip("The cut's far back to the cloud's")
 
 
 def _where(p) -> str:

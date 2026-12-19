@@ -220,3 +220,25 @@ def test_the_people_fold_asks_only_while_on_and_keeps_its_settings(
     pt._asked = float("-inf")                                   # forget the asks so far
     d.run(d.click("kinect.people.fold"), d.park(), d.wait(2))
     assert "kinect.people.on" not in d.rects and pt.wanted       # closed, still asked
+
+
+def test_the_people_fold_cuts_by_depth_at_the_clouds_far_until_moved(rig, monkeypatch):
+    """Cut by depth is on; its far is the cloud's until the field moves it,
+    and cloud's far gives it back. Off, the far is not shown. Nothing is
+    asked of the sensor."""
+    dev = _with_trackers(Dev())
+    dev.options = kinect2spec.Options(far=3.2)
+    s = dev.people_tracker.settings
+    p = Pane(rig, monkeypatch, dev, height=2600)
+    d = p.d
+    d.run(d.click("kinect.people.fold"), d.park(), d.wait(1))
+    assert s.cut and s.cut_far is None
+    assert "kinect.people.cut_far" in d.rects and "kinect.people.cut_far_reset" not in d.rects
+    d.run(d.enter("kinect.people.cut_far", 2.5))
+    assert s.cut_far == pytest.approx(2.5)
+    d.run(d.park(), d.wait(1))
+    d.run(d.click("kinect.people.cut_far_reset"), d.park(), d.wait(1))
+    assert s.cut_far is None
+    d.run(d.click("kinect.people.cut"), d.park(), d.wait(1))
+    assert not s.cut and "kinect.people.cut_far" not in d.rects
+    assert dev.asked == [] and dev.placed == []
