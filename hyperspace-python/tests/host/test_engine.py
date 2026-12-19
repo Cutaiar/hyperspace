@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -154,3 +155,50 @@ def test_a_panel_process_attaches_to_the_engine_draws_its_frames_and_goes(rig):
     assert "panel.2" not in st.stdout                         # its bye ended its session
     assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
 
+
+
+def _panel_sessions(hs) -> set[str]:
+    """The panel sessions the engine lists but its own (``panel``)."""
+    st = hs("engine", "status")
+    assert st.returncode == cli.OK, st.stderr
+    return {line.split()[0] for line in st.stdout.splitlines()
+            if line.startswith("  panel.") and "(panel)" in line}
+
+
+def _panel_pid(hs) -> int | None:
+    st = hs("engine", "status")
+    line = next((x for x in st.stdout.splitlines() if x.startswith("panel: ")), "")
+    found = re.search(r"its own process, pid (\d+)", line)
+    return int(found.group(1)) if found else None
+
+
+def _within(what, within: float = ASK_S):
+    end = time.monotonic() + within
+    while time.monotonic() < end:
+        got = what()
+        if got:
+            return got
+        time.sleep(0.2)
+    raise AssertionError(f"not within {within} s")
+
+
+@pytest.mark.slow
+@pytest.mark.timeout(UP_S + 8 * ASK_S)
+def test_an_engine_supervises_its_panel_process_and_starts_it_again_when_killed(rig):
+    hs, base, _home = rig
+    pid = _started(hs("engine", "start", "--no-window", "--panel", "process", "--wait", str(UP_S),
+                      timeout=UP_S + 10), base)
+    first = _within(lambda: _panel_sessions(hs))              # the panel said hello
+    panel = _panel_pid(hs)
+    assert panel is not None and daemon.alive(panel)
+    os.kill(panel, signal.SIGKILL)
+    second = _within(lambda: (got := _panel_sessions(hs)) and not got & first and got)
+    again = _panel_pid(hs)
+    assert again is not None and again != panel                # started again, and said hello again
+    got = hs("panel", "restart")
+    assert got.returncode == cli.OK and got.stdout.startswith("panel: its own process"), got.stderr
+    _within(lambda: (got := _panel_sessions(hs)) and not got & second)
+    last = _panel_pid(hs)
+    assert last is not None and last != again
+    assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
+    assert _gone(last)                                          # the panel goes with it
