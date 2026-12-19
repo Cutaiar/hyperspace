@@ -80,11 +80,14 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
     surface.__dict__.setdefault("graph_opened", {})[at] = opened
     if held is None or held[0] != key or held[3] is not deck:  # DEBT: graph-built-whole-on-a-shape-change
         slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
+        reuse = (held[4] if held is not None and len(held) > 4 and held[3] is deck
+                 else graphview.Reuse())
         view = graphview.build(table, reg, router, devices, render, spec, slots=slots or (),
-                               groups=groups, open_clusters=open_ids, meta_groups=meta_groups)
+                               groups=groups, open_clusters=open_ids, meta_groups=meta_groups,
+                               reuse=reuse)
         clouds = rgraph.cloud_roles(getattr(getattr(gs, "renderer", None), "cloud_source", None))
         held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck), clouds=clouds),
-                deck)
+                deck, reuse)
         held[2].pin_pictures = {pin: name for pin in view.pins
                                 if (name := graphview.pin_picture(view, pin)) is not None}
         _pictures(held[2])

@@ -439,7 +439,15 @@ class View:
         if hit is None:
             return None
         n = self.node(hit[0])
-        return None if n is None else (n, n.port(hit[1]))
+        if n is None:
+            return None
+        # each node's ports by id, kept while its port list is the same list
+        # of the same length (a built view's lists are only added to or replaced)
+        kept = self.__dict__.setdefault("_ports", {})
+        at = kept.get(id(n))
+        if at is None or at[0] is not n.ports or at[1] != len(n.ports):
+            at = kept[id(n)] = (n.ports, len(n.ports), {q.id: q for q in reversed(n.ports)})
+        return n, at[2].get(hit[1])
 
     def made_of(self) -> tuple:
         """What the memos below were worked out from: these very lists, at
