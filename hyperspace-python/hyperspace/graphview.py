@@ -1407,8 +1407,14 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         nodes[n.id] = n
         return n
 
+    def spec_of(nid: str, pid: str) -> _PortSpec | None:
+        """Node `nid`'s first port `pid`, as `VNode.port` finds it."""
+        return next((q for q in specs.get(nid, ()) if q.id == pid), None)
+
+    specs: dict[str, list[_PortSpec]] = {}      # each node's ports, made VPorts once all are in
+
     def add_port(n: VNode, port: _PortSpec) -> _PortSpec:
-        n.ports.append(port)
+        specs.setdefault(n.id, []).append(port)
         for pin in port.pins:
             view.pins[pin] = (n.id, port.id)
             pin_type[pin] = port.type
@@ -1442,7 +1448,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         first = n.kind == "device" and n.id == f"device:{n.role}"
         if first:
             pin = add_source(n, addr, name, kind, group, bipolar)
-            port = n.port(pin)
+            port = spec_of(n.id, pin)
             if port is not None:
                 port.layer = layer
         else:
@@ -1745,12 +1751,12 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     # a macro's knob port sits above its bus output
     for n in nodes.values():
         if n.kind == "macro":
-            n.ports.sort(key=lambda q: q.direction == OUT)
+            specs.get(n.id, []).sort(key=lambda q: q.direction == OUT)
     # the faces pattern's params in one run: the selector, the mix and the
     # eight inputs (`_sub_group`'s "pattern"), then its media
     for pat in nodes.values():
         if pat.kind == "render" and kind_of(pat.id.partition(":")[2]) == PATTERN_KIND:
-            pat.ports.sort(key=lambda q: (q.param is not None,
+            specs.get(pat.id, []).sort(key=lambda q: (q.param is not None,
                                           q.param is not None and q.group == "media"))
 
     # ---- the cables ----
@@ -1862,7 +1868,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             view.cables.append(VCable(cable_id(f"lane:{li}>{env}"), src, dst, TRIGGER,
                                       ref=(li, env), kind="lane", off=mute or not running,
                                       label=f"lane {li + 1} fires env {env}{why}",
-                                      addr=seq_node.port(src).addr))
+                                      addr=spec_of(SEQ, src).addr))
     # each wire of the section, as it stands, a render cable —
     # `ground`'s from the Ground node, a wire into a
     # window this Mac has not open dormant (it builds nothing)
@@ -1917,7 +1923,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     # ---- what is patched; the nodes in column order ----
     hit = {c.src_port for c in view.cables} | {c.dst_port for c in view.cables}
     for n in nodes.values():
-        n.ports = [q.port(hit) for q in n.ports]
+        n.ports = [q.port(hit) for q in specs.get(n.id, ())]
     wires: dict[str, int] = {}                  # each node's cable count
     for c in view.cables:
         for nid in {node_of(view, c.src_port), node_of(view, c.dst_port)}:
@@ -2223,8 +2229,8 @@ def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str]
 
     def valued(n: VNode) -> VNode:
         ref = node_ref(n.ref, pad)
-        if n.said and ref is not None:
-            ref = replace(ref, said=n.said)
+        if ref is not None and is_a(n.ref, "PointCloud"):
+            ref = replace(ref, said=getattr(n, "said", ""))
         return _with(n, ref=ref, home=home(n), outside=outside(n),
                      words=node_words(n, view.spec, clouds))
     nodes = {id(n): valued(n) for n in view.nodes}

@@ -3420,9 +3420,9 @@ class _CloudGL:
 
 
 _CLOUD_DEFAULT = CloudState()
-# what a cloud node says of itself on GRAPH (`cloud_said`, the view's `VNode.said`)
 
-# what a cloud node says of itself on GRAPH (`PointCloud.said`)
+
+# what a cloud node says of itself on GRAPH (`cloud_said`, the view's `VNode.said`)
 CLOUD_NO_DEVICE = "no device: pick one on its menu"
 CLOUD_NOT_LISTED = "{role} is not on this Mac"
 CLOUD_WAITING = "{role}: waiting for points"

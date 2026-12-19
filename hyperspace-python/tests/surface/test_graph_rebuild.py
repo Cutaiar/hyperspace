@@ -112,3 +112,17 @@ def test_a_clouds_words_are_its_view_nodes_and_its_render_node_is_left_alone():
             assert getattr(n.ref, "said", "") == ""
             assert r.api.graph(r.me).node(n.id).ref.said == n.said
         graph_edits.as_cold(r, [])
+
+
+def test_a_clouds_words_are_never_what_its_render_node_was_left_saying():
+    from types import SimpleNamespace
+
+    from hyperspace import graph as rgraph
+    from hyperspace.graphmodel import VNode, node_said
+    cloud = rgraph.PointCloud("cloud.1", "cam")
+    cloud.said = "cam: waiting for points"          # left on it by a build before
+    assert node_said(VNode("render:cloud.1", "render", "cloud", ref=cloud)) == ""
+    assert node_said(VNode("render:cloud.1", "render", "cloud", ref=cloud, said="x")) == "x"
+    assert node_said(SimpleNamespace(ref=cloud)) == ""             # a node from before a reload
+    other = SimpleNamespace(said="its own")
+    assert node_said(VNode("render:x.1", "render", "x", ref=other)) == "its own"
