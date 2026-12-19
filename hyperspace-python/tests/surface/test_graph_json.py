@@ -356,3 +356,15 @@ def test_a_layered_row_is_shadowed_once_an_invariant_row_takes_its_control_and_f
     r.table.remove(inv)
     _step(r)
     assert not shadowed()
+
+
+def test_what_a_client_kept_is_let_go_when_the_functions_that_read_it_are_new(tunnel, monkeypatch):
+    from hyperspace import graphview
+    r = tunnel
+    r.api.graph(r.me)
+    monkeypatch.setattr(graphview, "_sub_group", lambda pid, p: "reloaded")   # a reload's new function
+    r.table.add(routing.Binding("lfo:0", "shape.1.speed", "push", 0.25))
+    view = r.api.graph(r.me)
+    groups = {p.group for n in view.nodes for p in n.ports
+              if p.id.startswith("param:") and r.reg.get(p.param) is not None}
+    assert groups == {"reloaded"}

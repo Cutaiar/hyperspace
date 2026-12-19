@@ -1325,7 +1325,8 @@ class Reuse:
     the build's nodes) and its port's group (`_sub_group`), by its id and
     group, both read off the id; good while the registry's params hold (its
     add / remove serial: whether an id is an effect's is read off the effect
-    files), let go when it moves. And whether a layered row is shadowed by
+    files) and the functions that read them are the same (a reload makes new
+    ones), let go when either moves. And whether a layered row is shadowed by
     an invariant control (`shadowing`)."""
 
     def __init__(self) -> None:
@@ -1337,8 +1338,8 @@ class Reuse:
 
     def shadowing(self, key: tuple) -> dict[str, bool]:
         """Whether a layered row's control is invariant (`Bindings.is_invariant`),
-        by its source: good while the invariant rows' sources, the MIDI roles
-        and the desk's profile hold (`key`)."""
+        by its source: good while the invariant rows' sources, the MIDI roles,
+        the desk's profile and `is_invariant` itself hold (`key`)."""
         if key != self.shadow_key:
             self.shadow_key, self.shadow = key, {}
         return self.shadow
@@ -1670,7 +1671,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     depth_of = {b.target for b in routes}
     depth_of |= {s.depth[1] for m in macros.values() for s in m.subs if s.depth is not None}
 
-    kept = (reuse if reuse is not None else Reuse()).holding((getattr(reg, "serial", len(reg)),))
+    kept = (reuse if reuse is not None else Reuse()).holding(
+        (getattr(reg, "serial", len(reg)), owner_id, _sub_group))
 
     def param_port(pid: str, p: Param) -> VPort:
         typ = TRIGGER if p.kind is Kind.TRIGGER else VALUE
@@ -1754,7 +1756,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     inv_rows = table.invariant_rows() if hasattr(table, "invariant_rows") else []
     shadows = kept.shadowing((tuple(x.source for x in inv_rows),
                               tuple(getattr(table, "midi_roles", ()) or ()),
-                              getattr(table, "profile", None)))
+                              getattr(table, "profile", None),
+                              getattr(type(table), "is_invariant", None)))
     for b in setters:
         # a layered row on an invariant control never acts
         shadowed = False
