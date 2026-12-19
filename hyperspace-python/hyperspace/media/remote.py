@@ -55,6 +55,16 @@ engine's rate, locked half a frame behind it. `tools/picture_spike` measures
 the share seen with the real reader (``--read paced``); a stand-in of two
 jittered 60 Hz loops checks it on Linux (`tests/media/test_remote_pictures.py`).
 
+**Pacing** (`Pacing`, the panel's ``--pace``, else ``machine.json``'s
+``panel.pace``; `PACINGS`). How the panel's loop meets the display and the
+engine: ``paced`` (the default) sleeps `Pictures.wait()` with the swap not
+waiting on the display; ``vsync`` swaps on the display's refresh and reads
+at the frame's start; ``late`` swaps on the refresh and reads the pictures
+after the panel is drawn, just before it is rendered (`Pictures.late`,
+`Pictures.read`); ``shown`` is ``paced`` while output 1's picture is shown
+(`Pictures.shown`) and ``vsync`` while not. `tools/picture_spike.pacing`
+measures them against each other.
+
 **The canvas out** (`GraphOut`). While the engine reads ``panel:graph`` from
 this panel (the ``graph`` share's ``wanted``, asked as a hold is), the
 canvas tap (`outputs.CanvasTap`) is armed each frame, so `replay.grab`
@@ -98,6 +108,10 @@ LET_GO_S = 0.5            # a picture no page asked for this long is let go
 REFUSED_S = 1.0           # a picture the engine refused is asked again after this
 WHOLE_S = 0.25            # a whole picture is asked again this often: which it is and its corners follow the engine
 PATTERN = (32, 18)        # the stand-in's test pattern, texels (scaled to the answer's size)
+
+PACED, VSYNC, LATE, SHOWN = "paced", "vsync", "late", "shown"
+PACINGS = (PACED, VSYNC, LATE, SHOWN)
+FLOOR_S = 1 / 240         # a frame's least time, whatever the swap waits for
 
 NODE, EFFECT, THUMB, CANVAS, HUE = "node", "effect", "thumb", "canvas", "hue"
 SWATCH, PATCH, WIRE, CHANNEL, GLYPH = "swatch", "patch", "wire", "channel", "glyph"
@@ -205,10 +219,19 @@ class Feed:
         self.pace = pace
         self.seen = Seen()
         self.tex: Any = None
+        self.resized = False     # a late read left a frame of another size to the next early one
         self.used = 0.0          # when a page last asked for it
 
-    def read(self) -> Any:
+    def read(self, late: bool = False) -> Any:
+        """The newest frame made this feed's texture. `late`: the frame's
+        draw already names the texture, so a frame of another size (whose
+        texture is made anew, the old one freed) is left to the next early
+        read (`resized`)."""
         f = self.source.gl_poll()
+        if late and f is not None and self.tex is not None and _size(f) != tuple(self.tex.size):
+            self.resized = True
+            return self.tex
+        self.resized = False
         self.seen.read(int(getattr(self.source, "signalled", 0)))
         self.tex = self.textures.texture(self.server, f) if f is not None else None
         return self.tex
@@ -217,6 +240,13 @@ class Feed:
         drop = getattr(self.source, "_drop", None) or getattr(self.source, "close", None)
         if drop is not None:
             live._quiet(drop)
+
+
+def _size(f: MediaFrame) -> tuple[int, int]:
+    if f.tex_size is not None:
+        return int(f.tex_size[0]), int(f.tex_size[1])
+    px = f.pixels
+    return (0, 0) if px is None else (int(px.shape[1]), int(px.shape[0]))
 
 
 class _Ask:
@@ -267,6 +297,7 @@ class Pictures:
         self.wishes: dict[str, _Wish] = {}
         self.feeds: dict[str, Feed] = {}       # server → its reader
         self.asks = 0                          # asks sent to the engine
+        self.late = False                      # the frame's read is `read(late=True)`, before rendering
         self.make_glyphs = glyphs if glyphs is not None else _shape_glyphs
         self.glyphs: Any = None                # the shape glyphs, made on the first ask
         self._graph_at = -math.inf
@@ -398,11 +429,18 @@ class Pictures:
         feed = self.feeds.get(server) if server is not None else None
         return feed.pace.wait(self.clock()) if feed is not None and feed.pace is not None else 0.0
 
+    @property
+    def shown(self) -> bool:
+        """Does a page draw output 1's picture (the inset, the backdrop, its node)?"""
+        return any(w.kind == CANVAS for w in self.wishes.values())
+
     def frame(self) -> None:
         """What the pages asked for last frame asked of the engine when due
         (see the module's holds), what none asked for let go, the canvas's
         want asked, the glyphs made once drawn, and every server's newest
-        frame read. Never raises."""
+        frame read; with `late`, only a new server's and one a late read
+        left (`Feed.resized`), the rest read by `read(late=True)` before the
+        frame renders. Never raises."""
         now = self.clock()
         for key in [k for k, w in self.wishes.items() if now - w.used >= LET_GO_S]:
             del self.wishes[key]
@@ -443,10 +481,21 @@ class Pictures:
             pace = Pace()
             self.feeds[server] = Feed(server, self.open_feed(server, pace), self.textures, pace)
         for feed in self.feeds.values():
-            try:
-                feed.read()
-            except Exception:  # noqa: BLE001 — a picture that will not read draws nothing
-                feed.tex = None
+            if not self.late or feed.tex is None or feed.resized:
+                self._read(feed, False)
+
+    def read(self, late: bool = True) -> None:
+        """Every server's newest frame read into its texture; `late`: after
+        the frame's draw named the textures (see `Feed.read`). Never raises."""
+        for feed in self.feeds.values():
+            self._read(feed, late)
+
+    @staticmethod
+    def _read(feed: Feed, late: bool) -> None:
+        try:
+            feed.read(late)
+        except Exception:  # noqa: BLE001 — a picture that will not read draws nothing
+            feed.tex = None
 
     def _due(self, w: _Wish, a: _Ask, names: dict[str, str], now: float) -> bool:
         """Is `a` (of `w`, `names` on it) to be asked of the engine now (see
@@ -573,6 +622,50 @@ class _NoGlyphs:
 
     def want(self) -> None:
         pass
+
+
+class Pacing:
+    """How the panel's loop keeps pace (see the module's pacing): `mode`
+    one of `PACINGS`; `interval(n)` sets the window's swap interval
+    (``glfw.swap_interval``), called only when it changes. `before(pics)`
+    starts a frame (the interval set, `pics.late` set, the sleep slept),
+    `after()` ends it: a frame takes `floor` at least, so a driver that
+    does not honour the interval never runs the loop away."""
+
+    def __init__(self, mode: str, interval: Callable[[int], None], *, floor: float = FLOOR_S,
+                 sleep: Callable[[float], None] = time.sleep,
+                 clock: Callable[[], float] = time.perf_counter):
+        if mode not in PACINGS:
+            raise ValueError(f"no pacing {mode!r}: {', '.join(PACINGS)}")
+        self.mode, self.interval, self.floor = mode, interval, floor
+        self.sleep, self.clock = sleep, clock
+        self.vsync: bool | None = None       # whether the interval last set was 1
+        self.began = clock()
+
+    def wants_vsync(self, shown: bool) -> bool:
+        return self.mode in (VSYNC, LATE) or (self.mode == SHOWN and not shown)
+
+    def before(self, pics: Any) -> None:
+        v = self.wants_vsync(bool(pics.shown))
+        if v != self.vsync:
+            self.interval(1 if v else 0)
+            self.vsync = v
+        pics.late = self.mode == LATE
+        if not v:
+            wait = pics.wait()
+            if wait > 0:
+                self.sleep(wait)
+        self.began = self.clock()
+
+    def after(self) -> None:
+        spare = self.floor - (self.clock() - self.began)
+        if spare > 0:
+            self.sleep(spare)
+
+
+def pacing_of(chosen: Any) -> str:
+    """The pacing a word names (a flag's, ``machine.json``'s), else `PACED`."""
+    return chosen if chosen in PACINGS else PACED
 
 
 class GraphOut:

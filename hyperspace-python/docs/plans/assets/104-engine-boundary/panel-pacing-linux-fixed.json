@@ -1,0 +1,398 @@
+{
+ "tool": "tools/picture_spike/pacing",
+ "machine": {
+  "system": "Linux",
+  "machine": "x86_64",
+  "python": "3.14.6",
+  "moderngl": "5.12.0"
+ },
+ "gl": "llvmpipe (LLVM 20.1.2, 256 bits)",
+ "args": {
+  "paces": "paced,vsync,late",
+  "insets": "on",
+  "display": "sim",
+  "hz": 60.0,
+  "ppm": 0.0,
+  "work": 6.0,
+  "spike": 0,
+  "spike_ms": 25.0,
+  "seconds": 8.0,
+  "repeat": 4,
+  "option": "s3",
+  "out": "320x180"
+ },
+ "cells": [
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "paced",
+   "inset": "on",
+   "hz": 60.1,
+   "seen": 0.9938,
+   "seen_worst_s": 1.0,
+   "read_ms": [
+    10.627496,
+    11.653164
+   ],
+   "swap_ms": [
+    16.67022,
+    17.798526
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    21.116124,
+    21.237736
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.521852,
+    20.443097
+   ],
+   "cpu_ms": 6.642,
+   "cpu_ms_per_s": 417.2,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "vsync",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.9938,
+   "seen_worst_s": 1.0,
+   "read_ms": [
+    16.187973,
+    18.770671
+   ],
+   "swap_ms": [
+    31.658638,
+    31.793327
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    31.549913,
+    31.661951
+   ],
+   "missed": 1,
+   "gap_ms": [
+    16.666356,
+    16.775846
+   ],
+   "cpu_ms": 6.637,
+   "cpu_ms_per_s": 415.6,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 0,
+   "pace": "late",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.7453,
+   "seen_worst_s": 0.7333,
+   "read_ms": [
+    1.435699,
+    6.626121
+   ],
+   "swap_ms": [
+    10.792841,
+    11.044572
+   ],
+   "on_screen": 0.7453,
+   "screen_ms": [
+    10.682313,
+    10.800979
+   ],
+   "missed": 1,
+   "gap_ms": [
+    16.66651,
+    16.755484
+   ],
+   "cpu_ms": 6.574,
+   "cpu_ms_per_s": 408.7,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "paced",
+   "inset": "on",
+   "hz": 60.1,
+   "seen": 0.9938,
+   "seen_worst_s": 0.9833,
+   "read_ms": [
+    10.49991,
+    11.047123
+   ],
+   "swap_ms": [
+    16.525764,
+    17.192997
+   ],
+   "on_screen": 0.9317,
+   "screen_ms": [
+    18.492634,
+    18.623996
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.546935,
+    19.404881
+   ],
+   "cpu_ms": 6.614,
+   "cpu_ms_per_s": 414.3,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "vsync",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.9938,
+   "seen_worst_s": 1.0,
+   "read_ms": [
+    16.888298,
+    21.77983
+   ],
+   "swap_ms": [
+    32.281954,
+    32.430775
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    32.17118,
+    32.320997
+   ],
+   "missed": 1,
+   "gap_ms": [
+    16.666379,
+    16.745431
+   ],
+   "cpu_ms": 6.62,
+   "cpu_ms_per_s": 412.4,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 1,
+   "pace": "late",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.7474,
+   "seen_worst_s": 0.7458,
+   "read_ms": [
+    2.989783,
+    6.441856
+   ],
+   "swap_ms": [
+    12.314194,
+    12.642526
+   ],
+   "on_screen": 0.7474,
+   "screen_ms": [
+    12.19528,
+    12.328091
+   ],
+   "missed": 1,
+   "gap_ms": [
+    16.665062,
+    16.831879
+   ],
+   "cpu_ms": 6.599,
+   "cpu_ms_per_s": 410.5,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 2,
+   "pace": "paced",
+   "inset": "on",
+   "hz": 60.3,
+   "seen": 0.9938,
+   "seen_worst_s": 0.9833,
+   "read_ms": [
+    10.666078,
+    11.767671
+   ],
+   "swap_ms": [
+    16.712118,
+    17.928013
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    27.289732,
+    27.416192
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.512045,
+    19.517053
+   ],
+   "cpu_ms": 6.638,
+   "cpu_ms_per_s": 418.3,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 2,
+   "pace": "vsync",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.9938,
+   "seen_worst_s": 1.0,
+   "read_ms": [
+    9.239644,
+    10.43058
+   ],
+   "swap_ms": [
+    24.728162,
+    24.846891
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    24.612405,
+    24.735852
+   ],
+   "missed": 1,
+   "gap_ms": [
+    16.667166,
+    16.769308
+   ],
+   "cpu_ms": 6.616,
+   "cpu_ms_per_s": 414.5,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 2,
+   "pace": "late",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.9938,
+   "seen_worst_s": 1.0,
+   "read_ms": [
+    7.609316,
+    8.632622
+   ],
+   "swap_ms": [
+    17.11366,
+    19.002695
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    17.007099,
+    17.123198
+   ],
+   "missed": 1,
+   "gap_ms": [
+    16.668387,
+    18.556683
+   ],
+   "cpu_ms": 6.605,
+   "cpu_ms_per_s": 413.0,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 3,
+   "pace": "paced",
+   "inset": "on",
+   "hz": 60.1,
+   "seen": 0.9938,
+   "seen_worst_s": 0.9833,
+   "read_ms": [
+    10.515822,
+    11.239129
+   ],
+   "swap_ms": [
+    16.553353,
+    17.747248
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    22.406642,
+    22.527848
+   ],
+   "missed": null,
+   "gap_ms": [
+    16.542396,
+    20.277943
+   ],
+   "cpu_ms": 6.619,
+   "cpu_ms_per_s": 414.7,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 3,
+   "pace": "vsync",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.9938,
+   "seen_worst_s": 1.0,
+   "read_ms": [
+    8.25662,
+    8.674171
+   ],
+   "swap_ms": [
+    23.768113,
+    23.895899
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    23.667541,
+    23.782605
+   ],
+   "missed": 1,
+   "gap_ms": [
+    16.66577,
+    16.74347
+   ],
+   "cpu_ms": 6.609,
+   "cpu_ms_per_s": 411.9,
+   "screens": []
+  },
+  {
+   "option": "s3",
+   "readers": 1,
+   "repeat": 3,
+   "pace": "late",
+   "inset": "on",
+   "hz": 59.9,
+   "seen": 0.9938,
+   "seen_worst_s": 0.9833,
+   "read_ms": [
+    14.509162,
+    15.63594
+   ],
+   "swap_ms": [
+    24.014195,
+    24.130007
+   ],
+   "on_screen": 0.9938,
+   "screen_ms": [
+    23.914184,
+    24.020809
+   ],
+   "missed": 1,
+   "gap_ms": [
+    16.665838,
+    16.725822
+   ],
+   "cpu_ms": 6.606,
+   "cpu_ms_per_s": 412.5,
+   "screens": []
+  }
+ ]
+}

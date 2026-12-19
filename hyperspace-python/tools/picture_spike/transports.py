@@ -21,7 +21,8 @@ receives the first two and sends the third.
 - ``s3``, shared memory: the sending end is the app's own
   `media.publish.NdiOut`, its double pixel-pack-buffer readback, sending
   through a `common.ShmSender` instead of NDI; the receiving end copies the
-  newest slot out and uploads it.
+  newest slot out and uploads it, and hears when each frame landed (the
+  ring's signals) as a Syphon reader hears Syphon's.
 
 A receiving end hands back a `media.frame.MediaFrame` the app's
 `media_tex.MediaTextures` turns into a texture, so the cost of that last
@@ -208,13 +209,25 @@ class ShmOut(Out):
 
 
 class ShmIn(In):
-    def __init__(self, desc, ctx, **_):
+    """`pace` (a `media.remote.Pace`) hears when each frame landed, from the
+    ring's signals, as a Syphon reader's hears Syphon's; `signalled` counts
+    them."""
+
+    def __init__(self, desc, ctx, pace=None, **_):
         self.ring = C.ShmRing(desc["shm"])
         self.seq, self.last = 0, None
+        self.pace, self.signalled = pace, 0
+        self.landed: dict[int, int] = {}     # each frame heard, by its stamp: when it landed, ns
+        self.src = self             # where the reader looks for `signalled`, as on a Syphon reader
 
     def frame(self):
         from hyperspace.media.frame import MediaFrame
 
+        for q, stamp, t in self.ring.signals(self.signalled):
+            self.signalled = q
+            self.landed[stamp] = t
+            if self.pace is not None:
+                self.pace.signal(t / 1e9)
         seq, px = self.ring.read(self.seq)
         if px is not None:
             self.seq = seq

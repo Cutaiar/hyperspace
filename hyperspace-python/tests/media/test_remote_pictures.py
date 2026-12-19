@@ -579,6 +579,144 @@ def test_a_named_syphon_source_is_one_per_server_and_outlives_the_scans():
     assert src.running
 
 
+# ---- pacing: how the panel's loop meets the display and the engine
+
+
+class Pics:
+    """What `Pacing` reads of the pictures: whether the inset is shown and how long to sleep."""
+
+    def __init__(self, shown: bool = True, wait: float = 0.005):
+        self.shown, self._wait, self.late = shown, wait, None
+
+    def wait(self) -> float:
+        return self._wait
+
+
+def _pacing(mode: str):
+    set_to: list[int] = []
+    slept: list[float] = []
+    clock = Clock(10.0)
+    pacing = R.Pacing(mode, set_to.append, sleep=slept.append, clock=clock)
+    return pacing, set_to, slept, clock
+
+
+def test_paced_never_waits_on_the_display_sleeps_to_the_pictures_and_keeps_a_floor():
+    pacing, set_to, slept, clock = _pacing(R.PACED)
+    pics = Pics(wait=0.005)
+    for _ in range(3):
+        pacing.before(pics)
+        clock.t += 0.001
+        pacing.after()
+    assert set_to == [0]                        # set once, never again
+    assert slept == [0.005, pytest.approx(R.FLOOR_S - 0.001)] * 3
+    assert pics.late is False
+
+
+def test_vsync_and_late_swap_on_the_refresh_and_sleep_only_to_the_floor_and_late_reads_before_rendering():
+    for mode, late in ((R.VSYNC, False), (R.LATE, True)):
+        pacing, set_to, slept, clock = _pacing(mode)
+        pics = Pics()
+        pacing.before(pics)
+        clock.t += 0.0166                       # the swap waited for the refresh
+        pacing.after()
+        assert set_to == [1] and slept == []
+        assert pics.late is late
+        pacing.before(pics)
+        clock.t += 0.001                        # a driver that does not wait
+        pacing.after()
+        assert slept == [pytest.approx(R.FLOOR_S - 0.001)]
+
+
+def test_shown_paces_while_the_inset_is_shown_and_swaps_on_the_refresh_while_not():
+    pacing, set_to, slept, _clock = _pacing(R.SHOWN)
+    pics = Pics(shown=False)
+    for shown in (False, True, True, False):
+        pics.shown = shown
+        pacing.before(pics)
+        pacing.after()
+    assert set_to == [1, 0, 1]
+    assert slept == [R.FLOOR_S, 0.005, R.FLOOR_S, 0.005, R.FLOOR_S, R.FLOOR_S]
+
+
+def test_a_pacing_is_one_of_the_named_and_an_unknown_word_is_the_default():
+    with pytest.raises(ValueError):
+        R.Pacing("adaptive", lambda n: None)
+    assert R.pacing_of("late") == R.LATE
+    assert R.pacing_of(None) == R.pacing_of("nonsense") == R.PACED
+
+
+def test_a_late_panel_reads_its_pictures_before_rendering_not_in_its_frame(seam, ctx):
+    tex = ctx.texture((64, 36), 4)
+    out = seam.loop.out("hyperspace onair", ctx)
+    out.publish(tex, 1.0)
+    polls = []
+    opened = seam.pics.open_feed
+
+    def counted(server, pace):
+        src = opened(server, pace)
+        poll = src.gl_poll
+        src.gl_poll = lambda: (polls.append(server), poll())[1]
+        return src
+
+    seam.pics.open_feed = counted
+
+    def page():
+        seam.pics.ask("canvas", ["on_air"])
+        seam.pics.picture("canvas", "on_air")
+
+    page()
+    _frames(seam, 2, pages=page)
+    early = len(polls)
+    assert early == 2                           # a frame reads each feed
+    seam.pics.late = True
+    _frames(seam, 3, pages=page)
+    assert len(polls) == early                  # a late frame reads no feed it has read before
+    seam.pics.read()
+    assert len(polls) == early + 1
+    assert seam.pics.picture("canvas", "on_air")["glo"] == tex.glo
+
+
+class Sized:
+    def __init__(self, size):
+        self.size = size
+
+
+def test_a_late_read_of_a_frame_of_another_size_is_left_to_the_next_early_read():
+    sizes = [(64, 36)]
+
+    class Source:
+        signalled = 0
+
+        def gl_poll(self):
+            self.signalled += 1
+            return SimpleNamespace(tex_size=sizes[0], pixels=None)
+
+    class Textures:
+        def texture(self, name, f):
+            return Sized(f.tex_size)
+
+    feed = R.Feed("onair", Source(), Textures())
+    first = feed.read()
+    assert feed.read(late=True) is not first    # same size: read late
+    sizes[0] = (128, 72)
+    kept = feed.tex
+    assert feed.read(late=True) is kept and feed.resized
+    assert feed.read().size == (128, 72) and not feed.resized
+
+
+def test_the_panel_process_paces_by_its_flag_else_this_macs_setting_else_the_default(tmp_path):
+    from hyperspace import machinestore, panelmain
+
+    assert panelmain.pace_of(panelmain._args([]), tmp_path) == R.PACED
+    machinestore.write(tmp_path, machinestore.PANEL, {panelmain.PACE_KEY: "late"})
+    assert panelmain.pace_of(panelmain._args([]), tmp_path) == R.LATE
+    assert panelmain.pace_of(panelmain._args(["--pace", "shown"]), tmp_path) == R.SHOWN
+    machinestore.write(tmp_path, machinestore.PANEL, {panelmain.PACE_KEY: "adaptive"})
+    assert panelmain.pace_of(panelmain._args([]), tmp_path) == R.PACED
+    with pytest.raises(SystemExit):
+        panelmain._args(["--pace", "adaptive"])
+
+
 # ---- the engine's side: the canvas's pictures, wires and pages
 
 
