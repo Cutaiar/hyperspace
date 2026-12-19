@@ -1754,15 +1754,14 @@ class FxChain:
         finally:
             self.ctx.enable(moderngl.BLEND)
 
-    def field_range(self, tex: moderngl.Texture) -> float:
-        """The largest magnitude field texture `tex` holds — what a thumbnail
-        scales by, so a field of small values (a cell's push, a measure at a
-        small Scale) shows its shape, not mid-grey. Reduced on the GPU: each of
-        `FIELD_SAMPLE`'s texels is the largest magnitude over its whole region
-        of the field (`FIELD_MAX`; a vector's x and y, a scalar's x), so a
-        field repeating at the sample's spacing is not read at its zero
-        crossings alone; a few kilobytes read back.
-        0 for an empty field."""
+    def field_range_buffer(self) -> moderngl.Buffer:
+        """A buffer one `field_range_begin` reads its reduction into."""
+        return self.ctx.buffer(reserve=FIELD_SAMPLE[0] * FIELD_SAMPLE[1] * 16, dynamic=True)
+
+    def field_range_begin(self, tex: moderngl.Texture, buf: moderngl.Buffer) -> None:
+        """The reduction of field texture `tex` (see `field_range`) copied by
+        the GPU into `buf`, with no wait: `field_range_end` reads it some
+        frames on, when the GPU has long finished with it."""
         got = getattr(self, "_field_sample", None)
         if got is None:
             t = self.ctx.texture(FIELD_SAMPLE, 4, dtype="f4")
@@ -1780,9 +1779,32 @@ class FxChain:
             vao.render(moderngl.TRIANGLES, vertices=3)
         finally:
             self.ctx.enable(moderngl.BLEND)
-        v = np.frombuffer(fbo.read(components=4, dtype="f4"), np.float32)
+        fbo.read_into(buf, components=4, dtype="f4")
+
+    @staticmethod
+    def field_range_end(buf: moderngl.Buffer) -> float:
+        """The largest magnitude in what `field_range_begin` put in `buf`; 0
+        for an empty field."""
+        v = np.frombuffer(buf.read(), np.float32)
         m = float(np.nanmax(v[0::4])) if v.size else 0.0
         return m if np.isfinite(m) else 0.0
+
+    def field_range(self, tex: moderngl.Texture) -> float:
+        """The largest magnitude field texture `tex` holds — what a thumbnail
+        scales by, so a field of small values (a cell's push, a measure at a
+        small Scale) shows its shape, not mid-grey. Reduced on the GPU: each of
+        `FIELD_SAMPLE`'s texels is the largest magnitude over its whole region
+        of the field (`FIELD_MAX`; a vector's x and y, a scalar's x), so a
+        field repeating at the sample's spacing is not read at its zero
+        crossings alone; a few kilobytes read. 0 for an empty field. The read
+        waits for the GPU's whole queue: the frame thread uses
+        `field_range_begin` and `field_range_end` frames apart instead."""
+        buf = self.field_range_buffer()
+        try:
+            self.field_range_begin(tex, buf)
+            return self.field_range_end(buf)
+        finally:
+            buf.release()
 
     def upscale(self, tex: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
         """`tex` stretched over `dst`'s viewport through its LINEAR sampler

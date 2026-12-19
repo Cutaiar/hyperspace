@@ -1785,27 +1785,42 @@ def _field_thumb(frame: Frame, node) -> moderngl.Texture | None:
 
 
 FIELD_RANGE_EVERY = 30      # frames between a field thumbnail's measures of its range
+FIELD_RANGE_LAG = 8         # frames a measure's copy is left before it is read
 
 
 def _thumb_gain(frame: Frame, name: str, made: moderngl.Texture) -> float:
     """A field thumbnail's gain: 1 over the field's largest magnitude
-    (`FxChain.field_range`), so its shape fills the grey whatever its scale
-    — measured every `FIELD_RANGE_EVERY` frames, a read back being a stall
-    (between, the last measure). 1 for an empty field; within 1/64 … 4096.
+    (`FxChain.field_range_begin`), so its shape fills the grey whatever its
+    scale — measured every `FIELD_RANGE_EVERY` frames; between, the last
+    measure. The GPU copies the reduction into a buffer and it is read
+    `FIELD_RANGE_LAG` frames on: a read straight after waits for the GPU's
+    whole queue, 100 ms and more on a loaded frame. 1 until the first
+    measure is read, and for an empty field; within 1/64 … 4096.
 
     The count is of frames (`Renderer._thumbnails` adds one a frame), not of
     thumbnails: counted per thumbnail, seven field nodes measured each other
-    every four frames between them — a read back, and so a whole-frame stall,
-    nearly every frame (~10–17 ms of field-wave-slow's). Counted per frame,
-    the fields first seen together are measured together: one stall per
-    `FIELD_RANGE_EVERY` frames."""
+    every four frames between them. Counted per frame, the fields first seen
+    together are measured together."""
     keep = frame.r.__dict__.setdefault("_field_gains", {})
     n = frame.r.__dict__.get("_thumb_frames", 0)
-    got = keep.get(name)
-    if got is None or n - got[0] >= FIELD_RANGE_EVERY:
-        m = frame.r.fx.field_range(made)
-        got = keep[name] = (n, 1.0 if m <= 0.0 else min(max(1.0 / m, 1.0 / 64.0), 4096.0))
-    return got[1]
+    fx = frame.r.fx
+    st = keep.get(name)
+    if st is None:
+        if len(keep) >= FIELD_GAINS_KEPT:
+            old = keep.pop(next(iter(keep)))
+            old["buf"].release()
+        st = keep[name] = {"gain": 1.0, "at": None, "issued": None, "buf": fx.field_range_buffer()}
+    if st["issued"] is not None and n - st["issued"] >= FIELD_RANGE_LAG:
+        m = fx.field_range_end(st["buf"])
+        st["gain"] = 1.0 if m <= 0.0 else min(max(1.0 / m, 1.0 / 64.0), 4096.0)
+        st["issued"] = None
+    if st["issued"] is None and (st["at"] is None or n - st["at"] >= FIELD_RANGE_EVERY):
+        fx.field_range_begin(made, st["buf"])
+        st["issued"] = st["at"] = n
+    return st["gain"]
+
+
+FIELD_GAINS_KEPT = 64       # field thumbnails' measures kept (a buffer each)
 
 
 # the card is put through an effect at twice a thumbnail's size, so the
