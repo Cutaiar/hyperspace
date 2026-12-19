@@ -1385,7 +1385,7 @@ def test_what_json_cannot_hold_is_made_so_and_never_raises():
     doc = {"nan": math.nan, "inf": -math.inf, "spectrum": np.arange(3, dtype=np.float32),
            "mode": _Mode.ON, 3: "three"}
     got = wire_server.decode(wire_server.encode(doc))
-    assert got == {"nan": None, "inf": None, "spectrum": [0.0, 1.0, 2.0], "mode": "_Mode.ON", "3": "three"}
+    assert got == {"nan": None, "inf": None, "spectrum": [0.0, 1.0, 2.0], "mode": "on", "3": "three"}
 
 
 @pytest.mark.parametrize(("doc", "named"), [

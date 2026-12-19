@@ -159,8 +159,11 @@ import stat
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import Any
+
+import orjson
 
 from ... import __version__
 from ...daemon import alive
@@ -332,18 +335,41 @@ def _write_private(path: Path, text: str) -> None:
 # a dataclass, an enum member, bytes, a callable, a live object, a key that
 # is not words); NaN, ±inf, tuples and arrays are carried as `encode` says.
 # None of these needs `zmq`: the panel suite's encoded mode reads them too.
+#
+# Both are orjson's, at C speed, and fall to the standard library's `json`
+# for what orjson does not do as `json` does, so a message reads back the
+# same through either (tests/surface/test_wire_json.py). `encode` writes NaN
+# and ±inf as null itself; it hands `encode_json` what orjson refuses: an
+# int past 64 bits, a dict key that is not words, a lone surrogate, a float
+# subclass, and a dataclass or a datetime (passed on to `_listed`, which
+# refuses them), as anything else `_listed` refuses. Its text differs from
+# `encode_json`'s only in spelling: a character past ASCII as UTF-8 (``"é"``,
+# not ``"\u00e9"``), DEL unescaped, and an exponent without a leading zero
+# (``1e-7``, not ``1e-07``). An `Enum` member, which `unfit` names, goes as
+# its value by both, as orjson writes it. `decode` hands `json.loads` what orjson cannot
+# read (a NaN or ±inf literal, a number past a float, a byte-order mark, a
+# lone surrogate, text that is not UTF-8) and a message with a run of 19 or
+# more digits, since orjson reads an int past 64 bits as a float.
 
 SEPARATORS = (",", ":")
+_ORJSON = orjson.OPT_PASSTHROUGH_DATACLASS | orjson.OPT_PASSTHROUGH_DATETIME
+# every digit as "0", every other byte as " ": a run of `_LONG` in a message
+# so mapped is a run of that many digits in it
+_DIGITS = bytes(0x30 if 0x30 <= b <= 0x39 else 0x20 for b in range(256))
+_LONG = b"0" * 19
+_LONG_TEXT = re.compile(r"\d{19}", re.ASCII)
 
 
 def _finite(x: Any) -> Any:
     """`x` with every float JSON cannot hold (NaN, ±inf) as None, an array
-    (a stream's spectrum) as its list, and anything else it cannot hold as
-    its words."""
+    (a stream's spectrum) as its list, an `Enum` member as its value, and
+    anything else it cannot hold as its words."""
     if hasattr(x, "tolist"):
         return _finite(x.tolist())
     if isinstance(x, View):
         return _finite(x.to_json())
+    if isinstance(x, Enum):
+        return _finite(x.value)
     if isinstance(x, float):
         return x if math.isfinite(x) else None
     if isinstance(x, dict):
@@ -366,16 +392,34 @@ def _listed(x: Any) -> Any:
     raise TypeError(type(x).__name__)
 
 
-def encode(doc: Any) -> bytes:
-    """`doc` as strict JSON; never raises: what JSON cannot hold is made so (`_finite`)."""
+def encode_json(doc: Any) -> bytes:
+    """`doc` as strict JSON by the standard library's `json`, ASCII only;
+    never raises: what JSON cannot hold is made so (`_finite`)."""
     try:  # DEBT: wire-spectrum-whole
         return json.dumps(doc, separators=SEPARATORS, allow_nan=False, default=_listed).encode()
     except (ValueError, TypeError):
         return json.dumps(_finite(doc), separators=SEPARATORS, allow_nan=False).encode()
 
 
+def encode(doc: Any) -> bytes:
+    """`doc` as strict JSON, UTF-8; never raises: what JSON cannot hold is
+    made so (`_finite`). Read back, it equals `encode_json`'s."""
+    try:
+        return orjson.dumps(doc, default=_listed, option=_ORJSON)
+    except orjson.JSONEncodeError:
+        return encode_json(doc)
+
+
 def decode(data: bytes | str) -> Any:
-    """A message `encode` wrote, read back; raises ValueError on one that is not JSON."""
+    """A message `encode` wrote, read back as `json.loads` reads it; raises
+    ValueError on one that is not JSON."""
+    long = (_LONG_TEXT.search(data) is not None if isinstance(data, str)
+            else _LONG in data.translate(_DIGITS))
+    if not long:
+        try:
+            return orjson.loads(data)
+        except orjson.JSONDecodeError:
+            pass
     return json.loads(data)
 
 
@@ -610,7 +654,7 @@ class Server:
 
     def _fed(self, s: Session, body: bytes, lanes: Lanes) -> None:
         try:
-            got = json.loads(body).get("lanes")
+            got = decode(body).get("lanes")
         except (ValueError, AttributeError, RecursionError):
             got = None
         if not isinstance(got, dict) or len(got) > MAX_LANES:

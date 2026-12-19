@@ -64,6 +64,11 @@ dependencies = [
     # its WebSocket's handshake and frames. Pure Python, no dependencies; never
     # imported by the app
     "websockets>=13",
+    # the control API's JSON (hyperspace/surface/wire/server.py: `encode`,
+    # `decode`): GRAPH's whole view and every message the server and the
+    # panel's side send, at C speed. A wheel for each platform and Python the
+    # lock names
+    "orjson>=3.10",
 ]
 
 [dependency-groups]

@@ -241,6 +241,38 @@ def _the_landing_never_runs_out_of_time(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _the_wire_reads_alike(monkeypatch):
+    """Every message a test puts through the wire's JSON (`wire.server.encode`,
+    the server's and the panel's side alike) reads back, by the standard
+    library's `json` and by `wire.server.decode`, as the same document the
+    standard library's encoding does (`encode_json`): the same keys in the
+    same order, the same values of the same types. The messages are checked
+    at the test's end, so a timed encode pays only their keeping."""
+    import json
+    import sys
+
+    from hyperspace.surface.wire import server
+
+    real = server.encode
+    sent: list = []
+
+    def encode(doc):
+        sent.append(doc)
+        return real(doc)
+
+    monkeypatch.setattr(server, "encode", encode)
+    remote = sys.modules.get("hyperspace.surface.wire.remote")   # imports zmq: only when a test has
+    if remote is not None:
+        monkeypatch.setattr(remote, "encode", encode)
+    yield
+    for doc in sent:
+        data = real(doc)
+        want = json.dumps(json.loads(server.encode_json(doc)))
+        assert json.dumps(json.loads(data)) == want, data[:200]
+        assert json.dumps(server.decode(data)) == want, data[:200]
+
+
+@pytest.fixture(autouse=True)
 def _no_real_process_list(monkeypatch):
     """No test reads the machine's process list: `ps -axo …` answers with no
     rows, unless the test patches `subprocess.run` itself (a later setattr

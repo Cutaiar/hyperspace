@@ -16,11 +16,14 @@ the apply) and a client holds GRAPH's view as one in another process does
   **build** (`graphread.read` building the view and the client's copy,
   which the in-process panel pays too), **tables** (`graphmodel.Tables` and
   `view_readings`), **json** (`graphmodel.view_json`), **encode**
-  (`wire.server.encode`), **send** (a ROUTER as the server's hands the bytes
+  (`wire.server.encode`, orjson), **send** (a ROUTER as the server's hands the bytes
   to libzmq, NOBLOCK, over ipc), and **wire**: tables + json + encode +
   send, what a client in another process costs the frame beyond the build;
-- **take**: the client reading the whole view back (`Held.take`), in the
-  panel's process, not the engine's;
+- **stdlib**: the same answer encoded by the standard library's `json`
+  (`wire.server.encode_json`), for scale: not on the frame;
+- **decode** and **take**: the client reading the whole view back
+  (`wire.server.decode`, then `Held.take`), in the panel's process, not the
+  engine's;
 - **steady**: a frame whose shape held, its answer p50 in KB and its
   `graph_json` and encoding p50 in ms, beside **in-process**: the panel's
   own read (`Surface.graph`) p50 in ms.
@@ -32,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import json
 import shutil
 import statistics
 import sys
@@ -138,7 +140,9 @@ def shape_change(r: SimpleNamespace, opened: list[str], send: Any = None,
     another process made of the new view, stage by stage (`STAGES`), in ms,
     as `Surface.graph_json` and the server pay them; ``send`` 0 without a
     `wire`. Also ``kb``, the whole view's size, and ``take``, the client's
-    reading of it. `clock` times each stage: the wall's by default;
+    reading of it (``decode``, then ``take``), and ``stdlib``, the same answer encoded by the standard
+    library's `json` (`wire.server.encode_json`), the yardstick the budget
+    test measures the stages by. `clock` times each stage: the wall's by default;
     `time.thread_time`, the thread's own CPU time, leaves out the time
     another process held the CPU."""
     if r.route in r.table.bindings:
@@ -157,10 +161,11 @@ def shape_change(r: SimpleNamespace, opened: list[str], send: Any = None,
     out["json"], doc = _timed(graphmodel.view_json, view, tables, clock=clock)
     answer = {"op": "read", "ask": 1, "read": [{"v": {"shape": 1, "serial": 0, "view": doc}}]}
     out["encode"], data = _timed(wire_server.encode, answer, clock=clock)
+    out["stdlib"] = _timed(wire_server.encode_json, answer, clock=clock)[0]
     out["send"] = _timed(send, data)[0] if send is not None else 0.0
     out["kb"] = len(data) / 1024.0
-    got = json.loads(data)["read"][0]["v"]
-    out["take"] = _timed(graphmodel.Held().take, got)[0]
+    out["decode"], got = _timed(wire_server.decode, data)
+    out["take"] = _timed(graphmodel.Held().take, got["read"][0]["v"])[0]
     return out
 
 
@@ -185,7 +190,7 @@ def measure(name: str, changes: int, frames: int, opened_all: bool) -> dict[str,
             costs.append(ms)
             r.step()
             direct.append(_timed(r.api.graph, r.me, opened)[0])
-    med = {k: statistics.median(x[k] for x in runs) for k in (*STAGES, "kb", "take")}
+    med = {k: statistics.median(x[k] for x in runs) for k in (*STAGES, "kb", "stdlib", "decode", "take")}
     med["wire"] = statistics.median(wire_ms(x) for x in runs)
     med["steady_kb"], med["steady_ms"] = statistics.median(sizes), statistics.median(costs)
     med["in_process"] = statistics.median(direct)
@@ -202,11 +207,11 @@ def main() -> None:
     rows = [(name, measure(name, args.changes, args.frames, args.opened))
             for name in (args.patches or patches())]
     rows.sort(key=lambda x: -x[1]["kb"])
-    cols = ("KB", *STAGES, "wire", "take", "steady KB", "steady ms", "in-process")
+    cols = ("KB", *STAGES, "wire", "stdlib", "decode", "take", "steady KB", "steady ms", "in-process")
     print("| patch | " + " | ".join(cols) + " |")
     print("|---|" + "---:|" * len(cols))
     for name, m in rows:
-        vals = (m["kb"], *(m[k] for k in STAGES), m["wire"], m["take"], m["steady_kb"], m["steady_ms"], m["in_process"])
+        vals = (m["kb"], *(m[k] for k in STAGES), m["wire"], m["stdlib"], m["decode"], m["take"], m["steady_kb"], m["steady_ms"], m["in_process"])
         print(f"| {name} | " + " | ".join(f"{v:.1f}" if i == 0 else f"{v:.2f}" for i, v in enumerate(vals))
               + " |")
 
