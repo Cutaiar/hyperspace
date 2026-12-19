@@ -86,12 +86,31 @@ def test_pixels_upload_only_when_the_frame_moves(ctx):
     a = mt.texture("a", f)
     assert mt.texture("a", f) is a and mt.uploads == 1
     assert a.size == (8, 4) and mt.flipped("a")
-    assert mt.texture("a", MediaFrame(_rgba(8, 4, BLUE), 1.5, 1)) is a and mt.uploads == 2
+    b = mt.texture("a", MediaFrame(_rgba(8, 4, BLUE), 1.5, 1))      # a moved frame: the next texture
+    assert b is not a and mt.uploads == 2
     bigger = mt.texture("a", MediaFrame(_rgba(16, 8), 2.0, 2))     # a new size: a new texture
     assert bigger.size == (16, 8) and mt.uploads == 3
     assert mt.texture("a", None) is None and mt.uploads == 3
     mt.release()
     assert mt.texture("a", MediaFrame(_rgba(16, 8), 2.0, 2)) is not None and mt.uploads == 4
+    mt.release()
+
+@pytest.mark.slow
+def test_uploads_take_turns_through_a_ring_of_textures(ctx):
+    """Each moved frame goes into the next of `UPLOAD_RING` textures, so a
+    write never lands in the one the GPU is reading for the frame before; the
+    fourth frame is back in the first, and each texture holds its own frame."""
+    from hyperspace.media_tex import UPLOAD_RING, MediaTextures
+
+    mt = MediaTextures(ctx)
+    got = [mt.texture("a", MediaFrame(_rgba(8, 4, (i * 40, 0, 0)), float(i), i))
+           for i in range(UPLOAD_RING + 1)]
+    assert len({id(t) for t in got[:UPLOAD_RING]}) == UPLOAD_RING
+    assert got[UPLOAD_RING] is got[0] and mt.uploads == UPLOAD_RING + 1
+    assert np.frombuffer(got[1].read(), np.uint8)[0] == 40
+    assert mt.texture("a", MediaFrame(_rgba(8, 4), float(UPLOAD_RING), UPLOAD_RING)) is got[1]
+    again = mt.texture("a", MediaFrame(_rgba(16, 8), 9.0, 9))      # a new size: a new ring
+    assert again.size == (16, 8) and mt.texture("a", MediaFrame(_rgba(16, 8), 9.0, 9)) is again
     mt.release()
 
 @pytest.mark.slow

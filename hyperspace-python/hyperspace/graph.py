@@ -5202,6 +5202,9 @@ class CutNode(Node):
 _SEGMENT_DEFAULT = SegmentState()
 
 
+SEGMENT_MASK_RING = 3         # mask textures a segment node writes in turn (frames the GPU holds in flight)
+
+
 class SegmentNode(Node):
     """A segment: `segment.1`,
     `segment.2` …, its `image` cut into a foreground and a background by a
@@ -5252,6 +5255,7 @@ class SegmentNode(Node):
 
     def __init__(self, name: str, image: Node | None = None, after: tuple[Node, ...] = ()):
         super().__init__(name, after, image=image)
+        self._slot = -1               # the mask ring's texture the newest result went into
         self._raw = None              # the texture the newest result went into …
         self._uploaded = -1           # … and that result's index
         self._prev: np.ndarray | None = None    # the smoothed matte, for the next
@@ -5333,7 +5337,12 @@ class SegmentNode(Node):
             return None
         mask, index, size = got
         size = (int(size[0]), int(size[1]))
-        tex, _ = frame.r._frame_target(self.name + "#mask", size, components=1)
+        if index != self._uploaded:
+            # a result goes into the next of the ring's textures, never the one
+            # the GPU is still reading for the frame before: a write into a
+            # texture in use waits for the GPU
+            self._slot = (self._slot + 1) % SEGMENT_MASK_RING
+        tex, _ = frame.r._frame_target(self._mask_key(self._slot), size, components=1)
         if index != self._uploaded or tex is not self._raw:
             # (the smoothed matte is kept in float: re-quantised each result,
             # a smooth near 1 would stall short of the new value for good —
@@ -5350,6 +5359,11 @@ class SegmentNode(Node):
             tex.write(up.tobytes(), alignment=1)
             self._raw, self._uploaded = tex, index
         return tex
+
+    def _mask_key(self, slot: int) -> str:
+        """The frame-target key of ring texture `slot`: the first is
+        `<name>#mask`, the others `<name>#mask.<slot>`."""
+        return self.name + ("#mask" if slot == 0 else f"#mask.{slot}")
 
     def _feather(self, frame: Frame, raw: moderngl.Texture, index: int,
                  st: SegmentState) -> moderngl.Texture:

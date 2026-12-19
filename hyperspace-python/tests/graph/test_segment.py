@@ -237,6 +237,25 @@ def test_the_worker_is_fed_what_moved_and_reached_only_through_the_renderer(ctx)
     assert "masks" not in graph_imports
 
 
+def test_each_result_goes_into_the_next_of_three_mask_textures(ctx):
+    # a result is written into the next texture of a ring, never the one the
+    # GPU may still be reading; a frame with no new result writes nothing
+    w = FakeWorker(np.full((2, 2), 255, np.uint8))
+    r = _renderer(ctx, _sources(), [("channel.a", "segment.1.image"),
+                                    ("segment.1.mask", "output.2.image")], worker=w)
+    s = _s()
+    seen = []
+    for k in range(G.SEGMENT_MASK_RING + 1):
+        w.set(np.full((2, 2), 255 - k, np.uint8))
+        _draw(ctx, r, s, size=(8, 8), t=k / 60)
+        node = r._graph.nodes["segment.1"]
+        seen.append(node._raw)
+    assert len({id(t) for t in seen[:G.SEGMENT_MASK_RING]}) == G.SEGMENT_MASK_RING
+    assert seen[G.SEGMENT_MASK_RING] is seen[0]
+    _draw(ctx, r, s, size=(8, 8), t=1.0)
+    assert node._raw is seen[0]
+
+
 def test_smooth_near_one_still_reaches_the_new_matte(ctx):
     # `segment.smooth` keeps the smoothed matte in float: at 0.99 a region that
     # leaves (255 -> 0) decays all the way to 0, and one that arrives to 255,

@@ -50,7 +50,7 @@ duck-typed (`pixels`, `texture`, `tex_size`, `frame`, `t`, `size`)."""
 from __future__ import annotations
 
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import moderngl
@@ -60,6 +60,7 @@ from .glsl import KEY_RAMP
 
 TEX_2D, TEX_RECT = 0x0DE1, 0x84F5      # = media.frame's (a GPU frame's `tex_target`)
 PREVIEW_W = 320                        # the widest a MEDIA page preview is uploaded
+UPLOAD_RING = 3                        # textures an uploading channel takes in turn (frames the GPU holds in flight)
 WRAPPERS = 32                          # GPU frames' wrappers kept, every channel's together
 
 # how a channel's picture fills a frame of another shape: `channels.FITS`,
@@ -170,6 +171,8 @@ class _Slot:
     key: tuple | None = None                 # the (frame, t) written into it
     flipped: bool = True                     # what `texture` last returned is an upload
     fbo: moderngl.Framebuffer | None = None  # on `tex`: a rectangle frame's blit lands here
+    ring: list = field(default_factory=list)  # the uploads' textures, taken in turn (`tex` is the newest)
+    turn: int = 0                            # the ring's index of the newest
 
 
 class MediaTextures:
@@ -209,9 +212,11 @@ class MediaTextures:
             slot.flipped = False
             return self._wrapped(int(f.texture), (int(f.tex_size[0]), int(f.tex_size[1])),
                                  int(getattr(f, "tex_gen", 0)))
-        tex = self._owned(slot, tuple(f.size))
+        size = tuple(f.size)
         key = (f.frame, f.t)
-        if slot.key != key:
+        tex = slot.tex
+        if slot.key != key or tex is None or tuple(tex.size) != size:
+            tex = self._next_upload(slot, size)
             tex.write(f.pixels)
             tex.build_mipmaps()
             slot.key = key
@@ -244,9 +249,48 @@ class MediaTextures:
             wrappers.popitem(last=False)[1].release()     # the wrapper only: not the source's texture
         return tex
 
+    def _next_upload(self, slot: _Slot, size: tuple[int, int]) -> moderngl.Texture:
+        """The texture the channel's next uploaded frame goes into: the next
+        of `UPLOAD_RING` at `size`, so the write never lands in the texture
+        the GPU is still reading for the frame before (a write into a
+        texture in use waits for the GPU to finish with it). The ring is made
+        again when the size changes."""
+        if slot.ring and tuple(slot.ring[0].size) != size:
+            self._free(slot)
+        if not slot.ring and slot.tex is not None:
+            self._free(slot)                       # a rectangle frame's own texture
+        if len(slot.ring) < UPLOAD_RING:
+            tex = self.ctx.texture(size, 4)
+            tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
+            tex.repeat_x = tex.repeat_y = False
+            slot.ring.append(tex)
+            slot.turn = len(slot.ring) - 1
+        else:
+            slot.turn = (slot.turn + 1) % UPLOAD_RING
+            tex = slot.ring[slot.turn]
+        slot.tex = tex
+        return tex
+
+    @staticmethod
+    def _release(slot: _Slot) -> None:
+        """Every texture and framebuffer the slot made, released once."""
+        seen = set()
+        for res in (slot.fbo, slot.tex, *slot.ring):
+            if res is not None and id(res) not in seen:
+                seen.add(id(res))
+                res.release()
+
+    def _free(self, slot: _Slot) -> None:
+        """The slot's textures released and forgotten."""
+        self._release(slot)
+        slot.fbo, slot.tex, slot.key = None, None, None
+        slot.ring, slot.turn = [], 0
+
     def _owned(self, slot: _Slot, size: tuple[int, int]) -> moderngl.Texture:
         """The channel's own texture at `size`: made again (empty) when the
         size changed."""
+        if slot.ring:
+            self._free(slot)                       # the uploads' ring gives way to the blit's texture
         tex = slot.tex
         if tex is None or tuple(tex.size) != size:
             for res in (slot.fbo, tex):
@@ -355,10 +399,7 @@ class MediaTextures:
         keep = set(letters)
         for slots in (self._slots, getattr(self, "_previews", {})):
             for c in [c for c in slots if c not in keep]:
-                slot = slots.pop(c)
-                for res in (slot.fbo, slot.tex):
-                    if res is not None:
-                        res.release()
+                self._release(slots.pop(c))
         for c in [c for c in self._shown if c not in keep]:
             del self._shown[c]
 
@@ -366,9 +407,7 @@ class MediaTextures:
         """Every texture made here, and every wrapper, released; the next
         `texture` uploads afresh."""
         for slot in [*self._slots.values(), *getattr(self, "_previews", {}).values()]:
-            for res in (slot.fbo, slot.tex):
-                if res is not None:
-                    res.release()
+            self._release(slot)
         for tex in getattr(self, "_wrappers", {}).values():
             tex.release()
         self._slots, self._previews, self._shown = {}, {}, {}
