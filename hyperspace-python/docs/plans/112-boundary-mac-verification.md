@@ -187,5 +187,63 @@ Each of these is a pass or a fail, by hand:
 
 ## 5. Findings
 
-To fill in after the run: one row per estimate, with the measured number, pass
-or fail, and the JSON file.
+Run on the owner's M3 Max, macOS 26, on power, the night before a show
+(2026-12-19), on `main` at 398ffaf0. Only the built-in screen (ProMotion,
+120 Hz) was attached. Files are in `docs/plans/assets/112-boundary-mac/`.
+
+**R0, the show rehearsal, did not pass.** It stopped on the first fail, as
+the plan asks. What it found:
+
+- A plain `hyperspace` launch is a whole engine of its own and replaces
+  `hyperspace engine start`'s, so a second launch closed the first.
+- The first 20 s after an engine starts run at 5–10 fps while things warm up,
+  with a few half-second hangs; after a patch load, one 250 ms hang.
+- The Hypercube patch settles at 17 ms. The patches with a camera, a mask or
+  Vision do not: `datamosh-playground-base-mask` 38 ms, `flow/flow-obstacle`
+  27 ms mean with spikes of 65–165 ms (`camera-stall/`).
+- On the mask patch the frame thread spent 39 % of its time in
+  `glTexSubImage2D`: a decoded frame written from memory into a texture is
+  synchronous in Apple's GL, 11 ms for 1280 × 720 (`writes-0.json`). Filling
+  the texture from a buffer costs 0.13 ms and takes the patch to 22 ms
+  (`writes-1.json`, `W1-frames.json`). A ring of three textures did nothing.
+  The fix is PR #838.
+- On `flow/flow-obstacle` the GPU passes total 3–4 ms; the frame thread
+  waits in `glReadPixels` (14 %, the readback that feeds Vision) and spends
+  about 40 % in Python. Reading back into a buffer took the wait to 7 % and
+  changed no frame time. The 130–165 ms spikes are unexplained: the owner
+  suspects other programs on the machine, which was not checked.
+- `kill -USR1` writes nothing to the stall log in engine mode, and the log
+  records only stalls of 2 s or more.
+- `os.stat` takes 2–5 % of the frame thread's time; the caller is unknown.
+
+**R1–R4**
+
+| # | Measured | Pass line | Result | File |
+|---|---|---|---|---|
+| E1 | slot p99 4.73 ms with 2 clients (serve alone 0.65; 5.89 with 1; 0.92 with none); round trip 21 ms | ≤ 2 ms | **fail** | `control-cost.json` |
+| E2 | not measured: `control_cost.py` has no flooding client | no frame over 16.7 ms | – | – |
+| E3 | frame p50 +0.02 ms (1 client), +0.39 ms (2 idle); each kind CPU p50 ≤ 0.073 ms, GPU p50 ≤ 0.078 ms. The Syphon publisher raised `NSOpenGLContextNotFoundException` on every publish, so the copy may not have run | ≤ 0.5 ms; kinds ≤ 0.1 ms | numbers pass, **inconclusive** | `share-cost.json`, `share-kinds.json` |
+| E4 | no case of its own; holding output 1 costs ≤ 0.4 ms (same publisher error) | ≤ 1 ms | **inconclusive** | `share-cost.json` |
+| E5 | 24.9 % seen in every cell, every pace, at 60 and 118 Hz alike; Linux read 99.6 % | ≥ 95 % | **fail** as measured; the constant figure points at how the harness counts | `pacing-builtin-120*.json` |
+| E6 | `shown` 24.8 % seen; hidden-inset CPU 750–765 ms/s at 120 Hz against 400 ms/s at 60 Hz; `vsync`, `late` and `shown` fell to 62 Hz with 1200+ missed frames in the second repeat and in the spike run | `shown` ≥ 95 %, no hitch | **fail** | `pacing-builtin-120*.json` |
+| E7 | on kinect-mirror: route 5.60, cable 6.04, node 5.89, param 5.71 ms | route ≤ 3, any edit ≤ 6 | **fail** (route; cable by 0.04) | `graph-build.txt` |
+| E8 | whole send 2.53 ms (tables 0.22, json 1.92, encode 0.20, send 0.15); budget test passes | ≤ 4 ms | **pass** | `graph-json.txt`, `graph-json-budget.txt` |
+| E9 | not run (panel in its own process) | 0 missing, 0 repeated | – | – |
+| E10 | not run | no gap ≥ 16.7 ms | – | – |
+| E11 | the tool prints no per-id figure | ≤ 10 µs per id | – | – |
+| E12 | not run | ≤ 300 ms | – | – |
+| E13 | not run | 0 frames over 16.7 ms in 5 min | – | – |
+
+Not run: the built-in screen at 60 Hz (a display-mode change), the external
+screen (not attached), R5–R7 and R8. The pacing runs with `--work 18` and
+`--spike 30 --spike-ms 25` are in `pacing-builtin-120-work18.json` and
+`pacing-builtin-120-spike.json`.
+
+**What the results decide (§4)**
+
+- R3 did not reach 95 %: `shown` does not become the default; `paced` stays.
+  The 24.9 % needs one look at how `seen` is counted before it is believed.
+- R5–R7 did not run: `--panel process` stays off the default.
+- R4: the route edit is over 3 ms: the shape delta is planned.
+- R2: E4 has no figure of its own, and the Syphon publisher did not run: the
+  decision waits for a run where it does.

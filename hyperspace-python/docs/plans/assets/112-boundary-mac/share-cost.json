@@ -1,0 +1,146 @@
+{
+ "gl": "Apple M3 Max",
+ "size": [
+  1920,
+  1080
+ ],
+ "publisher": "syphon",
+ "frames": 300,
+ "cases": [
+  {
+   "clients": 0,
+   "state": "idle",
+   "frame_ms": {
+    "p50": 2.285,
+    "p99": 3.749,
+    "mean": 2.443
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.001,
+    "p99": 0.007,
+    "mean": 0.001
+   },
+   "atlas_frames_ms": {},
+   "published": {}
+  },
+  {
+   "clients": 1,
+   "state": "idle",
+   "frame_ms": {
+    "p50": 2.305,
+    "p99": 5.037,
+    "mean": 2.544
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.016,
+    "p99": 0.049,
+    "mean": 0.02
+   },
+   "atlas_frames_ms": {
+    "p50": 2.31,
+    "p99": 6.03,
+    "mean": 2.509
+   },
+   "published": {
+    "onair": 360,
+    "nodes 1": 90
+   }
+  },
+  {
+   "clients": 1,
+   "state": "active",
+   "frame_ms": {
+    "p50": 2.413,
+    "p99": 3.861,
+    "mean": 2.581
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.016,
+    "p99": 0.403,
+    "mean": 0.094
+   },
+   "atlas_frames_ms": {
+    "p50": 2.503,
+    "p99": 4.086,
+    "mean": 2.661
+   },
+   "published": {
+    "onair": 360,
+    "nodes 1": 90
+   }
+  },
+  {
+   "clients": 2,
+   "state": "idle",
+   "frame_ms": {
+    "p50": 2.674,
+    "p99": 4.744,
+    "mean": 2.675
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.019,
+    "p99": 0.056,
+    "mean": 0.024
+   },
+   "atlas_frames_ms": {
+    "p50": 2.646,
+    "p99": 5.4,
+    "mean": 2.676
+   },
+   "published": {
+    "onair": 360,
+    "nodes 1": 90
+   }
+  },
+  {
+   "clients": 2,
+   "state": "active",
+   "frame_ms": {
+    "p50": 2.492,
+    "p99": 3.804,
+    "mean": 2.593
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.018,
+    "p99": 0.414,
+    "mean": 0.097
+   },
+   "atlas_frames_ms": {
+    "p50": 2.552,
+    "p99": 3.413,
+    "mean": 2.64
+   },
+   "published": {
+    "onair": 360,
+    "nodes 1": 90
+   }
+  },
+  {
+   "clients": 1,
+   "state": "panel",
+   "frame_ms": {
+    "p50": 3.242,
+    "p99": 5.044,
+    "mean": 3.373
+   },
+   "shared_frame_cpu_ms": {
+    "p50": 0.055,
+    "p99": 1.61,
+    "mean": 0.387
+   },
+   "atlas_frames_ms": {
+    "p50": 4.065,
+    "p99": 5.331,
+    "mean": 4.103
+   },
+   "published": {
+    "onair": 360,
+    "nodes 1": 90,
+    "effects 1": 90,
+    "thumbs 1": 90,
+    "swatches 1": 90,
+    "patches 1": 90
+   }
+  }
+ ]
+}
