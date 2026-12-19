@@ -86,7 +86,8 @@ def read(surface: Any, by: Any, deck: Any, opened: Iterable[str]) -> graphview.V
                                groups=groups, open_clusters=open_ids, meta_groups=meta_groups,
                                reuse=reuse)
         clouds = rgraph.cloud_roles(getattr(getattr(gs, "renderer", None), "cloud_source", None))
-        held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck), clouds=clouds),
+        held = (key, view, graphview.values(view, pad=gamepads.drawn(surface, deck), clouds=clouds,
+                                            reuse=reuse),
                 deck, reuse)
         held[2].pin_pictures = {pin: name for pin in view.pins
                                 if (name := graphview.pin_picture(view, pin)) is not None}

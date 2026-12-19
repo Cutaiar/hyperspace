@@ -107,7 +107,7 @@ import copy
 import json
 import math
 from collections.abc import Callable, Container, Iterable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
 from . import crops, groupmeta, modbank, modgraph, patches, undo
@@ -1319,6 +1319,22 @@ def frame_of(spec, render_graph=None):
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME})
 
 
+# a node's fields `build` sets before its post pass, but its ports and `ref` (compared by identity)
+_SHELL = tuple(f.name for f in fields(VNode) if f.name not in ("ports", "ref"))
+# a node's fields a client's copy is made of, but its ports, `ref` and its reading (`up`)
+_COPIED = tuple(k for k in _SHELL if k != "up")
+
+
+def _state(r: Any) -> dict[str, Any]:
+    """A stand-in's own state, but its inputs."""
+    return {k: v for k, v in vars(r).items() if k != "inputs"}
+
+
+def _shell(n: VNode, names: tuple[str, ...] = _SHELL) -> tuple:
+    d = n.__dict__
+    return tuple(d[k] for k in names)
+
+
 class _PortSpec:
     """A port as `build` makes it, before the view holds it: what a `VPort`
     is made of (its arguments, but its readings), each node's in the order
@@ -1334,6 +1350,11 @@ class _PortSpec:
         self.id, self.name, self.direction, self.type, self.group = id, name, direction, type, group
         self.pins = pins or (id,)
         self.param, self.addr, self.bipolar, self.layer = param, addr, bipolar, layer
+
+    def key(self, hit: Container[str]) -> tuple:
+        """What `port(hit)` is made of, compared between two builds."""
+        return (self.id, self.name, self.direction, self.type, self.group, self.pins, self.param,
+                self.addr, self.bipolar, self.layer, any(pin in hit for pin in self.pins))
 
     def port(self, hit: Container[str]) -> VPort:
         return VPort(self.id, self.name, self.direction, self.type, self.group,
@@ -1357,6 +1378,24 @@ class Reuse:
         self.group: dict[tuple[str, str], str] = {}
         self.shadow_key: tuple | None = None
         self.shadow: dict[str, bool] = {}
+        # each node of the last build by id: (its fields and its ports' specs, the node)
+        self.nodes: dict[str, tuple[tuple, VNode]] = {}
+        # the client's copies of the last `values`: a node's by its node's id, a cable's by its id
+        self.copies: dict[str, tuple[tuple, VNode]] = {}
+        self.cable_copies: dict[str, tuple[tuple, VCable]] = {}
+        # the render nodes the last build stood in for the renderer's, by name (`_stand_in`)
+        self.stand_ins: dict[str, rgraph.Node] = {}
+
+    def stand_in(self, name: str, fresh: rgraph.Node, kept: dict[str, rgraph.Node]) -> rgraph.Node:
+        """The stand-in for render node `name`: the last build's while it is
+        `fresh`'s kind and holds what `fresh` does but its inputs (which the
+        build sets: `fresh`'s are taken), else `fresh`; told to `kept`."""
+        old = self.stand_ins.get(name)
+        if old is not None and type(old) is type(fresh) and _state(old) == _state(fresh):
+            old.inputs = fresh.inputs
+            fresh = old
+        kept[name] = fresh
+        return fresh
 
     def shadowing(self, key: tuple) -> dict[str, bool]:
         """Whether a layered row's control is invariant (`Bindings.is_invariant`),
@@ -1369,6 +1408,7 @@ class Reuse:
     def holding(self, key: tuple) -> Reuse:
         if key != self.key:
             self.key, self.owner, self.group = key, {}, {}
+            self.copies, self.cable_copies = {}, {}     # a copy's words read the effect files
         return self
 
 
@@ -1390,6 +1430,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     `reuse`: what the client's last build kept (`Reuse`); the view is the
     same with it or without."""
     view = View(spec=spec)
+    kept = (reuse if reuse is not None else Reuse()).holding(
+        (getattr(reg, "serial", len(reg)), owner_id, _sub_group))
     if bus_cuts is None:
         bus_cuts = getattr(render_graph, "bus_cuts", None)
     nodes: dict[str, VNode] = {}
@@ -1604,14 +1646,17 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     hungry = rgraph.hungry(frame)
     refs: dict[str, rgraph.Node] = {}
     stood: set[str] = set()
+    stand_ins: dict[str, rgraph.Node] = {}
     for name in names:
         r = built.get(name)
         if r is None:
             r = _stand_in(name, frame)
             if r is None:
                 continue
+            r = kept.stand_in(name, r, stand_ins)
             stood.add(name)
         refs[name] = r
+    kept.stand_ins = stand_ins
     # a stand-in's inputs are the section's wires into it
     for w in frame.all_wires():
         r, src = refs.get(w.node), refs.get(w.src)
@@ -1698,9 +1743,6 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             want(s.base if s.depth is None else s.depth[1])
     depth_of = {b.target for b in routes}
     depth_of |= {s.depth[1] for m in macros.values() for s in m.subs if s.depth is not None}
-
-    kept = (reuse if reuse is not None else Reuse()).holding(
-        (getattr(reg, "serial", len(reg)), owner_id, _sub_group))
 
     def param_port(pid: str, p: Param) -> _PortSpec:
         typ = TRIGGER if p.kind is Kind.TRIGGER else VALUE
@@ -1922,8 +1964,19 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                   IMAGE, ref=w, kind="render", label=FOLLOWS_SAID))
     # ---- what is patched; the nodes in column order ----
     hit = {c.src_port for c in view.cables} | {c.dst_port for c in view.cables}
-    for n in nodes.values():
-        n.ports = [q.port(hit) for q in specs.get(n.id, ())]
+    was, kept.nodes = kept.nodes, {}
+    for nid, n in list(nodes.items()):
+        mine = specs.get(nid, ())
+        key = (_shell(n), tuple(q.key(hit) for q in mine))
+        old = was.get(nid)
+        if old is not None and old[0] == key and old[1].ref is n.ref:
+            ports = old[1].ports                # the same ports, their readings with them
+            old[1].__dict__.update(n.__dict__)
+            old[1].ports = ports
+            n = nodes[nid] = old[1]
+        else:
+            n.ports = [q.port(hit) for q in mine]
+        kept.nodes[nid] = (key, n)
     wires: dict[str, int] = {}                  # each node's cable count
     for c in view.cables:
         for nid in {node_of(view, c.src_port), node_of(view, c.dst_port)}:
@@ -2215,7 +2268,8 @@ def _with(x: VNode | VCable, **changes: Any) -> Any:
     return out
 
 
-def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str] = ()) -> View:
+def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str] = (),
+           reuse: Reuse | None = None) -> View:
     """`view` as a client may hold it: the same nodes, cables, groups and
     clusters, each `ref` a value (`node_ref`, `cable_ref`), each node's
     `home` and whether it is `outside` the loadable patch said, each node
@@ -2224,20 +2278,55 @@ def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str]
     wire's depths into a knob (`depth_choices`), no graph
     spec (its wires as `WireRef`, the preset-only nodes `shown`). The ports
     are `view`'s own: `refresh` moves their readings, and `refresh_values`
-    the nodes' and cables' onto this copy."""
+    the nodes' and cables' onto this copy. `reuse`: what the client's last
+    copy kept (`Reuse.copies`): a node's copy is kept while its node is the
+    same object with the same fields, its `NodeRef` reads the same and the
+    spec, the pad and `clouds` are the same; a cable's while it is made of
+    the same, its ref reads the same and its two ends' nodes are kept."""
     clouds = tuple(clouds)
+    kept = reuse if reuse is not None else Reuse()
+    was_nodes, was_cables = kept.copies, kept.cable_copies
+    kept.copies, kept.cable_copies = {}, {}
+    made: set[int] = set()                      # the nodes whose copy is kept
 
     def valued(n: VNode) -> VNode:
         ref = node_ref(n.ref, pad)
         if ref is not None and is_a(n.ref, "PointCloud"):
             ref = replace(ref, said=getattr(n, "said", ""))
-        return _with(n, ref=ref, home=home(n), outside=outside(n),
-                     words=node_words(n, view.spec, clouds))
+        key = (id(n), _shell(n, _COPIED), ref, id(view.spec), pad is None or id(pad), clouds)
+        old = was_nodes.get(n.id)
+        if old is not None and old[0] == key and old[1].ports is n.ports:
+            made.add(id(n))
+            got = old[1]
+            got.up = n.up                       # (its reading, as `refresh_values` copies it)
+        else:
+            got = _with(n, ref=ref, home=home(n), outside=outside(n),
+                        words=node_words(n, view.spec, clouds))
+        kept.copies[n.id] = (key, got)
+        return got
     nodes = {id(n): valued(n) for n in view.nodes}
-    cables = {id(c): _with(c, ref=cable_ref(c.ref), words=cable_words(view, c),
-                           depths=tuple(depth_choices(c.ref)) if (
-                               c.kind == "render" and c.depth is not None) else ())
-              for c in view.cables}
+
+    def end(pin: str) -> int:
+        hit = view.pins.get(pin)
+        n = view.node(hit[0]) if hit is not None else None
+        return id(n) if n is not None and id(n) in made else 0
+
+    def copied(c: VCable) -> VCable:
+        ref = cable_ref(c.ref)
+        key = (c.id, c.src_port, c.dst_port, c.type, c.kind, c.off, c.addr, c.inside,
+               c.depth if c.kind == "render" else None, ref, end(c.src_port), end(c.dst_port))
+        old = was_cables.get(c.id)
+        if old is not None and key[-1] and key[-2] and old[0] == key:
+            got = old[1]
+            got.live, got.depth, got.label, got.dormant, got.held = (     # its readings
+                c.live, c.depth, c.label, c.dormant, c.held)
+        else:
+            got = _with(c, ref=ref, words=cable_words(view, c),
+                        depths=tuple(depth_choices(c.ref)) if (
+                            c.kind == "render" and c.depth is not None) else ())
+        kept.cable_copies[c.id] = (key, got)
+        return got
+    cables = {id(c): copied(c) for c in view.cables}
 
     def node(n: VNode) -> VNode:
         got = nodes.get(id(n))
