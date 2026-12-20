@@ -571,8 +571,6 @@ class Pad:
                     guid = glfw.get_joystick_guid(j)
             except Exception:  # noqa: BLE001 — a GUID is a nicety: no GUID, the Xbox map
                 guid = None
-            if isinstance(guid, bytes):
-                guid = guid.decode("ascii", "replace")
             vid, pid = models.glfw_ids(guid)
             hit = cache[j] = (vid, pid, models.by_ids(vid, pid))
         return hit
