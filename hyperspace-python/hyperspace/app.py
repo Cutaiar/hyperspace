@@ -61,6 +61,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -199,6 +200,21 @@ LOOP_KEYS = ("SUPER+R", "SUPER+LEFT_BRACKET", "SUPER+RIGHT_BRACKET",
 
 def _err(where: str, e: Exception) -> str:
     return f"{where}: {type(e).__name__}: {e}"[:160]
+
+
+_traced: set[str] = set()
+
+
+def _trace(where: str, e: Exception) -> None:
+    """The full traceback of a draw that raised, on stderr once per distinct
+    error: the banner keeps 160 characters, and a draw that dies inside the
+    node editor leaves it open, so the next frame's failure names nothing."""
+    key = _err(where, e)
+    if key in _traced:
+        return
+    _traced.add(key)
+    print(f"[{where}] {key}", file=sys.stderr)
+    traceback.print_exception(e, file=sys.stderr)
 
 
 # ---- Ctrl-C ----
@@ -2358,6 +2374,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         h.draw_render(dt)
     except Exception as e:  # noqa: BLE001
         ok, reloader.runtime_error = False, _err("render.draw", e)
+        _trace("render.draw", e)
         if watch is not None:
             watch.failed(e, now)
     else:
@@ -2367,6 +2384,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         h.draw_panel(dt, fps)
     except Exception as e:  # noqa: BLE001
         ok, reloader.runtime_error = False, _err("panel.draw", e)
+        _trace("panel.draw", e)
     if ok:
         reloader.runtime_error = ""
     if watch is not None:     # no presented render frame for 2 s: logged, bannered
