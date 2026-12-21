@@ -225,3 +225,21 @@ def test_the_layers_stages_are_a_probe_part():
     got = seen._stages(g)
     assert got["frames"] == 0 and got["hitch_rows"] == [] and got["deferred"]["waiting"] == 0
     assert seen._stages(None) is None
+
+
+def test_the_engines_pressure_is_a_feed_and_its_stages_a_probe_part():
+    from types import SimpleNamespace
+
+    from hyperspace.surface import seen, streams
+
+    g = gpu.Gpu()
+    surface = SimpleNamespace(gpu=g)
+    assert streams.is_stream(streams.PRESSURE) and streams.known(surface, None, streams.PRESSURE)
+    assert not streams.known(SimpleNamespace(), None, streams.PRESSURE)
+    g.stages.pressure = 0.4567
+    key, said = streams.read(surface, None, streams.PRESSURE)
+    assert said == {"pressure": 0.46, "hitches": 0}
+    assert streams.read(surface, None, streams.PRESSURE, unless=key)[0] == key
+    got = seen._stages(g)
+    assert got["frames"] == 0 and got["hitch_rows"] == [] and got["deferred"]["waiting"] == 0
+    assert seen._stages(None) is None

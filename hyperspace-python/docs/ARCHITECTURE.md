@@ -405,7 +405,9 @@ and `end_frame()` closes the frame's row and counts the frame. A frame over
 `gpu.HITCH_MS` or with a stage over its budget (`gpu.BUDGETS`) goes into the
 hitch log; `hyperspace probe stages` reads the stages against their budgets,
 the hitches, the deferred work and the **pressure** (the frame's work over
-its budget, smoothed). The show's own stages are measured, never cut.
+its budget, smoothed), which a panel in another process reads as the fast
+feed `engine@pressure` and slows itself by (`gpu.slowdown`,
+`media.remote.Pacing`). The show's own stages are measured, never cut.
 
 **The wall.** `tools/gpu_wall.py check` (held by
 `tests/contracts/test_gpu_wall.py`) reads every module outside the layer for

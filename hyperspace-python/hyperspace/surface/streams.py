@@ -15,6 +15,10 @@ param's, and is sent each one only when it changed, latest-wins.
   only while some client's feed watches it (`keep_spectra`), so a spectrum
   nobody shows costs nothing. The arrays are the engine's copies, made once
   per change; over a transport they are sent as lists.
+- ``engine@pressure``, how pressed the engine's frame is (`gpu.Stages.pressure`:
+  its work over its budget, smoothed; 0 idle, 1 a full frame):
+  ``{"pressure", "hitches"}``, the second the hitches logged so far. A panel
+  in another process slows its own frames by it (`gpu.slowdown`).
 - ``meters@<id>``, analyzer device `id`'s meters: ``{"inp", "out", "names",
   "edges"}``, each band's input and output level as its analysis left them
   (0 up to `bands.CEIL`), its name, and its (lo, hi) edges in Hz.
@@ -34,13 +38,15 @@ from ..analyzer import HIST_S
 
 SPECTRUM = "spectrum@"
 METERS = "meters@"
+PRESSURE = "engine@pressure"
+PRESSURE_PLACES = 2     # the pressure, rounded: what the feed compares and sends
 EVERY = "*"
 LEVEL_PLACES = 4        # a meter's level, rounded: what the feed compares and sends
 
 
 def is_stream(sid: str) -> bool:
     """Does `sid` have a stream's form (it may still name nothing)?"""
-    return sid.startswith((SPECTRUM, METERS)) or ":" in sid
+    return sid == PRESSURE or sid.startswith((SPECTRUM, METERS)) or ":" in sid
 
 
 def _lane(sid: str) -> tuple[str, int | None] | None:
@@ -61,6 +67,8 @@ def _analyzer(surface: Any, sid: str) -> Any:
 
 
 def known(surface: Any, deck: Any, sid: str) -> bool:
+    if sid == PRESSURE:
+        return getattr(surface, "gpu", None) is not None
     if sid.startswith((SPECTRUM, METERS)):
         return _analyzer(surface, sid) is not None
     got = _lane(sid)
@@ -76,6 +84,12 @@ def read(surface: Any, deck: Any, sid: str,
     sends); None while what it names is not there. What it sends is None
     when what it compares is `unless`: a spectrum is copied only once a
     change."""
+    if sid == PRESSURE:
+        g = getattr(surface, "gpu", None)
+        if g is None:
+            return None
+        key = (round(float(g.stages.pressure), PRESSURE_PLACES), len(g.stages.hitches))
+        return key, {"pressure": key[0], "hitches": key[1]}
     if sid.startswith(SPECTRUM):
         lst = _analyzer(surface, sid)
         if lst is None:

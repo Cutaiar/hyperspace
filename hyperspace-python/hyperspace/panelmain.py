@@ -319,6 +319,9 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             imgui.new_frame()
             try:
                 host.frame(win, min(took, 0.05), 1.0 / max(frame_s, 1e-6))
+                client = getattr(host.panel, "client", None)
+                if client is not None:
+                    pacing.pressure = client.pressure()     # the engine pressed: fewer frames here
             except Exception as e:  # noqa: BLE001 — a page that raises costs its frame, never the process
                 said = f"panel.draw: {type(e).__name__}: {e}"
                 if host.panel is not None:

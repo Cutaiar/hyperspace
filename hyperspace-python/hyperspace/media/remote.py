@@ -94,6 +94,7 @@ from typing import Any
 import moderngl
 import numpy as np
 
+from .. import gpu
 from . import live
 from .frame import TEX_2D, MediaFrame
 from .shared import CELLS, PAGES
@@ -630,7 +631,11 @@ class Pacing:
     (``glfw.swap_interval``), called only when it changes. `before(pics)`
     starts a frame (the interval set, `pics.late` set, the sleep slept),
     `after()` ends it: a frame takes `floor` at least, so a driver that
-    does not honour the interval never runs the loop away."""
+    does not honour the interval never runs the loop away, and longer while
+    the engine is pressed: `pressure` (the engine's, `ui_client.PanelClient.pressure`,
+    set by the panel's loop each frame) stretches the frame by
+    `gpu.slowdown` (a frame that took t takes t × the slowdown), so the
+    panel's own GPU work thins out while the engine's frame is full."""
 
     def __init__(self, mode: str, interval: Callable[[int], None], *, floor: float = FLOOR_S,
                  sleep: Callable[[float], None] = time.sleep,
@@ -641,6 +646,7 @@ class Pacing:
         self.sleep, self.clock = sleep, clock
         self.vsync: bool | None = None       # whether the interval last set was 1
         self.began = clock()
+        self.pressure = 0.0                  # the engine's, as its feed last said
 
     def wants_vsync(self, shown: bool) -> bool:
         return self.mode in (VSYNC, LATE) or (self.mode == SHOWN and not shown)
@@ -658,7 +664,8 @@ class Pacing:
         self.began = self.clock()
 
     def after(self) -> None:
-        spare = self.floor - (self.clock() - self.began)
+        took = self.clock() - self.began
+        spare = max(self.floor, took * gpu.slowdown(self.pressure)) - took
         if spare > 0:
             self.sleep(spare)
 
