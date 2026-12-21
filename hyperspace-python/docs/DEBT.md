@@ -746,70 +746,70 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/render.py:PassTimer.end_frame` (`LAG`), `PassTimer.__init__`; `tools/glguard_allow.json`
 - **What it does now:** the render graph's GPU timer begins and ends a time query around every node each frame and reads each frame's results `LAG` (3) frames later with `q.elapsed`, which waits if the result is not ready (moderngl cannot ask first). On the show Mac a read 3 frames late still waited for the field range while a read 8 late did not (ARCHITECTURE §2, "GL calls that wait"), and Apple GPUs sample time only at stage boundaries, so each query may split the frame's render encoders. Its first read, at construction, waits once per renderer.
-- **The proper fix:** read a frame's results only when a fence placed after them tests signalled with a 0 timeout, or when `GL_QUERY_RESULT_AVAILABLE` says so (a ctypes binding: moderngl has neither), skipping a frame that is not ready; and, if the Mac shows the queries cost GPU time (plan 113 §5.1 H1), time one frame in N or only while SYSTEM or GRAPH's **gpu cost** chip is open.
+- **The proper fix:** place a `gpu.Fence` after each frame's queries and read them only once it is done, skipping a frame that is not ready (the reads as `gpu.Deferred` work at `gpu.TIMER` priority); and, if the Mac shows the queries cost GPU time (plan 113 §8.1 H1), time one frame in N or only while SYSTEM or GRAPH's **gpu cost** chip is open.
 - **Cost while it stays:** every frame may wait for the GPU in `end_frame` when the queue is deeper than 3 frames, and every node may pay an encoder split; both are unmeasured on the Mac.
 
 ### late-reads-at-a-fixed-lag
 
-- **Where:** `hyperspace/media/publish.py:_read` (NDI out, the pack read one frame later), `hyperspace/media/record.py:_hand` (the recorder, one frame later), `hyperspace/outputs.py:Snapshot.collect` (thumbnails and previews, one frame later), `hyperspace/mandel.py:SkipGate.read` (`SKIP_LAG` 3 passes), `hyperspace/render.py:FaceIds.counts` (`FACE_ID_LAG` 2 fills), `hyperspace/fx.py:field_range_end` (`render.FIELD_RANGE_LAG` 8)
-- **What it does now:** each packs a GPU result into a buffer (or ends a query) and reads it a fixed number of frames or calls later. A read sooner than the GPU's queue is deep waits for the queue; only the field range's lag (8) is long enough on the show Mac as measured.
-- **The proper fix:** one late-read helper used by all of them that reads when a fence after the pack tests signalled (0 timeout), and otherwise tries again next frame (plan 113 D1); until then, `READ_LAG` 8 for each.
+- **Where:** `hyperspace/media/publish.py:NdiOut._read` (NDI out, the pack read one frame later), `hyperspace/media/record.py:Nv12Pass.read`, `Recorder._hand` (the recorder, one frame later), `hyperspace/outputs.py:Snapshot.start`, `Snapshot.collect` (thumbnails and previews, one frame later), `hyperspace/outputs.py:PreviewTextures._hue_start`, `_hue_collect` (the previews' hue, one frame later), `hyperspace/mandel.py:SkipGate.read` (`SKIP_LAG` 3 passes), `hyperspace/render.py:FaceIds.draw`, `FaceIds.counts` (`FACE_ID_LAG` 2 fills)
+- **What it does now:** each packs a GPU result into a buffer (or ends a query) itself, outside the GPU layer, and reads it a fixed number of frames or calls later. A read sooner than the GPU's queue is deep waits for the queue.
+- **The proper fix:** each moves onto `gpu.LateRead` (the field range's road): the pack through the layer, the read once its fence says the GPU has finished, else on a later frame; the timing-free ones (the previews' hue, thumbnails) also through `gpu.Deferred`.
 - **Cost while it stays:** NDI out, a recording and a patch thumbnail can each make a frame wait for the queue while it runs; the Mandelbrot skip and the faces' counts can wait on deep-queue patches.
 
 ### mask-readback-on-the-frame
 
 - **Where:** `hyperspace/masks.py:MaskPasses.readback` (called by `graph.py`'s segment and Vision nodes)
 - **What it does now:** builds the source's mipmaps, draws it down and reads it into a NumPy array with `fbo.read_into(array)` on the frame thread, which on the show Mac waits for the GPU's whole queue on each request. Packing into a buffer and reading it on the next call measured worse (34 frames ≥ 100 ms against 0), because the next call comes before the queue has drained past the pack.
-- **The proper fix:** pack into a ring of buffers and hand a buffer to the worker only when a fence after its pack tests signalled (plan 113 D1), the worker then reading its pixels off the frame thread.
+- **The proper fix:** pack through `gpu.LateRead` (a ring of them, one per request in flight) and hand the bytes to the worker once `take` returns them.
 - **Cost while it stays:** every Vision or segmentation request costs the frame the GPU's queue (§5.1 H3 measures it on flow/flow-obstacle).
 
 ### dream-picture-round-trip
 
 - **Where:** `hyperspace/dreamhook.py` (the picture read into the worker's host array, `gl.fbo.read_into(buf)`; the result written from memory, `gl.result.write(array)`)
 - **What it does now:** each submit reads the dream's input picture back into client memory, and each result is uploaded from client memory, both on the frame thread, both GL calls that wait for the GPU's queue on the show Mac.
-- **The proper fix:** the pack into a buffer read when fenced, as `mask-readback-on-the-frame`; the result through an orphaned buffer (`media_tex`'s upload).
+- **The proper fix:** the picture through `gpu.LateRead`, as `mask-readback-on-the-frame`; the result through `gpu.upload`.
 - **Cost while it stays:** a patch with the dream on waits for the queue twice per dream step.
 
 ### uploads-from-memory
 
 - **Where:** `hyperspace/mandel.py:RefOrbit` (`self.tex.write(bytes)`), `hyperspace/media_tex.py:MediaTextures.preview` (`slot.tex.write(array)`), `hyperspace/graph.py`'s segment node (`tex.write(up.tobytes())`)
 - **What it does now:** each writes a texture straight from client memory (`glTexSubImage2D` from a pointer), which on the show Mac waits for the GPU's queue; a camera frame did so for 11 ms until it went through a buffer. The segment mask measured 0.03 ms at its size.
-- **The proper fix:** orphan a buffer, write it, `tex.write(buf)`, as `media_tex.MediaTextures` uploads a channel's frame.
+- **The proper fix:** each through `gpu.upload`, as `media_tex.MediaTextures` uploads a channel's frame.
 - **Cost while it stays:** a Mandelbrot dive's orbit change and an open channel preview can each make a frame wait.
 
 ### gpu-queue-unbounded
 
 - **Where:** `hyperspace/app.py:main`'s loop (`root.pacer.end_frame`), the render work no drawable paces (offscreen outputs, the atlas, GRAPH's pictures, thumbnails)
 - **What it does now:** only the swaps pace the loop, so work drawn but never presented can let the CPU queue more than the drawables' 2–3 frames of GPU commands. On `flow/flow-obstacle` the frame thread blocks in draw calls with the queue full (p50 22.7 ms, 140 of 2342 frames over 40 ms) while the GPU timer reports about 4 ms of passes.
-- **The proper fix:** find what fills the queue (plan 113 §5.1 H1–H4); then bound it: one fence a frame, waited on only when the GPU is more than a set number of frames behind (D1 C).
+- **The proper fix:** find what fills the queue (plan 113 §8.1 H1–H4); then bound it in the GPU layer: a `gpu.Fence` placed each frame, and the frame thread holding the next frame back only while the GPU is more than a set number of frames behind.
 - **Cost while it stays:** every wait for the GPU lasts as long as the queue is deep, so no fixed lag is safe, and a GPU-heavy patch hitches with no single cause in its stacks.
 
 ### control-slot-over-budget
 
 - **Where:** `hyperspace/surface/device.py` (the clients' drain), `hyperspace/surface/wire/server.py` (serve and land)
 - **What it does now:** with two clients attached, the control server's slot measured p99 4.73 ms on the show Mac against its 2 ms line (plan 112 E1; 0.92 ms with none); the landing's hard stop is `BUDGET_MS` (4 ms).
-- **The proper fix:** measure where the slot's time goes with two clients under `tools/hitchtrace.py --ms 8` (plan 113 §5.4) and cut it: the undo snapshot per batch was most of it on Linux.
+- **The proper fix:** measure where the slot's time goes with two clients under `tools/hitchtrace.py --ms 8` (plan 113 §8.4) and cut it: the undo snapshot per batch was most of it on Linux.
 - **Cost while it stays:** each attached client costs the frame up to about 2.5 ms at p99, so a show with Telephone and the panel process attached leaves less of the frame for drawing.
 
 ### warm-up-hangs
 
 - **Where:** start-up (`app.main` until the first presented frames) and `loadable.LoadedPatch.load`
 - **What it does now:** the first 20 s after an engine starts run at 5–10 fps with half-second hangs, and a patch load brings about one 250 ms hang, on the show Mac (plan 112 R0). Shaders, pipelines, atlases and models are made at first use, inside a running frame.
-- **The proper fix:** find each first-use cost (plan 113 §5.2 H5–H8, `tools/hitchtrace.py --from-start`) and do it at launch or at the load, behind a load screen, before the first frame that is shown.
+- **The proper fix:** find each first-use cost (plan 113 §8.2 H5–H8, `tools/hitchtrace.py --from-start`) and do it at launch or at the load, behind a load screen, before the first frame that is shown.
 - **Cost while it stays:** a restart or a patch change in a show is visible as stutter.
 
 ### stat-on-the-frame-thread
 
 - **Where:** `hyperspace/hotreload.py:HotReloader.poll` (seen on Linux under `tools/hitchtrace.py`), and callers not yet named on the Mac
 - **What it does now:** `os.stat` takes 2–5 % of the frame thread on the show Mac; the hot reloader's poll stats its watched files from the frame.
-- **The proper fix:** stat on a watcher thread (or with the OS's file events) and hand the frame a flag; name the Mac's other callers with `hyperspace probe sample`, whose main thread is now found (plan 113 §5.3).
+- **The proper fix:** stat on a watcher thread (or with the OS's file events) and hand the frame a flag; name the Mac's other callers with `hyperspace probe sample`, whose main thread is now found (plan 113 §8.3).
 - **Cost while it stays:** a slow disk or a cloud-synced folder can stretch a frame by the length of a `stat`.
 
 ### stall-log-blind-below-two-seconds
 
 - **Where:** `hyperspace/watchdog.py` (`LIMIT`, the `USR1` registration), `hyperspace/app.py:main`
 - **What it does now:** the stall log records a whole-loop stall only after 2 s, so a 50–500 ms hitch leaves nothing; and on the show Mac `kill -USR1` wrote nothing to it in engine mode.
-- **The proper fix:** register `USR1` wherever the engine starts, and add a `hitch` entry for a frame over a lower threshold (250 ms) beside the `stall`, with a rolling hitch log of stage times (plan 113 §4.3).
+- **The proper fix:** register `USR1` wherever the engine starts, and write each of the GPU layer's hitch rows (`gpu.Stages.hitches`, which `probe stages` reads from memory) over a lower threshold (250 ms) to the stall log as a `hitch` entry, with every thread's stack, from the watchdog's thread.
 - **Cost while it stays:** a show's hitch leaves no trace unless someone was tracing.
 
 ### plain-launch-replaces-the-engine
@@ -818,3 +818,11 @@ fix deletes the entry and its pointers.
 - **What it does now:** a plain `hyperspace` launch is a whole engine of its own and replaces the one `hyperspace engine start` made, closing it (plan 112 R0); `tools/hitchtrace.py` does the same, so a running engine is stopped first.
 - **The proper fix:** a plain launch that finds an engine running attaches a panel to it, or refuses in words naming `hyperspace engine stop`.
 - **Cost while it stays:** a second launch before a show closes the engine the show was started with.
+
+### buffer-writes-in-flight
+
+- **Where:** `hyperspace/render.py:Renderer._upload_posed`, `Renderer._rows_into_ibuf`; `hyperspace/ghost.py:Geometry.draw`, `TetherLabels._render`; `hyperspace/graph.py:_CloudGL.upload`; `hyperspace/fractal_gl.py:CellDraw.upload`
+- **What it does now:** each writes a vertex or instance buffer from memory every frame (or on a change), outside the GPU layer, into storage a draw queued in an earlier frame may still read. GL then waits or copies; how Apple's GL over Metal does it is not measured.
+- **The proper fix:** each writes through the layer: fresh storage first (`orphan`), as `gpu.upload` does for a texture, or a ring of buffers whose slot's fence is done.
+- **Cost while it stays:** a per-frame write may wait for the GPU on a deep queue (plan 113 D4 asks the Mac whether it does).
+
