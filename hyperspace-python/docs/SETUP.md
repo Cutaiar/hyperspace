@@ -50,7 +50,7 @@ To check the build: `uv run pytest -q`.
 
 The `hands` group compiles against Ultraleap Hand Tracking, so on a Mac
 without it a plain `uv sync` fails with "No LeapC library found". Until it
-is installed ("Hands" below), sync with `uv sync --no-group hands` and run
+is installed ("The Ultraleap hands" below), sync with `uv sync --no-group hands` and run
 with `uv run --no-sync hyperspace`: a plain `uv run` syncs every default
 group first. Everything but the hands runs without that group.
 
