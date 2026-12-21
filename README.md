@@ -10,18 +10,18 @@ frequency band of whatever audio is playing.
 
 ## The project is `hyperspace-python/`
 
-**[`hyperspace-python/`](hyperspace-python/) is Hyperspace.** It is the only
-thing here to install, build, run or work on. Start with
+**[`hyperspace-python/`](hyperspace-python/) is Hyperspace.** It is what to
+install, build and run, and where app work happens. Start with
 [its README](hyperspace-python/README.md): it has a prompt to paste into a
 coding agent that sets up an Apple Silicon Mac and starts the app. Then
 [`docs/SETUP.md`](hyperspace-python/docs/SETUP.md) for the hardware and
 [`docs/ARCHITECTURE.md`](hyperspace-python/docs/ARCHITECTURE.md) for the design.
 
-## Everything else: nothing to build
+## Everything else: not the app
 
 The other folders are an old version, pages for sharing the project, a
-launcher and sketches. None is part of the app, none needs installing, and
-none is where work happens. Leave them alone unless a task names one.
+launcher and sketches. None is part of the app or needed to install, build or
+run it. Leave them alone unless a task names one.
 
 - **[`hyperspace-web/`](hyperspace-web/)** — the original single-file HTML
   version. No longer under active development, kept for reference and as the

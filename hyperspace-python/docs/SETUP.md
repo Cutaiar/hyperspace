@@ -19,20 +19,20 @@ key is in [`ENGINEERING.md`](ENGINEERING.md) §5.
 - **macOS on Apple Silicon.** The renderer needs OpenGL 4.1, which every
   Mac has; the dream worker runs on MPS.
 - **Xcode Command Line Tools**: `xcode-select --install` (git, clang).
-- **uv**: `brew install uv` (or uv's own installer). uv provides Python
-  3.12 from `.python-version` and every dependency from `pyproject.toml`
+- **uv**: `brew install uv` (or uv's own installer). uv provides the
+  Python `.python-version` pins and every dependency from `pyproject.toml`
   and the committed `uv.lock`; never pip into a global Python.
 
 ```bash
 git clone <repo> hyperspace
 cd hyperspace/hyperspace-python
-uv sync               # everything, including torch for the dream, Apple Vision for the segment, and the dev tools
-uv run hyperspace     # opens the render window and the control window
+uv sync --no-group hands   # everything but the hands
+uv run --no-sync hyperspace   # opens the render window and the control window
 ```
 
 On a machine with no projector or second screen — working on the panel,
 the graph and the output preview from a laptop — launch with
-`uv run hyperspace --laptop` (or `--single`). Output 1 opens as a plain
+`uv run --no-sync hyperspace --laptop` (or `--single`). Output 1 opens as a plain
 window on this screen, never fullscreen or floated as the overlay at launch
 (the panel and T still can), later outputs are not opened, the controls
 come to the front, and this Mac's display rows (`devices.displays`) and its
@@ -46,13 +46,14 @@ against whichever Ultraleap Hand Tracking is installed); they are imported
 only when the hands run. They are the `hands` dependency group, and torch
 the `dream` one: both on by default (`[tool.uv] default-groups`), so plain
 `uv sync` installs them; CI leaves them out (`ENGINEERING.md` §16, "CI").
-To check the build: `uv run pytest -q`.
+To check the build: `uv run --no-sync pytest -q`.
 
 The `hands` group compiles against Ultraleap Hand Tracking, so on a Mac
 without it a plain `uv sync` fails with "No LeapC library found". Until it
-is installed ("The Ultraleap hands" below), sync with `uv sync --no-group hands` and run
-with `uv run --no-sync hyperspace`: a plain `uv run` syncs every default
-group first. Everything but the hands runs without that group.
+is installed ("The Ultraleap hands" below), sync with
+`uv sync --no-group hands` and run every `uv run` command here with
+`--no-sync`, as `uv run --no-sync hyperspace`: a plain `uv run` syncs every
+default group first. Everything but the hands runs without that group.
 
 **Microphone permission.** The first time you press M (or *Listen to
 mic* on the AUDIO page) macOS asks whether the app that launched the
@@ -328,7 +329,8 @@ today.
    installed elsewhere, set `LEAPSDK_INSTALL_LOCATION` to that `LeapSDK`
    folder in the shell that launches the app. The tracking *service* must
    be the app's; the `leapc_cffi` the app ships is not used — `uv sync`
-   builds our own for 3.12, and it is found first on `sys.path`. The
+   builds our own for this project's Python, and it is found first on
+   `sys.path`. The
    build finds whichever Gemini version is installed, 5 or 6 (the highest
    `libLeapC.<N>.dylib` in the app's `LeapSDK/lib`, else
    `libLeapC.dylib`), and stages that library inside the built package,
@@ -341,7 +343,7 @@ today.
    … Unknown error` at hands start-up means our build is missing from the
    environment and Python fell back to the app's copy (re-run `uv sync`):
    an older Hand Tracking app ships only a Python 3.8 build of it, which
-   this project's 3.12 cannot import. If you upgrade Hand Tracking (say 5
+   this project's Python cannot import. If you upgrade Hand Tracking (say 5
    to 6), re-run `uv sync --reinstall-package leapc-cffi` so the module is
    rebuilt against the new library.
 2. Only if the camera looks down from above, in `machine.json`:

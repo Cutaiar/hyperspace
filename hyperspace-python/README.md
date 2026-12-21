@@ -27,8 +27,8 @@ Get Hyperspace running on this Mac. Be brief: a line per step, no summaries.
    A render window and a control window should open. If it exits or logs an
    error in its first 15 seconds, show me the error and fix it.
 5. Tell me in three lines or fewer: what you installed, that it is running,
-   and that `/` in the app shows the keys. Work only in `hyperspace-python/`;
-   the repository's other folders are not part of the app.
+   and that SYSTEM → Setup & files → Cheat sheet shows the keys. Work only in
+   `hyperspace-python/`; the repository's other folders are not part of the app.
 ```
 
 By hand, the same thing:
@@ -53,10 +53,10 @@ capturing the Mac's own sound, the APC40, the Ultraleap hands, FL Studio
 over IAC, a second screen — is [`docs/SETUP.md`](docs/SETUP.md).
 
 ```bash
-uv sync
-uv run pytest -q       # the test suite
-uv run hyperspace      # opens the render window and the control window
-uv run hyperspace --laptop   # no projector: the render output stays a plain window
+uv sync --no-group hands   # plain `uv sync` once Ultraleap Hand Tracking is installed
+uv run --no-sync pytest -q       # the test suite
+uv run --no-sync hyperspace      # opens the render window and the control window
+uv run --no-sync hyperspace --laptop   # no projector: the render output stays a plain window
 ```
 
 ### The engine in the background
@@ -168,9 +168,9 @@ Everything the panel can set is a named parameter in `hyperspace/params.py`
 (`shape.1.bright`, `band.2.atk`, …). Keys, the gamepad, MIDI, the hands and
 the analyzer's lanes all drive those parameters through one binding table
 (`hyperspace/routing.py`), so any audio band, hand axis, LFO, envelope
-or step-sequencer lane can modulate any parameter. Press `/` in the app for the cheat sheet;
-right-click any control in the panel to learn a desk control or a hand
-onto it, or to unbind it.
+or step-sequencer lane can modulate any parameter. The cheat sheet is in
+SYSTEM → Setup & files; right-click any control in the panel to learn a desk
+control or a hand onto it, or to unbind it.
 
 A **loadable patch** is one whole performance moment — the look, its
 routes, the APC40's preset layer and the macros — saved when you save it,
