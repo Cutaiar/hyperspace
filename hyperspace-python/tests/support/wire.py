@@ -18,6 +18,7 @@ from typing import Any
 from hyperspace import devices, graphmodel, lfo, library, surface, ui_client, undo
 from hyperspace.deck import Deck, MetaController
 from hyperspace.surface import Batch, Client, Refusal, Reply
+from hyperspace.surface.wire import remote
 from hyperspace.surface.wire import server as wire_server
 from support.undo import DT, boot
 
@@ -283,7 +284,9 @@ class EncodedDevice:
 
 def inner(api: Any) -> Any:
     """The `Surface` itself behind `api`, for a test that reads the engine's side."""
-    return api._api if isinstance(api, Encoded) else api
+    if isinstance(api, Encoded):
+        return api._api
+    return api.__dict__.get("_inner", api)
 
 
 def encode_clients(monkeypatch: Any) -> None:
@@ -295,6 +298,139 @@ def encode_clients(monkeypatch: Any) -> None:
         if not isinstance(api, Encoded):
             traffic = Traffic()
             api, device = Encoded(api, traffic), EncodedDevice(device, traffic)
+        made(self, api, device, *args, **kwargs)
+
+    monkeypatch.setattr(ui_client.PanelClient, "__init__", init)
+
+
+# ---- the panel's client over the real transport, in the test's own process ----
+#
+# `Inline` is the engine's side of a real control server (`wire.server.Server`,
+# its ipc sockets in a temp folder) over a test's own `Surface` and
+# `ClientsDevice`, with no frame thread: it is served by the test's thread
+# whenever the panel's side waits. `InlineConnection` is a real
+# `remote.Connection` whose `pump` serves the engine first, so a read that
+# waits for its answer is answered in the same thread; `InlineDevice` is a
+# real `remote.RemoteDevice` whose `poll` is one engine slot (the requests
+# read, the batches landed, the answers sent) and then the panel's side's
+# tick (`RemoteSurface.tick`: one read request, what has arrived read).
+# `wire_clients(monkeypatch)` makes every `PanelClient` built over a `Surface`
+# while it holds speak through these: the panel reaches the engine only over
+# the sockets, the way a panel in its own process does.
+
+WIRE_ENV = "HYPERSPACE_WIRE"
+PUMP_S = 0.001          # how long a pump waits on the sockets between two serves
+REFRESH_PUMPS = 200     # at most this many pumps for a frame's refresh to be answered
+
+
+class Inline:
+    """A real control server over `api` and `clients`, served by `serve`."""
+
+    def __init__(self, api: Any, clients: Any):
+        self.api, self.clients = api, clients
+        self.dir = Path(tempfile.mkdtemp(prefix="hs-"))       # ipc paths are short
+        self.server = wire_server.Server(self.dir, owner=True)
+        self.t = 0.0
+        self.serving = False
+        self.conns: list[InlineConnection] = []
+
+    def serve(self) -> None:
+        """The control server's share of a frame: the gone sessions ended,
+        the events and feeds published, the requests read and answered."""
+        if self.serving:                # a landing's reply that pumps: served already
+            return
+        self.serving = True
+        try:
+            self.server.settle(self.api)
+            self.server.serve(self.clients, self.t)
+        finally:
+            self.serving = False
+
+    def slot(self) -> None:
+        """One engine frame's scene-setter slot: what arrived read, the
+        batches landed, and what that said sent."""
+        self.t += DT
+        self.serve()
+        self.clients.poll(DT, self.t)
+        self.serve()
+
+    def connect(self) -> InlineConnection:
+        doc = remote.found(self.dir)
+        doc["token"] = self.server.owner_token or doc.get("token", "")
+        conn = InlineConnection(doc, inline=self)
+        self.conns.append(conn)
+        return conn
+
+    def close(self) -> None:
+        for conn in self.conns:
+            conn.ctx.destroy(linger=0)
+        with contextlib.suppress(Exception):
+            self.server.close(self.api)
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+class InlineConnection(remote.Connection):
+    """A real `remote.Connection` whose every pump serves `inline` first."""
+
+    def __init__(self, doc: dict[str, Any], *, inline: Inline, **kw: Any):
+        self.inline = inline
+        super().__init__(doc, **kw)
+
+    def pump(self, wait: float = 0.0) -> None:
+        self.inline.serve()
+        super().pump(min(wait, PUMP_S))
+
+
+class InlineDevice(remote.RemoteDevice):
+    """A real `remote.RemoteDevice` whose `poll` is an engine slot and the panel side's tick."""
+
+    def __init__(self, conn: InlineConnection, api: remote.RemoteSurface):
+        super().__init__(conn)
+        self.api = api
+
+    def poll(self, dt: float, now: float) -> None:
+        """The engine's slot, then the panel side's tick, its refresh answered
+        before the panel draws: as a panel process's is while it sleeps to its
+        next frame."""
+        conn = self.conn
+        assert isinstance(conn, InlineConnection)
+        conn.inline.slot()
+        conn.pump(PUMP_S)
+        api = self.api
+        api.tick()
+        for _ in range(REFRESH_PUMPS):
+            if api.inflight is None and not api.graph_inflight:
+                break
+            conn.pump(PUMP_S)
+
+
+class InlineSurface(remote.RemoteSurface):
+    """A real `remote.RemoteSurface`; `inner` reads the `Surface` behind it."""
+
+    def __init__(self, conn: InlineConnection):
+        super().__init__(conn)
+        self.__dict__["_inner"] = conn.inline.api
+
+
+def wire_clients(monkeypatch: Any, opened: list[Inline]) -> None:
+    """Every `PanelClient` built over a `Surface` while `monkeypatch` holds
+    reaches it over the real transport (see above), landing at its own
+    frame; each server made is added to `opened`, for the caller to close."""
+    made = ui_client.PanelClient.__init__
+    servers: dict[int, Inline] = {}
+
+    def init(self: Any, api: Any, device: Any, *args: Any, **kwargs: Any) -> None:
+        if isinstance(api, surface.Surface):
+            inline = servers.get(id(api))
+            if inline is None or inline.clients is not device:
+                inline = servers[id(api)] = Inline(api, device)
+                opened.append(inline)
+            conn = inline.connect()
+            api = InlineSurface(conn)
+            device = InlineDevice(conn, api)
+            args = args[1:]                     # the pointer is the engine's: the hello names none
+            kwargs.pop("pointer", None)
+            kwargs["lands"] = True
         made(self, api, device, *args, **kwargs)
 
     monkeypatch.setattr(ui_client.PanelClient, "__init__", init)
