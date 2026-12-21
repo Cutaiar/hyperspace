@@ -5,6 +5,7 @@ out.
     hyperspace probe frames [--seconds 10]   # frame time, now and over the last seconds
     hyperspace probe passes [--top 10]       # GPU ms of each render node, as SYSTEM lists them
     hyperspace probe state                   # decks' patches, devices, desk, undo depth, people, levels
+    hyperspace probe stages                  # each frame stage against its budget, the hitches (`gpu`)
     hyperspace probe activity [--seconds 5]  # params whose base moved, and desk presses, in a window
     hyperspace probe sample [--pid N]        # where the frame thread spends its time (`probe_sample`)
 
@@ -140,6 +141,20 @@ def pass_summary(rows: list[dict[str, Any]], owner: dict[str, str], top: int,
                       "note": r.get("note", ""), "draws": r.get("draws", True),
                       "errors": list(r.get("errors") or [])})
     return {"decks": decks, "owner": dict(owner), "kind": "gpu_ms_median_of_last_60_frames"}
+
+
+def stages(eng: Any) -> dict[str, Any]:
+    """``probe stages``: the GPU layer's accounting of the engine's frames
+    (`surface.seen`'s ``stages``): each stage against its budget, the
+    pressure, the newest hitches, the deferred work. An engine with no such
+    read, or no layer, says so in ``note``."""
+    try:
+        got = _parts(eng, ["stages"])
+    except ProbeError:          # an engine whose probe has no stages part
+        got = None
+    if got is None or got.get("stages") is None:
+        return {"note": "the engine keeps no stages"}
+    return got["stages"]
 
 
 def passes(eng: Any, top: int = TOP) -> dict[str, Any]:

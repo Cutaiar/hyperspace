@@ -12,7 +12,7 @@ engine (`daemon`); with none, or with the app's own flags, it is the app
     hyperspace record --format hd --for 30s   # output 1 to a file, waiting until it is saved
     hyperspace publish syphon on              # output 1 as a Syphon server (ndi likewise)
     hyperspace undo [--stack meta]            # one step back on the panel's deck (redo likewise)
-    hyperspace probe frames|passes|state|activity|sample   # what the screen shows, as JSON (`probe`)
+    hyperspace probe frames|passes|state|stages|activity|sample   # what the screen shows, as JSON (`probe`)
     hyperspace panel                          # the control window, as a process of its own:
                                               # the engine's supervised one started again, if it has one
 
@@ -412,7 +412,7 @@ def do_step(eng: Any, back: bool, stack: str) -> int:
 
 
 def do_probe(eng: Any, args: argparse.Namespace) -> int:
-    """``probe frames|passes|state|activity``: the JSON on stdout, the probe's words
+    """``probe frames|passes|state|stages|activity``: the JSON on stdout, the probe's words
     on stderr when it could not be answered."""
     from . import probe
     try:
@@ -422,6 +422,8 @@ def do_probe(eng: Any, args: argparse.Namespace) -> int:
             doc = probe.passes(eng, args.top)
         elif args.what == "state":
             doc = probe.state(eng)
+        elif args.what == "stages":
+            doc = probe.stages(eng)
         else:
             doc = probe.activity(eng, args.seconds)
     except probe.ProbeError as e:
@@ -605,6 +607,8 @@ def parser() -> argparse.ArgumentParser:
     pp.add_argument("--top", type=int, default=10, metavar="N", help="nodes a deck (default 10)")
     pv.add_parser("state", help="each deck's patch, the devices, the desk's last presses, undo "
                                 "depth, the footer, people found, analyzer levels")
+    pv.add_parser("stages", help="each stage of the engine's frame against its budget (p50, p99, "
+                                 "worst), the pressure, the newest hitches and the deferred GPU work")
     pa = pv.add_parser("activity", help="wait, then say which params' bases moved and which "
                                         "desk controls were pressed in that time")
     pa.add_argument("--seconds", type=float, default=5.0, metavar="S", help="how long to watch (default 5)")

@@ -16,12 +16,15 @@ wait"). `KINDS` names those kinds as moderngl spells them:
   (``glGetQueryObject`` with ``GL_QUERY_RESULT``).
 
 The forms that do not wait are never recorded: a read into a `Buffer` (a pack
-the GPU does in its own time) and a texture write from a `Buffer`.
+the GPU does in its own time) and a texture write from a `Buffer`. Nor is a
+call the GPU layer makes inside `layer()`: its read of a pack a fence has said
+is finished, which does not wait (`hyperspace.gpu`).
 
 `install` replaces those methods on moderngl's classes with wrappers that note
 each call made on one thread (the installing thread unless told) as a
 (kind, site) pair. A site is ``module:qualname`` of the first caller outside
-moderngl and this module (`site`). With `timed` each call's own duration is
+moderngl, this module and the GPU layer (`site`), so a waiting form of the
+layer's is said at the code that asked for it. With `timed` each call's own duration is
 kept too, which on the Mac is the time the frame waited. Every other thread's
 calls pass straight through. `Guard.uninstall` puts the methods back. With no
 guard installed nothing is patched and nothing costs anything; one guard at a
@@ -46,7 +49,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 KINDS = ("readback", "upload", "buffer_read", "finish", "query")
-SKIP = ("moderngl", __name__)     # modules a site never names: the library's and this one
+SKIP = ("moderngl", __name__, "hyperspace.gpu")   # modules a site never names: the library, this one, the GPU layer
 
 
 @dataclass
@@ -198,6 +201,21 @@ class Guard:
 
 
 _current: Guard | None = None
+_inside = threading.local()      # `depth`: `layer()` blocks open on this thread
+
+
+@contextmanager
+def layer() -> Iterator[None]:
+    """A block of the GPU layer's own calls, proven not to wait: not recorded."""
+    _inside.depth = getattr(_inside, "depth", 0) + 1
+    try:
+        yield
+    finally:
+        _inside.depth -= 1
+
+
+def _in_layer() -> bool:
+    return getattr(_inside, "depth", 0) > 0
 
 
 def current() -> Guard | None:
@@ -210,7 +228,7 @@ def _wrap_method(guard: Guard, orig: Callable, kind: str, applies: Callable[[tup
     clock = time.perf_counter
 
     def wrapped(self, *a, **k):
-        if threading.get_ident() != ident or not applies(a, k):
+        if threading.get_ident() != ident or not applies(a, k) or _in_layer():
             return orig(self, *a, **k)
         t0 = clock()
         try:
@@ -232,7 +250,7 @@ def _wrap_property(guard: Guard, orig: property, kind: str) -> property:
     assert fget is not None
 
     def get(self):
-        if threading.get_ident() != ident:
+        if threading.get_ident() != ident or _in_layer():
             return fget(self)
         t0 = clock()
         try:
