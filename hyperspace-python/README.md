@@ -5,10 +5,50 @@ audio-reactive rotation. Replaces the original single-file
 [`hyperspace-web/`](../hyperspace-web/) version, which is preserved for
 reference and used as the renderer test oracle.
 
+## Get started
+
+On an Apple Silicon Mac, clone the repository, open a coding agent (Claude
+Code or the like) in it, and paste this:
+
+```text
+Get Hyperspace running on this Mac. Be brief: a line per step, no summaries.
+
+1. Run `uname -sm`. If it does not print `Darwin arm64`, stop and warn me that
+   Hyperspace runs only on Apple Silicon Macs. Do nothing else.
+2. Make sure these exist, installing only what is missing:
+   - Xcode Command Line Tools (`xcode-select -p`; else `xcode-select --install`
+     and wait for me to finish its dialog)
+   - Homebrew (`brew --version`; else give me the install command from brew.sh
+     to run myself)
+   - uv (`uv --version`; else `brew install uv`)
+3. `cd hyperspace-python`. If `/Applications/Ultraleap Hand Tracking.app`
+   exists, run `uv sync`. If not, run `uv sync --no-group hands`.
+4. Start the app in the background: `uv run --no-sync hyperspace --laptop`.
+   A render window and a control window should open. If it exits or logs an
+   error in its first 15 seconds, show me the error and fix it.
+5. Tell me in three lines or fewer: what you installed, that it is running,
+   and that `/` in the app shows the keys. Work only in `hyperspace-python/`;
+   the repository's other folders are not part of the app.
+```
+
+By hand, the same thing:
+
+```bash
+xcode-select --install          # once; skip if already installed
+brew install uv
+cd hyperspace-python
+uv sync --no-group hands        # plain `uv sync` once Ultraleap Hand Tracking is installed
+uv run --no-sync hyperspace --laptop
+```
+
+The `hands` group compiles against Ultraleap Hand Tracking, so a plain
+`uv sync` (and a plain `uv run`, which syncs first) fails on a Mac without
+it. Everything but the hands runs without that group.
+
 ## Quickstart
 
-Requires macOS with [`uv`](https://docs.astral.sh/uv/) installed
-(`brew install uv`). Setting up a new Mac — microphone permission,
+Requires macOS on Apple Silicon with [`uv`](https://docs.astral.sh/uv/)
+installed (`brew install uv`). Setting up a new Mac — microphone permission,
 capturing the Mac's own sound, the APC40, the Ultraleap hands, FL Studio
 over IAC, a second screen — is [`docs/SETUP.md`](docs/SETUP.md).
 

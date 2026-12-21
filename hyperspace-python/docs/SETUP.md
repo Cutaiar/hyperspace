@@ -48,6 +48,12 @@ the `dream` one: both on by default (`[tool.uv] default-groups`), so plain
 `uv sync` installs them; CI leaves them out (`ENGINEERING.md` §16, "CI").
 To check the build: `uv run pytest -q`.
 
+The `hands` group compiles against Ultraleap Hand Tracking, so on a Mac
+without it a plain `uv sync` fails with "No LeapC library found". Until it
+is installed ("Hands" below), sync with `uv sync --no-group hands` and run
+with `uv run --no-sync hyperspace`: a plain `uv run` syncs every default
+group first. Everything but the hands runs without that group.
+
 **Microphone permission.** The first time you press M (or *Listen to
 mic* on the AUDIO page) macOS asks whether the app that launched the
 process — your terminal or editor — may use the microphone. Allow it. If

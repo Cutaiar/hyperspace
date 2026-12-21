@@ -8,14 +8,20 @@ stars, compounds, mathematical toys and multi-shape scenes, and a vector
 logo drawn flat and as capsules, and eight fractals), rotating through six planes, with each plane driven by a
 frequency band of whatever audio is playing.
 
-This repository holds two iterations, a couple of companions for sharing it,
-a launcher, and a prototype:
+## The project is `hyperspace-python/`
 
-- **[`hyperspace-python/`](hyperspace-python/)** — the Python re-platform. Where
-  active development happens. See
-  [its README](hyperspace-python/README.md) to get started,
-  [`docs/SETUP.md`](hyperspace-python/docs/SETUP.md) to set up a Mac, and
-  [`docs/ARCHITECTURE.md`](hyperspace-python/docs/ARCHITECTURE.md) for the design.
+**[`hyperspace-python/`](hyperspace-python/) is Hyperspace.** It is the only
+thing here to install, build, run or work on. Start with
+[its README](hyperspace-python/README.md): it has a prompt to paste into a
+coding agent that sets up an Apple Silicon Mac and starts the app. Then
+[`docs/SETUP.md`](hyperspace-python/docs/SETUP.md) for the hardware and
+[`docs/ARCHITECTURE.md`](hyperspace-python/docs/ARCHITECTURE.md) for the design.
+
+## Everything else: nothing to build
+
+The other folders are an old version, pages for sharing the project, a
+launcher and sketches. None is part of the app, none needs installing, and
+none is where work happens. Leave them alone unless a task names one.
 
 - **[`hyperspace-web/`](hyperspace-web/)** — the original single-file HTML
   version. No longer under active development, kept for reference and as the
