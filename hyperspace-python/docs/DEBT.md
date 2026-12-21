@@ -255,7 +255,7 @@ fix deletes the entry and its pointers.
 
 - **Where:** `hyperspace/app.py:main` (the in-process panel's window, imgui context, `ControlRenderer` and frame), `hyperspace/panelmain.py:main`, `_monitor`
 - **What it does now:** the control window has two hosts: `app.main` draws the panel in the engine's own process (`--panel here`, the rollback), and `panelmain.main` in a process of its own (`--panel process`, the default). Each makes its own imgui context, backend and frame loop.
-- **The proper fix:** one panel host, the panel's own process: `app.main` draws no panel and the in-process road goes, once the Mac check has passed (plan 113).
+- **The proper fix:** one panel host, the panel's own process: `app.main` draws no panel and the in-process road goes, once the Mac check has passed (plan 114).
 - **Cost while it stays:** a change to how the panel's window or frame is set up (error recovery, fonts, a backend flag) is made twice; and the panel's own process opens its window where it was kept, else on the config's `output.control_monitor` (`panelmain._monitor`), never where the display rows put the controls (`displays.Wanted.control`), which are the engine's.
 
 ### panel-local-client

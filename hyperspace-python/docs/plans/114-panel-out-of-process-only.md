@@ -1,4 +1,4 @@
-# Plan 113 — the panel runs only in its own process
+# Plan 114 — the panel runs only in its own process
 
 **A build plan** (2026-12-21). The owner has retired the in-process panel:
 from now on the only supported panel is a process of its own
