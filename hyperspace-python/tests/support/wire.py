@@ -320,6 +320,7 @@ def encode_clients(monkeypatch: Any) -> None:
 
 WIRE_ENV = "HYPERSPACE_WIRE"
 PUMP_S = 0.001          # how long a pump waits on the sockets between two serves
+DELIVER_TRIES = 200     # at most this many serves for the requests sent to arrive
 REFRESH_PUMPS = 200     # at most this many pumps for a frame's refresh to be answered
 
 
@@ -333,6 +334,7 @@ class Inline:
         self.t = 0.0
         self.serving = False
         self.conns: list[InlineConnection] = []
+        self.read = 0                   # the requests the server has read, every serve's
 
     def serve(self) -> None:
         """The control server's share of a frame: the gone sessions ended,
@@ -343,14 +345,22 @@ class Inline:
         try:
             self.server.settle(self.api)
             self.server.serve(self.clients, self.t)
+            self.read += self.server.reads
         finally:
             self.serving = False
 
     def slot(self) -> None:
-        """One engine frame's scene-setter slot: what arrived read, the
-        batches landed, and what that said sent."""
+        """One engine frame's scene-setter slot: every request the panel's
+        side has sent read (the sockets deliver on a thread of their own, so
+        a request sent just now may not have arrived), the batches landed,
+        and what that said sent."""
         self.t += DT
         self.serve()
+        for _ in range(DELIVER_TRIES):
+            if self.read >= sum(c.requests for c in self.conns):
+                break
+            time.sleep(PUMP_S)
+            self.serve()
         self.clients.poll(DT, self.t)
         self.serve()
 
