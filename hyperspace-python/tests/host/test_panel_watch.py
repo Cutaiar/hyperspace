@@ -359,10 +359,18 @@ def test_the_engine_and_the_app_take_the_panels_place_alike():
     from hyperspace import app
 
     assert app._args(["--no-panel"]).panel == panelwatch.NONE
-    assert app._args([]).panel == panelwatch.DEFAULT_MODE == panelwatch.HERE
-    assert app._args(["--engine", "--panel", "process"]).panel == panelwatch.PROCESS
+    plain = app._args([])
+    assert plain.panel == panelwatch.DEFAULT_MODE == panelwatch.PROCESS
+    assert plain.engine                                   # its panel finds the engine's folder
+    assert app._args(["--panel", "process"]).engine
+    here = app._args(["--panel", "here"])
+    assert here.panel == panelwatch.HERE and not here.engine
+    assert app._args(["--no-panel"]).engine is False
+    windowless = app._args(["--engine", "--no-window"])
+    assert windowless.panel == panelwatch.NONE            # no window shown: no panel started either
+    assert app._args(["--engine", "--no-window", "--panel", "process"]).panel == panelwatch.PROCESS
     with pytest.raises(SystemExit):
-        app._args(["--panel", "process"])                 # its panel finds the engine's folder
+        app._args(["--no-window"])                        # the engine's alone
 
 
 def test_hyperspace_panel_restarts_a_supervised_panel_else_runs_one_here(monkeypatch):

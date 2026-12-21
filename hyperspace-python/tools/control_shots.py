@@ -227,4 +227,4 @@ if __name__ == "__main__":
     import os
 
     os.environ["HYPERSPACE_FRAMES"] = str(SETTLE * len(schedule) + 2)
-    app.main([])                         # the flags above are this tool's, not the app's
+    app.main(["--panel", "here"])        # the panel drawn in this process, where the shots patch it

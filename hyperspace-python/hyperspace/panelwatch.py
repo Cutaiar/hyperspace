@@ -3,10 +3,10 @@ the engine, started again after it crashes, stopped at the engine's quit,
 and said on the event feed, the SYSTEM page and ``hyperspace engine status``.
 
 Where the panel is drawn is one choice a launch makes (`MODES`, the app's
-``--panel``): ``here``, in the engine's own process and window (the
-default, `DEFAULT_MODE`); ``process``, a process of its own this module
-supervises; ``none``, no panel at all (``--no-panel``), the engine serving
-its outside clients alone.
+``--panel``): ``process``, a process of its own this module supervises
+(the default, `DEFAULT_MODE`); ``here``, in the engine's own process and
+window, the rollback; ``none``, no panel at all (``--no-panel``), the
+engine serving its outside clients alone.
 
 **The process.** `Watch` starts `command` (`command_for`: this interpreter
 running ``hyperspace.panelmain`` with ``--dir`` the engine's control folder
@@ -63,7 +63,7 @@ from .controlwindow import FRONT_SIGNAL
 
 HERE, PROCESS, NONE = "here", "process", "none"
 MODES = (HERE, PROCESS, NONE)
-DEFAULT_MODE = HERE
+DEFAULT_MODE = PROCESS
 ENTRY = "hyperspace.panelmain"
 ID_ENV = "HYPERSPACE_PANEL_ID"
 
@@ -90,12 +90,13 @@ NO_PANEL_WORDS = "this engine runs with no panel: start it with --panel process 
 def flags(p: Any) -> None:
     """``--panel`` and ``--no-panel`` on the argparse parser `p`, the app's
     and ``hyperspace engine start``'s alike; ``panel`` None when neither is
-    given (`DEFAULT_MODE`)."""
+    given (`DEFAULT_MODE`, or `NONE` with ``--no-window``)."""
     g = p.add_mutually_exclusive_group()
     g.add_argument("--panel", choices=MODES, default=None,
-                   help="where the panel is drawn: in the engine's own process ('here'), in a "
-                        "process of its own the engine starts, restarts and stops ('process'), "
-                        f"or nowhere ('none'); default {DEFAULT_MODE!r}")
+                   help="where the panel is drawn: in a process of its own the engine starts, "
+                        "restarts and stops ('process', which runs the app as this user's "
+                        "engine), in the engine's own process ('here'), or nowhere ('none'); "
+                        f"default {DEFAULT_MODE!r}, or 'none' with --no-window")
     g.add_argument("--no-panel", dest="panel", action="store_const", const=NONE,
                    help="no panel at all: --panel none")
 

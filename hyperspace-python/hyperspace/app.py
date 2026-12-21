@@ -2507,16 +2507,18 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--engine", action="store_true",
                    help="run as this user's engine (`hyperspace engine start` launches it): one "
                         "at a time, its control server on in the engine's folder whatever the "
-                        "device list says, and stopped by `hyperspace engine stop`")
+                        "device list says, and stopped by `hyperspace engine stop`; implied by "
+                        "--panel process, the default")
     p.add_argument("--no-window", action="store_true",
                    help="with --engine: no window is shown, neither the controls nor an output; "
                         "output 1 is drawn all the same, for a recording or a publisher")
     panelwatch.flags(p)
     args = p.parse_args(argv)
-    if args.panel == panelwatch.PROCESS and not args.engine:
-        p.error("--panel process runs the engine, whose folder the panel finds it by: give --engine "
-                "too, or `hyperspace engine start --panel process`")
-    args.panel = args.panel or panelwatch.DEFAULT_MODE
+    # --no-window shows no window, so with no --panel it starts no panel either
+    args.panel = args.panel or (panelwatch.NONE if args.no_window else panelwatch.DEFAULT_MODE)
+    # a panel process finds its engine by the engine's folder and says hello with
+    # its owner token: a launch that supervises one is this user's engine
+    args.engine = args.engine or args.panel == panelwatch.PROCESS
     if args.no_window and not args.engine:
         p.error("--no-window runs the engine: give --engine too")
     return args

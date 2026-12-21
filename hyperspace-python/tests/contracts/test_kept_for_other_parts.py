@@ -3,9 +3,12 @@ signals, the keyed ramp. They stay here until those parts claim them."""
 
 import json
 import os
+import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import types
 from pathlib import Path
@@ -175,6 +178,9 @@ def test_every_module_imports_alone():
 
 # what `[project.scripts]` runs with no verb: `hyperspace = "hyperspace.cli:run"`
 LAUNCH = [sys.executable, "-c", "from hyperspace.cli import run; run()"]
+# the launches the quit is held for: the default (this user's engine and its panel
+# process) and the panel drawn in the app's own process
+PANELS = {"process": [], "here": ["--panel", "here"]}
 # the `dream` namespace of the home's machine.json: the dream off, as
 # tools/app_driver.py launches with
 DREAM = {"enabled": False}
@@ -183,13 +189,15 @@ QUIT_S = 20.0      # the signal to the exit: `close_all` shares a 2 s deadline
 SETTLE_S = 0.5     # frames drawn before the signal, so it lands mid-frame
 
 
-def _launch(home: Path) -> subprocess.Popen:
-    """The real app, headless-ish, in a home of its own, running until something
-    stops it (`HYPERSPACE_FRAMES` high enough to be no exit of its own)."""
+def _launch(home: Path, flags: list[str], engine: Path) -> subprocess.Popen:
+    """The real app, headless-ish, in a home and an engine folder of its own,
+    running until something stops it (`HYPERSPACE_FRAMES` high enough to be no
+    exit of its own)."""
     home.mkdir(parents=True, exist_ok=True)
     machinestore.write(home, "dream", DREAM)
-    env = dict(os.environ, HYPERSPACE_HOME=str(home), HYPERSPACE_FRAMES="100000000")
-    return subprocess.Popen(LAUNCH, cwd=str(ROOT), env=env, text=True,
+    env = dict(os.environ, HYPERSPACE_HOME=str(home), HYPERSPACE_FRAMES="100000000",
+               HYPERSPACE_ENGINE=str(engine))
+    return subprocess.Popen([*LAUNCH, *flags], cwd=str(ROOT), env=env, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
@@ -220,11 +228,14 @@ def quiet_on_a_mac(request):
 
 
 @pytest.mark.slow
-def test_ctrl_c_quits_the_real_app_without_a_traceback(quiet_on_a_mac, gl_window_ok, tmp_path):
+@pytest.mark.parametrize("panel", sorted(PANELS))
+def test_ctrl_c_quits_the_real_app_without_a_traceback(quiet_on_a_mac, gl_window_ok, tmp_path, panel):
     """A Ctrl-C into the running app leaves it the way quitting does:
-    nothing on stderr, 0, and the teardown's own files written."""
+    nothing on stderr, 0, and the teardown's own files written; with its
+    panel in a process of its own, that process goes too."""
     home = tmp_path / "home"
-    p = _launch(home)
+    engine = Path(tempfile.mkdtemp(prefix="hs-"))     # short: its sockets' paths have a limit
+    p = _launch(home, PANELS[panel], engine)
     _in_the_loop(p, home)
 
     sent = time.monotonic()
@@ -244,6 +255,19 @@ def test_ctrl_c_quits_the_real_app_without_a_traceback(quiet_on_a_mac, gl_window
     # else in a launch writes the windows' places (placement.py)
     assert machinestore.read(home, machinestore.WINDOWS), f"Ctrl-C skipped the teardown:\n{tail}"
     assert time.monotonic() - sent < QUIT_S
+    started = [int(w) for w in re.findall(r"panel: started, pid (\d+)", err)]
+    assert bool(started) == (panel == "process"), tail
+    for pid in started:
+        assert not _alive(pid), f"the panel process {pid} outlived its engine"
+    shutil.rmtree(engine, ignore_errors=True)
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 # A frame that never comes back to the loop's condition *and* never returns to

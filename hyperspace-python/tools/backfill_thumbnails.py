@@ -148,7 +148,7 @@ def run(home: Path | None = None, folder: str | None = None, redo: bool = False,
             step(self)
 
     ui.Panel.draw = stepped
-    argv, sys.argv = sys.argv, [sys.argv[0], "--laptop"]    # app.main parses its own flags
+    argv, sys.argv = sys.argv, [sys.argv[0], "--laptop", "--panel", "here"]    # app.main parses its own flags
     try:
         app.main()
     finally:

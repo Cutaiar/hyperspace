@@ -259,14 +259,24 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     args = _args(argv)
     folder = args.dir if args.dir is not None else daemon.folder()
     host = host if host is not None else PanelHost(folder, supervised=args.supervised)
-    stop = {"asked": False}
+    stop = {"asked": False, "looping": False}
 
     def asked(*_a: Any) -> None:
         stop["asked"] = True
+        # before the loop there is nothing of the panel's to keep, and its setup
+        # (a hello to an engine that is quitting) may wait seconds: it goes now
+        if not stop["looping"] and threading.current_thread() is threading.main_thread():
+            raise SystemExit(GONE)
+
+    def ended() -> None:            # the stdin's end, on its thread: the main thread asked as a signal is
+        if stop["looping"]:
+            asked()
+        else:
+            os.kill(os.getpid(), signal.SIGTERM)
 
     before = {s: signal.signal(s, asked) for s in (signal.SIGINT, signal.SIGTERM)}
     if args.supervised:             # the supervisor holds our stdin: its end is the supervisor's
-        threading.Thread(target=_until_eof, args=(sys.stdin, asked), name="supervisor", daemon=True).start()
+        threading.Thread(target=_until_eof, args=(sys.stdin, ended), name="supervisor", daemon=True).start()
     fronting = Front().install()
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise"))
@@ -301,6 +311,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     cpu0 = time.thread_time()
     frame_s = 0.0
     closed = False
+    stop["looping"] = True
     try:
         while not (stop["asked"] or host.quitting):
             if glfw.window_should_close(win):
