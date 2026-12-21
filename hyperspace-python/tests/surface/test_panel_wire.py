@@ -348,3 +348,10 @@ def test_a_read_a_replys_follow_up_makes_is_read_after_the_landing_not_from_the_
         time.sleep(0.005)
     assert seen == [pytest.approx(2.0)]
     assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.0)  # and kept so
+
+
+def test_a_read_answered_for_the_first_time_is_refreshed_at_the_next_tick(over):
+    over.api.tick()
+    over.api.audio_source(over.pc.me)                   # asked for the first time: answered now
+    over.api.tick()                                      # the next frame's refresh asks it again
+    assert "audio_source" in [r.name for r in over.api.inflight_reads]

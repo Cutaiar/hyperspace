@@ -523,7 +523,7 @@ class RemoteSurface:
             out = a if out is None else out
             if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
                 r = self.kept[encode(one).decode()] = _Read(one[0], one, a, self.frames)
-                r.asked = one is not spec          # answered now: asked again from the next frame
+                r.asked = one is not spec or name not in ONCE   # refreshed at the next tick, before the next draw
                 if one is spec and name in ONCE:
                     r.answer = ONCE[name]          # handed out now
         return out
