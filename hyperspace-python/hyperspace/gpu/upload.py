@@ -18,8 +18,8 @@ def upload(ctx: Any, tex: Any, data: Any, buf: Any = None) -> Any:
     """`data` (an array or bytes, the texture's whole size) into `tex` by way of
     staging buffer `buf`, made or made again when it is None or of another
     size; returns the buffer to pass next time."""
-    raw = np.ascontiguousarray(data) if not isinstance(data, (bytes, bytearray, memoryview)) else data
-    nbytes = raw.nbytes if hasattr(raw, "nbytes") else len(raw)
+    raw = data if isinstance(data, (bytes, bytearray, memoryview)) else np.ascontiguousarray(data)
+    nbytes = memoryview(raw).nbytes
     if buf is None or buf.size != nbytes:
         if buf is not None:
             buf.release()
