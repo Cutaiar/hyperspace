@@ -407,12 +407,15 @@ hitch log; `hyperspace probe stages` reads the stages against their budgets,
 the hitches, the deferred work and the **pressure** (the frame's work over
 its budget, smoothed). The show's own stages are measured, never cut.
 
-**The guard.** `glguard.install(thread)` records every waiting call one
+**The wall.** `tools/gpu_wall.py check` (held by
+`tests/contracts/test_gpu_wall.py`) reads every module outside the layer for
+a waiting call; each one found is in `tools/gpu_wall.json` with the DEBT entry
+it stands on, or in the tool's `NOT_GL` with what it is, and the list only
+shrinks. At run time `glguard.install(thread)` records every waiting call one
 thread makes, by site (``module:qualname``), the layer's own fenced reads
 excepted (`glguard.layer()`) and a waiting form of the layer's said at its
 caller; `tests/render/test_frame_thread_calls.py` draws every golden fixture
-under it against `tools/glguard_allow.json`, which only shrinks, each entry
-on a DEBT entry.
+under it against `tools/glguard_allow.json`, which only shrinks too.
 
 ### Drawing: the render graph, a picture per output
 
@@ -2434,7 +2437,7 @@ docstring has the rest.
 | `placement.py` | where the windows open and where they were, the `windows` namespace of this Mac's store | `place`, `screens`, `load` / `save`, `read`, `named`, `kept`, `match`, `resolve`, `settle`, `labels`, `start_zoom`, `window_zoom` | a leaf but for `machinestore`, itself one; a screen by name is resolved once at the launch; a remembered rect is used only when enough of it is on a connected screen (`tests/host/test_placement.py`) |
 | `hot_slots.py` | the slots a hot class can't declare over a hot base (row 802); a cold leaf | `DeckLibrarySlots`, `DeckMetaStateSlots` | imports nothing; `library` is its only user; a slot added there needs a restart (`tests/contracts/test_kept_for_other_parts.py`) |
 | `frametimes.py` | the control loop's recent frame times: a ring of the last `CAP` frames, `app.main` adding each frame's time; `read` the last `SPAN_S` seconds' in ms with their mean, jitter (±1σ), worst and rate; handed to the surface (`Surface.frames`) and read by `surface.status.read` as ``frames`` | `FrameTimes`, `SPAN_S`, `CAP`, `BUDGET_MS` | a pure leaf of the standard library, the panel's to import (`PURE`) (`tests/host/test_frame_times.py`) |
-| `gpu/` | the GPU layer (§2, "GL calls that wait"): the only code making a GL call that can wait, and the frame's budget. `fence`: ctypes fences asked with a 0 timeout, frames counted with no binding; `late`: `LateRead` (a pack, read once fenced), `read_waiting`; `upload`: an upload through an orphaned buffer; `budget`: `Stages` (each stage's ms, the hitch log, the pressure), `BUDGETS`, `slowdown`; `defer`: `Deferred`, priority work in what is left of a frame; `Gpu` the one engine's | `Gpu`, `LateRead`, `Fence`, `upload`, `read_waiting`, `Stages`, `Deferred`, `BUDGETS`, `slowdown`, `frame`, `tick_frame` | imports moderngl's objects only through what it is handed, numpy and `glguard`; the fence binding and the frame count survive a reload |
+| `gpu/` | the GPU layer (§2, "GL calls that wait"): the only code making a GL call that can wait, and the frame's budget. `fence`: ctypes fences asked with a 0 timeout, frames counted with no binding; `late`: `LateRead` (a pack, read once fenced), `read_waiting`; `upload`: an upload through an orphaned buffer; `budget`: `Stages` (each stage's ms, the hitch log, the pressure), `BUDGETS`, `slowdown`; `defer`: `Deferred`, priority work in what is left of a frame; `Gpu` the one engine's | `Gpu`, `LateRead`, `Fence`, `upload`, `read_waiting`, `Stages`, `Deferred`, `BUDGETS`, `slowdown`, `frame`, `tick_frame` | imports moderngl's objects only through what it is handed, numpy and `glguard`; the fence binding and the frame count survive a reload; `tools/gpu_wall.py` keeps waiting calls inside it |
 | `glguard.py` | which GL calls that wait for the GPU one thread makes, and from where (§2, "GL calls that wait"): moderngl's waiting methods wrapped on their classes while a guard is installed, each call on the watched thread recorded as (kind, site), timed if asked | `install`, `watching`, `Guard`, `KINDS`, `of_package` | imports moderngl and the standard library alone; cold, like `watchdog` (a reload would wrap its wrappers); nothing is patched while no guard is installed (`tests/render/test_frame_thread_calls.py`) |
 | `watchdog.py` | the stall log and the render watch | `Watchdog`, `RenderWatch` | never stops the show; cold, like `app` (`tests/host/test_watchdog.py`) |
 | `offline.py` | the tests' offline analysis driver | — | part of the audio stack's boundary (`tests/audio/test_import_boundary.py`) |
