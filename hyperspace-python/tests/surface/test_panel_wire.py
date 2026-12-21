@@ -332,3 +332,19 @@ def test_a_take_answer_is_handed_out_once_and_never_overwritten_before_it_is(ove
     assert r.answer == {"id": "x", "to": "y"}
     over.api._refreshed([r], {"read": [{"v": {"id": "x", "running": True}}]}, over.api.frames)
     assert r.answer == {"id": "x", "running": True}
+
+
+def test_a_read_a_replys_follow_up_makes_is_read_after_the_landing_not_from_the_mirror(over):
+    for _ in range(3):
+        _panel_frame(over)
+    me = over.pc.me
+    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] != pytest.approx(2.0)   # kept now
+    seen: list = []
+    heard = lambda r: seen.append(over.api.values(me, [BRIGHT])[BRIGHT]["value"])
+    assert over.pc.send(Command("set", BRIGHT, {"value": 2.0}), label="brighter", heard=heard)
+    end = time.monotonic() + 5
+    while time.monotonic() < end and not seen:
+        _panel_frame(over)
+        time.sleep(0.005)
+    assert seen == [pytest.approx(2.0)]
+    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.0)  # and kept so

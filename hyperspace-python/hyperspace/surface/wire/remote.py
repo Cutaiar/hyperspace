@@ -158,6 +158,8 @@ class Connection:
     callback), a SUB on the events and a conflating SUB on the session's
     feed topic. `pump` reads what has arrived; nothing here starts a thread."""
 
+    answering = 0           # replies being handed to their callbacks now (a pump inside one counts)
+
     def __init__(self, doc: dict[str, Any], *, name: str = "panel", timeout: float = ASK_S,
                  build: str | None = None):
         self.doc, self.timeout = doc, timeout
@@ -302,7 +304,13 @@ class Connection:
                 if isinstance(ask, int):
                     then = self.waiting.pop(ask, None)
                     self.due.pop(ask, None)
-                if then is not None:
+                if then is not None and got.get("op") == "reply":
+                    self.answering += 1         # a read the reply's follow-up makes is read now
+                    try:
+                        then(got)
+                    finally:
+                        self.answering -= 1
+                elif then is not None:
                     then(got)
                 elif got.get("op") == "refusal" and ask in self.unanswered:
                     r = got.get("refusal")
@@ -483,6 +491,13 @@ class RemoteSurface:
             got = self._now([spec])
             return got if isinstance(got, Refusal) else got[0]
         key = encode(spec).decode()
+        if self.conn.answering and name not in ONCE:   # after a landing the mirror's answer is from before it
+            got = self._now([spec])
+            if isinstance(got, Refusal):
+                return got
+            if not (isinstance(got[0], Refusal) and got[0].code in (BUSY, TIMEOUT)):
+                self.kept[key] = _Read(name, spec, got[0], self.frames)
+            return got[0]
         r = self.kept.get(key)
         if r is not None and r.pending and r.name in KEPT_BY_CLIENT and not _holds(r.answer, sent):
             del self.kept[key]               # what it lacked may be there now: asked afresh
