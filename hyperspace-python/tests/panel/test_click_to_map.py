@@ -145,7 +145,7 @@ def _a_click_on_a_param(rig, monkeypatch):
         frame(panel, SHAPE_BODY)
     assert ui_desk._state(panel)["unit"][0] >= ui_desk.LABEL_UNIT
     target = next(c for c in apc40.LAYOUT if c.kind == "knob" and c.glyph.startswith("K")
-                  and ui_desk.rect(panel, c)[0] > rects["shape.1.speed"][0])
+                  and ui_desk.rect(panel, c)[0] > rects["shape.1.depth4"][0])
     desk = [b.to_json() for b in table.desk()]
     values = reg.snapshot()
     spot = ui_desk.rect(panel, target)
