@@ -111,6 +111,23 @@ def test_flow_of_a_still_picture_is_still(ctx):
     assert np.abs(middle(f)[..., :2]).max() < 0.05 / H
 
 
+def test_detail_sets_how_faint_a_texture_still_gets_its_own_estimate(ctx):
+    """A faint moving texture is followed with Detail at its lowest and left
+    still with Detail at its highest."""
+    def faint(k: int) -> np.ndarray:
+        img = textured(3 * k, 0)
+        img[..., :3] = (128 + (img[..., :3].astype(np.float32) - 128) * 0.15).astype(np.uint8)
+        return img
+
+    got = {}
+    for detail in (1e-6, 1e-2):
+        rig = FlowRig(ctx, detail=detail)
+        rig.frame(faint(0))
+        got[detail] = np.median(middle(rig.frame(faint(1)))[..., 0])
+    assert got[1e-6] == pytest.approx(3 / H, rel=0.1)
+    assert got[1e-2] == pytest.approx(0.0, abs=0.1 / H)
+
+
 def test_hold_keeps_the_motion_it_had_when_the_picture_stops(ctx):
     rig = FlowRig(ctx, hold=1.0)
     rig.frame(textured(0, 0))

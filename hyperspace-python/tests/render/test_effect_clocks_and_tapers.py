@@ -688,3 +688,16 @@ def test_a_seven_bit_knob_reaches_a_twentieth_of_the_speed_and_the_amount(reg):
     assert amount.base == 0.0 and amount.text() == "0"
     assert fx.fmt_speed(0.05) == "+0.050×" and fx.fmt_speed(-0.25) == "-0.25×"
     assert fx.fmt_amount(0.0016) == "0.0016" and fx.fmt_amount(16) == "16"
+
+
+@pytest.mark.parametrize("pid", ["flow.1.detail", "cells.1.scale"])
+def test_a_log_params_readout_tells_its_low_values_apart(reg, pid):
+    """A log range reaching down past its readout's decimals never prints a
+    value as zero, and each quarter of the travel reads differently."""
+    p = reg[pid]
+    shown = []
+    for u in (0.0, 0.25, 0.5, 0.75, 1.0):
+        p.set_norm(u)
+        assert float(p.text()) == pytest.approx(p.base, rel=0.006)
+        shown.append(p.text())
+    assert len(set(shown)) == len(shown), shown
