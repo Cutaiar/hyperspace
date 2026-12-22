@@ -128,8 +128,8 @@ import numpy as np
 from . import accumhook, dreamhook, flowhook, gpu, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
 from .ladder import carried_step
-from .lfo import SYNCS, cycles_per_beat
-from .modspec import CLOCK_MODES
+from .lfo import declare_clock, synced_cycles
+from .modspec import CLOCK_FREE, DIVISION_DEFAULT
 from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
 
 FX_DIR = Path(__file__).parent / "shaders" / "fx"
@@ -141,12 +141,6 @@ PER_FACE, SCREEN = 0, 1
 # but still in old loadable patches as `fx.<file>.order`: a uniform of either
 # name would read as the retired id, so neither is ever a key
 RESERVED = {"on", "mix", "speed", "blend", "order", "target", "clock", "division", "lfo"}
-# a timed effect's clock runs on its `speed`, its `division` of the tempo or
-# the cycle of its `lfo`
-FREE, TEMPO, BY_LFO = range(len(CLOCK_MODES))
-CLOCK_DIVISIONS = [s for s in SYNCS if s != "Hz"]    # an LFO's, without free-running
-DIVISION_DEFAULT = CLOCK_DIVISIONS.index("1 bar")
-LFO_IDS = 16                                         # `lfo.MAX`: the ids `<id>.lfo` names
 SPEED_MAX = 8.0
 # a knob on a linear −8 … +8 could not reach 0.05× (0.003 of its throw,
 # under one MIDI step), so `speed` is on a signed exponential taper: 401 detents, the stop in the
@@ -1034,7 +1028,7 @@ class FxState(writes.Observed):
         old = self.nodes.get(name, {})
         v = {"on": bool(old.get("on", False)), "mix": float(old.get("mix", spec.mix)),
              "speed": float(old.get("speed", spec.speed)),
-             "clock": int(old.get("clock", FREE)),
+             "clock": int(old.get("clock", CLOCK_FREE)),
              "division": int(old.get("division", DIVISION_DEFAULT)),
              "lfo": int(old.get("lfo", 1)),
              "blend": int(old.get("blend", spec.blend))}
@@ -1129,28 +1123,23 @@ class FxState(writes.Observed):
         again when the source changes, is restarted or the clock is triggered.
         A source that is not there (an LFO removed) holds it still."""
         was = self.phase.get(name, 0.0)
-        mode = v.get("clock", FREE)
+        mode = v.get("clock", CLOCK_FREE)
         tempo, lfos = getattr(self, "tempo", None), getattr(self, "lfos", None)
         locks = getattr(self, "locks", None)
         if locks is None:           # an FxState from before a hot reload
             locks = self.locks = {}
-        if mode == FREE or tempo is None:
+        if mode == CLOCK_FREE or tempo is None:
             locks.pop(name, None)
             step = dt * v["speed"]
             self.phase[name] = was + step
             return step, False
-        if mode == TEMPO:
-            division = CLOCK_DIVISIONS[v.get("division", DIVISION_DEFAULT)]
-            cycles = tempo.beat() * cycles_per_beat(division, tempo)
-            key = (TEMPO, division, tempo.epoch, tempo.beats_per_bar)
-        else:
-            lf = lfos.voice(v.get("lfo", 1)) if lfos is not None else None
-            if lf is None:
-                locks.pop(name, None)
-                self.phase[name] = was
-                return 0.0, False
-            cycles = lf.cycles
-            key = (BY_LFO, v.get("lfo", 1), tempo.epoch, lf.sync)
+        got = synced_cycles(mode, v.get("division", DIVISION_DEFAULT), v.get("lfo", 1),
+                            tempo, lfos)
+        if got is None:
+            locks.pop(name, None)
+            self.phase[name] = was
+            return 0.0, False
+        cycles, key = got
         now = cycles * getattr(spec, "cycle", 1.0)
         lock = locks.get(name) != key
         locks[name] = key
@@ -1245,22 +1234,13 @@ def unsaid(values: dict) -> dict[str, Any]:
 
 
 def _declare_clock(r, pre: str, lb: str, v: EffectState, g: str) -> None:
-    """A timed effect's clock: the params every such effect shares."""
-    r.enum(f"{pre}.clock", f"{lb} clock", *_key(v, "clock"), CLOCK_MODES, group=g,
-           tip="What moves the effect: free runs at its speed; tempo takes one cycle "
-               "per division of the tempo, on the downbeat; lfo one cycle per cycle "
-               "of an LFO.")
+    """A timed effect's clock: what drives it, and its speed while free."""
+    declare_clock(r, pre, lb, lambda key: _key(v, key), g)
     r.continuous(f"{pre}.speed", f"{lb} speed", *_key(v, "speed"), taper=T_SPEED,
-                 lo=-SPEED_MAX, hi=SPEED_MAX, fmt=fmt_speed, group=g,
+                 lo=-SPEED_MAX, hi=SPEED_MAX, fmt=fmt_speed, group=g, widget="knob",
                  tip="The rate of the effect's clock while it runs free; negative runs it "
                      "backwards, 0 (the middle) freezes it. Exponential either side of "
                      "the stop, so 0.05× is as easy to land as 0.5×.")
-    r.enum(f"{pre}.division", f"{lb} division", *_key(v, "division"), CLOCK_DIVISIONS, group=g,
-           tip="How long one cycle takes while the clock is on tempo.")
-    r.continuous(f"{pre}.lfo", f"{lb} lfo", *_key(v, "lfo"), lo=1, hi=LFO_IDS, integer=True,
-                 fmt=lambda x: f"LFO {int(x)}", group=g, modulatable=False,
-                 tip="The LFO whose cycle the effect follows while its clock is on lfo. "
-                     "A removed LFO holds it still.")
 
 
 def extras(spec: EffectSpec) -> tuple[str, ...]:

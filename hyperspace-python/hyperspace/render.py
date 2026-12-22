@@ -170,6 +170,7 @@ from .graph import (
     shown_camera,
     wire_depths,
 )
+from .lfo import synced_cycles
 from .masks import MaskPasses
 from .media_tex import (
     COVER,
@@ -184,6 +185,7 @@ from .media_tex import (
     fit_scale,
     key_of,
 )
+from .modspec import CLOCK_FREE
 from .nodespec import FACE_TABLE_MAX
 from .outputs import (
     THUMB_PX,
@@ -4176,9 +4178,18 @@ class Renderer:
         by t · ΔSPEED, minutes into a set). Moved once per new `t`: the
         seed and the face pass of one frame read the same value. The first
         call and a clock run backwards set it to t · SPEED, as if SPEED had
-        always been what it is now."""
+        always been what it is now. Synced (`PatternState.clock`), it is the
+        source's cycle count instead, and SPEED plays no part; a removed LFO
+        holds it."""
         speed = _speed(s, name)
         got = self._ptime.get(name)
+        pat = pattern_of(s, name)
+        if pat.clock != CLOCK_FREE and s.sources is not None:
+            # synced: the source's cycle count, a second of the pattern a cycle
+            at = synced_cycles(pat.clock, pat.division, pat.lfo, *s.sources)
+            now = at[0] if at is not None else got[0] if got is not None else 0.0
+            self._ptime[name] = (now, t)
+            return now
         now = t * speed if got is None or t < got[1] else got[0] + (t - got[1]) * speed
         self._ptime[name] = (now, t)
         return now

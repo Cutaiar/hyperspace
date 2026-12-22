@@ -6,8 +6,9 @@ keys).
 
 Top to bottom (`SECTIONS`):
 
-- **pattern**: its mix, the group's preset strip in the header, then
-  every mode as a chip with a small live swatch, the one
+- **pattern**: its mix, the group's preset strip in the header, the clock
+  row (`ui_clock`, whose speed knob is the SPEED input,
+  `pattern.<n>.mod.3`, with its driver link under it), then every mode as a chip with a small live swatch, the one
   on show lit, four to a row; ‹ and › step through them, at the end of
   the line under the chips that names the mode on show. A swatch is the renderer's
   (`Renderer.want_swatches`): what face 0 shows of that mode on the
@@ -20,8 +21,8 @@ Top to bottom (`SECTIONS`):
   compile (the last good version keeps drawing); while the faces of the
   shapes it is wired into are off a line says the pattern shows on
   nothing, with a chip that switches them on.
-- **inputs**: the eight pattern inputs (`pattern.<n>.mod.0–7`), two lines
-  each. The first is the convention's name, what the input does *in this
+- **inputs**: the pattern inputs (`pattern.<n>.mod.0–7` but SPEED), two
+  lines each. The first is the convention's name, what the input does *in this
   mode* (`patterns.effect`) and, at its right end, what drives it. The
   second is the slider — `base → effective` while a source rides it, the
   white bar at the effective value — and a "1" chip that puts the base
@@ -58,7 +59,8 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import patterns, ui, ui_client, ui_nav, ui_routing
+from . import patterns, ui, ui_client, ui_clock, ui_nav, ui_routing
+from .modspec import CLOCK_FREE
 from .nodespec import SHAPE_KIND
 from .paramspec import Kind
 from .patterns import INPUTS, MODES, N_INPUTS
@@ -73,7 +75,7 @@ MEDIA = tuple(f"media_{k}" for k in ("alpha", "scale", "path", "amp", "rate"))
 SHAPE_FACES = rf"{SHAPE_KIND}\.[1-9][0-9]*\.faces"
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
-    ("pattern", "pattern", (MODE, MIX)),
+    ("pattern", "pattern", (MODE, MIX, "clock", "division", "lfo")),
     ("inputs", None, MOD_KEYS),
     ("media", None, MEDIA),
 )
@@ -141,6 +143,8 @@ def draw(panel, name: str, pids) -> None:
     imgui.spacing()
     panel._section("pattern", "pattern")
     panel._slider(f"{name}.{MIX}")
+    ui_clock.draw(panel, name, speed=f"{name}.{MOD_KEYS[patterns.SPEED]}")
+    _speed_link(panel, name, mode)
     _browser(panel, name, p, mode)
     _about(panel, name, p, mode)
     imgui.spacing()
@@ -316,10 +320,52 @@ def _inputs(panel, name: str, mode: int) -> None:
     gap = imgui.get_style().item_spacing
     imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(gap.x, ROWS_GAP))
     for k in range(N_INPUTS):
-        _input_row(panel, name, k, mode, sp)
+        if k != patterns.SPEED:        # the clock row's knob
+            _input_row(panel, name, k, mode, sp)
     imgui.pop_style_var()
     if mode == 0:
         _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
+
+
+def _driver_link(panel, p, link: str, said: str, offer: tuple[str, str] | None) -> None:
+    """The link on input param `p`: what drives it (`said`), which opens
+    ROUTING, or the source on `offer`, which routes it."""
+    c = ui_client.of(panel)
+    if c is None:
+        return
+    pid = p.id
+    if said:
+        if _link(f"{link}##drv.{pid}", ui.TEXT):
+            open_routing(panel, pid)
+        if imgui.is_item_hovered():
+            ui.tooltip(f"{said}\n{ROUTING_TIP}")
+    elif offer is not None:
+        src, named = offer
+        if _link(f"+ {named}##route.{pid}", ui.DIM):
+            c.send(Command("route", pid, {"source": src, "depth": ROUTE_DEPTH}),
+                   label=f"route {named} into {p.label}")
+        elif imgui.is_item_hovered():
+            ui.tooltip(f"Route {named} here: a push at depth {ROUTE_DEPTH}, into "
+                       "the loaded patch. ROUTING shows and edits it.")
+
+
+def _speed_link(panel, name: str, mode: int) -> None:
+    """SPEED's driver link or offer, under the clock row at its right end,
+    while the clock runs free and so SPEED counts."""
+    pid = f"{name}.{MOD_KEYS[patterns.SPEED]}"
+    c = ui_client.of(panel)
+    p = None if c is None else c.view(pid)
+    clock = None if c is None else c.view(f"{name}.clock")
+    if p is None or clock is None or int(clock.base or 0) != CLOCK_FREE:
+        return
+    said = drivers(panel, pid)
+    offer = None if said or mode == 0 else suggest(panel, patterns.SPEED)
+    avail = imgui.get_content_region_avail().x
+    link = ui.fit_text(said, avail * LINK_MAX - 2 * LINK_PAD.x) if said else (
+        f"+ {offer[1]}" if offer else "")
+    if link:
+        imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + avail - _link_w(link))
+        _driver_link(panel, p, link, said, offer)
 
 
 def _input_row(panel, node: str, k: int, mode: int, sp: float) -> None:
@@ -353,19 +399,7 @@ def _input_row(panel, node: str, k: int, mode: int, sp: float) -> None:
         ui.tooltip(what)
     if link:
         imgui.same_line(x0 + avail - link_w)
-        if said:
-            if _link(f"{link}##drv.{pid}", ui.TEXT):
-                open_routing(panel, pid)
-            if imgui.is_item_hovered():
-                ui.tooltip(f"{said}\n{ROUTING_TIP}")
-        elif offer is not None:
-            src, named = offer
-            if _link(f"+ {named}##route.{pid}", ui.DIM):
-                c.send(Command("route", pid, {"source": src, "depth": ROUTE_DEPTH}),
-                       label=f"route {named} into {p.label}")
-            elif imgui.is_item_hovered():
-                ui.tooltip(f"Route {named} here: a push at depth {ROUTE_DEPTH}, into "
-                           "the loaded patch. ROUTING shows and edits it.")
+        _driver_link(panel, p, link, said, offer)
     imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() - (ROWS_GAP - ROW_GAP))
     # the second line: the slider, then neutral
     chip = f"{NEUTRAL_CHIP}##neutral.{pid}"

@@ -12,9 +12,13 @@ LFO_GROUP = "lfo"
 LFO_SYNCS = ["Hz", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16"]
 LFO_REST = 0.5
 
-# what drives a timed effect's clock, `<node>.clock`: its own speed, a division
-# of the tempo or an LFO's cycle
+# what drives a node's clock, `<node>.clock` (a timed effect's, a shape's spin,
+# a faces pattern's): its own speed, a division of the tempo (`<node>.division`)
+# or an LFO's cycle (`<node>.lfo`)
 CLOCK_MODES = ["free", "tempo", "lfo"]
+CLOCK_FREE, CLOCK_TEMPO, CLOCK_LFO = range(len(CLOCK_MODES))
+CLOCK_DIVISIONS = [s for s in LFO_SYNCS if s != "Hz"]    # an LFO's, without free-running
+DIVISION_DEFAULT = CLOCK_DIVISIONS.index("1 bar")
 
 # the envelopes: the registry group and the id prefix ``env.<n>``
 ENV_GROUP = "env"

@@ -40,8 +40,7 @@ from collections.abc import Callable, Iterator
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_fields, ui_kit, ui_lfo, ui_palette, ui_sections
-from .modspec import CLOCK_MODES
+from . import ui, ui_client, ui_clock, ui_fields, ui_kit, ui_palette, ui_sections
 from .paramspec import Kind
 from .surface.effects import FACES, UNFED, UNREACHED
 
@@ -54,9 +53,6 @@ NOTICE_FILL = 0.10
 NOTICE_EDGE = 0.38
 FADER_W = 40.0        # px: the mix fader's column beside the shared controls
 FADER_H = 128.0       # px: the least height that column has
-FREE, TEMPO = CLOCK_MODES.index("free"), CLOCK_MODES.index("tempo")
-NO_LFOS = "no LFOs yet"
-NO_LFOS_TIP = "Add one from the canvas picker; it then appears in this list."
 CAUTION_ICON = "triangle_alert"     # Lucide's name (hyperspace/dkit/icons.py)
 # idle by its wires or a mix at 0 alone: no veil
 UNVEILED = frozenset({UNREACHED, UNFED, "mix 0"})
@@ -198,12 +194,12 @@ def _shared(panel, spec: dict, pre: str, drawn: Callable[[str], None],
     imgui.indent(FADER_W + gap)
     panel._check(f"{pre}.on")
     under_on = imgui.get_cursor_screen_pos()
-    _named(panel, f"{pre}.blend", "blend")
+    ui_clock.named(panel, f"{pre}.blend", "blend")
     # no order slider — an effect's place is its wires (GRAPH)
     panel._combo(f"{pre}.blend")
     drawn(f"{pre}.blend")
     if spec["timed"]:
-        _clock(panel, spec, pre, drawn)
+        ui_clock.draw(panel, pre, speed=f"{pre}.speed", drawn=drawn)
     end = imgui.get_cursor_screen_pos()
     imgui.unindent(FADER_W + gap)
     height = max(end.y - start.y - imgui.get_style().item_spacing.y, FADER_H)
@@ -216,83 +212,6 @@ def _shared(panel, spec: dict, pre: str, drawn: Callable[[str], None],
         _dim(*mix)
         _dim(under_on, imgui.ImVec2(right, top.y))
     return top, right
-
-
-def _named(panel, pid: str, words: str) -> None:
-    """The label cell of a shared control: its hover and menu are the param's."""
-    panel._label_cell(words, width=ui.HALF_LABEL_W)
-    p = panel._view(pid)
-    panel._tip(p)
-    panel._ctx_label(p)
-
-
-def _clock(panel, spec: dict, pre: str, drawn: Callable[[str], None]) -> None:
-    """A timed effect's clock: what drives it, then that driver's one control
-    — the speed fader, the tempo division or the LFO."""
-    mode = panel._view(f"{pre}.clock")
-    _named(panel, mode.id, "clock")
-    panel._combo(mode.id)
-    drawn(mode.id)
-    mode = int(mode.base or 0)
-    if mode == FREE:
-        panel._row(f"{pre}.speed", label="speed", label_w=ui.HALF_LABEL_W)
-        drawn(f"{pre}.speed")
-        return
-    c = ui_client.of(panel)
-    if mode == TEMPO:
-        _named(panel, f"{pre}.division", "every")
-        panel._combo(f"{pre}.division")
-        drawn(f"{pre}.division")
-        bpm = c.base(ui_lfo.BPM) if c is not None else None
-        if bpm is not None:
-            _reading(f"{bpm:.0f} bpm")
-        return
-    p = panel._view(f"{pre}.lfo")
-    _named(panel, p.id, "follow")
-    n, ids = int(p.base), spec["lfos"]
-    _lfo_picker(panel, p, n, ids)
-    panel._tip(p, p.tip if ids else NO_LFOS_TIP)
-    panel._ctx(p)
-    panel._learn_frame(p)
-    drawn(p.id)
-    lf = ui_lfo.reading(panel, f"lfo.{n}")
-    if lf is None:
-        _reading(f"no LFO {n}: held still" if ids else NO_LFOS, ui.CAUTION)
-    else:
-        _reading(ui_lfo.where(lf, c.base(ui_lfo.BPM) if c is not None else None))
-
-
-def _lfo_picker(panel, p, n: int, ids: list[int]) -> None:
-    """The drop-down of the deck's LFOs `ids`, `n` shown: the kit's Select, as
-    the pickers above it are, or imgui's combo without the kit."""
-    names = [f"LFO {i}" for i in ids]
-    shown = f"LFO {n}"
-    if ui_kit.ready():
-        k = ui_kit.begin(panel)
-        x, y, w, _ = ui_kit.block(imgui.get_frame_height())
-        cur = ids.index(n) if n in ids else -1
-        with ui_kit.mod("uictx").chrome(k):
-            got = ui_fields.choice(panel, k, p.id, (x, y, w, imgui.get_frame_height()),
-                                   names if cur >= 0 else [*names, shown],
-                                   cur if cur >= 0 else len(names))
-        ui_kit.end_block((x, y, w, imgui.get_frame_height()))
-    else:
-        got = None
-        imgui.set_next_item_width(-1)
-        if imgui.begin_combo(f"##{p.id}", shown):
-            for i, name in enumerate(names):
-                if imgui.selectable(f"{name}##{p.id}.{i}", ids[i] == n)[0]:
-                    got = i
-            imgui.end_combo()
-    if got is not None and got < len(ids):
-        panel._set(p, {"value": float(ids[got])})
-
-
-def _reading(words: str, color: imgui.ImVec4 | None = None) -> None:
-    """A line under a clock's control, in the column of the controls."""
-    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + ui.HALF_LABEL_W)
-    ui._micro(ui.fit_micro(words, imgui.get_content_region_avail().x),
-              ui.FAINT if color is None else color)
 
 
 def with_extras(rows: list[tuple[str, list[str]]], extras: list[str], above: str

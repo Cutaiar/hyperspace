@@ -96,9 +96,9 @@ def _a_click_on_a_param(rig, monkeypatch):
     assert lrn.control == d3.source and ui_desk.picking(panel) is d3
     speed, bright = reg["shape.1.speed"].base, reg["shape.1.bright"].base
     # a click on the dimmed page that is on no param's widget or label
-    # (Speed's readout, right of its label): nothing
-    _click(panel, (rects["shape.1.speed"][2] - 12, labels["shape.1.speed"][1],
-                   rects["shape.1.speed"][2] - 4, labels["shape.1.speed"][3]))
+    # (Speed's readout, the line under its label): nothing
+    x, _, _, y = labels["shape.1.speed"]
+    _click(panel, (x, y + 4, x + 8, y + 8))
     assert lrn.control == d3.source and pushes == []
     _click(panel, rects["shape.1.speed"])
     assert lrn.control is None and ui_desk.picking(panel) is None
@@ -107,9 +107,10 @@ def _a_click_on_a_param(rig, monkeypatch):
     assert lrn.last == "learned shape.1.speed ← D3 (device knob 3) (into the patch); K2 let go"
     assert pushes == ["learn shape.1.speed"]
     assert (reg["shape.1.speed"].base, reg["shape.1.bright"].base) == (speed, bright)   # nothing moved
-    # bright again: the same click now moves the fader
-    _click(panel, rects["shape.1.speed"])
-    assert reg["shape.1.speed"].base != speed and pushes == ["learn shape.1.speed"]
+    # bright again: a click on a fader now moves it
+    was = reg["shape.1.depth4"].base
+    _click(panel, rects["shape.1.depth4"])
+    assert reg["shape.1.depth4"].base != was and pushes == ["learn shape.1.speed"]
     # a row's label is the param's too: a click on the word maps
     lrn.pick(_control("D8").source)
     frame(panel)
@@ -144,7 +145,7 @@ def _a_click_on_a_param(rig, monkeypatch):
         frame(panel, SHAPE_BODY)
     assert ui_desk._state(panel)["unit"][0] >= ui_desk.LABEL_UNIT
     target = next(c for c in apc40.LAYOUT if c.kind == "knob" and c.glyph.startswith("K")
-                  and ui_desk.rect(panel, c)[0] > rects["shape.1.speed"][0])
+                  and ui_desk.rect(panel, c)[0] > rects["shape.1.depth4"][0])
     desk = [b.to_json() for b in table.desk()]
     values = reg.snapshot()
     spot = ui_desk.rect(panel, target)

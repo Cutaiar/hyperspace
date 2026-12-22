@@ -4,8 +4,7 @@ and where every effect's paths end on the loaded graph.
 - **An effect** (`effect`) is one effect node of a client's deck as its
   file declares it and as it runs now: its node id, its file's name and
   its label, its tip, its annotated params (key, label, a choice's names),
-  whether it has a clock (``timed``: `fx.EffectSpec.timed`), the deck's LFOs
-  it may follow (``lfos``, their ids),
+  whether it has a clock (``timed``: `fx.EffectSpec.timed`),
   the keys its Python half adds (``extras``: `fx.extras`)
   and the key they are drawn above (``extras_above``: `fx.extras_above`), the
   sections its strip is set out in (``sections``: `fx.sections`) and what the half
@@ -204,7 +203,6 @@ def effect(deck: Any, name: Any) -> dict[str, Any] | Refusal:
     return {
         "name": name, "file": spec.name, "label": spec.label, "tip": spec.tip,
         "timed": spec.timed,
-        "lfos": list(lfos.ids()) if (lfos := getattr(deck, "lfos", None)) is not None else [],
         "params": [{"key": p.key, "label": p.label, "choices": list(p.choices)}
                    for p in spec.params],
         "extras": list(extras(spec)),

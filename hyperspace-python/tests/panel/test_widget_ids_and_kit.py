@@ -368,7 +368,10 @@ def test_a_param_widget_keeps_its_label_and_param_id(faces, mode):
     faces.reg["pattern.1.mode"].set(mode)
     faces.frame()
     for k, i in enumerate(INPUTS):
-        assert f"pattern.1.mod.{k}" in faces.rects, i.name    # the slider
+        assert f"pattern.1.mod.{k}" in faces.rects, i.name    # the slider, or SPEED's knob
+        if k == patterns.SPEED:        # in the clock row, with no line of its own
+            assert f"neutral.pattern.1.mod.{k}" not in faces.rects
+            continue
         assert f"neutral.pattern.1.mod.{k}" in faces.rects
         assert patterns.effect(mode, k) in faces.texts, (i.name, patterns.effect(mode, k))
     assert f"inputs · {MODES[mode].name}" in faces.texts

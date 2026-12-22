@@ -260,7 +260,7 @@ def test_a_knob_keeps_everything_a_slider_field_does(case, tmp_path, monkeypatch
 
 def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
     """A param, and one the registry declares, is a slider by default; the shipped knobs are the
-    LFOs' rate, depth and phase, the shape's plane rates and phases, and its orientation; and a param's widget is no part of what a save holds."""
+    LFOs' rate, depth and phase, the shape's plane rates and phases, its orientation, and the clocks' speed and division; and a param's widget is no part of what a save holds."""
     assert Param("x", "x", Kind.CONTINUOUS).widget is Widget.SLIDER
     reg = Registry()
     box = {"v": 0.5}
@@ -275,8 +275,12 @@ def test_every_param_is_a_slider_unless_it_says_knob(tmp_path):
         spin = {f"shape.1.{k}.{pl}" for k in ("rate", "phase") for pl in PLANES}
         analyzer = {p.id for p in r.reg if p.group == "analyzer" or p.id.startswith("band.")
                     if p.id.rpartition(".")[2] in ANALYZER_KNOBS}
-        assert voices and analyzer
-        assert knobbed == lfos | spin | analyzer | {f"shape.1.orientation.{a}" for a in "xyz"}
+        clocked = {p.id.rsplit(".", 1)[0] for p in r.reg if p.id.endswith(".clock")}
+        clocks = {f"{n}.division" for n in clocked} | {f"{n}.speed" for n in clocked
+                                                       if f"{n}.speed" in r.reg}
+        assert voices and analyzer and clocks
+        assert knobbed == lfos | spin | analyzer | clocks | {
+            f"shape.1.orientation.{a}" for a in "xyz"}
         assert r.reg["shape.1.scale"].widget is Widget.SLIDER
         assert r.reg["shape.1.position.x"].widget is Widget.SLIDER
         before = r.reg.snapshot()

@@ -8,8 +8,9 @@ import math
 
 import pytest
 
-from hyperspace.fx import CLOCK_DIVISIONS, CLOCK_MODES, FX_DIR, FxState, declare, parse
+from hyperspace.fx import FX_DIR, FxState, declare, parse
 from hyperspace.lfo import LFOs
+from hyperspace.modspec import CLOCK_DIVISIONS, CLOCK_MODES
 from hyperspace.params import Registry
 from hyperspace.tempo import Clock
 
