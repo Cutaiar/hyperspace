@@ -13,7 +13,7 @@ from imgui_bundle import imgui
 from support.loadable import put
 from support.ui_shell import _click, _output_page, build_rig, frame, page_frame
 
-from hyperspace import loadable, ui, ui_loadable
+from hyperspace import loadable, ui, ui_client, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
 
 ACID_WASH = Path(__file__).resolve().parents[1] / "fixtures" / "patches" / "acid-wash.json"
@@ -49,6 +49,7 @@ def test_the_dirty_dot_follows_edits_undo_save_and_load(tmp_path):
         was = reg["shape.1.bright"].value
         reg["shape.1.bright"].set(was * 0.5 + 0.1)
         assert lib.is_dirty(LOADABLE)                             # lib agrees at once
+        ui_client.frame(panel)  # the engine's change reaches the panel's reads at its next frame
         assert ui_loadable.dirty(panel, LOADABLE)
         _poll(panel)                                              # the dot, within the poll interval
         assert ui_loadable.dirty(panel, LOADABLE, polled=True)

@@ -307,7 +307,9 @@ def test_the_take_over_chip_reads_its_plan_by_value_and_a_press_is_one_step(rig)
     assert ("acid.1.slot.1", "output.1.image") not in wires(rig)
     u.tick(20.0)
     assert len(u.stack) == steps + 1 and u.stack[-1].label.startswith("panel: wire g as saved")
-    # the chip pressed again under a plan that no longer holds: refused in the engine's words
+    # the chip pressed again under a plan that no longer holds: refused in the engine's words,
+    # once the page has read the graph as it is now (a frame later in a panel process)
+    frame(rig.panel, "graph")
     frame(rig.panel, "graph")
     assert ui_graph.take_over_plan(rig.panel, entry["id"]) is None
     assert answered(rig.panel, ui_graph.take_over(rig.panel, plan)) == plan["stale"]

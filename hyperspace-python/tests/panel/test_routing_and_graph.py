@@ -19,18 +19,21 @@ from hyperspace.surface.rows import glyph
 from ._2 import TARGET, UP_DOWN, rows, with_router
 
 
-def test_a_route_added_on_routing_is_a_cable_on_graph_next_frame(rig):  # noqa: F811
+def test_a_route_added_on_routing_is_a_cable_on_graph_within_two_frames(rig):  # noqa: F811
     """One table, two views: a route added on ROUTING is a cable on the
-    canvas the next frame, and gone when ROUTING deletes it."""
+    canvas once the page has read the graph again (the frame after it is
+    asked, in a panel process), and gone when ROUTING deletes it."""
     frame(rig.panel, "graph")
     n0 = sum(1 for c in ui_graph._state(rig.panel)["view"].cables if c.kind == "route")
     answered(rig.panel, ui_routing.add_route(rig.panel, "shape.1.bright", "lane@analyzer:2", 0.4))
     b = rig.router.table.owner("shape.1.bright")
     frame(rig.panel, "graph")
+    frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
     assert sum(1 for c in view.cables if c.kind == "route") == n0 + 1
     assert any(c.kind == "route" and c.ref.key == graphmodel.row_key(b) for c in view.cables)
     rig.router.table.remove(b)
+    frame(rig.panel, "graph")
     frame(rig.panel, "graph")
     assert not any(c.kind == "route" and c.ref.key == graphmodel.row_key(b)
                    for c in ui_graph._state(rig.panel)["view"].cables)
@@ -157,6 +160,7 @@ def test_each_routing_edit_is_one_undo_step(rig, tmp_path, monkeypatch):  # noqa
     lrn.learn_source("hand:1")
     assert lrn.pending is not None
     frame(panel)                                    # the engine reads the held learn's question
+    frame(panel)                                    # …and the page reads it (a frame later in a panel process)
     answered(panel, ui_routing.answer(panel, True))
     quiet()
     assert [s.label for s in u.stack] == [f"panel: replace {owner.target}"]
@@ -182,6 +186,8 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     router.labels["hand"] = ["L x", "R x"]
     router.feed("ext", [0.0] * 3)
     ui_client.of(panel).frame()                     # the next frame's read
+    ui_routing._sources(panel)
+    ui_client.of(panel).frame()                     # …refreshed before the frame after, in a panel process
     srcs = ui_routing._sources(panel)
     order = [s.split(":")[0].partition("@")[0] for s, _ in srcs]
     assert order == sorted(order, key=("lane", "lfo", "hand", "ext").index)
