@@ -6,8 +6,9 @@ keys).
 
 Top to bottom (`SECTIONS`):
 
-- **pattern**: its mix, the group's preset strip in the header, then
-  every mode as a chip with a small live swatch, the one
+- **pattern**: its mix, the group's preset strip in the header, the clock
+  row (`ui_clock`, whose speed knob is the SPEED input,
+  `pattern.<n>.mod.3`), then every mode as a chip with a small live swatch, the one
   on show lit, four to a row; ‹ and › step through them, at the end of
   the line under the chips that names the mode on show. A swatch is the renderer's
   (`Renderer.want_swatches`): what face 0 shows of that mode on the
@@ -20,8 +21,8 @@ Top to bottom (`SECTIONS`):
   compile (the last good version keeps drawing); while the faces of the
   shapes it is wired into are off a line says the pattern shows on
   nothing, with a chip that switches them on.
-- **inputs**: the eight pattern inputs (`pattern.<n>.mod.0–7`), two lines
-  each. The first is the convention's name, what the input does *in this
+- **inputs**: the pattern inputs (`pattern.<n>.mod.0–7` but SPEED), two
+  lines each. The first is the convention's name, what the input does *in this
   mode* (`patterns.effect`) and, at its right end, what drives it. The
   second is the slider — `base → effective` while a source rides it, the
   white bar at the effective value — and a "1" chip that puts the base
@@ -77,7 +78,6 @@ SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
     ("inputs", None, MOD_KEYS),
     ("media", None, MEDIA),
 )
-CLOCKED_ROW = "unused: the clock is synced"
 OTHER = "other"          # the header over a param of the node no section names
 
 COLS = 4                # mode chips to a row
@@ -142,7 +142,7 @@ def draw(panel, name: str, pids) -> None:
     imgui.spacing()
     panel._section("pattern", "pattern")
     panel._slider(f"{name}.{MIX}")
-    ui_clock.draw(panel, name)
+    ui_clock.draw(panel, name, speed=f"{name}.{MOD_KEYS[patterns.SPEED]}")
     _browser(panel, name, p, mode)
     _about(panel, name, p, mode)
     imgui.spacing()
@@ -318,7 +318,8 @@ def _inputs(panel, name: str, mode: int) -> None:
     gap = imgui.get_style().item_spacing
     imgui.push_style_var(imgui.StyleVar_.item_spacing, imgui.ImVec2(gap.x, ROWS_GAP))
     for k in range(N_INPUTS):
-        _input_row(panel, name, k, mode, sp)
+        if k != patterns.SPEED:        # the clock row's knob
+            _input_row(panel, name, k, mode, sp)
     imgui.pop_style_var()
     if mode == 0:
         _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
@@ -348,8 +349,6 @@ def _input_row(panel, node: str, k: int, mode: int, sp: float) -> None:
     panel._ctx_label(p)
     imgui.same_line(0, 8)
     what = patterns.effect(mode, k) or FLAT_ROW
-    if k == patterns.SPEED and ui_clock.synced(panel, node):
-        what = CLOCKED_ROW
     room = x0 + avail - imgui.get_cursor_pos_x() - (link_w + sp if link else 0.0)
     shown = ui.fit_text(what, room)
     imgui.text_colored(ui.FAINT, shown)

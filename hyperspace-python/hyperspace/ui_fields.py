@@ -1261,7 +1261,7 @@ def labelled_h(panel, pid: str) -> float:
     return height(panel, pid)
 
 
-def labelled(panel, k, pid: str, rect) -> bool:
+def labelled(panel, k, pid: str, rect, label: str | None = None) -> bool:
     """`any_param`, with an enum's label over its select as a slider field's
     is over its track (a switch and a button carry theirs): every kind of
     param as a row a pane can stack. True when written."""
@@ -1271,7 +1271,7 @@ def labelled(panel, k, pid: str, rect) -> bool:
     T = _m("tokens")
     x, y, w, _ = rect
     hh = head_h()
-    text(k.dl, x, y, hh, ui.fit_micro(words_of(a), w), "micro", ui.FONT_MICRO, ui.DIM)
+    text(k.dl, x, y, hh, ui.fit_micro(words_of(a, label), w), "micro", ui.FONT_MICRO, ui.DIM)
     _label_hit(panel, a, x, y, w, hh)
     sy = y + hh + T.SPACE[1]
     return select(panel, k, pid, (x, sy, w, ui.FIELD_ROW_H))

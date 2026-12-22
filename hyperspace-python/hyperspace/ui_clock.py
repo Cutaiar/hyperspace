@@ -1,9 +1,9 @@
 """A node's clock controls: the one group a timed effect, a shape's spin and a
 faces pattern share.
 
-`draw` writes rows at the cursor: what drives the clock (`<node>.clock`), then
-the one control that driver reads — the node's speed while free (where the
-caller has a speed param for it), the tempo division, or the LFO, with a line
+`draw` writes one row at the cursor: what drives the clock (`<node>.clock`), and
+beside it the one control that driver reads — a knob for the node's speed while
+free, a knob for the tempo division, or the LFO — with a line under the row
 saying what it is locked to. A function over the Panel, with no state."""
 
 from __future__ import annotations
@@ -19,67 +19,96 @@ NO_LFOS = "no LFOs yet"
 NO_LFOS_TIP = "Add one from the canvas picker; it then appears in this list."
 
 
-def synced(panel, pre: str) -> bool:
-    """Whether node `pre`'s clock runs on the tempo or an LFO."""
-    v = panel._view_of(f"{pre}.clock")
-    return v is not None and int(v.base or 0) != CLOCK_FREE
-
-
 def lfo_ids(panel, top: int) -> list[int]:
     """The deck's LFOs among ids 1 … `top`, by the params each declares."""
     return [n for n in range(1, top + 1) if panel._view_of(f"lfo.{n}.depth") is not None]
 
 
-def draw(panel, pre: str, speed: str | None = None,
+def draw(panel, pre: str, speed: str,
          drawn: Callable[[str], None] = lambda pid: None) -> None:
-    """Node `pre`'s clock rows. `speed`: the id of the param that runs it free;
+    """Node `pre`'s clock row. `speed`: the id of the param that runs it free;
     `drawn` hears each control's id as it is drawn."""
-    mode = panel._view_of(f"{pre}.clock")
-    if mode is None:
+    v = panel._view_of(f"{pre}.clock")
+    if v is None:
         return
-    named(panel, mode.id, "clock")
-    panel._combo(mode.id)
-    drawn(mode.id)
-    mode = int(mode.base or 0)
-    if mode == CLOCK_FREE:
-        if speed is not None:
-            _knob(panel, speed, "speed")
-            drawn(speed)
-        return
+    mode = int(v.base or 0)
+    own = speed if mode == CLOCK_FREE else \
+        f"{pre}.division" if mode == CLOCK_TEMPO else f"{pre}.lfo"
+    words = "speed" if mode == CLOCK_FREE else "every" if mode == CLOCK_TEMPO else "follow"
     bpm = panel._view_of(ui_lfo.BPM)
     bpm = None if bpm is None else bpm.base
-    if mode == CLOCK_TEMPO:
-        _knob(panel, f"{pre}.division", "every")
-        drawn(f"{pre}.division")
-        if bpm is not None:
-            _reading(f"{bpm:.0f} bpm")
-        return
-    p = panel._view(f"{pre}.lfo")
-    named(panel, p.id, "follow")
+    if ui_kit.ready():
+        _row(panel, v.id, own, words, knob=mode in (CLOCK_FREE, CLOCK_TEMPO))
+    else:
+        named(panel, v.id, "clock")
+        panel._combo(v.id)
+        if mode in (CLOCK_FREE, CLOCK_TEMPO):
+            panel._row(own, label=words, label_w=ui.HALF_LABEL_W)
+        else:
+            named(panel, own, words)
+            _stock_picker(panel, own)
+    drawn(v.id)
+    drawn(own)
+    if mode == CLOCK_TEMPO and bpm is not None:
+        _reading(f"{bpm:.0f} bpm")
+    elif mode not in (CLOCK_FREE, CLOCK_TEMPO):
+        p = panel._view(own)
+        n = int(p.base)
+        lf = ui_lfo.reading(panel, f"lfo.{n}")
+        if lf is not None:
+            _reading(ui_lfo.where(lf, bpm))
+        else:
+            _reading(f"no LFO {n}: held still" if lfo_ids(panel, int(p.hi)) else NO_LFOS,
+                     ui.CAUTION)
+
+
+def _row(panel, mode: str, own: str, words: str, knob: bool) -> None:
+    """The dropdown `mode` in the left half, `own` in the right: a knob field
+    or, not `knob`, the LFO picker under `words`."""
+    T = ui_kit.mod("tokens")
+    k = ui_kit.begin(panel)
+    select_h = ui_fields.head_h() + T.SPACE[1] + ui.FIELD_ROW_H
+    h = max(ui_fields.knob_field_h(), select_h)
+    x, y, w, _ = ui_kit.block(h)
+    half = (w - T.SPACE[2]) / 2
+    right = x + half + T.SPACE[2]
+    top = y + (h - select_h) / 2
+    with ui_kit.mod("uictx").chrome(k):
+        ui_fields.labelled(panel, k, mode, (x, top, half, select_h), label="clock")
+        if knob:
+            ui_fields.knob_field(panel, k, own, (right, y, half, h), label=words)
+        else:
+            _picker(panel, k, own, (right, top, half, select_h), words)
+    ui_kit.end_block((x, y, w, h))
+
+
+def _picker(panel, k, pid: str, rect, words: str) -> None:
+    """The drop-down of the deck's LFOs under `words`; hover, menu and Learn
+    are param `pid`'s."""
+    p = panel._view(pid)
     n, ids = int(p.base), lfo_ids(panel, int(p.hi))
-    _picker(panel, p, n, ids)
+    names = [f"LFO {i}" for i in ids]
+    cur = ids.index(n) if n in ids else len(names)
+    if n not in ids:
+        names.append(f"LFO {n}")
+    got = ui_fields.labelled_choice(panel, k, pid, rect, words, names, cur)
     panel._tip(p, p.tip if ids else NO_LFOS_TIP)
     panel._ctx(p)
     panel._learn_frame(p)
-    drawn(p.id)
-    lf = ui_lfo.reading(panel, f"lfo.{n}")
-    if lf is None:
-        _reading(f"no LFO {n}: held still" if ids else NO_LFOS, ui.CAUTION)
-    else:
-        _reading(ui_lfo.where(lf, bpm))
+    if got is not None and got < len(ids):
+        panel._set(p, {"value": float(ids[got])})
 
 
-def _knob(panel, pid: str, words: str) -> None:
-    """`pid` as a knob named `words`, or imgui's slider without the kit."""
-    if not ui_kit.ready():
-        panel._row(pid, label=words, label_w=ui.HALF_LABEL_W)
-        return
-    k = ui_kit.begin(panel)
-    h = ui_fields.knob_field_h()
-    x, y, w, _ = ui_kit.block(h)
-    with ui_kit.mod("uictx").chrome(k):
-        ui_fields.knob_field(panel, k, pid, (x, y, w, h), label=words)
-    ui_kit.end_block((x, y, w, h))
+def _stock_picker(panel, pid: str) -> None:
+    """The LFO picker as imgui's combo, without the kit."""
+    p = panel._view(pid)
+    n = int(p.base)
+    imgui.set_next_item_width(-1)
+    if imgui.begin_combo(f"##{p.id}", f"LFO {n}"):
+        for i in lfo_ids(panel, int(p.hi)):
+            if imgui.selectable(f"LFO {i}##{p.id}.{i}", i == n)[0]:
+                panel._set(p, {"value": float(i)})
+        imgui.end_combo()
 
 
 def named(panel, pid: str, words: str) -> None:
@@ -90,35 +119,7 @@ def named(panel, pid: str, words: str) -> None:
     panel._ctx_label(p)
 
 
-def _picker(panel, p, n: int, ids: list[int]) -> None:
-    """The drop-down of the deck's LFOs `ids`, `n` shown: the kit's Select, as
-    the pickers above it are, or imgui's combo without the kit."""
-    names = [f"LFO {i}" for i in ids]
-    shown = f"LFO {n}"
-    if ui_kit.ready():
-        k = ui_kit.begin(panel)
-        h = imgui.get_frame_height()
-        x, y, w, _ = ui_kit.block(h)
-        cur = ids.index(n) if n in ids else -1
-        with ui_kit.mod("uictx").chrome(k):
-            got = ui_fields.choice(panel, k, p.id, (x, y, w, h),
-                                   names if cur >= 0 else [*names, shown],
-                                   cur if cur >= 0 else len(names))
-        ui_kit.end_block((x, y, w, h))
-    else:
-        got = None
-        imgui.set_next_item_width(-1)
-        if imgui.begin_combo(f"##{p.id}", shown):
-            for i, name in enumerate(names):
-                if imgui.selectable(f"{name}##{p.id}.{i}", ids[i] == n)[0]:
-                    got = i
-            imgui.end_combo()
-    if got is not None and got < len(ids):
-        panel._set(p, {"value": float(ids[got])})
-
-
 def _reading(words: str, color: imgui.ImVec4 | None = None) -> None:
-    """A line under the control, in the column of the controls."""
-    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + ui.HALF_LABEL_W)
+    """A line under the clock row."""
     ui._micro(ui.fit_micro(words, imgui.get_content_region_avail().x),
               ui.FAINT if color is None else color)
