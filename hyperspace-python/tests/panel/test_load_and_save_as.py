@@ -132,11 +132,9 @@ def _nothing_loaded(tmp_path, monkeypatch):
 
 
 def _dialog(tmp_path, monkeypatch):
-    """The Mac's dialog is asked, where the loaded patch is, with the
-    one-press name typed in; its answer saves there."""
-    from imgui_bundle import portable_file_dialogs as pfd
-
-    from hyperspace import ui_browse
+    """The Mac's dialog is asked on the loaded patch's folder with no prefilled
+    name; its answer saves there."""
+    from hyperspace import ui_browse, ui_dialog
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
@@ -152,14 +150,17 @@ def _dialog(tmp_path, monkeypatch):
             def result(self):
                 return str(lib.home / "loadable" / FOLDER / "picked.json")
 
-        monkeypatch.setattr(pfd, "save_file", Dialog)
-        ui_browse.open_save(r.panel)
-        assert asked["at"] == str(lib.home / "loadable" / FOLDER / "moo 2.json")
-        assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
-        ui_browse.draw(r.panel)
-        assert not ui_browse.is_open(r.panel)
-        ui_client.frame(r.panel)                    # the save lands in the next frame
-        assert lib.current(LOADABLE) == f"{FOLDER}/picked"
+        ui_dialog.use(type("StandIn", (), {"save_file": staticmethod(Dialog)})())
+        try:
+            ui_browse.open_save(r.panel)
+            assert asked["at"] == str(lib.home / "loadable" / FOLDER)
+            assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
+            ui_browse.draw(r.panel)
+            assert not ui_browse.is_open(r.panel)
+            ui_client.frame(r.panel)                    # the save lands in the next frame
+            assert lib.current(LOADABLE) == f"{FOLDER}/picked"
+        finally:
+            ui_dialog.use(None)
 
 
 DUPLICATE_CASES = {
