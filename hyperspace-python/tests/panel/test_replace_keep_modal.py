@@ -193,6 +193,7 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     lrn.learn_source("hand:1", when="hand:18")
     assert lrn.pending is not None
     frame(panel)
+    frame(panel)                                        # the page reads the question a frame later in a panel process
     q = ui_routing.prompt(panel)
     assert q["asker"] is None and q["detail"]["performer"] == router.describe(cur)
     assert q["detail"]["asks"] == "L height positions while R ind"
@@ -202,6 +203,7 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     lrn.arm("shape.1.bright")
     lrn.learn_source("hand:1")
     frame(panel)                                                       # the engine reads it off the Learn
+    frame(panel)                                                       # …and the page the question
     writes, real_write = [], table.write
     monkeypatch.setattr(table, "write", lambda: (writes.append(1), real_write()))
     answered(panel, ui_routing.answer(panel, True))                                     # Replace: the axis moves

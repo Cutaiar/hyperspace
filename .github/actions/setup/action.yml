@@ -36,3 +36,9 @@ runs:
       shell: bash
       working-directory: hyperspace-python
       run: uv sync --locked
+
+    - name: Compiled Mandelbrot search
+      # the runner's own cargo; no dependencies, so nothing to fetch
+      shell: bash
+      working-directory: hyperspace-python
+      run: tools/build_mandel.sh

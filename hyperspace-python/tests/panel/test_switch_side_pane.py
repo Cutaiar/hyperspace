@@ -23,7 +23,8 @@ def rig(tmp_path):
 def _switch(rig) -> graphmodel.VNode:
     e = panel_edit(rig.panel)
     assert e.add_node("channel") is None
-    frame(rig.panel, "graph")                   # the page reads the graph it sends under
+    frame(rig.panel, "graph")                   # the page asks the graph it sends under
+    frame(rig.panel, "graph")                   # …and reads it (a frame later in a panel process)
     assert answered(rig.panel, ui_graph.switch_channels(rig.panel, "pattern.1.media")) is None
     frame(rig.panel, "graph")
     view = ui_graph._state(rig.panel)["view"]
