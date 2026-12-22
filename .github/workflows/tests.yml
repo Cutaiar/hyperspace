@@ -106,16 +106,27 @@ jobs:
           path: junit-${{ matrix.shard }}.xml
           retention-days: 30
 
+  native:
+    # hs_mandel on the show Mac's instruction set: its vector code is written apart for
+    # ARM and x86-64, and the fast tier's runners are x86-64
+    name: compiled search on ARM
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test
+        run: cargo test --release --locked --manifest-path hyperspace-python/native/hs_mandel/Cargo.toml
+
   tests:
     # The check a ruleset on main can require, by this name: green only when
     # every job above is, so the split stays free to change under it.
     name: tests
     if: always()
-    needs: [static, fast]
+    needs: [static, fast, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Every job passed
         run: |
-          echo "lint and types: ${{ needs.static.result }}, fast tier: ${{ needs.fast.result }}"
-          test "${{ needs.static.result }}" = success && test "${{ needs.fast.result }}" = success
+          echo "lint and types: ${{ needs.static.result }}, fast tier: ${{ needs.fast.result }}, compiled search: ${{ needs.native.result }}"
+          test "${{ needs.static.result }}" = success && test "${{ needs.fast.result }}" = success && test "${{ needs.native.result }}" = success

@@ -23,6 +23,9 @@ effect dark (it is off, or Faces is off). An effect that is only unwired
 or mixed to 0 keeps its rows at full strength: that is how it is set up
 before it is wired or faded in.
 
+An effect whose Python half sets its strip out in sections (`fx.sections`) has them drawn
+under the common rows by `ui_sections`; any other has its rows in the file's order.
+
 A function over the Panel, like ui_lfo: no state of its own, and a
 save of this file lands live (hotreload.MODULES). The effects are whatever
 the loaded graph holds of the files in shaders/fx/. The strip reads them
@@ -37,12 +40,12 @@ from collections.abc import Callable, Iterator
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_clock, ui_fields, ui_kit, ui_palette
+from . import ui, ui_client, ui_clock, ui_fields, ui_kit, ui_palette, ui_sections
 from .paramspec import Kind
 from .surface.effects import FACES, UNFED, UNREACHED
 
 # the words on the rows a Python half adds, by key
-EXTRA_WORDS = {"dive_at": "dive point", "dive_snap": "snap"}
+EXTRA_WORDS = {"dive_at": "dive point", "dive_snap": "snap", "dive_next": "next"}
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
@@ -108,6 +111,12 @@ def strip(panel, sel: str) -> None:
     labels = {p["key"]: p["label"].lower() for p in params}
     choices = {p["key"] for p in params if p["choices"]}
     pads = ui_kit.ready()                   # no kit, no pads — its sliders, packed
+    if pads and spec["sections"]:
+        rects.update(ui_sections.draw(panel, pre, spec, {**labels, **EXTRA_WORDS}, _dim))
+        if veiled:
+            _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
+            _relearn_frame(panel, rects)
+        return
     shown = pad_rows(spec["pads"], sel,
                      [p["key"] for p in params if c.describe(f"{pre}.{p['key']}") is not None],
                      mode, pads)
@@ -134,7 +143,7 @@ def strip(panel, sel: str) -> None:
             panel._ctx_label(panel._view(f"{pre}.{keys[0]}"))   # its label opens the menu, as a row's
             panel._combo(f"{pre}.{keys[0]}")
             drawn(f"{pre}.{keys[0]}")
-            line = (compress_line(_values(c, sel, labels)) if _is_palette(sel) and not mode
+            line = (compress_line(_values(c, sel, labels)) if _is_palette(sel) and keys[0] == "mode" and not mode
                     else None)
             if line is not None:
                 imgui.push_style_color(imgui.Col_.text, ui.FAINT)

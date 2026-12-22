@@ -17,6 +17,7 @@ from __future__ import annotations
 import functools
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -400,7 +401,16 @@ class EffectState(writes.ObservedDict):
     four own (`on`, `mix`, `speed`, `blend`) and one per annotated uniform
     of its file, stored in `ViewState.nodes` under the node's id and read
     once a frame by the renderer (`fx.FxState.values`). A value, never a
-    rebuild."""
+    rebuild.
+
+    `base` reads the base of the param on a key (`fx.declare` sets it), for a
+    Python half that must tell a setting from a performer's offset; `held` is that
+    half's own, never saved (`mandel.Hold`), and so is `reach`, what it works out for
+    the strip (`mandel.Reach`)."""
+
+    base: Callable[[str], Any] | None = None
+    held: Any = None
+    reach: Any = None
 
 
 def orbit_pose(distance: float = EYE_DISTANCE, yaw: float = 0.0, pitch: float = 0.0,
