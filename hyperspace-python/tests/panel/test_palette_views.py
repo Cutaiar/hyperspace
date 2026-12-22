@@ -138,6 +138,13 @@ def test_a_grading_wheel_tints_with_its_puck_and_brightens_with_its_ring(tmp_pat
             (ui_palette.RING_START - 90.0) / ui_palette.RING_SWEEP, abs=0.03)
 
 
+def test_four_grading_wheels_stack_two_by_two(tmp_path, monkeypatch):
+    with strip(tmp_path, monkeypatch, "palette.1") as (r, d, _st):
+        _show(r, d, 1, "wheels")
+        (x1, y1), (x2, y2), (x3, y3), (x4, y4) = (d.centre(f"{P}a{i}_val") for i in range(1, 5))
+        assert y1 == y2 < y3 == y4 and x1 == x3 < x2 == x4
+
+
 def test_a_swatch_loads_four_colours(tmp_path, monkeypatch):
     with strip(tmp_path, monkeypatch, "palette.1") as (r, d, _st):
         r.reg[P + "anchors"].set_value(2)
