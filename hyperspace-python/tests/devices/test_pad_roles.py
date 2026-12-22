@@ -32,6 +32,7 @@ def test_a_controller_spec_matches_models_by_id_family_and_usb_id():
     assert models.by_ids(0x1234, 0x5678).id == "generic" and models.by_ids(None, None).id == "generic"
     assert models.glfw_ids("030000004c050000f20d000000010000") == (0x054C, 0x0DF2)
     assert models.glfw_ids("030000005e040000130b000009050000") == (0x045E, 0x0B13)
+    assert models.glfw_ids(b"030000004c050000f20d000000010000") == (0x054C, 0x0DF2)   # as GLFW gives it
     assert models.glfw_ids(None) == (None, None) and models.glfw_ids("78696e70757401") == (None, None)
     assert models.parse_spec(" Edge ") == "edge" and models.parse_spec("054C:0DF2") == "054c:0df2"
     assert models.parse_spec("wiimote") is None and models.parse_spec(3) is None
@@ -451,3 +452,15 @@ def test_a_models_layout_rows_stand_in_on_that_pad_alone():
         learn = ArmedLearn()
         assert dev.learn(learn) is lands, button
         assert learn.got == ([f"pad:{button}"] if lands else []), button
+
+
+def test_the_detector_knows_a_pad_whose_guid_glfw_gives_as_bytes(monkeypatch):
+    import glfw
+
+    from hyperspace import detected, devicecatalog
+    monkeypatch.setattr(glfw, "joystick_present", lambda j: j == glfw.JOYSTICK_1)
+    monkeypatch.setattr(glfw, "get_joystick_name", lambda j: b"DualSense Edge Wireless Controller")
+    monkeypatch.setattr(glfw, "get_joystick_guid", lambda j: b"030000004c050000f20d000000010000")
+    (found,) = detected.glfw_scan()
+    assert (found.vid, found.pid) == (0x054C, 0x0DF2)
+    assert devicecatalog.recognise(found).id == "edge"

@@ -50,7 +50,7 @@ VERBS_OF: dict[str, frozenset[str] | None] = {
 # frames held in GPU memory, resolution, the dream's layer. DEBT: cost-knobs-by-pattern
 COST_KNOBS = re.compile(r"""^(?:
       (?:bloom|prism|zoomblur)\.\d+\.taps
-    | mandel\.\d+\.(?:iters|size|interior|tier|skip|dive_at|dive_snap)
+    | mandel\.\d+\.(?:iters|size|interior|tier|skip|dive_at|dive_snap|dive_next)
     | instances\.\d+\.count
     | doublevision\.\d+\.copies
     | octaves\.\d+\.octaves

@@ -6659,24 +6659,15 @@ NODE_CHIP = "node mode"
 OTHER_DECK_TIP = "It is on the other Deck: this brings it here. Its player stays where it is, and moving the player brings it back."
 ASLEEP = "dormant: {role} is on the other Deck"
 FILLS = {"gamepad": "sticks, triggers and free button pairs"}   # what a chip fills, by kind
-RESTING = "{n} modulator route{s} at rest on these, back on leave"
 
 
-def node_mode_words(h: dict, nid: str, view: graphmodel.View | None = None) -> list[str]:
+def node_mode_words(h: dict, nid: str) -> list[str]:
     """What the side pane says of controller `h` (one of the node mode
     read's) on node `nid`: its map, in control order, then what stayed and
-    what did not fit (the read's ``map``), and how many of `view`'s routes
-    onto its params node mode holds at rest (`VCable.held`). Nothing is
-    paged."""
+    what did not fit (the read's ``map``). Nothing is paged."""
     if h["node"] != nid:
         return []
     out = list(h["map"])
-    mine = set(h["targets"])
-    rest = sum(1 for c in (view.cables if view is not None else ())
-               if c.kind == "route" and c.held == graphmodel.NODE_MODE_HOLDS
-               and getattr(c.ref, "target", None) in mine)
-    if rest:
-        out.append(RESTING.format(n=rest, s="" if rest == 1 else "s"))
     if not h["on_here"]:
         out.append(ASLEEP.format(role=h["role"]))
     return out
@@ -6803,7 +6794,7 @@ def _desk_words(panel, nm: dict, n: graphmodel.VNode) -> None:
         return
     imgui.push_style_color(imgui.Col_.text, KIND_COLOURS[graphmodel.NODE_MODE])
     for h in here:
-        for line in node_mode_words(h, n.id, _state(panel).get("view")):
+        for line in node_mode_words(h, n.id):
             imgui.text_wrapped(line)
     imgui.pop_style_color()
 

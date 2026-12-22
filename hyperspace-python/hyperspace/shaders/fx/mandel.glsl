@@ -39,6 +39,7 @@ uniform int   u_skip;      // @param choice [on|off] 0 "Skip black" On: 16×16 t
 uniform float u_pan_x;     // @param -1 1 0 "Pan x" Moves the centre, in view heights a second: the same speed on screen at any depth. 0 holds.
 uniform float u_pan_y;     // @param -1 1 0 "Pan y" Moves the centre up and down, in view heights a second.
 uniform float u_dive;      // @param -1 1 0 "Dive" Zooms in (up) or out (down), up to four doublings a second. 0 holds.
+uniform int   u_lock;      // @param choice [off|on] 1 "Lock" On: as c, z₀ or Slice moves, the view stays on the landmark it is at, so a dive keeps its detail. Zoomed out to the whole set it does nothing.
 uniform float u_c_drive_x; // @param -1 1 0 "c drive x" Moves c, in view heights a second: a slow drift deep in, a fast one zoomed out.
 uniform float u_c_drive_y; // @param -1 1 0 "c drive y" Moves c's imaginary part, in view heights a second.
 uniform float u_z0_drive_x; // @param -1 1 0 "z₀ drive x" Moves z₀, in view heights a second.

@@ -1,8 +1,8 @@
 """tools/app_driver.py's script for node mode on a pad: the real app, a stand-in pad.
 
-The chip clicked, the rows on the node, a stick moving the param and the view leaving that stick and
-no other, an LFO's route resting and coming back, the pad window saying what the stick holds, and
-leaving by the other chip. Run from `hyperspace-python/`, once for a pad and once for a Joy-Con, whose
+The controller picked from the node's chip, the rows on the node, a stick moving the param and the
+view leaving that stick and no other, an LFO's route riding beside the stick, the pad window saying
+what the stick holds, and leaving by the same row. Run from `hyperspace-python/`, once for a pad and once for a Joy-Con, whose
 stick would read NaN with the totem off if `PadDevice.quiet_stick` did not stand down:
 
     uv run python tools/app_driver.py tools/drive_node_mode_pad.py --out <scratch>/pad --every 30
@@ -21,7 +21,8 @@ from hyperspace.pads.models import MODELS
 from hyperspace.routing import Binding
 
 ROLE = "pad"
-CHIP = f"graph.side.node_mode.{ROLE}"
+CHIP = "graph.side.node_mode"           # the controllers' chip, which opens their menu
+ROW = f"{CHIP}.{ROLE}"                  # this controller's row in it
 MODEL = MODELS[os.environ.get("NODE_PAD", "x360")]
 AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
 RIGHT = (1.0, 0.0, 0.0, 0.0, -1.0, -1.0)
@@ -69,6 +70,15 @@ def _node(deck) -> tuple[str, str]:
     raise SystemExit("no node to point at")
 
 
+def _pick(d):
+    """The controller's row, picked from the chip's menu: onto the node, or off it."""
+    yield from d.reveal(CHIP)
+    yield from d.click(CHIP)
+    yield from d.wait(3)
+    yield from d.click(ROW)
+    yield from d.wait(3)
+
+
 def _span(deck, pid, d, frames=60):
     """How far `pid` moved over some frames."""
     p = deck.reg[pid]
@@ -91,6 +101,8 @@ def script(d, panel):
     table.set_routes([*(b for b in table.routes() if b.target != pid), route])
     reg[pid].set_norm(0.5)
     saved = route.to_json()
+    if 1 not in deck.lfos:                          # a new patch has no LFO
+        deck.lfos.add(1)
     reg["lfo.1.sync"].set(0)                        # free-running: no tempo to wait for
     reg["lfo.1.rate"].set_norm(0.9)
     reg["lfo.1.depth"].set_norm(1.0)
@@ -106,16 +118,14 @@ def script(d, panel):
     assert reg["shape.1.orientation.y"].base != yaw, "the view was not on the stick"
     yield from d.wait(2)
 
-    # the chip, clicked
+    # the controller, picked from the chip's menu
     panel.select_graph_node(node)
     yield from d.wait(4)
-    yield from d.reveal(CHIP)
-    yield from d.click(CHIP)
-    yield from d.wait(3)
-    assert deck.loaded_patch.node_mode.of(1, "gamepad") == node, "the chip wrote nothing"
+    yield from _pick(d)
+    assert deck.loaded_patch.node_mode.of(1, "gamepad") == node, "the pick wrote nothing"
     rows = table.node_rows(ROLE)
     assert rows and rows[0].source == "axis:LX" and rows[0].target == pid
-    say(f"chip clicked: node_mode saved, {len(rows)} rows on {node}: "
+    say(f"picked: node_mode saved, {len(rows)} rows on {node}: "
         + ", ".join(f"{b.source} → {b.target}" for b in rows[:4]))
     assert not any(b is x for b in rows for x in table.bindings)
 
@@ -139,12 +149,13 @@ def script(d, panel):
         assert [(b.source, b.target) for b in after] == [(b.source, b.target) for b in rows]
     rows = table.node_rows(ROLE)
 
-    # a route at rest
-    assert table.node_holds(route)
-    still = yield from _span(deck, pid, d, 30)
-    say(f"the route rests: {pid} moved {still:.6f} over 30 frames")
-    assert still == 0.0
+    # the route still rides on the param the stick holds
+    still = yield from _span(deck, pid, d)
+    say(f"under node mode: {pid} moved {still:.3f} over 60 frames")
+    assert still > 0.01
     assert any(b is route for b in table.routes()) and route.to_json() == saved
+    route.enabled = False                        # off, so the stick's own reach reads alone
+    table.rows_serial += 1
 
     # the stick moves the param, and the view leaves the axes filled
     p = reg[pid]
@@ -179,10 +190,11 @@ def script(d, panel):
     panel.pad_diagram = False
     yield from d.wait(2)
 
-    # leave, by the chip that says so: the route comes back, unedited, and the view its stick
-    yield from d.click(CHIP)
-    yield from d.wait(3)
-    assert not table.node_rows(ROLE) and not table.node_holds(route)
+    # leave, by the same row: the route goes on, unedited, and the view its stick
+    route.enabled = True
+    table.rows_serial += 1
+    yield from _pick(d)
+    assert not table.node_rows(ROLE)
     assert deck.loaded_patch.node_mode.of(1, "gamepad") is None
     back = yield from _span(deck, pid, d)
     say(f"left: no rows, route as saved {route.to_json() == saved}, {pid} moved {back:.3f}")
