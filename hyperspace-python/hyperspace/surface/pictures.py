@@ -24,6 +24,11 @@ across processes would answer the same question with a surface or a stream.
   every deck, drawn off the render thread after the first ask and uploaded
   by the first deck's renderer at a frame's end.
 
+- ``pick`` (`pickpics.CELL_W` × `pickpics.CELL_H`): ``<effect file>.<key>:<choice>``, what
+  a choice of an effect's param looks like (the Mandelbrot's dive points), a cell of an
+  image shipped with the app (`pickpics`), the same on every deck, decoded off the
+  render thread after the first ask.
+
 `render_error(surface, by, part)` is why a part of the client's deck's
 renderer draws its last good version: ``pattern``, the patterns' shader
 that does not compile, in its words; "" while it does. ``ghost:<node>``,
@@ -114,8 +119,9 @@ before that) and ``error`` while the server failed. Any role may ask:
   The ``panel`` role's alone. A client asks again often, as which picture
   it is follows the decks.
 
-A ``glyph`` is no shared picture: the client draws the catalog's glyphs
-itself (`glyphs.ShapeGlyphs` in its own context), by their ids.
+A ``glyph`` or a ``pick`` is no shared picture: the client draws the catalog's glyphs
+itself (`glyphs.ShapeGlyphs` in its own context) and reads the choices' images
+itself (`pickpics.PickPictures`), by their ids.
 - ``graph``: whether the engine reads ``panel:graph`` from this panel now
   (``wanted``) and the name it reads it under (``server``): a panel in
   another process publishes its GRAPH canvas there while it is wanted. One
@@ -149,9 +155,10 @@ from .clients import PANEL
 from .refusal import BAD_COMMAND, REFUSED, ROLE, Refusal
 
 EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE = "effect", "swatch", "channel", "thumb", "glyph", "wire"
+PICK = "pick"
 NODE, HUE, CANVAS = "node", "hue", "canvas"
 PATCH = "patch"
-KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, WIRE, NODE, HUE, CANVAS, PATCH)
+KINDS = (EFFECT, SWATCH_KIND, CHANNEL, THUMB, GLYPH, PICK, WIRE, NODE, HUE, CANVAS, PATCH)
 PANEL_KINDS = (CHANNEL, THUMB, NODE, HUE, CANVAS, PATCH)       # the ``panel`` role's alone
 BACKDROP, OUTPUT, ON_AIR = "backdrop", "output", "on_air"
 CANVAS_IDS = (BACKDROP, OUTPUT, ON_AIR)
@@ -185,7 +192,11 @@ def _cache(surface: Any, maker: str = "effect_previews") -> Any:
 
 def _glyph(surface: Any, pid: str) -> dict[str, Any] | None:
     cache = _cache(surface, "shape_glyphs")
-    got = cache.picture(int(pid)) if cache is not None and pid.isdecimal() else None
+    return _cell(cache.picture(int(pid)) if cache is not None and pid.isdecimal() else None)
+
+
+def _cell(got: Any) -> dict[str, Any] | None:
+    """A cache's (texture, uv0, uv1) as `picture` answers it."""
     if got is None:
         return None
     tex, uv0, uv1 = got
@@ -223,6 +234,9 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
         return _panel(by, kind) or media.thumb_picture(surface, by, pid)
     if kind == GLYPH:
         return _glyph(surface, pid)
+    if kind == PICK:
+        cache = _cache(surface, "pick_pictures")
+        return None if cache is None else _cell(cache.picture(pid))
     if kind in (NODE, HUE, CANVAS) and (why := _panel(by, kind)) is not None:
         return why
     if kind == NODE:
@@ -236,11 +250,7 @@ def picture(surface: Any, by: Any, kind: str, pid: str,
     if kind == PATCH:
         return _panel(by, kind) or patchpics.picture(surface, by, pid)
     cache = _cache(surface)
-    got = cache.picture(pid, at) if cache is not None else None
-    if got is None:
-        return None
-    tex, uv0, uv1 = got
-    return {"glo": int(tex.glo), "uv0": tuple(uv0), "uv1": tuple(uv1)}
+    return _cell(cache.picture(pid, at) if cache is not None else None)
 
 
 def share(surface: Any, by: Any, kind: Any, pid: Any = "",
@@ -523,6 +533,11 @@ def ask(surface: Any, by: Any, kind: str, ids: Iterable[str] | Mapping[str, str]
         cache = _cache(surface, "shape_glyphs")
         if cache is not None:
             cache.want()
+        return None
+    if kind == PICK:
+        cache = _cache(surface, "pick_pictures")
+        if cache is not None:
+            cache.want(list(ids))
         return None
     if kind == WIRE:
         want = getattr(_renderer(surface, by), "want_wire", None)

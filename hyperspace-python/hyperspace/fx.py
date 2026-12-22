@@ -1182,6 +1182,42 @@ def extras_above(spec: EffectSpec) -> str:
     return getattr(HOOKS.get(spec.hook), "EXTRAS_ABOVE", "")
 
 
+RISKS = ("safe", "drift", "live", "cut", "cost")      # what a section's controls can do to the picture
+MORE = "More"                   # the section of the params the Python half's name none of
+
+
+def sections(spec: EffectSpec) -> list[dict[str, Any]]:
+    """The strip's sections as the Python half sets them out (`SECTIONS`), each its
+    ``title``, its ``risk`` (one of `RISKS`), a ``note`` saying it, whether it starts
+    ``folded``, and its ``rows`` of param keys, the file's and the half's own
+    (`extras`). A key the node has not is left out, and one no section names is in a last one, `MORE`,
+    so every param is on the strip. [] for an effect that sets out none."""
+    laid = getattr(HOOKS.get(spec.hook), "SECTIONS", ())
+    if not laid:
+        return []
+    left = [*(p.key for p in spec.params), *extras(spec)]
+    has, out = set(left), []
+    for s in laid:
+        rows = [[k for k in row if k in has] for row in s["rows"]]
+        left = [k for k in left if not any(k in row for row in rows)]
+        out.append({"title": s["title"], "risk": s["risk"], "note": s["note"],
+                    "folded": bool(s.get("folded", False)), "rows": [row for row in rows if row]})
+    if left:
+        out.append({"title": MORE, "risk": "", "note": "", "folded": False, "rows": [[k] for k in left]})
+    return out
+
+
+def reading(spec: EffectSpec, values: Any, now: float) -> dict[str, Any]:
+    """What the Python half says of node `values` for its strip (its `reading`): the
+    keys the picture does not read now (``idle``), how far a param may move with the
+    picture kept (``spans``, key → [down, up, what stops it down, … up]: ``wall``,
+    ``drift`` or the param's own ``end``), the keys it may give one for (``terms``) and
+    that in words (``says``), and how a picker with pictures lays its choices out (``picks``, by
+    key, as `mandel.picks`). Nothing of any for a half that says none."""
+    read = getattr(HOOKS.get(spec.hook), "reading", None)
+    return {"idle": [], "spans": {}, "terms": [], "says": "", "picks": {}} if read is None else read(spec, values, now)
+
+
 _key = writes.key
 
 

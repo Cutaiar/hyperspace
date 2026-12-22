@@ -1101,8 +1101,9 @@ def switch_w() -> float:
 
 
 def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
-    """A TOGGLE in `rect`: its label (the panel's word face) and the kit's
-    Switch at the row's end. A click on either flips it. True when flipped."""
+    """A TOGGLE, or an ENUM of two choices, off and on, in `rect`: its label (the
+    panel's word face) and the kit's Switch at the row's end. A click on either flips it.
+    True when flipped."""
     T = _m("tokens")
     x, y, w, h = rect
     a = p = panel._view(pid)
@@ -1128,7 +1129,10 @@ def switch(panel, k, pid: str, rect, label: str | None = None) -> bool:
     panel._learn_frame(a)
     panel._mod_dot(p)
     if (clicked or word_hit) and not _dim(panel):
-        panel._set(p, {"on": not bool(p.base)})
+        if p.kind is Kind.ENUM:
+            panel._choose(p, 1 - int(p.base))
+        else:
+            panel._set(p, {"on": not bool(p.base)})
         return True
     return False
 
@@ -1260,7 +1264,7 @@ def labelled_h(panel, pid: str) -> float:
     return height(panel, pid)
 
 
-def labelled(panel, k, pid: str, rect) -> bool:
+def labelled(panel, k, pid: str, rect, label: str | None = None) -> bool:
     """`any_param`, with an enum's label over its select as a slider field's
     is over its track (a switch and a button carry theirs): every kind of
     param as a row a pane can stack. True when written."""
@@ -1270,7 +1274,7 @@ def labelled(panel, k, pid: str, rect) -> bool:
     T = _m("tokens")
     x, y, w, _ = rect
     hh = head_h()
-    text(k.dl, x, y, hh, ui.fit_micro(words_of(a), w), "micro", ui.FONT_MICRO, ui.DIM)
+    text(k.dl, x, y, hh, ui.fit_micro(words_of(a, label), w), "micro", ui.FONT_MICRO, ui.DIM)
     _label_hit(panel, a, x, y, w, hh)
     sy = y + hh + T.SPACE[1]
     return select(panel, k, pid, (x, sy, w, ui.FIELD_ROW_H))
