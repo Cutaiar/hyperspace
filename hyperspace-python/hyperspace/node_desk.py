@@ -31,14 +31,9 @@ pointer is the meta controller's, the undo stack the patch's.
 A mapping stays, whoever's: a row from any controller on one of the node's params keeps it
 out of the fill.
 
-**A modulator gives way, and comes back.** LFOs and audio routes may be overwritten by node
-mode, and come back when it disengages. So a route from an LFO, an envelope, an analyzer lane, the sequencer or
-a modifier does not keep its param from filling, and while a desk here holds that param
-(`holding`) the route does not run: the knob is the param. `Router` leaves it out of its plan;
-nothing edits the saved route, so a leave, an undo, a re-point or a load is the route back, and
-the file holds what it held. A desk that does not act here holds nothing, so the modulators run:
-one on the other `Deck`, or one that is not plugged in. SHIFT does not let go: a held key is no
-reason for the look to jump.
+**A modulator rides on top.** A route from an LFO, an envelope, an analyzer lane, the
+sequencer or a modifier does not keep its param from filling, and goes on running while a
+controller has it: the knob sets the value, the modulator moves about it, as on any other row.
 
 **A pad** is the same road: one fill, one set of rests, one cable kind. Its entry says
 "gamepad", and its rows are for the player's first pad. What differs is what a row is, since a
@@ -57,8 +52,6 @@ never changes a desk's map. **Whose pad:** the player's first that is connected,
 listed (`is_first`), as the pad window picks. **A nap changes no map:** a pad asleep is filled as
 the last model it read (`DeviceRegistry.pad_model`).
 """
-
-# DEBT: node-mode-modulators-always-give-way
 
 from __future__ import annotations
 
@@ -492,17 +485,6 @@ class NodeDesk:
         role = self._role(role)
         return self._follow(role).serial if role else 0
 
-    def holding(self) -> frozenset[str]:
-        """The params a controller acting on this `Deck` holds now: filled, its rows the ones
-        it reaches. Read each frame by `Router._modgraph_key`."""
-        if not self.deck.loaded_patch.node_mode:
-            return frozenset()
-        out: set[str] = set()
-        for d in self._controllers():
-            if self.is_first(d.role) and self.on_here(d.role) and getattr(d.io, "on", False):
-                out.update(b.target for b in self._follow(d.role).rows)
-        return frozenset(out)
-
     def routed(self) -> list[Binding]:
         """The rows `Router` runs, read each frame: those of each pad on this `Deck`. A pad on
         the other `Deck` runs nothing here, though its lanes are the shared half's and this deck
@@ -604,9 +586,9 @@ class NodeDesk:
 
     def key(self) -> tuple[Any, ...]:
         """What a drawing of these rows is made of, for `graphview.key`."""
-        return (self.holding(), *((h.role, h.player, h.node, h.on_here,
-                                   tuple((b.source, b.target) for b in h.rows))
-                                  for h in self.held()))
+        return tuple((h.role, h.player, h.node, h.on_here,
+                      tuple((b.source, b.target) for b in h.rows))
+                     for h in self.held())
 
 
 def install(meta, devices) -> None:
