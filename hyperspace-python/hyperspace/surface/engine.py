@@ -228,6 +228,9 @@ class Surface:
     watchdog: Any = None
     frames: Any = None
     fade: Any = None
+    # the GPU layer's frame accounting (`gpu.Gpu`), for `probe stages`; the
+    # app hands it over
+    gpu: Any = None
     # the panel window's two GRAPH pictures (`outputs.Preview`): what lies behind
     # the canvas, and what is on air for the inset (`pictures`, ``canvas``); the
     # app hands them over, None: the one deck's own

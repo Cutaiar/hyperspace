@@ -125,7 +125,7 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import accumhook, dreamhook, flowhook, mandel, tapers, writes
+from . import accumhook, dreamhook, flowhook, gpu, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
 from .ladder import carried_step
 from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
@@ -1821,14 +1821,14 @@ class FxChain:
         finally:
             self.ctx.enable(moderngl.BLEND)
 
-    def field_range_buffer(self) -> moderngl.Buffer:
-        """A buffer one `field_range_begin` reads its reduction into."""
-        return self.ctx.buffer(reserve=FIELD_SAMPLE[0] * FIELD_SAMPLE[1] * 16, dynamic=True)
+    def field_range_reader(self) -> gpu.LateRead:
+        """The late read one `field_range_begin` packs its reduction into."""
+        return gpu.LateRead(self.ctx, FIELD_SAMPLE[0] * FIELD_SAMPLE[1] * 16)
 
-    def field_range_begin(self, tex: moderngl.Texture, buf: moderngl.Buffer) -> None:
-        """The reduction of field texture `tex` (see `field_range`) copied by
-        the GPU into `buf`, with no wait: `field_range_end` reads it some
-        frames on, when the GPU has long finished with it."""
+    def field_range_begin(self, tex: moderngl.Texture, late: gpu.LateRead) -> None:
+        """The reduction of field texture `tex` (see `field_range`) packed by
+        the GPU into `late`, with no wait: `field_range_end` reads it once the
+        GPU has finished with it."""
         got = getattr(self, "_field_sample", None)
         if got is None:
             t = self.ctx.texture(FIELD_SAMPLE, 4, dtype="f4")
@@ -1846,15 +1846,15 @@ class FxChain:
             vao.render(moderngl.TRIANGLES, vertices=3)
         finally:
             self.ctx.enable(moderngl.BLEND)
-        fbo.read_into(buf, components=4, dtype="f4")
+        late.pack_framebuffer(fbo, components=4, dtype="f4")
 
     @staticmethod
-    def field_range_end(buf: moderngl.Buffer) -> float:
-        """The largest magnitude in what `field_range_begin` put in `buf`; 0
-        for an empty field."""
-        v = np.frombuffer(buf.read(), np.float32)
-        m = float(np.nanmax(v[0::4])) if v.size else 0.0
-        return m if np.isfinite(m) else 0.0
+    def field_range_end(late: gpu.LateRead) -> float | None:
+        """The largest magnitude in what `field_range_begin` packed into
+        `late`; 0 for an empty field; None while the GPU has not finished it
+        (ask again on a later frame)."""
+        raw = late.take()
+        return None if raw is None else _largest(raw)
 
     def field_range(self, tex: moderngl.Texture) -> float:
         """The largest magnitude field texture `tex` holds — what a thumbnail
@@ -1866,12 +1866,12 @@ class FxChain:
         crossings alone; a few kilobytes read. 0 for an empty field. The read
         waits for the GPU's whole queue: the frame thread uses
         `field_range_begin` and `field_range_end` frames apart instead."""
-        buf = self.field_range_buffer()
+        late = self.field_range_reader()
         try:
-            self.field_range_begin(tex, buf)
-            return self.field_range_end(buf)
+            self.field_range_begin(tex, late)
+            return _largest(late.read_waiting())
         finally:
-            buf.release()
+            late.release()
 
     def upscale(self, tex: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
         """`tex` stretched over `dst`'s viewport through its LINEAR sampler
@@ -1935,3 +1935,11 @@ class FxChain:
         (an instance's are its file's)."""
         file = self.state.file_of(name) if hasattr(self.state, "file_of") else name
         return self.state.errors.get(file) or self.errors.get(file, "")
+
+
+def _largest(raw: bytes) -> float:
+    """The largest magnitude of a packed field reduction (x of each RGBA
+    float texel); 0 for an empty or non-finite one."""
+    v = np.frombuffer(raw, np.float32)
+    m = float(np.nanmax(v[0::4])) if v.size else 0.0
+    return m if np.isfinite(m) else 0.0

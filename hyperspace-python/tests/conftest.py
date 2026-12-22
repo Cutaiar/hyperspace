@@ -226,18 +226,22 @@ def _library_home(tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def _the_landing_never_runs_out_of_time(monkeypatch):
+def _the_landing_never_runs_out_of_time():
     """The control API's drain stops landing other clients' batches once a
     frame has spent `surface.device.BUDGET_MS` on them, and its server stops
     reading once it has spent `wire.server.READ_MS`, which a loaded machine
     can pass in a test that sends a few a frame. Tests are about what lands
     and what is read, so both clocks stand still; the tests of the budgets
-    give them clocks of their own."""
+    give them clocks of their own. A patch of its own, not the test's, so a
+    test that undoes its `monkeypatch` midway keeps them."""
     from hyperspace.surface import device
     from hyperspace.surface.wire import server
 
-    monkeypatch.setattr(device, "_clock", lambda: 0.0)
-    monkeypatch.setattr(server, "_clock", lambda: 0.0)
+    mp = pytest.MonkeyPatch()
+    mp.setattr(device, "_clock", lambda: 0.0)
+    mp.setattr(server, "_clock", lambda: 0.0)
+    yield
+    mp.undo()
 
 
 @pytest.fixture(autouse=True)
@@ -524,18 +528,23 @@ def encoded_panel(request, monkeypatch):
 # With ``HYPERSPACE_WIRE=1`` every panel client a test in tests/panel/ builds
 # reaches the control API over the real transport, in the test's own process
 # (`support.wire.wire_clients`): a real server on ipc sockets, served by the
-# test's thread whenever the panel's side waits.
+# test's thread whenever the panel's side waits. A test marked `in_process`
+# draws a pane that reads an engine object in place, which no panel over the
+# wire can: it runs with direct calls.
 
 
 @pytest.fixture(autouse=True)
-def wired_panel(request, monkeypatch):
+def wired_panel(request):
     path = Path(request.node.path)
-    if os.environ.get("HYPERSPACE_WIRE") != "1" or _PANEL not in path.parents or path == _DIRECT:
+    if (os.environ.get("HYPERSPACE_WIRE") != "1" or _PANEL not in path.parents or path == _DIRECT
+            or request.node.get_closest_marker("in_process") is not None):
         yield
         return
     from support.wire import wire_clients
     opened = []
-    wire_clients(monkeypatch, opened)
+    mp = pytest.MonkeyPatch()           # its own: a test that undoes its `monkeypatch` stays wired
+    wire_clients(mp, opened)
     yield
+    mp.undo()
     for inline in opened:
         inline.close()

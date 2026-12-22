@@ -409,8 +409,12 @@ LONG_TEXT = {
 WIDTHS = [pytest.param(ui_graph.SIDE_MIN, id="SIDE_MIN"), pytest.param(ui_graph.SIDE_W, id="SIDE_W")]
 
 
+IN_PROCESS = ("dead Kinect",)      # the Kinect's pane reads its device in place
+
+
 @pytest.mark.parametrize("width", WIDTHS)
-@pytest.mark.parametrize("case", sorted(LONG_TEXT))
+@pytest.mark.parametrize("case", [pytest.param(k, marks=pytest.mark.in_process if k in IN_PROCESS else ())
+                                  for k in sorted(LONG_TEXT)])
 def test_long_text_stays_inside_the_pane(tmp_path, monkeypatch, case, width):
     LONG_TEXT[case](tmp_path, monkeypatch, width)
 
@@ -677,7 +681,7 @@ def _players_section(tmp_path, monkeypatch, side):
 
 
 FIT_CASES = [
-    *(pytest.param(run, (w,), id=f"{name} at {label}")
+    *(pytest.param(run, (w,), id=f"{name} at {label}", marks=pytest.mark.in_process)
       for name, run in (("kinect controls", _kinect_controls), ("radar", _kinect_radar))
       for label, w in (("SIDE_MIN", ui_graph.SIDE_MIN), ("SIDE_W", ui_graph.SIDE_W))),
     *(pytest.param(_players_layout, (w,), id=f"players layout at {w:g}")

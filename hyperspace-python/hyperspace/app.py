@@ -89,6 +89,7 @@ from . import (
     devicesettings,
     fractal,
     gamepad,
+    gpu,
     grip,
     lfo,
     node_desk,
@@ -1910,6 +1911,9 @@ class Host:
     # whether the panel is drawn in this process's control window: False, the
     # window stays hidden and nothing asks it to the front
     panel_drawn: bool = True
+    # the GPU layer's frame accounting (`gpu.Gpu`): `frame` marks its stages
+    # on it. None (a host from a test): nothing is marked
+    gpu: gpu.Gpu | None = None
 
     @property
     def adapters(self) -> tuple:
@@ -2220,12 +2224,14 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # its rows; the hands and the bridge feed below. A device that raises
     # records itself on the registry; the frame goes on and `ok` keeps the
     # note alive until a clean frame ----
+    _mark(h, "input")
     devs = h.devices
     if devs is not None:
         devs.poll(dt, now, router=router, learn=h.learn)
         if devs.error:
             ok, reloader.runtime_error = False, devs.error
         devs.crop(on_air_crops(h))      # the sensors cut what the on-air patch's crop quads hide
+    _mark(h, "setters")
 
     # ---- the media channels: each follows its slot — a source
     # opened or closed, never decoded here — and a clip's transport steps
@@ -2354,6 +2360,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # the render window on its last frame while the panel goes on — the
     # render watch logs it (traceback, once per error) and the control
     # window's red banner names it, until dismissed ----
+    _mark(h, "pass")
     try:
         h.draw_render(dt)
     except Exception as e:  # noqa: BLE001
@@ -2363,10 +2370,12 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     else:
         if watch is not None:
             watch.drew(now)
+    _mark(h, "render")
     try:
         h.draw_panel(dt, fps)
     except Exception as e:  # noqa: BLE001
         ok, reloader.runtime_error = False, _err("panel.draw", e)
+    _mark(h, "panel")
     if ok:
         reloader.runtime_error = ""
     if watch is not None:     # no presented render frame for 2 s: logged, bannered
@@ -2376,6 +2385,13 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         h.panel.restart_requested = False
         h.restart()
     return ok
+
+
+def _mark(h: Host, stage: str) -> None:
+    """The frame's stage `stage` ends now, on the host's GPU layer if it has one."""
+    g = getattr(h, "gpu", None)
+    if g is not None:
+        g.mark(stage)
 
 
 def palm_in_world(skel: dict, cal: np.ndarray):
@@ -3042,6 +3058,8 @@ def main(argv: list[str] | None = None) -> None:
     api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
     frame_times = FrameTimes()              # its frame-time card: the loop's last frames
     api.frames = frame_times
+    gpu_layer = gpu.Gpu()                   # each frame's stages, the hitch log, deferred GPU work
+    api.gpu = gpu_layer                     # `probe stages`
     api.render_watch = render_watch         # the red banner (`alerts`) and its dismiss
 
     def dream_check(on: Deck, name: str | None) -> None:
@@ -3101,7 +3119,7 @@ def main(argv: list[str] | None = None) -> None:
                 outputs=_outputs_now(slots), deck=deck,
                 off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,
                 panel_pointer=meta.panel_pointer, keys_pointer=meta.pointer(KEYS), meta=meta,
-                world=world, panel_drawn=drawn)
+                world=world, panel_drawn=drawn, gpu=gpu_layer)
 
     def rewired() -> None:
         # what holds a window, as the displays came or went (`hotplug.py`)
@@ -3195,7 +3213,9 @@ def main(argv: list[str] | None = None) -> None:
             # the panel's red banner says it (`Panel.alerts`): a reload that
             # failed, or what the last frame's guarded step raised
             panel.hot_error = reloader.error or reloader.runtime_error or ""
+            gpu_layer.begin_frame()
             frame(host, now, dt, fps)
+            gpu_layer.run_deferred()       # what waits for budget, before the swap
 
             imgui.render()
             if drawn:
@@ -3203,8 +3223,11 @@ def main(argv: list[str] | None = None) -> None:
                 # the GRAPH canvas into its tap, from the lists just drawn, on a frame
                 # a channel asked for `panel:graph` (replay.py)
                 replay.grab(panel.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
+                gpu_layer.mark("panel")    # its draw lists, recorded: the panel's too
                 glfw.swap_buffers(ctrl_win)
             root.pacer.end_frame()     # the floor: a swap that didn't wait can't run the loop away
+            gpu_layer.mark("swap")
+            gpu_layer.end_frame()      # the frame's row and the hitch log; fences count it
             watchdog.pet(now)          # a frame completed: one float write
 
     except KeyboardInterrupt:

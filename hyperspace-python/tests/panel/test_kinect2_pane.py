@@ -22,6 +22,9 @@ from hyperspace import (
     ui_kinect2,
 )
 
+# the pane reads its device in place, which a panel over the wire cannot
+pytestmark = pytest.mark.in_process  # DEBT: kinect-pane-device-object
+
 PANE_WINDOW = "kinect2.pane.test"
 OPEN = dict.fromkeys(("video", "restart", "reconnect", "led", "auto_exposure"), "")
 

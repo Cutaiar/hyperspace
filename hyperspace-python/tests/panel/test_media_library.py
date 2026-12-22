@@ -15,10 +15,12 @@ from support.media_library import FakeFolder, attach, entry, open_picker, select
 from support.ui_shell import _click, _mouse, deck_of, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
+from support.wire import inner
 from ui_driver import Driver
 
 from hyperspace import devicesettings, ui, ui_client, ui_graph, ui_media
 from hyperspace.media import publish
+from hyperspace.media import shared as shared_pictures
 from hyperspace.media.channels import BIN
 from hyperspace.outputs import Slot
 from hyperspace.surface import media as surface_media
@@ -41,6 +43,13 @@ def _pngs(tmp_path, n):
 
 # ---- the bins ----
 
+def _seen(panel) -> None:
+    """Two panel frames: a change made to the engine directly is read by a panel
+    process in the frame after one that asked for it."""
+    frame(panel)
+    frame(panel)
+
+
 def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_step(rig, tmp_path):
     sid = "shared:loops/tunnel.mp4"
     state = attach(rig, FakeFolder([entry(sid, kind="video"), entry("shared:b.png")]))
@@ -57,6 +66,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     state = attach(rig, folder)
     ui_media._state(panel)["sel"] = "b"
     state.assign("b", 0, "file:/old.png")
+    _seen(panel)
     (tmp_path / "notes.txt").write_text("x")
     ui_media.DROPPED[:] = [*_pngs(tmp_path, 2), str(tmp_path / "notes.txt")]
     ui_media.poll_intake(panel)
@@ -75,6 +85,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
             state.assign(c, i, None)
     for i in range(BIN):
         state.assign("a", i, f"file:/x{i}.png")
+    _seen(panel)
     ui_media._state(panel)["sel"] = "a"              # the full channel is the selected one
     ui_media.intake(panel, _pngs(tmp_path, 1))
     ui_client.frame(panel)
@@ -166,8 +177,19 @@ def test_the_pane_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
     select_channel(rig, "e")
     seen.clear()
     deck_of(panel).renderer.media_watch = set()               # the renderer lets it go at its frame's end
+    client, asks = ui_client.of(panel), []
+    ask = client.ask_pictures
+    monkeypatch.setattr(client, "ask_pictures",
+                        lambda kind, ids, play=None: (asks.append((kind, list(ids))), ask(kind, ids, play))[1])
     frame(panel)
-    assert set(seen) == {"e"} and deck_of(panel).renderer.media_watch == {"e"}
+    assert [ids for kind, ids in asks if kind == "channel"] == [["e"]]     # the pane asks for it alone
+    # the channels the engine still publishes for a panel in a process of its own,
+    # each for `media.shared.HOLD_S` after its last ask; none in the engine's process
+    shared = inner(rig.api).shared
+    held = {k.rpartition(" ")[2] for k in (shared.asked if shared is not None else ())
+            if k.startswith(f"{shared_pictures.CHANNEL} ")}
+    assert "e" in seen and set(seen) <= {"e"} | held
+    assert {"e"} <= deck_of(panel).renderer.media_watch <= {"e"} | held
 
 
 # ---- NDI ----
@@ -176,6 +198,8 @@ def test_the_pane_never_opens_a_source_and_shows_the_renderers_picture(rig, monk
 def _listen(panel, on):
     ui_media.listen_ndi(panel, on)
     ui_client.frame(panel)                           # lands in the next slot
+    ui_media.ndi_listening(panel)                    # the chip's read, as each frame draws it…
+    ui_client.frame(panel)                           # …which a panel process has answered a frame on
 
 
 def test_find_ndi_and_send_ask_only_when_clicked(rig, monkeypatch):
@@ -235,6 +259,7 @@ def test_graph_says_the_channels_missing_media_and_a_click_selects_the_first(rig
     state.assign("c", 3, "local:gone.mp4")
     state.assign("c", 4, "local:gone.mp4")              # once each
     state.assign("f", 1, "camera:FaceTime HD Camera")
+    ui_client.frame(rig.panel)                          # a panel process sees the change a frame on
     assert ui_media.missing_now(rig.panel, 10.5) == {}  # asked at most once a second
     assert ui_media.missing_now(rig.panel, 11.0) == {
         "c": ["local:gone.mp4"], "f": ["camera:FaceTime HD Camera"]}

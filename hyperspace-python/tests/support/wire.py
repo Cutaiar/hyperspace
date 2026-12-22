@@ -17,7 +17,9 @@ from typing import Any
 
 from hyperspace import devices, graphmodel, lfo, library, surface, ui_client, undo
 from hyperspace.deck import Deck, MetaController
-from hyperspace.surface import Batch, Client, Refusal, Reply
+from hyperspace.media import remote as media_remote
+from hyperspace.media import shared as media_shared
+from hyperspace.surface import Batch, Client, Refusal, Reply, patchpics
 from hyperspace.surface.wire import remote
 from hyperspace.surface.wire import server as wire_server
 from support.undo import DT, boot
@@ -335,6 +337,25 @@ class Inline:
         self.serving = False
         self.conns: list[InlineConnection] = []
         self.read = 0                   # the requests the server has read, every serve's
+        # the pictures: the engine's shared pictures published to a stand-in
+        # transport read in this process, on a GL context of the harness's own
+        # (none where there is no GL: the panel's pictures then answer nothing)
+        self.gl = _standalone_gl()
+        self.loop = media_remote.Loopback(self.clock)
+        self.own_shared = getattr(api, "shared", None) is None and self.gl is not None
+        if self.own_shared:
+            api.shared = media_shared.Shared(self.loop.out, kind=media_remote.LoopOut.kind,
+                                             clock=self.clock)
+
+    def clock(self) -> float:
+        """The engine's time, as the pictures' holds read it."""
+        return self.t
+
+    def pictures(self) -> Any:
+        """A panel's pictures seam over the stand-in transport; None with no GL."""
+        if self.gl is None:
+            return None
+        return media_remote.Pictures(self.loop.source, ctx=self.gl, clock=self.clock)
 
     def serve(self) -> None:
         """The control server's share of a frame: the gone sessions ended,
@@ -362,6 +383,9 @@ class Inline:
             time.sleep(PUMP_S)
             self.serve()
         self.clients.poll(DT, self.t)
+        if self.own_shared:             # after the frame's draw: what a client holds published
+            self.api.shared.frame(self.gl)
+            patchpics.wait(self.api)
         self.serve()
 
     def connect(self) -> InlineConnection:
@@ -376,7 +400,20 @@ class Inline:
             conn.ctx.destroy(linger=0)
         with contextlib.suppress(Exception):
             self.server.close(self.api)
+        if self.own_shared:
+            self.api.shared = None
+        if self.gl is not None:
+            self.gl.release()
         shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def _standalone_gl() -> Any:
+    try:
+        import moderngl
+
+        return moderngl.create_context(standalone=True)
+    except Exception:  # noqa: BLE001 — any GL failure: no pictures
+        return None
 
 
 class InlineConnection(remote.Connection):
@@ -441,6 +478,8 @@ def wire_clients(monkeypatch: Any, opened: list[Inline]) -> None:
             args = args[1:]                     # the pointer is the engine's: the hello names none
             kwargs.pop("pointer", None)
             kwargs["lands"] = True
+            if kwargs.get("pictures") is None:
+                kwargs["pictures"] = inline.pictures()
         made(self, api, device, *args, **kwargs)
 
     monkeypatch.setattr(ui_client.PanelClient, "__init__", init)

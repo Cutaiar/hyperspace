@@ -20,6 +20,7 @@ from support.ui_shell import (
     build_rig,
     deck_of,
     frame,
+    landed,
     menu,
     page_frame,
     with_instances,
@@ -312,12 +313,13 @@ def _learn_desk_and_hand(rig, monkeypatch):
         lrn.arm(None)
     # a bare learn (no want) keeps the old words
     lrn.arm("shape.1.speed")
+    landed(panel)                   # a panel process reads the learn the frame after it moved
     assert panel._learn_hint() == "move a hand…"
     lrn.arm(None)
     # not modulatable: a knob may still set it, a hand may not
     # (no page draws such a knob, so a drawn knob stands in, made one)
     monkeypatch.setattr(rig.reg["shape.1.bright"], "modulatable", False)
-    panel.client.described.pop("shape.1.bright", None)    # the client describes it again
+    rig.reg.serial += 1             # the registry's params moved: a panel describes them again
     _, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert _learn_items(items) == ["Learn desk"]
     # a file path: nothing to learn (a knob cannot set a path)
@@ -332,6 +334,7 @@ def _learn_desk_and_hand(rig, monkeypatch):
                                                   "Route a lane here…"]
     # an environment whose axes are one hand's: that side only
     panel.hands = SimpleNamespace(axes=[SimpleNamespace(side="right")])
+    landed(panel)
     assert panel._hand_sides() == ["right"]
 
 
@@ -454,6 +457,9 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
     table.add(Binding("lfo:1", "shape.1.bright", "push", 0.2))
     others = [b.to_json() for b in table.bindings
               if b.target == "shape.1.bright" and not (b.is_midi or b.op == "push")]
+    # the menu's rows, last read when it was last open: a panel process reads them afresh
+    # the frame after the menu opens again
+    menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY, click="Unbind/both")
     assert not [b for b in table.bindings if b.target == "shape.1.bright" and (b.is_midi or b.op == "push")]
     assert [b.to_json() for b in table.bindings if b.target == "shape.1.bright"] == others

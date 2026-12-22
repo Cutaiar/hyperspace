@@ -99,7 +99,7 @@ def test_an_engine_without_the_probe_read_is_asked_by_status(served, tmp_path, m
 
 
 def test_a_name_that_is_no_part_is_refused_in_words(eng):
-    with pytest.raises(probe.ProbeError, match="probe reads frames, passes, state, not 'nope'"):
+    with pytest.raises(probe.ProbeError, match="probe reads frames, passes, state, stages, not 'nope'"):
         probe.asked(eng, [["probe", [], {"parts": ["nope"]}]])
 
 
@@ -151,3 +151,8 @@ def test_no_engine_exits_three_with_the_words_on_stderr(monkeypatch, capsys, tmp
     assert cli.main(["probe", "state"]) == cli.NO_ENGINE
     out = capsys.readouterr()
     assert out.out == "" and "no engine runs" in out.err
+
+
+def test_stages_says_the_engines_frame_by_stage_or_that_it_keeps_none(eng):
+    got = probe.stages(eng)
+    assert "note" in got or {"frames", "stages", "pressure", "hitch_rows", "deferred"} <= set(got)

@@ -26,7 +26,7 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import fractal
+from . import fractal, gpu
 from .geometry import EYE_NEAR
 
 EYE_W = f"{EYE_NEAR * 1.2:.6f}"      # render.EYE_W: the nearest clip w a stroke end keeps
@@ -445,7 +445,7 @@ def probe(ctx: moderngl.Context, wk: fractal.Walk, X: np.ndarray,
         after = ctx.error
         if after != "GL_NO_ERROR":
             raise RuntimeError(f"the probe's transform: {after} (before it: {before})")
-        return np.frombuffer(out.read(), dtype="f4").reshape(-1, 6).copy()
+        return np.frombuffer(gpu.read_waiting(out), dtype="f4").reshape(-1, 6).copy()
     finally:
         if was is not None and not isinstance(was.mglo, moderngl.InvalidObject):
             was.use()                         # (the one bound before, unless released)

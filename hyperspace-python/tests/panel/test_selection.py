@@ -452,6 +452,7 @@ def _node_side(rig, n) -> None:
     imgui.end_frame()
 
 
+@pytest.mark.in_process   # DEBT: kinect-pane-device-object
 def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeypatch):
     """The Kinect's body is for a kinect device only: another kind's node, and a disabled
     kinect entry (an `OffDevice` that keeps its kind and has no panel), never reach it."""

@@ -3,10 +3,14 @@
 `wire_clients` holds says hello over real sockets, waits for nothing it
 cannot be answered (the engine is served whenever it waits), lands its
 batches at its own frame through the engine's scene-setter slot and hears
-their replies, and reads the engine through its mirror."""
+their replies, reads the engine through its mirror, and draws the pictures
+the engine publishes for it (`media.shared` over the stand-in transport)."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace as NS
+
+import numpy as np
 import pytest
 from support.undo import boot
 from support.wire import InlineSurface, inner, wire_clients
@@ -63,3 +67,42 @@ def test_the_mirror_follows_a_change_the_engine_made_within_frames(wired):
         if client.base(BRIGHT) == pytest.approx(2.5):
             break
     assert client.base(BRIGHT) == pytest.approx(2.5)
+
+
+def test_ids_watched_again_read_as_the_engine_stands_the_frame_they_are_watched(wired):
+    r, _api, client, _opened = wired
+    ids = (BRIGHT, "shape.1.speed")
+    for _ in range(3):                  # shown: watched over the feed
+        for pid in ids:
+            client.base(pid)
+        client.frame()
+    assert set(ids) <= set(client.watching)
+    client.frame()                      # a frame that shows them no more lets them go
+    client.frame()
+    assert not set(ids) & set(client.watching)
+    r.reg[BRIGHT].set(2.5)
+    r.reg["shape.1.speed"].set(0.9)
+    for pid in ids:                     # shown again
+        client.base(pid)
+    client.frame()                      # watched again: read as they are now
+    assert (client.base(BRIGHT), client.base("shape.1.speed")) == (pytest.approx(2.5), pytest.approx(0.9))
+
+
+def test_a_picture_the_engine_publishes_reaches_the_panel_through_its_pictures(wired):
+    _r, api, client, opened = wired
+    gl = opened[0].gl
+    if gl is None:
+        pytest.skip("no standalone GL context available")
+    tex = gl.texture((160, 90), 4, bytes([230, 120, 0, 255]) * (160 * 90))
+    api.preview = NS(tex=tex, own=True, want=lambda: None)
+    got = None
+    for _ in range(30):
+        client.ask_pictures("canvas", ["backdrop"])
+        got = client.picture("canvas", "backdrop")
+        client.frame()
+        if got is not None:
+            break
+    assert got is not None and got["size"] == [160, 90]
+    held = next(f.tex for f in client.pictures.feeds.values() if f.tex is not None and f.tex.glo == got["glo"])
+    texels = np.frombuffer(held.read(), np.uint8).reshape(held.size[1], held.size[0], 4)
+    assert texels[..., 0].max() >= 200                            # the engine's orange

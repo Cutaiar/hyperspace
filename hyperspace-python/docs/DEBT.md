@@ -247,7 +247,7 @@ fix deletes the entry and its pointers.
 ### panel-first-reads-wait
 
 - **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`
-- **What it does now:** a panel in its own process answers a read it has asked before from its mirror at once, but the first ask of a read (a param's description and values, a section's reads) waits for its answer, a round trip of up to an engine frame each. Measured on Linux against an engine at 60 Hz: opening the SEQ page the first time asks 73 such reads (a description and its values asked together, `BESIDE`) and takes about 1.3 s, OUTPUT 23 and about 0.4 s, SYSTEM 7 and about 0.1 s; warm, a frame of any of them takes 1–3 ms and sends one request. A load or a gap does not wait: the last description is used, marked provisional, until the fresh one arrives.
+- **What it does now:** a panel in its own process answers a read it has asked before from its mirror at once, but the first ask of a read (a param's description and values, a section's reads), and the ask of one not asked for `LAPSE_FRAMES` (a listing, the trash or the edited dot read on a poll's cadence, whose kept answer is as old as its last ask), waits for its answer, a round trip of up to an engine frame each. Measured on Linux against an engine at 60 Hz: opening the SEQ page the first time asks 73 such reads (a description and its values asked together, `BESIDE`) and takes about 1.3 s, OUTPUT 23 and about 0.4 s, SYSTEM 7 and about 0.1 s; warm, a frame of any of them takes 1–3 ms and sends one request. A load or a gap does not wait: the last description is used, marked provisional, until the fresh one arrives.
 - **The proper fix:** a page's first reads asked together: a `ParamView` that draws while its description is on its way (a placeholder widget for a frame), or a page that names its ids before it draws, so a frame's first asks are one request.
 - **Cost while it stays:** the first visit to a page full of params stalls the panel's own window for up to a second or so (never the engine's frames); a visit within `FORGET_FRAMES` (about ten seconds) is free.
 
@@ -337,9 +337,9 @@ fix deletes the entry and its pointers.
 
 ### kinect-pane-device-object
 
-- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`)
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`); the tests that draw the panes, marked `in_process` (`tests/panel/test_kinect_pane.py`, `test_kinect2_pane.py`, the Kinect cases of `test_pane_fit.py`, one in `test_selection.py`), which run with direct calls under `HYPERSPACE_WIRE=1` (`tests/conftest.py:wired_panel`)
 - **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device registry (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`; the people tracker's `want()`, `reset()` and `settings.max_people`, and the device's `body_from`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device registry, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
-- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device.
+- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device. The `in_process` marker then goes.
 - **Cost while it stays:** the pane cannot be drawn in another process (a panel in its own process says so in words where the pane would be, `ui_graph.KINECT_ELSEWHERE`), and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
 ### desk-words-for-the-pad
@@ -742,7 +742,7 @@ fix deletes the entry and its pointers.
 
 ### late-reads-at-a-fixed-lag
 
-- **Where:** `hyperspace/media/publish.py:NdiOut._read` (NDI out, the pack read one frame later), `hyperspace/media/record.py:Nv12Pass.read`, `Recorder._hand` (the recorder, one frame later), `hyperspace/outputs.py:Snapshot.start`, `Snapshot.collect` (thumbnails and previews, one frame later), `hyperspace/outputs.py:PreviewTextures._hue_start`, `_hue_collect` (the previews' hue, one frame later), `hyperspace/mandel.py:SkipGate.read` (`SKIP_LAG` 3 passes), `hyperspace/render.py:FaceIds.draw`, `FaceIds.counts` (`FACE_ID_LAG` 2 fills)
+- **Where:** `hyperspace/media/publish.py:NdiOut._read` (NDI out, the pack read one frame later), `hyperspace/media/record.py:Nv12Pass.read`, `Recorder._hand` (the recorder, one frame later), `hyperspace/outputs.py:Snapshot.start`, `Snapshot.collect` (thumbnails and previews, one frame later), `hyperspace/outputs.py:PreviewTextures._hue_start`, `_hue_collect` (the previews' hue, one frame later), `hyperspace/mandel.py:SkipGate.read` (`SKIP_LAG` 3 passes), `hyperspace/render.py:FaceIds.draw`, `FaceIds.counts` (`FACE_ID_LAG` 2 fills); `tools/gpu_wall.json`
 - **What it does now:** each packs a GPU result into a buffer (or ends a query) itself, outside the GPU layer, and reads it a fixed number of frames or calls later. A read sooner than the GPU's queue is deep waits for the queue.
 - **The proper fix:** each moves onto `gpu.LateRead` (the field range's road): the pack through the layer, the read once its fence says the GPU has finished, else on a later frame; the timing-free ones (the previews' hue, thumbnails) also through `gpu.Deferred`.
 - **Cost while it stays:** NDI out, a recording and a patch thumbnail can each make a frame wait for the queue while it runs; the Mandelbrot skip and the faces' counts can wait on deep-queue patches.
@@ -812,7 +812,7 @@ fix deletes the entry and its pointers.
 
 ### buffer-writes-in-flight
 
-- **Where:** `hyperspace/render.py:Renderer._upload_posed`, `Renderer._rows_into_ibuf`; `hyperspace/ghost.py:Geometry.draw`, `TetherLabels._render`; `hyperspace/graph.py:_CloudGL.upload`; `hyperspace/fractal_gl.py:CellDraw.upload`
+- **Where:** `hyperspace/render.py:Renderer._upload_posed`, `Renderer._rows_into_ibuf`; `hyperspace/ghost.py:Geometry.draw`, `TetherLabels._render`; `hyperspace/graph.py:_CloudGL.upload`; `hyperspace/fractal_gl.py:CellDraw.upload`; `tools/gpu_wall.json`
 - **What it does now:** each writes a vertex or instance buffer from memory every frame (or on a change), outside the GPU layer, into storage a draw queued in an earlier frame may still read. GL then waits or copies; how Apple's GL over Metal does it is not measured.
 - **The proper fix:** each writes through the layer: fresh storage first (`orphan`), as `gpu.upload` does for a texture, or a ring of buffers whose slot's fence is done.
 - **Cost while it stays:** a per-frame write may wait for the GPU on a deep queue (plan 113 D4 asks the Mac whether it does).
