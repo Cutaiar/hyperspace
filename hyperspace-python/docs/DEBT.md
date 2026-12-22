@@ -742,7 +742,7 @@ fix deletes the entry and its pointers.
 
 ### late-reads-at-a-fixed-lag
 
-- **Where:** `hyperspace/media/publish.py:NdiOut._read` (NDI out, the pack read one frame later), `hyperspace/media/record.py:Nv12Pass.read`, `Recorder._hand` (the recorder, one frame later), `hyperspace/outputs.py:Snapshot.start`, `Snapshot.collect` (thumbnails and previews, one frame later), `hyperspace/outputs.py:PreviewTextures._hue_start`, `_hue_collect` (the previews' hue, one frame later), `hyperspace/mandel.py:SkipGate.read` (`SKIP_LAG` 3 passes), `hyperspace/render.py:FaceIds.draw`, `FaceIds.counts` (`FACE_ID_LAG` 2 fills)
+- **Where:** `hyperspace/media/publish.py:NdiOut._read` (NDI out, the pack read one frame later), `hyperspace/media/record.py:Nv12Pass.read`, `Recorder._hand` (the recorder, one frame later), `hyperspace/outputs.py:Snapshot.start`, `Snapshot.collect` (thumbnails and previews, one frame later), `hyperspace/outputs.py:PreviewTextures._hue_start`, `_hue_collect` (the previews' hue, one frame later), `hyperspace/mandel.py:SkipGate.read` (`SKIP_LAG` 3 passes), `hyperspace/render.py:FaceIds.draw`, `FaceIds.counts` (`FACE_ID_LAG` 2 fills); `tools/gpu_wall.json`
 - **What it does now:** each packs a GPU result into a buffer (or ends a query) itself, outside the GPU layer, and reads it a fixed number of frames or calls later. A read sooner than the GPU's queue is deep waits for the queue.
 - **The proper fix:** each moves onto `gpu.LateRead` (the field range's road): the pack through the layer, the read once its fence says the GPU has finished, else on a later frame; the timing-free ones (the previews' hue, thumbnails) also through `gpu.Deferred`.
 - **Cost while it stays:** NDI out, a recording and a patch thumbnail can each make a frame wait for the queue while it runs; the Mandelbrot skip and the faces' counts can wait on deep-queue patches.
@@ -812,7 +812,7 @@ fix deletes the entry and its pointers.
 
 ### buffer-writes-in-flight
 
-- **Where:** `hyperspace/render.py:Renderer._upload_posed`, `Renderer._rows_into_ibuf`; `hyperspace/ghost.py:Geometry.draw`, `TetherLabels._render`; `hyperspace/graph.py:_CloudGL.upload`; `hyperspace/fractal_gl.py:CellDraw.upload`
+- **Where:** `hyperspace/render.py:Renderer._upload_posed`, `Renderer._rows_into_ibuf`; `hyperspace/ghost.py:Geometry.draw`, `TetherLabels._render`; `hyperspace/graph.py:_CloudGL.upload`; `hyperspace/fractal_gl.py:CellDraw.upload`; `tools/gpu_wall.json`
 - **What it does now:** each writes a vertex or instance buffer from memory every frame (or on a change), outside the GPU layer, into storage a draw queued in an earlier frame may still read. GL then waits or copies; how Apple's GL over Metal does it is not measured.
 - **The proper fix:** each writes through the layer: fresh storage first (`orphan`), as `gpu.upload` does for a texture, or a ring of buffers whose slot's fence is done.
 - **Cost while it stays:** a per-frame write may wait for the GPU on a deep queue (plan 113 D4 asks the Mac whether it does).
