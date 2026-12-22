@@ -110,7 +110,7 @@ from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from . import crops, groupmeta, modbank, modgraph, patches, undo
+from . import crops, fx, groupmeta, modbank, modgraph, patches, undo
 from . import envelope as envmod
 from . import graph as rgraph
 from . import learn as learnmod
@@ -4475,7 +4475,7 @@ class Edit:
             if got is None or got.id != m.id:          # (the refusal above rules it out)
                 notes.append(f"{m.id} landed as {getattr(got, 'id', '?')}")
         lib = getattr(self.loaded_patch, "lib", None)
-        values = landing.values
+        values = {**fx.unsaid(landing.values), **landing.values}
         if values and lib is not None:
             missing = lib.restore(values)
             if missing:
