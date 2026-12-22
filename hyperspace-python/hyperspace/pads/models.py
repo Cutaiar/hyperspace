@@ -352,10 +352,13 @@ def may_be_hid(spec: str | None) -> bool:
 may_be_sony = may_be_hid       # the Sony-only name, kept as an alias
 
 
-def glfw_ids(guid: str | None) -> tuple[int | None, int | None]:
+def glfw_ids(guid: str | bytes | None) -> tuple[int | None, int | None]:
     """(vendor, product) from a GLFW joystick GUID — SDL's layout: bus
     (LE16) 0000, vendor (LE16) 0000, product (LE16) 0000, version … —
-    or (None, None) for a GUID that does not carry them."""
+    or (None, None) for a GUID that does not carry them. GLFW hands the
+    GUID over as bytes; a str is read the same."""
+    if isinstance(guid, bytes):
+        guid = guid.decode("ascii", "replace")
     if not isinstance(guid, str) or len(guid) < 20:
         return None, None
     try:

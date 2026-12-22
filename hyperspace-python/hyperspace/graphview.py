@@ -110,7 +110,7 @@ from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from . import crops, groupmeta, modbank, modgraph, patches, undo
+from . import crops, fx, groupmeta, modbank, modgraph, patches, undo
 from . import envelope as envmod
 from . import graph as rgraph
 from . import learn as learnmod
@@ -163,7 +163,6 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported  # no
     NO_LIBRARY,
     NO_REMOVE,
     NODE_MODE,
-    NODE_MODE_HOLDS,
     NODE_MODE_RGB,
     NOT_REMOVABLE,
     NOTHING_TAKES,
@@ -1768,19 +1767,16 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         ids[base] = k + 1
         return base if k == 0 else f"{base}#{k + 1}"
 
-    route_rest = routes_held(table, reg, router)
     for b in routes:
         src = source_pin(b.source)
         dst = f"{MOD}:{b.target}"
         p = reg.get(b.target)
         off = (not b.enabled or p is None or not p.modulatable
-               or (b.source, b.target) in cut or id(b) in route_rest)
-        depth, said = route_said(b, table, reg, (b.source, b.target) in cut,
-                                 route_rest.get(id(b), ""))
+               or (b.source, b.target) in cut)
+        depth, said = route_said(b, table, reg, (b.source, b.target) in cut)
         view.cables.append(VCable(cable_id(f"route:{b.source}>{b.target}"), src, dst,
                                   pin_type.get(src, VALUE), ref=b, kind="route", off=off,
-                                  depth=depth, label=said, addr=b.source,
-                                  held=route_rest.get(id(b), "")))
+                                  depth=depth, label=said, addr=b.source))
     inv_rows = table.invariant_rows() if hasattr(table, "invariant_rows") else []
     shadows = kept.shadowing((tuple(x.source for x in inv_rows),
                               tuple(getattr(table, "midi_roles", ()) or ()),
@@ -1965,31 +1961,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     return view
 
 
-def routes_held(table, reg: Registry, router: Router | None) -> dict[int, str]:
-    """The routes node mode holds off now, by `id`, each with what is true of it after a
-    leave: `NODE_MODE_HOLDS` of a route that comes back, `LOOP_OFF` of
-    one a loop will cut, and nothing of one that was off already (switched off, or on a param
-    no route can move). `Bindings.node_held` is asked once: this is per frame, not per route."""
-    held = table.node_held() if getattr(table, "node_desk", None) is not None else None
-    if not held:
-        return {}
-    stays = getattr(router, "modgraph_stays_cut", ()) if router is not None else ()
-    out: dict[int, str] = {}
-    for b in table.routes():
-        if table.node_holds(b, held):
-            p = reg.get(b.target)
-            if not b.enabled or p is None or not p.modulatable:
-                out[id(b)] = ""
-            else:
-                out[id(b)] = LOOP_OFF if (b.source, b.target) in stays else NODE_MODE_HOLDS
-    return out
-
-
-def route_said(b, table, reg: Registry, cut: bool = False, held: str = "") -> tuple[float, str]:
+def route_said(b, table, reg: Registry, cut: bool = False) -> tuple[float, str]:
     """A route's effective depth — `value × scale × Π depth subscribers`,
     the arithmetic `Router.modulate` runs — and the words its hover says:
-    the depth, the op, what scales it, its gate, a loop's cut, and `held`:
-    what `routes_held` says of it."""
+    the depth, the op, what scales it, its gate and a loop's cut."""
     subs = list(table.depth_subs(b)) if hasattr(table, "depth_subs") else []
     depth = float(b.value)
     said = [f"depth {b.value:+.2f}", b.op]
@@ -2004,8 +1979,6 @@ def route_said(b, table, reg: Registry, cut: bool = False, held: str = "") -> tu
         said.append(f"while {b.when}")
     if cut:
         said.append(LOOP_OFF)
-    if held:
-        said.append(held)
     return depth, "  ".join(said)
 
 
@@ -2067,7 +2040,6 @@ def refresh(view: View, reg: Registry, router: Router | None,
     table = getattr(router, "table", None) if router is not None else None
     cut = set(getattr(router, "modgraph_cut", ()) or ()) if router is not None else set()
     layer_of = getattr(table, "layer_of", None)
-    route_rest = routes_held(table, reg, router) if table is not None else {}
     feeds = router.feeds if router is not None else None      # one look a frame, not one a cable
     seen: dict[str, float | None] = {}      # an address's reading is one for the frame
 
@@ -2108,8 +2080,7 @@ def refresh(view: View, reg: Registry, router: Router | None,
             c.label = sub_said(c.ref[1])
         if c.kind == "route" and table is not None:
             b = c.ref
-            c.held = route_rest.get(id(b), "")
-            c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut, c.held)
+            c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut)
         grey = False
         if hit is not None and (hit[0].grey or (hit[1] is not None and not hit[1].up)):
             grey = True                  # a lost device, or a desk layer that is down
@@ -2263,12 +2234,11 @@ def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str]
 def refresh_values(held: View, view: View) -> None:
     """This frame's readings of `view` (`refresh`) onto `held`, the copy
     `values` made of it: each node's layer being up, each cable's reading,
-    depth, words, whether it is dormant and what node mode holds of it. The
-    ports are shared."""
+    depth, words and whether it is dormant. The ports are shared."""
     for a, b in zip(view.nodes, held.nodes, strict=True):
         b.up = a.up
     for c, d in zip(view.cables, held.cables, strict=True):
-        d.live, d.depth, d.label, d.dormant, d.held = c.live, c.depth, c.label, c.dormant, c.held
+        d.live, d.depth, d.label, d.dormant = c.live, c.depth, c.label, c.dormant
 
 
 def groups_key(groups: Any) -> tuple:
@@ -4475,7 +4445,7 @@ class Edit:
             if got is None or got.id != m.id:          # (the refusal above rules it out)
                 notes.append(f"{m.id} landed as {getattr(got, 'id', '?')}")
         lib = getattr(self.loaded_patch, "lib", None)
-        values = landing.values
+        values = {**fx.unsaid(landing.values), **landing.values}
         if values and lib is not None:
             missing = lib.restore(values)
             if missing:
