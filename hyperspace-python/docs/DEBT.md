@@ -460,13 +460,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** give every effect file an `@family` line and delete `ORDER_FAMILIES` and the fallback.
 - **Cost while it stays:** a file's family depends on its stack position, so moving an effect in the stack can move it to another family in the picker.
 
-### node-mode-modulators-always-give-way
-
-- **Where:** `hyperspace/node_desk.py` (module docstring; `holding` and the `Router` plan)
-- **What it does now:** while a node-mode desk holds a param, every modulator route on it (LFO, envelope, analyzer lane, sequencer, modifier) is left out of the `Router` plan, and it comes back when the desk lets go. There is no way to keep a chosen modulator running under node mode.
-- **The proper fix:** a per-patch or per-controller setting that lets chosen modulators keep running while node mode holds their param.
-- **Cost while it stays:** a param cannot be modulated and played from a node-mode controller at the same time.
-
 ### both-layers-modules
 
 - **Where:** `tests/contracts/test_walls.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`
@@ -480,7 +473,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** the body's joints go through the cloud's own pose on screen (one copy: the body mask takes the cloud itself, never an instancing node's copies of it) and the camera of the first scene, by number, that draws the cloud (`graph.seen_by`). A cloud copied by an instancing node, or drawn by several scenes through several cameras, is followed only as that one scene would draw the cloud alone.
 - **The proper fix:** where the cloud is copied, make one polygon per copy of the instancing node it is drawn through (`MaskPasses.polygon` taking several polygons, or one pass per copy into the same target); a mask per scene where several cameras see the cloud.
 - **Cost while it stays:** with the cloud copied, or seen by two cameras, the mask sits where one scene would draw the cloud alone, not on every person the audience sees.
-
 
 ### skeleton-unseen-limbs
 
@@ -741,7 +733,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** delete the fallback once no engine in use lacks the `probe` read.
 - **Cost while it stays:** a second path through `probe.py` that only an old engine takes, and `status`'s extra cost (its device rows, and the Vision hardware sampler while a people tracker is listed) on each ask.
 
-
 ### pass-timer-reads-at-lag-3
 
 - **Where:** `hyperspace/render.py:PassTimer.end_frame` (`LAG`), `PassTimer.__init__`; `tools/glguard_allow.json`
@@ -826,3 +817,9 @@ fix deletes the entry and its pointers.
 - **The proper fix:** each writes through the layer: fresh storage first (`orphan`), as `gpu.upload` does for a texture, or a ring of buffers whose slot's fence is done.
 - **Cost while it stays:** a per-frame write may wait for the GPU on a deep queue (plan 113 D4 asks the Mac whether it does).
 
+### lock-search-on-the-frame
+
+- **Where:** `hyperspace/mandel.py:_seek`
+- **What it does now:** the first move of a term in a view that is not centred on a landmark searches the view for one on the render thread, 15 ms at the median and up to about 40 ms measured alone on a cloud machine; a view a dive point, Snap or Next centred is read in under 5 ms.
+- **The proper fix:** search on a worker, drawing the terms as they were until it answers.
+- **Cost while it stays:** a dropped frame or two when a hand first takes a term after a free pan or zoom.

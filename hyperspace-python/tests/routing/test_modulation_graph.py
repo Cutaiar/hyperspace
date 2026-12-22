@@ -1,10 +1,9 @@
 """The modulation pass as a dependency-ordered graph: order, loops, delays and when
 the plan is rebuilt."""
 
-# ruff: noqa: F811 — the fixtures are taken as arguments
+
 
 import math
-from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
@@ -388,12 +387,6 @@ def test_a_loop_through_a_delay_runs_exactly_one_frame_late():
     assert seen == pytest.approx([0.1, 0.0, 0.2, 0.1, 0.3, 0.2, 0.4, 0.3])
 
 
-def test_with_nothing_held_what_stays_cut_is_what_is_cut(desk_rig):
-    t, router = desk_rig.one.table, desk_rig.one.router
-    t.set_routes([*t.routes(), Binding("lfo:0", "lfo.1.rate", "push", 0.5)])
-    assert router.modgraph_stays_cut == router.modgraph_cut != set()
-
-
 def test_editing_a_row_changes_the_next_pass():
     r = rig()
     router = Router(r.reg, house())
@@ -447,40 +440,34 @@ def test_the_mod_vector_is_rebuilt_when_modifiers_change_and_never_per_frame():
     assert built[b][0][1] == pytest.approx(0.6) and built[b][0][2] == pytest.approx(0.3)
 
 
-def _change_a_row(r, router, held):
+def _change_a_row(r, router):
     router.table.add(Binding("lane@analyzer:0", "shape.1.speed", "push", 0.5))
 
 
-def _change_a_macro(r, router, held):
+def _change_a_macro(r, router):
     router.table.set_macros({"macro.1": {"subs": [{"base": "shape.1.speed", "from": 0.0, "to": 1.0}]}})
 
 
-def _change_a_modifier(r, router, held):
+def _change_a_modifier(r, router):
     router.table.add_modifier("scale", ["lane@analyzer:0"], r.reg)
 
 
-def _change_a_banks_voices(r, router, held):
+def _change_a_banks_voices(r, router):
     r.lfos.add()
 
 
-def _change_node_mode_holds(r, router, held):
-    held.add("shape.1.bright")
-
-
-def _change_the_registrys_params(r, router, held):
+def _change_the_registrys_params(r, router):
     r.reg.continuous("view.extra", "extra", lambda: 0.5, lambda v: None)
 
 
 @pytest.mark.parametrize("change", [
     _change_a_row, _change_a_macro, _change_a_modifier, _change_a_banks_voices,
-    _change_node_mode_holds, _change_the_registrys_params,
-], ids=["rows", "macros", "modifiers", "voice_ids", "node_mode_holds", "registry_params"])
+    _change_the_registrys_params,
+], ids=["rows", "macros", "modifiers", "voice_ids", "registry_params"])
 def test_the_plan_is_rebuilt_on_each_change_it_depends_on_and_only_then(change, tmp_path):
     r = rig(tmp_path=tmp_path, full=True)
     router = Router(r.reg, Bindings([Binding("lfo:0", "shape.1.bright", "push", 0.5)]))
     router.use_lfos(r.lfos, r.clock)
-    held: set[str] = set()
-    router.table.node_desk = NS(holding=lambda: frozenset(held), routed=list, pressed=list)
     now = [1.0]
 
     def frame():
@@ -493,7 +480,7 @@ def test_the_plan_is_rebuilt_on_each_change_it_depends_on_and_only_then(change, 
     plan = frame()
     for _ in range(3):
         assert frame() is plan                      # an idle frame keeps the plan
-    change(r, router, held)
+    change(r, router)
     rebuilt = frame()
     assert rebuilt is not plan                      # the change made a new one
     for _ in range(3):

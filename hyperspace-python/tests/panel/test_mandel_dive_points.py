@@ -38,10 +38,11 @@ def test_the_picker_and_snap_work_from_the_strip(tmp_path, monkeypatch):
 def test_the_row_sits_right_above_dive(tmp_path, monkeypatch):
     with strip(tmp_path, monkeypatch, N) as (_r, d, _st):
         d.run(d.wait(2))
-        top = {k: d.rects[f"{N}.{k}"][1] for k in ("tier", "dive_at", "dive_snap", "dive", "c_drive_x")}
+        top = {k: d.rects[f"{N}.{k}"][1] for k in ("tier", "dive_at", "dive_snap", "dive_next", "dive", "c_drive_x")}
         assert top["tier"] < top["dive_at"] < top["dive"] < top["c_drive_x"]
         assert abs(top["dive_at"] - top["dive_snap"]) < top["dive"] - top["dive_at"]
+        assert top["dive_next"] == top["dive_snap"]
         between = [k for k, r in d.rects.items()
                    if k.startswith(f"{N}.") and top["dive_snap"] < r[1] < top["dive"]
-                   and k not in (f"{N}.dive_at", f"{N}.dive_snap")]
+                   and k not in (f"{N}.dive_at", f"{N}.dive_snap", f"{N}.dive_next")]
         assert not between

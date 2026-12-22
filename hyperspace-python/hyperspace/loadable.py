@@ -134,6 +134,7 @@ from . import (
     writes,
 )
 from .fx import declare as declare_fx
+from .fx import unsaid
 from .geometry import SHAPES
 from .graph import (
     EMPTY,
@@ -1287,6 +1288,7 @@ class LoadedPatch:
                     notes.append(f"{pid} is not part of a patch, ignored")
                 else:
                     values[pid] = v
+            values.update({k: v for k, v in unsaid(values).items() if k in reg})
             if late:
                 unknown += late
                 notes.append(f"{len(late)} unknown id(s): " + ", ".join(late[:4])

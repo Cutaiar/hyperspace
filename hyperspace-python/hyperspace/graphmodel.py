@@ -366,9 +366,6 @@ class VCable:
     # a client's view: the cable as a bundle's hover lists it, "<source port> →
     # <param>" (`graphview.cable_words`); "" in the engine's
     words: str = ""
-    # a route node mode holds off: what is true of it after a leave
-    # (`graphview.routes_held`); "" for any other cable
-    held: str = ""
     # a client's view: the depths its menu offers a field wire into a knob,
     # each with its words (`graphview.depth_choices`); none for any other
     depths: tuple[tuple[float, str], ...] = ()
@@ -1011,9 +1008,6 @@ SCENE_GOES_NOWHERE = "nowhere: its picture is not wired on"
 GROUND_ID = f"render:{GROUND}"
 
 
-NODE_MODE_HOLDS = "off: node mode holds this param, back on leave"
-
-
 LEAVE_WORDS = "a node mode cable is no row: leave the node to end it (right-click, or the side pane)"
 
 
@@ -1527,12 +1521,12 @@ def _num(x: Any) -> Any:
 def view_readings(view: View, t: Tables) -> tuple:
     """What a read moves without building `view` again (see above), as
     values compared cheaply: (the head as JSON, each node's up, each port's
-    (reading, up), each cable's (reading, depth, words, dormant, held))."""
+    (reading, up), each cable's (reading, depth, words, dormant))."""
     head = {"epoch": view.epoch, "landing": value_json(view.landing),
             "layouts": value_json(view.layouts)}
     return (head, tuple(n.up for n in t.nodes),
             tuple((_num(p.live), p.up) for p in t.ports),
-            tuple((_num(c.live), _num(c.depth), c.label, c.dormant, c.held) for c in t.cables))
+            tuple((_num(c.live), _num(c.depth), c.label, c.dormant) for c in t.cables))
 
 
 def readings_diff(was: tuple | None, now: tuple) -> dict[str, Any]:
@@ -1563,9 +1557,9 @@ def apply_readings(view: View, t: Tables, doc: dict[str, Any]) -> None:
     for i, live, up in doc.get("ports", ()):
         p = t.ports[i]
         p.live, p.up = json_value(live), up
-    for i, live, depth, label, dormant, held in doc.get("cables", ()):
+    for i, live, depth, label, dormant in doc.get("cables", ()):
         c = t.cables[i]
-        c.live, c.depth, c.label, c.dormant, c.held = json_value(live), json_value(depth), label, dormant, held
+        c.live, c.depth, c.label, c.dormant = json_value(live), json_value(depth), label, dormant
 
 
 class Held:

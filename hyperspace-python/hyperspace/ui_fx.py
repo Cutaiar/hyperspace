@@ -40,7 +40,7 @@ from .paramspec import Kind
 from .surface.effects import FACES, UNFED, UNREACHED
 
 # the words on the rows a Python half adds, by key
-EXTRA_WORDS = {"dive_at": "dive point", "dive_snap": "snap"}
+EXTRA_WORDS = {"dive_at": "dive point", "dive_snap": "snap", "dive_next": "next"}
 IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 # the idle notice's plate: its padding, and how much of the amber its ground and edge take
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
