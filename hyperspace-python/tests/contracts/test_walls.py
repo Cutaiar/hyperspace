@@ -73,6 +73,7 @@ PATCH_MODULES = _mods(
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "mandelnative", "ghost", "handmesh", "masks", "stack", "view",
     "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "pickpics", "fractal", "fractal_gl", "ladder", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
     "segment", "dream", "dreamhook", "flowhook", "accumhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
+    "gpu", "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "glguard",
     "modspec", "routespec")
 # what is set for a performance or an install
 META_MODULES = _mods(

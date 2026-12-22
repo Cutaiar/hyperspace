@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import NARROW_CONTROL, build_rig, deck_of, frame, rig  # noqa: F401
+from support.ui_shell import NARROW_CONTROL, build_rig, deck_of, frame, landed, rig  # noqa: F401
 
 from hyperspace import apc40, placement, ui, ui_desk, ui_pad
 from hyperspace.app import CONTROL_SIZE
@@ -190,8 +190,10 @@ def test_the_footer_rates_are_whole_and_read_twice_a_second(rig):  # noqa: F811
     # the dream worker's own rate beside it, only while it is finishing steps
     worker = NS(stats=lambda: {"hz": 6.6})
     deck_of(panel).renderer = NS(fx=NS(dream_source=worker))
+    landed(panel)       # a panel process reads the engine's rate a frame after it changes
     assert panel._rates(60.0, now=20.0) == ("60 FPS", "dream 7 FPS")
     worker.stats = lambda: {"hz": 0.0}
+    landed(panel)
     assert panel._rates(60.0, now=30.0) == ("60 FPS", "")
 
 

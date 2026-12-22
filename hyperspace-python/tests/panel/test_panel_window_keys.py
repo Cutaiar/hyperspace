@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import glfw
 import pytest
 from support.app_boundary import fake  # noqa: F401
-from support.ui_shell import build_rig
+from support.ui_shell import build_rig, landed
 
 from hyperspace import app, ui_command, ui_keys
 from hyperspace.surface import keys as K
@@ -129,6 +129,7 @@ def test_the_panel_process_sends_its_keys_and_its_own_rows_hear_the_same_press(r
     win.held.add(H)
     ui_keys.frame(panel, r, _io(typing=True))                     # typed into a field: nothing
     assert panel.open == was
+    landed(panel)
     [k] = rig.clients.panel_keys()
     assert k.typing and k.take_presses() == [] and k.held(k.at)[0] == frozenset()
     win.held.clear()
@@ -136,6 +137,7 @@ def test_the_panel_process_sends_its_keys_and_its_own_rows_hear_the_same_press(r
     win.held.add(H)
     ui_keys.frame(panel, r, _io())                                # pressed on the panel
     assert panel.open != was                                      # its own row: H the panel
+    landed(panel)                                                 # the engine's frame reads the message
     [k] = rig.clients.panel_keys()
     assert k.take_presses() == [(H, 0)] and H in k.held(k.at)[0]
     assert ("H", frozenset()) in k.chords                         # its rows, for the engine's chord

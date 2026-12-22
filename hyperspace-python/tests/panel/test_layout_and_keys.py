@@ -13,7 +13,7 @@ from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import graphmodel, graphview, metastore, ui_graph, ui_graph_layout, undo
+from hyperspace import graphmodel, graphview, metastore, ui_client, ui_graph, ui_graph_layout, undo
 from hyperspace.library import LOADABLE, Marks, layout_map
 from hyperspace.routing import Binding
 
@@ -286,7 +286,7 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
     assert press() == ["tidy", "fit"]
 
     for key, name in ((imgui.Key.t, "T"), (imgui.Key.grave_accent, "GRAVE_ACCENT")):       # a row learned onto the key
-        r.router.table.add(Binding(source=f"key:{name}", target="shape.1.points", op="toggle"))
+        _learn_onto(r, d, name)
         calls.clear()
         d.run(d.key(key), d.wait(2))
         assert calls == [], name
@@ -307,6 +307,16 @@ def test_graphs_keys_fire_only_bare_and_stand_down_for_a_table_row(canvas, monke
             took.clear()
             d.run(d.key(key), d.wait(2))
             assert len(took) == want, (key, focus[0])
+
+
+def _learn_onto(r, d, name: str) -> None:
+    """A row on key `name` added to the live table, and the panel frames that
+    hear of it: the panel reads the table's key rows every frame
+    (`ui_keys.frame` in a panel process), so a row is a frame or two old
+    there when the key is pressed."""
+    r.router.table.add(Binding(source=f"key:{name}", target="shape.1.points", op="toggle"))
+    ui_client.of(r.panel).key_chords()
+    d.run(d.wait(2))
 
 
 def _tap_a(d):
@@ -339,8 +349,7 @@ def test_c_collapses_every_node_and_shift_c_expands_every_node(canvas):
 
     # a row learned onto C takes the key back
     assert not [b for b in r.router.table.of("key") if b.key_name == ui_graph.ALL_KEY]
-    r.router.table.add(Binding(source=f"key:{ui_graph.ALL_KEY}", target="shape.1.points",
-                               op="toggle"))
+    _learn_onto(r, d, ui_graph.ALL_KEY)
     for mods in ((), (imgui.Key.mod_shift,)):
         d.run(d.key(imgui.Key.c, *mods), d.wait(2))
         assert st["open"] == some, mods
@@ -363,8 +372,7 @@ def test_x_runs_the_crossfade_the_fade_chip_sends(canvas, monkeypatch):
 
     # a row learned onto X takes the key back
     assert not [b for b in r.router.table.of("key") if b.key_name == ui_graph.FADE_KEY]
-    r.router.table.add(Binding(source=f"key:{ui_graph.FADE_KEY}", target="shape.1.points",
-                               op="toggle"))
+    _learn_onto(r, d, ui_graph.FADE_KEY)
     d.run(d.key(imgui.Key.x), d.wait(2))
     assert sent == []
 
@@ -406,8 +414,7 @@ def test_a_opens_the_add_menu_where_the_pointer_is(canvas, monkeypatch):
         assert st["menu"] is None, mod
 
     # a row the owner learns onto A is the owner's: the canvas stands down
-    r.router.table.add(Binding(source=f"key:{ui_graph.ADD_KEY}", target="shape.1.points",
-                               op="toggle"))
+    _learn_onto(r, d, ui_graph.ADD_KEY)
     d.run(d.move(on, 3), _tap_a(d), d.wait(2))
     assert st["menu"] is None
 

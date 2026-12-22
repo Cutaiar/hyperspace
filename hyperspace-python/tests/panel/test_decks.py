@@ -16,6 +16,7 @@ from support.ui_shell import (  # noqa: F401 — the headless panel fixture
     rig,
 )
 from support.undo import boot
+from support.wire import inner
 
 from hyperspace import (
     devices,
@@ -28,11 +29,13 @@ from hyperspace import (
     ui_pad,
     undo,
 )
+from hyperspace.media import shared as shared_pictures
 from hyperspace.pads import layout
 from hyperspace.pads.models import MODELS
 from hyperspace.routing import Binding
 
 ROLE = "pad"
+PUBLISHED_FRAMES = 30   # at most this many panel frames for a picture asked to be drawn
 AT_REST = (0.0, 0.0, 0.0, 0.0, -1.0, -1.0)
 
 
@@ -103,11 +106,26 @@ def _window(shell, deck_rows, *, away=False, model=None):
 def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkeypatch):  # noqa: F811
     # the on-air inset and red frame draw only off air, the inset the client's picture
     asked = []
-    mon = NS(tex=NS(glo=7, size=(160, 90)), want=lambda: asked.append(True))
+    client = ui_client.of(rig.panel)
+    # a panel in a process of its own reads output 1's picture as the engine
+    # publishes it (`media.shared`'s ``onair``), here by hand on the context the
+    # engine publishes from; in the engine's process it is the monitor's texture
+    pics = client.__dict__.get("pictures")
+    shared = inner(client.api).shared if pics is not None else None
+    tex = (pics.ctx.texture((160, 90), 4, bytes([230, 120, 0, 255]) * (160 * 90))
+           if pics is not None else NS(glo=7, size=(160, 90)))
+    mon = NS(tex=tex, want=lambda: asked.append(True))
+
+    def published() -> None:
+        pic = shared.onair(pics.ctx, lambda _ctx: None) if shared is not None else None
+        if pic is not None:
+            pic.publish(tex, 0.0)
+
+    def on_air_asked() -> bool:
+        return bool(asked) or (shared is not None and shared_pictures.ONAIR in shared.asked)
     one, two = NS(), NS()
     meta = NS(decks=(one, two), panel=one, on_air=one, timed=None, bars_copy=lambda: None,
               deck_name=lambda deck: "deck 1" if deck is one else "deck 2")
-    client = ui_client.of(rig.panel)
     with monkeypatch.context() as m:
         m.setattr(rig.panel, "meta", meta, raising=False)
         m.setattr(rig.panel, "monitor", mon, raising=False)
@@ -117,11 +135,21 @@ def test_wherever_a_decks_rows_show_the_deck_is_said_and_red_off_air(rig, monkey
             dl = imgui.get_window_draw_list()
             before = dl.vtx_buffer.size()
             ui_graph._monitor(rig.panel, (0.0, 0.0), (800.0, 600.0))
-            assert not asked and dl.vtx_buffer.size() == before
+            assert not on_air_asked() and dl.vtx_buffer.size() == before
             meta.panel = two
-            client.frame()                  # (the decks are read once a frame)
-            ui_graph._monitor(rig.panel, (0.0, 0.0), (800.0, 600.0))
-            assert asked == [True] and dl.vtx_buffer.size() > before
+            # the decks are read once a frame; a panel process reads them a frame
+            # late, and the picture once the engine has published it
+            for _ in range(PUBLISHED_FRAMES):
+                client.frame()
+                published()
+                ui_graph._monitor(rig.panel, (0.0, 0.0), (800.0, 600.0))
+                if client.picture("canvas", "on_air") is not None:
+                    break
+            assert on_air_asked()
+            # once a frame it is drawn in the engine's process; a panel process
+            # reads output 1's own publish and never has the monitor copy it
+            assert asked == ([True] if pics is None else [])
+            assert dl.vtx_buffer.size() > before
             assert client.picture("canvas", "on_air")["size"] == [160, 90]
         finally:
             imgui.end()

@@ -56,6 +56,7 @@ from typing import Any
 import moderngl
 import numpy as np
 
+from . import gpu
 from .glsl import KEY_RAMP
 
 TEX_2D, TEX_RECT = 0x0DE1, 0x84F5      # = media.frame's (a GPU frame's `tex_target`)
@@ -246,20 +247,8 @@ class MediaTextures:
         return tex
 
     def _upload(self, slot: _Slot, tex: moderngl.Texture, pixels: np.ndarray) -> None:
-        """`pixels` into `tex` by way of the slot's buffer: the frame goes into
-        fresh buffer storage (`orphan`, so the write never waits on a copy the
-        GPU still reads) and the texture is filled from the buffer by the
-        GPU. A write from memory into a texture is synchronous in Apple's GL:
-        about 11 ms for a 1280 × 720 frame, queued behind the GPU's work."""
-        data = np.ascontiguousarray(pixels)
-        buf = slot.buf
-        if buf is None or buf.size != data.nbytes:
-            if buf is not None:
-                buf.release()
-            buf = slot.buf = self.ctx.buffer(reserve=data.nbytes, dynamic=True)
-        buf.orphan(data.nbytes)
-        buf.write(data)
-        tex.write(buf)
+        """`pixels` into `tex` by way of the slot's staging buffer (`gpu.upload`)."""
+        slot.buf = gpu.upload(self.ctx, tex, pixels, slot.buf)
 
     def _owned(self, slot: _Slot, size: tuple[int, int]) -> moderngl.Texture:
         """The channel's own texture at `size`: made again (empty) when the

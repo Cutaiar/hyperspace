@@ -132,6 +132,15 @@ def test_the_fill_is_what_the_cut_leaves_and_the_picture_is_never_written():
     assert cut.shape == rgb.shape and (cut[0, 0] == 0).all() and (cut[250, 250] == 200).all()
 
 
+def test_the_cuts_limits_take_in_their_own_millimetre_and_no_other():
+    d = np.array([[0, 1, 499, 500, 2000, 2001, 65535]], np.uint16)
+    kept = lambda near, far: d[people.in_range(d, near, far, 1)].tolist()
+    assert kept(0.5, 2.0) == [500, 2000]
+    assert kept(0.4995, 2.0005) == [500, 2000]
+    assert kept(0.0, 1e9) == [1, 499, 500, 2000, 2001, 65535]
+    assert kept(3.0, 1.0) == [] and kept(70.0, 80.0) == []
+
+
 def test_a_cut_of_a_whole_picture_costs_a_few_plain_ones_and_under_a_millisecond_on_a_mac():
     ir, d = room()
     lo, hi = NEAR * 1000.0, 3000.0

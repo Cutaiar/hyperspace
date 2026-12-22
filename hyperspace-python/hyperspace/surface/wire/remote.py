@@ -18,9 +18,14 @@ and every read asked in a panel frame is asked again together, in one
 frame whose `tick` finds the last still unanswered sends none, and its reads
 are asked with the next. So a panel frame costs at most about one round trip
 in steady state, and a value is a frame or two old. A read not asked for
-`FORGET_FRAMES` frames is let go. What the panel keeps itself across frames
+`FORGET_FRAMES` frames is let go, and one not asked for `LAPSE_FRAMES`
+(a read on a poll's cadence) is read afresh when it is asked again, its
+answer being as old as its last ask. What the panel keeps itself across frames
 (a description, `describe`) is let go too when an event may have changed it
 (`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
+A ``values`` read naming an id the feed begins to watch is let go, so the
+read the panel makes of it then, until the feed's first word, is of the
+engine as it stands, not as it stood when the id was last watched.
 
 A read that takes what it answers, or reads the disk for a dialog, is never
 mirrored: `take_dropped` and `files` are asked at once (`AT_ONCE`), and
@@ -79,6 +84,7 @@ EVENT_HWM = 10_000
 QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listened for
 LOG_MAX = 10_000       # events kept until the panel reads them
 FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
+LAPSE_FRAMES = 30      # …and one not asked for this many is read afresh when asked again
 # the events after which a description the panel keeps may be out of date
 STALE = ("graph", "params", "patch", "gap")
 KEPT_BY_CLIENT = ("describe",)    # reads the panel keeps itself across frames
@@ -403,6 +409,7 @@ class RemoteSurface:
         self.graph_want: list[str] | None = None      # the nodes opened a frame read the graph for
         self.graph_inflight = False                   # a graph read on its way
         self.shared: dict[str, Any] = {}              # a picture's ask → the engine's last answer
+        self.watched: frozenset[str] = frozenset()    # the ids the fast feed watches
 
     # ---- the frame ----
 
@@ -501,6 +508,10 @@ class RemoteSurface:
         r = self.kept.get(key)
         if r is not None and r.pending and r.name in KEPT_BY_CLIENT and not _holds(r.answer, sent):
             del self.kept[key]               # what it lacked may be there now: asked afresh
+            r = None
+        if (r is not None and not r.asked and r.frame < self.frames - LAPSE_FRAMES
+                and name not in KEPT_BY_CLIENT and name not in ONCE):
+            del self.kept[key]               # its answer is as old as its last ask: asked afresh
             r = None
         if r is not None:
             r.asked, r.frame = True, self.frames
@@ -622,9 +633,23 @@ class RemoteSurface:
         if got.get("op") == "refusal":
             return Refusal.from_json(got.get("refusal", {}))
         sub = got.get("subscribed", {})
-        watching = set(sub.get("ids", ())) if isinstance(sub, dict) else set()
+        watching = frozenset(sub.get("ids", ())) if isinstance(sub, dict) else frozenset()
         self.conn.feed = {k: v for k, v in self.conn.feed.items() if k in watching}
+        fresh, self.watched = watching - self.watched, watching
+        self._let_values_go(fresh)
         return sub
+
+    def _let_values_go(self, ids: frozenset[str]) -> None:
+        """Forget every kept ``values`` read that names one of `ids`, the ids
+        the feed has just begun to watch. The panel reads them at once
+        (`ui_client.PanelClient.frame`) to stand in until the feed's first
+        word: answered from the mirror, an id watched again would read as it
+        stood when it was last let go, however long ago that was."""
+        if not ids:
+            return
+        for key in [k for k, r in self.kept.items() if r.name == "values" and r.spec[1]
+                    and isinstance(r.spec[1][0], list) and ids.intersection(r.spec[1][0])]:
+            del self.kept[key]
 
     # ---- pictures: the host's provider ----
 

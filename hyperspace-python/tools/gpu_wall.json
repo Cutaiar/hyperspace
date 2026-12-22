@@ -1,0 +1,29 @@
+{
+ "_": "Every GL call that can wait for the GPU still made outside the GPU layer (tools/gpu_wall.py), each with the DEBT entry it stands on. A site leaves when it moves onto `hyperspace.gpu`; a new one needs a DEBT entry first.",
+ "sites": {
+  "hyperspace.dreamhook:_pull:gl.result.write": "dream-picture-round-trip",
+  "hyperspace.dreamhook:_submit:gl.fbo.read_into": "dream-picture-round-trip",
+  "hyperspace.fractal_gl:CellDraw.upload:buf.write": "buffer-writes-in-flight",
+  "hyperspace.ghost:Geometry.draw:buf.write": "buffer-writes-in-flight",
+  "hyperspace.ghost:TetherLabels._render:self.buf.write": "buffer-writes-in-flight",
+  "hyperspace.graph:SegmentNode._pull:tex.write": "uploads-from-memory",
+  "hyperspace.graph:_CloudGL.upload:buf.write": "buffer-writes-in-flight",
+  "hyperspace.mandel:Reference.make:self.tex.write": "uploads-from-memory",
+  "hyperspace.masks:MaskPasses.readback:fbo.read_into": "mask-readback-on-the-frame",
+  "hyperspace.media.publish:NdiOut._read:other.read_into": "late-reads-at-a-fixed-lag",
+  "hyperspace.media.publish:NdiOut._read:tex.read_into": "late-reads-at-a-fixed-lag",
+  "hyperspace.media.record:Nv12Pass.read:self.tex.read_into": "late-reads-at-a-fixed-lag",
+  "hyperspace.media.record:Recorder._hand:pas.pbo[k].read_into": "late-reads-at-a-fixed-lag",
+  "hyperspace.media_tex:MediaTextures.preview:slot.tex.write": "uploads-from-memory",
+  "hyperspace.outputs:PreviewTextures._hue_collect:buf.read": "late-reads-at-a-fixed-lag",
+  "hyperspace.outputs:PreviewTextures._hue_start:fbo.read_into": "late-reads-at-a-fixed-lag",
+  "hyperspace.outputs:Snapshot.collect:slot[3].read": "late-reads-at-a-fixed-lag",
+  "hyperspace.outputs:Snapshot.start:fbo.read_into": "late-reads-at-a-fixed-lag",
+  "hyperspace.render:FaceIds.counts:self.ring[slot].read": "late-reads-at-a-fixed-lag",
+  "hyperspace.render:FaceIds.draw:self.fbo.read_into": "late-reads-at-a-fixed-lag",
+  "hyperspace.render:PassTimer.__init__:q.elapsed": "pass-timer-reads-at-lag-3",
+  "hyperspace.render:PassTimer.end_frame:q.elapsed": "pass-timer-reads-at-lag-3",
+  "hyperspace.render:Renderer._rows_into_ibuf:self._ibuf.write": "buffer-writes-in-flight",
+  "hyperspace.render:Renderer._upload_posed:buf.write": "buffer-writes-in-flight"
+ }
+}

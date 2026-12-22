@@ -185,9 +185,11 @@ def panel_on(meta):
 
 def deck_of(panel):
     """The deck `panel`'s client lands on: the rig's `PanelDeck`, or the deck
-    a host handed the engine."""
+    a host handed the engine. Read through the engine's own session: a panel
+    in a process of its own holds only its id, never the pointer."""
     client = ui_client.of(panel)
-    return inner(client.api).deck_of(client.me)
+    api = inner(client.api)
+    return api.deck_of(api.clients.get(client.me.id, client.me))
 
 
 class FakeLeap:

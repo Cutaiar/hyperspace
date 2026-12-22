@@ -162,11 +162,16 @@ def names(panel, key: str) -> list[str]:
 
 
 def invalidate(panel, key: str) -> None:
-    """Our own write: the next frame re-lists rather than waiting out the
-    poll — the listing and the trash."""
+    """Our own write has landed: the listing and the trash are read again
+    now rather than waiting out the poll. It is called as the write's reply
+    is heard, when a panel in its own process reads afresh; a read at the
+    next frame could still be the mirror's answer from before the write,
+    kept then for a whole poll."""
     lists = _state(panel)["lists"]
     for slot in (key, TRASH_KEY):
         lists.pop(slot, None)
+    names(panel, key)
+    trashed(panel)
 
 
 def trashed(panel) -> list[dict]:

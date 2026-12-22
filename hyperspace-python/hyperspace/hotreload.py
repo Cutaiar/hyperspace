@@ -65,7 +65,7 @@ from pathlib import Path
 # subpackage's modules are named with a dot (tests/host/test_hot_reload.py
 # holds both rules against the package's own imports).
 MODULES = (
-    "writes", "machinestore", "metastore", "frametimes", "paramspec", "nodespec", "modspec", "libraryspec", "learnspec", "undospec", "routespec", "graphmodel", "media.frame", "media.ids", "media.spec", "media.source", "media.pool", "media.still", "media.proxy", "media.video", "media.adapters", "media.thumbs", "media.folder", "media",
+    "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "gpu", "writes", "machinestore", "metastore", "frametimes", "paramspec", "nodespec", "modspec", "libraryspec", "learnspec", "undospec", "routespec", "graphmodel", "media.frame", "media.ids", "media.spec", "media.source", "media.pool", "media.still", "media.proxy", "media.video", "media.adapters", "media.thumbs", "media.folder", "media",
     "pointer", "duty", "players", "analysis", "tapers", "motion", "media.transport", "media.mixer", "media.channels", "modifiers", "groupwords", "undo", "placement", "geometry", "catalog", "glyphs", "pickpics", "bodyspec", "skeleton", "people", "world", "flight", "fractal", "fractal_gl", "ladder", "shapeframe", "grip", "bandshape", "bands", "analyzer_pool", "analyzer", "audio", "tempo", "linkfollow", "modbank", "adsr", "lfo", "envelope", "sequencer", "glsl", "masks", "stack", "patterns", "field", "view",
     "dreamhook", "dream", "mandelnative", "mandel", "flowhook", "accumhook", "fx", "previews", "handmesh", "ghost", "surfaces", "cropquads", "crops", "outputs", "pacing", "replay", "graph", "sandbox", "schema", "framewords", "routing_sources", "media_tex", "poi_guide", "render", "params", "library", "patchthumb", "playlist", "control", "config", "daemon", "panelwatch",
     "overlay", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "routing_sources", "poi", "totem", "pads.sony", "pads.nintendo", "pads.hid", "pads", "gamepad", "apc40spec", "kinectspec", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "apc40", "generic", "idle_lights", "filework", "desk_heard", "displays", "surfacelist", "hotplug", "modgraph", "seq_page", "routing", "nodemode", "patches", "bandrig", "interface_map", "interfaces", "loadable", "learn", "deck", "midiports", "detected", "midi", "bridge",
@@ -76,7 +76,8 @@ MODULES = (
 # `render`, which binds its MaskPasses. `segment`, `bodytrack`,
 # `peopletrack`, `hwload` and `media.record` are left out — cold, as `app` is: a worker module whose
 # threads outlive any reload, so a re-executed copy would be a second module
-# beside the live workers. `cli`, `probe` and `probe_sample` are the command line's, never the app's.)
+# beside the live workers. `cli`, `probe` and `probe_sample` are the command line's, never the app's.
+# `glguard` is cold too: it wraps moderngl's classes, and a reload would wrap the wrappers.)
 
 
 def _enums(mod) -> dict[str, type[Enum]]:

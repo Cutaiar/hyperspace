@@ -151,8 +151,14 @@ def in_range(depth: np.ndarray, near: float, far: float, kernel: int) -> np.ndar
     a `kernel` × `kernel` square round it (cut by the picture's edge) lie in
     `near`…`far` metres. The square is a separable erosion: rows, then
     columns."""
-    lo, hi = max(float(near), 0.0) * 1000.0, float(far) * 1000.0
-    m = (depth > 0) & (depth >= lo) & (depth <= hi)
+    # the limits as whole millimetres of the picture's own type: against a
+    # float, numpy converts every pixel first, several times the cost
+    lo = max(math.ceil(max(float(near), 0.0) * 1000.0), 1)       # 0 is no reading
+    hi = math.floor(min(float(far) * 1000.0, 65535.0))
+    if lo <= hi:
+        m = (depth >= np.uint16(lo)) & (depth <= np.uint16(hi))
+    else:
+        m = np.zeros(depth.shape, bool)
     r = max(int(kernel), 1) // 2
     if r == 0:
         return m

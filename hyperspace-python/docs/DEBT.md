@@ -247,7 +247,7 @@ fix deletes the entry and its pointers.
 ### panel-first-reads-wait
 
 - **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`
-- **What it does now:** a panel in its own process answers a read it has asked before from its mirror at once, but the first ask of a read (a param's description and values, a section's reads) waits for its answer, a round trip of up to an engine frame each. Measured on Linux against an engine at 60 Hz: opening the SEQ page the first time asks 73 such reads (a description and its values asked together, `BESIDE`) and takes about 1.3 s, OUTPUT 23 and about 0.4 s, SYSTEM 7 and about 0.1 s; warm, a frame of any of them takes 1–3 ms and sends one request. A load or a gap does not wait: the last description is used, marked provisional, until the fresh one arrives.
+- **What it does now:** a panel in its own process answers a read it has asked before from its mirror at once, but the first ask of a read (a param's description and values, a section's reads), and the ask of one not asked for `LAPSE_FRAMES` (a listing, the trash or the edited dot read on a poll's cadence, whose kept answer is as old as its last ask), waits for its answer, a round trip of up to an engine frame each. Measured on Linux against an engine at 60 Hz: opening the SEQ page the first time asks 73 such reads (a description and its values asked together, `BESIDE`) and takes about 1.3 s, OUTPUT 23 and about 0.4 s, SYSTEM 7 and about 0.1 s; warm, a frame of any of them takes 1–3 ms and sends one request. A load or a gap does not wait: the last description is used, marked provisional, until the fresh one arrives.
 - **The proper fix:** a page's first reads asked together: a `ParamView` that draws while its description is on its way (a placeholder widget for a frame), or a page that names its ids before it draws, so a frame's first asks are one request.
 - **Cost while it stays:** the first visit to a page full of params stalls the panel's own window for up to a second or so (never the engine's frames); a visit within `FORGET_FRAMES` (about ten seconds) is free.
 
@@ -337,9 +337,9 @@ fix deletes the entry and its pointers.
 
 ### kinect-pane-device-object
 
-- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`)
+- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`); the tests that draw the panes, marked `in_process` (`tests/panel/test_kinect_pane.py`, `test_kinect2_pane.py`, the Kinect cases of `test_pane_fit.py`, one in `test_selection.py`), which run with direct calls under `HYPERSPACE_WIRE=1` (`tests/conftest.py:wired_panel`)
 - **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device registry (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`; the people tracker's `want()`, `reset()` and `settings.max_people`, and the device's `body_from`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device registry, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
-- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device.
+- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device. The `in_process` marker then goes.
 - **Cost while it stays:** the pane cannot be drawn in another process (a panel in its own process says so in words where the pane would be, `ui_graph.KINECT_ELSEWHERE`), and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
 
 ### desk-words-for-the-pad
@@ -473,7 +473,6 @@ fix deletes the entry and its pointers.
 - **What it does now:** the body's joints go through the cloud's own pose on screen (one copy: the body mask takes the cloud itself, never an instancing node's copies of it) and the camera of the first scene, by number, that draws the cloud (`graph.seen_by`). A cloud copied by an instancing node, or drawn by several scenes through several cameras, is followed only as that one scene would draw the cloud alone.
 - **The proper fix:** where the cloud is copied, make one polygon per copy of the instancing node it is drawn through (`MaskPasses.polygon` taking several polygons, or one pass per copy into the same target); a mask per scene where several cameras see the cloud.
 - **Cost while it stays:** with the cloud copied, or seen by two cameras, the mask sits where one scene would draw the cloud alone, not on every person the audience sees.
-
 
 ### skeleton-unseen-limbs
 
@@ -733,6 +732,90 @@ fix deletes the entry and its pointers.
 - **What it does now:** an engine that does not list the `probe` read (an older build) is asked by `status`, `decks`, `analyzers` and a snapshot instead, which cannot say the undo depth, the patch of the deck the client is not on, the people found or the analyzers' levels (`missing` lists them), and costs the frame the whole SYSTEM status read.
 - **The proper fix:** delete the fallback once no engine in use lacks the `probe` read.
 - **Cost while it stays:** a second path through `probe.py` that only an old engine takes, and `status`'s extra cost (its device rows, and the Vision hardware sampler while a people tracker is listed) on each ask.
+
+### pass-timer-reads-at-lag-3
+
+- **Where:** `hyperspace/render.py:PassTimer.end_frame` (`LAG`), `PassTimer.__init__`; `tools/glguard_allow.json`
+- **What it does now:** the render graph's GPU timer begins and ends a time query around every node each frame and reads each frame's results `LAG` (3) frames later with `q.elapsed`, which waits if the result is not ready (moderngl cannot ask first). On the show Mac a read 3 frames late still waited for the field range while a read 8 late did not (ARCHITECTURE §2, "GL calls that wait"), and Apple GPUs sample time only at stage boundaries, so each query may split the frame's render encoders. Its first read, at construction, waits once per renderer.
+- **The proper fix:** place a `gpu.Fence` after each frame's queries and read them only once it is done, skipping a frame that is not ready (the reads as `gpu.Deferred` work at `gpu.TIMER` priority); and, if the Mac shows the queries cost GPU time (plan 113 §8.1 H1), time one frame in N or only while SYSTEM or GRAPH's **gpu cost** chip is open.
+- **Cost while it stays:** every frame may wait for the GPU in `end_frame` when the queue is deeper than 3 frames, and every node may pay an encoder split; both are unmeasured on the Mac.
+
+### late-reads-at-a-fixed-lag
+
+- **Where:** `hyperspace/media/publish.py:NdiOut._read` (NDI out, the pack read one frame later), `hyperspace/media/record.py:Nv12Pass.read`, `Recorder._hand` (the recorder, one frame later), `hyperspace/outputs.py:Snapshot.start`, `Snapshot.collect` (thumbnails and previews, one frame later), `hyperspace/outputs.py:PreviewTextures._hue_start`, `_hue_collect` (the previews' hue, one frame later), `hyperspace/mandel.py:SkipGate.read` (`SKIP_LAG` 3 passes), `hyperspace/render.py:FaceIds.draw`, `FaceIds.counts` (`FACE_ID_LAG` 2 fills); `tools/gpu_wall.json`
+- **What it does now:** each packs a GPU result into a buffer (or ends a query) itself, outside the GPU layer, and reads it a fixed number of frames or calls later. A read sooner than the GPU's queue is deep waits for the queue.
+- **The proper fix:** each moves onto `gpu.LateRead` (the field range's road): the pack through the layer, the read once its fence says the GPU has finished, else on a later frame; the timing-free ones (the previews' hue, thumbnails) also through `gpu.Deferred`.
+- **Cost while it stays:** NDI out, a recording and a patch thumbnail can each make a frame wait for the queue while it runs; the Mandelbrot skip and the faces' counts can wait on deep-queue patches.
+
+### mask-readback-on-the-frame
+
+- **Where:** `hyperspace/masks.py:MaskPasses.readback` (called by `graph.py`'s segment and Vision nodes)
+- **What it does now:** builds the source's mipmaps, draws it down and reads it into a NumPy array with `fbo.read_into(array)` on the frame thread, which on the show Mac waits for the GPU's whole queue on each request. Packing into a buffer and reading it on the next call measured worse (34 frames ≥ 100 ms against 0), because the next call comes before the queue has drained past the pack.
+- **The proper fix:** pack through `gpu.LateRead` (a ring of them, one per request in flight) and hand the bytes to the worker once `take` returns them.
+- **Cost while it stays:** every Vision or segmentation request costs the frame the GPU's queue (§5.1 H3 measures it on flow/flow-obstacle).
+
+### dream-picture-round-trip
+
+- **Where:** `hyperspace/dreamhook.py` (the picture read into the worker's host array, `gl.fbo.read_into(buf)`; the result written from memory, `gl.result.write(array)`)
+- **What it does now:** each submit reads the dream's input picture back into client memory, and each result is uploaded from client memory, both on the frame thread, both GL calls that wait for the GPU's queue on the show Mac.
+- **The proper fix:** the picture through `gpu.LateRead`, as `mask-readback-on-the-frame`; the result through `gpu.upload`.
+- **Cost while it stays:** a patch with the dream on waits for the queue twice per dream step.
+
+### uploads-from-memory
+
+- **Where:** `hyperspace/mandel.py:RefOrbit` (`self.tex.write(bytes)`), `hyperspace/media_tex.py:MediaTextures.preview` (`slot.tex.write(array)`), `hyperspace/graph.py`'s segment node (`tex.write(up.tobytes())`)
+- **What it does now:** each writes a texture straight from client memory (`glTexSubImage2D` from a pointer), which on the show Mac waits for the GPU's queue; a camera frame did so for 11 ms until it went through a buffer. The segment mask measured 0.03 ms at its size.
+- **The proper fix:** each through `gpu.upload`, as `media_tex.MediaTextures` uploads a channel's frame.
+- **Cost while it stays:** a Mandelbrot dive's orbit change and an open channel preview can each make a frame wait.
+
+### gpu-queue-unbounded
+
+- **Where:** `hyperspace/app.py:main`'s loop (`root.pacer.end_frame`), the render work no drawable paces (offscreen outputs, the atlas, GRAPH's pictures, thumbnails)
+- **What it does now:** only the swaps pace the loop, so work drawn but never presented can let the CPU queue more than the drawables' 2–3 frames of GPU commands. On `flow/flow-obstacle` the frame thread blocks in draw calls with the queue full (p50 22.7 ms, 140 of 2342 frames over 40 ms) while the GPU timer reports about 4 ms of passes.
+- **The proper fix:** find what fills the queue (plan 113 §8.1 H1–H4); then bound it in the GPU layer: a `gpu.Fence` placed each frame, and the frame thread holding the next frame back only while the GPU is more than a set number of frames behind.
+- **Cost while it stays:** every wait for the GPU lasts as long as the queue is deep, so no fixed lag is safe, and a GPU-heavy patch hitches with no single cause in its stacks.
+
+### control-slot-over-budget
+
+- **Where:** `hyperspace/surface/device.py` (the clients' drain), `hyperspace/surface/wire/server.py` (serve and land)
+- **What it does now:** with two clients attached, the control server's slot measured p99 4.73 ms on the show Mac against its 2 ms line (plan 112 E1; 0.92 ms with none); the landing's hard stop is `BUDGET_MS` (4 ms).
+- **The proper fix:** measure where the slot's time goes with two clients under `tools/hitchtrace.py --ms 8` (plan 113 §8.4) and cut it: the undo snapshot per batch was most of it on Linux.
+- **Cost while it stays:** each attached client costs the frame up to about 2.5 ms at p99, so a show with Telephone and the panel process attached leaves less of the frame for drawing.
+
+### warm-up-hangs
+
+- **Where:** start-up (`app.main` until the first presented frames) and `loadable.LoadedPatch.load`
+- **What it does now:** the first 20 s after an engine starts run at 5–10 fps with half-second hangs, and a patch load brings about one 250 ms hang, on the show Mac (plan 112 R0). Shaders, pipelines, atlases and models are made at first use, inside a running frame.
+- **The proper fix:** find each first-use cost (plan 113 §8.2 H5–H8, `tools/hitchtrace.py --from-start`) and do it at launch or at the load, behind a load screen, before the first frame that is shown.
+- **Cost while it stays:** a restart or a patch change in a show is visible as stutter.
+
+### stat-on-the-frame-thread
+
+- **Where:** `hyperspace/hotreload.py:HotReloader.poll` (seen on Linux under `tools/hitchtrace.py`), and callers not yet named on the Mac
+- **What it does now:** `os.stat` takes 2–5 % of the frame thread on the show Mac; the hot reloader's poll stats its watched files from the frame.
+- **The proper fix:** stat on a watcher thread (or with the OS's file events) and hand the frame a flag; name the Mac's other callers with `hyperspace probe sample`, whose main thread is now found (plan 113 §8.3).
+- **Cost while it stays:** a slow disk or a cloud-synced folder can stretch a frame by the length of a `stat`.
+
+### stall-log-blind-below-two-seconds
+
+- **Where:** `hyperspace/watchdog.py` (`LIMIT`, the `USR1` registration), `hyperspace/app.py:main`
+- **What it does now:** the stall log records a whole-loop stall only after 2 s, so a 50–500 ms hitch leaves nothing; and on the show Mac `kill -USR1` wrote nothing to it in engine mode.
+- **The proper fix:** register `USR1` wherever the engine starts, and write each of the GPU layer's hitch rows (`gpu.Stages.hitches`, which `probe stages` reads from memory) over a lower threshold (250 ms) to the stall log as a `hitch` entry, with every thread's stack, from the watchdog's thread.
+- **Cost while it stays:** a show's hitch leaves no trace unless someone was tracing.
+
+### plain-launch-replaces-the-engine
+
+- **Where:** `hyperspace/cli.py` (a launch with no verb), `hyperspace/daemon.py` (the engine's lock)
+- **What it does now:** a plain `hyperspace` launch is a whole engine of its own and replaces the one `hyperspace engine start` made, closing it (plan 112 R0); `tools/hitchtrace.py` does the same, so a running engine is stopped first.
+- **The proper fix:** a plain launch that finds an engine running attaches a panel to it, or refuses in words naming `hyperspace engine stop`.
+- **Cost while it stays:** a second launch before a show closes the engine the show was started with.
+
+### buffer-writes-in-flight
+
+- **Where:** `hyperspace/render.py:Renderer._upload_posed`, `Renderer._rows_into_ibuf`; `hyperspace/ghost.py:Geometry.draw`, `TetherLabels._render`; `hyperspace/graph.py:_CloudGL.upload`; `hyperspace/fractal_gl.py:CellDraw.upload`; `tools/gpu_wall.json`
+- **What it does now:** each writes a vertex or instance buffer from memory every frame (or on a change), outside the GPU layer, into storage a draw queued in an earlier frame may still read. GL then waits or copies; how Apple's GL over Metal does it is not measured.
+- **The proper fix:** each writes through the layer: fresh storage first (`orphan`), as `gpu.upload` does for a texture, or a ring of buffers whose slot's fence is done.
+- **Cost while it stays:** a per-frame write may wait for the GPU on a deep queue (plan 113 D4 asks the Mac whether it does).
 
 ### lock-search-on-the-frame
 

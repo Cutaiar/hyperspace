@@ -557,5 +557,9 @@ def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig,
         assert ui_graph.view_of(panel) is view
     assert asks == []
     answered(panel, ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}"))
-    assert any(c.dst_port == f"mod:{p.id}" for c in ui_graph.view_of(panel).cables)
+    seen = ui_graph.view_of(panel)
+    if not any(c.dst_port == f"mod:{p.id}" for c in seen.cables):
+        client.frame()                          # a panel process's view asked now comes a frame later
+        seen = ui_graph.view_of(panel)
+    assert any(c.dst_port == f"mod:{p.id}" for c in seen.cables)
     assert len(asks) == 1
