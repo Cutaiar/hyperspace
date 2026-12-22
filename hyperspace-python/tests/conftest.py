@@ -519,3 +519,23 @@ def encoded_panel(request, monkeypatch):
     if os.environ.get("HYPERSPACE_ENCODED") == "1" and _PANEL in path.parents and path != _DIRECT:
         from support.wire import encode_clients
         encode_clients(monkeypatch)
+
+
+# With ``HYPERSPACE_WIRE=1`` every panel client a test in tests/panel/ builds
+# reaches the control API over the real transport, in the test's own process
+# (`support.wire.wire_clients`): a real server on ipc sockets, served by the
+# test's thread whenever the panel's side waits.
+
+
+@pytest.fixture(autouse=True)
+def wired_panel(request, monkeypatch):
+    path = Path(request.node.path)
+    if os.environ.get("HYPERSPACE_WIRE") != "1" or _PANEL not in path.parents or path == _DIRECT:
+        yield
+        return
+    from support.wire import wire_clients
+    opened = []
+    wire_clients(monkeypatch, opened)
+    yield
+    for inline in opened:
+        inline.close()

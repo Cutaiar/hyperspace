@@ -144,6 +144,7 @@ def _macro(tmp_path, monkeypatch):
         assert panel.ghosts == 0 and "100 %" in fmts and "100 % → 60 %" not in fmts
         router.modulate()
         reg.apply()
+        ui_client.frame(panel)  # the engine's change reaches the panel's reads at its next frame
         macro = reg["macro.2"]
         assert macro.modulated and macro.text() == "100 %" and panel._eff_text(panel._view(macro.id)) == "60 %"
         fmts.clear()
@@ -230,6 +231,7 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         deck_of(panel).router.feed("hand", [1.0])
         deck_of(panel).router.modulate()
         reg.apply()
+        ui_client.frame(panel)  # the engine's change reaches the panel's reads at its next frame
         v = panel._view(bright.id)
         performer = panel._performer(v)
         assert "hand 0" in performer and "+0.3" in performer
@@ -237,6 +239,7 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         line = panel._mod_line(v)                              # the push moved the effective
         assert performer in line and base_text in line and effective_text in line
         deck_of(panel).router.labels["hand"] = ["L height"]             # the adapter's name for it
+        ui_client.frame(panel)  # the engine's change reaches the panel's reads at its next frame
         assert "L height" in panel._performer(v) and "hand 0" not in panel._performer(v)
         speed = panel._view("shape.1.speed")
         assert panel._performer(speed) == ""                   # owned by nothing
