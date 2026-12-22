@@ -14,6 +14,7 @@ from support.ui_shell import (
     _output_page,
     build_rig,
     frame,
+    landed,
     page_frame,
     rig,  # noqa: F401 — the headless panel fixture
 )
@@ -163,14 +164,19 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     frame(rig.panel, SHAPE_BODY)
     assert "·  dim black" in said
     rig.deck.renderer = NS(dim_error="dim: Error: refused", pattern_error="")
+    frame(rig.panel, "output")      # OUTPUT's read, last asked pages ago, comes fresh a frame later
     said.clear()
     frame(rig.panel, "output")
     assert "dim: Error: refused — the picture is not dimmed" in said
 
 
-def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tmp_path):  # noqa: F811
+def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tmp_path, request):  # noqa: F811
+    # the test's own patches, undone between its parts; the fixtures' (`monkeypatch`'s, the
+    # panel's transport and the frozen budget clocks among them) hold to its end
+    own = pytest.MonkeyPatch()
+    request.addfinalizer(own.undo)
     drawn: list[tuple[str, object]] = []
-    monkeypatch.setattr(ui_system, "said", lambda text, col: drawn.append((text, col)))
+    own.setattr(ui_system, "said", lambda text, col: drawn.append((text, col)))
 
     def shown() -> list[ui_system.Tile]:
         """The section drawn once, and its tiles as it read them."""
@@ -217,21 +223,21 @@ def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tm
     # an empty list says so, and the patch's wanted devices still stand as dashed tiles
     assert {t.state for t in shown()} == {"missing"}
     assert "no devices — plug one in" in words()
-    monkeypatch.undo()
+    own.undo()
 
     # the loud lines stand at the section's top, before PERFORMANCE
-    monkeypatch.setattr(ui_system, "said", lambda text, col: drawn.append((text, col)))
+    own.setattr(ui_system, "said", lambda text, col: drawn.append((text, col)))
     rig.panel.config_error = "config: Expected ']' at line 1"
     shown()
     assert words().index(rig.panel.config_error) < words().index("PERFORMANCE")
     assert (rig.panel.config_error, ui.CAUTION_TEXT) in drawn
     rig.panel.config_error = ""
-    monkeypatch.undo()
+    own.undo()
 
     # the config error is loud; the notes are in the setup fold, said once it is open
     said: list[str] = []
-    monkeypatch.setattr(ui_system, "said", lambda text, col: said.append(text))
-    monkeypatch.setattr(imgui, "collapsing_header", lambda *a, **k: True)
+    own.setattr(ui_system, "said", lambda text, col: said.append(text))
+    own.setattr(imgui, "collapsing_header", lambda *a, **k: True)
     rig.panel.config_error = "config: Expected ']' at line 1"
     rig.panel.config_notes = ["config: [output] bg = 'x' is not a number — 0.0"]
     frame(rig.panel, "system")
@@ -262,7 +268,7 @@ def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tm
     assert said[said.index("Stalls") + 1] == "1"
     wd.close()
     rig.panel.dream_error = ""
-    monkeypatch.undo()
+    own.undo()
 
     # where the library is, or that it is missing
     def lines(lib):
@@ -361,6 +367,7 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     loaded.graph.land(spec, spec.to_json())
     loaded.bus = loaded.bus.cutting(G.bus_wire(5, "hands"))
     want = [graphview.WINDOW_WANTED.format(n=n) for n in (5, 6)]
+    landed(p)                       # a panel process reads the patch's change a frame later
     assert ui_graph.window_wants(p) == want
     texts.clear()
     said = [f"·  {w}" for w in want]        # the footer's standing warnings, on every view
@@ -433,17 +440,20 @@ def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  
             clock[0] += ui.MESSAGE_S + 1
             assert panel._message() == ("", False)
             reg[trigger].fire()
+            landed(panel)       # a panel process reads the library's line the frame after
             assert lib.warning == line and panel._message() == (line, True), trigger
     proj.bank[3] = "GONE"                                     # a pad naming no file
     for _ in range(2):
         clock[0] += ui.MESSAGE_S + 1
         assert panel._message() == ("", False)
         reg["preset.load.3"].fire()
+        landed(panel)
         assert panel._message() == ("F4: no patch 'GONE'", True)
     for _ in range(2):                                        # a status as well
         clock[0] += ui.MESSAGE_S + 1
         assert panel._message() == ("", False)
         lib.say("saved MINE")
+        landed(panel)
         assert panel._message() == ("saved MINE", False)
     # a line assigned in the same words every frame is not said again, and clears on time
     clock[0] += ui.MESSAGE_S + 1

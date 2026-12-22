@@ -69,6 +69,25 @@ def test_the_mirror_follows_a_change_the_engine_made_within_frames(wired):
     assert client.base(BRIGHT) == pytest.approx(2.5)
 
 
+def test_ids_watched_again_read_as_the_engine_stands_the_frame_they_are_watched(wired):
+    r, _api, client, _opened = wired
+    ids = (BRIGHT, "shape.1.speed")
+    for _ in range(3):                  # shown: watched over the feed
+        for pid in ids:
+            client.base(pid)
+        client.frame()
+    assert set(ids) <= set(client.watching)
+    client.frame()                      # a frame that shows them no more lets them go
+    client.frame()
+    assert not set(ids) & set(client.watching)
+    r.reg[BRIGHT].set(2.5)
+    r.reg["shape.1.speed"].set(0.9)
+    for pid in ids:                     # shown again
+        client.base(pid)
+    client.frame()                      # watched again: read as they are now
+    assert (client.base(BRIGHT), client.base("shape.1.speed")) == (pytest.approx(2.5), pytest.approx(0.9))
+
+
 def test_a_picture_the_engine_publishes_reaches_the_panel_through_its_pictures(wired):
     _r, api, client, opened = wired
     gl = opened[0].gl
