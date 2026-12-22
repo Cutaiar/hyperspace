@@ -130,11 +130,35 @@ def _golden():
     return mod
 
 
+def _sites_of_fixture(gf, ctx, slug: str) -> dict[tuple[str, str], int]:
+    """One golden fixture's waiting calls of the package over `FRAMES` frames,
+    after `WARM`; its rig is closed and its GL objects freed before this returns."""
+    with gf.shared_programs(ctx):
+        rig = gf.Rig(slug, "present", ctx)
+        try:
+            section = gf.rig_section(rig, slug)
+            spec = gf.read_graph(section, effects={n.partition(".")[0] for n in rig.fx.specs})
+            rig.renderer.wiring = spec.wiring()
+            targets = [gf._target(ctx, SIZE, 0) for _ in gf.STATES]
+            views = gf.state_views(gf.STATES, SIZE, targets)
+            for _ in range(WARM):
+                rig.frame(views, SIZE, 1.0)
+            with glguard.watching() as g:
+                for _ in range(FRAMES):
+                    rig.frame(views, SIZE, 1.0)
+        finally:
+            rig.close()
+            gf._PARK.use()
+    return glguard.of_package(g.sites())
+
+
 @pytest.mark.slow
 def test_every_fixture_patchs_frames_wait_only_where_the_allowlist_says():
     """Each golden fixture drawn through the real renderer, hands present, on
     two outputs: after `WARM` frames, `FRAMES` frames make no waiting call of
     the package's but the allowlist's, and every entry is one of them."""
+    import gc
+
     gf = _golden()
     try:
         ctx = gf.context()
@@ -142,24 +166,10 @@ def test_every_fixture_patchs_frames_wait_only_where_the_allowlist_says():
         pytest.skip(f"no standalone GL context available: {e}")
     seen: dict[str, set[str]] = {}
     for slug in gf.FIXTURE_LOADABLES:
-        with gf.shared_programs(ctx):
-            rig = gf.Rig(slug, "present", ctx)
-            try:
-                section = gf.rig_section(rig, slug)
-                spec = gf.read_graph(section, effects={n.partition(".")[0] for n in rig.fx.specs})
-                rig.renderer.wiring = spec.wiring()
-                targets = [gf._target(ctx, SIZE, 0) for _ in gf.STATES]
-                views = gf.state_views(gf.STATES, SIZE, targets)
-                for _ in range(WARM):
-                    rig.frame(views, SIZE, 1.0)
-                with glguard.watching() as g:
-                    for _ in range(FRAMES):
-                        rig.frame(views, SIZE, 1.0)
-            finally:
-                rig.close()
-                gf._PARK.use()
-        for kind, where in glguard.of_package(g.sites()):
+        for kind, where in _sites_of_fixture(gf, ctx, slug):
             seen.setdefault(_key(kind, where), set()).add(slug)
+        gf.context()
+        gc.collect()        # the rig's GL objects, freed now, on its own context (gc_mode auto)
     allowed = _allowed()
     new = {k: sorted(v) for k, v in seen.items() if k not in allowed}
     assert not new, ("GL calls that wait for the GPU, made by the frame and not in "
