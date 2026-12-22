@@ -734,3 +734,9 @@ fix deletes the entry and its pointers.
 - **The proper fix:** delete the fallback once no engine in use lacks the `probe` read.
 - **Cost while it stays:** a second path through `probe.py` that only an old engine takes, and `status`'s extra cost (its device rows, and the Vision hardware sampler while a people tracker is listed) on each ask.
 
+### lock-search-on-the-frame
+
+- **Where:** `hyperspace/mandel.py:_seek`
+- **What it does now:** the first move of a term in a view that is not centred on a landmark searches the view for one on the render thread, 15 ms at the median and up to about 40 ms measured alone on a cloud machine; a view a dive point, Snap or Next centred is read in under 5 ms.
+- **The proper fix:** search on a worker, drawing the terms as they were until it answers.
+- **Cost while it stays:** a dropped frame or two when a hand first takes a term after a free pan or zoom.
