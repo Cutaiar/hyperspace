@@ -41,8 +41,10 @@ BAR_H = 14.0            # px: the brightness bar and a swatch's stripe
 RAMP_H = 22.0           # px: the gradient bar
 STRIP_W = 18.0          # px: the bar view's hue strip
 SV_MAX = 180.0          # px: the bar view's saturation/brightness square at its widest
-GRADE_MIN = 92.0        # px: a grading wheel at its smallest
-GRADE_MAX = 150.0       # px: and at its largest
+GRADE_COLS = 2          # grading wheels to a row
+GRADE_MAX = 220.0       # px: a grading wheel's side at its widest
+GRADE_RING_W = 6.0      # px: its brightness ring
+GRADE_SCROLL = 0.65     # of the fingers' way a grading puck or ring moves
 GRADE_V = 0.72          # the brightness a grading wheel's disk is drawn at
 RING_SWEEP = 270.0      # degrees: a grading wheel's brightness ring, from its bottom left
 RING_START = 225.0
@@ -688,7 +690,7 @@ def _grading(panel, sel: str, n: int, rects: dict) -> None:
     dl = imgui.get_window_draw_list()
     o = imgui.get_cursor_screen_pos()
     w = imgui.get_content_region_avail().x
-    cols = min(max(int((w + GAP) // (GRADE_MIN + GAP)), 1), n)
+    cols = GRADE_COLS
     ws = min(GRADE_MAX, (w - GAP * (cols - 1)) / cols)
     label_h = ui_fields.head_h()
     rows = math.ceil(n / cols)
@@ -723,6 +725,7 @@ def _grading(panel, sel: str, n: int, rects: dict) -> None:
                                     pre + "sat": min(math.hypot(m.x - cx, m.y - cy) / R, 1.0)})
         d = _scroll(panel, f"grade.{sel}.{i}", x, y, ws, ws)
         if d is not None:        # two fingers: the puck, or the ring when begun outside the disk
+            d = (d[0] * GRADE_SCROLL, d[1] * GRADE_SCROLL)
             part = _target(panel, lambda cx=cx, cy=cy, R=R: "ring"
                            if math.hypot(m.x - cx, m.y - cy) > R else "puck")
             if part == "ring":
@@ -743,13 +746,13 @@ def _grading(panel, sel: str, n: int, rects: dict) -> None:
         dl.path_clear()
         dl.path_arc_to(c0, ring, -math.radians(RING_START),
                        -math.radians(RING_START - RING_SWEEP), 0)
-        dl.path_stroke(ui.u32(ui.LINE), RIM_W)
+        dl.path_stroke(ui.u32(ui.LINE), GRADE_RING_W)
         if v > 0.0:
             dl.path_clear()
             dl.path_arc_to(c0, ring, -math.radians(RING_START),
                            -math.radians(RING_START - RING_SWEEP * v), 0)
             dl.path_stroke(ui.u32(ui.RED if held and st and st.get("ring") else ui.TEXT),
-                           RIM_W)
+                           GRADE_RING_W)
         if val_p.modulated:
             _ghost(panel, dl, _polar(cx, cy, RING_START - RING_SWEEP * float(val_p.value), ring))
         _handle(dl, _polar(cx, cy, h, s * R), _col(h, s, v),

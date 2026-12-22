@@ -523,3 +523,19 @@ def test_wired_straight_into_an_output_it_draws(ctx):
                          effects=set(FxState().specs))
     assert "colour.1" not in G.unfed(spec_) and "colour.1" not in graphview.unreached(spec_)
     assert dict(effects.groups(spec_)) == {"→ output 1": ["colour.1"]}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("vals", [{}, {"mode": 1},
+                                  {"hue_from": 200.0, "hue_to": 200.0, "sat_from": 0.5}],
+                         ids=["whole_wheel", "gradient", "one_hue"])
+def test_quantize_leaves_exactly_the_tones_asked_for(ctx, vals):
+    for n in (2, 5):
+        _, got = palette_run(ctx, quantize=1, tones=n, **vals)
+        assert len(np.unique(got.reshape(-1, 3), axis=0)) == n
+
+
+@pytest.mark.slow
+def test_quantized_gradient_tones_are_equally_spaced_along_the_ramp(ctx):
+    _, got = palette_run(ctx, mode=1, quantize=1, tones=4)     # the grey ramp
+    np.testing.assert_allclose(np.unique(got[..., 0]), [0.0, 1 / 3, 2 / 3, 1.0], atol=2 / 255)
