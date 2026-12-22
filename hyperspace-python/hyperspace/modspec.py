@@ -12,6 +12,10 @@ LFO_GROUP = "lfo"
 LFO_SYNCS = ["Hz", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16"]
 LFO_REST = 0.5
 
+# what drives a timed effect's clock, `<node>.clock`: its own speed, a division
+# of the tempo or an LFO's cycle
+CLOCK_MODES = ["free", "tempo", "lfo"]
+
 # the envelopes: the registry group and the id prefix ``env.<n>``
 ENV_GROUP = "env"
 ENV_MODES = ["gate", "one-shot"]

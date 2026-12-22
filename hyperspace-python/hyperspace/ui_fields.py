@@ -15,6 +15,7 @@ modulation dot (`_mod_dot`) and a picked desk control (`_ctx_pick`, through
 
 - `slider`: a CONTINUOUS param (log, tapered, integer, bipolar) — a header
   (label, readout) over the kit's slider; `slider_h` is its height;
+- `vfader`: a 0 … 1 CONTINUOUS param as a vertical fader, the effect strip's mix;
 - `switch`: a TOGGLE — its label, the kit's Switch at the row's end;
 - `select`: an ENUM — the kit's Select, its rows the param's names;
 - `toggles`: TOGGLEs side by side as one joined group, lit while on;
@@ -1545,6 +1546,79 @@ def inline_select(panel, pid: str, width: float = -1, tip: str | None = None) ->
         changed = select(panel, k, pid, (x, y, w, fh), tip=tip)
     ui_kit.end_block((x, y, w, fh))
     return changed
+
+
+# ---------------------------------------------------------------- vertical fader
+
+VFADER_TRACK_W = 10.0     # px: the groove
+VFADER_GRAB_H = 8.0       # px: the thumb, and imgui's grab, so a press lands on it
+_GRAB_PAD = 2.0           # imgui's inset of the grab inside its frame
+
+
+def vfader(panel, pid: str, label: str, x: float, y: float, w: float, h: float) -> None:
+    """A 0 … 1 param as a vertical fader in (x, y, w, h): `label` over it, the
+    level in percent under it, the groove filled from the bottom. A lane
+    riding it draws the effective level as a white bar and reads red. It keeps
+    what `slider` keeps: menu, learn frame, tooltip, ⇧ fine, one undo step a
+    drag."""
+    a = p = panel._view(pid)
+    head = ui.FONT_MICRO + 8.0
+    foot = ui.FONT_NUM + 2.0
+    top, height = y + head, max(h - head - foot, 24.0)
+    imgui.set_cursor_screen_pos(imgui.ImVec2(x, top))
+    clear = imgui.ImVec4(0, 0, 0, 0)
+    hidden = (imgui.Col_.frame_bg, imgui.Col_.frame_bg_hovered, imgui.Col_.frame_bg_active,
+              imgui.Col_.slider_grab, imgui.Col_.slider_grab_active, imgui.Col_.text,
+              imgui.Col_.border)
+    for col in hidden:
+        imgui.push_style_color(col, clear)
+    imgui.push_style_var(imgui.StyleVar_.grab_min_size, VFADER_GRAB_H)
+    t0 = p.norm
+    changed, nv = imgui.v_slider_float(f"##{pid}", imgui.ImVec2(w, height), float(p.base),
+                                       float(p.lo), float(p.hi), "")
+    imgui.pop_style_var()
+    imgui.pop_style_color(len(hidden))
+    travel = height - 2 * _GRAB_PAD - VFADER_GRAB_H
+    own, t = panel._fine_throw(t0, travel, vertical=True)
+    if own:
+        changed = t is not None
+        if changed:
+            nv = p._value_of_norm(t)
+    panel._fine_tip(a, p)
+    panel._ctx(a)
+    panel._learn_frame(a)
+
+    def at_y(norm: float) -> float:
+        return top + height - _GRAB_PAD - VFADER_GRAB_H / 2 - norm * travel
+
+    dl = imgui.get_window_draw_list()
+    cx = x + w / 2
+    half = VFADER_TRACK_W / 2
+    r = half
+    dl.add_rect_filled(imgui.ImVec2(cx - half, top), imgui.ImVec2(cx + half, top + height),
+                       ui.u32(ui.LINE), r)
+    dl.add_rect_filled(imgui.ImVec2(cx - half, at_y(p.norm)),
+                       imgui.ImVec2(cx + half, top + height), ui.u32(ui.RED), r)
+    gy = at_y(p.norm)
+    dl.add_rect_filled(imgui.ImVec2(x + 4, gy - VFADER_GRAB_H / 2),
+                       imgui.ImVec2(x + w - 4, gy + VFADER_GRAB_H / 2), ui.u32(ui.TEXT), 3.0)
+    shown = p.base
+    if p.modulated:
+        ey = at_y(p.eff_norm)
+        dl.add_rect_filled(imgui.ImVec2(x + 2, ey - 1.5), imgui.ImVec2(x + w - 2, ey + 1.5),
+                           ui.u32(ui.GHOST), 1.5)
+        panel.ghosts += 1
+        shown = p.lo + p.eff_norm * (p.hi - p.lo)
+    for words, font, size, col, ty, th in (
+            (label, "micro", ui.FONT_MICRO, ui.DIM, y, head),
+            (f"{round(float(shown) * 100)}%", "num", ui.FONT_NUM,
+             ui.RED if p.modulated else ui.TEXT, top + height, foot)):
+        imgui.push_font(ui._FONTS[font], size)
+        tw = imgui.calc_text_size(words).x
+        imgui.pop_font()
+        text(dl, x + (w - tw) / 2, ty, th, words, font, size, col)
+    if changed:
+        panel._set(p, {"value": float(nv)}, drag=pid)
 
 
 # ---------------------------------------------------------------- chips

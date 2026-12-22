@@ -642,7 +642,7 @@ def reg():
 
 
 def test_speed_and_amount_params_are_on_their_tapers(reg):
-    """Every flagged amount param sits on its amount taper, every effect's
+    """Every flagged amount param sits on its amount taper, every timed effect's
     `speed` is on `T_SPEED`, and `mix` and the shape params keep their
     ranges."""
     state = FxState()
@@ -654,7 +654,7 @@ def test_speed_and_amount_params_are_on_their_tapers(reg):
         assert par.taper is fx.amount_taper(p.hi), pid
         assert (par.lo, par.steps) == (0.0, 200) and par.taper.map(par.steps) == par.hi, pid
     speeds = {p.id for p in reg if p.taper is fx.T_SPEED}
-    assert speeds == {f"{n}.speed" for n in state.specs}
+    assert speeds == {f"{n}.speed" for n, spec in state.specs.items() if spec.timed}
     for pid in speeds:
         p = reg[pid]
         assert (p.lo, p.hi, p.steps) == (-8.0, 8.0, 400)

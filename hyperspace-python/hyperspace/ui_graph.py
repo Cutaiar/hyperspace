@@ -6561,7 +6561,8 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         ui_shape_map.draw_atlas(panel)
     words = side_words(n)
     # a frame node's header says its id and its params' prefix
-    _name_line(panel, n, words.head if n.kind in graphmodel.FRAME_VKINDS else n.label)
+    _name_line(panel, n, words.head if n.kind in graphmodel.FRAME_VKINDS else n.label,
+               about=TEMPO_SAID if n.id == TEMPO_NODE else "")
     if n.status:
         imgui.push_text_wrap_pos(0.0)               # (a placeholder's says what to do: long)
         imgui.text_disabled(n.status.partition(" · id ")[0]
@@ -6627,9 +6628,6 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
         return
     if n.id == TEMPO_NODE and ui_tempo.shown(panel):   # the clock: the head's block and more
         ui_tempo.view(panel)
-        imgui.push_text_wrap_pos(0.0)
-        imgui.text_disabled(TEMPO_SAID)
-        imgui.pop_text_wrap_pos()
         return
     if n.kind == "lfo":                         # an LFO: its scope above its knobs
         ui_lfo.view(panel, n.id)
@@ -7113,7 +7111,7 @@ def kind_icon(n: graphmodel.VNode) -> str:
     return KIND_ICONS.get(n.kind, PICTURE_ICON)
 
 
-def _name_line(panel, n: graphmodel.VNode, name: str) -> None:
+def _name_line(panel, n: graphmodel.VNode, name: str, about: str = "") -> None:
     """The selected node's name, and at the row's right edge the chip its
     controllers sit behind (`_desk_chip`, where one can be pointed at it; the
     map of each one on it under the row, `_desk_words`) and its kind as a
@@ -7122,7 +7120,8 @@ def _name_line(panel, n: graphmodel.VNode, name: str) -> None:
     controls live on a section (`home_page`), the name as a breadcrumb from
     it: "seq › env 1", the section a link that opens it with the node
     selected there ("open on <page>", its hover). `name` "": the row's
-    right edge alone, for a node whose editor names it."""
+    right edge alone, for a node whose editor names it. `about` is the node's
+    description, behind a mark after the name."""
     home = home_page(n)
     if home is not None:
         if ui.crumb(f"{home[0]}##graph.side.open"):
@@ -7135,6 +7134,9 @@ def _name_line(panel, n: graphmodel.VNode, name: str) -> None:
         imgui.text(name)
     else:
         imgui.dummy(imgui.ImVec2(0, imgui.get_text_line_height()))
+    if about:
+        imgui.same_line()
+        ui.info_mark(about)
     # the controllers' chip and the kind, at the row's right edge — under the
     # name where it runs that far
     nd = _pointing(panel, n)

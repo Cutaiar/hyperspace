@@ -128,6 +128,8 @@ import numpy as np
 from . import accumhook, dreamhook, flowhook, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
 from .ladder import carried_step
+from .lfo import SYNCS, cycles_per_beat
+from .modspec import CLOCK_MODES
 from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
 
 FX_DIR = Path(__file__).parent / "shaders" / "fx"
@@ -138,7 +140,13 @@ PER_FACE, SCREEN = 0, 1
 # the per-effect params' names — and `order` / `target`, retired
 # but still in old loadable patches as `fx.<file>.order`: a uniform of either
 # name would read as the retired id, so neither is ever a key
-RESERVED = {"on", "mix", "speed", "blend", "order", "target"}
+RESERVED = {"on", "mix", "speed", "blend", "order", "target", "clock", "division", "lfo"}
+# a timed effect's clock runs on its `speed`, its `division` of the tempo or
+# the cycle of its `lfo`
+FREE, TEMPO, BY_LFO = range(len(CLOCK_MODES))
+CLOCK_DIVISIONS = [s for s in SYNCS if s != "Hz"]    # an LFO's, without free-running
+DIVISION_DEFAULT = CLOCK_DIVISIONS.index("1 bar")
+LFO_IDS = 16                                         # `lfo.MAX`: the ids `<id>.lfo` names
 SPEED_MAX = 8.0
 # a knob on a linear −8 … +8 could not reach 0.05× (0.003 of its throw,
 # under one MIDI step), so `speed` is on a signed exponential taper: 401 detents, the stop in the
@@ -173,7 +181,7 @@ HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook, "accumulate": a
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _DIRECTIVE = re.compile(
-    r"^\s*//\s*@(label|order|blend|speed|mix|tip|clock|family|hook|makes|takes|pair|volume)\s+(.*?)\s*$")
+    r"^\s*//\s*@(label|order|blend|speed|cycle|mix|tip|clock|family|hook|makes|takes|pair|volume)\s+(.*?)\s*$")
 # `@pair u_a u_b "Label"`, `@volume u_a u_b u_c "Label"`
 _PAD = re.compile(r"^(?P<uniforms>(?:u_\w+\s+){2,3})\"(?P<label>[^\"]+)\"\s*$")
 POLARITIES = ("bipolar", "unipolar")
@@ -269,6 +277,12 @@ class EffectSpec:
     hook: str = ""          # `// @hook <name>`, a key of `HOOKS` ("" none)
     blend: int = 0
     speed: float = 1.0
+    # `@cycle`: the clock units one visible cycle takes, what a tempo division
+    # or an LFO cycle advances it by
+    cycle: float = 1.0
+    # whether anything the file draws moves with its clock (`reads_clock`):
+    # only then does a node have `speed`, `clock`, `division` and `lfo`
+    timed: bool = False
     mix: float = 1.0         # the default wet/dry (@mix); 0 for a pass that starts as a no-op
     tip: str = ""
     clocks: list[ClockSpec] = field(default_factory=list)   # `@clock` lines, in file order
@@ -295,6 +309,7 @@ class EffectSpec:
     def signature(self) -> tuple:
         """What the registry declares from this spec — a change means re-declare."""
         return (self.label, self.tip, self.order, self.blend, self.speed, self.mix,
+                getattr(self, "timed", False),
                 tuple((p.key, p.label, p.lo, p.hi, p.default, p.integer, p.log, p.wrap, p.tip,
                        p.choices, p.amount, getattr(p, "knob", False))
                       for p in self.params),
@@ -479,6 +494,14 @@ def reads_aux(source: str) -> bool:
     return bool(_AUX_CALL.search(code))
 
 
+def reads_clock(source: str) -> bool:
+    """Does effect source `source` read `u_phase` outside a comment? (A file
+    with `@clock` lines moves with its clock too.)"""
+    code = re.sub(r"/\*.*?\*/", " ", source, flags=re.DOTALL)
+    code = re.sub(r"//[^\n]*", " ", code)
+    return bool(re.search(r"\bu_phase\b", code))
+
+
 def ports(spec: EffectSpec) -> tuple[str, dict[str, str]]:
     """(what effect file `spec` makes, port → type of the ports a
     wire may go into). Every file has `image` and `aux` taking a picture, and
@@ -652,6 +675,10 @@ def parse(name: str, source: str) -> EffectSpec:
                     spec.order = max(0, min(int(val), 99))     # an old stack's 0…99
                 elif key == "speed":
                     spec.speed = float(val)
+                elif key == "cycle":
+                    spec.cycle = math.tau if val == "tau" else float(val)
+                    if not (math.isfinite(spec.cycle) and spec.cycle > 0.0):
+                        raise SpecError(f"{name}:{n}: @cycle {val!r}: finite and > 0 (or `tau`)")
                 elif key == "mix":
                     spec.mix = max(0.0, min(float(val), 1.0))
                 elif key == "blend":
@@ -739,6 +766,7 @@ def parse(name: str, source: str) -> EffectSpec:
         # the stack is bound on the hook's unit
         raise SpecError(f"{name}: a file that reads a stack has no @hook")
     spec.aux = reads_aux(source)
+    spec.timed = bool(spec.clocks) or reads_clock(source)
     return spec
 
 
@@ -816,6 +844,8 @@ class FxState(writes.Observed):
         # the `@clock` phases: effect name → uniform → phase (read through
         # `_clocks`: an FxState from before a hot reload has no dict yet)
         self.clocks: dict[str, dict[str, float]] = {}
+        # node → what its synced clock was last locked to (`_phase_step`)
+        self.locks: dict[str, tuple] = {}
         self.errors: dict[str, str] = {}       # file → why it is not loaded
         self.lib = ""                          # _lib.glsl's text
         self.common = ""                       # shaders/_common.glsl's text
@@ -847,6 +877,11 @@ class FxState(writes.Observed):
             if st is not None:
                 store[name] = st
         self.nodes = store
+
+    def follow(self, tempo: Any, lfos: Any) -> None:
+        """The tempo clock (`tempo.Clock`) and LFO bank a synced effect clock
+        reads. Without them every clock runs free."""
+        self.tempo, self.lfos = tempo, lfos
 
     def set_values(self, name: str, values: dict[str, Any]) -> None:
         """Node `name`'s values made `values` (a picker card's own state)."""
@@ -999,6 +1034,9 @@ class FxState(writes.Observed):
         old = self.nodes.get(name, {})
         v = {"on": bool(old.get("on", False)), "mix": float(old.get("mix", spec.mix)),
              "speed": float(old.get("speed", spec.speed)),
+             "clock": int(old.get("clock", FREE)),
+             "division": int(old.get("division", DIVISION_DEFAULT)),
+             "lfo": int(old.get("lfo", 1)),
              "blend": int(old.get("blend", spec.blend))}
         for p in spec.params:
             x = old.get(p.key, p.default)
@@ -1050,17 +1088,18 @@ class FxState(writes.Observed):
         return v is not None and bool(v.get("on")) and float(v.get("mix", 0.0)) > 0.0
 
     def advance(self, dt: float) -> None:
-        """Every effect's clock by dt at its speed — on or not, so an effect
-        switched on mid-set is already moving — and each of its `@clock`
-        phases by dt × speed × its rate param, wrapped to its period when it
-        has one. The rule (DECISIONS, "Effects"): a rate-like param is
-        integrated here, never multiplied into a time in the shader, so a
-        knob step changes the rate and never where the field is."""
+        """Every effect's clock moved one frame — on or not, so an effect
+        switched on mid-set is already moving: by dt at its speed, or to where
+        the tempo division or LFO it is synced to says it is (`_phase_step`).
+        Each of its `@clock` phases moves by that step × its rate param,
+        wrapped to its period when it has one. The rule (DECISIONS,
+        "Effects"): a rate-like param is integrated here, never multiplied
+        into a time in the shader, so a knob step changes the rate and never
+        where the field is."""
         clocks = self._clocks()
         for n, v in self.values.items():
-            speed = v["speed"]
-            self.phase[n] = self.phase.get(n, 0.0) + dt * speed
             spec = self.specs.get(n)
+            step, lock = self._phase_step(n, v, spec, dt)
             moved: dict[str, tuple[float, float]] = {}      # a plain clock's phase before, and its step
             for c in (getattr(spec, "clocks", None) or ()):
                 ph = clocks.setdefault(n, {})
@@ -1068,9 +1107,11 @@ class FxState(writes.Observed):
                 if getattr(c, "source", ""):
                     x = was + carried_step(moved[c.ladder], moved[c.source])
                 else:
-                    step = dt * speed * clock_rate(c, v)
-                    moved[c.uniform] = (was, step)
-                    x = was + step
+                    # a lock just taken puts the clock where the source is,
+                    # so it lands on the downbeat with it
+                    by = step * clock_rate(c, v)
+                    x = self.phase[n] * clock_rate(c, v) if lock else was + by
+                    moved[c.uniform] = (was, x - was if lock else by)
                 if c.period:
                     x %= c.period
                 ph[c.uniform] = x
@@ -1079,6 +1120,42 @@ class FxState(writes.Observed):
             hook = HOOKS.get(getattr(spec, "hook", "") or "")
             if hook is not None and self.live(n):
                 hook.advance(spec, v, dt)
+
+    def _phase_step(self, name: str, v: dict[str, Any], spec: EffectSpec | None,
+                    dt: float) -> tuple[float, bool]:
+        """Move node `name`'s phase (`u_phase`) a frame: the step it took, and
+        whether it was just locked to a source. Free, it integrates its speed.
+        Synced, it is the source's cycle count × the file's `@cycle`, locked
+        again when the source changes, is restarted or the clock is triggered.
+        A source that is not there (an LFO removed) holds it still."""
+        was = self.phase.get(name, 0.0)
+        mode = v.get("clock", FREE)
+        tempo, lfos = getattr(self, "tempo", None), getattr(self, "lfos", None)
+        locks = getattr(self, "locks", None)
+        if locks is None:           # an FxState from before a hot reload
+            locks = self.locks = {}
+        if mode == FREE or tempo is None:
+            locks.pop(name, None)
+            step = dt * v["speed"]
+            self.phase[name] = was + step
+            return step, False
+        if mode == TEMPO:
+            division = CLOCK_DIVISIONS[v.get("division", DIVISION_DEFAULT)]
+            cycles = tempo.beat() * cycles_per_beat(division, tempo)
+            key = (TEMPO, division, tempo.epoch, tempo.beats_per_bar)
+        else:
+            lf = lfos.voice(v.get("lfo", 1)) if lfos is not None else None
+            if lf is None:
+                locks.pop(name, None)
+                self.phase[name] = was
+                return 0.0, False
+            cycles = lf.cycles
+            key = (BY_LFO, v.get("lfo", 1), tempo.epoch, lf.sync)
+        now = cycles * getattr(spec, "cycle", 1.0)
+        lock = locks.get(name) != key
+        locks[name] = key
+        self.phase[name] = now
+        return now - was, lock
 
     def advance_to(self, t: float) -> float:
         """Every effect's clock up to the frame time `t`: advance(dt) with
@@ -1122,11 +1199,8 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
                      tip="Wet/dry: 0 its input untouched, 1 the effect in full.")
         # on the signed exponential taper (lo / hi say the range
         # spans zero, so the panel's fill starts at the stop)
-        r.continuous(f"{pre}.speed", f"{lb} speed", *_key(v, "speed"), taper=T_SPEED,
-                     lo=-SPEED_MAX, hi=SPEED_MAX, fmt=fmt_speed, group=g,
-                     tip="The rate of the effect's clock; negative runs it backwards, 0 "
-                         "(the middle) freezes it. Exponential either side of the stop, "
-                         "so 0.05× is as easy to land as 0.5×.")
+        if spec.timed:
+            _declare_clock(r, pre, lb, v, g)
         r.enum(f"{pre}.blend", f"{lb} blend", *_key(v, "blend"), BLENDS, group=g,
                tip="How the effect's output lands on its input: mix replaces, add and "
                    "screen light up, multiply darkens.")
@@ -1148,6 +1222,25 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
         more = getattr(HOOKS.get(spec.hook), "declare", None)
         if more is not None:
             more(r, name, lb, g)
+
+
+def _declare_clock(r, pre: str, lb: str, v: EffectState, g: str) -> None:
+    """A timed effect's clock: the params every such effect shares."""
+    r.enum(f"{pre}.clock", f"{lb} clock", *_key(v, "clock"), CLOCK_MODES, group=g,
+           tip="What moves the effect: free runs at its speed; tempo takes one cycle "
+               "per division of the tempo, on the downbeat; lfo one cycle per cycle "
+               "of an LFO.")
+    r.continuous(f"{pre}.speed", f"{lb} speed", *_key(v, "speed"), taper=T_SPEED,
+                 lo=-SPEED_MAX, hi=SPEED_MAX, fmt=fmt_speed, group=g,
+                 tip="The rate of the effect's clock while it runs free; negative runs it "
+                     "backwards, 0 (the middle) freezes it. Exponential either side of "
+                     "the stop, so 0.05× is as easy to land as 0.5×.")
+    r.enum(f"{pre}.division", f"{lb} division", *_key(v, "division"), CLOCK_DIVISIONS, group=g,
+           tip="How long one cycle takes while the clock is on tempo.")
+    r.continuous(f"{pre}.lfo", f"{lb} lfo", *_key(v, "lfo"), lo=1, hi=LFO_IDS, integer=True,
+                 fmt=lambda x: f"LFO {int(x)}", group=g, modulatable=False,
+                 tip="The LFO whose cycle the effect follows while its clock is on lfo. "
+                     "A removed LFO holds it still.")
 
 
 def extras(spec: EffectSpec) -> tuple[str, ...]:

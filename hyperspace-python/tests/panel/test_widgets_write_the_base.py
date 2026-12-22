@@ -504,8 +504,9 @@ def _a_mode_chip(faces, monkeypatch):
         faces.click(f"mode.{k}")
         assert p.base == k
         faces.frame()
-        line = ui_pattern.FLAT_NOTE if k == 0 else ui_pattern.MODES[k].about
-        assert line in faces.texts, ui_pattern.MODES[k].name
+        # only the flat fill explains itself on the pane; a mode's line is its mark's hover
+        assert (ui_pattern.FLAT_NOTE in faces.texts) == (k == 0), ui_pattern.MODES[k].name
+        assert ui_pattern.MODES[k].about not in faces.texts
 
 
 def _prev_and_next(faces, monkeypatch):
