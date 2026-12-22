@@ -915,7 +915,7 @@ def centred(v: dict) -> Snap | None:
             before = orbit[start - 1] if start else None
             if before is None and not s:
                 continue                        # (z₀ is no point of the plane here)
-            g, dg = (_meets(*before, *orbit[n - 1], p) if before is not None
+            g, dg = (_meets(before[0], before[1], orbit[n - 1][0], orbit[n - 1][1], p) if before is not None
                      else (z - orbit[0][0], d - orbit[0][1]))
             if abs(g) <= near * abs(dg):
                 got = _newton(here, start, period, v)
@@ -963,14 +963,15 @@ def hold(v: dict, was: complex, panned: complex, dt: float, rng: dict) -> None:
     them, `panned` what Pan added to it, `rng` each param's (lo, hi)."""
     if not hasattr(v, "held"):
         return                                  # a plain dict: no node's values
+    node: Any = v
     if int(v.get("lock", 0)) != 1:
-        v.held = None
+        node.held = None
         return
     base = _bases(v)
     to, centre = terms_of(base), was + panned
-    h = v.held
+    h = node.held
     if h is None:
-        h = v.held = Hold(terms=to, centre=was)
+        h = node.held = Hold(terms=to, centre=was)
     h.wait = max(0.0, h.wait - max(dt, 0.0))
     w = hold_weight(base["zoom"])
     # a centre someone else moved (Snap, an undo, a load, a person) is where it is
