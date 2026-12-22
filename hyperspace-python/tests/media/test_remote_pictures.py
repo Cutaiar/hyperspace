@@ -638,6 +638,22 @@ def test_shown_paces_while_the_inset_is_shown_and_swaps_on_the_refresh_while_not
     assert slept == [R.FLOOR_S, 0.005, R.FLOOR_S, 0.005, R.FLOOR_S, R.FLOOR_S]
 
 
+def test_a_pressed_engine_stretches_the_panels_frames_by_the_slowdown():
+    from hyperspace import gpu
+
+    pacing, _set_to, slept, clock = _pacing(R.VSYNC)
+    pics = Pics()
+    pacing.before(pics)
+    clock.t += 0.0166
+    pacing.after()
+    assert slept == []                          # an idle engine: the refresh alone
+    pacing.pressure = 5.0
+    pacing.before(pics)
+    clock.t += 0.0166
+    pacing.after()
+    assert slept == [pytest.approx(0.0166 * (gpu.slowdown(5.0) - 1.0))]
+
+
 def test_a_pacing_is_one_of_the_named_and_an_unknown_word_is_the_default():
     with pytest.raises(ValueError):
         R.Pacing("adaptive", lambda n: None)

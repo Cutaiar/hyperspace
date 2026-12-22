@@ -121,6 +121,7 @@ from imgui_bundle import imgui
 
 from .paramspec import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Refusal, Reply, Surface
+from .surface.streams import PRESSURE
 
 # the events after which a description read before may be out of date
 STALE = ("graph", "params", "patch", "gap")
@@ -383,6 +384,16 @@ class PanelClient:
         return got
 
     # ---- reading ----
+
+    def pressure(self) -> float:
+        """How pressed the engine's frame is (`surface.streams.PRESSURE`: its
+        work over its budget, smoothed); 0 when the engine does not say."""
+        got = self.entry(PRESSURE) or {}
+        try:
+            v = float(got.get("pressure") or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+        return v if math.isfinite(v) else 0.0
 
     def entry(self, pid: str) -> dict[str, Any] | None:
         """What the mirror holds of `pid` (its norm, value, effective norm,
