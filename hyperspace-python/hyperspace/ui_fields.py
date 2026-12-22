@@ -824,26 +824,26 @@ def _dashes(dl, cx: float, cy: float, r: float, t0: float, t1: float, col: int, 
             dl.add_line(at(cx, cy, r, ui_dial.angle(a)), at(cx, cy, r, ui_dial.angle(b)), col, w)
 
 
-def _region(dl, reg: Region, cx: float, cy: float, r: float, w: float, fade: float) -> None:
-    """`reg` as a knob's ring. One under `REGION_MIN` is not drawn as a sliver: the ring is dashed all
+def _region(dl, part: Region, cx: float, cy: float, r: float, w: float, fade: float) -> None:
+    """`part` as a knob's ring. One under `REGION_MIN` is not drawn as a sliver: the ring is dashed all
     round, a caution triangle in its gap."""
-    fine = reg.hi - reg.lo < REGION_MIN
+    fine = part.hi - part.lo < REGION_MIN
     dash, c = _ink(ui.FAINT, fade), ui.CAUTION
     if fine:
         _dashes(dl, cx, cy, r, 0.0, 1.0, dash, w / 2)
         size = ui.FONT_MICRO
         _m("draw").icon(dl, "triangle_alert", cx - size / 2, cy + r - size / 2, size, (c.x, c.y, c.z, c.w * fade))
         return
-    _dashes(dl, cx, cy, r, 0.0, reg.lo, dash, w / 2)
-    _dashes(dl, cx, cy, r, reg.hi, 1.0, dash, w / 2)
-    arc(dl, cx, cy, r, reg.lo, reg.hi, _ink(ui.SOFT, fade), w)
+    _dashes(dl, cx, cy, r, 0.0, part.lo, dash, w / 2)
+    _dashes(dl, cx, cy, r, part.hi, 1.0, dash, w / 2)
+    arc(dl, cx, cy, r, part.lo, part.hi, _ink(ui.SOFT, fade), w)
 
 
-def _walls(dl, reg: Region, cx: float, cy: float, r: float, w: float, fade: float) -> None:
-    """`reg`'s ticks, over the pointer's dot: a wall right beside it is the one that matters."""
-    if reg.hi - reg.lo < REGION_MIN:
+def _walls(dl, part: Region, cx: float, cy: float, r: float, w: float, fade: float) -> None:
+    """`part`'s ticks, over the pointer's dot: a wall right beside it is the one that matters."""
+    if part.hi - part.lo < REGION_MIN:
         return
-    for wall, t in ((reg.wall_lo, reg.lo), (reg.wall_hi, reg.hi)):
+    for wall, t in ((part.wall_lo, part.lo), (part.wall_hi, part.hi)):
         if wall:
             u = ui_dial.angle(t)
             dl.add_line(at(cx, cy, r - WALL_TICK, u), at(cx, cy, r + w / 2 + WALL_TICK, u),
