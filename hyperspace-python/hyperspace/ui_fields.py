@@ -1072,6 +1072,27 @@ def knob_field(panel, k, pid: str, rect, label: str | None = None) -> bool:
     return changed
 
 
+def knob_upright_h() -> float:
+    """An upright knob's height: its label, the knob with its marks' room, its value."""
+    return 2 * head_h() + 2 * (ui.KNOB_R + ui.KNOB_MARGIN)
+
+
+def knob_upright(panel, k, pid: str, rect, label: str | None = None) -> bool:
+    """`knob_field` for a cell too narrow for words beside the knob, in `rect`
+    (`knob_upright_h` tall): its label over the knob and its value under it, centred; while a
+    lane rides it the value is the effective one, in red. True when written."""
+    x, y, w, _h = rect
+    a = p = panel._view(pid)
+    cx, hh, reach = x + w / 2, head_h(), ui.KNOB_R + ui.KNOB_MARGIN
+    words = ui.fit_micro(words_of(a, label), w)
+    _label_hit(panel, a, x, y, w, hh)
+    changed, _rect = dial(panel, k, a, p, cx, y + hh + reach, ui.KNOB_R)
+    text(k.dl, cx - ui._micro_width(words) / 2, y, hh, words, "micro", ui.FONT_MICRO, ui.DIM)
+    value = f"→ {panel._eff_text(p)}" if p.modulated else p.text()
+    _centred(k.dl, cx, y + hh + 2 * reach, hh, readout(words, value), w, ui.RED if p.modulated else ui.TEXT)
+    return changed
+
+
 def _centred(dl, cx: float, y: float, h: float, s: str, room: float, col) -> None:
     """`s` in the readout face centred on `cx`, cut to `room` px."""
     imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)

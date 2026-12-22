@@ -4,16 +4,16 @@ half sets sections out (`fx.sections`, read in `surface.effects.effect`).
 
 - **A section** is a header — a chevron that folds it, its title and its risk
   as an icon and a word (`RISKS`: never a colour alone) — over its rows, a
-  form of the kit's fields (`ui_fields.form`). What is folded is the panel's
+  form of the kit's fields (`ui_fields.form`), a continuous param a knob. What is folded is the panel's
   own, by effect file, never saved.
 - **A row** is the params it names side by side, each drawn as its kind asks; a
   row of an effect's pad's keys is the pad.
-- **A safe range** (`span_bar`) is drawn under each slider the half gives one
+- **A safe range** (`span_bar`) is drawn under each knob the half gives one
   for: how far the param can go down and up from where it is with the picture kept.
   It is a scale of distance from the value, a decade a step and the value in the
   middle, so a range of 1e-9 and one of 1 both read: bright as far as is safe, hatched past it,
   with a post at a wall. Its ends are said under it, a triangle by one that is
-  under `FINE_PX` of the slider above: too near to stop at by a drag.
+  under `FINE_PX` of the knob's throw: too near to stop at by a drag.
 - **A picker with pictures** (`shelf`) is its select, then a tile a choice: those in the
   set the picture is of now, under its name, and the rest behind a chip.
 - **An idle param** — one the picture does not read as things stand — is
@@ -45,16 +45,16 @@ HEAD_ICON = 14.0            # px: a header's chevron
 WALL, END = "wall", "end"   # what stops a range (`fx.reading`); anything else is a drift
 BAR_H = 8.0                 # px: a safe range's bar
 BAR_NEAR = 1e-14            # the distance at the bar's middle; its ends are the param's whole range
-STACK_W = 240.0             # px: a strip narrower than this has no room for a range beside a drive
+STACK_W = 240.0             # px: a strip narrower than this has no room for words beside two knobs, or a range beside a drive
 HATCH = 5.0                 # px between two strokes of the hatching
 POST_OUT = 2.0              # px a wall's post stands out of the bar
-FINE_PX = 3.0               # px of the slider: a range under this is too fine for a drag
+FINE_PX = 3.0               # px of a knob's throw: a range under this is too fine for a drag
 MARK_W = 2.0                # px: the value's own mark, and a post
 SPAN_TIP = ("Safe range: {down} down, {up} up.\nThe bar is distance from the value, a tenth as far "
             "each step in. Bright keeps the picture, hatched does not.")
-SPAN_WORDS = {WALL: "to a wall", END: "to the end of the slider"}
+SPAN_WORDS = {WALL: "to a wall", END: "to the end of the knob"}
 SPAN_DRIFT = "before the view leaves its detail"
-SPAN_FINE = "\nThe triangle: too fine for a drag of this slider. Use the drive, or type a value."
+SPAN_FINE = "\nThe triangle: too fine for a drag of this knob. Use the drive, or type a value."
 
 
 TILE_W = 80.0               # px: a tile is at least this wide; as many as fit share the row
@@ -131,10 +131,12 @@ def _body(panel, pre: str, spec: dict, rows: list[list[str]], words: dict, rects
     spans, idle = spec["reading"]["spans"], set(spec["reading"]["idle"])
     ranged = set(spec["reading"]["terms"])
     picks = spec["reading"]["picks"]
+    over: set[str] = set()              # the keys whose words are over and under their knobs
     if imgui.get_content_region_avail().x < STACK_W:        # a term over its drive
         rows = [part for row in rows for part in
                 ([[key] for key in row] if ranged.intersection(row) else [row])]
     form = []
+    upright = imgui.get_content_region_avail().x < STACK_W
     for row in rows:
         if len(row) == 1 and row[0] in picks:
             pid = f"{pre}.{row[0]}"
@@ -145,9 +147,10 @@ def _body(panel, pre: str, spec: dict, rows: list[list[str]], words: dict, rects
         if tuple(row) in pads:
             form.append([ui_fields.pad_cell([f"{pre}.{key}" for key in row], pads[tuple(row)])])
             continue
-        tall = max(_height(panel, f"{pre}.{key}", key in ranged) for key in row)
-        # beside its drive, the term needs the room: its range is under it
-        form.append([(key, tall, 3.0 if key in ranged and len(row) > 1 else 2.0) for key in row])
+        if upright and len(row) > 1:
+            over.update(row)
+        tall = max(_height(panel, f"{pre}.{key}", key in ranged, key in over) for key in row)
+        form.append([(key, tall) for key in row])
 
     def cell(key: str, rect) -> None:
         x, y, w, h = rect
@@ -155,9 +158,12 @@ def _body(panel, pre: str, spec: dict, rows: list[list[str]], words: dict, rects
         kind = panel._view(pid).kind
         word = words.get(key)
         if kind is Kind.CONTINUOUS:
-            ui_fields.slider(panel, k, pid, (x, y, w, ui_fields.slider_h()), word)
-        elif kind is Kind.TRIGGER:          # level with the track of the slider beside it
-            ui_fields.button(panel, k, pid, (x, y + h - ui.FIELD_ROW_H, w, ui.FIELD_ROW_H), word)
+            if key in over:
+                ui_fields.knob_upright(panel, k, pid, (x, y, w, h), word)
+            else:
+                ui_fields.knob_field(panel, k, pid, (x, y, w, ui_fields.knob_field_h()), word)
+        elif kind is Kind.TRIGGER:
+            ui_fields.button(panel, k, pid, rect, word)
         elif is_switch(panel, pid):
             ui_fields.switch(panel, k, pid, rect, word)
         else:
@@ -170,7 +176,7 @@ def _body(panel, pre: str, spec: dict, rows: list[list[str]], words: dict, rects
         rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
         if key in ranged:
             span_bar(panel, k, pid, spans.get(key),
-                     (x, y + ui_fields.slider_h() + T.SPACE[0.5], w, span_h()))
+                     (x, y + ui_fields.knob_field_h() + T.SPACE[0.5], w, span_h()))
         if key in idle:
             veil(imgui.ImVec2(x, y), imgui.ImVec2(x + w, y + h))
 
@@ -183,9 +189,11 @@ def is_switch(panel, pid: str) -> bool:
     return p.kind is Kind.TOGGLE or (p.kind is Kind.ENUM and list(p.names) == ["off", "on"])
 
 
-def _height(panel, pid: str, ranged: bool) -> float:
+def _height(panel, pid: str, ranged: bool, over: bool) -> float:
     if panel._view(pid).kind is Kind.CONTINUOUS:
-        return ui_fields.slider_h() + (ui_kit.mod("tokens").SPACE[0.5] + span_h() if ranged else 0.0)
+        if over:
+            return ui_fields.knob_upright_h()
+        return ui_fields.knob_field_h() + (ui_kit.mod("tokens").SPACE[0.5] + span_h() if ranged else 0.0)
     return ui.FIELD_ROW_H if is_switch(panel, pid) or panel._view(pid).kind is Kind.TRIGGER \
         else ui_fields.labelled_h(panel, pid)
 
@@ -237,14 +245,19 @@ def span_bar(panel, k, pid: str, span, rect) -> None:
     if span is None:
         return
     ty = top + BAR_H + POST_OUT
-    fine = [why != END and far < FINE_PX * room / max(w, 1.0)
+    fine = [why != END and far < FINE_PX * room / ui.KNOB_THROW
             for far, why in ((span[0], span[2]), (span[1], span[3]))]
     down, up = f"−{said(span[0])}", f"+{said(span[1])}"
     down_w, up_w = ui._micro_width(down), ui._micro_width(up)
     step, c = ui_kit.mod("tokens").SPACE[1], ui.CAUTION
     ui_fields.text(dl, x, ty, ui.FONT_MICRO, down, "micro", ui.FONT_MICRO, ui.DIM)
     ui_fields.text(dl, x + w - up_w, ty, ui.FONT_MICRO, up, "micro", ui.FONT_MICRO, ui.DIM)
-    for shown, ix in ((fine[0], x + down_w + step), (fine[1], x + w - up_w - step - ui.FONT_MICRO)):
+    if down_w + up_w + sum(fine) * (step + ui.FONT_MICRO) + step > w:       # no room for one each
+        fine_at = ((any(fine) and down_w + up_w + ui.FONT_MICRO + step < w,
+                    x + (w + down_w - up_w - ui.FONT_MICRO) / 2),)
+    else:
+        fine_at = ((fine[0], x + down_w + step), (fine[1], x + w - up_w - step - ui.FONT_MICRO))
+    for shown, ix in fine_at:
         if shown:
             ui_kit.mod("draw").icon(dl, "triangle_alert", ix, ty, ui.FONT_MICRO, (c.x, c.y, c.z, c.w))
     if imgui.is_window_hovered() and not imgui.is_any_item_active() and imgui.is_mouse_hovering_rect(lo, imgui.ImVec2(x + w, y + span_h())):

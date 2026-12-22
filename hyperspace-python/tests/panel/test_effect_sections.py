@@ -44,6 +44,19 @@ def test_the_sections_run_from_safe_to_jump_with_the_engine_folded_last(tmp_path
         assert f"{N}.cycle" not in d.rects
 
 
+@pytest.mark.parametrize("width", [240, 320])
+def test_a_continuous_param_is_a_knob_an_up_drag_raises(tmp_path, monkeypatch, width):
+    with strip(tmp_path, monkeypatch, N) as (r, d, _st):
+        ui_graph._state(r.panel)["side_w"] = float(width)
+        d.run(d.wait(3))
+        for key in ("cycle", "centre_x", "zoom", "iters", "c_x", "z0_drive_y", "slice"):
+            x0, y0, x1, y1 = d.rect(f"{N}.{key}")
+            assert x1 - x0 == pytest.approx(y1 - y0), key       # a dial's square, no track
+            was = r.reg[f"{N}.{key}"].base
+            d.run(d.turn(f"{N}.{key}", 40.0), d.park())
+            assert r.reg[f"{N}.{key}"].base > was, key
+
+
 def test_every_param_of_the_node_is_in_one_section():
     spec = spec_of("mandel")
     keys = [k for s in fx.sections(spec) for row in s["rows"] for k in row]
