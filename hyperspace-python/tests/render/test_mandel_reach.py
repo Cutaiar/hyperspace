@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from hyperspace import mandel as M
+from hyperspace import mandelnative
 from hyperspace.view import EffectState
 
 SPEC = NS(params=[NS(key=k, lo=lo, hi=hi) for k, lo, hi in (
@@ -58,6 +59,8 @@ def solves(monkeypatch):
     real, look = M._newton, M._centred
     monkeypatch.setattr(M, "_newton", lambda *a, **k: (out.append("solve"), real(*a, **k))[1])
     monkeypatch.setattr(M, "_centred", lambda v: (out.append("look"), look(v))[1])
+    march = mandelnative.march
+    monkeypatch.setattr(mandelnative, "march", lambda *a: (out.append("march"), march(*a))[1])
     return out
 
 
@@ -143,6 +146,7 @@ def test_a_view_at_rest_is_measured_once(solves):
 
 
 def test_a_round_is_spread_over_reads_and_dropped_when_it_is_overtaken(solves, monkeypatch):
+    monkeypatch.setattr(mandelnative, "LIB", None)      # compiled, a round is one call
     clock = iter(x * M.REACH_MS / 4e3 for x in range(10 ** 6))      # each look at the clock is a quarter of a share
     monkeypatch.setattr(M, "time", NS(perf_counter=lambda: next(clock)))
     c = Clock(view("Tilt spiral", 1e6, 1))

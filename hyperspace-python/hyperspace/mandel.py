@@ -65,6 +65,7 @@ from typing import Any, NamedTuple, cast
 import moderngl
 import numpy as np
 
+from . import mandelnative
 from .glsl import QUAD_VS
 
 VIEW = 3.0              # plane units top to bottom at zoom 1
@@ -755,6 +756,8 @@ def _snap_in(v: dict, height: float, starts: int = SNAP_STARTS, far: int = SNAP_
     searched from `starts` points a side, each orbit followed `far` steps at most."""
     p, s = int(v["power"]), float(v["slice"])
     here = complex(v["centre_x"], v["centre_y"])
+    if mandelnative.built():
+        return _snap(mandelnative.search(_rules(), here, height, starts, min(far, steps(v)), terms_of(v)))
     side = np.linspace(-0.4, 0.4, starts) * height
     q = (here + side[None, :] + 1j * side[:, None]).ravel()
     c, z = (np.broadcast_to(np.asarray(x, np.complex128), q.shape) for x in terms(q, v))
@@ -855,6 +858,29 @@ def terms_of(v: dict) -> tuple[float, ...]:
     return tuple(float(v[k]) for k in TERM_KEYS)
 
 
+def _rules() -> mandelnative.Rules:
+    """This module's constants, for the compiled search."""
+    global _RULES
+    if _RULES is None:
+        _RULES = mandelnative.Rules(
+            snap_trust=SNAP_TRUST, snap_faint=SNAP_FAINT, hold_shrink=HOLD_SHRINK, hold_turn=HOLD_TURN,
+            reach_fine=REACH_FINE, reach_tiny=REACH_TINY, deepest=DEEPEST, snap_period=SNAP_PERIOD,
+            snap_tries=SNAP_TRIES, snap_steps_max=SNAP_STEPS_MAX, hold_split=HOLD_SPLIT,
+            hold_orbit=HOLD_ORBIT, reach_most=REACH_MOST)
+    return _RULES
+
+
+_RULES: mandelnative.Rules | None = None
+
+
+def _snap(got: mandelnative.Landmark | None) -> Snap | None:
+    return None if got is None else Snap(got[0], got[2], got[3], got[1])
+
+
+def _plain(mark: Snap) -> mandelnative.Landmark:
+    return mark.at, mark.by, mark.start, mark.period
+
+
 def follow(mark: Snap, a: tuple, b: tuple, most: int = HOLD_NEWTONS) -> Snap | None:
     """The landmark `mark` of terms `a` (`terms_of`), followed to terms `b`: in one
     step where Newton's method is sure of it, else by halves. None at a wall, where it
@@ -864,6 +890,8 @@ def follow(mark: Snap, a: tuple, b: tuple, most: int = HOLD_NEWTONS) -> Snap | N
         return mark
     if a[-1] != b[-1]:
         return None
+    if mandelnative.built():
+        return _snap(mandelnative.follow(_rules(), _plain(mark), a, b, most))
     t, step, tries = 0.0, 1.0, 0
     while t < 1.0:
         tries += 1
@@ -934,12 +962,14 @@ def centred(v: dict) -> Snap | None:
 
 
 def _centred(v: dict) -> Generator[None, None, Snap | None]:
-    """`centred`, yielding every `CENTRED_STEPS` steps of the orbit."""
+    """`centred`, yielding every `CENTRED_STEPS` steps of the orbit; at once where it is compiled."""
     p, s = int(v["power"]), float(v["slice"])
     here = complex(v["centre_x"], v["centre_y"])
     c, z = (complex(x) for x in terms(here, v))
     d, orbit = complex(s), []
     near = HOLD_ON * view_height(v["zoom"])
+    if mandelnative.built():
+        return _snap(mandelnative.centred(_rules(), here, near, terms_of(v)))
     for n in range(HOLD_ORBIT):
         if n % CENTRED_STEPS == 0:
             yield
@@ -1116,6 +1146,7 @@ REACH_MS = 0.5          # ms of a read spent on it: a round takes from one read 
 REACH_APART = 0.004     # s from one read's share of the work to the next's
 HELD_ZOOM = 2.0 ** HOLD_FULL        # from here in the lock holds in full
 WALL, DRIFT, END = "wall", "drift", "end"       # what stops a range: `Reach`
+_WHY = (END, WALL, DRIFT)       # … in the compiled march's numbers
 
 
 def idle(v: dict) -> tuple[str, ...]:
@@ -1258,17 +1289,29 @@ class Reach:
         # a landmark's Steps grow with the zoom, so a wall they make comes nearer in a dive: measured for
         # the deepest one, a little short of what holds here, it need not be measured again on the way
         deep = mark.steps_at(DEEPEST) <= view.cap
-        for key, i in _read(at):
-            ends = []
-            was = self.spans.get(key)
-            for end, before in zip(rng[key], (was.lo, was.hi) if was else (at[i], at[i]), strict=True):
-                near = abs(before - at[i])
-                first = (near / 2.0 if near > REACH_TINY else
-                         REACH_FIRST * abs(end - at[i]) if w >= 1.0 else REACH_VIEW * height)
-                ends.append((yield from _march(mark, at, i, end, first, v, w, view.cap,
-                                              DEEPEST if deep else view.zoom)))
-            (down, why_lo), (up, why_hi) = ends
+        zoom = DEEPEST if deep else view.zoom
+        rays = [(key, i, end, self._first(key, i, end, side, at, w, height))
+                for key, i in _read(at) for side, end in enumerate(rng[key])]
+        got: list[tuple[float, str]] = []
+        if mandelnative.built():
+            yield
+            got = [(far, _WHY[why]) for far, why in mandelnative.march(
+                _rules(), _plain(mark), at, (REACH_VIEW * height, w, view.cap, zoom),
+                [(i, end, first) for _key, i, end, first in rays])]
+        for n, (key, i, end, first) in enumerate(rays):
+            if len(got) == n:
+                got.append((yield from _march(mark, at, i, end, first, v, w, view.cap, zoom)))
+            if n % 2 == 0:                      # (a term's low end, then its high one)
+                continue
+            (down, why_lo), (up, why_hi) = got[n - 1:n + 1]
             self.spans[key] = Span(at[i] - down, at[i] + up, why_lo, why_hi, view, deep)
+
+    def _first(self, key: str, i: int, end: float, side: int, at: tuple, w: float, height: float) -> float:
+        """The first step looked at from `at` towards the param's `end`: half the way to the end last found."""
+        was = self.spans.get(key)
+        near = abs(was[side] - at[i]) if was else 0.0
+        return (near / 2.0 if near > REACH_TINY else
+                REACH_FIRST * abs(end - at[i]) if w >= 1.0 else REACH_VIEW * height)
 
 
 def _read(terms: tuple) -> list[tuple[str, int]]:
@@ -1386,6 +1429,8 @@ def declare(r, name: str, label: str, group: str) -> None:
     (their bases, so a route on one rides on) and the picker reads back which
     point those say. A pan or a term's drive would carry the view off the
     point, so each is brought to rest."""
+    mandelnative.say_why_not()
+
     def put(**to) -> None:
         for key, x in to.items():
             p = r.get(f"{name}.{key}")
