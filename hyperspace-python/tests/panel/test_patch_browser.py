@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
 
+import numpy as np
 import pytest
 from imgui_bundle import imgui
 from PIL import Image
@@ -24,9 +25,11 @@ from hyperspace import (
     ui_system,
 )
 from hyperspace.library import LOADABLE, thumb_path
+from hyperspace.media import shared
 from hyperspace.surface import patchpics
 
 SIZE = (320, 180)
+COLOUR = {"ALPHA": (200, 40, 40), "party/GAMMA": (40, 60, 200)}     # each thumbnail's own
 
 
 def _library(r) -> dict:
@@ -36,7 +39,7 @@ def _library(r) -> dict:
     files = {n: lib.loaded_patch.save_as(n)
              for n in ("ALPHA", "BETA", "party/GAMMA", "party/deep/DELTA")}
     for n in ("ALPHA", "party/GAMMA"):
-        Image.new("RGB", SIZE, (200, 40, 40)).save(thumb_path(files[n]))
+        Image.new("RGB", SIZE, COLOUR[n]).save(thumb_path(files[n]))
     (lib.home / LOADABLE / "poster.png").write_bytes(b"no patch")
     lib.make_folder("", "empty")
     lib.take_thumb_wants()
@@ -44,12 +47,37 @@ def _library(r) -> dict:
 
 
 def _renderer(r) -> dict:
-    """A renderer that keeps what it is handed, as `UiTextures` does at a frame's end."""
+    """A renderer that keeps what it is handed, as `UiTextures` does at a frame's end.
+    A panel that holds the engine's textures is handed a stand-in that remembers the
+    colour it was made of; one in a process of its own reads what the engine publishes,
+    so there each is a texture on the context the engine publishes from."""
     made: dict = {}
+    pics = r.panel.client.__dict__.get("pictures")
+    gl = pics.ctx if pics is not None else None
+
+    def upload(key, size, data):
+        if key not in made:
+            made[key] = (gl.texture(tuple(size), 4, bytes(data)) if gl is not None
+                         else NS(glo=100 + len(made), size=size, rgb=tuple(data[:3])))
+        return made[key]
     r.deck.renderer = NS(media_watch=set(), media_shown=lambda c: None, ui_texture=made.get,
-                          ui_upload=lambda key, size, data: made.setdefault(
-                              key, NS(glo=100 + len(made), size=size)))
+                          ui_upload=upload)
     return made
+
+
+def _shows(r, made: dict, tex: dict) -> tuple[int, int, int]:
+    """The colour picture `tex` (as the page draws it) shows: the engine's texture's own
+    in-process, else the middle texel between its corners in the panel's texture."""
+    pics = r.panel.client.__dict__.get("pictures")
+    if pics is None:
+        (got,) = [t for t in made.values() if t.glo == tex["glo"]]
+        return got.rgb
+    (got,) = [f.tex for f in pics.feeds.values() if f.tex is not None and f.tex.glo == tex["glo"]]
+    w, h = got.size
+    px = np.frombuffer(got.read(), np.uint8).reshape(h, w, 4)
+    x = round((tex["uv0"][0] + tex["uv1"][0]) / 2 * w)
+    y = round((tex["uv0"][1] + tex["uv1"][1]) / 2 * h)
+    return tuple(int(v) for v in px[y, x, :3])
 
 
 def _open(r, monkeypatch, layout="default"):
@@ -69,8 +97,10 @@ def _chips(d) -> list[str]:
     return sorted(k[len("browse.in."):] for k in d.rects if k.startswith("browse.in."))
 
 
-def _settled(r, d, frames: int = 4) -> None:
-    """The thumbnails asked for, decoded and handed over, and a frame drawn with them."""
+def _settled(r, d, frames: int = 8) -> None:
+    """The thumbnails asked for, decoded and handed over, and a frame drawn with them.
+    A panel in a process of its own reads them from the engine's atlas, published
+    at most `shared.NODES_HZ` times a second after its first ask is answered."""
     for _ in range(frames):
         d.run(d.wait(1))
         patchpics.wait(r.api)
@@ -97,8 +127,12 @@ def test_the_browser_lists_the_patches_by_folder_and_no_stray_picture(tmp_path, 
         assert _tiles(d) == []
         # the folder shown goes: the top again
         r.lib.remove_folder("empty")
-        ui_patch_browser._state(r.panel)["folders"] = None
-        d.run(d.wait(2))
+        # listed again, twice a frame apart: a panel process's read answers what
+        # the refresh after its last ask heard, so its second listing is the first
+        # from after the change
+        for _ in range(2):
+            ui_patch_browser._state(r.panel)["folders"] = None
+            d.run(d.wait(1))
         assert ui_patch_browser._state(r.panel)["folder"] == ui_patch_browser.TOP
         assert len(_tiles(d)) == 4
 
@@ -108,8 +142,8 @@ def test_a_tile_shows_its_patchs_thumbnail_and_a_dark_box_without_one(tmp_path, 
         made = _renderer(r)
         drawn: list = []
         monkeypatch.setattr(ui_media, "_image_cover",
-                            lambda dl, tex, p0, p1, rounding, alpha, corners=0: drawn.append((tex["glo"], tex["size"],
-                                                                  (p0.x, p0.y, p1.x, p1.y))))
+                            lambda dl, tex, p0, p1, rounding, alpha, corners=0: drawn.append(
+                                (tex, (p0.x, p0.y, p1.x, p1.y))))
         asked: list = []
         ask = r.panel.client.ask_pictures
         monkeypatch.setattr(r.panel.client, "ask_pictures",
@@ -121,18 +155,23 @@ def test_a_tile_shows_its_patchs_thumbnail_and_a_dark_box_without_one(tmp_path, 
             str(thumb_path(files[n])) for n in ("ALPHA", "party/GAMMA"))
         drawn.clear(), asked.clear()
         d.run(d.wait(1))
-        assert sorted(g for g, _s, _box in drawn[-2:]) == [100, 101] and len(drawn) % 2 == 0
-        assert all(size == list(SIZE) for _g, size, _box in drawn)
-        # each picture inside its own tile
+        assert len(drawn) % 2 == 0                      # the two thumbnails each frame
+        assert sorted(_shows(r, made, tex) for tex, _box in drawn[-2:]) == sorted(COLOUR.values())
+        # a panel process draws a thumbnail as the engine's atlas holds it: fitted to a cell
+        size = list(shared.fitted(SIZE)) if r.panel.client.remote else list(SIZE)
+        assert all(tex["size"] == size for tex, _box in drawn)
+        # each patch's picture inside its own tile
         for name in ("ALPHA", "party/GAMMA"):
             x0, y0, x1, y1 = d.rect(f"browse.{name}")
             assert any(x0 <= bx0 and by0 >= y0 and bx1 <= x1 and by1 <= y1
-                       for _g, _s, (bx0, by0, bx1, by1) in drawn)
-        # those with no thumbnail are asked for again and stay boxes: nothing drawn in them
+                       and _shows(r, made, tex) == COLOUR[name]
+                       for tex, (bx0, by0, bx1, by1) in drawn)
+        # every tile shown is asked for each frame, those with no thumbnail again,
+        # and those stay boxes: nothing drawn in them
         patches = [ids for kind, ids in asked if kind == "patch"]
-        assert patches and set(patches[-1]) == {"BETA", "party/deep/DELTA"}
+        assert patches and set(patches[-1]) == {"ALPHA", "BETA", "party/GAMMA", "party/deep/DELTA"}
         x0, y0, x1, y1 = d.rect("browse.BETA")
-        assert not any(x0 <= bx0 <= x1 and y0 <= by0 <= y1 for _g, _s, (bx0, by0, _x, _y) in drawn)
+        assert not any(x0 <= bx0 <= x1 and y0 <= by0 <= y1 for _tex, (bx0, by0, _x, _y) in drawn)
 
 
 def test_a_click_on_a_tile_loads_the_patch_off_air_as_the_dialogs_pick_does(tmp_path,
@@ -276,6 +315,23 @@ def test_new_then_save_in_a_folder_writes_the_patch_there(tmp_path, monkeypatch)
         d.rect("browse.party/fresh")                    # and it is a tile where the grid is
 
 
+def test_a_write_of_our_own_lists_again_as_its_reply_lands(tmp_path, monkeypatch):
+    """A panel in a process of its own reads afresh only inside a landing's reply,
+    so the listings a write moved are read there, not at the next poll."""
+    with build_rig(tmp_path) as r:
+        _library(r)
+        d = _open(r, monkeypatch)
+        read: list = []
+        listing, trash = r.panel.client.listing, r.panel.client.trash
+        monkeypatch.setattr(r.panel.client, "listing", lambda group: (read.append(group), listing(group))[1])
+        monkeypatch.setattr(r.panel.client, "trash", lambda: (read.append("trash"), trash())[1])
+        assert "ALPHA" in ui_loadable.names(r.panel, LOADABLE) and read == []     # the poll's
+        ui_loadable.invalidate(r.panel, LOADABLE)
+        assert read == [LOADABLE, "trash"]              # the listing and the trash, at once
+        d.run(d.wait(1))
+        assert read == [LOADABLE, "trash"]              # then the poll's cadence again
+
+
 def test_a_search_ranks_patches_and_folders_by_a_few_letters_in_order():
     panel = NS()
     names = ["ALPHA", "BETA", "party/GAMMA", "party/deep/DELTA", "dragonfly", "deep dream"]
@@ -391,7 +447,7 @@ def test_the_start_screen_shows_the_recent_patches_and_a_click_opens_one_on_the_
         d.run(d.wait(2))
         # the newest first: the load, then the saves from the last back
         assert _start_tiles(d) == ["ALPHA", "party/deep/DELTA", "party/GAMMA", "BETA"]
-        # ALPHA and GAMMA have a thumbnail: asked for until made; the others each frame
+        # every card shown is asked for each frame, made or not
         assert ("patch", ["ALPHA", "party/deep/DELTA", "party/GAMMA", "BETA"]) in asked
         sent: list = []
         send = r.panel.client.send

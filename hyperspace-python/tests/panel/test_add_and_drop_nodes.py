@@ -148,6 +148,7 @@ def test_a_full_bank_refuses_another_lfo_or_envelope(bank_rig):  # noqa: F811
         assert nid.partition(".")[2] and int(nid.partition(".")[2]) in bank
         while bank.can_add():
             bank.add()
+        ui_client.of(panel).frame()                  # the panel reads the full bank at its next frame
         # at the cap: every door refuses and the bank is unchanged
         held = list(bank.ids())
         assert len(bank) == bank.MAX == 16
