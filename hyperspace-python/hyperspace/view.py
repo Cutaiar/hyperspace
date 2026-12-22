@@ -36,6 +36,8 @@ from .geometry import (
     pose_angles,
     spin_keys,
 )
+from .lfo import synced_cycles
+from .modspec import CLOCK_FREE, DIVISION_DEFAULT
 from .nodespec import (  # noqa: F401 — the node kinds' words, read as view.SHAPE_KIND
     CAMERA_KIND,
     INSTANCES_KIND,
@@ -910,6 +912,11 @@ class ShapeState(Placed, writes.Observed):
 
     form: int = 3
     speed: float = 0.30
+    clock: int = CLOCK_FREE      # what turns the spin (`modspec.CLOCK_MODES`)
+    division: int = DIVISION_DEFAULT
+    lfo: int = 1
+    # runtime: the synced source last read (its key, its cycles)
+    lock: tuple | None = field(default=None, repr=False, compare=False)
     depth4: float = 2.6
     bright: float = 1.0
     points: bool = True
@@ -1059,15 +1066,36 @@ class ShapeState(Placed, writes.Observed):
         """`spin_of`'s pair as a 4×4 (column vectors)."""
         return pair_matrix(self.spin_of(f, flat))
 
-    def integrate(self, dt: float) -> None:
+    def _spin_rates(self, dt: float, sources: tuple | None) -> list[float]:
+        """Each plane's turn this frame, radians. Free: dt × `speed` ×
+        `RATE` × `rate`. Synced: the cycles the source went × a full turn ×
+        `rate`, so every plane at rate 1 comes round once a cycle. It takes the
+        source's rate, not its place: the spin stays where it is when a source
+        is chosen, restarted or triggered. No source holds it still."""
+        if self.clock == CLOCK_FREE or sources is None:
+            self.lock = None
+            turns = [dt * self.speed * RATE[p] for p in range(6)]
+        else:
+            got = synced_cycles(self.clock, self.division, self.lfo, *sources)
+            if got is None:
+                self.lock = None
+                return [0.0] * 6
+            cycles, key = got
+            was, self.lock = self.lock, (key, cycles)
+            gone = cycles - was[1] if was is not None and was[0] == key else 0.0
+            turns = [math.tau * gone] * 6
+        return [turns[p] * self.rate[p] if self.planes[p] else 0.0 for p in range(6)]
+
+    def integrate(self, dt: float, sources: tuple | None = None) -> None:
         """The frame's spin, while `playing`: every integrated pair turned by
         the exponential of dt × the plane rates at its fraction (a 3D part's,
         and every part's under the 3D switch, by the 3D planes alone), each
-        plane's phase moved by its own."""
+        plane's phase moved by its own (`_spin_rates`). `sources`: the tempo
+        clock and LFO bank a synced spin reads (`ViewState.follow`)."""
         if not self.playing:
+            self.lock = None
             return
-        rates = [dt * self.speed * RATE[p] * self.rate[p] if self.planes[p] else 0.0
-                 for p in range(6)]
+        rates = self._spin_rates(dt, sources)
         if self.three_d:
             rates[3:] = [0.0, 0.0, 0.0]
         if not any(rates):
@@ -1227,6 +1255,9 @@ class PatternState:
 
     mode: int = 0
     mix: float = 1.0
+    clock: int = CLOCK_FREE      # what moves the pattern (`modspec.CLOCK_MODES`)
+    division: int = DIVISION_DEFAULT
+    lfo: int = 1
     media_alpha: float = 1.0
     media_scale: float = 0.9
     media_path: int = 0
@@ -1260,6 +1291,14 @@ class ViewState(writes.Observed):
     # `fx.FxState.hold`) and read once a frame by the renderer
     # (`graph.Frame.nodes`, an effect's through `fx.FxState.values`)
     nodes: dict[str, Any] = field(default_factory=lambda: {SHAPE: ShapeState()})
+
+    # (the tempo clock, the LFO bank) a synced shape or pattern reads: the
+    # deck's, no part of the look
+    sources: tuple | None = field(default=None, repr=False, compare=False)
+
+    def follow(self, tempo, lfos) -> None:
+        """Give the synced clocks their sources. Without them all run free."""
+        self.sources = (tempo, lfos)
 
     def seed_phases(self, t: float) -> None:
         """Set each instancing node's and the media path's phases as if their
@@ -1300,6 +1339,6 @@ class ViewState(writes.Observed):
             elif isinstance(c, PatternState):        # the pattern's media path
                 c.media_phase = (c.media_phase + dt * c.media_rate) % MEDIA_PERIOD
             elif isinstance(c, ShapeState):
-                c.integrate(dt)
+                c.integrate(dt, self.sources)
             elif isinstance(c, CameraState):         # a flying camera's aircraft
                 c.fly_step(dt)

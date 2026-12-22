@@ -58,7 +58,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import patterns, ui, ui_client, ui_nav, ui_routing
+from . import patterns, ui, ui_client, ui_clock, ui_nav, ui_routing
 from .nodespec import SHAPE_KIND
 from .paramspec import Kind
 from .patterns import INPUTS, MODES, N_INPUTS
@@ -73,10 +73,11 @@ MEDIA = tuple(f"media_{k}" for k in ("alpha", "scale", "path", "amp", "rate"))
 SHAPE_FACES = rf"{SHAPE_KIND}\.[1-9][0-9]*\.faces"
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
-    ("pattern", "pattern", (MODE, MIX)),
+    ("pattern", "pattern", (MODE, MIX, "clock", "division", "lfo")),
     ("inputs", None, MOD_KEYS),
     ("media", None, MEDIA),
 )
+CLOCKED_ROW = "unused: the clock is synced"
 OTHER = "other"          # the header over a param of the node no section names
 
 COLS = 4                # mode chips to a row
@@ -141,6 +142,7 @@ def draw(panel, name: str, pids) -> None:
     imgui.spacing()
     panel._section("pattern", "pattern")
     panel._slider(f"{name}.{MIX}")
+    ui_clock.draw(panel, name)
     _browser(panel, name, p, mode)
     _about(panel, name, p, mode)
     imgui.spacing()
@@ -346,6 +348,8 @@ def _input_row(panel, node: str, k: int, mode: int, sp: float) -> None:
     panel._ctx_label(p)
     imgui.same_line(0, 8)
     what = patterns.effect(mode, k) or FLAT_ROW
+    if k == patterns.SPEED and ui_clock.synced(panel, node):
+        what = CLOCKED_ROW
     room = x0 + avail - imgui.get_cursor_pos_x() - (link_w + sp if link else 0.0)
     shown = ui.fit_text(what, room)
     imgui.text_colored(ui.FAINT, shown)

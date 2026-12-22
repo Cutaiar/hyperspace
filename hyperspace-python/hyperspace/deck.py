@@ -335,7 +335,8 @@ class Deck:
         if not beside:                         # the meta controller's, declared by the first deck
             tempo.register(reg, clock)
         lfo.register(reg, lfos, clock)
-        fx.follow(clock, lfos)          # an effect's clock may be synced to either
+        fx.follow(clock, lfos)          # an effect's clock may be synced to either,
+        s.follow(clock, lfos)           # as may a shape's spin and a pattern's
         # the envelope bank (the five lane envelopes, plus extras) and
         # the step sequencer that fires them — registered beside the LFOs and
         # before attach, so "default" holds their knobs and an empty pattern

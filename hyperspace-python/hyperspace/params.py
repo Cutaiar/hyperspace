@@ -85,6 +85,7 @@ from .bandshape import CURVES, F_HI, F_LO, Q_HI, Q_LO
 from .fx import FACE_MAPS, FxState
 from .fx import declare as declare_fx
 from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
+from .lfo import declare_clock
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
 from .nodespec import FACE_SPREADS, INSTANCES_KEYS
@@ -1962,7 +1963,7 @@ NODE_PADS: dict[str, tuple[NodePad, ...]] = {
 # `build_patch` declares in the registry's order, the copies' and the
 # media channels' between them (the order a save writes `values` in), and
 # `declare_nodes` all at once (`NODE_PARAMS["shape"]`)
-_SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLANE_NAMES),
+_SHAPE_KEYS = ("form", "bright", "speed", "clock", "division", "lfo", "depth4", *(f"plane.{n}" for n in PLANE_NAMES),
                "points", "lines", "points_alpha", "lines_alpha", "screen_strokes",
                "frac_detail", "frac_far", "frac_near", "frac_dive", "frac_top",
                "frac_additive",
@@ -1985,7 +1986,8 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
     r.continuous(f"{sid}.bright", "Brightness", *_attr(st, "bright"),
                  taper=tapers.T_BRIGHT, fmt=tapers.fmt_gain, group=g)
     r.continuous(f"{sid}.speed", "Speed", *_attr(st, "speed"),
-                 taper=tapers.T_SPEED, fmt=fmt_speed, group=g)
+                 taper=tapers.T_SPEED, fmt=fmt_speed, group=g, widget="knob")
+    declare_clock(r, sid, "Spin", lambda key: _attr(st, key), g)
     r.continuous(f"{sid}.depth4", "4D depth", *_attr(st, "depth4"),
                  taper=tapers.T_DEPTH, fmt=lambda x: f"{x:.2f}", group=g)
     for p, name in enumerate(PLANES):
@@ -2185,7 +2187,7 @@ def _shape_params(r: Registry, name: str, st: ShapeState) -> None:
 COMPOSITE_GROUP = "composite"
 # the faces pattern node's params, `pattern.1.<key>` (`_pattern_params`), in order
 PATTERN_GROUP = PATTERN_KIND
-PATTERN_KEYS = ("mode", "mix", "media_alpha", "media_scale", "media_path", "media_amp",
+PATTERN_KEYS = ("mode", "mix", "clock", "division", "lfo", "media_alpha", "media_scale", "media_path", "media_amp",
                 "media_rate", *(f"mod.{k}" for k in range(N_MOD)))
 
 
@@ -2659,6 +2661,7 @@ def _pattern_params(r: Registry, name: str, st: PatternState) -> None:
                  fmt=lambda v: f"amp {v:.2f}", group=g)
     r.continuous(f"{name}.media_rate", "Media rate", *_attr(st, "media_rate"),
                  lo=0.0, hi=6.0, fmt=lambda v: f"rate {v:.1f}", group=g)
+    declare_clock(r, name, "Pattern", lambda key: _attr(st, key), g)
     for k in range(len(st.mod)):
         r.continuous(f"{name}.mod.{k}", patterns.label(k), *_item(lambda: st.mod, k),
                      lo=0.0, hi=2.6, fmt=lambda v: f"{v:.2f}", group=g, tip=patterns.tip(k))

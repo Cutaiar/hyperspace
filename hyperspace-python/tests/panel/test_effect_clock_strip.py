@@ -4,8 +4,8 @@ one control its mode reads."""
 
 from __future__ import annotations
 
-from hyperspace.fx import CLOCK_MODES
-from panel._1 import strip
+from hyperspace.modspec import CLOCK_MODES
+from panel._1 import shape_pane, strip
 
 FREE, TEMPO, BY_LFO = range(len(CLOCK_MODES))
 
@@ -51,3 +51,18 @@ def test_a_still_effect_has_no_clock(tmp_path, monkeypatch):
     with strip(tmp_path, monkeypatch, "bloom.1") as (_r, d, _st):
         assert "bloom.1.mix" in d.rects
         assert "bloom.1.clock" not in d.rects and "bloom.1.speed" not in d.rects
+
+
+def test_the_shapes_clock_shows_a_knob_for_the_control_it_reads(tmp_path, monkeypatch):
+    own = ("shape.1.speed", "shape.1.division", "shape.1.lfo")
+    with shape_pane(tmp_path, monkeypatch) as (r, d):
+        for mode, shown in zip((FREE, TEMPO, BY_LFO), own, strict=True):
+            r.reg["shape.1.clock"].set(mode)
+            d.run(d.wait(3))
+            assert [p for p in own if p in d.rects] == [shown]
+        r.reg["shape.1.clock"].set(TEMPO)
+        d.run(d.wait(3))
+        was = r.reg["shape.1.division"].base
+        d.run(d.turn("shape.1.division", 60), d.wait(2))
+        assert r.reg["shape.1.division"].base != was
+        assert isinstance(r.reg["shape.1.division"].base, int)
