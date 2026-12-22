@@ -13,6 +13,9 @@ from ui_driver import Driver
 from hyperspace import crops, devices, graphview, kinect, ui, ui_client, ui_graph, ui_kinect, undo
 from hyperspace import graph as rgraph
 
+# the pane reads its device in place, which a panel over the wire cannot
+pytestmark = pytest.mark.in_process  # DEBT: kinect-pane-device-object
+
 # a window of its own: "side" is tests/panel/test_selection.py's, and a layout saved under it (imgui.ini) reaches that test
 PANE_WINDOW = "kinect.pane.test"
 

@@ -522,6 +522,7 @@ def a_pad_on_the_other_deck_moves_no_face_here(tmp_path, monkeypatch):
         pane(r.panel, pad)
         assert any(faces[-1][0]) or any(faces[-2][0])
         where.deck = SimpleNamespace(reg=Registry(), router=None)
+        ui_client.of(r.panel).frame()                  # the panel reads the pad at its next frame
         assert not here(r.panel)
         pane(r.panel, pad)
         assert faces[-1][0] == [0.0] * gp.DIAL and faces[-2][0] == [0.0] * gp.DIAL

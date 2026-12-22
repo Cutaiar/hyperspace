@@ -233,7 +233,8 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     lrn.arm("shape.1.bright")
     lrn.learn_source("hand:3")
     assert lrn.pending[1] is mover
-    frame(panel)
+    frame(panel)                                                       # the engine reads it off the Learn
+    frame(panel)                                                       # …and the page the question
     table.remove(mover)
     meanwhile = table.add(Binding("lane@analyzer:4", "shape.1.bright", "push", 0.3))
     answered(panel, ui_routing.answer(panel, True))
@@ -245,7 +246,8 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     lrn.learn_source("hand:5")
     assert lrn.pending is not None
     panel.open = False
-    frame(panel)
+    frame(panel)                                                       # the engine reads it off the Learn
+    frame(panel)                                                       # …and the page the question
     assert ui_routing._state(panel)["modal"]
     lrn.arm("shape.1.speed")                                           # forgets the held learn
     assert lrn.pending is None

@@ -8,7 +8,7 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace as NS
 
-from support.ui_shell import build_rig, page_frame
+from support.ui_shell import build_rig, landed, page_frame
 
 from hyperspace import ui_client
 from hyperspace.hands import core
@@ -66,4 +66,5 @@ def test_a_panel_with_no_client_of_its_hosts_reads_the_hands_and_a_ghosts_error(
         assert h["role"] == "hands" and h["tracker"]["status"] == "tracking"
         assert client.render_error("ghost:hands.1") == "ghost: no GL"
         rig.panel.hands = None
+        landed(rig.panel)       # the tracker's going is read the frame after, as any read is
         assert client.hands()["tracker"] is None and client.hands()["axes"]

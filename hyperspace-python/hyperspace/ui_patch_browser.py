@@ -41,8 +41,11 @@ not; where it has not, the grid is laid out whole in the section and the
 section scrolls. No wheel ever has two things to move.
 
 A thumbnail is a picture by name (`PanelClient.picture`, kind ``patch``): the
-grid draws what the renderer has and asks for what it lacks
-(`ask_pictures`), so nothing here reads a file or makes a GL object. Only
+grid draws what the renderer has and asks each frame for every picture it
+shows or soon may (`ask_pictures`): an ask is what holds a picture where the
+panel reads the engine's from a process of its own (`media.remote.Pictures`),
+and where it holds the renderer's, one already made costs the ask nothing.
+Nothing here reads a file or makes a GL object. Only
 the rows in view are drawn. The grid asks for the tiles in view first (a
 folder's four with them), then
 for `AHEAD` screens of rows below and above them, so a scroll at reading
@@ -485,9 +488,7 @@ def _grid(panel, all_: list[Tile]) -> None:
     client = ui_client.of(panel)
     if client is None or last <= first:
         return
-    for name in near(all_, cols, first, last):
-        if client.picture("patch", name) is None:
-            wants.append(name)
+    wants.extend(near(all_, cols, first, last))
     if wants:
         client.ask_pictures("patch", wants)
 
@@ -542,8 +543,8 @@ def _folder_tile(panel, folder: str, held_: list[str], w: float, h: float,
     for name, (x0, y0, x1, y1, corners) in zip(pics, cells(len(pics))):
         tex = client.picture("patch", name) if client is not None else None
         alpha = _arrived(st, name, tex is not None)
+        wants.append(name)
         if tex is None:
-            wants.append(name)
             continue
         bw, bh = w + FOLDER_SEAM, p1.y - a.y + FOLDER_SEAM      # a cell and its seam
         c0 = imgui.ImVec2(a.x + x0 * bw, a.y + y0 * bh)
@@ -580,8 +581,8 @@ def _folder_tile(panel, folder: str, held_: list[str], w: float, h: float,
 
 def _tile(panel, name: str, w: float, h: float, current: bool, wants: list[str]) -> bool:
     """One patch: its thumbnail filling a 16:9 box the tile's width (the
-    picture by name, kind ``patch``; a dark box until it is there, its name
-    then asked for), its name under it. The box is outlined under the
+    picture by name, kind ``patch``, its name asked for; a dark box until it
+    is there), its name under it. The box is outlined under the
     pointer, and in red on the deck's patch. True when clicked: the grid
     then loads it off air."""
     hit = imgui.invisible_button(f"##browse.{name}", imgui.ImVec2(w, h))
@@ -594,9 +595,8 @@ def _tile(panel, name: str, w: float, h: float, current: bool, wants: list[str])
     alpha = _arrived(_state(panel), name, tex is not None)
     if alpha < 1.0:
         dl.add_rect_filled(a, p1, ui.u32(ui_media.DEAD), ui.ROUND)
-    if tex is None:
-        wants.append(name)
-    else:
+    wants.append(name)
+    if tex is not None:
         ui_media._image_cover(dl, tex, a, p1, ui.ROUND, alpha)
     if current or hovered:
         dl.add_rect(a, p1, ui.u32(ui.RED if current else ui.DIM), ui.ROUND)
@@ -619,8 +619,8 @@ def _card(panel, name: str, w: float, wants: list[str], selected: bool,
           key: str = "start", tip: str = START_TIP) -> bool:
     """One patch as a card (the module docstring), its id ``##<key>.<name>``
     — the start screen's, and the command palette's recent patches
-    (`ui_command`, ``command.card``); a dark box where its picture is not
-    made, its name then asked for; ringed while it is the keys' `selected`
+    (`ui_command`, ``command.card``); its name asked for, a dark box where its
+    picture is not made; ringed while it is the keys' `selected`
     one; `tip` under its name in its hover. True when clicked."""
     hit = imgui.invisible_button(f"##{key}.{name}", imgui.ImVec2(w, card_h(w)))
     a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
@@ -647,9 +647,8 @@ def _card(panel, name: str, w: float, wants: list[str], selected: bool,
     alpha = _arrived(_state(panel), name, tex is not None)
     if alpha < 1.0:
         dl.add_rect_filled(p0, p1, ui.u32(ui_media.DEAD), ui.ROUND)
-    if tex is None:
-        wants.append(name)
-    else:
+    wants.append(name)
+    if tex is not None:
         ui_media._image_cover(dl, tex, p0, p1, ui.ROUND, alpha)
     if hovered:
         imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
