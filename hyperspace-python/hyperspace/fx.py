@@ -1189,8 +1189,9 @@ MORE = "More"                   # the section of the params the Python half's na
 def sections(spec: EffectSpec) -> list[dict[str, Any]]:
     """The strip's sections as the Python half sets them out (`SECTIONS`), each its
     ``title``, its ``risk`` (one of `RISKS`), a ``note`` saying it, whether it starts
-    ``folded``, and its ``rows`` of param keys, the file's and the half's own
-    (`extras`). A key the node has not is left out, and one no section names is in a last one, `MORE`,
+    ``folded``, and its ``rows`` of cells: a param key, the file's or the half's own
+    (`extras`), or a pair of them to be one XY square, given as (x's key, y's, its label) and
+    read as ``{"keys": [x, y], "label": …}``. A key the node has not is left out, and one no section names is in a last one, `MORE`,
     so every param is on the strip. [] for an effect that sets out none."""
     laid = getattr(HOOKS.get(spec.hook), "SECTIONS", ())
     if not laid:
@@ -1198,8 +1199,14 @@ def sections(spec: EffectSpec) -> list[dict[str, Any]]:
     left = [*(p.key for p in spec.params), *extras(spec)]
     has, out = set(left), []
     for s in laid:
-        rows = [[k for k in row if k in has] for row in s["rows"]]
-        left = [k for k in left if not any(k in row for row in rows)]
+        rows = []
+        for row in s["rows"]:
+            cells: list[Any] = []
+            for cell in row:
+                keys = [k for k in ((cell,) if isinstance(cell, str) else cell[:2]) if k in has]
+                left = [k for k in left if k not in keys]
+                cells += [{"keys": keys, "label": cell[2]}] if len(keys) == 2 else keys
+            rows.append(cells)
         out.append({"title": s["title"], "risk": s["risk"], "note": s["note"],
                     "folded": bool(s.get("folded", False)), "rows": [row for row in rows if row]})
     if left:

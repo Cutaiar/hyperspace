@@ -49,7 +49,7 @@ def test_a_continuous_param_is_a_knob_an_up_drag_raises(tmp_path, monkeypatch, w
     with strip(tmp_path, monkeypatch, N) as (r, d, _st):
         ui_graph._state(r.panel)["side_w"] = float(width)
         d.run(d.wait(3))
-        for key in ("cycle", "centre_x", "zoom", "iters", "c_x", "z0_drive_y", "slice"):
+        for key in ("cycle", "centre_x", "zoom", "iters", "c_x", "z0_drive_y", "power"):
             x0, y0, x1, y1 = d.rect(f"{N}.{key}")
             assert x1 - x0 == pytest.approx(y1 - y0), key       # a dial's square, no track
             was = r.reg[f"{N}.{key}"].base
@@ -59,7 +59,7 @@ def test_a_continuous_param_is_a_knob_an_up_drag_raises(tmp_path, monkeypatch, w
 
 def test_every_param_of_the_node_is_in_one_section():
     spec = spec_of("mandel")
-    keys = [k for s in fx.sections(spec) for row in s["rows"] for k in row]
+    keys = [k for s in fx.sections(spec) for row in s["rows"] for c in row for k in ui_sections._keys(c)]
     assert sorted(keys) == sorted([p.key for p in spec.params] + list(fx.extras(spec)))
     assert {s["risk"] for s in fx.sections(spec)} <= set(fx.RISKS) == set(ui_sections.RISKS)
 
@@ -97,9 +97,9 @@ def test_a_term_the_slice_ignores_is_dimmed_and_still_takes_a_value(tmp_path, mo
 
 def test_the_strip_shows_the_range_the_engine_found_and_the_lock_changes_it(tmp_path, monkeypatch):
     seen = {}
-    real = ui_sections.span_bar
-    monkeypatch.setattr(ui_sections, "span_bar", lambda panel, k, pid, span, rect: (
-        seen.__setitem__(pid, span), real(panel, k, pid, span, rect))[1])
+    real, read = ui_sections._body, ("c_x", "z0_x", "slice")
+    monkeypatch.setattr(ui_sections, "_body", lambda panel, pre, spec, *a: (
+        seen.update({f"{N}.{k}": spec["reading"]["spans"].get(k) for k in read}), real(panel, pre, spec, *a))[1])
     with strip(tmp_path, monkeypatch, N) as (r, d, _st):
         r.reg[f"{N}.dive_at"].set(JULIA)
         r.reg[f"{N}.zoom"].set(1e8)
@@ -164,6 +164,52 @@ def test_the_strip_stays_inside_a_narrow_pane(tmp_path, monkeypatch, width):
         d.run(d.click(f"section.{N}.engine"), d.click(f"rest.{N}.dive_at"), d.park(), d.wait(2))
         assert f"{N}.skip" in d.rects and not _spills(d, pane)
         assert (tops(d, "c_x") == tops(d, "c_drive_x")) is (width == 320)
+
+
+PAIRS = ("centre", "pan", "c", "c_drive", "z0", "z0_drive")
+
+
+@pytest.mark.parametrize("width", [240, 320])
+def test_every_pair_is_a_square_with_a_knob_an_axis(tmp_path, monkeypatch, width):
+    """Every x and y of the node: the square moves both in one step, and each has its own knob."""
+    spec = spec_of("mandel")
+    assert {p.key[:-2] for p in spec.params if p.key.endswith(("_x", "_y"))} == set(PAIRS)
+    with strip(tmp_path, monkeypatch, N) as (r, d, _st):
+        ui_graph._state(r.panel)["side_w"] = float(width)
+        d.run(d.wait(3))
+        for pair in PAIRS:
+            x0, y0, x1, y1 = d.rect(f"pad.{N}.{pair}_x")
+            assert x1 - x0 == pytest.approx(y1 - y0)
+            ids = [f"{N}.{pair}_{axis}" for axis in "xy"]
+            assert all(d.rect(i)[1] >= y1 for i in ids)         # the knobs, under it
+            d.run(d.reveal(f"pad.{ids[0]}"))
+            x0, y0, x1, y1 = d.rect(f"pad.{ids[0]}")
+            at = (x0 + 0.8 * (x1 - x0), y0 + 0.3 * (y1 - y0))
+            d.run(d.click(at), d.park(), d.wait(1))
+            for i, frac in zip(ids, (0.8, 0.7), strict=True):
+                p = r.reg[i]
+                assert p.base == pytest.approx(p.lo + frac * (p.hi - p.lo), abs=0.02 * (p.hi - p.lo)), i
+
+
+def test_a_squares_ranges_run_along_its_edges_an_axis_each(tmp_path, monkeypatch):
+    bars = []
+    real = ui_sections.bar
+    monkeypatch.setattr(ui_sections, "bar", lambda dl, x, y, length, span, room, upright=False: (
+        bars.append((x, y, length, span, upright)), real(dl, x, y, length, span, room, upright))[1])
+    with strip(tmp_path, monkeypatch, N) as (r, d, _st):
+        r.reg[f"{N}.dive_at"].set(JULIA)
+        r.reg[f"{N}.zoom"].set(1e8)
+        d.run(d.wait(40))
+        bars.clear()
+        d.run(d.wait(1))
+        x0, y0, x1, y1 = d.rect(f"pad.{N}.c_x")
+        across = next(b for b in bars if not b[4] and b[0] == pytest.approx(x0) and b[1] >= y1)
+        up = next(b for b in bars if b[4] and b[1] == pytest.approx(y0) and b[0] < x0)
+        assert across[2] == pytest.approx(x1 - x0) and up[2] == pytest.approx(y1 - y0)
+        assert across[3] != up[3] and across[3][3] == "wall" and up[3][3] == "end"
+        # a drive has no range, and is level with its term
+        assert not any(b[0] == pytest.approx(d.rect(f"pad.{N}.c_drive_x")[0]) for b in bars)
+        assert d.rect(f"pad.{N}.c_drive_x")[1] == pytest.approx(y0)
 
 
 def test_an_off_on_choice_is_a_switch(tmp_path, monkeypatch):

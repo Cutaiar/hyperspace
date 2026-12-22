@@ -645,21 +645,26 @@ def knob_h() -> float:
     return 2 * ui.KNOB_R + PAD_LABEL_GAP + 2 * head_h()
 
 
-def pad_h(w: float, n: int) -> float:
+def pad_h(w: float, n: int, left: float = 0.0, under: float = 0.0) -> float:
     """A pad's height `w` wide with `n` (2 or 3) params: its header, the
-    square, and the knobs under it where they do not fit beside."""
+    square, and the knobs under it where they do not fit beside. `left`, `under`:
+    `pad`'s."""
     T = _m("tokens")
-    side, beside = _knob_layout(w, n)
+    side, beside = _knob_layout(w - left, n)
+    side += under
     body = max(side, n * knob_h() + (n - 1) * T.SPACE[2]) if beside else side + T.SPACE[3] + knob_h()
     return head_h() + T.SPACE[1] + body
 
 
-def pad(panel, k, pids, label: str, rect, flip: str = "") -> dict:
+def pad(panel, k, pids, label: str, rect, flip: str = "", *, left: float = 0.0,
+        under: float = 0.0, edges=None) -> dict:
     """Two params (an XY pad) or three (an XYZ volume) in `rect`: a header
     (the pad's label), the square, and a knob per axis, its value under it.
     `flip` names the square's axes ("x", "y") whose param runs the other
     way (a y-down param): the square shows it reversed, so up on the pad is
-    up on screen; its knob keeps the param's own direction. Returns {param id: (its knob's min, max)} for a caller that frames them
+    up on screen; its knob keeps the param's own direction. `left` and `under` keep
+    that many px clear beside the square and below it, for `edges(x, y, side)`, the
+    square's corner and side, to draw in. Returns {param id: (its knob's min, max)} for a caller that frames them
     again (`ui_fx._relearn_frame`)."""
     T = _m("tokens")
     x, y, w, _h = rect
@@ -668,8 +673,11 @@ def pad(panel, k, pids, label: str, rect, flip: str = "") -> dict:
     # the head is the label alone: each knob says its value under it
     text(k.dl, x, y, hh, ui.fit_micro(label, w), "micro", ui.FONT_MICRO, ui.DIM)
     top = y + hh + T.SPACE[1]
+    x, w = x + left, w - left
     side, beside = _knob_layout(w, len(pids))
     _square(panel, k, acts, ps, x, top, side, label, flip)
+    if edges is not None:
+        edges(x, top, side)
     out = {}
     kw = 2 * ui.KNOB_R
     for i, (a, p) in enumerate(zip(acts, ps)):
@@ -678,7 +686,7 @@ def pad(panel, k, pids, label: str, rect, flip: str = "") -> dict:
             ky = top + i * (knob_h() + T.SPACE[2])
         else:
             cell = w / len(pids)
-            kx, ky = x + i * cell + (cell - kw) / 2, top + side + T.SPACE[3]
+            kx, ky = x + i * cell + (cell - kw) / 2, top + side + under + T.SPACE[3]
         room = ui.KNOB_COL if beside else w / len(pids)
         out[a.id] = knob(panel, k, a, p, kx, ky, "xyz"[i], room)   # its tooltip names it in full
     return out

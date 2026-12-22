@@ -649,12 +649,13 @@ SECTIONS = (
      "rows": (("cycle",), ("output", "interior"))},
     {"title": "Travel", "risk": "drift",
      "note": "These can drift off the detail. Snap brings the view back to some.",
-     "rows": (("centre_x", "centre_y"), ("pan_x", "pan_y"), ("zoom", "dive"), ("iters", DIVE_SNAP))},
+     "rows": ((("centre_x", "centre_y", "Centre"), ("pan_x", "pan_y", "Pan")), ("zoom", "dive"),
+              ("iters", DIVE_SNAP))},
     {"title": "Shape", "risk": "live",
-     "note": "How far these can go depends on the depth and on Lock: the bar under each is "
-             "how far it can move with the picture kept.",
-     "rows": (("lock",), ("c_x", "c_drive_x"), ("c_y", "c_drive_y"),
-              ("z0_x", "z0_drive_x"), ("z0_y", "z0_drive_y"), ("slice",))},
+     "note": "How far these can go depends on the depth and on Lock: the bar along each axis is "
+             "how far it can move alone with the picture kept.",
+     "rows": (("lock",), (("c_x", "c_y", "c"), ("c_drive_x", "c_drive_y", "c drive")),
+              (("z0_x", "z0_y", "z₀"), ("z0_drive_x", "z0_drive_y", "z₀ drive")), ("slice",))},
     {"title": "Jump", "risk": "cut", "note": "Each of these cuts to another picture.",
      "rows": (("power", DIVE_NEXT), (DIVE_AT,))},
     {"title": "Engine", "risk": "cost", "note": "These change what it costs, not where the view is.",
