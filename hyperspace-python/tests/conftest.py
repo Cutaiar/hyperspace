@@ -524,13 +524,16 @@ def encoded_panel(request, monkeypatch):
 # With ``HYPERSPACE_WIRE=1`` every panel client a test in tests/panel/ builds
 # reaches the control API over the real transport, in the test's own process
 # (`support.wire.wire_clients`): a real server on ipc sockets, served by the
-# test's thread whenever the panel's side waits.
+# test's thread whenever the panel's side waits. A test marked `in_process`
+# draws a pane that reads an engine object in place, which no panel over the
+# wire can: it runs with direct calls.
 
 
 @pytest.fixture(autouse=True)
 def wired_panel(request, monkeypatch):
     path = Path(request.node.path)
-    if os.environ.get("HYPERSPACE_WIRE") != "1" or _PANEL not in path.parents or path == _DIRECT:
+    if (os.environ.get("HYPERSPACE_WIRE") != "1" or _PANEL not in path.parents or path == _DIRECT
+            or request.node.get_closest_marker("in_process") is not None):
         yield
         return
     from support.wire import wire_clients
