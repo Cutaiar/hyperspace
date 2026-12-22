@@ -198,6 +198,7 @@ from .outputs import (
 )
 from .paramspec import FIXED_TURN, HANDOFF_TURN
 from .patterns import MODES, SPEED
+from .pickpics import PickPictures
 from .previews import CARD_EFFECT, EffectPreviews
 from .tapers import clamp
 from .view import (  # re-exported for callers that had them from here
@@ -2899,6 +2900,7 @@ class Renderer:
         self._thumbnails()
         self._make_previews()
         self._make_glyphs()
+        self._make_picks()
 
     # ---- a snapshot of the deck's picture, for a patch's thumbnail ----
 
@@ -3137,6 +3139,20 @@ class Renderer:
         (`ShapeGlyphs.make`: it never raises)."""
         gl = getattr(self, "glyphs", None)
         if gl is not None and gl.make():
+            _flush()
+
+    def pick_pictures(self) -> PickPictures:
+        """The pictures of effect params' choices (`pickpics.PickPictures`), made on
+        first use as the glyphs are."""
+        got = getattr(self, "picks", None)
+        if got is None:
+            got = self.picks = PickPictures(self.ctx)
+        return got
+
+    def _make_picks(self) -> None:
+        """The choices' pictures a page asked for, once decoded (it never raises)."""
+        got = getattr(self, "picks", None)
+        if got is not None and got.make():
             _flush()
 
     def _make_previews(self) -> None:
