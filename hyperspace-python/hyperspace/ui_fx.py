@@ -146,7 +146,7 @@ def strip(panel, sel: str) -> None:
             panel._ctx_label(panel._view(f"{pre}.{keys[0]}"))   # its label opens the menu, as a row's
             panel._combo(f"{pre}.{keys[0]}")
             drawn(f"{pre}.{keys[0]}")
-            line = (compress_line(_values(c, sel, labels)) if _is_palette(sel) and not mode
+            line = (compress_line(_values(c, sel, labels)) if _is_palette(sel) and keys[0] == "mode" and not mode
                     else None)
             if line is not None:
                 imgui.push_style_color(imgui.Col_.text, ui.FAINT)
