@@ -2,6 +2,7 @@
 // @order 40
 // @blend mix
 // @speed 0.1
+// @cycle tau
 // @tip Minecraft's "deconverge" (Super Secret Settings): red, green and blue each sampled
 // @tip from their own offset and scale about the centre, so edges split into rainbow
 // @tip fringes. Speed turns the split directions around.

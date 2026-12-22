@@ -1,8 +1,10 @@
 """An effect's strip: the selection view of an effect node on GRAPH.
 
-`strip` draws one effect instance's controls — its own four (on, mix,
-speed, blend) and a row per annotated uniform, with the file's parse or
-compile error under its title. `ui_graph`'s side pane draws it for a
+`strip` draws one effect instance's controls — the shared ones (a vertical
+mix fader beside on, blend and, where the file moves with time, the clock
+with its speed, tempo division or LFO) and a row per annotated uniform, with
+the file's parse or compile error under its title and its description behind
+the title's mark. `ui_graph`'s side pane draws it for a
 selected effect node; there is no page listing every effect, and no
 bypass or mix over all of them: each effect runs at its own settings.
 
@@ -15,7 +17,7 @@ An effect that is not running for a cause its strip does not show says why
 (`why_idle`, `IDLE`): an amber notice over its rows — on the faces with
 Faces off — with a chip that mends it ("faces on"). The other causes have
 no notice, being on the strip already: its own switch and mix are its
-first row, and its title says where it ends ("reaches nothing", "fed by
+first controls, and its title says where it ends ("reaches nothing", "fed by
 nothing"). The rows stay live, and are dimmed while a switch holds the
 effect dark (it is off, or Faces is off). An effect that is only unwired
 or mixed to 0 keeps its rows at full strength: that is how it is set up
@@ -38,7 +40,8 @@ from collections.abc import Callable, Iterator
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_fields, ui_kit, ui_palette, ui_sections
+from . import ui, ui_client, ui_fields, ui_kit, ui_lfo, ui_palette, ui_sections
+from .modspec import CLOCK_MODES
 from .paramspec import Kind
 from .surface.effects import FACES, UNFED, UNREACHED
 
@@ -49,6 +52,11 @@ IDLE_ALPHA = 0.45   # how much of an idle strip's rows shows through the veil
 NOTICE_PAD = imgui.ImVec2(10.0, 7.0)
 NOTICE_FILL = 0.10
 NOTICE_EDGE = 0.38
+FADER_W = 40.0        # px: the mix fader's column beside the shared controls
+FADER_H = 128.0       # px: the least height that column has
+FREE, TEMPO = CLOCK_MODES.index("free"), CLOCK_MODES.index("tempo")
+NO_LFOS = "no LFOs yet"
+NO_LFOS_TIP = "Add one from the canvas picker; it then appears in this list."
 CAUTION_ICON = "triangle_alert"     # Lucide's name (hyperspace/dkit/icons.py)
 # idle by its wires or a mix at 0 alone: no veil
 UNVEILED = frozenset({UNREACHED, UNFED, "mix 0"})
@@ -70,8 +78,9 @@ def _where(panel, name: str) -> list[str]:
 
 def strip(panel, sel: str) -> None:
     """One effect's strip — its title (its file and where its paths end in
-    the hover), its tip, why it is idle, on and mix, speed and blend, then
-    its own params: GRAPH's side pane for a selected effect node."""
+    the note, its description behind the mark), why it is idle, the controls
+    every effect shares beside its mix fader (`_shared`), then its own
+    params: GRAPH's side pane for a selected effect node."""
     c = ui_client.of(panel)
     spec = c.effect(sel) if c is not None else "no client"
     if c is None or isinstance(spec, str):
@@ -80,16 +89,12 @@ def strip(panel, sel: str) -> None:
     pre = sel
     where = _where(panel, sel)
     _strip_header(panel, spec, " · ".join(where) if where else None)
-    if spec["tip"]:
-        imgui.push_style_color(imgui.Col_.text, ui.FAINT)
-        imgui.text_wrapped(spec["tip"])
-        imgui.pop_style_color()
     err = spec["error"]
     if err:
         imgui.text_colored(ui.WARN, err)
     # an effect idle for a cause that is not on its strip says why (`IDLE`).
-    # Its rows are dimmed but live while a switch holds it dark — set it up
-    # dark, then switch it on — and not while it is only unwired or mixed
+    # Its controls are dimmed but live while a switch holds it dark — set it
+    # up dark, then switch it on — and not while it is only unwired or mixed
     # to 0 (`UNVEILED`).
     # "faces off" and "reaches nothing" read its paths
     faces_on = spec["faces"] or not where or where != [FACES]
@@ -98,26 +103,13 @@ def strip(panel, sel: str) -> None:
                     fed=where != [UNFED] if where else True)
     if idle in IDLE:
         _idle_line(panel, sel, idle)
-    panel._check(f"{pre}.on")
-    imgui.same_line()
-    panel._slider(f"{pre}.mix")
     veiled = idle is not None and idle not in UNVEILED
-    if veiled:
-        _dim(imgui.get_item_rect_min(), imgui.get_item_rect_max())
-    top = imgui.get_cursor_screen_pos()
-    right = top.x + imgui.get_content_region_avail().x
-    rects = {f"{pre}.mix": (imgui.get_item_rect_min(), imgui.get_item_rect_max())}
+    rects: dict = {}
 
     def drawn(pid: str) -> None:        # the control just drawn, for _relearn_frame
         rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
-    panel._row(f"{pre}.speed", label="speed")
-    drawn(f"{pre}.speed")
-    panel._label_cell("blend")
-    panel._tip(panel._view(f"{pre}.blend"))
+    top, right = _shared(panel, spec, pre, drawn, veiled)
     sp = imgui.get_style().item_spacing.x
-    # no order slider — an effect's place is its wires (GRAPH)
-    panel._combo(f"{pre}.blend")
-    drawn(f"{pre}.blend")
     params = spec["params"]
     mode = _values(c, sel, ("mode",)).get("mode", 0)
     labels = {p["key"]: p["label"].lower() for p in params}
@@ -193,6 +185,114 @@ def strip(panel, sel: str) -> None:
     if veiled:
         _dim(top, imgui.ImVec2(right, imgui.get_cursor_screen_pos().y))
         _relearn_frame(panel, rects)
+
+
+def _shared(panel, spec: dict, pre: str, drawn: Callable[[str], None],
+            veiled: bool) -> tuple[imgui.ImVec2, float]:
+    """The controls every effect node has, in the column beside its mix
+    fader: on, blend and, for a timed one, its clock. Returns where the
+    effect's own params begin and the pane's right edge there, for the veil."""
+    start = imgui.get_cursor_screen_pos()
+    right = start.x + imgui.get_content_region_avail().x
+    gap = imgui.get_style().item_spacing.x * 2
+    imgui.indent(FADER_W + gap)
+    panel._check(f"{pre}.on")
+    under_on = imgui.get_cursor_screen_pos()
+    _named(panel, f"{pre}.blend", "blend")
+    # no order slider — an effect's place is its wires (GRAPH)
+    panel._combo(f"{pre}.blend")
+    drawn(f"{pre}.blend")
+    if spec["timed"]:
+        _clock(panel, spec, pre, drawn)
+    end = imgui.get_cursor_screen_pos()
+    imgui.unindent(FADER_W + gap)
+    height = max(end.y - start.y - imgui.get_style().item_spacing.y, FADER_H)
+    ui_fields.vfader(panel, f"{pre}.mix", "mix", start.x, start.y, FADER_W, height)
+    mix = (imgui.ImVec2(start.x, start.y), imgui.ImVec2(start.x + FADER_W, start.y + height))
+    imgui.set_cursor_screen_pos(imgui.ImVec2(start.x, start.y + height))
+    imgui.dummy(imgui.ImVec2(1.0, 0.0))
+    top = imgui.get_cursor_screen_pos()
+    if veiled:
+        _dim(*mix)
+        _dim(under_on, imgui.ImVec2(right, top.y))
+    return top, right
+
+
+def _named(panel, pid: str, words: str) -> None:
+    """The label cell of a shared control: its hover and menu are the param's."""
+    panel._label_cell(words, width=ui.HALF_LABEL_W)
+    p = panel._view(pid)
+    panel._tip(p)
+    panel._ctx_label(p)
+
+
+def _clock(panel, spec: dict, pre: str, drawn: Callable[[str], None]) -> None:
+    """A timed effect's clock: what drives it, then that driver's one control
+    — the speed fader, the tempo division or the LFO."""
+    mode = panel._view(f"{pre}.clock")
+    _named(panel, mode.id, "clock")
+    panel._combo(mode.id)
+    drawn(mode.id)
+    mode = int(mode.base or 0)
+    if mode == FREE:
+        panel._row(f"{pre}.speed", label="speed", label_w=ui.HALF_LABEL_W)
+        drawn(f"{pre}.speed")
+        return
+    c = ui_client.of(panel)
+    if mode == TEMPO:
+        _named(panel, f"{pre}.division", "every")
+        panel._combo(f"{pre}.division")
+        drawn(f"{pre}.division")
+        bpm = c.base(ui_lfo.BPM) if c is not None else None
+        if bpm is not None:
+            _reading(f"{bpm:.0f} bpm")
+        return
+    p = panel._view(f"{pre}.lfo")
+    _named(panel, p.id, "follow")
+    n, ids = int(p.base), spec["lfos"]
+    _lfo_picker(panel, p, n, ids)
+    panel._tip(p, p.tip if ids else NO_LFOS_TIP)
+    panel._ctx(p)
+    panel._learn_frame(p)
+    drawn(p.id)
+    lf = ui_lfo.reading(panel, f"lfo.{n}")
+    if lf is None:
+        _reading(f"no LFO {n}: held still" if ids else NO_LFOS, ui.CAUTION)
+    else:
+        _reading(ui_lfo.where(lf, c.base(ui_lfo.BPM) if c is not None else None))
+
+
+def _lfo_picker(panel, p, n: int, ids: list[int]) -> None:
+    """The drop-down of the deck's LFOs `ids`, `n` shown: the kit's Select, as
+    the pickers above it are, or imgui's combo without the kit."""
+    names = [f"LFO {i}" for i in ids]
+    shown = f"LFO {n}"
+    if ui_kit.ready():
+        k = ui_kit.begin(panel)
+        x, y, w, _ = ui_kit.block(imgui.get_frame_height())
+        cur = ids.index(n) if n in ids else -1
+        with ui_kit.mod("uictx").chrome(k):
+            got = ui_fields.choice(panel, k, p.id, (x, y, w, imgui.get_frame_height()),
+                                   names if cur >= 0 else [*names, shown],
+                                   cur if cur >= 0 else len(names))
+        ui_kit.end_block((x, y, w, imgui.get_frame_height()))
+    else:
+        got = None
+        imgui.set_next_item_width(-1)
+        if imgui.begin_combo(f"##{p.id}", shown):
+            for i, name in enumerate(names):
+                if imgui.selectable(f"{name}##{p.id}.{i}", ids[i] == n)[0]:
+                    got = i
+            imgui.end_combo()
+    if got is not None and got < len(ids):
+        panel._set(p, {"value": float(ids[got])})
+
+
+def _reading(words: str, color: imgui.ImVec4 | None = None) -> None:
+    """A line under a clock's control, in the column of the controls."""
+    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + ui.HALF_LABEL_W)
+    ui._micro(ui.fit_micro(words, imgui.get_content_region_avail().x),
+              ui.FAINT if color is None else color)
 
 
 def with_extras(rows: list[tuple[str, list[str]]], extras: list[str], above: str
@@ -419,7 +519,7 @@ def _strip_header(panel, spec: dict, place: str | None = None) -> None:
     `surface.effects.groups`). Where an effect runs is its wires, edited
     on GRAPH."""
     note = f"{spec['file']}.glsl" + (f" · {place}" if place else "")
-    panel._section(spec["label"].lower(), note=note)
+    panel._section(spec["label"].lower(), note=note, about=spec["tip"])
 
 
 def _chip_baseline() -> None:

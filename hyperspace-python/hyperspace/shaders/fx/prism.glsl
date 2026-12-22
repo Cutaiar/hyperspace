@@ -2,6 +2,7 @@
 // @order 41
 // @blend mix
 // @speed 0.1
+// @cycle tau
 // @tip Chromatic aberration the way a lens makes it: the frame resampled once per
 // @tip wavelength across the visible band, each colour pulled a little further out
 // @tip than the last, so an edge opens into a smeared rainbow — red outside, violet

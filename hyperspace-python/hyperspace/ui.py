@@ -665,6 +665,14 @@ def tag(icon: str, text: str, tip: str = "", rgb: tuple[float, float, float] | N
     imgui.pop_font()
 
 
+def info_mark(text: str) -> None:
+    """Lucide's `info`, one text line square, whose hover is `text`: a
+    description that is there to be asked for and takes no room until it is."""
+    _line_icon("info", 0.85, FAINT)
+    if imgui.is_item_hovered():
+        tooltip(text)
+
+
 def crumb_tail(text: str) -> None:
     """What a breadcrumb leads to, after its last `crumb` on the same line:
     a dim chevron (Lucide's), then `text` as plain text."""
@@ -1873,8 +1881,10 @@ class Panel:
             return False, None
         return self._fine_throw(t0, span)
 
-    def _fine_throw(self, t0: float, span: float) -> tuple[bool, float | None]:
-        """`_fine` for the item just drawn, whatever it writes to."""
+    def _fine_throw(self, t0: float, span: float, vertical: bool = False
+                    ) -> tuple[bool, float | None]:
+        """`_fine` for the item just drawn, whatever it writes to; `vertical`
+        for a throw that rises from the bottom."""
         if not imgui.is_item_active():
             return False, None
         shift = getattr(self, "_shift", False)
@@ -1886,10 +1896,11 @@ class Panel:
         if st is None or st["id"] != key:
             if not shift:
                 return False, None
-            x = io.mouse_pos.x if imgui.is_item_activated() else io.mouse_pos_prev.x
+            at = io.mouse_pos if imgui.is_item_activated() else io.mouse_pos_prev
+            x = -at.y if vertical else at.x
             st = self._fine_drag = {"id": key, "x": x, "t": t0,
                                     "lo": min(t0, 0.0), "hi": max(t0, 1.0)}
-        x = io.mouse_pos.x
+        x = -io.mouse_pos.y if vertical else io.mouse_pos.x
         moved, st["x"] = x - st["x"], x
         if moved == 0 or span <= 0:
             return True, None
@@ -2286,13 +2297,20 @@ class Panel:
 
     # ---- sections: a title, the group's preset strip, a rule ----
 
-    def _section(self, title: str, group: str | None = None, note: str | None = None) -> None:
+    def _section(self, title: str, group: str | None = None, note: str | None = None,
+                 about: str = "") -> None:
         """Header of a section. `group` draws the library's strip for it; a
-        section whose params are saved by another group says so in `note`."""
+        section whose params are saved by another group says so in `note`.
+        `about` is its description, behind a mark after the title."""
         _micro(title, TEXT)
+        mark_w = 0.0
+        if about:
+            imgui.same_line()
+            info_mark(about)
+            mark_w = imgui.get_item_rect_size().x + imgui.get_style().item_spacing.x
         if note:
             # cut to what the title leaves it (the side pane)
-            room = imgui.get_content_region_avail().x - _micro_width(title) - 16
+            room = imgui.get_content_region_avail().x - _micro_width(title) - mark_w - 16
             if _micro_width(note) > room:
                 note = fit_micro(note, room, 24.0)
         if note:

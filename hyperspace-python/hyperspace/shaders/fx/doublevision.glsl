@@ -2,6 +2,7 @@
 // @order 30
 // @blend mix
 // @speed 0.5
+// @cycle 12.566370614
 // @tip Noita's drunk double vision (drugged_doublevision_amount): a ghost of the frame
 // @tip blended over it, offset along a slow circle.
 

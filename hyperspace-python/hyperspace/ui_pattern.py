@@ -281,10 +281,12 @@ def _about(panel, name: str, p: ui_client.ParamView, mode: int) -> None:
         if ui.chip(f"{FACES_ON}##idle.{f}"):
             c.send(*(Command("set", pid, {"on": True}) for pid in faces), label=FACES_ON)
         panel._tip(c.view(f), "Switch the faces on.")
-    else:
+    elif mode == 0:
         imgui.push_text_wrap_pos(stop)
-        imgui.text_colored(ui.FAINT, FLAT_NOTE if mode == 0 else m.about)
+        imgui.text_colored(ui.FAINT, FLAT_NOTE)
         imgui.pop_text_wrap_pos()
+    else:
+        ui.info_mark(m.about)
     y1 = imgui.get_cursor_pos_y()
     imgui.set_cursor_pos(imgui.ImVec2(left + avail - chips_w, y0))
     _steps(panel, p)

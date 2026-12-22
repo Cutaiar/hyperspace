@@ -125,6 +125,14 @@ def wave(shape: int, x: float) -> float:
     return 0.0
 
 
+def cycles_per_beat(division: str, clock=None) -> float:
+    """The cycles a beat of `division` (a key of `BARS` or `DIVISIONS`), a bar
+    one in `clock`'s meter."""
+    if division in BARS:
+        return 1.0 / (BARS[division] * getattr(clock, "beats_per_bar", BEATS_PER_BAR))
+    return DIVISIONS[division]
+
+
 @dataclass
 class LFO(Observed):
     """One oscillator: its settings (the params) and its running state."""
@@ -140,6 +148,7 @@ class LFO(Observed):
     hold: float = field(default=0.0, repr=False)    # random: the held value
     cycle: int | None = field(default=None, repr=False)  # the cycle `hold` was drawn in
     x: float = field(default=0.0, repr=False)       # this frame's phase
+    cycles: float = field(default=0.0, repr=False)  # cycles gone, `x` its fraction
     out: float = field(default=REST, repr=False)    # this frame's u
     last_sync: int | None = field(default=None, repr=False)  # the mode last stepped in
     last_ratio: float | None = field(default=None, repr=False)  # the cycles per beat last stepped at
@@ -153,13 +162,7 @@ class LFO(Observed):
 
     def ratio(self, clock=None) -> float:
         """Cycles per beat in a division, a bar one in `clock`'s meter; 0 in Hz mode."""
-        if not self.synced:
-            return 0.0
-        words = SYNCS[self.sync]
-        if words in BARS:
-            n = getattr(clock, "beats_per_bar", BEATS_PER_BAR)
-            return 1.0 / (BARS[words] * n)
-        return DIVISIONS[words]
+        return cycles_per_beat(SYNCS[self.sync], clock) if self.synced else 0.0
 
     def wave_at(self, x: float) -> float:
         return self.hold if self.shape == RANDOM else wave(self.shape, x)
@@ -197,6 +200,7 @@ class LFO(Observed):
             self.acc += self.rate * dt
             cycles = self.acc
         cycles += self.phase
+        self.cycles = cycles
         self.x = cycles % 1.0
         if self.shape == RANDOM:
             k = math.floor(cycles)
