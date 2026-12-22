@@ -12,6 +12,7 @@ from ui_driver import Driver
 from hyperspace import ui_fields, ui_graph, ui_instances
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.field import NAMES
+from hyperspace.modspec import CLOCK_TEMPO
 from panel._1 import TALL, WIDE, copies_page, hold
 
 
@@ -51,22 +52,37 @@ def test_selecting_the_node_shows_its_copies_and_what_they_are_of(tmp_path, monk
         assert tops == sorted(tops)
 
 
-def test_the_motion_row_draws_amplitude_and_rate_as_knobs_side_by_side(tmp_path, monkeypatch):
+def test_the_motion_row_draws_amplitude_and_phase_as_knobs_side_by_side(tmp_path, monkeypatch):
     with _pane(tmp_path, monkeypatch) as (r, d):
         r.reg["instances.1.count"].set(12)
         r.reg["instances.1.motion"].set(1)
         d.run(d.wait(3))
-        amp, rate = "instances.1.amplitude", "instances.1.rate"
-        assert ui_fields.is_knob(r.panel, amp) and ui_fields.is_knob(r.panel, rate)
-        assert ui_fields.is_knob(r.panel, "instances.1.phase")
+        amp, phase = "instances.1.amplitude", "instances.1.phase"
+        assert ui_fields.is_knob(r.panel, amp) and ui_fields.is_knob(r.panel, phase)
+        assert ui_fields.is_knob(r.panel, "instances.1.rate")
         ax0, ay0, ax1, ay1 = d.rect(amp)
-        rx0, ry0, rx1, ry1 = d.rect(rate)
-        assert ax1 - ax0 == ay1 - ay0 and rx1 - rx0 == ry1 - ry0   # a knob is square
-        assert ay1 - ay0 > ui_fields.slider_h() / 2 and rx1 - rx0 == ax1 - ax0
-        assert ay0 == ry0 and ax1 <= rx0                       # one row, amplitude first
+        px0, py0, px1, py1 = d.rect(phase)
+        assert ax1 - ax0 == ay1 - ay0 and px1 - px0 == py1 - py0   # a knob is square
+        assert ay1 - ay0 > ui_fields.slider_h() / 2 and px1 - px0 == ax1 - ax0
+        assert ay0 == py0 and ax1 <= px0                       # one row, amplitude first
         pane_x = imgui.get_io().display_size.x - ui_graph.SIDE_W
-        assert ax0 >= pane_x and rx1 <= imgui.get_io().display_size.x
-        assert d.rect("instances.1.phase")[1] >= max(ay1, ry1)  # phase: its own row below
+        assert ax0 >= pane_x and px1 <= imgui.get_io().display_size.x
+        assert d.rect("instances.1.clock")[1] >= max(ay1, py1)  # the clock row under them
+
+
+def test_the_clock_row_shows_while_anything_can_move(tmp_path, monkeypatch):
+    with copies_page(tmp_path, monkeypatch) as (r, d):
+        assert "instances.1.clock" not in d.rects              # still, not nested
+        r.reg["instances.1.levels"].set(3)
+        d.run(d.wait(2))
+        assert "instances.1.clock" in d.rects
+        assert "instances.1.rate" not in d.rects               # a dive alone has no rate
+        r.reg["instances.1.motion"].set(1)
+        d.run(d.wait(2))
+        assert "instances.1.rate" in d.rects
+        r.reg["instances.1.clock"].set(CLOCK_TEMPO)
+        d.run(d.wait(2))
+        assert "instances.1.division" in d.rects and "instances.1.rate" not in d.rects
 
 
 def test_the_rows_past_the_count_show_only_with_more_than_one(tmp_path, monkeypatch):
@@ -150,7 +166,7 @@ def test_the_copies_sit_in_a_group_titled_with_the_node_and_drop_its_name(tmp_pa
         r.reg["instances.1.motion"].set(1)
         d.run(d.wait(3))
         assert "Instances 1" in words
-        assert {"Amplitude", "Rate", "Spacing", "Phase", "Count", "Layout"} <= set(words)
+        assert {"Amplitude", "speed", "Spacing", "Phase", "Count", "Layout"} <= set(words)
         assert not any(w.startswith("Instances 1 ") for w in words)
         assert r.reg["instances.1.amplitude"].label.startswith("Instances 1 ")
 
