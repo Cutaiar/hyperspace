@@ -1,7 +1,7 @@
 # ruff: noqa: F811 — the fixtures `rig` and `pad_rig` are taken as arguments
 """Node mode's rows live only in the NodeDesk: never in the table, the file or the routes; a
-shadowed row returns when they go; a modulator on a held param stands down; a desk or pad on the
-other deck reaches nothing here."""
+shadowed row returns when they go; a modulator on a filled param rides on the controller's setting; a
+desk or pad on the other deck reaches nothing here."""
 
 from __future__ import annotations
 
@@ -44,7 +44,6 @@ from ._7 import (
     let_through,
     make_pad_rig,
     make_small,
-    modulated,
     note,
     on_first_param,
     pad_rig,  # noqa: F401
@@ -53,8 +52,6 @@ from ._7 import (
     pass_value,
     point,
     push,
-    rides,
-    rides_after_load,
     route_on,
     rows,
     run_case,
@@ -253,40 +250,50 @@ def shift_is_the_global_layer_as_it_was(rig):
     assert any(b is rig.nd1.rows()[0] for b in t.active(DESK))
 
 
-def shift_does_not_let_a_held_param_go(rig):
-    node, _pid, route = modulated(rig)
-    rig.nd1.enter(DESK, node)
-    rig.push(note(apc40.N_SHIFT), note(apc40.N_SHIFT, 0))
-    assert rig.one.table.layer_of(DESK) == "global"
-    assert rig.one.table.node_holds(route)
-
-
-@pytest.mark.parametrize("case", [
-    pytest.param(shift_is_the_global_layer_as_it_was, id="shift_is_the_global_layer_as_it_was"),
-    pytest.param(shift_does_not_let_a_held_param_go, id="shift_does_not_let_a_held_param_go"),
-])
-def test_shift_keeps_the_global_layer_and_the_held_route(request, case):
-    run_case(request, case)
+def test_shift_keeps_the_global_layer(rig):
+    shift_is_the_global_layer_as_it_was(rig)
 
 
 
-def a_filled_param_rests_its_modulators_and_they_come_back_on_leave(rig):
-    node, pid, route = modulated(rig)
+def an_lfo_added_after_the_fill_moves_the_param_about_the_knob(rig):
+    node, params = pick_node(rig.one)
     deck = rig.one
-    assert rides(deck, pid)
+    pid = params[0]
     assert rig.nd1.enter(DESK, node) is None
-    assert deck.table.node_holds(route)
-    assert not rides(deck, pid)                # the knob is the param
-    assert any(b is route for b in deck.table.routes())     # the row is where it was
-    rig.nd1.leave(DESK)
-    assert not deck.table.node_holds(route)
-    assert rides(deck, pid)
+    assert rig.nd1.rows()[0].target == pid
+    if 1 not in deck.lfos:
+        deck.lfos.add(1)
+    deck.table.set_routes([*deck.table.routes(), Binding("lfo:0", pid, "push", 0.4)])
+    deck.reg["lfo.1.sync"].set(0)                   # free-running, at a rate the frames show
+    deck.reg["lfo.1.rate"].set_norm(0.9)
+    p = deck.reg[pid]
+
+    def swing():
+        seen = []
+        for k in range(60):
+            deck.router.modulate(1 / 60, 100.0 + k / 60)
+            deck.reg.apply()
+            seen.append(p.eff_norm)
+        return min(seen), max(seen)
+
+    rig.push(cc(K1, 40))
+    for _ in range(40):
+        rig.r.t += 0.05
+        rig.push()
+    low = p.base
+    lo, hi = swing()
+    assert hi - lo > 0.1 and p.base == low
+    rig.push(cc(K1, 80))                            # the knob still moves the setting
+    for _ in range(40):
+        rig.r.t += 0.05
+        rig.push()
+    assert p.base > low
+    assert swing()[1] > hi
 
 
-def a_modulators_route_rests_and_comes_back_on_leave(pad_rig):
+def a_modulators_route_rides_beside_a_pads_row(pad_rig):
     pid = params_for(pad_rig.one, 1)[0]
     route = route_on(pad_rig.one, pid)
-    saved = route.to_json()
     pass_value(pad_rig.one)
     q = pad_rig.one.reg[pid]
     rode = q.eff_norm
@@ -294,16 +301,10 @@ def a_modulators_route_rests_and_comes_back_on_leave(pad_rig):
 
     point(pad_rig, pid)
     assert [b.target for b in rows(pad_rig)] == [pid]    # the route keeps no param from filling
-    assert pad_rig.one.table.node_holds(route)
     pad_rig.pad.act(pad_rig.one.router)
     pass_value(pad_rig.one)
-    assert q.eff_norm == pytest.approx(0.25, abs=1e-6)
-
-    pad_rig.patch.leave_node_mode(1, "gamepad")
-    assert not pad_rig.one.table.node_holds(route)
-    pass_value(pad_rig.one)
     assert q.eff_norm == pytest.approx(rode, abs=1e-6)
-    assert route.to_json() == saved and any(b is route for b in pad_rig.one.table.routes())
+    assert any(b is route for b in pad_rig.one.table.routes())
 
 
 def a_new_built_in_lane_counts_as_a_modulator_by_import():
@@ -313,76 +314,27 @@ def a_new_built_in_lane_counts_as_a_modulator_by_import():
     assert node_desk.freedoms_of(generic) == []
 
 
-def a_qualified_modulator_route_rests_as_a_plain_one_does(rig):
-    """A qualified LFO counts. Filled, and held off, one rule for both."""
+def a_qualified_modulator_route_keeps_no_param_from_filling(rig):
     b, pid = on_first_param(rig, "lfo@launch:0", "push")
     assert b.is_modulator_route and b.scheme == "lfo"
     assert pid in {r.target for r in rig.nd1.rows()}
     assert pid not in rig.nd1._follow(DESK).fit.kept
-    assert rig.one.table.node_holds(b)
-
-
-def a_param_past_the_desk_keeps_its_modulators(rig, monkeypatch):
-    node, params = pick_node(rig.one, 3)
-    monkeypatch.setattr(apc40, "degrees_of_freedom", lambda: [(f"cc:0:{K1}",)])
-    route = Binding("lane@analyzer:0", params[1], "push", 0.5)
-    rig.one.table.set_routes([*rig.one.table.routes(), route])
-    rig.one.loaded_patch.point_node_mode(1, "midi", node)
-    assert params[1] in rig.nd1._follow(DESK).fit.over
-    assert not rig.one.table.node_holds(route)
-
-
-def undo_and_re_pointing_bring_them_back(rig):
-    node, pid, _route = modulated(rig)
-    deck = rig.one
-    other = next(n for n in sorted(deck.loaded_patch._pointable()) if n != node
-                 and n != "render:camera")
-    undo.install(deck.undo)
-    rig.r.t += 10
-    deck.undo.tick(rig.r.t)
-    rig.nd1.enter(DESK, node)
-    assert not rides(deck, pid)
-    rig.r.t += 10
-    deck.undo.tick(rig.r.t)
-    assert deck.undo.undo()
-    assert not deck.loaded_patch.node_mode
-    assert rides(deck, pid)
-    rig.nd1.enter(DESK, node)
-    assert not rides(deck, pid)
-    params = deck.loaded_patch.node_params
-    deck.loaded_patch.node_params = lambda n: params(n) if n == node else []
-    deck.loaded_patch.point_node_mode(1, "midi", other)     # another node holds other params
-    assert rides(deck, pid)
-
-
-def a_load_rests_them_again_and_another_load_lets_go(rig):
-    node, pid, _route = modulated(rig)
-    deck, patch = rig.one, rig.one.loaded_patch
-    patch.point_node_mode(1, "midi", node)
-    path = Path(patch.save_as("held"))
-    patch.leave_node_mode(1, "midi")
-    plain = Path(patch.save_as("plain"))
-    assert not rides_after_load(deck, patch, path.stem, pid)
-    assert rides_after_load(deck, patch, plain.stem, pid)
 
 
 @pytest.mark.parametrize("case", [
-    pytest.param(a_filled_param_rests_its_modulators_and_they_come_back_on_leave, id="a_filled_param_rests_its_modulators_and_they_come_back_on_leave"),
-    pytest.param(a_modulators_route_rests_and_comes_back_on_leave, id="a_modulators_route_rests_and_comes_back_on_leave"),
+    pytest.param(an_lfo_added_after_the_fill_moves_the_param_about_the_knob, id="an_lfo_added_after_the_fill_moves_the_param_about_the_knob"),
+    pytest.param(a_modulators_route_rides_beside_a_pads_row, id="a_modulators_route_rides_beside_a_pads_row"),
     pytest.param(a_new_built_in_lane_counts_as_a_modulator_by_import, id="a_new_built_in_lane_counts_as_a_modulator_by_import"),
-    pytest.param(a_qualified_modulator_route_rests_as_a_plain_one_does, id="a_qualified_modulator_route_rests_as_a_plain_one_does"),
-    pytest.param(a_param_past_the_desk_keeps_its_modulators, id="a_param_past_the_desk_keeps_its_modulators"),
-    pytest.param(undo_and_re_pointing_bring_them_back, id="undo_and_re_pointing_bring_them_back"),
-    pytest.param(a_load_rests_them_again_and_another_load_lets_go, id="a_load_rests_them_again_and_another_load_lets_go"),
+    pytest.param(a_qualified_modulator_route_keeps_no_param_from_filling, id="a_qualified_modulator_route_keeps_no_param_from_filling"),
 ])
-def test_a_modulator_on_a_held_param_stands_down_and_rides_again(request, case):
+def test_a_modulator_rides_on_a_filled_param(request, case):
     run_case(request, case)
 
 
 
 @pytest.mark.slow
-def test_what_fills_and_what_is_held_off_are_one_rule(rig):
-    """No row both lets its param fill and goes on running."""
+def test_only_a_modulators_route_lets_its_param_fill(rig):
+    """One rule for what node mode fills past: a route from a source no controller feeds."""
     node, params = pick_node(rig.one, 6)
     pid = params[0]
     make = rig.one.table.bindings
@@ -394,19 +346,18 @@ def test_what_fills_and_what_is_held_off_are_one_rule(rig):
             make.append(b)
             rig.one.table.rows_serial += 1
             filled = pid in {r.target for r in rig.nd1.rows()}
-            assert filled == rig.one.table.node_holds(b), (source, op)
+            assert filled == b.is_modulator_route, (source, op)
             make.remove(b)
             rig.one.table.rows_serial += 1
 
 
 def a_chase_commit_comes_through_a_visit_with_nothing_turned(rig):
     """The look the verb left is where it stands after: a visit is no row lost."""
-    node, p, route = committed(rig)
+    node, p, _route = committed(rig)
     deck = rig.one
     shown, trim = p.eff_norm, p._trim
     assert rig.nd1.enter(DESK, node) is None
     settle(deck)
-    assert deck.table.node_holds(route)
     assert p.eff_norm == pytest.approx(shown)           # the base holds what it showed
     rig.nd1.leave(DESK)
     settle(deck)
@@ -502,20 +453,6 @@ def test_a_chase_through_node_mode_commits_without_a_jump(request, case):
 
 
 
-def a_desk_that_does_not_act_here_holds_nothing(rig):
-    node, _pid, route = modulated(rig, rig.two)
-    patch = rig.two.loaded_patch
-    patch.point_node_mode(1, "midi", node)
-    assert not rig.nd2.on_here(DESK) and not rig.two.table.node_holds(route)   # the other Deck
-    assert rig.nd2.enter(DESK, node) is None
-    assert rig.two.table.node_holds(route)
-    assert rig.one.table.node_held() == frozenset()         # no patch reaches another
-    real, rig.desk.io.ports.inp, rig.desk.io.ports.out = (rig.desk.io.ports.inp, rig.desk.io.ports.out), None, None
-    assert not rig.two.table.node_holds(route)              # the cable's out: they come back
-    rig.desk.io.ports.inp, rig.desk.io.ports.out = real
-    assert rig.two.table.node_holds(route)
-
-
 def a_patch_on_the_other_deck_reaches_no_knob_and_no_param(rig):
     """Deck 2 points player 1 while the desk is on deck 1: its rows wait, nothing moves
     there, and deck 1's desk is its own."""
@@ -539,7 +476,6 @@ def a_pad_on_the_other_deck_runs_nothing_here_and_moves_nothing(pad_rig):
     q.set_norm(0.5)
     pad_rig.meta.point(ROLE, pad_rig.two)
     assert pad_rig.one.table.node_routes() == []
-    assert pad_rig.one.table.node_held() == frozenset()
     assert rows(pad_rig)                                 # what it would have waits
     assert gamepad.AX_LX not in pad_rig.one.router.claimed("axis")
     step(pad_rig, push(lx=1.0), pad_rig.two)
@@ -592,7 +528,6 @@ def a_pad_on_the_other_deck_moves_no_face_here(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("case", [
-    pytest.param(a_desk_that_does_not_act_here_holds_nothing, id="a_desk_that_does_not_act_here_holds_nothing"),
     pytest.param(a_patch_on_the_other_deck_reaches_no_knob_and_no_param, id="a_patch_on_the_other_deck_reaches_no_knob_and_no_param"),
     pytest.param(a_pad_on_the_other_deck_runs_nothing_here_and_moves_nothing, id="a_pad_on_the_other_deck_runs_nothing_here_and_moves_nothing"),
     pytest.param(a_patch_on_the_other_deck_reaches_no_pad_here, id="a_patch_on_the_other_deck_reaches_no_pad_here"),

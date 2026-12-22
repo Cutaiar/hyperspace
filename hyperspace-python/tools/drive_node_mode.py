@@ -1,7 +1,7 @@
 """tools/app_driver.py's script for node mode: the real app, an APC40 on fake ports.
 
 The chip clicked, the rows on the node, a knob moving the param, its ring following, an LFO's route
-resting and coming back, and leaving by the other chip. Run from `hyperspace-python/`:
+riding on the knob, and leaving by the other chip. Run from `hyperspace-python/`:
 
     uv run python tools/app_driver.py tools/drive_node_mode.py --out <scratch>/run --every 30
 
@@ -119,11 +119,10 @@ def script(d, panel):
     assert rows and rows[0].target == pid and rows[0].source == f"cc:0:{K1}"
     say(f"chip clicked: node_mode saved, {len(rows)} rows on {node}; K1 → {rows[0].target}")
 
-    # a route at rest
-    assert table.node_holds(route)
-    still = yield from _span(deck, pid, d, 30)
-    say(f"the route rests: {pid} moved {still:.6f} over 30 frames")
-    assert still == 0.0
+    # the route still rides on the param K1 holds
+    still = yield from _span(deck, pid, d)
+    say(f"under node mode: {pid} moved {still:.3f} over 60 frames")
+    assert still > 0.01
     assert any(b is route for b in table.routes()) and route.to_json() == saved
 
     # the knob moves the param
@@ -146,11 +145,11 @@ def script(d, panel):
     say(f"ring after the param went to 0.50: {ring} ({len(out.sent) - mark} messages since)")
     assert ring is not None and abs(ring - 0.5 * 127) <= 3
 
-    # leave, by the chip that says so: the route comes back, unedited
+    # leave, by the chip that says so: the route goes on, unedited
     yield from d.wait(2)
     yield from d.click(CHIP)
     yield from d.wait(3)
-    assert not table.node_rows(ROLE) and not table.node_holds(route)
+    assert not table.node_rows(ROLE)
     assert deck.loaded_patch.node_mode.of(1, "midi") is None
     back = yield from _span(deck, pid, d)
     say(f"left: no rows, route as saved {route.to_json() == saved}, {pid} moved {back:.3f}")
