@@ -9,9 +9,6 @@
   "hyperspace-python/pyproject.toml": {
    "provenance": 1
   },
-  "hyperspace-python/tests/conftest.py": {
-   "provenance": 1
-  },
   "hyperspace-python/tests/fixtures/time-displace-488/timedisplace488.glsl": {
    "provenance": 1
   },

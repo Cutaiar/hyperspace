@@ -7,15 +7,18 @@ folder of their own in the library's `loadable/`, never loose into
 `loadable/` itself, and they appear in the list as
 `kinetic/<name>`.
 
-The library is the folder `[library] path` names in
-`~/Hyperspace/config.toml` (the shared Drive folder), not `~/Hyperspace`:
+The app does not list the Leap (`docs/DEBT.md`, `leap-not-listed`), so
+the hand routes rest; the pad routes play.
+
+The library is the folder `library.path` names in
+`~/Hyperspace/machine.json` (the shared Drive folder), not `~/Hyperspace`:
 the app never lists patches there. From `hyperspace-python/`:
 
 ```bash
 uv run python tools/copy_patches.py kinetic
 ```
 
-It reads `[library] path` as the app does, and copies nothing when none is
+It reads `library.path` as the app does, and copies nothing when none is
 set, when the folder it names is not there (it is never created), or when
 it is `~/Hyperspace` itself. It never overwrites: a patch the library
 already has is left alone, and one that differs from this repo's (edited
@@ -33,7 +36,7 @@ and fails on any note or dropped route, and runs the command above.
 
 ## The grip is each preset's own
 
-The hand rig (plan 60, `grip.*`) is saved in a preset, and a preset that
+The hand rig (`grip.*`) is saved in a preset, and a preset that
 names none of it loads with the grip off. Two presets here take hold of
 the shape, each its own way:
 
@@ -100,9 +103,8 @@ face of the tesseract.
 | Roll the left hand | 4D depth of the tesseract |
 
 Channel A's bin names `camera:FaceTime HD Camera`. If the Mac's camera has
-another name, pick it on the MEDIA page and save. The camera needs its
-`[[devices]]` entry in `config.toml` (`role = "camera"`, `kind = "camera"`).
-With no camera the backdrop is empty and the tesseract's faces are plain.
+another name, pick it on the MEDIA page and save. The camera is one of the
+app's own devices (role `camera`), always listed. With no camera the backdrop is empty and the tesseract's faces are plain.
 
 ### kinetic-wand: a Joy-Con or DualSense as a wand
 

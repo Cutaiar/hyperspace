@@ -1,7 +1,7 @@
 """The two decks and the crossfade between them: the meta controller's, on GRAPH's head.
 
 Which deck is on air and how far the fader is across are one thing for the
-whole rig, like the clock and the recorder. So the decks' block sits on the
+whole app, like the clock and the recorder. So the decks' block sits on the
 head beside theirs (`ui_graph._head`), as tall as they are, `BLOCK_W` ×
 `BLOCK_H`:
 

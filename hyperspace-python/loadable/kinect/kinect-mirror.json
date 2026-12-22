@@ -98,11 +98,11 @@
  "media": {
   "channels": {
    "a": [
-    "kinect:room/depth"
+    "kinect:kinect-360/depth"
    ],
    "b": [
-    "kinect:room/depth",
-    "kinect:room/color"
+    "kinect:kinect-360/depth",
+    "kinect:kinect-360/color"
    ]
   }
  },
@@ -163,7 +163,7 @@
    },
    {
     "kind": "cloud",
-    "device": "room"
+    "device": "kinect-360"
    },
    {
     "kind": "camera"

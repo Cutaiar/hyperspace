@@ -8,8 +8,11 @@ receives the first two and sends the third.
 - ``s1``, Syphon: the sending end is the app's own `media.publish.SyphonOut`
   (the texture handed to a Syphon server, copied on the GPU into the server's
   IOSurface); the receiving end is the app's own `media.syphon.SyphonSource`
-  (a Syphon client's rectangle texture). The server is found by name in
-  Syphon's directory while the processes set up.
+  (a Syphon client's rectangle texture), reading the server's frame at
+  every reader frame or only on Syphon's new-frame signal (`run`'s
+  ``--read``); ``paced``, every frame with the signals' times heard by a
+  `media.remote.Pace`, which the reader's loop sleeps by. The server is found by name in Syphon's directory while the
+  processes set up.
 - ``s2``, raw IOSurface: the sending end makes a global IOSurface and sends
   its id; each frame its picture is blitted into the surface, or drawn into
   it directly when the sender draws there (`Out.fbo`, the thumbnail atlas),
@@ -18,7 +21,8 @@ receives the first two and sends the third.
 - ``s3``, shared memory: the sending end is the app's own
   `media.publish.NdiOut`, its double pixel-pack-buffer readback, sending
   through a `common.ShmSender` instead of NDI; the receiving end copies the
-  newest slot out and uploads it.
+  newest slot out and uploads it, and hears when each frame landed (the
+  ring's signals) as a Syphon reader hears Syphon's.
 
 A receiving end hands back a `media.frame.MediaFrame` the app's
 `media_tex.MediaTextures` turns into a texture, so the cost of that last
@@ -33,6 +37,7 @@ import moderngl
 from . import common as C
 
 OPTIONS = ("none", "s1", "s2", "s3")
+READS = ("every", "signal", "paced")     # how a Syphon reader reads (`SyphonIn`)
 NEEDS_MACOS = frozenset({"s1", "s2"})
 
 
@@ -117,11 +122,16 @@ def find_syphon(name: str, poll, timeout: float = 10.0):
 
 
 class SyphonIn(In):
-    def __init__(self, desc, ctx, poll=lambda: None, **_):
+    """`every_frame`: the frame read at every `frame()`, not only on Syphon's
+    signal; `pace` (a `media.remote.Pace`) hears each signal's time."""
+
+    def __init__(self, desc, ctx, poll=lambda: None, every_frame=False, pace=None, **_):
         from hyperspace.media.syphon import SyphonSource
 
         found = find_syphon(desc["syphon"], poll)
-        self.src = SyphonSource(f"syphon:spike/{desc['syphon']}", lambda: found)
+        self.src = SyphonSource(f"syphon:spike/{desc['syphon']}", lambda: found,
+                                every_frame=every_frame,
+                                heard=pace.signal if pace is not None else None)
         self.src._opened()
 
     def frame(self):
@@ -199,13 +209,25 @@ class ShmOut(Out):
 
 
 class ShmIn(In):
-    def __init__(self, desc, ctx, **_):
+    """`pace` (a `media.remote.Pace`) hears when each frame landed, from the
+    ring's signals, as a Syphon reader's hears Syphon's; `signalled` counts
+    them."""
+
+    def __init__(self, desc, ctx, pace=None, **_):
         self.ring = C.ShmRing(desc["shm"])
         self.seq, self.last = 0, None
+        self.pace, self.signalled = pace, 0
+        self.landed: dict[int, int] = {}     # each frame heard, by its stamp: when it landed, ns
+        self.src = self             # where the reader looks for `signalled`, as on a Syphon reader
 
     def frame(self):
         from hyperspace.media.frame import MediaFrame
 
+        for q, stamp, t in self.ring.signals(self.signalled):
+            self.signalled = q
+            self.landed[stamp] = t
+            if self.pace is not None:
+                self.pace.signal(t / 1e9)
         seq, px = self.ring.read(self.seq)
         if px is not None:
             self.seq = seq

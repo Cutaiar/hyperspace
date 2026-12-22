@@ -3,11 +3,12 @@ elsewhere the panel's deck, and with no stack installed it says nothing where a 
 
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 
+from support.players_store import players_held
+
 from hyperspace import ui_players, undo
-from hyperspace.players import FILE, Duty
+from hyperspace.players import Duty
 from panel._4 import corner, drop, head, over, players_rig, real_stack, said
 
 
@@ -33,7 +34,7 @@ def test_cmd_z_over_the_players_board_is_the_meta_stack(tmp_path, monkeypatch):
         r.tick()
         assert meta.players.get(2).duty == Duty.ON_AIR
         assert meta.pointer("p2").deck is meta.on_air
-        assert json.loads((tmp_path / "small" / FILE).read_text())["duties"] == {}
+        assert players_held(tmp_path / "small")["duties"] == {}
         state = ui_players._state(r.panel)
         assert said(r) == "undid player 2 to off air", "the line under the lanes follows"
         assert not state["said_warn"]

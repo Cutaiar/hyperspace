@@ -1,0 +1,61 @@
+{
+  "decks": [
+    {
+      "deck": "deck 1",
+      "on_air": true,
+      "total_ms": 3.188,
+      "share": 0.191,
+      "nodes": [
+        {
+          "name": "accumulate.1.slot.1",
+          "ms": 0.677
+        },
+        {
+          "name": "flow.1.slot.1",
+          "ms": 0.672
+        },
+        {
+          "name": "combine.1.slot.1",
+          "ms": 0.394
+        },
+        {
+          "name": "combine.4.slot.1",
+          "ms": 0.241
+        },
+        {
+          "name": "combine.5.slot.1",
+          "ms": 0.228
+        },
+        {
+          "name": "combine.3.slot.1",
+          "ms": 0.219
+        },
+        {
+          "name": "mosh.1.slot.1",
+          "ms": 0.173
+        },
+        {
+          "name": "scale.1.slot.1",
+          "ms": 0.135
+        }
+      ],
+      "timed": 23,
+      "note": "",
+      "draws": true,
+      "errors": []
+    },
+    {
+      "deck": "deck 2",
+      "on_air": false,
+      "total_ms": 0,
+      "share": 0.0,
+      "nodes": [],
+      "timed": 0,
+      "note": "",
+      "draws": false,
+      "errors": []
+    }
+  ],
+  "owner": {},
+  "kind": "gpu_ms_median_of_last_60_frames"
+}

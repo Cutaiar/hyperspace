@@ -1,6 +1,8 @@
-"""Devices as members of node groups: a group carries device entries, a spawn
-lands them in the environment's device list once by role, and the interface
-groups are an interface and one analyzer per input."""
+"""A group's older `devices` key: it carries device entries, and a spawn lands
+them on the device store once by role. The interface groups the build writes
+carry `analyzers`, one per input, on the interface's detected role.
+
+DEBT: spawn-device-fields-beyond-an-analyzers"""
 
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ from support.graph_edit import panel_edit
 from support.graph_groups import spawned
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import interfaces, loadable, patches, ui_graph
+from hyperspace import groupmeta, interfaces, loadable, patches, ui_graph
 from hyperspace.devices import DeviceRegistry
 from hyperspace.library import PATCHES
 
@@ -25,6 +27,13 @@ def _doc(devices, routes=()):
             "macros": {}, "lfos": [], "envs": [], "ports": [], "layout": {},
             patches.DEVICES: devices}
 
+
+# a group in the older form: an interface's entry and an analyzer per input
+OLD_SCARLETT = {**{k: v for k, v in interfaces.group_doc(SCARLETT).items() if k != groupmeta.ANALYZERS},
+                patches.DEVICES: [{"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20",
+                                   "channels": 0, "rate": 0},
+                                  *({"role": f"scar-{k}", "kind": "analyzer", "source": "scarlett",
+                                     "taps": [[k, 1.0]], "name": ""} for k in range(1, 19))]}
 
 KIT = [{"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20"},
        {"role": "scar-1", "kind": "analyzer", "source": "scarlett", "taps": [[1, 1.0]]}]
@@ -60,13 +69,13 @@ def test_another_unit_suffixes_every_device_and_the_rows_on_them():
     assert KIT[1]["role"] == "scar-1", "the patch's own entries are untouched"
 
 
-def test_each_device_lands_once_by_role_and_one_set_up_differently_keeps_the_environments():
+def test_each_device_lands_once_by_role_and_one_set_up_differently_keeps_this_macs():
     listed = [{"role": "scarlett", "kind": "audio-in", "device": "Scarlett 18i20", "enabled": True},
               {"role": "scar-1", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]]}]
     plan = patches.device_plan(KIT, listed)
     assert plan.add == () and plan.same == ("scarlett",)
     assert list(plan.differ) == ["scar-1"] and plan.differ["scar-1"][0]["taps"] == [[2, 1.0]]
-    assert "kept as this environment has them" in plan.words
+    assert "kept as this Mac has them" in plan.words
     plan = patches.device_plan(KIT, [])
     assert [e["role"] for e in plan.add] == ["scarlett", "scar-1"]
     assert plan.words == "added scarlett, scar-1"
@@ -87,28 +96,29 @@ def test_a_group_of_devices_alone_stands_in_the_file():
     assert "devices" not in plain, "a group with no device writes no key"
 
 
-@pytest.mark.parametrize("face, n, first", [(SCARLETT, 18, "mic / line 1"), (FL, 16, "insert 1")])
-def test_an_interface_group_is_the_interface_and_an_analyzer_per_input(face, n, first):
+@pytest.mark.parametrize("face, n, first, source", [(SCARLETT, 18, "mic / line 1", "scarlett-18i20"),
+                                                     (FL, 16, "insert 1", "blackhole-16ch")])
+def test_an_interface_group_is_an_analyzer_per_input_on_its_detected_role(face, n, first, source):
     doc = interfaces.group_doc(face)
-    assert patches.check(doc) == []
-    devs = doc[patches.DEVICES]
-    assert devs[0] == {"role": face.role, "kind": "audio-in", "device": face.device,
-                       "channels": 0, "rate": 0}
-    analyzers = devs[1:]
-    assert len(analyzers) == n and analyzers[0]["channel"] == first
-    assert [a["role"] for a in analyzers[:2]] == [f"{face.prefix}-1", f"{face.prefix}-2"]
-    assert all(a["source"] == face.role and a["taps"] == [[k, 1.0]]
-               for k, a in enumerate(analyzers, start=1))
+    assert patches.check(doc) == [] and patches.DEVICES not in doc
+    held = doc[groupmeta.ANALYZERS]
+    assert groupmeta.refusals(held) == []
+    assert face.source == source
+    assert len(held) == n and list(held)[:2] == [f"{face.prefix}-1", f"{face.prefix}-2"]
+    assert held[f"{face.prefix}-1"]["name"] == first
+    assert all(a == {"source": source, "taps": [[k, 1.0]], "name": face.channels[k - 1]}
+               for k, a in enumerate(held.values(), start=1))
     assert interfaces.by_slug(face.slug) is face
 
 
 class _Store:
-    """The device list's surface a landing uses: its entries, and adopt."""
+    """The device store's surface a landing uses (as `detected.DeviceSet`'s): its
+    entries, and adopt."""
 
     def __init__(self, raw=()):
         self.raw = [dict(e) for e in raw]
 
-    def adopt(self, entry):
+    def hold(self, entry):
         self.raw.append(dict(entry))
         return entry["role"]
 
@@ -123,8 +133,7 @@ def _registry(store, relist):
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
     (shell_rig.lib.home / PATCHES).mkdir(exist_ok=True)
-    doc = interfaces.group_doc(SCARLETT)
-    (shell_rig.lib.home / PATCHES / f"{SCARLETT.slug}.json").write_text(json.dumps(doc))
+    (shell_rig.lib.home / PATCHES / f"{SCARLETT.slug}.json").write_text(json.dumps(OLD_SCARLETT))
     relists = []
     shell_rig.panel.devices = shell_rig.api.devices = _registry(_Store(), lambda: relists.append(1))
     shell_rig.relists = relists
@@ -135,7 +144,7 @@ def _groups(rig):
     return rig.panel.library.loaded_patch.groups
 
 
-def test_spawning_an_interface_group_lands_its_devices_once_and_the_group_on_the_canvas(rig):
+def test_spawning_an_older_interface_group_lands_its_devices_once_and_the_group_on_the_canvas(rig):
     store = rig.panel.devices.store
     assert spawned(rig, SCARLETT.slug) is None
     assert [e["role"] for e in store.raw][:3] == ["scarlett", "scar-1", "scar-2"]
@@ -178,8 +187,8 @@ def test_updating_a_mixed_groups_patch_keeps_its_devices(rig):
     assert e.save_patch(g["id"], "kick wash") is None
     back = rig.lib.read_patch("kick-wash")[patches.DEVICES]
     assert back == [KIT[0], {**KIT[1], "taps": [[2, 1.0]], "enabled": False}], \
-        "the environment's; an entry that is off stays off where it lands new"
-    store.raw = []                                # a fresh list: the patch's own stand
+        "the store's; an entry that is off stays off where it lands new"
+    store.raw = []                                # nothing held: the patch's own stand
     assert e.save_patch(g["id"], "kick wash") is None
     assert [d["role"] for d in rig.lib.read_patch("kick-wash")[patches.DEVICES]] == \
         ["scarlett", "scar-1"]

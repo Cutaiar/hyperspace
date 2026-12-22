@@ -3,15 +3,15 @@ channels, whether it is there, and the analyzers listening to it as rows, each
 with its name, the channels it taps, its band preset and a delete, and an
 add-analyzer action.
 
-An analyzer is an entry of the shared device list, so the pane reads it and edits
+An analyzer is the meta controller's, so the pane reads it and edits
 it through the panel's client alone (`ui_client.PanelClient`): the rows are
 `PanelClient.interface`'s and each row's band preset `PanelClient.band_patch`'s, and
 every edit is a device verb sent as a command (`surface.analyzers`: ``rename``,
-``retap``, ``add_analyzer``, ``band_patch``), which lands through the list's own
-calls in the next scene-setter slot: the device reopens, the engine's `Listener`
-keeps its layout and knobs, and the other Mac follows. A delete asks the engine's
+``retap``, ``add_analyzer``, ``band_patch``), which lands through the device set's
+own calls in the next scene-setter slot: the device reopens, and the engine's
+`Listener` keeps its layout and knobs. A delete asks the engine's
 removal question (a ``drop`` of the analyzer's node, `PanelClient.ask`). The name, the taps and the source are
-the entry's and outlast a relaunch; which band preset an analyzer is on is the
+the meta controller's and outlast a relaunch; which band preset an analyzer is on is the
 engine's `Control`'s, for the run only.
 
 The functions that edit take the panel and send; what the engine refused, or said
@@ -37,11 +37,11 @@ NO_ANALYZERS = "no analyzer listens to this interface yet"
 NEW_PRESET = "new patch"
 ADD = "add"
 ADD_TIP = ("Add an analyzer on this interface: its channel and its band patch, set here "
-           "and changed any time. It is listed with the interface on every Mac.")
+           "and changed any time. It is this Mac's; a group carries it to another.")
 NAME_HINT = "name"
 NAME_TIP = "What this analyzer is called, on the canvas and in the route picker. Enter keeps it."
 REMOVE = "×"
-REMOVE_TIP = "Remove this analyzer from the device list (asks first: its routes rest)"
+REMOVE_TIP = "Remove this analyzer from the meta controller (asks first: its routes rest)"
 CHANNELS_TIP = ("The channels this analyzer listens to, summed to one. An even share stays "
                 "even as you pick; gains set by hand stay as they are. One channel stays.")
 GONE_TIP = "The interface has no channel {c}: click to drop it."
@@ -76,7 +76,7 @@ def read(panel, role: str) -> dict:
 
 
 def editable(panel) -> bool:
-    """Has this Mac a device list to edit (`PanelClient.editable`)?"""
+    """Has this Mac analyzers to edit (`PanelClient.editable`)?"""
     client = ui_client.of(panel)
     return client is not None and client.editable()
 
@@ -106,8 +106,8 @@ def _send(panel, cmd: Command, label: str) -> None:
 
 
 def rename(panel, role: str, name: str) -> None:
-    """Give analyzer `role` the name `name` (the ``rename`` verb): its entry's name on
-    the shared device list. What it was refused in, or that it was cut, is said."""
+    """Give analyzer `role` the name `name` (the ``rename`` verb): its name in
+    the meta controller. What it was refused in, or that it was cut, is said."""
     _send(panel, Command("rename", role, {"name": name}), f"rename {role}")
 
 
@@ -141,15 +141,16 @@ def add_analyzer(panel, device, preset: str | None = None) -> None:
     _send(panel, Command("add_analyzer", device.role, args), f"add an analyzer on {device.role}")
 
 
-def remove_analyzer(panel, role: str) -> None:
+def remove_analyzer(panel, role: str) -> ui_client.Asked:
     """Ask the engine's removal question for analyzer `role` (a ``drop`` of its node,
-    which the panel's modal draws). What it was refused in is said."""
+    which the panel's modal draws), queued: what it was refused in is said
+    when its reply is heard."""
     client = ui_client.of(panel)
     if client is None:
         _said(panel, NO_LIST)
-        return
-    reply = client.ask(Command("drop", f"device:{role}"), label=f"remove {role}")
-    _said(panel, "" if reply.ok or reply.refusal is None else reply.refusal.words)
+        return ui_client.Asked.now(None)
+    return client.ask(Command("drop", f"device:{role}"), label=f"remove {role}",
+               heard=lambda r: _said(panel, "" if r.ok or r.refusal is None else r.refusal.words))
 
 
 # ---- drawing ----
@@ -298,7 +299,7 @@ def _add_row(panel, device, can_preset: bool) -> None:
 
 def body(panel, device) -> None:
     """The side pane's view of interface `device` (its node's ref, read for its role
-    alone). With no device list on this Mac its rows are shown and disabled."""
+    alone). With no analyzers to edit on this Mac its rows are shown and disabled."""
     st = state(panel)
     got = read(panel, device.role)
     n, last = int(got["channels"]), str(got["last"])

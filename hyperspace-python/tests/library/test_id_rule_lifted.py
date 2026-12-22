@@ -265,7 +265,7 @@ def test_a_send_spelled_any_other_way_is_reported_and_its_file_left(tmp_path, te
 
 
 def _seeding(tmp_path, monkeypatch, listed):
-    from hyperspace import devicelist
+    from tools.migration import devicelistfile as devicelist
 
     home, lib = tmp_path / "machine", tmp_path / "Drive"
     (lib / "loadable").mkdir(parents=True)
@@ -275,7 +275,7 @@ def _seeding(tmp_path, monkeypatch, listed):
         f'[library]\npath = "{lib}"\n[bridge]\nenabled = true\n'
         "send = ['param:delay.hz', \"lane:3\"]\n")
     if listed is not None:
-        (lib / devicelist.FILE).write_text(devicelist._text(listed))
+        (lib / devicelist.FILE).write_text(devicelist.text(listed))
     lifts, problems = machine_plan(home, lib)
     assert problems == []
     return home, lib, lifts
@@ -291,7 +291,7 @@ def machine_plan(home, lib):
                          ids=["no shared list", "a shared list"])
 def test_the_device_seed_and_its_sends_are_one_write_of_the_shared_list(
         tmp_path, monkeypatch, listed):
-    from hyperspace import devicelist
+    from tools.migration import devicelistfile as devicelist
     from tools.migration import machine
 
     home, lib, lifts = _seeding(tmp_path, monkeypatch, listed)

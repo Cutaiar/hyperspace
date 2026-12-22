@@ -4,6 +4,7 @@ the bare rows."""
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
@@ -11,8 +12,8 @@ import pytest
 from support.device_inputs import APC, LAUNCH, build, entries, frame  # noqa: F401
 from support.midi import note
 
-from hyperspace import apc40, devices, routing, ui
-from hyperspace.devicelist import DeviceList, midi_entry
+from hyperspace import apc40, detected, devices, routing, ui
+from hyperspace import devicecatalog as cat
 from hyperspace.routing import SHIFT_PARAM, Binding
 from hyperspace.surface.rows import source_schemes
 
@@ -41,7 +42,7 @@ def test_schemes_wants_and_row_schemes_follow_the_listed_devices_in_order(build)
     assert r.router.schemes()[-1] == "wand1"
     r.learn.arm("shape.1.bright", "wand1")
     assert r.learn.accepts("wand1:tilt") and not r.learn.accepts("hand:left.x")
-    # a patch row on a scheme no device of this environment publishes is a dormant
+    # a patch row on a scheme no open device publishes is a dormant
     # performer, not dropped, and the page still offers it
     r.table.add(Binding("osc:3", "instances.1.amplitude", "push", 0.5))
     assert r.table.owner("instances.1.amplitude").source == "osc:3"
@@ -80,11 +81,10 @@ def test_the_desk_whose_profile_wrote_the_table_owns_the_bare_rows_and_shift(bui
         [entries(apc=False)[0]], devices.Context(table=NS(profile="apc40", midi_roles=())))
     assert only.midi_roles() == ("launch",)           # its only desk: it owns them
 
-    # adopted above the APC40, a generic box still leaves it the first midi role
-    store = DeviceList(tmp_path, seed=[])
-    store.adopt(midi_entry("Launch Control XL"))
-    store.adopt(midi_entry("Akai APC40"))
-    listed, _, _ = store.checked()
+    # plugged in before the APC40, a generic box still leaves it the first midi role
+    found = detected.Detector(tmp_path, scans={}, usb=None)
+    found.take([cat.Found(cat.MIDI, "Launch Control XL"), cat.Found(cat.MIDI, "Akai APC40")])
+    listed, _, _ = detected.DeviceSet(found).checked()
     reg = devices.DeviceRegistry(listed, devices.Context())
     assert reg.midi_roles()[0] == "apc40"
 
@@ -101,7 +101,8 @@ def test_the_factory_bindings_and_every_library_patch_load_quietly_with_two_desk
               bindings=text)
     t = r.table
     assert t.notes == [] and t.said == "" and not t.refused and t.error == ""
-    assert r.path.read_text() == text
+    assert json.loads(r.path.read_text()) == json.loads(text)       # the rows as they were…
+    assert r.path.stat().st_mtime_ns == r.written                   # …never rewritten
     assert all(not b.device for b in t.midi())
     assert len(r.devices.get("apc40").io.bindings) == len(t.midi())
     lib = r.lib
@@ -110,5 +111,6 @@ def test_the_factory_bindings_and_every_library_patch_load_quietly_with_two_desk
         frame(r)
         assert lib.loaded_patch.desk_notes == [], name
         assert not lib.is_dirty("loadable"), name
-    assert r.path.read_text() == text                # never rewritten
+    assert json.loads(r.path.read_text()) == json.loads(text)       # the rows as they were…
+    assert r.path.stat().st_mtime_ns == r.written                   # …never rewritten
     assert not r.notes                               # the registry said nothing either

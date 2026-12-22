@@ -39,7 +39,7 @@ Rect = tuple[float, float, float, float]       # x0, y0, x1, y1 in screen (= mou
 Action = Iterator[None]
 
 # the widgets whose rect a driver can find (the ones ui.py and its pages draw)
-WIDGETS = ("button", "small_button", "invisible_button", "checkbox", "combo", "begin_combo",
+WIDGETS = ("button", "small_button", "invisible_button", "checkbox", "combo", "begin_combo", "collapsing_header",
            "slider_int", "slider_float", "drag_int", "drag_float", "selectable",
            "input_text", "input_text_with_hint", "input_int", "input_float")
 
@@ -85,7 +85,7 @@ class Driver:
             lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
             r = ((lo.x, lo.y, hi.x, hi.y), imgui.get_frame_count())
             seen[label] = r
-            key = label.split("##", 1)[1] if "##" in label else label
+            key = label.split("##", 1)[1].lstrip("#") if "##" in label else label     # "###id" too
             if "##" in label:
                 seen[key] = r
             if self.revealing in (label, key) and not _whole_in_view(lo, hi):

@@ -5,9 +5,9 @@ from __future__ import annotations
 from hyperspace import graph as G
 
 
-def test_a_show_with_every_cable_standing_writes_no_meta():
-    """The environment as it ships writes nothing (a factory show's file is as it
-    was); a hand-edited `rig` that is not wires is left out, never an error."""
+def test_every_cable_standing_writes_no_cuts():
+    """Every cable standing writes nothing (a factory patch's file is as it
+    was); a hand-edited cut that is not a wire is left out, never an error."""
     assert G.BusCuts().to_json() == {}
     bus_cuts = G.BusCuts().cutting(G.bus_wire(2, "image")).cutting(G.bus_wire(1, "image"))
     assert bus_cuts.to_json() == {"cut": [{"from": "output.all.image", "to": "output.1.image"},

@@ -316,6 +316,7 @@ def test_a_failing_flip_read_costs_one_thumbnail_not_the_frames_end(ctx, monkeyp
     """`_thumbnails` never raises: a mask's flag is read inside the per-node
     guard, so the others are copied and `end_frame` still runs."""
     r = _mask_renderer(ctx, _sources(), FG_ONLY, worker=FakeWorker(_top()))
+    r.thumbs.clock = Clock()       # a slow frame must not age the wish out (`THUMB_DROP_S`)
 
     def boom(node, frame):
         raise RuntimeError("no flag")
@@ -343,15 +344,18 @@ def test_a_file_that_does_not_compile_shows_the_plain_card_and_says_why(ctx, tmp
 
 
 @pytest.mark.slow
+@pytest.mark.usefixtures("every_frame")
 def test_a_small_fields_thumbnail_fills_its_grey(ctx):
     """Rings at Scale 1/16 count to about 0.06 at the corners: shown as it
     is, a thumbnail of it would be mid-grey everywhere. The thumbnail scales
-    the field to its own range, so its corners are white again."""
+    the field to its own range, so its corners are white again, once the
+    measure has been read (`FIELD_RANGE_LAG` frames after it is made)."""
     on = {**FIELD_ON, "rings": {"on": True, "scale": 0.0625}}
     r = _field_rig(ctx, FIELD_BASIC, on)
     _field_draw(ctx, r)
-    r.thumbs.want({"rings.1.slot.1": "picture"})
-    _field_draw(ctx, r)
+    for _ in range(render.FIELD_RANGE_LAG + 2):
+        r.thumbs.want({"rings.1.slot.1": "picture"})
+        _field_draw(ctx, r)
     tex = r.thumbs.get("rings.1.slot.1")
     assert tex is not None
     w, h = tex.size
@@ -642,8 +646,7 @@ def test_each_node_is_copied_25_times_a_second_and_never_dimmed_between(fps, req
 
 @pytest.mark.slow
 def test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail(ctx, monkeypatch):
-    """`_thumb_gain` reads a field back (a stall) every `FIELD_RANGE_EVERY`
-    frames. Counted per thumbnail, two field nodes measured each other every
+    """`_thumb_gain` measures a field every `FIELD_RANGE_EVERY` frames. Counted per thumbnail, two field nodes measured each other every
     15 frames, seven every four: a stall nearly every frame (field-wave-slow).
     Counted per frame, each field is measured once per `FIELD_RANGE_EVERY`."""
     section = _field_wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
@@ -653,14 +656,34 @@ def test_field_thumbnails_measure_their_range_per_frame_not_per_thumbnail(ctx, m
     # (the frames are counted here, not the thumbnails' own 25 Hz: tests/render/test_graph_pictures.py)
     monkeypatch.setattr(PreviewTextures, "due", lambda self, name, how, now: True)
     calls = []
-    real = r.fx.field_range
-    monkeypatch.setattr(r.fx, "field_range", lambda tex: calls.append(1) or real(tex))
+    real = r.fx.field_range_begin
+    monkeypatch.setattr(r.fx, "field_range_begin", lambda tex, buf: calls.append(1) or real(tex, buf))
     frames = render.FIELD_RANGE_EVERY + 1
     for _ in range(frames):
         r.thumbs.want({"rings.1.slot.1": "picture", "spokes.1.slot.1": "picture"})
         _field_draw(ctx, r)
     assert set(r._field_gains) == {"rings.1.slot.1", "spokes.1.slot.1"}
     assert len(calls) == 2 * 2      # each: first seen, then once FIELD_RANGE_EVERY on
+
+
+@pytest.mark.slow
+def test_a_field_thumbnails_range_is_read_frames_after_it_is_measured(ctx, monkeypatch):
+    """The measure is copied into a buffer by the GPU and read `FIELD_RANGE_LAG`
+    frames later, never in the frame that asked: a read straight after waits
+    for the GPU's whole queue. Until it is read the gain is 1."""
+    section = _field_wired(("scene", "displace.1.slot.1.image"), ("rings.1.slot.1", "displace.1.slot.1.field"),
+                           ("displace.1.slot.1", "output.1.image"), nodes=("rings", "displace"))
+    r = _field_rig(ctx, section, FIELD_ON)
+    monkeypatch.setattr(PreviewTextures, "due", lambda self, name, how, now: True)
+    reads = []
+    real = r.fx.field_range_end
+    monkeypatch.setattr(r.fx, "field_range_end", lambda buf: reads.append(len(reads)) or real(buf))
+    for k in range(render.FIELD_RANGE_LAG + 2):
+        r.thumbs.want({"rings.1.slot.1": "picture"})
+        _field_draw(ctx, r)
+        if k < render.FIELD_RANGE_LAG:
+            assert not reads and r._field_gains["rings.1.slot.1"]["gain"] == 1.0
+    assert reads == [0] and r._field_gains["rings.1.slot.1"]["issued"] is None
 
 
 @pytest.mark.slow

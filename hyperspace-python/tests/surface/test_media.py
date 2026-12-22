@@ -14,11 +14,11 @@ from types import SimpleNamespace as NS
 
 import pytest
 from support.loadable import have_channels
-from support.media_library import FakeDevices, FakeFolder, FakeStore, entry
+from support.media_library import FakeDevices, FakeFolder, entry
 from support.undo import DT, SETTLE, boot
 
+from hyperspace import devicesettings, surface, undo
 from hyperspace import graph as G
-from hyperspace import surface, undo
 from hyperspace.media import publish, record
 from hyperspace.media.channels import BIN
 from hyperspace.outputs import Slot
@@ -153,18 +153,18 @@ def test_the_folder_read_lists_its_stills_and_clips_until_the_scan_moves(rig):
         assert read(rig.performer).code == ROLE
 
 
-def test_find_ndi_adds_the_entry_once_and_turns_it_on_here(rig):
-    _refused(rig, Command("find_ndi", "", {"on": True}), REFUSED)      # no device list
-    store = FakeStore()
-    rig.api.devices = devices = FakeDevices({"ndi:Resolume": NS(status="connected")}, store)
+def test_find_ndi_turns_the_apps_own_receiver_on_and_off_on_this_mac(rig, tmp_path):
+    _refused(rig, Command("find_ndi", "", {"on": True}), REFUSED)      # no device settings
+    rig.api.devices = devices = FakeDevices({"ndi:Resolume": NS(status="connected")}, tmp_path)
     assert rig.api.media_feeds(rig.panel) == {"feeds": [["ndi:Resolume", "connected"]],
-                                              "ndi": False}
+                                              "ndi": True}
+    got = _send(rig, Command("find_ndi", "", {"on": False}))
+    assert got.ok and got.results[0]["said"] == "stopped looking for NDI senders"
+    assert devicesettings.stored(tmp_path, "ndi") == {"enabled": False} and devices.relisted
+    assert rig.api.media_feeds(rig.panel)["ndi"] is False
     got = _send(rig, Command("find_ndi", "", {"on": True}))
     assert got.ok and got.results[0]["said"].startswith("looking for NDI senders")
-    assert store.raw == [M.NDI_ENTRY] and devices.relisted
     assert rig.api.media_feeds(rig.panel)["ndi"] is True
-    assert _send(rig, Command("find_ndi", "", {"on": False})).ok
-    assert rig.api.media_feeds(rig.panel)["ndi"] is False and len(store.raw) == 1
     _refused(rig, Command("find_ndi", "", {"on": "yes"}), BAD_VALUE)
     _refused(rig, Command("find_ndi", "", {"on": True}), ROLE, c=rig.performer)
 
@@ -178,6 +178,51 @@ def test_an_output_sends_over_ndi_by_its_number(rig):
     assert rig.api.media_outputs(rig.panel)[0]["name"] == publish.default_ndi_name(1)
     _refused(rig, Command("send_ndi", "2", {"on": True}), REFUSED)     # no window: the config's
     _refused(rig, Command("send_ndi", "7", {"on": True}), NOTHING)
+
+
+def test_an_output_publishes_over_syphon_by_its_number(rig, monkeypatch):
+    rig.api.outputs = slots = [Slot(1), Slot(2, window=False, syphon="td")]
+    monkeypatch.setattr(publish, "syphon_missing", lambda: "")
+    got = _send(rig, Command("send_syphon", "1", {"on": True}))
+    assert got.ok and got.results[0]["name"] == publish.default_syphon_name(1)
+    assert slots[0].syphon_asked == publish.default_syphon_name(1) and slots[1].syphon_asked is None
+    assert _send(rig, Command("send_syphon", "1", {"on": False})).results[0]["name"] == ""
+    _refused(rig, Command("send_syphon", "2", {"on": True}), REFUSED)     # no window: the config's
+    _refused(rig, Command("send_syphon", "7", {"on": True}), NOTHING)
+    _refused(rig, Command("send_syphon", "1", {"on": "yes"}), BAD_VALUE)
+    _refused(rig, Command("send_syphon", "1", {"on": True}), ROLE, c=rig.performer)
+    monkeypatch.setattr(publish, "syphon_missing", lambda: publish.NO_SYPHON)
+    assert _refused(rig, Command("send_syphon", "1", {"on": True}), REFUSED) == publish.NO_SYPHON
+    assert slots[0].syphon_asked == ""                                   # the off above, untouched
+
+
+def test_the_recorder_says_each_start_it_tries_and_when_its_file_is_finished(rig):
+    rig.api.recorder = rec = FakeRecorder()
+    _frame(rig, 2)
+    seq = rig.api.watched.seq
+    rec.on, rec.status, rec.starts = True, "recording", 1
+    _frame(rig)
+    rec.on, rec.status, rec.finished = False, "idle", 1
+    _frame(rig, 2)
+    for n in (2, 3):                     # a start that fails, twice in the same words
+        rec.status, rec.starts = "error: could not start: no folder to record into", n
+        _frame(rig)
+    said = [e for e in rig.api.watched.log if e["seq"] > seq and e["kind"] == "recorder"]
+    assert [(e["on"], e["made"]) for e in said] == [(True, 0), (False, 1), (False, 1), (False, 1)]
+
+
+def test_the_recorders_events_name_its_file_and_the_files_it_finished(rig):
+    rig.api.recorder = rec = FakeRecorder()
+    rec.file, rec.done = "", []
+    _frame(rig, 2)
+    seq = rig.api.watched.seq
+    rec.on, rec.starts, rec.file = True, 1, "b.mp4"
+    _frame(rig)
+    rec.finished, rec.done = 1, ["a.mp4"]          # an earlier file, finished while b records
+    _frame(rig)
+    said = [(e["file"], e["done"]) for e in rig.api.watched.log
+            if e["seq"] > seq and e["kind"] == "recorder"]
+    assert said == [("b.mp4", []), ("b.mp4", ["a.mp4"])]
 
 
 class FakeRecorder:

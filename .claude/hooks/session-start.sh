@@ -10,6 +10,7 @@
 #   SDK to build leapc-cffi against, and Linux torch is gigabytes of CUDA.
 #   UV_NO_GROUP stays set for the session: `uv run` re-syncs the default
 #   groups otherwise, and fails on leapc-cffi
+# - the compiled Mandelbrot search (tools/build_mandel.sh), as CI builds it
 # - a virtual display, :99, for GL and GLFW (CI wraps the run in xvfb-run;
 #   a session runs many commands, so it gets one display for all of them)
 set -euo pipefail
@@ -35,6 +36,9 @@ fi
 export UV_NO_GROUP="hands dream"
 cd "$CLAUDE_PROJECT_DIR/hyperspace-python"
 uv sync --locked
+if command -v cargo >/dev/null; then
+  tools/build_mandel.sh >/dev/null 2>&1 || echo "session-start: tools/build_mandel.sh failed" >&2
+fi
 
 # :99 answers: a server accepts a connection on its socket. Not "an Xvfb
 # runs" — one on another display, or a socket a dead server left, is not :99

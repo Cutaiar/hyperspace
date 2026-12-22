@@ -7,9 +7,10 @@ panel's table, whose differences from the factory's are its own
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from hyperspace import apc40, ui, ui_nav
-from hyperspace.routing import Binding, Bindings, bindings_path
+from hyperspace.routing import FILE, Binding, Bindings
 from tools.migration import bindings as M
 
 from ._3 import meta_rows
@@ -31,7 +32,7 @@ def _old_home(home, *more):
              {"source": "key:1", "target": "shape.1.plane.XY", "op": "toggle"},
              *more]
     home.mkdir(parents=True, exist_ok=True)
-    path = bindings_path(home)
+    path = (Path(home) / FILE)
     path.write_text(json.dumps({"schema": OLD, "profile": "apc40", "bindings": rows}))
     return path
 
@@ -136,7 +137,7 @@ def test_an_old_midi_map_machine_gets_the_panels_factory_keys(tmp_path):
             if r.enabled}
     assert rows["key:H"] == "ui.panel" and rows[DEVICE_ON] == "ui.panel"
     assert rows["key:0"] == "ui.tab.9"
-    assert not Bindings.load(bindings_path(tmp_path)).refused
+    assert not Bindings.load(Path(tmp_path) / FILE).refused
 
 
 def test_a_current_tables_row_on_a_navigation_id_is_left_where_it_is():

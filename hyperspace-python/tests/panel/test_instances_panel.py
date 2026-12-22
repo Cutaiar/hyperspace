@@ -85,6 +85,23 @@ def test_the_rows_past_the_count_show_only_with_more_than_one(tmp_path, monkeypa
         assert "instances.1.layout" not in d.rects and "instances.1.spacing" not in d.rects
 
 
+def test_the_nests_ratio_and_dive_show_only_with_more_than_one_level(tmp_path, monkeypatch):
+    with _pane(tmp_path, monkeypatch) as (r, d):
+        d.rect("instances.1.levels")                           # one copy can nest
+        assert "instances.1.ratio" not in d.rects and "instances.1.dive" not in d.rects
+        r.reg["instances.1.levels"].set(6)
+        d.run(d.wait(3))
+        assert r.view.nodes["instances.1"].levels == 6
+        lx0, ly0, _, _ = d.rect("instances.1.levels")
+        rx0, ry0, _, _ = d.rect("instances.1.ratio")
+        assert ly0 == ry0 and lx0 < rx0                        # one row, levels first
+        assert ui_fields.is_knob(r.panel, "instances.1.dive")
+        assert d.rect("instances.1.dive")[1] > ly0 and d.rect("instances.1.depth")[1] > ly0
+        r.reg["instances.1.count"].set(0)
+        d.run(d.wait(3))
+        assert "instances.1.levels" not in d.rects             # nothing drawn: nothing to nest
+
+
 def test_a_click_on_the_nodes_panel_writes_its_param(tmp_path, monkeypatch):
     with _pane(tmp_path, monkeypatch) as (r, d):
         was = bool(r.reg["instances.1.fit"].base)

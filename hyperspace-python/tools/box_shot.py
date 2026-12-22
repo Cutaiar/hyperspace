@@ -59,7 +59,7 @@ def main() -> None:
     r = demo.boot()
     box = box_demo.box_set(r)                         # a file with no box, then a synthetic sweep
     io = r.hands_io
-    panel = Panel(r.control, r.audio, bank=r.lib.install, registry=r.reg,
+    panel = Panel(r.control, r.audio, bank=r.lib.meta_state, registry=r.reg,
                   library=r.lib)
     panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = io, r.settings, r.output

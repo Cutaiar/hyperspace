@@ -21,7 +21,7 @@ def rig(shell_rig):  # noqa: F811
 
 def _kit(*, interface=True, analyzers=(("scar-1", "scarlett"), ("scar-2", "scarlett")),
          connected=True):
-    """The device list of a rig: an interface of four channels and one analyzer per
+    """A registry's devices: an interface of four channels and one analyzer per
     `(role, source)`."""
     eng = AudioEngine()
     ctx = D.Context(audio=eng)

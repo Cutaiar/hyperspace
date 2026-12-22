@@ -74,3 +74,25 @@ def test_a_tile_names_its_kind_in_the_registrys_words():
                      "audio-in": "audio in", "gamepad": "gamepad", "analyzer": "analyzer",
                      "no-such-kind": "no-such-kind"}
     assert all(devices.kind_words(k) for k in devices.kinds())
+
+
+def _vision(**t):
+    tracker = {"role": "room", "device": "Neural Engine", "ms": 6.4, "rate": 30.0, "wanted": True,
+               "said": "", **t}
+    return {"trackers": [tracker], "ane_w": 0.42, "gpu_w": 0.25, "gpu_busy": 0.12, "load_said": ""}
+
+
+def test_the_vision_card_says_its_cost_what_it_runs_on_and_the_hardware_s_load():
+    vis, ne, gpu = ui_system.vision_cards(_vision())
+    assert vis[:2] == ("Vision", "6.4 ms") and vis[2][0] == "Neural Engine · 30 /s · room"
+    assert ne[:2] == ("Neural Engine", "0.4 W") and ne[2][0] == ui_system.ANE_NO_SHARE
+    assert gpu[:2] == ("GPU", "12%") and gpu[2][0] == "busy · 0.2 W"
+
+
+def test_the_vision_card_says_why_it_has_no_figures():
+    vis, ne, gpu = ui_system.vision_cards({**_vision(wanted=False), "ane_w": None, "gpu_w": None,
+                                           "gpu_busy": None})
+    assert vis[1] == "—" and vis[2][0].startswith("not asked")
+    assert ne[1] == "—" and gpu[1] == "—" and gpu[2][0] == "busy"
+    vis, _, _ = ui_system.vision_cards(_vision(said="the infrared starts with the next frame"))
+    assert vis[1] == "—" and vis[2][0] == "the infrared starts with the next frame"

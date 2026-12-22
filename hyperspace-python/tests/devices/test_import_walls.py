@@ -65,14 +65,21 @@ def _names_osc(tree) -> list[str]:
 def test_only_osc_py_and_the_kind_table_name_the_osc_device():
     """The OSC device is named by `osc.py`
     and the registry's kind table (`devices.kinds`) — and by the hot
-    reloader's watch list, which lists every module — and nowhere else;
-    `app.py` not at all."""
+    reloader's watch list, which lists every module — and, as the meta
+    controller's own output, by the state that holds its entries (`metastore`'s
+    keys, `MetaState`) and the store that lists them for the registry
+    (`detected.META_KINDS`), each at module level or in that one class; nowhere
+    else, and `app.py` not at all."""
     naming = {str(p.relative_to(PKG)): _names_osc(ast.parse(p.read_text()))
               for p in PKG.rglob("*.py")}
     naming = {k: v for k, v in naming.items() if v}
-    assert sorted(naming) == ["devices.py", "hotreload.py", "osc.py"]
+    assert sorted(naming) == ["detected.py", "devices.py", "hotreload.py", "library.py",
+                              "metastore.py", "osc.py"]
     assert set(naming["devices.py"]) == {"kinds"}
     assert set(naming["hotreload.py"]) == {""}                   # MODULES
+    assert set(naming["detected.py"]) == {""}                    # META_KINDS
+    assert set(naming["metastore.py"]) == {""}                   # KEYS
+    assert set(naming["library.py"]) == {"MetaState"}            # its entries, saved
     assert re.search(r"\bosc\b", (PKG / "app.py").read_text(), re.IGNORECASE) is None
 
 

@@ -99,6 +99,71 @@ def test_the_drain_stops_at_its_cap_and_the_rest_wait_for_the_next_frame(rig):
     assert len(got) == client_device.MAX_BATCHES + 4 and all(r.ok for r in got)
 
 
+class _Spent:
+    """A clock for the drain that moves `ms` with each batch landed."""
+
+    def __init__(self, r, ms: float):
+        self.t, land = 0.0, r.api.land
+
+        def landing(batch, by):
+            self.t += ms / 1000.0
+            return land(batch, by)
+
+        r.api.land = landing
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def test_once_the_drain_has_spent_its_time_only_a_panels_batches_land(rig, monkeypatch):
+    monkeypatch.setattr(client_device, "_clock", _Spent(rig, client_device.BUDGET_MS * 0.6))
+    t = rig.api.hello("telephone")
+    panel = rig.api.hello("panel", role=surface.PANEL)
+    got = []
+    for _ in range(5):
+        _send(rig, t, _set("shape.1.bright", norm=0.5), answer=lambda r: got.append("t"))
+    for _ in range(3):
+        _send(rig, panel, _set("shape.1.speed", norm=0.5), answer=lambda r: got.append("p"))
+    _frame(rig)
+    assert got == ["t", "p", "p", "p"]          # in turn while in budget, then the panel's alone
+    assert len(rig.cd.waiting) == 4
+
+
+def test_a_batch_that_alone_spends_more_than_the_budget_still_lands(rig, monkeypatch):
+    monkeypatch.setattr(client_device, "_clock", _Spent(rig, client_device.BUDGET_MS * 5))
+    t = rig.api.hello("telephone")
+    got = []
+    for _ in range(3):
+        _send(rig, t, _set("shape.1.bright", norm=0.5), answer=got.append)
+    for n in (1, 2, 3):
+        _frame(rig)
+        assert len(got) == n and got[-1].ok
+
+
+def test_one_clients_backlog_never_holds_up_anothers_next_batch(rig, monkeypatch):
+    monkeypatch.setattr(client_device, "_clock", _Spent(rig, client_device.BUDGET_MS * 2))
+    flood, t = rig.api.hello("flood"), rig.api.hello("telephone")
+    got = []
+    for _ in range(client_device.QUEUE):
+        _send(rig, flood, _set("shape.1.bright", norm=0.5), answer=lambda r: got.append("f"))
+    _frame(rig)                                 # the flood's oldest spends the frame
+    _send(rig, t, _set("shape.1.speed", norm=0.3), answer=lambda r: got.append("t"))
+    _frame(rig)
+    assert got == ["f", "t"]                    # its turn comes before the flood's next
+    assert rig.reg["shape.1.speed"].norm == pytest.approx(0.3)
+
+
+def test_clients_take_turns_and_each_lands_its_own_in_the_order_it_sent_them(rig):
+    a, b = rig.api.hello("telephone"), rig.api.hello("plugin", role=surface.PLUGIN)
+    got = []
+    for v in (0.1, 0.2, 0.3):
+        _send(rig, a, _set("shape.1.bright", norm=v), answer=lambda r, v=v: got.append(("a", v)))
+    _send(rig, b, _set("shape.1.speed", norm=0.9), answer=lambda r: got.append(("b", 0.9)))
+    _frame(rig)
+    assert got == [("a", 0.1), ("b", 0.9), ("a", 0.2), ("a", 0.3)]
+    assert rig.reg["shape.1.bright"].norm == pytest.approx(0.3)
+
+
 def test_a_client_that_sends_faster_than_the_frame_lands_is_refused_busy(rig):
     t, other = rig.api.hello("telephone"), rig.api.hello("plugin", role=surface.PLUGIN)
     for _ in range(client_device.QUEUE):

@@ -11,7 +11,7 @@ import pytest
 from imgui_bundle import imgui
 from support.graphview import FakeDevice
 from support.modulator_wiring import rig as wiring_rig
-from support.ui_shell import frame
+from support.ui_shell import frame, landed
 
 from hyperspace import devices, graphview, learn, ui_client, ui_graph, ui_menu, ui_routing, undo
 from hyperspace.devices import Port
@@ -58,7 +58,7 @@ def cables(view, kind="route"):
 def drawn_route_from(panel, p, pick=None):
     """The Route from submenu of `p` as it is described (`ui_menu`): (the
     submenus, the items as (label, checked, enabled)); `pick` is the label
-    of the item that is clicked."""
+    of the item that is clicked, and what it asked lands."""
     m = ui_menu.Menu("test.route_from")
     ui_graph.route_from_menu(panel, p, m)
     opened = [r.label for r in m.walk() if r.kind == ui_menu.SUB]
@@ -67,6 +67,7 @@ def drawn_route_from(panel, p, pick=None):
     if pick is not None:
         m.pick(next((r.id for r in m.walk()
                      if r.kind == ui_menu.ITEM and r.label == pick), None))
+        landed(panel)
     return opened, items
 
 

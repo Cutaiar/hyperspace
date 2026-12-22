@@ -1,0 +1,32 @@
+{
+  "events": [
+    {
+      "t": 10.71,
+      "wait": 0,
+      "said": ""
+    },
+    {
+      "t": 11.71,
+      "wait": 0,
+      "said": ""
+    },
+    {
+      "t": 12.72,
+      "wait": 0,
+      "said": ""
+    },
+    {
+      "t": 13.72,
+      "wait": 0,
+      "said": ""
+    },
+    {
+      "t": 14.73,
+      "wait": 0,
+      "said": ""
+    }
+  ],
+  "noticed_as": "timeouts",
+  "close_s": 4.109,
+  "close_hung": false
+}

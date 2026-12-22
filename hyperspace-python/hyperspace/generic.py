@@ -8,9 +8,9 @@ learned control can show, and the controls' names. This one knows nothing
 about the device, so a second controller — a pad box, a fader bank, a
 keyboard's knobs — maps on the desk's Learn with no code:
 
-  * **No port of its own.** `PORT_MATCH` is None: the `[[devices]]` entry
-    names its port (``port = "nanoKONTROL"``, a substring of the name the
-    system gives it); an entry without one is an error line, never the
+  * **No port of its own.** `PORT_MATCH` is None: the device entry
+    names its port (detection gives it the name the system gives the port,
+    `detected.identity`); an entry without one is an error line, never the
     first port that happens to be there.
   * **No feedback.** `FEEDBACK` is False: MidiIO sends the device nothing —
     no power-up SysEx, no ring, no LED — so a controller that echoes what

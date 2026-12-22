@@ -25,7 +25,7 @@ CAMERA_KIND = "camera"
 INSTANCES_KIND = "instances"
 # an instances node's params' keys, `instances.<n>.<key>`, in the panel's order
 INSTANCES_KEYS = ("count", "layout", "fit", "spacing", "perspective", "motion", "amplitude",
-                  "rate", "phase")
+                  "rate", "phase", "levels", "ratio", "dive", "depth")
 
 # the kinds a mover may hold, never a camera: the grip any geometry node (it
 # moves the world object itself); the movers that write a node's pose params
@@ -46,6 +46,39 @@ GROUND = "ground"
 CANVAS = "canvas"
 # a switch's picture inlets, in1 … in8
 SWITCH_PORTS = tuple(f"in{i}" for i in range(1, 9))
+# a shape's picture inlets: `faces` is input 1, `faces2` … `faces4` inputs 2 to 4
+FACE_PORTS = ("faces", "faces2", "faces3", "faces4")
+# how a shape's wired face inputs spread over its faces (`shape.<n>.face_inputs`,
+# `face_table`): the first on every face, the first two on alternate faces,
+# every wired one in turn
+FACE_SPREADS = ["all", "alternate", "cycle"]
+ALL_FACES, ALTERNATE, CYCLE = range(len(FACE_SPREADS))
+# the longest face table: one entry an input
+FACE_TABLE_MAX = len(FACE_PORTS)
+
+
+def face_table(spread: int, wired) -> tuple[int, ...]:
+    """The face table spread `spread` (`FACE_SPREADS`) makes of the `wired`
+    face inputs (1 … 4): face f shows the table's entry at f mod its length
+    (`face_input`). Empty with nothing wired: every face its pattern."""
+    ins = sorted({int(k) for k in wired})
+    if not ins:
+        return ()
+    if spread == CYCLE:
+        return tuple(ins)
+    if spread == ALTERNATE:
+        return tuple(ins[:2])
+    return (ins[0],)
+
+
+def face_input(table, fid: int) -> int:
+    """The input face `fid` shows: `table`'s entry at `fid` mod its length;
+    input 1 when the table is empty."""
+    if not table:
+        return 1
+    return int(table[int(fid) % len(table)])
+
+
 # an effect fed by nothing, in the one phrase every place says it in: the
 # builder's dormant line, GRAPH's faint node, the FX pane's group and its strip
 FED_BY_NOTHING = "fed by nothing"

@@ -3,13 +3,13 @@ resolver share. `shared:` and `local:` are folder-relative, `file:` is an
 absolute path, the rest name a live feed. `phone:` is reserved: it
 parses but is never opened. `panel:` names a picture of the control
 window's own: `panel:graph`, the GRAPH canvas, a built-in
-the app's resolver answers without a `[[devices]]` entry."""
+the app's resolver answers without a device entry."""
 
 from __future__ import annotations
 
 from typing import NamedTuple
 
-KINDS = ("shared", "local", "file", "camera", "syphon", "ndi", "phone", "panel", "kinect")
+KINDS = ("shared", "local", "file", "camera", "syphon", "ndi", "phone", "panel", "kinect", "kinect2")
 FILE_KINDS = ("shared", "local", "file")
 
 

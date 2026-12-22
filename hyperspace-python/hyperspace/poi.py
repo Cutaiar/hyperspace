@@ -311,7 +311,7 @@ def readout(state: PoiState) -> str:
 def register(reg, state: PoiState, cfg: dict | None = None) -> None:
     """The `poi.*` params: meta switches, never saved (persist off) and
     never a performer's (modulatable off), as the totem's. `cfg`, the
-    config's `[poi]` table, gives the dials' starting values (the only
+    store's ``poi`` namespace, gives the dials' starting values (the only
     way they outlast a launch). `reg.poi` is the state the pad reads."""
     if f"{GROUP}.on" in reg:
         return
@@ -406,7 +406,7 @@ def reset(state: PoiState) -> None:
 
 
 def configured(cfg) -> dict:
-    """The config's `[poi]` table, or {} (a scalar `poi = true` is no table)."""
+    """The store's ``poi`` namespace, or {} (a scalar ``"poi": true`` is no object)."""
     section = cfg.get("poi") if isinstance(cfg, dict) else None
     return section if isinstance(section, dict) else {}
 

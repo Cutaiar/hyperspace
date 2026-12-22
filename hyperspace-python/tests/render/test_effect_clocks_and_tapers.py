@@ -519,6 +519,11 @@ def shipped() -> tuple[fx.FxState, Registry]:
 # continuity — no clock read, drives that hold an hour, a remade reference that
 # never jumps the frame — is held there too ("continuity at long horizons").
 HOW = {"mandel": ("size", "tier", "skip")}
+# Nest's Shape, Alternates with, Fit and Style pick what is drawn, each from the
+# same four wrapped clocks; Spins picks which clock a level reads. The sweep
+# runs under every Spins with the others at their defaults
+# (`tests/render/test_nest.py` holds the dive and the spin to no jump in every style).
+DRAWN = {"nest": ("shape", "other", "fit", "style")}
 
 
 def detent(r: Registry, state: fx.FxState, name: str, key: str) -> tuple[float, float]:
@@ -576,7 +581,8 @@ def effect_report(ctx, state: fx.FxState, r: Registry, name: str,
         (src, _), (_, dst) = chain.pool((uv_flow.W, uv_flow.H))
         src.write(uv_flow.uv_source().tobytes())
         aux.write(uv_flow.uv_mirror().tobytes())
-        choices = [p for p in spec.params if p.choices and p.key not in HOW.get(name, ())]
+        held = (*HOW.get(name, ()), *DRAWN.get(name.split(".")[0], ()))
+        choices = [p for p in spec.params if p.choices and p.key not in held]
         for key in keys:
             # under every setting of the effect's choices (a knob may act
             # in one mode only: blend's key is the luma key's)

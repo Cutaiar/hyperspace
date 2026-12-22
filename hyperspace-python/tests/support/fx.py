@@ -37,14 +37,14 @@ class PageRig:
             self.st = FxState()
             lib = Library(tmp_path, period=0.0)
             view = ViewState()
-            self.reg = build_registry(view, control, audio, lib.install, fx=self.st)
+            self.reg = build_registry(view, control, audio, lib.meta_state, fx=self.st)
             lib.attach(self.reg)
-            self.panel = Panel(control, audio, bank=lib.install, registry=self.reg, library=lib)
+            self.panel = Panel(control, audio, bank=lib.meta_state, registry=self.reg, library=lib)
             self.panel.view = view
         else:
             self.st, self.reg = r.fx, r.reg
             r.audio.__dict__.update(mode="", error="", label="", sr=48000.0)
-            self.panel = Panel(r.control, r.audio, bank=r.lib.install, registry=r.reg, library=r.lib)
+            self.panel = Panel(r.control, r.audio, bank=r.lib.meta_state, registry=r.reg, library=r.lib)
             self.panel.view = r.view
         self.panel.renderer = SimpleNamespace(fx=SimpleNamespace(state=self.st,
                                                                  error=lambda n: ""))

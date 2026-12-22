@@ -75,7 +75,21 @@ through ``sin`` or ``fract``; without one it runs on like ``u_phase``
 (a scrolled noise field has no period to wrap to). A rate may be a
 product of the file's params (``drift*scale``, each once): warp counts
 its scroll in noise cells, so the cells a second are drift × scale and a
-scale step re-zooms the cells about the centre without sliding them. The phases live on
+scale step re-zooms the cells about the centre without sliding them.
+
+    // @clock u_carry_t u_spin_t down u_dive_t     a phase carried down a zoom
+
+A zoom that never ends draws levels: ``u_dive_t`` counts them, and level j
+below its whole part turns by ``j * u_spin_t``. That alone jumps every time
+the count passes a whole number and every j moves by one, and ``(j −
+fract(u_dive_t)) * u_spin_t`` jumps when ``u_spin_t`` wraps. A carried
+clock is the phase that closes both: the shader reads ``j * u_spin_t +
+u_carry_t``, and each level turns at its depth × the source's rate, the
+level the view stands on not at all (`ladder.carried_step`). Its source and its
+ladder are plain clocks declared above it; it wraps at its source's period,
+so the source has one.
+
+The phases live on
 ``FxState.clocks`` and survive a hot reload of this module as the speed
 phases do; ``tests/render/test_effect_clocks_and_tapers.py`` holds every shipped shader
 to the rule.
@@ -88,8 +102,7 @@ or another effect's ``aux`` — and nowhere else. There is no stack: no
 ``graphmigrate``, which is all a file's ``@order`` is still for), and the
 render graph runs each effect as a node (``graph.Effect``: one pass,
 ``FxChain.run_one``). With no effect wired the frame is bit-identical to
-before. The look-back captures the scene, not the effected frame, so
-echoes are never warped twice.
+one without effects.
 
 Colour stays premultiplied (overlay.py clears to see-through): after its
 blend a pass lifts alpha to cover its own colour, so a generator painting
@@ -112,8 +125,9 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import dreamhook, flowhook, mandel, tapers, writes
+from . import accumhook, dreamhook, flowhook, mandel, tapers, writes
 from .glsl import QUAD_VS, common, common_mtime, gl_error
+from .ladder import carried_step
 from .view import GRAPH_WORDS, EffectState, node_name, note_effect_files
 
 FX_DIR = Path(__file__).parent / "shaders" / "fx"
@@ -155,7 +169,7 @@ FIELD_UNIT = 3                  # its texture unit (0 the input, 1 the aux, 2 a 
 # pre-passes a fragment shader alone cannot hold; the dream (`dreamhook`),
 # whose worker runs on its own thread; the Flow (`flowhook`), which keeps
 # the last frame and runs its estimate's passes.
-HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook}
+HOOKS = {"mandel": mandel, "dream": dreamhook, "flow": flowhook, "accumulate": accumhook}
 
 _NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 _DIRECTIVE = re.compile(
@@ -235,6 +249,10 @@ class ClockSpec:
     # lives there), read every frame by `clock_rate`; () on a spec built by
     # hand or before a hot reload, which `clock_rate` splits for itself
     factors: tuple[str, ...] = field(default=(), compare=False)
+    # a carried clock (`@clock <uniform> <source> down <ladder>`): the two
+    # clocks it reads, by uniform; "" on a clock with a rate
+    source: str = ""
+    ladder: str = ""
 
 
 @dataclass
@@ -339,7 +357,10 @@ def _rate_word(words: list[str]) -> list[str]:
 def _parse_clock(name: str, n: int, val: str) -> ClockSpec:
     """`@clock <uniform> <rate-param>[*<rate-param>…] [period]` → its spec,
     the rate still to be checked against the file's params (`_check_clocks`)."""
-    words = _rate_word(val.split())
+    raw = val.split()
+    if len(raw) == 4 and raw[2] == "down":
+        return _parse_carried(name, n, raw)
+    words = _rate_word(raw)
     if len(words) not in (2, 3):
         raise SpecError(f"{name}:{n}: @clock wants <u_uniform> "
                         "<rate-param>[*<rate-param>…] [period]")
@@ -364,6 +385,20 @@ def _parse_clock(name: str, n: int, val: str) -> ClockSpec:
     return ClockSpec(uniform=uniform, rate=rate, period=period)
 
 
+def _parse_carried(name: str, n: int, words: list[str]) -> ClockSpec:
+    """`@clock <uniform> <source> down <ladder>` → its spec, the two clocks it
+    names still to be checked (`_check_clocks`). Its rate is the line's own
+    words, so two carried clocks that differ have two spellings."""
+    uniform, source, _, ladder = words
+    for u in (uniform, source, ladder):
+        if not _CLOCK_UNIFORM.match(u):
+            raise SpecError(f"{name}:{n}: @clock {u} — a clock's uniform is u_lower_snake")
+    if uniform in HEAD_UNIFORMS:
+        raise SpecError(f"{name}:{n}: @clock {uniform} — every effect already has it")
+    return ClockSpec(uniform=uniform, rate=f"{source} down {ladder}", period=None,
+                     source=source, ladder=ladder)
+
+
 _DECLARED = re.compile(r"\buniform\s+\w+\s+(u_\w+)\s*(?:\[[^\]]*\])?\s*;")
 
 
@@ -386,6 +421,29 @@ def _check_clocks(name: str, spec: EffectSpec) -> None:
     declared = _declared_uniforms(spec.source)
     seen: set[str] = set()
     for k, c in enumerate(spec.clocks):
+        if c.source:
+            # a carried clock reads two plain clocks declared above it, and
+            # wraps where its source does (a source that runs on would be
+            # multiplied by a level's number, and lose its low bits)
+            above = {x.uniform: x for x in spec.clocks[:k] if not x.source}
+            for u in (c.source, c.ladder):
+                if u not in above:
+                    raise SpecError(f"{name}: @clock {c.uniform} — {u} is no plain @clock "
+                                    "above this line (a carried clock reads two of them)")
+            if c.source == c.ladder:
+                raise SpecError(f"{name}: @clock {c.uniform} — its source and its ladder "
+                                "are one clock")
+            if above[c.source].period is None:
+                raise SpecError(f"{name}: @clock {c.uniform} — its source {c.source} has no "
+                                "period (a carried clock wraps where its source does)")
+            if c.uniform in by_uniform or c.uniform in seen:
+                raise SpecError(f"{name}: @clock {c.uniform} — that uniform is taken")
+            if c.uniform in declared:
+                raise SpecError(f"{name}: @clock {c.uniform} — leave the uniform undeclared: "
+                                "fx.py declares every clock beside u_phase")
+            seen.add(c.uniform)
+            spec.clocks[k] = replace(c, period=above[c.source].period)
+            continue
         factors: list[str] = []
         for word in c.rate.split("*"):
             if not word:
@@ -1003,9 +1061,16 @@ class FxState(writes.Observed):
             speed = v["speed"]
             self.phase[n] = self.phase.get(n, 0.0) + dt * speed
             spec = self.specs.get(n)
+            moved: dict[str, tuple[float, float]] = {}      # a plain clock's phase before, and its step
             for c in (getattr(spec, "clocks", None) or ()):
                 ph = clocks.setdefault(n, {})
-                x = ph.get(c.uniform, 0.0) + dt * speed * clock_rate(c, v)
+                was = ph.get(c.uniform, 0.0)
+                if getattr(c, "source", ""):
+                    x = was + carried_step(moved[c.ladder], moved[c.source])
+                else:
+                    step = dt * speed * clock_rate(c, v)
+                    moved[c.uniform] = (was, step)
+                    x = was + step
                 if c.period:
                     x %= c.period
                 ph[c.uniform] = x
@@ -1083,6 +1148,26 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
         more = getattr(HOOKS.get(spec.hook), "declare", None)
         if more is not None:
             more(r, name, lb, g)
+        if isinstance(v, EffectState):
+            v.base = functools.partial(_base_of, r, pre)
+
+
+def _base_of(r, name: str, key: str) -> Any:
+    """The base of node `name`'s param `key` on registry `r`."""
+    return r[f"{name}.{key}"].base
+
+
+def unsaid(values: dict) -> dict[str, Any]:
+    """What a saved file's `values` mean by the params they leave out, by id: where
+    a file names some of an effect node's params and not one its Python half
+    lists in `UNSAID`, the value it had before there was such a param, not the
+    one a new node starts with."""
+    out: dict[str, Any] = {}
+    for node in {pid.rpartition(".")[0] for pid in values}:
+        for key, x in getattr(HOOKS.get(node.partition(".")[0]), "UNSAID", {}).items():
+            if f"{node}.{key}" not in values:
+                out[f"{node}.{key}"] = x
+    return out
 
 
 def extras(spec: EffectSpec) -> tuple[str, ...]:
@@ -1095,6 +1180,53 @@ def extras_above(spec: EffectSpec) -> str:
     """The key of the param whose row `extras` are drawn right above
     (the Python half's `EXTRAS_ABOVE`); "" puts them above every param."""
     return getattr(HOOKS.get(spec.hook), "EXTRAS_ABOVE", "")
+
+
+RISKS = ("safe", "drift", "live", "cut", "cost")      # what a section's controls can do to the picture
+MORE = "More"                   # the section of the params the Python half's name none of
+
+
+def sections(spec: EffectSpec) -> list[dict[str, Any]]:
+    """The strip's sections as the Python half sets them out (`SECTIONS`), each its
+    ``title``, its ``risk`` (one of `RISKS`), a ``note`` saying it, whether it starts
+    ``folded``, and its ``rows`` of cells: a param key, the file's or the half's own
+    (`extras`), or a pair of them to be one XY square, given as (x's key, y's, its label) and
+    read as ``{"keys": [x, y], "label": …}``. A key the node has not is left out, and one no section names is in a last one, `MORE`,
+    so every param is on the strip. [] for an effect that sets out none.
+    Made once a parsed file (kept on `spec`): a strip on show asks each frame."""
+    laid = getattr(HOOKS.get(spec.hook), "SECTIONS", ())
+    if not laid:
+        return []
+    kept = spec.__dict__.get("_sections")
+    if kept is not None and kept[0] is laid:
+        return kept[1]
+    left = [*(p.key for p in spec.params), *extras(spec)]
+    has, out = set(left), []
+    for s in laid:
+        rows = []
+        for row in s["rows"]:
+            cells: list[Any] = []
+            for cell in row:
+                keys = [k for k in ((cell,) if isinstance(cell, str) else cell[:2]) if k in has]
+                left = [k for k in left if k not in keys]
+                cells += [{"keys": keys, "label": cell[2]}] if len(keys) == 2 else keys
+            rows.append(cells)
+        out.append({"title": s["title"], "risk": s["risk"], "note": s["note"],
+                    "folded": bool(s.get("folded", False)), "rows": [row for row in rows if row]})
+    if left:
+        out.append({"title": MORE, "risk": "", "note": "", "folded": False, "rows": [[k] for k in left]})
+    spec.__dict__["_sections"] = (laid, out)
+    return out
+
+
+def reading(spec: EffectSpec, values: Any, now: float) -> dict[str, Any]:
+    """What the Python half says of node `values` for its strip (its `reading`): the
+    keys the picture does not read now (``idle``), the ends a param may move between with the
+    picture kept (``spans``, key → [low, high, what stops it at each]: ``wall``,
+    ``drift`` or the param's own ``end``) and that in words (``says``), and how a picker with pictures lays its choices out (``picks``, by
+    key, as `mandel.picks`). Nothing of any for a half that says none."""
+    read = getattr(HOOKS.get(spec.hook), "reading", None)
+    return {"idle": [], "spans": {}, "says": "", "picks": {}} if read is None else read(spec, values, now)
 
 
 _key = writes.key
@@ -1397,6 +1529,7 @@ class FxChain:
         self.dream = None
         self.dream_source = None
         self.flow = None        # `flowhook.Gl`: the Flow's pyramids and programs
+        self.accum = None       # `accumhook.Gl`: what each Accumulate holds
         self.said: dict[str, str] = {}
         self._build_copy()
 
@@ -1415,6 +1548,7 @@ class FxChain:
             self.mandel = None
         dreamhook.release(self)
         flowhook.release(self)
+        accumhook.release(self)
         self._copy_vao.release()
         self._copy.release()
         self._build_copy()
@@ -1429,6 +1563,7 @@ class FxChain:
         mandel.tick(self)       # the hook's objects for gone instances, or a reload
         dreamhook.tick(self)    # a holder that stopped lets the worker go
         flowhook.tick(self)     # the Flow's objects for gone instances, or a reload
+        accumhook.tick(self)    # the Accumulates' held fields, likewise
 
     def pool(self, size: tuple[int, int], n: int = 2
              ) -> list[tuple[moderngl.Texture, moderngl.Framebuffer]]:
@@ -1474,6 +1609,7 @@ class FxChain:
             self.mandel = None
         dreamhook.release(self)                 # the dream's
         flowhook.release(self)                  # the Flow's
+        accumhook.release(self)                 # the Accumulates'
         shown = getattr(self, "_show_field", None)
         if shown is not None:
             shown[2].release()
@@ -1552,7 +1688,7 @@ class FxChain:
         `FxState.advance_to`). An effect with no program copies `src`
         across, so `dst` always holds the picture (the node reads such an
         effect through and never asks). `opaque`: `u_opaque`
-        for this pass when not the chain's — 0 for an effect placed on a
+        for this pass when not the chain's — 0 for an effect wired on a
         see-through picture (a scene laid over another), whose ground is
         see-through whatever the window's.
         `aux`: the picture wired into the effect's `aux` port,
@@ -1685,15 +1821,14 @@ class FxChain:
         finally:
             self.ctx.enable(moderngl.BLEND)
 
-    def field_range(self, tex: moderngl.Texture) -> float:
-        """The largest magnitude field texture `tex` holds — what a thumbnail
-        scales by, so a field of small values (a cell's push, a measure at a
-        small Scale) shows its shape, not mid-grey. Reduced on the GPU: each of
-        `FIELD_SAMPLE`'s texels is the largest magnitude over its whole region
-        of the field (`FIELD_MAX`; a vector's x and y, a scalar's x), so a
-        field repeating at the sample's spacing is not read at its zero
-        crossings alone; a few kilobytes read back.
-        0 for an empty field."""
+    def field_range_buffer(self) -> moderngl.Buffer:
+        """A buffer one `field_range_begin` reads its reduction into."""
+        return self.ctx.buffer(reserve=FIELD_SAMPLE[0] * FIELD_SAMPLE[1] * 16, dynamic=True)
+
+    def field_range_begin(self, tex: moderngl.Texture, buf: moderngl.Buffer) -> None:
+        """The reduction of field texture `tex` (see `field_range`) copied by
+        the GPU into `buf`, with no wait: `field_range_end` reads it some
+        frames on, when the GPU has long finished with it."""
         got = getattr(self, "_field_sample", None)
         if got is None:
             t = self.ctx.texture(FIELD_SAMPLE, 4, dtype="f4")
@@ -1711,9 +1846,32 @@ class FxChain:
             vao.render(moderngl.TRIANGLES, vertices=3)
         finally:
             self.ctx.enable(moderngl.BLEND)
-        v = np.frombuffer(fbo.read(components=4, dtype="f4"), np.float32)
+        fbo.read_into(buf, components=4, dtype="f4")
+
+    @staticmethod
+    def field_range_end(buf: moderngl.Buffer) -> float:
+        """The largest magnitude in what `field_range_begin` put in `buf`; 0
+        for an empty field."""
+        v = np.frombuffer(buf.read(), np.float32)
         m = float(np.nanmax(v[0::4])) if v.size else 0.0
         return m if np.isfinite(m) else 0.0
+
+    def field_range(self, tex: moderngl.Texture) -> float:
+        """The largest magnitude field texture `tex` holds — what a thumbnail
+        scales by, so a field of small values (a cell's push, a measure at a
+        small Scale) shows its shape, not mid-grey. Reduced on the GPU: each of
+        `FIELD_SAMPLE`'s texels is the largest magnitude over its whole region
+        of the field (`FIELD_MAX`; a vector's x and y, a scalar's x), so a
+        field repeating at the sample's spacing is not read at its zero
+        crossings alone; a few kilobytes read. 0 for an empty field. The read
+        waits for the GPU's whole queue: the frame thread uses
+        `field_range_begin` and `field_range_end` frames apart instead."""
+        buf = self.field_range_buffer()
+        try:
+            self.field_range_begin(tex, buf)
+            return self.field_range_end(buf)
+        finally:
+            buf.release()
 
     def upscale(self, tex: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
         """`tex` stretched over `dst`'s viewport through its LINEAR sampler

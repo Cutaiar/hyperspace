@@ -144,7 +144,7 @@ def test_a_config_screen_that_cannot_be_used_falls_back_with_a_note(
     # place() treats an unusable key as -1: the last position if there is one, else the primary
     r, note = place("render", RENDER, BOTH, 2, entry(1900, 120, 1000, 700, PROJECTOR.name))
     assert r == (1900, 120, 1000, 700)
-    assert note == ("config: [output] monitor = 2, but 2 screens are connected (0–1) — "
+    assert note == ("config: output.monitor = 2, but 2 screens are connected (0–1) — "
                     "using the last position")
     c, note = place("control", CONTROL_WIN, [LAPTOP], 1, None)
     assert c == placement.default_rect("control", CONTROL_WIN, LAPTOP)
@@ -390,7 +390,7 @@ def test_a_lone_twin_or_ambiguous_bare_name_is_used_with_a_note():
     # a bare name on two screens is never quietly the first: the note gives the words that pick
     out = {"monitor": "MStar"}
     assert placement.settle(out, TWINS) == [
-        ("config: [output] monitor = 'MStar' is 2 screens (MStar #1, MStar #2) — "
+        ("config: output.monitor = 'MStar' is 2 screens (MStar #1, MStar #2) — "
          "using the first; say which to be sure")]
     assert out["monitor"] == 1
 
@@ -435,7 +435,7 @@ def test_settle_turns_names_into_indices_once_and_places_there(monkeypatch, tmp_
     assert placement.settle(out, TWINS) == [] and out == {"monitor": 2, "control_monitor": 0}
     out = {"monitor": "nothing"}
     assert placement.settle(out, TWINS) == [
-        ("config: [output] monitor = 'nothing' matches no screen (connected: "
+        ("config: output.monitor = 'nothing' matches no screen (connected: "
          "Built-in Retina Display, MStar #1, MStar #2) — using the last position")]
     assert out == {"monitor": -1}
     assert placement.settle({}, TWINS) == []
@@ -451,20 +451,20 @@ def test_settle_turns_names_into_indices_once_and_places_there(monkeypatch, tmp_
     assert place("render", RENDER, TWINS, 1, kept)[0] == placement.default_rect(
         "render", RENDER, TV_L)
 
-    # `_slots` leaves output 1 to `settle`, which reads `[output] monitor`: `config.load` copies
+    # `_slots` leaves output 1 to `settle`, which reads `output.monitor`: `config.load` copies
     # the list's first entry there, so a name given only in `[[output.screens]]` reaches it
     p = tmp_path / "config.toml"
     p.write_text('[[output.screens]]\nmonitor = "MStar #2"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     g, (slots, _) = _open_twins(monkeypatch, cfg, tmp_path, LAPTOP_MON, MSTAR_RIGHT, MSTAR_LEFT)
     assert g.pos[slots[0].win] == (3648 + 16, 16) and slots[0].monitor == 1
     assert "notes" not in cfg
     # a name no screen has: -1, as output 1 always opens, and said once
     p.write_text('[[output.screens]]\nmonitor = "nothing"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     g, (slots, _) = _open_twins(monkeypatch, cfg, tmp_path, LAPTOP_MON, MSTAR_LEFT)
     assert slots[0].opened and slots[0].monitor == -1
-    assert cfg["notes"] == [("config: [output] monitor = 'nothing' matches no screen "
+    assert cfg["notes"] == [("config: output.monitor = 'nothing' matches no screen "
                              "(connected: Built-in, MStar) — using the last position")]
 
 

@@ -69,29 +69,25 @@ def test_a_saved_patch_loads_back_as_the_same_look_and_clean(loaded):
     assert doc["values"] == snap
     assert not [k for k in doc["values"] if k not in rig.reg]
     rig.reg["shape.1.scale"].set(1.0)
-    rig.lib.install.load_slot(0)                            # something else in between
+    rig.lib.meta_state.load_slot(0)                            # something else in between
     rig.loaded_patch.load("Round Trip")
     assert rig.loaded_patch.signature() == sig and not lib.is_dirty("loadable")
     assert loadable.desk_json(table.desk()) == desk and table.macros_doc() == macros
     assert lib.current("camera") is None            # no module label
 
-    # the macros are patch state: the install carries none
+    # the macros are patch state: the meta controller carries none
     reg = rig.reg
     assert "macro" not in lib.groups() and "view" in lib.groups()
     m = reg["macro.2"]
     m.set_value(0.3)
-    lib.install.save_slot(0)
-    assert lib.read("loadable", lib.install.bank[0])["values"]["macro.2"] == pytest.approx(0.3)
+    lib.meta_state.save_slot(0)
+    assert lib.read("loadable", lib.meta_state.bank[0])["values"]["macro.2"] == pytest.approx(0.3)
     m.set_value(0.7)
     assert lib.is_dirty("loadable")                   # the loaded patch tracks it
-    lib.install.load_slot(0)
+    lib.meta_state.load_slot(0)
     assert m.value == pytest.approx(0.3)             # the loadable patch brought it back
-    path = lib.install.save("Show")
-    doc = json.loads(path.read_text())
-    assert "macro.2" not in doc["tuning"] and "values" not in doc
-    assert "macro" not in doc["modules"]
-    m.set_value(0.1)
-    assert not lib.install.is_dirty()                # not the meta controller's
+    meta = lib.meta_state.to_meta()
+    assert "macro.2" not in meta["values"] and "macro" not in meta["modules"]
 
 # --- node mode on a pad: the stand-in the save-after-leaving check drives
 

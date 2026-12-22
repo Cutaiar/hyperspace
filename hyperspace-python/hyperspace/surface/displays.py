@@ -6,11 +6,10 @@ Read, `displays`: the connected displays across the desk, each with its
 target, whether that is an output, its ticks as they show (the open window's,
 as the desk may have moved them, else the row's: `Running.shown`) and what
 its further window said went wrong (`Running.error`); what a row may choose
-(`choices`); what the rows' file said (``said``), whether any display shows
+(`choices`); what the rows' keeping said (``said``), whether any display shows
 an output (``renders``), what the rows asked that can't be (``notes``), what
-the running app says of displays come and gone (``lines``), what the other
-Mac chose that waits (``others``), and whether displays have surfaces to
-edit (``surfaces``).
+the running app says of displays come and gone (``lines``), and whether
+displays have surfaces to edit (``surfaces``).
 
 Verbs, each a batch of its own:
 
@@ -20,10 +19,8 @@ Verbs, each a batch of its own:
 - ``display_tick``: tick ``tick`` (``fullscreen``, ``flip_x`` or
   ``flip_y``) set to ``on`` on display `id`'s row, and on the window open
   there at once (`Running.tick`). A display that shows no output has none.
-- ``display_take``, named by no id: what the other Mac chose for displays
-  here acted on (`Hotplug.take_others`).
 
-The rows are shared by both Macs and kept outside the undo stacks, so no
+The rows are this Mac's and kept outside the undo stacks, so no
 verb is an undo step. A change of target or of a tick acts at the next frame
 (`hotplug.py`).
 
@@ -43,7 +40,6 @@ DISPLAY_TICKS = tuple(k for k in TICKS if k != "floats_control")
 NO_ROWS = "no display rows on this Mac: run without --laptop to choose what each display shows"
 NOT_CONNECTED = "no display {tag} is connected"
 NO_OUTPUT = "{tag} shows no output: it has no {tick}"
-NOTHING_WAITS = "nothing the other Mac chose waits here"
 
 
 def choices(slots: list) -> list[tuple[str, str]]:
@@ -73,7 +69,6 @@ def read(run: Any) -> dict[str, Any]:
         "renders": bool(want.renders),
         "notes": list(want.notes),
         "lines": list(plug.lines()) if plug is not None else [],
-        "others": [list(o) for o in plug.others_chose()] if plug is not None else [],
         "surfaces": run.surfaces is not None,
     }
 
@@ -84,8 +79,6 @@ def check(run: Any, reg: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Re
     landing, or why not."""
     if run is None:
         return Refusal(REFUSED, NO_ROWS)
-    if cmd.verb == "display_take":
-        return _take(run, cmd)
     connected = run.connected()
     if cmd.id not in connected:
         return Refusal(NO_NODE, NOT_CONNECTED.format(tag=cmd.id))
@@ -113,17 +106,3 @@ def check(run: Any, reg: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Re
         run.tick(cmd.id, tick, on, reg)
         return {"verb": cmd.verb, "id": cmd.id, "tick": tick, "on": on}
     return land_tick
-
-
-def _take(run: Any, cmd: Command) -> Callable[[], dict[str, Any]] | Refusal:
-    if cmd.id:
-        return Refusal(BAD_VALUE, f"display_take names no display, not {cmd.id!r}: it takes "
-                                  "all the other Mac chose")
-    plug = run.plug
-    if plug is None or not plug.others_chose():
-        return Refusal(REFUSED, NOTHING_WAITS)
-
-    def land() -> dict[str, Any]:
-        plug.take_others()
-        return {"verb": cmd.verb, "id": cmd.id}
-    return land

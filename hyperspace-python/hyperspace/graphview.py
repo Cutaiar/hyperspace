@@ -18,7 +18,7 @@ this one read the same rows, so an edit on either is on both next frame.
 - ``device`` — one per listed device, by role (``device:<role>``), grey
   while it is not connected (its cables dormant); a device with `layers`
   one per layer (*apc40* and *apc40 (SHIFT)*,
-  ``device:<role>/global``, `device_nodes`); a role this environment lists no
+  ``device:<role>/global``, `device_nodes`); a role the registry has no
   device for, a grey placeholder of that id (its cables waiting);
   ``source`` — the
   keys, which are no device; ``analyzer`` — one port per band lane, drawn under
@@ -72,7 +72,7 @@ node's stub; `land_choices` is the picker a drag onto a stub opens.
 `ref` (macro id, `Sub`)), ``input`` (a modifier's input), ``render`` (a
 wire of the section, `ref` its `graph.Wire`, or a bus cable
 of the meta controller's, ``rout:output.all.<port>`` into a window's same port, `ref`
-its `graph.bus_wire`, drawn while the open show has not cut it and the
+its `graph.bus_wire`, drawn while the loadable patch has not cut it and the
 section does not wire that port itself), ``lane`` (a
 sequencer lane's envelope binding, `ref` (lane, envelope id) — no row:
 dragging a lane's pin onto an envelope's ``base:env.<n>.fire`` rebinds it,
@@ -83,8 +83,8 @@ has no output pin. Sink rows are not drawn.
 **Layout** (`home`): positions live in two maps — the
 loadable patch's (`loadable.LAYOUT_KEY`) for the nodes a loadable patch holds (modifiers,
 macros, the render nodes and their params, a patch group's node,
-the LFOs, the envelopes, the sequencer) and the show's for the meta controller's
-(devices, sources, the analyzer, the outputs, a shared meta group's node). An
+the LFOs, the envelopes, the sequencer) and the meta controller's (`meta.layout`)
+for its own nodes (devices, sources, the analyzer, the outputs, a shared meta group's node). An
 unplaced node is laid out by the page (`ui_graph_layout`). A node with nothing
 in and nothing out (`VNode.idle`: an unused macro, an unpatched LFO, a group
 node no cable reaches, a lost device with no rows) is not drawn until it is
@@ -104,12 +104,13 @@ holds it)."""
 from __future__ import annotations
 
 import copy
+import json
 import math
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from . import crops, modbank, modgraph, patches
+from . import crops, fx, groupmeta, modbank, modgraph, patches, undo
 from . import envelope as envmod
 from . import graph as rgraph
 from . import learn as learnmod
@@ -128,7 +129,7 @@ from .framewords import (
     LB_GROUP,
     overlay_composites,
 )
-from .graphmodel import (  # noqa: F401 — the model's words, re-exported
+from .graphmodel import (  # noqa: F401 — the model's words, re-exported  # noqa: F401 — re-exported
     BAND_AIR,
     BANK_SCHEMES,
     BANK_WORDS,
@@ -156,12 +157,12 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     LEAVE_WORDS,
     MASK,
     MASK_PIC,
+    META_GROUP,
     META_SECTION,
     MOD,
     NO_LIBRARY,
     NO_REMOVE,
     NODE_MODE,
-    NODE_MODE_HOLDS,
     NODE_MODE_RGB,
     NOT_REMOVABLE,
     NOTHING_TAKES,
@@ -229,6 +230,8 @@ from .graphmodel import (  # noqa: F401 — the model's words, re-exported
     is_stub,
     leaves,
     mask_words,
+    meta_group_id,
+    meta_group_patch,
     node_of,
     onto_sides,
     onto_words,
@@ -347,9 +350,9 @@ class _Ctx:
     names: set[str] = field(default_factory=set)          # the render graph's node names
 
 
-def render_owner(p: Param, ctx: _Ctx) -> str | None:
-    """The render node (`render:<name>`) that owns param `p`, or None: no
-    render node does (or not in this graph)."""
+def owner_id(p: Param, ctx: _Ctx) -> str | None:
+    """The render node (`render:<name>`) param `p` is of, read off its id and
+    group (`node_owner`, `OWNERS`), in this graph or not; None: none."""
     name = node_owner(p.id)
     if name is not None:
         name = canvas_node(name)        # (a slot's black is clear is on its effect's node)
@@ -358,9 +361,7 @@ def render_owner(p: Param, ctx: _Ctx) -> str | None:
         if rule is None:
             return None
         name = rule(p.id, ctx) if callable(rule) else rule
-    if name is None or name not in ctx.names:
-        return None
-    return f"render:{name}"
+    return None if name is None else f"render:{name}"
 
 
 # ---------------------------------------------------------------- reading
@@ -537,7 +538,7 @@ def device_node(d) -> tuple[VNode, list]:
 # layer's rows. Each port is lit while its layer is up — the table's latch,
 # the one `MidiIO` reads (`Bindings.layer_of(role)`) — and each row's cable
 # leaves the node of the layer it belongs to. Presentation only: no row,
-# no home, no layer changes here. A row whose role this environment lists no
+# no home, no layer changes here. A row whose role the registry has no
 # device for draws from a grey placeholder ``device:<role>``.
 
 PATCH_DESK_LAYER, GLOBAL_LAYER = "preset", "global"
@@ -550,13 +551,13 @@ INVARIANT = "invariant"
 DESK_GROUPS = (INVARIANT, "track knobs", "device knobs", "knobs", "faders", "clip grid",
                "buttons")
 # a role-less row's role when no listed device publishes its scheme: the
-# meta controller's usual name for the kind behind it (config.py's example list); a
+# meta controller's usual name for the kind behind it; a
 # scheme not here is a role of its own (an OSC device's scheme is its role)
 # — `SCHEME_ROLE`, devices.py's (imported above)
 # schemes that are no device's: the keyboard, the built-in lanes, the modifiers
 NO_DEVICE = ("key", "lane", "lfo", "env", SEQ, modmod.SCHEME)
 PLACEHOLDER_STATUS = ("not set up on this Mac: its cables wait for it. "
-                      "[[devices]] in config.toml lists it")
+                      "it is listed once it is plugged in")
 
 
 def desk_group(group: str, label: str, invariant: bool = False) -> str:
@@ -600,12 +601,16 @@ def _desk_order(rows: list) -> list:
 
 
 KINECT_CLOUD = "Kinect point cloud"
+# the depth sensors' device kinds, and each one's node title
+SENSOR_TITLES = {"kinect": "Kinect", "kinect2": "Kinect v2"}
 
 
 def kinect_label(d, how_many: int = 1) -> str:
-    """A Kinect device's node title: "Kinect", and with more than one, "Kinect <role>"
-    (its role is the entry's, `room` in the demo patch: it is not what the sensor is)."""
-    return "Kinect" if how_many < 2 else f"Kinect {getattr(d, 'role', '')}".rstrip()
+    """A depth sensor's node title: "Kinect" (or "Kinect v2"), and with more than one
+    of its kind, "Kinect <role>" (its role is the entry's, `room` in the demo patch: it
+    is not what the sensor is)."""
+    title = SENSOR_TITLES.get(getattr(d, "kind", ""), "Kinect")
+    return title if how_many < 2 else f"{title} {getattr(d, 'role', '')}".rstrip()
 
 
 def device_nodes(d, table=None) -> list[tuple[VNode, list]]:
@@ -1313,9 +1318,63 @@ def frame_of(spec, render_graph=None):
     return rgraph.read_graph({rgraph.FRAME_KEY: rgraph.WIRED_FRAME})
 
 
+class _PortSpec:
+    """A port as `build` makes it, before the view holds it: what a `VPort`
+    is made of (its arguments, but its readings), each node's in the order
+    its ports are drawn; `port(hit)` the `VPort`, `patched` where a cable of
+    the view (its pins `hit`) ends on one of its pins."""
+
+    __slots__ = ("addr", "bipolar", "direction", "group", "id", "layer", "name", "param", "pins",
+                 "type")
+
+    def __init__(self, id: str, name: str, direction: str, type: str = VALUE, group: str = "", *,
+                 pins: tuple[str, ...] = (), param: str | None = None, addr: str | None = None,
+                 bipolar: bool = False, layer: str = "") -> None:
+        self.id, self.name, self.direction, self.type, self.group = id, name, direction, type, group
+        self.pins = pins or (id,)
+        self.param, self.addr, self.bipolar, self.layer = param, addr, bipolar, layer
+
+    def port(self, hit: Container[str]) -> VPort:
+        return VPort(self.id, self.name, self.direction, self.type, self.group,
+                     patched=any(pin in hit for pin in self.pins), pins=self.pins,
+                     param=self.param, addr=self.addr, bipolar=self.bipolar, layer=self.layer)
+
+
+class Reuse:
+    """What one client's builds keep for the next (`build`'s `reuse`): each
+    param's render node (`owner_id`: whether this graph has it is asked of
+    the build's nodes) and its port's group (`_sub_group`), by its id and
+    group, both read off the id; good while the registry's params hold (its
+    add / remove serial: whether an id is an effect's is read off the effect
+    files) and the functions that read them are the same (a reload makes new
+    ones), let go when either moves. And whether a layered row is shadowed by
+    an invariant control (`shadowing`)."""
+
+    def __init__(self) -> None:
+        self.key: tuple | None = None
+        self.owner: dict[tuple[str, str], str | None] = {}
+        self.group: dict[tuple[str, str], str] = {}
+        self.shadow_key: tuple | None = None
+        self.shadow: dict[str, bool] = {}
+
+    def shadowing(self, key: tuple) -> dict[str, bool]:
+        """Whether a layered row's control is invariant (`Bindings.is_invariant`),
+        by its source: good while the invariant rows' sources, the MIDI roles,
+        the desk's profile and `is_invariant` itself hold (`key`)."""
+        if key != self.shadow_key:
+            self.shadow_key, self.shadow = key, {}
+        return self.shadow
+
+    def holding(self, key: tuple) -> Reuse:
+        if key != self.key:
+            self.key, self.owner, self.group = key, {}, {}
+        return self
+
+
 def build(table: Bindings, reg: Registry, router: Router | None = None, devices=None,
           render_graph: rgraph.Graph | None = None, spec=None, *, slots=(), bus_cuts=None,
-          groups=None, open_clusters: Iterable[str] = ()) -> View:
+          groups=None, open_clusters: Iterable[str] = (), meta_groups=None,
+          reuse: Reuse | None = None) -> View:
     """The view of `table`, `reg`, `router`, the device registry `devices`
     and the render graph `render_graph` (the renderer's last), with the
     loadable patch's graph `spec` kept on the view. `slots` the meta
@@ -1325,20 +1384,36 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     it was built with; `groups` the loadable patch's groups
     (`loadable.GROUPS_KEY` entries: `View.groups`); `open_clusters` the
     interface nodes (``device:<role>``) whose analyzers are drawn
-    (`attach_clusters`)."""
+    (`attach_clusters`); `meta_groups` the meta controller's groups (patch →
+    ``{"members", "name"}``), a node each (`META_GROUP`), whatever patch is loaded.
+    `reuse`: what the client's last build kept (`Reuse`); the view is the
+    same with it or without."""
     view = View(spec=spec)
     if bus_cuts is None:
         bus_cuts = getattr(render_graph, "bus_cuts", None)
     nodes: dict[str, VNode] = {}
     src_pins: dict[tuple | str, str] = {}       # lane key → pin
+    lanes: dict[str, tuple | str] = {}          # address → its lane key, once a build
+
+    def lane_key(addr: str) -> tuple | str:
+        got = lanes.get(addr)
+        if got is None:
+            got = lanes[addr] = _lane_key(router, addr)
+        return got
     pin_type: dict[str, str] = {}
 
     def add_node(n: VNode) -> VNode:
         nodes[n.id] = n
         return n
 
-    def add_port(n: VNode, port: VPort) -> VPort:
-        n.ports.append(port)
+    def spec_of(nid: str, pid: str) -> _PortSpec | None:
+        """Node `nid`'s first port `pid`, as `VNode.port` finds it."""
+        return next((q for q in specs.get(nid, ()) if q.id == pid), None)
+
+    specs: dict[str, list[_PortSpec]] = {}      # each node's ports, made VPorts once all are in
+
+    def add_port(n: VNode, port: _PortSpec) -> _PortSpec:
+        specs.setdefault(n.id, []).append(port)
         for pin in port.pins:
             view.pins[pin] = (n.id, port.id)
             pin_type[pin] = port.type
@@ -1346,11 +1421,11 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
 
     def add_source(n: VNode, addr: str, name: str, kind: str = VALUE,
                    group: str = "", bipolar: bool = False) -> str:
-        key = _lane_key(router, addr)
+        key = lane_key(addr)
         if key in src_pins:
             return src_pins[key]
         pin = f"out:{addr}"
-        add_port(n, VPort(pin, name, OUT, _port_type(kind), group, addr=addr,
+        add_port(n, _PortSpec(pin, name, OUT, _port_type(kind), group, addr=addr,
                           bipolar=bipolar))
         src_pins[key] = pin
         return pin
@@ -1372,22 +1447,23 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         first = n.kind == "device" and n.id == f"device:{n.role}"
         if first:
             pin = add_source(n, addr, name, kind, group, bipolar)
-            port = n.port(pin)
+            port = spec_of(n.id, pin)
             if port is not None:
                 port.layer = layer
         else:
             pin = f"out:{addr}|{n.layer}"
-            add_port(n, VPort(pin, name, OUT, _port_type(kind), group, addr=addr,
+            add_port(n, _PortSpec(pin, name, OUT, _port_type(kind), group, addr=addr,
                               bipolar=bipolar, layer=layer))
         lpins[k] = pin
         return pin
 
     listed = list(devices or ())
-    kinects = [d for d in listed if getattr(d, "kind", "") == "kinect"]
+    kinects = [d for d in listed if getattr(d, "kind", "") in SENSOR_TITLES]
     for d in listed:
         for node, ports in device_nodes(d, table):
-            if getattr(d, "kind", "") == "kinect":      # the sensor, not the role it is listed under
-                node.label = kinect_label(d, len(kinects))
+            kind = getattr(d, "kind", "")
+            if kind in SENSOR_TITLES:                   # the sensor, not the role it is listed under
+                node.label = kinect_label(d, sum(getattr(k, "kind", "") == kind for k in kinects))
             n = add_node(node)
             if node.layer:
                 layered.setdefault(node.role, {})[node.layer] = n
@@ -1421,7 +1497,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     for m in _modifiers(table):
         n = add_node(VNode(m.id, "modifier", f"{m.id} {m.kind}", ref=m))
         for k in range(modmod.INPUTS.get(m.kind, len(m.inputs))):
-            add_port(n, VPort(f"in:{m.id}.{k}", f"in {k + 1}" if modmod.INPUTS.get(
+            add_port(n, _PortSpec(f"in:{m.id}.{k}", f"in {k + 1}" if modmod.INPUTS.get(
                 m.kind, 1) > 1 else "in", IN))
         add_source(n, m.address, "out", m.out)
 
@@ -1429,7 +1505,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         """The pin a row's source address leaves from: a published port's,
         else a port added for it on the node its scheme belongs to (a lost
         device publishes no ports; the keys are no device)."""
-        key = _lane_key(router, addr)
+        key = lane_key(addr)
         if key in src_pins:
             return src_pins[key]
         scheme = addr.partition(":")[0]
@@ -1455,8 +1531,8 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             elif d is not None:
                 owner = nodes.get(f"device:{d.role}")
         if owner is None and base not in NO_DEVICE:
-            # roles not serials: a device this environment
-            # lists none for is a grey placeholder named by its role — the
+            # roles not serials: a role the registry
+            # has no device for is a grey placeholder named by its role — the
             # row's qualifier, else the desk's first role, else the kind's
             # usual role — its cables dormant until a device of that role
             # comes (the same id, so it takes the placeholder's place)
@@ -1559,7 +1635,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         if kind == "effect":
             for port, typ in _takes(kind, name).items():
                 if f"{name}.{port}" in wired_to:
-                    add_port(n, VPort(f"rin:{name}/{port}", port, IN, typ))
+                    add_port(n, _PortSpec(f"rin:{name}/{port}", port, IN, typ))
         for slot in slot_names(frame, name) if kind == "effect" else [name]:
             k = rgraph.slot_parts(slot)[1] if kind == "effect" else 1
             tail = f" {k}" if k > 1 else ""
@@ -1568,26 +1644,26 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 if port == rgraph.AUX and kind == "effect" and not aux_shown(
                         reg, name, f"{slot}.{port}" in aux_wired):
                     continue                    # a file that reads no aux has no port
-                add_port(n, VPort(f"rin:{slot}/{port}", port + tail, IN, typ))
+                add_port(n, _PortSpec(f"rin:{slot}/{port}", port + tail, IN, typ))
             made = _makes(skind, slot)
             if made is not None:
-                add_port(n, VPort(f"rout:{slot}", made + tail, OUT, made))
+                add_port(n, _PortSpec(f"rout:{slot}", made + tail, OUT, made))
         if kind == rgraph.ALL_OUTPUTS:           # the bus's pins, one a port
             for port in rgraph.BUS_PORTS:
-                add_port(n, VPort(f"rout:{name}.{port}", port, OUT, IMAGE))
+                add_port(n, _PortSpec(f"rout:{name}.{port}", port, OUT, IMAGE))
         if name == rgraph.CANVAS_FOLLOWS.src:    # output 1's picture, on to the canvas
-            add_port(n, VPort(f"rout:{name}", "to canvas", OUT, IMAGE))
+            add_port(n, _PortSpec(f"rout:{name}", "to canvas", OUT, IMAGE))
         if kind == "segment":                    # every instance's three pins
             for p, typ in rgraph.SEGMENT_PINS.items():
-                add_port(n, VPort(f"rout:{name}.{p}", p, OUT, typ))
-        if kind == "scene":                      # every scene's own cover and depth
-            for p in ("cover", "depth"):
-                typ = rgraph.WIRED_MAKES[p if p == "cover" else rgraph.DEPTH_PORT]
-                add_port(n, VPort(f"rout:{name}.{p}", p, OUT, typ))
+                add_port(n, _PortSpec(f"rout:{name}.{p}", p, OUT, typ))
+        if kind == "scene":                      # every scene's own cover, depth and relief
+            for p in ("cover", "depth", "relief"):
+                typ = rgraph.WIRED_MAKES[rgraph.DEPTH_PORT if p == "depth" else p]
+                add_port(n, _PortSpec(f"rout:{name}.{p}", p, OUT, typ))
         if isinstance(r, rgraph.PointCloud):
             # what its device is doing, in words (none picked, not
             # listed here, waiting) — its body's first line
-            r.said = rgraph.cloud_said(r.role, devices)
+            n.said = rgraph.cloud_said(r.role, devices)
     ctx.names = set(refs)
 
     # ---- the params: every one a cable can reach ----
@@ -1603,10 +1679,11 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             seen_t.add(pid)
             targets.append(pid)
 
+    canvas = params_of(rgraph.CANVAS)
     for p in reg:
         if p.modulatable and not p.alias:       # (no meta param is)
             want(p.id)
-        elif _under(p.id, params_of(rgraph.CANVAS)):
+        elif _under(p.id, canvas):
             want(p.id)      # the Canvas node's own: its rows are its side pane's controls
     # what the loadable patch's node mode derives, drawn whether or not it acts here
     node_desk = getattr(table, "node_desk", None)
@@ -1621,14 +1698,18 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     depth_of = {b.target for b in routes}
     depth_of |= {s.depth[1] for m in macros.values() for s in m.subs if s.depth is not None}
 
-    def param_port(pid: str, p: Param | None) -> VPort:
-        typ = TRIGGER if p is not None and p.kind is Kind.TRIGGER else VALUE
-        pins = [f"{BASE}:{pid}", f"{MOD}:{pid}"]
-        if pid in depth_of:
-            pins.append(f"{DEPTH}:{pid}")
-        name = p.label if p is not None and p.label else pid
-        return VPort(f"param:{pid}", name, IN, typ, group=_sub_group(pid, p),
-                     pins=tuple(pins), param=pid, live=_norm(p))
+    kept = (reuse if reuse is not None else Reuse()).holding(
+        (getattr(reg, "serial", len(reg)), owner_id, _sub_group))
+
+    def param_port(pid: str, p: Param) -> _PortSpec:
+        typ = TRIGGER if p.kind is Kind.TRIGGER else VALUE
+        pins = (f"{BASE}:{pid}", f"{MOD}:{pid}", f"{DEPTH}:{pid}") if pid in depth_of else (
+            f"{BASE}:{pid}", f"{MOD}:{pid}")
+        at = (pid, p.group)
+        group = kept.group.get(at)
+        if group is None:
+            group = kept.group[at] = _sub_group(pid, p)
+        return _PortSpec(f"param:{pid}", p.label or pid, IN, typ, group=group, pins=pins, param=pid)
 
     for pid in targets:
         p = reg.get(pid)
@@ -1636,6 +1717,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             nid = f"group:{MISSING}"
             owner = nodes.get(nid) or add_node(VNode(nid, "group", "missing params", grey=True,
                                                      status="ids no param has"))
+            add_port(owner, _PortSpec(f"param:{pid}", pid, IN, VALUE, pins=(
+                f"{BASE}:{pid}", f"{MOD}:{pid}", *((f"{DEPTH}:{pid}",) if pid in depth_of else ())),
+                param=pid))
+            continue
         elif (p.group in BANK_SCHEMES and pid.startswith(f"{p.group}.")
               and pid.split(".")[1].isdigit()):
             owner = (nodes.get(f"{p.group}.{pid.split('.')[1]}")
@@ -1651,10 +1736,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                 m = macros.get(pid)
                 owner = add_node(VNode(pid, "macro", (m.label if m and m.label else pid),
                                        ref=m))
-                add_port(owner, VPort(f"bus:{pid}", "out", OUT, VALUE, param=pid,
-                                      live=_norm(p)))
+                add_port(owner, _PortSpec(f"bus:{pid}", "out", OUT, VALUE, param=pid))
         else:
-            rid = render_owner(p, ctx)
+            at = (pid, p.group)
+            if at in kept.owner:
+                rid = kept.owner[at]
+            else:
+                rid = kept.owner[at] = owner_id(p, ctx)
             owner = nodes.get(rid) if rid is not None else None
             if owner is None:
                 owner = _group_node(nodes, ON_GROUP.get(pid, p.group or "misc"), add_node)
@@ -1662,12 +1750,12 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     # a macro's knob port sits above its bus output
     for n in nodes.values():
         if n.kind == "macro":
-            n.ports.sort(key=lambda q: q.direction == OUT)
+            specs.get(n.id, []).sort(key=lambda q: q.direction == OUT)
     # the faces pattern's params in one run: the selector, the mix and the
     # eight inputs (`_sub_group`'s "pattern"), then its media
     for pat in nodes.values():
         if pat.kind == "render" and kind_of(pat.id.partition(":")[2]) == PATTERN_KIND:
-            pat.ports.sort(key=lambda q: (q.param is not None,
+            specs.get(pat.id, []).sort(key=lambda q: (q.param is not None,
                                           q.param is not None and q.group == "media"))
 
     # ---- the cables ----
@@ -1679,24 +1767,28 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         ids[base] = k + 1
         return base if k == 0 else f"{base}#{k + 1}"
 
-    route_rest = routes_held(table, reg, router)
     for b in routes:
         src = source_pin(b.source)
         dst = f"{MOD}:{b.target}"
         p = reg.get(b.target)
         off = (not b.enabled or p is None or not p.modulatable
-               or (b.source, b.target) in cut or id(b) in route_rest)
-        depth, said = route_said(b, table, reg, (b.source, b.target) in cut,
-                                 route_rest.get(id(b), ""))
+               or (b.source, b.target) in cut)
+        depth, said = route_said(b, table, reg, (b.source, b.target) in cut)
         view.cables.append(VCable(cable_id(f"route:{b.source}>{b.target}"), src, dst,
                                   pin_type.get(src, VALUE), ref=b, kind="route", off=off,
-                                  depth=depth, label=said, addr=b.source,
-                                  held=route_rest.get(id(b), "")))
+                                  depth=depth, label=said, addr=b.source))
     inv_rows = table.invariant_rows() if hasattr(table, "invariant_rows") else []
+    shadows = kept.shadowing((tuple(x.source for x in inv_rows),
+                              tuple(getattr(table, "midi_roles", ()) or ()),
+                              getattr(table, "profile", None),
+                              getattr(type(table), "is_invariant", None)))
     for b in setters:
         # a layered row on an invariant control never acts
-        shadowed = (b.is_midi and b.layer is not None and hasattr(table, "is_invariant")
-                    and table.is_invariant(b, inv_rows))
+        shadowed = False
+        if b.is_midi and b.layer is not None and hasattr(table, "is_invariant"):
+            shadowed = shadows.get(b.source)
+            if shadowed is None:
+                shadowed = shadows[b.source] = table.is_invariant(b, inv_rows)
         src, inside = row_pin(b, shadowed)
         dst = f"{BASE}:{b.target}"
         p = reg.get(b.target)
@@ -1725,10 +1817,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
             if at is not None and view.pins.get(dst, ("",))[0] != h.node:
                 dst = f"{NODE_PIN}:{h.node}|{b.target}"
                 if dst not in view.pins:
-                    add_port(at, VPort(f"node:{h.node}|{b.target}",
+                    add_port(at, _PortSpec(f"node:{h.node}|{b.target}",
                                        (p.label if p is not None else "") or b.target, IN, VALUE,
                                        group=_sub_group(b.target, p), pins=(dst,),
-                                       param=b.target, live=_norm(p)))
+                                       param=b.target))
             view.cables.append(node_mode_cable(
                 h.player, src, dst, word(h.role, b) if word is not None else b.source,
                 (p.label if p is not None else "") or b.target, dormant=not h.on_here,
@@ -1765,17 +1857,17 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         running = seq_running(reg)
         for li, env, on, mute in seq_lanes(reg):
             dst = f"{BASE}:{envmod.GROUP}.{env}.fire"
-            src = src_pins.get(_lane_key(router, f"{SEQ}:{li}"))
+            src = src_pins.get(lane_key(f"{SEQ}:{li}"))
             if src is None or dst not in view.pins or not (on or running):
                 continue
             why = "  (muted)" if mute else "" if running else "  (stopped)"
             view.cables.append(VCable(cable_id(f"lane:{li}>{env}"), src, dst, TRIGGER,
                                       ref=(li, env), kind="lane", off=mute or not running,
                                       label=f"lane {li + 1} fires env {env}{why}",
-                                      addr=seq_node.port(src).addr))
+                                      addr=spec_of(SEQ, src).addr))
     # each wire of the section, as it stands, a render cable —
     # `ground`'s from the Ground node, a wire into a
-    # window this environment has not open dormant (it builds nothing)
+    # window this Mac has not open dormant (it builds nothing)
     windows = {r.name for r in rnodes if isinstance(r, rgraph.Output)}
     for w in frame.all_wires():
         src, dst = f"rout:{w.src}", f"rin:{w.node}/{w.port}"
@@ -1795,7 +1887,7 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
                                   typ, ref=w, depth=w.depth if knob else None,
                                   kind="render", dormant=shut, off=shut, label=said))
     # the meta controller's bus cables, `output.all.<port> →
-    # output.<n>.<port>` — each standing one the show has not cut, into
+    # output.<n>.<port>` — each standing one the loadable patch has not cut, into
     # every window on the canvas, but where the loadable patch wires that port
     # itself (its own wire takes it: one wire into a port, always drawn);
     # dormant into a window not open, or while nothing feeds that port of
@@ -1827,13 +1919,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     # ---- what is patched; the nodes in column order ----
     hit = {c.src_port for c in view.cables} | {c.dst_port for c in view.cables}
     for n in nodes.values():
-        for port in n.ports:
-            port.patched = any(pin in hit for pin in port.pins)
-    for c in view.cables:                       # each node's cable count
-        ends = {node_of(view, c.src_port), node_of(view, c.dst_port)}
-        for nid in ends:
-            if nid in nodes:
-                nodes[nid].wires += 1
+        n.ports = [q.port(hit) for q in specs.get(n.id, ())]
+    wires: dict[str, int] = {}                  # each node's cable count
+    for c in view.cables:
+        for nid in {node_of(view, c.src_port), node_of(view, c.dst_port)}:
+            wires[nid] = wires.get(nid, 0) + 1
+    for nid, n in nodes.items():
+        n.wires = wires.get(nid, 0)
     # a Kinect's point cloud is its own kind of cloud — made of the sensor's depth by
     # the sensor's own calibration, so not one to take for any cloud's — and is titled so
     # (by the device the cloud node names)
@@ -1855,6 +1947,13 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
         n.idle = not n.faint and (is_idle(n, macros, named)
                                   or (n.id == GROUND_ID and not n.wires))
         n.off = effect_off(n, reg)
+    for slug, g in (meta_groups or {}).items():
+        if not isinstance(g, Mapping):
+            continue
+        members = [str(m) for m in g.get("members") or ()]
+        nid = meta_group_id(str(slug))
+        nodes[nid] = VNode(nid, META_GROUP, str(g.get("name") or slug),
+                           status=META_GROUP_STATUS.format(ids=", ".join(members) or "no analyzer"))
     view.nodes = list(nodes.values())
     attach_groups(view, groups, table)      # after the nodes and cables
     attach_clusters(view, listed, open_clusters)
@@ -1862,31 +1961,10 @@ def build(table: Bindings, reg: Registry, router: Router | None = None, devices=
     return view
 
 
-def routes_held(table, reg: Registry, router: Router | None) -> dict[int, str]:
-    """The routes node mode holds off now, by `id`, each with what is true of it after a
-    leave: `NODE_MODE_HOLDS` of a route that comes back, `LOOP_OFF` of
-    one a loop will cut, and nothing of one that was off already (switched off, or on a param
-    no route can move). `Bindings.node_held` is asked once: this is per frame, not per route."""
-    held = table.node_held() if getattr(table, "node_desk", None) is not None else None
-    if not held:
-        return {}
-    stays = getattr(router, "modgraph_stays_cut", ()) if router is not None else ()
-    out: dict[int, str] = {}
-    for b in table.routes():
-        if table.node_holds(b, held):
-            p = reg.get(b.target)
-            if not b.enabled or p is None or not p.modulatable:
-                out[id(b)] = ""
-            else:
-                out[id(b)] = LOOP_OFF if (b.source, b.target) in stays else NODE_MODE_HOLDS
-    return out
-
-
-def route_said(b, table, reg: Registry, cut: bool = False, held: str = "") -> tuple[float, str]:
+def route_said(b, table, reg: Registry, cut: bool = False) -> tuple[float, str]:
     """A route's effective depth — `value × scale × Π depth subscribers`,
     the arithmetic `Router.modulate` runs — and the words its hover says:
-    the depth, the op, what scales it, its gate, a loop's cut, and `held`:
-    what `routes_held` says of it."""
+    the depth, the op, what scales it, its gate and a loop's cut."""
     subs = list(table.depth_subs(b)) if hasattr(table, "depth_subs") else []
     depth = float(b.value)
     said = [f"depth {b.value:+.2f}", b.op]
@@ -1901,8 +1979,6 @@ def route_said(b, table, reg: Registry, cut: bool = False, held: str = "") -> tu
         said.append(f"while {b.when}")
     if cut:
         said.append(LOOP_OFF)
-    if held:
-        said.append(held)
     return depth, "  ".join(said)
 
 
@@ -1964,7 +2040,6 @@ def refresh(view: View, reg: Registry, router: Router | None,
     table = getattr(router, "table", None) if router is not None else None
     cut = set(getattr(router, "modgraph_cut", ()) or ()) if router is not None else set()
     layer_of = getattr(table, "layer_of", None)
-    route_rest = routes_held(table, reg, router) if table is not None else {}
     feeds = router.feeds if router is not None else None      # one look a frame, not one a cable
     seen: dict[str, float | None] = {}      # an address's reading is one for the frame
 
@@ -2005,8 +2080,7 @@ def refresh(view: View, reg: Registry, router: Router | None,
             c.label = sub_said(c.ref[1])
         if c.kind == "route" and table is not None:
             b = c.ref
-            c.held = route_rest.get(id(b), "")
-            c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut, c.held)
+            c.depth, c.label = route_said(b, table, reg, (b.source, b.target) in cut)
         grey = False
         if hit is not None and (hit[0].grey or (hit[1] is not None and not hit[1].up)):
             grey = True                  # a lost device, or a desk layer that is down
@@ -2076,7 +2150,7 @@ def cable_ref(r: Any) -> Any:
 def node_words(n: VNode, spec: Any = None, clouds: Iterable[str] = ()) -> NodeWords:
     """What the side pane says of node `n` (`NodeWords`), worked out here
     from its id, its object and `spec` (the loaded patch's graph spec) and
-    `clouds` (this Mac's cloud devices' roles)."""
+    `clouds` (the roles of the registry's cloud devices)."""
     name = n.id.partition(":")[2] if n.id.startswith("render:") else ""
     canvas = (kind_of(name) or "") if name else ""
     pin_name = spec_name(n.id)[0]
@@ -2103,11 +2177,20 @@ def node_words(n: VNode, spec: Any = None, clouds: Iterable[str] = ()) -> NodeWo
         asks=inlet_choices(name) if frame else (), source=is_source(name) if frame else False)
 
 
+def _with(x: VNode | VCable, **changes: Any) -> Any:
+    """`dataclasses.replace` for a node or a cable, which have no
+    `__post_init__` and hold only their fields: a copy of its fields with
+    `changes`, without `replace`'s walk of the class's fields."""
+    out = object.__new__(type(x))
+    out.__dict__.update(x.__dict__, **changes)
+    return out
+
+
 def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str] = ()) -> View:
     """`view` as a client may hold it: the same nodes, cables, groups and
     clusters, each `ref` a value (`node_ref`, `cable_ref`), each node's
     `home` and whether it is `outside` the loadable patch said, each node
-    with what its side pane says of it (`node_words`, `clouds` this Mac's
+    with what its side pane says of it (`node_words`, `clouds` the registry's
     cloud devices) and each cable with its words (`cable_words`) and a field
     wire's depths into a knob (`depth_choices`), no graph
     spec (its wires as `WireRef`, the preset-only nodes `shown`). The ports
@@ -2116,12 +2199,15 @@ def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str]
     clouds = tuple(clouds)
 
     def valued(n: VNode) -> VNode:
-        return replace(n, ref=node_ref(n.ref, pad), home=home(n), outside=outside(n),
-                       words=node_words(n, view.spec, clouds))
+        ref = node_ref(n.ref, pad)
+        if ref is not None and is_a(n.ref, "PointCloud"):
+            ref = replace(ref, said=getattr(n, "said", ""))
+        return _with(n, ref=ref, home=home(n), outside=outside(n),
+                     words=node_words(n, view.spec, clouds))
     nodes = {id(n): valued(n) for n in view.nodes}
-    cables = {id(c): replace(c, ref=cable_ref(c.ref), words=cable_words(view, c),
-                             depths=tuple(depth_choices(c.ref)) if (
-                                 c.kind == "render" and c.depth is not None) else ())
+    cables = {id(c): _with(c, ref=cable_ref(c.ref), words=cable_words(view, c),
+                           depths=tuple(depth_choices(c.ref)) if (
+                               c.kind == "render" and c.depth is not None) else ())
               for c in view.cables}
 
     def node(n: VNode) -> VNode:
@@ -2148,12 +2234,11 @@ def values(view: View, *, epoch: int = 0, pad: Any = None, clouds: Iterable[str]
 def refresh_values(held: View, view: View) -> None:
     """This frame's readings of `view` (`refresh`) onto `held`, the copy
     `values` made of it: each node's layer being up, each cable's reading,
-    depth, words, whether it is dormant and what node mode holds of it. The
-    ports are shared."""
+    depth, words and whether it is dormant. The ports are shared."""
     for a, b in zip(view.nodes, held.nodes, strict=True):
         b.up = a.up
     for c, d in zip(view.cables, held.cables, strict=True):
-        d.live, d.depth, d.label, d.dormant, d.held = c.live, c.depth, c.label, c.dormant, c.held
+        d.live, d.depth, d.label, d.dormant = c.live, c.depth, c.label, c.dormant
 
 
 def groups_key(groups: Any) -> tuple:
@@ -2356,7 +2441,7 @@ def _patch_only(view: View) -> frozenset[str]:
     # analyzer's, whose node is the one way to open it, wired or not, and an interface's
     shown |= {nid for nid, n in have.items()
               if n.kind == "device"
-              and getattr(n.ref, "kind", "") in ("kinect", "analyzer", "audio-in")}
+              and getattr(n.ref, "kind", "") in ("kinect", "kinect2", "analyzer", "audio-in")}
     # a group's members are the loadable patch's (a group holds nothing
     # of the meta controller's: `patches.groupable`), so a group is drawn, open or folded
     shown |= {n.id for g in view.groups for n in g.members}
@@ -2377,7 +2462,7 @@ def home(n: VNode) -> str:
     a loadable patch holds (modifiers, macros, the render nodes, a performance
     group's node, the LFOs,
     the envelopes and the sequencer: a bank's membership is loadable patch
-    content), the show's for the meta controller (devices — a layered desk's every
+    content), the meta controller's for its own nodes (devices — a layered desk's every
     node, a placeholder — sources, the analyzer, the outputs, a meta controller
     group's node)."""
     if n.kind in ("modifier", "macro", "render", "channel", *BANK_SCHEMES, SEQ):
@@ -2389,7 +2474,7 @@ def home(n: VNode) -> str:
 
 
 def split(view: View, positions: Mapping[str, Any]) -> tuple[dict, dict]:
-    """`positions` (node id → (x, y)) as the loadable patch's map and the show's,
+    """`positions` (node id → (x, y)) as the loadable patch's map and the meta controller's,
     by each node's `home`; ids no node of the view has are left out."""
     pre: dict[str, list[float]] = {}
     ses: dict[str, list[float]] = {}
@@ -2471,6 +2556,9 @@ def land_choices(view: View, edit, fixed: str, nid: str
 
 NOTHING_TO_GROUP = "nothing to group"
 NO_GROUP = "no group {gid}"
+META_GROUP_DELETED = "{name} deleted: {ids} left the meta controller"
+META_GROUP_FILE_GONE = "patch {patch} is not in the library: nothing to update"
+META_GROUP_STATUS = "the meta controller's · {ids}"
 NO_LOADABLE_GROUPS = "no patch is loaded: nothing to group"
 GROUP_NEEDS_NAME = "a group needs a name"
 GROUP_MOVED = "{node} left {other} for this group"
@@ -2514,7 +2602,7 @@ PATCH_NO_LIBRARY = "no library: the patch has nowhere to be saved"
 # a group holds any node the loadable patch saves; the save is where what a
 # patch cannot carry (a lane envelope) is refused
 SAVE_REFUSED = "{name} not saved as a patch: {why}"
-DEVICES_GONE = "{roles} not in this environment's device list, nor in the patch it came from"
+DEVICES_GONE = "{roles} not among this Mac's devices, nor in the patch it came from"
 FIXTURE_KINDS = patches.FIXTURE_KINDS   # always there: the meta controller's own nodes
 # …and All outputs, whose kind is its own, so an outlet lands on it with
 # nothing yet wired in: what a patch's wire may name though no section does
@@ -2670,8 +2758,8 @@ def attach_clusters(view: View, devices, open_ids: Iterable[str] = ()) -> None:
 
 @dataclass(frozen=True)
 class Removal:
-    """What deleting device nodes takes out of the shared device list: `roles`
-    (in the list's order: an interface before its analyzers) and `dormant`, the rows
+    """What deleting device nodes takes out of the meta controller: `roles`
+    (in the registry's order: an interface before its analyzers) and `dormant`, the rows
     of the loaded patch that are live now and name a removed analyzer's lanes
     (``lane@<role>:...``, as source or gate) and rest while it is gone."""
 
@@ -2686,8 +2774,8 @@ def device_removal(devices, nids: str | Iterable[str], rows=(),
     `source`, and perhaps a `when` and `enabled`): an `audio-in` device takes
     its analyzers with it (entries whose `source` is its role), an analyzer goes
     alone, and a role asked for twice goes once. A row that is switched off, or
-    reads an analyzer in `resting` (off on this Mac), is not counted: it rests
-    already. None when no node is a device the list holds or none can be removed;
+    reads an analyzer in `resting` (off), is not counted: it rests
+    already. None when no node is a device the registry holds or none can be removed;
     one that cannot is left out. Nothing is changed."""
     listed = list(devices or ())
     ids = [nids] if isinstance(nids, str) else list(nids)
@@ -2712,7 +2800,7 @@ def device_removal(devices, nids: str | Iterable[str], rows=(),
     return Removal(tuple(r for r in kinds if r in gone), dormant)
 
 
-REMOVED = "removed from the device list: {roles}"
+REMOVED = "removed from the meta controller: {roles}"
 REMOVE_CANCELLED = "nothing removed"
 REMOVE_NAMES = {"audio-in": "{role} (interface)", "analyzer": "{role} (analyzer)"}
 REMOVE_LOSES = "Every patch loses:"
@@ -2736,14 +2824,15 @@ def resting_words(n: int) -> str:
 
 
 def unlist_devices(registry, roles: Iterable[str], control=None) -> list[str]:
-    """Take `roles` out of the shared device list in one edit
-    (`DeviceList.remove_many`) and apply it once (`DeviceRegistry.relist`).
-    The roles are worked out again from the list as it is now: an analyzer of
+    """Take `roles` out of the meta controller in one edit
+    (`detected.DeviceSet.remove_many`: its analyzers, and an interface no analyzer
+    taps any more) and relist the registry once (`DeviceRegistry.relist`).
+    The roles are worked out again from the device set as it is now: an analyzer of
     a removed interface that arrived since the question was asked goes with
     it, and none is left listening to an interface that is gone. `control`'s
     band patches (`control.Control.forget`) let go of each removed analyzer.
     The routes that read their lanes stay in the patch, resting. Returns the
-    roles that went. No undo step: the list is not the patch's."""
+    roles that went. No undo step: the analyzers are not the patch's."""
     store = getattr(registry, "store", None)
     if store is None:
         return []
@@ -2944,11 +3033,13 @@ GROUP_EDITS = ("group", "ungroup", "delete_group", "rename_group", "open_group",
 
 class _DryGroups:
     """What the group verbs edit of a loaded patch, copied: a dry run edits
-    this and writes nothing (`dry_groups`)."""
+    this and writes nothing (`dry_groups`). Its library is the loaded patch's,
+    read alone: the meta controller's groups a dry verb asks after."""
 
     def __init__(self, lp: Any):
         self.groups = copy.deepcopy(list(getattr(lp, "groups", None) or ()))
         self.group_high = getattr(lp, "group_high", 0)
+        self.lib = getattr(lp, "lib", None)
 
 
 def dry_groups(e: Edit) -> Edit:
@@ -3118,8 +3209,8 @@ NO_LANE = "{what} is no lane: it cannot feed a modifier"
 KEY_ROWS = "keys are the meta controller's rows: map them on ROUTING"
 MOD_ONLY_ROUTE = "a modifier goes onto a route or a modifier's input"
 ROUTE_END = "a route's end moves to another param's mod"
-META_ROW = "{what} is the meta controller's (bindings.json): edit it on ROUTING"
-SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's (bindings.json): "
+META_ROW = "{what} is the meta controller's: edit it on ROUTING"
+SHIFT_NODE = ("{addr} on the SHIFT node is the meta controller's: "
               "map it on ROUTING")
 NO_SUCH_MOD = "no modifier {kind}"
 # the banks' nodes and the sequencer's bindings
@@ -3200,14 +3291,14 @@ class Edit:
         self.placed: tuple[str, ...] = ()
         self.made: tuple[str, ...] = ()     # the canvas ids the last `add_picked` made
         self.slots = ()         # the meta controller's outputs (a window's name in the words)
-        # the open show (`library.Install`); the bus cables cut are the loaded
+        # the meta controller (`library.MetaState`); the bus cables cut are the loaded
         # patch's (`loadable.LoadedPatch.bus`, a `graph.BusCuts`)
         self.show = None
         # the loaded `loadable.LoadedPatch`, whose `groups` and
         # `layout` the group verbs edit (None: no group verb lands)
         self.loaded_patch = None
         self.spawned = None     # the group entry the last spawn landed
-        # the environment's device entries (the shared device list's), for a
+        # the device set's entries as they stand (`DeviceSet.raw`), for a
         # group's device members at its save; none: only the patch's own
         self.device_entries: Callable[[], Iterable[dict]] = tuple
         # every landing only checked, nothing landed (`_land`): a verb with no `dry` of its own
@@ -3618,7 +3709,7 @@ class Edit:
         """A desk control or a pad button into `p`'s base: the row the
         desk learn makes (`Learn.learn_control`: a patch-layer row through
         `bind(write=False)`) or the pad learn (`Learn.learn_pad_button`:
-        the meta controller's row, `bindings.json` written) — through a Learn of
+        the meta controller's row, `meta.desk` written) — through a Learn of
         its own, so the rules are theirs and nothing of the panel's learn
         (an armed param, a held question) is touched. One undo step (the
         learn's own)."""
@@ -3747,7 +3838,7 @@ class Edit:
         """A route → `remove` (its depth subscribers go with it); a desk
         row of the loaded patch → `remove`; a macro subscriber → out of
         its macro; a modifier's input → unset. The meta controller's rows (keys,
-        the pad, an invariant or global-layer desk row) are `bindings.json`'s
+        the pad, an invariant or global-layer desk row) are `meta.desk`'s
         and are refused: ROUTING edits them."""
         table = self.table
         if cable.kind == "route":
@@ -4055,8 +4146,11 @@ class Edit:
         on — and the entry with them, as **one** undo step. Members go in the
         group's order, so a chain inside it closes over each in turn. A member
         that may not go (a lane envelope, the camera) stays, in the group, said;
-        the group goes only when none stays. Devices a group holds are the
-        shared list's and stay."""
+        the group goes only when none stays. Devices a group holds are not the
+        patch's and stay."""
+        slug = meta_group_patch(gid)
+        if slug is not None:
+            return self._delete_meta_group(gid, slug)
         g = self._group(gid)
         if g is None:
             return NO_GROUP.format(gid=gid)
@@ -4085,6 +4179,84 @@ class Edit:
         if held:
             groups.remove(g)
         self.said = GROUP_DELETED.format(name=g["name"], n=total, s="" if total == 1 else "s")
+        gone = self._meta_members_leave(g)
+        if gone:
+            self.said += f"; {', '.join(gone)} left the meta controller"
+        return None
+
+    def _meta_members_leave(self, g: dict) -> list[str]:
+        """Group `g`'s meta members out of the meta controller (`groupmeta.remove`),
+        a step on the meta controller's stack that is one with the deck's
+        (`undo.link_newest`); the ids that left. A dry run takes none."""
+        lib = getattr(self.loaded_patch, "lib", None)
+        meta = getattr(lib, "meta_state", None)
+        patch = g.get("patch")
+        if self.dry or meta is None or patch not in getattr(meta, "meta_groups", {}):
+            return []
+        undo.push_meta(f"delete {g['name']}'s analyzers", load=True)
+        undo.link_newest(undo.watching(self.reg), undo.meta_stack())
+        return groupmeta.remove(lib, patch)
+
+    def _meta_held(self, slug: str) -> tuple[Any, dict | None]:
+        """(the library, the meta controller's group of patch `slug`, or None)."""
+        lib = getattr(self.loaded_patch, "lib", None)
+        groups = getattr(getattr(lib, "meta_state", None), "meta_groups", None) or {}
+        return lib, groups.get(slug)
+
+    def _look_of(self, slug: str) -> dict | None:
+        """The loaded patch's group spawned from, or saved as, patch `slug`."""
+        return next((g for g in self._groups() or () if g.get("patch") == slug), None)
+
+    def _delete_meta_group(self, gid: str, slug: str) -> str | None:
+        """Delete the meta controller's group of patch `slug`: with the loaded
+        patch's group of that patch, the two as one (`delete_group` on it); else
+        its members out of the meta controller, one step on its stack."""
+        lib, held = self._meta_held(slug)
+        if held is None:
+            return NO_GROUP.format(gid=gid)
+        look = self._look_of(slug)
+        if look is not None:
+            return self.delete_group(look["id"])
+        if self.dry:
+            return None
+        name = str(held.get("name") or slug)
+        undo.push_meta(f"delete {name}", load=True)
+        gone = groupmeta.remove(lib, slug)
+        self.said = META_GROUP_DELETED.format(name=name, ids=", ".join(gone) or "nothing")
+        return None
+
+    def _update_meta_group(self, gid: str, slug: str, note: str) -> str | None:
+        """**Update patch** on the meta controller's group of patch `slug`: with the
+        loaded patch's group of that patch, the two written as one (`save_patch` on
+        it); else the file's ``analyzers`` rewritten as the members run now, the rest
+        of it as it is. `note` "" keeps the file's note."""
+        lib, held = self._meta_held(slug)
+        if held is None:
+            return NO_GROUP.format(gid=gid)
+        path = lib.path_of("patches", slug) if lib is not None else None   # (library.PATCHES)
+        try:
+            doc = json.loads(path.read_text()) if path is not None else None
+        except (OSError, ValueError):
+            doc = None
+        if not isinstance(doc, dict):
+            return META_GROUP_FILE_GONE.format(patch=slug)
+        note = str(note or "").strip() or str(doc.get("note") or "")
+        look = self._look_of(slug)
+        if look is not None:
+            return self.save_patch(look["id"], str(doc.get("name") or slug), note)
+        doc[patches.ANALYZERS] = groupmeta.members_doc(lib, slug)
+        doc["note"] = note
+        if self.dry:
+            try:
+                lib.writable()
+            except Exception as e:  # noqa: BLE001 — LibraryError: said, nothing landed
+                return str(e)
+            return None
+        try:
+            lib.save_patch(doc)
+        except Exception as e:  # noqa: BLE001 — LibraryError, OSError: said, nothing landed
+            return str(e)
+        self.said = UPDATED_PATCH.format(name=doc.get("name") or slug)
         return None
 
     def _remove_member(self, cid: str) -> str | None:
@@ -4273,7 +4445,7 @@ class Edit:
             if got is None or got.id != m.id:          # (the refusal above rules it out)
                 notes.append(f"{m.id} landed as {getattr(got, 'id', '?')}")
         lib = getattr(self.loaded_patch, "lib", None)
-        values = landing.values
+        values = {**fx.unsaid(landing.values), **landing.values}
         if values and lib is not None:
             missing = lib.restore(values)
             if missing:
@@ -4496,20 +4668,19 @@ class Edit:
             wired.append(f"{w['from']} → {w['to']}")
         return doc, wired, cuts, refused
 
-    def _group_devices(self, g: dict, lib) -> tuple[list[dict], list[str]]:
+    def _group_devices(self, g: dict, lib, skip=frozenset()) -> tuple[list[dict], list[str]]:
         """Group `g`'s device members as full entries for its patch, and the
-        roles found nowhere: each from the environment's list as it stands
-        (`device_entries`, the shared entries: an `enabled = false` there is kept,
-        so the device lands off where it is new), else from the patch the group
-        came from."""
-        roles = list(g.get("devices") or ())
+        roles found nowhere: each from the device set's entries as they stand
+        (`device_entries`: an `enabled = false` there is kept, so the device lands
+        off where it is new), else from the patch the group came from."""
+        roles = [r for r in g.get("devices") or () if r not in skip]
         if not roles:
             return [], []
         have = {str(e.get("role", "")): e for e in self.device_entries()}
         if lib is not None and g.get("patch") and any(r not in have for r in roles):
             try:
                 saved = lib.read_patch(g["patch"]).get(patches.DEVICES) or ()
-            except Exception:  # noqa: BLE001 — gone or unreadable: the environment's alone
+            except Exception:  # noqa: BLE001 — gone or unreadable: the device set's alone
                 saved = ()
             for e in saved:
                 have.setdefault(str(e.get("role", "")), e)
@@ -4528,6 +4699,9 @@ class Edit:
         The group's `patch` then names the slug: a loadable patch edit, one undo
         step, the dirty dot lit. With `dry`, asked whether it would land:
         nothing written."""
+        slug = meta_group_patch(gid)
+        if slug is not None:
+            return self._update_meta_group(gid, slug, note)
         g = self._group(gid)
         if g is None:
             return NO_GROUP.format(gid=gid)
@@ -4548,7 +4722,10 @@ class Edit:
             return SAVE_REFUSED.format(name=g["name"], why="; ".join(refused))
         media = getattr(self.loaded_patch, "media", None)
         bins = media.to_json()["channels"] if media is not None else None
-        devices, missing = self._group_devices(g, lib)
+        meta = getattr(lib, "meta_state", None)
+        members = (groupmeta.members_doc(lib, g["patch"])
+                   if meta is not None and g.get("patch") in getattr(meta, "meta_groups", {}) else {})
+        devices, missing = self._group_devices(g, lib, skip=set(members))
         if missing:
             return SAVE_REFUSED.format(name=g["name"], why=DEVICES_GONE.format(
                 roles=", ".join(missing)))
@@ -4556,6 +4733,8 @@ class Edit:
         doc["name"], doc["note"] = name, str(note or "").strip()
         if devices:
             doc[patches.DEVICES] = devices
+        if members:
+            doc[patches.ANALYZERS] = members
         if self.dry:            # asked whether it would land: nothing written
             if lib is None:
                 return PATCH_NO_LIBRARY
@@ -4572,6 +4751,10 @@ class Edit:
         update = g.get("patch") == stem
         if g.get("patch") != stem:
             self._step(f"save {g['name']} as patch {name}")
+            if members and meta is not None:     # its meta members are the new patch's now
+                undo.push_meta(f"save {g['name']} as patch {name}", load=True)
+                meta.meta_groups[stem] = {**meta.meta_groups.pop(g["patch"]), "patch": stem,
+                                          "name": name}
             g["patch"] = stem
         self.said = "; ".join([(UPDATED_PATCH if update else SAVED_PATCH).format(name=name),
                                *said])
@@ -5114,8 +5297,8 @@ def render_unwire(edit: Edit, cable, dst: str | None = None) -> str | None:
 
 
 def _cut_bus(edit: Edit, w: rgraph.Wire) -> str | None:
-    """The meta controller's bus cable `w` cut in the open show — one undo
-    step, the loadable patch untouched; the window shows nothing on that port
+    """The meta controller's bus cable `w` cut in the loaded patch's `bus` — one
+    undo step; the window shows nothing on that port
     until the cable is joined again or the loadable patch wires the port."""
     bus_cuts = _bus_cuts(edit)
     if not bus_cuts.has(w):
@@ -6010,10 +6193,10 @@ def splice_target(edit: Edit, cable, name: str, ports) -> str | None:
     return splice_refusal(name, ports, getattr(cable, "type", IMAGE) or IMAGE)
 
 
-NO_DEVICE_LIST = "no device list on this Mac: {roles} not added"
+NO_DEVICE_LIST = "no meta controller here: {roles} not added"
 WAITS_FOR = "waits for "    # a spawn's rows the meta controller lacks (`devices.want_words`')
 SHEET_UP = "{n} control{s} the loadable patch already uses: the sheet asks which keeps each"
-SHEET_DEVICES_UP = ("{n} device{s} set up differently in the environment: the sheet asks "
+SHEET_DEVICES_UP = ("{n} device{s} set up differently on this Mac: the sheet asks "
                     "which keeps each")
 SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
 
@@ -6022,8 +6205,8 @@ SPAWN_CANCELLED = "spawn of {name} cancelled: nothing landed"
 class SpawnPlan:
     """A patch read for a spawn over the loadable patch as it stands: its
     `landing` (`patches.spawn`), the picture cable it splices into (`splice`,
-    its two ends; None: none), its group's `name`, and the device members the
-    environment lists set up differently (`differ`, `device_differs`). It asks
+    its two ends; None: none), its group's `name`, and the device members this
+    Mac has set up differently (`differ`, `device_differs`). It asks
     (`asks`) when a control row collides or a device differs."""
 
     landing: Any
@@ -6037,7 +6220,7 @@ class SpawnPlan:
 
     def sides(self) -> dict:
         """The answers before a person gives any: every control row the
-        patch's, every device the environment's."""
+        patch's, every device as this Mac has it."""
         return {**dict.fromkeys(range(len(self.landing.conflicts)), PATCH_SIDE),
                 **dict.fromkeys(self.differ, LOADABLE_SIDE)}
 
@@ -6063,9 +6246,9 @@ def conflict_words(c, glyph=None) -> tuple[str, str, str]:
 
 
 def device_differs(store, landing) -> dict[str, tuple[dict, dict]]:
-    """The landing's device members the environment's list (`store`, a
-    `DeviceList`) holds set up differently in a field the group's setup can be
-    taken for (`patches.DevicePlan.offered`); {} with no list."""
+    """The landing's device members the device set (`store`, a
+    `detected.DeviceSet`) holds set up differently in a field the group's setup can be
+    taken for (`patches.DevicePlan.offered`); {} with no device set."""
     if store is None or not landing.devices:
         return {}
     return patches.device_plan(landing.devices, store.raw).offered
@@ -6104,14 +6287,19 @@ def spawn_plan(edit: Edit, slug: str, at: tuple[float, float], splice=None,
     return SpawnPlan(landing, ends, name, device_differs(store, landing))
 
 
+NO_META_FOR = "no meta controller here: {ids} not landed"
+
+
+# DEBT: spawn-device-fields-beyond-an-analyzers
 def land_spawn_devices(registry, landing, sides=None) -> str:
-    """A landing's device members into the environment's device list
-    (`patches.device_plan` against it): each new role adopted
-    (`DeviceList.adopt`) and the list applied once (`DeviceRegistry.relist`);
+    """A group's older `devices` key landed (`patches.device_plan` against the
+    device set's entries): each new role handed to `detected.DeviceSet.hold` (an
+    analyzer goes into the meta controller; any other kind is detection's, so only
+    its role is taken) and the registry relisted once (`DeviceRegistry.relist`);
     a role listed already is used, not copied. One set up differently keeps
-    the environment's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
-    question's) answers the group's: its own fields then replace the entry's
-    (`DeviceList.update`). What to say ("" for a patch with none). The devices
+    this Mac's, unless `sides` (role → ``"patch"`` / ``"preset"``, the
+    question's) answers the group's: its own fields then replace the analyzer's
+    (`detected.DeviceSet.update`). What to say ("" for a patch with none). The devices
     land whatever the patch then does: removing a group leaves its devices
     too."""
     if not landing.devices:
@@ -6121,7 +6309,7 @@ def land_spawn_devices(registry, landing, sides=None) -> str:
         return NO_DEVICE_LIST.format(roles=", ".join(e["role"] for e in landing.devices))
     plan = patches.device_plan(landing.devices, store.raw)
     for entry in plan.add:
-        store.adopt(entry)
+        store.hold(entry)
     taken = []
     for role in plan.offered:
         if (sides or {}).get(role) != PATCH_SIDE:
@@ -6133,6 +6321,23 @@ def land_spawn_devices(registry, landing, sides=None) -> str:
     if plan.add or taken:
         registry.relist()
     return plan.words_for(taken)
+
+
+def land_spawn_meta(edit: Edit, landing) -> str:
+    """A landing's meta members into the meta controller (`groupmeta.land`), a
+    step of its own on the meta controller's stack: what to say ("" for a group
+    with none). An analyzer the meta controller had is replaced, and said."""
+    if not landing.analyzers:
+        return ""
+    lib = getattr(edit.loaded_patch, "lib", None)
+    if getattr(lib, "meta_state", None) is None:
+        return NO_META_FOR.format(ids=", ".join(landing.analyzers))
+    patch = str(landing.group.get("patch") or "")
+    undo.push_meta(f"spawn {landing.group.get('name') or patch}'s analyzers", load=True)
+    undo.link_newest(undo.watching(edit.reg), undo.meta_stack())
+    replaced = groupmeta.land(lib, patch, landing.analyzers, name=landing.group.get("name"))
+    ids = ", ".join(landing.analyzers)
+    return f"{ids} in the meta controller" + (f" ({', '.join(replaced)} replaced)" if replaced else "")
 
 
 def spawn_wants(table, registry, landing, choices=None) -> list[str]:
@@ -6165,15 +6370,21 @@ def spawn_wants(table, registry, landing, choices=None) -> list[str]:
 
 def land_spawn(edit: Edit, registry, plan: SpawnPlan, choices: Mapping) -> str | None:
     """Land `plan` with the answers `choices` (conflict index or device role →
-    ``"patch"`` / ``"preset"``): its devices into the environment's list
+    ``"patch"`` / ``"preset"``): its devices into the device set
     first (`land_spawn_devices`), then `Edit.spawn` / `Edit.splice`, one undo
     step through the doors. The refusal, or None; what landed is
     `edit.said`, with what its devices did and what its rows wait for
     ("…; waits for leap (not set up on this Mac): right hand y")."""
     sides = {k: v for k, v in choices.items() if isinstance(k, str)}
     rows = {k: v for k, v in choices.items() if isinstance(k, int)}
+    refused = groupmeta.refusals(plan.landing.analyzers) if plan.landing.analyzers else []
+    if refused:
+        return f"{plan.landing.group.get('name')}: " + "; ".join(refused)
     devices = land_spawn_devices(registry, plan.landing, sides)
     why = edit.spawn(plan.landing, rows, splice=plan.splice)
+    if why is None and not edit.dry:
+        meta = land_spawn_meta(edit, plan.landing)
+        devices = "; ".join(w for w in (devices, meta) if w)
     if why is None and devices:
         edit.said = f"{edit.said}; {devices}" if edit.said else devices
     if why is None and edit.said and not edit.dry:
@@ -6293,7 +6504,7 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
 
 
 def cloud_devices(edit: Edit) -> list[str]:
-    """The roles a cloud node's device ▸ offers: this Mac's cloud
+    """The roles a cloud node's device ▸ offers: the registry's cloud
     devices (`graph.cloud_roles` of the renderer's `cloud_source`), listed,
     open or not; none without a renderer. (The renderer is the graph
     section's, `GraphSection.renderer`: `edit.render` is its last graph.)"""
@@ -6311,7 +6522,7 @@ def cloud_device(edit: Edit, name: str) -> str:
 def cloud_device_choices(edit: Edit, name: str) -> tuple[list[str], int]:
     """Cloud node `name`'s device as a pick: the roles to offer and the index
     of the one it names. `cloud_devices`, then a role the node names that
-    this Mac does not list (kept, so the pick shows what the patch says),
+    the registry does not have (kept, so the pick shows what the patch says),
     then "" (none), always last."""
     now = cloud_device(edit, name)
     roles = cloud_devices(edit)
@@ -6323,8 +6534,8 @@ def cloud_device_choices(edit: Edit, name: str) -> tuple[list[str], int]:
 
 def set_cloud_device(edit: Edit, name: str, device: str) -> str | None:
     """Cloud node `name`'s entry names `device` (a role, "" none), by hand, as
-    a channel node names its channel; one undo step. Nothing is picked when a device connects; a role this Mac
-    does not list is kept, and the node says so (`graph.cloud_said`)."""
+    a channel node names its channel; one undo step. Nothing is picked when a device connects; a role the
+    registry does not have is kept, and the node says so (`graph.cloud_said`)."""
     doc = _doc(edit)
     nodes = doc.get("nodes", [])
     at = next((i for i, e in enumerate(nodes) if e.get("kind") == "cloud"
@@ -6845,7 +7056,7 @@ def set_picture(edit: Edit, port: str, choice: str) -> str | None:
     is `render_wire(…, port)`; "nothing" is `ground` into a window's port,
     no wire into the others'; "as All outputs" is the meta controller's bus
     cable into the window's picture: its own wire goes and the cable is
-    joined if the show had cut it. One undo step; a pick that is so already
+    joined if the loadable patch had cut it. One undo step; a pick that is so already
     lands nothing ("already so")."""
     spec = _spec(edit)
     bus_cuts = _bus_cuts(edit)

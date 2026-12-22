@@ -7,6 +7,7 @@ from hyperspace.library import LOADABLE
 from hyperspace.surface import graphread, nodes
 from support.graph_json import Stub
 from support.loadable import boot, put
+from support.wire import inner
 
 
 def _section(*pairs, nodes=()):
@@ -62,7 +63,7 @@ def panel_edit(panel, *, step=True):
     place. `step`: each landing pushes one undo step carrying the library's
     marks, as the engine's graph verbs do."""
     client = ui_client.of(panel)
-    api, by = client.api, client.me
+    api, by = inner(client.api), client.me
     deck = api.deck_of(by)
     e = nodes.edit_on(api, deck, False)
     e.view = graphread.live(api, by, deck)

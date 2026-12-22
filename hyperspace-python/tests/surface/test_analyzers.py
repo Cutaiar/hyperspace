@@ -32,7 +32,7 @@ class Store:
         self.calls.append(("update", role, fields))
         return any(e["role"] == role for e in self.raw)
 
-    def adopt(self, entry):
+    def hold(self, entry):
         self.calls.append(("adopt", entry))
         self.raw.append(entry)
         return entry["role"]

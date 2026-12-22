@@ -6,24 +6,24 @@ import json
 
 import built
 import pytest
-from conftest import boot_home, opened_last
+from conftest import boot_home
 
-from hyperspace import library
+from hyperspace import machinestore
 from hyperspace.library import LOADABLE, LibraryError
 
 
 def app(home, *names: str, bank=None, startup=None):
     """A booted app over `home`: plain patches `names` in its library and a
-    show, ``set``, whose bank is `bank` (default: `names` in order)."""
+    meta controller whose bank is `bank` (default: `names` in order)."""
     built.put(home, *(built.plain(n) for n in names))
-    built.put_show(home, built.show("set", list(bank if bank is not None else names),
-                                    startup))
-    opened_last(home, "set")
+    built.put_meta(home, built.meta(list(bank if bank is not None else names), startup))
     return boot_home(home)
 
 
-def bank_of(home) -> list:
-    return json.loads((home / library.INSTALLS / "set.json").read_text())["bank"]
+def bank_of(r) -> list:
+    """The bank as the meta controller's store holds it, once what waits is written."""
+    r.lib.close_meta()
+    return machinestore.read(r.home, machinestore.META)["bank"]
 
 
 # ---------------------------------------------------------------- folders
@@ -46,17 +46,17 @@ def test_a_folder_is_made_moved_into_renamed_and_removed_and_the_show_follows(tm
     lib.move("A", "live/deep")
     assert "live/deep/A" in lib.list(LOADABLE)
     assert (tmp_path / "loadable" / "live" / "deep" / "A.json").is_file()
-    assert bank_of(tmp_path)[0] == "live/deep/A"
+    assert bank_of(r)[0] == "live/deep/A"
 
     assert lib.rename_folder("live/deep", "deeper") == "live/deeper"
     assert "live/deeper/A" in lib.list(LOADABLE)
-    assert bank_of(tmp_path)[0] == "live/deeper/A"
+    assert bank_of(r)[0] == "live/deeper/A"
 
     assert lib.held("live") == ["deeper/"]
     with pytest.raises(LibraryError):
         lib.remove_folder("live")                     # it holds a folder and a patch
     lib.move("live/deeper/A", "")
-    assert bank_of(tmp_path)[0] == "A"
+    assert bank_of(r)[0] == "A"
     lib.remove_folder("live/deeper")
     lib.remove_folder("live")
     assert lib.folders() == []
@@ -66,9 +66,8 @@ def test_a_folder_is_made_moved_into_renamed_and_removed_and_the_show_follows(tm
 def test_a_rename_carries_every_slot_and_the_startup_and_keeps_the_old_file(tmp_path):
     r = app(tmp_path, "A", "B", bank=["A", "B", "A"], startup="A")
     r.lib.rename(LOADABLE, "A", "C")
-    assert bank_of(tmp_path)[:3] == ["C", "B", "C"]
-    doc = json.loads((tmp_path / library.INSTALLS / "set.json").read_text())
-    assert doc["startup"] == "C"
+    assert bank_of(r)[:3] == ["C", "B", "C"]
+    assert machinestore.read(tmp_path, machinestore.META)["startup"] == "C"
     assert json.loads(r.lib.path_of(LOADABLE, "C").read_text())["name"] == "C"
     assert r.lib.path_of(LOADABLE, "A") is None
     with pytest.raises(LibraryError):
@@ -120,19 +119,19 @@ def test_a_patch_moved_into_a_folder_by_hand_is_followed_by_the_show(tmp_path):
     (tmp_path / "loadable" / "A.json").rename(tmp_path / "loadable" / "hand" / "A.json")
     lib.poll(2e9)
     assert "hand/A" in lib.list(LOADABLE)
-    assert bank_of(tmp_path)[0] == "hand/A"
+    assert bank_of(r)[0] == "hand/A"
 
 
 # ---------------------------------------------------------------- the bank
 
 def test_the_bank_is_pointed_stepped_walked_and_brought_home(tmp_path):
     r = app(tmp_path, "A", "B", "C", bank=["A", None, "C"], startup="C")
-    inst = r.lib.install
+    inst = r.lib.meta_state
     assert r.lib.current(LOADABLE) == "C"                  # the startup, at launch
     inst.put_slot(1, "B")
-    assert bank_of(tmp_path)[:3] == ["A", "B", "C"]
+    assert bank_of(r)[:3] == ["A", "B", "C"]
     inst.put_slot(3, "nothing")                        # no such patch: nothing changes
-    assert bank_of(tmp_path)[:4] == ["A", "B", "C", None]
+    assert bank_of(r)[:4] == ["A", "B", "C", None]
     assert inst.load_slot(0)
     assert r.lib.current(LOADABLE) == "A"
     inst.cycle(1)
@@ -147,10 +146,10 @@ def test_the_bank_is_pointed_stepped_walked_and_brought_home(tmp_path):
 
 def test_a_save_into_an_empty_slot_makes_a_patch_and_points_the_slot_at_it(tmp_path):
     r = app(tmp_path, "A", bank=["A"])
-    inst = r.lib.install
+    inst = r.lib.meta_state
     inst.load_slot(0)
     inst.save_slot(4)
-    name = bank_of(tmp_path)[4]
+    name = bank_of(r)[4]
     assert name and name in r.lib.list(LOADABLE)
     assert inst.save_new()
-    assert len([n for n in bank_of(tmp_path) if n]) == 3
+    assert len([n for n in bank_of(r) if n]) == 3

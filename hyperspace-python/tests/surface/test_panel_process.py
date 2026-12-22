@@ -1,0 +1,106 @@
+"""The panel as a process of its own (`panelmain`): it says hello in the
+panel role, runs its frames in its own window and GL context, lands what it
+sends through the engine's frame, and goes with a bye; the engine keeps its
+frames all the while. Each test opens a real GLFW window (xvfb on CI)."""
+
+from __future__ import annotations
+
+import io
+import os
+import subprocess
+import sys
+import time
+
+import pytest
+from support.wire import Engine as Served
+
+from hyperspace import panelmain, surface, ui_client
+from hyperspace.surface import Command
+from hyperspace.surface.wire import remote
+
+pytestmark = pytest.mark.slow
+
+FRAMES = 120
+BRIGHT = "shape.1.bright"
+
+
+@pytest.fixture()
+def served(tmp_path):
+    r = Served(tmp_path / "home", entry={"owner": True}, meta=True).start(hz=240)
+    yield r
+    r.close()
+
+
+def _panels(served) -> list:
+    with served.held():
+        return [c for c in served.api.clients.values() if c.role == surface.PANEL]
+
+
+def test_a_panel_process_says_hello_runs_its_frames_and_the_engine_keeps_its_own(
+        served, tmp_path, gl_window_ok):
+    env = {**os.environ, "HYPERSPACE_HOME": str(tmp_path / "machine")}
+    (tmp_path / "machine").mkdir()
+    before = len(served.costs)
+    proc = subprocess.Popen([sys.executable, "-m", "hyperspace.panelmain", "--dir", str(served.dir),
+                             "--frames", str(FRAMES)], env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True)
+    try:
+        end = time.monotonic() + 60
+        while time.monotonic() < end and not _panels(served) and proc.poll() is None:
+            time.sleep(0.01)
+        seen = _panels(served)
+        at = len(served.costs)
+        out, err = proc.communicate(timeout=120)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    assert proc.returncode == 0, err
+    assert seen and seen[0].pointer is served.meta.panel_pointer
+    assert f"panel: {FRAMES} frames, connected 1×" in out, (out, err)
+    assert len(served.costs) - at > 10 and at > before        # the engine framed on while the panel ran
+    assert served.errors == []
+    end = time.monotonic() + 5
+    while time.monotonic() < end and _panels(served):          # its bye ended its session
+        time.sleep(0.01)
+    assert _panels(served) == []
+
+
+def test_the_panel_hosts_frame_reads_through_the_wire_and_lands_a_batch(served, tmp_path, gl_window_ok):
+    heard, frames = [], []
+
+    def keys(win, panel):            # once a frame, after imgui's new frame
+        frames.append(panel)
+        if len(frames) == 10:
+            ui_client.of(panel).send(Command("set", BRIGHT, {"value": 2.0}), label="brighter",
+                                     heard=heard.append)
+
+    host = panelmain.PanelHost(served.dir, keys=keys)
+    assert panelmain.main(["--dir", str(served.dir), "--frames", str(FRAMES)], host=host) == 0
+    assert host.frames == FRAMES and len(frames) == FRAMES and host.connects == 1
+    assert heard and heard[0].ok, heard
+    with served.held() as r:
+        assert r.reg[BRIGHT].base == pytest.approx(2.0)
+    assert host.api is None or host.api.refreshes <= FRAMES
+    assert frames[-1].hot_error == "", frames[-1].hot_error
+
+
+def test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits(
+        served, tmp_path, gl_window_ok, monkeypatch):
+    monkeypatch.setattr(remote, "LOST_S", 1.0)
+    gone = []
+
+    def keys(win, panel):
+        if host.frames == 5 and not gone:
+            gone.append(True)
+            served.close()                 # the engine stops: no more answers, its files removed
+
+    host = panelmain.PanelHost(served.dir, supervised=True, keys=keys)
+    assert panelmain.main(["--dir", str(served.dir), "--frames", "100000"], host=host) == panelmain.GONE
+    assert gone and host.quitting and host.frames < 100000
+    assert host.said == panelmain.LOST
+
+
+def test_a_supervised_panel_hears_its_supervisor_go_when_its_stdin_ends():
+    heard = []
+    panelmain._until_eof(io.StringIO("anything the supervisor wrote"), lambda: heard.append(True))
+    assert heard == [True]

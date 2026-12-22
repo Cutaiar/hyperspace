@@ -6,7 +6,7 @@ a `HandsIO` built the way `app.main` builds it, on the objects
 `tools/undo_demo.py` boots (library, registry, router, Learn) — with no
 window. It prints a transcript:
 
-  1. a hands.json with ranges and no box loads with no bounds and is
+  1. a calibration with ranges and no box loads with no bounds and is
      left byte for byte;
   2. a sweep sets the box and says so;
   3. a hand walks out through a face and back: presence, the lane, and a
@@ -14,11 +14,10 @@ window. It prints a transcript:
   4. a second sweep, then "reset ranges" opens the box.
 
 It always runs on a fresh temp home of its own (`undo_demo` sets
-`HYPERSPACE_HOME` before anything reads it, and the calibration file's
-path is taken from `config.load()`, as the app takes it): it cannot touch
-~/Hyperspace.
+`HYPERSPACE_HOME` before anything reads it, and the calibration is a file
+in that temp home): it cannot touch ~/Hyperspace.
 
-  uv run python tools/box_demo.py [--out docs/plans/assets/18-hand-and-knob-feel/box-demo.txt]
+  uv run python tools/box_demo.py [--out <scratch>/box-demo.txt]
 """
 
 # undo_demo sets HYPERSPACE_HOME to a temp home as it is imported, before
@@ -29,14 +28,16 @@ import hashlib
 import math
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import undo_demo as demo
 from fake_hands import hand
 
-from hyperspace import config, hands
+from hyperspace import hands
 from hyperspace.hands import panel as hands_panel
 from hyperspace.hands.core import BOX_EDGE, BOX_MARGIN
 from hyperspace.routing import Binding
+from hyperspace.surface import hands as surface_hands
 
 say = demo.say
 # a calibration with ranges and no box
@@ -48,18 +49,22 @@ OLD_FILE = (
 
 
 def cal_path() -> Path:
-    """Where the app keeps hands.json: `[hands] calibration`, resolved by
-    config.load — and, here, checked to be inside this script's temp home."""
-    path = Path((config.hands_entry(config.load()) or {}).get("calibration") or "")
-    if demo.HOME.resolve() not in path.resolve().parents:
-        raise SystemExit(f"refusing to run: {path} is not under the temp home {demo.HOME}")
-    return path
+    """The calibration this demo keeps: a file in its temp home (`HandsIO` reads
+    a file as it reads `devices.leap.calibration` in the store)."""
+    return demo.HOME / "calibration.json"
 
 
 def open_hands(r) -> None:
     """A HandsIO as app._open_hands makes it, on the synthetic tracker."""
     r.hands_io = hands.HandsIO(r.settings, {"out": ""}, source=r.tracker,
                                clock=lambda: r.t, cal_path=cal_path())
+
+
+def glyphs(io) -> str:
+    """The status line's hand glyphs, from the tracker state the surface reads
+    off a registry whose one hands device is `io`."""
+    regs = SimpleNamespace(devices=[SimpleNamespace(kind="hands", role="hands", io=io)])
+    return hands_panel._ins(surface_hands.read(regs)["tracker"])
 
 
 def sweep_path(t: float) -> tuple:
@@ -100,10 +105,10 @@ def main() -> None:
     say("SYNTHETIC HANDS (tests/fake_hands.py), not the camera: nothing here was seen "
         "by a tracker.")
     say(f"home: {demo.HOME}  (a temp folder made by this script)")
-    say(f"calibration file: {path}  ([hands] calibration, as the app resolves it)")
+    say(f"calibration file: {path}")
 
     say()
-    say("1. A hands.json with no box is loaded and left alone")
+    say("1. A calibration with no box is loaded and left alone")
     path.write_text(OLD_FILE)
     before = path.read_bytes()
     stamp = path.stat().st_mtime_ns
@@ -115,7 +120,7 @@ def main() -> None:
     st = io.state[io.axis("right.y")]
     say(f"    box loaded: {io.box}")
     say(f"    right.y range from the file: {st.lo} … {st.hi} mm")
-    say(f"    a right palm at (600, 900, 500) mm, far past every range: status {hands_panel._ins(io)}"
+    say(f"    a right palm at (600, 900, 500) mm, far past every range: status {glyphs(io)}"
         f"   (in: no box bounds it)")
     after = path.read_bytes()
     say(f"    after construction and 120 frames: sha256 {sha(before)} -> {sha(after)}, "
@@ -136,7 +141,7 @@ def main() -> None:
 
     say()
     target = next(pid for pid in ("instances.1.amplitude", "shape.1.depth4", "shape.1.bright")
-                  if r.router.table.owner(pid) is None)
+                  if pid in r.reg and r.router.table.owner(pid) is None)
     r.router.table.add(Binding("hand:right.y", target, "position"))
     p = r.reg[target]
     face = io.box["x"][1]
@@ -154,7 +159,7 @@ def main() -> None:
     for n, x in enumerate(xs):
         demo.frames(r, hands_at=lambda t, x=x: (hand("right", "open", (x, 300.0, 0.0)),))
         lane = io.lanes()[k_y]
-        rows.append((n, x, hands_panel._ins(io), "NaN  " if math.isnan(lane) else f"{lane:.3f}",
+        rows.append((n, x, glyphs(io), "NaN  " if math.isnan(lane) else f"{lane:.3f}",
                      p.fmt(p.value), "holds it" if p.modulated else "let go: the base",
                      io.present["right"]))
     edges = {n for n in range(1, len(rows)) if rows[n][6] != rows[n - 1][6]}
@@ -177,7 +182,7 @@ def main() -> None:
     say(f"    box in memory: {io.box}   in the file: "
         + " ".join(path.read_text().split('"box":')[1].split())[:-2])
     demo.frames(r, 2, hands_at=far)
-    say(f"    the far right palm again: status {hands_panel._ins(io)}")
+    say(f"    the far right palm again: status {glyphs(io)}")
     say(f"    files: {listing(path)}")
 
     if "--out" in sys.argv:

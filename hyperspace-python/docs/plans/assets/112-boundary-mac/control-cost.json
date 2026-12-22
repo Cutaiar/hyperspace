@@ -1,0 +1,66 @@
+{
+ "python": "3.14.4",
+ "platform": "darwin",
+ "rows": [
+  {
+   "clients": 0,
+   "frames": 1464,
+   "serve_ms": [
+    0.184,
+    0.637,
+    1.998
+   ],
+   "slot_ms": [
+    0.287,
+    0.917,
+    2.139
+   ],
+   "batches": 0,
+   "rtt_ms": [],
+   "events": 0,
+   "feeds": 0
+  },
+  {
+   "clients": 1,
+   "frames": 1292,
+   "serve_ms": [
+    0.319,
+    0.991,
+    3.767
+   ],
+   "slot_ms": [
+    1.984,
+    5.888,
+    8.908
+   ],
+   "batches": 907,
+   "rtt_ms": [
+    21.08,
+    26.91
+   ],
+   "events": 2290,
+   "feeds": 446
+  },
+  {
+   "clients": 2,
+   "frames": 1270,
+   "serve_ms": [
+    0.339,
+    0.646,
+    1.354
+   ],
+   "slot_ms": [
+    2.651,
+    4.734,
+    6.412
+   ],
+   "batches": 1828,
+   "rtt_ms": [
+    21.35,
+    25.53
+   ],
+   "events": 6376,
+   "feeds": 836
+  }
+ ]
+}

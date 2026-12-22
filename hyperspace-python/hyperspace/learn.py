@@ -16,7 +16,7 @@ lands with. A knob
 bumped during a hand learn does its own job; a hand waved during a desk
 learn does nothing. A bare ``arm(pid)`` (`want` None) takes whichever
 comes first. ``app.main`` builds one ``Learn`` over the live table whatever
-the MIDI gate says (``[midi] enabled = false``, or the adapter failing to
+the MIDI gate says (MIDI switched off, or the adapter failing to
 open, included) and hands it to both adapters and to the panel.
 
 A learn writes into the **loaded patch**: the row
@@ -40,7 +40,7 @@ to know what to list and whether to offer the item at all). A meta row
 menu lists the meta controller's sink ports (`sinks`, the device registry's
 `sink_ports`) and a pick lands at once (`learn_sink`) — there is nothing to
 wait for — as a sink row, ``param:<id> → <role>:<channel>`` (routing.py,
-`SINK_OP`), in the **meta controller** (`bindings.json`, written at once:
+`SINK_OP`), in the **meta controller** (`meta.desk`, written at once:
 sinks are the meta controller's), like a pad learn: no undo step, no loadable patch dirt. It replaces
 whatever that port sent before (one source per sink port) and never asks
 Replace / Keep: a sink row is not a performer.
@@ -553,11 +553,11 @@ def _split_pairs(table: Bindings, b: Binding, bare: tuple[str, ...]) -> tuple[li
 
 def file_refusal(table) -> str | None:
     """Why a meta row may not land in `table` this session, or None: the
-    launch refused its `bindings.json` (`MetaTable.refused`), so nothing
+    launch refused its `meta.desk` (`MetaTable.refused`), so nothing
     written to it would be kept."""
     if not getattr(table, "refused", False):
         return None
-    return f"not learned: bindings.json was refused at launch ({table.error})"
+    return f"not learned: the meta controller's rows were refused at launch ({table.error})"
 DECK_UNDO = "undo the route taken on this deck's stack"
 
 
@@ -772,7 +772,7 @@ class Learn:
         return la[1] >= 0 and la == lane(b)
 
     def wants(self) -> tuple[str, ...]:
-        """What a learn may wait for in this environment, in offer order: "desk"
+        """What a learn may wait for with the devices there are, in offer order: "desk"
         (the on-screen desk, and every MIDI role), then each listed
         device's (`DeviceRegistry.wants`: the pad's "pad", the hands'
         "hand:left" / "hand:right", a new device's role). With no registry,
@@ -1019,7 +1019,7 @@ class Learn:
         file). True when it landed.
 
         Pad rows are the meta controller's, as the factory's are (`padmap`): the
-        row goes into `bindings.json`, which is written now, and is no undo
+        row goes into `meta.desk`, which is written now, and is no undo
         step — nor in any loadable patch. It replaces every row on that button; the
         param's other controls stay.
 
@@ -1097,7 +1097,7 @@ class Learn:
     def learn_pair(self, source: str) -> bool:
         """The pair `source` (``pair:hat.N/hat.S``) completes the armed learn, by
         the want's model. "pair": a `step` row at one detent each way, the
-        meta controller's like any pad button row: `bindings.json` is written, and a
+        meta controller's like any pad button row: `meta.desk` is written, and a
         step on the meta stack. Rows on either pole ask first. "pair (spring)": a
         route through `learn_source`, into the loadable patch as a stick's; a whole-
         number or enum target takes the step row, since a lane resting at 0.5
@@ -1169,7 +1169,7 @@ class Learn:
     def learn_sink(self, pid: str, port: str) -> Binding | None:
         """Send `pid` out on the sink port `port` (``bridge:3``): a sink row
         ``param:<pid> → <port>`` into the meta controller's table, written to
-        `bindings.json` at once — sinks are the meta controller's, so no undo step and
+        `meta.desk` at once — sinks are the meta controller's, so no undo step and
         no loadable patch dirt, like a pad learn. The row takes the port from
         whatever sent on it before (one source per port); the param may go
         out on several ports. Never a Replace / Keep question: a sink row
@@ -1379,7 +1379,7 @@ class Learn:
                 b = meta_rows[0]
                 where = "on the global layer" if b.layer == "global" else "invariant"
                 self.refuse(f"{name(b)} → {b.target} is {where} (the meta controller's, "
-                            "edited in bindings.json) — not unbound")
+                            "edited in machine.json) — not unbound")
             return []
         undo.push(f"unbind {real}")                  # one undo step (undo.py)
         gone = []

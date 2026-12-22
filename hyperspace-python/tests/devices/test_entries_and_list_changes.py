@@ -1,24 +1,20 @@
 # ruff: noqa: F811 — `build` and the rigs are taken from support as each test's fixture argument
-"""Each `[[devices]]` entry is one device, and the list changing while the
-app runs adds, removes and reopens only what changed."""
+"""Each device entry is one device, and the entries changing while the app
+runs adds, removes and reopens only what changed."""
 
 from __future__ import annotations
 
 import json
-import os
-from pathlib import Path
 from types import SimpleNamespace
 from types import SimpleNamespace as NS
 
 import pytest
 from support.analyzer import engine
 from support.device_inputs import LAUNCH, ScriptedPad, build, entries, frame  # noqa: F401
-from support.devicelist import toml
 from support.midi import cc
 
 import hyperspace.gamepad as gp
-from hyperspace import apc40, config, devices, osc, routing
-from hyperspace.devicelist import FILE, SCHEMA, DeviceList
+from hyperspace import apc40, detected, devices, osc, routing
 from hyperspace.routing import Binding
 from hyperspace.surface import status
 from hyperspace.surface.rows import offered_sources, source_schemes
@@ -33,25 +29,6 @@ FUZZ = [{"role": 3, "kind": "gamepad"}, {"role": ["x"], "kind": []}, {"kind": "m
         {"role": "b", "kind": "midi", "port": 5, "profile": {}}, {"role": "c", "kind": "hands", "map": 3, "out": 9},
         {"role": "d", "kind": "bridge", "send": 7}, {"role": "e", "kind": "nonesuch", "enabled": "yes"},
         {"role": "f", "kind": "midi-out", "port": [], "carries": 1}, {"role": "x" * 5000, "kind": "osc"}]
-
-
-@pytest.fixture()
-def macs(tmp_path):
-    """The library, and two homes."""
-    root, one, two = tmp_path / "Drive", tmp_path / "one", tmp_path / "two"
-    for d in (root, one, two):
-        d.mkdir()
-    return root, one, two
-
-
-def lands(root, raw) -> None:
-    """Drive puts a list in the folder, from the other Mac."""
-    (root / FILE).write_text(json.dumps({"schema": SCHEMA, "devices": raw}))
-
-
-def _write(path: Path, text: str, bump: float) -> None:
-    path.write_text(text)
-    os.utime(path, (bump, bump))
 
 
 def push(r, port: str, *msgs) -> None:
@@ -77,7 +54,7 @@ def test_each_entry_becomes_exactly_one_device_by_its_kind():
     reg.open_all()
     for _ in range(3):
         reg.poll(1 / 60, 0.0, router=object())
-    assert notes == ["config: [[devices]] w: unknown kind 'wand' — not opened"]
+    assert notes == ["devices: w: unknown kind 'wand' — not opened"]
     assert reg.get("w").status == "error: unknown kind 'wand'"
 
 
@@ -123,7 +100,7 @@ def test_a_role_listed_twice_or_a_second_feeder_of_a_scheme_is_refused_naming_bo
         reg.poll(1 / 60, 0.0, router=object())
     assert leap2.io is None
     assert [n for n in notes if "leap2" in n] == [
-        "config: [[devices]] leap2: feeds 'hand', which leap already feeds — not opened"]
+        "devices: leap2: feeds 'hand', which leap already feeds — not opened"]
     assert not any("launchpad" in n or "pad2" in n for n in notes)
     assert [r for r, _, st, _, _ in reg.lines() if r in ("apc40", "launchpad")] == [
         "apc40", "launchpad"]                               # both desks on the SYSTEM page
@@ -244,7 +221,8 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     assert "pair@p2" in d.schemes and "pair@p2" in d.feeds
     assert any(p.address == "pair@p2:hat.N/hat.S" for p in d.sources)
 
-    # a pre-run bindings.json means the first pad with two pads listed
+    # the factory's desk rows already stored: a `pad:` row means the first pad
+    # when two pads are entries
     monkeypatch.setattr(gp, "Pad", ScriptedPad)
     text = routing.FACTORY_FILE.read_text()
     pads = [{"role": "pad", "kind": "gamepad", "enabled": True, "usb": False},
@@ -279,15 +257,16 @@ def test_a_second_pad_publishes_under_its_qualifier_instead_of_colliding(monkeyp
     offered = dict(offered_sources(NS(_audio=lambda deck: audio), None, r.router, r.table))
     assert offered["axis@p2:LX"] == "axis@p2 left stick X"
     assert offered["axis:LX"] == "axis left stick X"
-    # a route on a pad this environment does not list still shows its source
+    # a route on a pad no entry names still shows its source
     r.table.add(Binding("axis@p3:RT", "instances.1.amplitude", "position", 1.0))
     assert "axis@p3" in source_schemes(r.router)
-    assert r.path.read_text() == text                    # never rewritten
+    assert json.loads(r.path.read_text()) == json.loads(text)       # the rows as they were…
+    assert r.path.stat().st_mtime_ns == r.written                   # …never rewritten
     assert not r.notes
 
 
 def test_a_meta_hit_row_waits_dormant_while_its_device_is_not_listed(tmp_path):
-    path = tmp_path / "bindings.json"
+    path = tmp_path / "desk.json"
     table = routing.Bindings.load(path)
     on = Binding("phone:hit", "shape.1.points", "toggle")
     off = Binding("phone:pad", "shape.1.lines", "fire", enabled=False)
@@ -310,18 +289,32 @@ def test_a_meta_hit_row_waits_dormant_while_its_device_is_not_listed(tmp_path):
     assert row.enabled
 
 
-def test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what_changed(tmp_path):
-    p = tmp_path / "config.toml"
-    _write(p, '[[devices]]\nrole = "a"\nkind = "gamepad"\nenabled = false\n'
-              '[[devices]]\nrole = "b"\nkind = "bridge"\nenabled = false\n', 1000.0)
-    cfg = config.load(p)
+class _Store:
+    """A watched list: `put` moves it, `look` says whether it moved since last asked."""
+
+    def __init__(self, entries: list[dict]):
+        self.entries, self.problems, self.moved = entries, [], False
+
+    def put(self, entries: list[dict], problems: tuple[str, ...] = ()) -> None:
+        self.entries, self.problems, self.moved = entries, list(problems), True
+
+    def look(self) -> bool:
+        moved, self.moved = self.moved, False
+        return moved
+
+    def checked(self):
+        return [dict(e) for e in self.entries], list(self.problems), []
+
+
+def test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what_changed():
+    a_off = {"role": "a", "kind": "gamepad", "enabled": False}
+    store = _Store([a_off, {"role": "b", "kind": "bridge", "enabled": False}])
     notes: list[str] = []
-    reg = devices.DeviceRegistry(config.devices(cfg), path=p, notes=notes)
+    reg = devices.DeviceRegistry(store.checked()[0], notes=notes, store=store)
     reg.open_all()
     assert [(d.role, d.status) for d in reg] == [("a", "off"), ("b", "off")]
     a = reg.get("a")
-    _write(p, '[[devices]]\nrole = "a"\nkind = "gamepad"\nenabled = false\nusb = false\n'
-              '[[devices]]\nrole = "c"\nkind = "midi"\nenabled = false\n', 1001.0)
+    store.put([{**a_off, "usb": False}, {"role": "c", "kind": "midi", "enabled": False}])
     for _ in range(devices.WATCH_FRAMES - 1):
         reg.poll(1 / 60, 0.0)
     assert [d.role for d in reg] == ["a", "b"]              # not looked at yet
@@ -329,46 +322,24 @@ def test_the_list_is_watched_and_a_moved_list_closes_opens_and_reopens_only_what
     assert [(d.role, d.status) for d in reg] == [("a", "off"), ("c", "off")]
     assert reg.get("a") is not a                            # changed: reopened
     assert notes == ["devices: a changed — reopened", "devices: c added", "devices: b removed"]
-    # the same content, a newer mtime: nothing changes, nothing is said
-    _write(p, p.read_text(), 1002.0)
+    # not moved: nothing changes, nothing is said
     assert reg.watch() is False and len(notes) == 3
     # a bad entry: the old list stands, with a note naming it
     kept = list(reg)
-    _write(p, '[[devices]]\nrole = "x:y"\nkind = "midi"\n', 1003.0)
+    store.put([], ("role = 'x:y' is not a role",))
     assert reg.watch() is False
-    assert list(reg) == kept and notes[-1].startswith("config: [[devices]] not applied — ")
+    assert list(reg) == kept and notes[-1].startswith("devices: the list not applied — ")
     assert "role = 'x:y'" in notes[-1] and notes[-1].endswith("— the old list stands")
-    # a file that will not parse: the same
-    _write(p, "[[devices\n", 1004.0)
-    assert reg.watch() is False and list(reg) == kept
-    assert notes[-1].startswith("config: [[devices]] not applied — config: ")
-    # an older form: refused as one that will not parse, the file left as it is
-    _write(p, "[midi]\nenabled = false\n", 1005.0)
-    assert reg.watch() is False and list(reg) == kept
-    assert "is an older form ([midi])" in notes[-1]
-    assert p.read_text() == "[midi]\nenabled = false\n"
-    # no `[[devices]]` at all: the default list, as at launch
-    _write(p, "", 1006.0)
-    assert reg.watch() is True
-    assert [d.role for d in reg] == ["pad", "apc40", "leap", "bridge", "analyzer"]
-    # no path: nothing is watched
+    # no store: nothing is watched
     assert devices.DeviceRegistry([]).watch() is False
 
 
 @pytest.mark.parametrize("entry", FUZZ)
-def test_no_malformed_entry_stops_a_launch_or_raises_out_of_a_watch(macs, entry):
-    root, home, _ = macs
-    lands(root, [*LIST, entry])
-    cfg = toml(home, f'[library]\npath = "{root}"\n')
-    store = DeviceList.open(cfg, home)
-    devices.DeviceRegistry(config.devices(cfg), devices.Context(), store=store)
-
-    watch_root, watch_home = root.parent / "watch_drive", root.parent / "watch_home"
-    watch_root.mkdir()
-    watch_home.mkdir()
-    store = DeviceList(watch_root, watch_home, seed=LIST)
-    reg = devices.DeviceRegistry([], devices.Context(), store=store)
-    lands(watch_root, [*LIST, entry])
-    store.sync()
+def test_no_malformed_entry_stops_a_launch_or_raises_out_of_a_watch(tmp_path, entry):
+    held: list[dict] = list(LIST)
+    store = detected.DeviceSet(detected.Detector(tmp_path, scans={}), outputs=lambda: held)
+    reg = devices.DeviceRegistry(store.checked()[0], devices.Context(), store=store)
+    held.append(entry)
     reg.watch()         # (the old list, or a new one with a device in error: neither raises)
     assert store.look() is False
+    reg.close()

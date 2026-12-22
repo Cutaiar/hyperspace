@@ -167,14 +167,20 @@ KEYED = "keys"
 # most (`media.channels.BIN`, restated: a leaf)
 MEDIA = "media"
 BIN = 16
-# a fragment's device members: entries of the environment's device list
-# (``{"role", "kind", …}``, as `devices.json` holds them), written only when
-# it has any. A spawn lands them in the environment, never in the patch
-# (`Landing.devices`, `device_plan`): an interface and its analyzers
+# a fragment's device members, the older way a group carries analyzers:
+# device entries (``{"role", "kind", …}``), written only when it has any. A
+# spawn lands them as the meta controller's analyzers, never in the patch
+# (`Landing.devices`, `device_plan`): an interface and its analyzers.
+# DEBT: spawn-device-fields-beyond-an-analyzers
 DEVICES = "devices"
+# a group's meta members: its analyzers by id (``{"source", "taps", "name",
+# "tuning"}``), landed in the meta controller, never in the patch (`groupmeta`,
+# which checks them: the device catalog is the meta controller's). Written
+# only when it has any; the group's record names them under `DEVICES`
+ANALYZERS = "analyzers"
 # the device kinds a group may carry (restated: a leaf): an interface and its
-# analyzers, entries that stand alone. A controller's entry is each Mac's
-# (pinned joysticks, ports, who holds it) and is adopted from the tray instead
+# analyzers, entries that stand alone. A controller is detected on each Mac,
+# never carried by a group
 DEVICE_KINDS = ("audio-in", "analyzer")
 # (a patch of one group's keys are `GROUP_KEYS`: `check` reads it apart)
 
@@ -766,8 +772,10 @@ class Patch:
     keys: tuple[str, ...] = ()
     # the member channels' bins, by letter (`MEDIA`)
     bins: dict[str, list] = field(default_factory=dict)
-    # the device members (`DEVICES`), the environment's entries
+    # the device members (`DEVICES`), as device entries
     devices: tuple[dict, ...] = ()
+    # the meta members (`ANALYZERS`), by id, as the file holds them
+    analyzers: dict[str, dict] = field(default_factory=dict)
 
     @property
     def members(self) -> _Members:
@@ -881,7 +889,10 @@ def read(doc: Mapping) -> Patch:
                  keys=tuple(sorted(k for k in set(doc.get(KEYED) or ())
                                    if isinstance(k, str) and _node_of(k) in m.render)),
                  bins=_bins_of(doc, m.render),
-                 devices=tuple(dict(e) for e in doc.get(DEVICES) or () if isinstance(e, Mapping)))
+                 devices=tuple(dict(e) for e in doc.get(DEVICES) or () if isinstance(e, Mapping)),
+                 analyzers={str(k): dict(v) for k, v in (doc.get(ANALYZERS) or {}).items()
+                            if isinstance(v, Mapping)} if isinstance(doc.get(ANALYZERS), Mapping)
+                 else {})
 
 
 def _check_devices(entries: Iterable) -> list[str]:
@@ -942,11 +953,11 @@ def _device_entries(entries: Iterable[Mapping], another: str) -> tuple[dict, ...
 
 @dataclass(frozen=True)
 class DevicePlan:
-    """What landing a group's device members does to the environment
-    (`device_plan`): the entries to `add` (no device of that role is
+    """What landing a group's device members does to the device registry's
+    entries (`device_plan`): the entries to `add` (no device of that role is
     listed), the roles listed already and set up `same`, and those set up
-    differently (`differ`: role → (the environment's entry, the group's)),
-    which keep the environment's unless the spawn takes the group's
+    differently (`differ`: role → (the listed entry, the group's)),
+    which keep the listed one unless the spawn takes the group's
     (`fields`)."""
 
     add: tuple[dict, ...]
@@ -956,18 +967,18 @@ class DevicePlan:
     @property
     def offered(self) -> dict[str, tuple[dict, dict]]:
         """The differing roles the group's setup can be taken for: one of
-        the fields `DeviceList.update` sets differs. The rest keep the
-        environment's, with no question."""
+        the fields `detected.DeviceSet.update` sets differs. The rest keep the
+        listed entry, with no question."""
         return {r: v for r, v in self.differ.items() if _changes(*v)[0]}
 
     def fields(self, role: str) -> dict:
         """The group's values of the fields of `role` that differ
-        (`differing`), what `DeviceList.update` sets to take its setup."""
+        (`differing`), what `detected.DeviceSet.update` sets to take its setup."""
         return self.differing(role)[1]
 
     def differing(self, role: str) -> tuple[dict, dict]:
         """What of the differing `role`'s own fields (`DEVICE_FIELDS`, less
-        the name) differs: (the environment's values, the group's), each only
+        the name) differs: (the listed entry's values, the group's), each only
         the keys the group's entry holds and the two disagree on."""
         have, mine = self.differ[role]
         keys = _changes(have, mine)[0]
@@ -995,11 +1006,10 @@ class DevicePlan:
         return self.words_for()
 
 
-DIFFER_WORDS = "{roles} set up differently here: kept as this environment has them"
+DIFFER_WORDS = "{roles} set up differently here: kept as this Mac has them"
 TAKEN_WORDS = "{roles} set up differently here: now as the group has them"
-# the entry's own fields `DeviceList.update` sets (restated: a leaf;
-# `devicelist.EDITABLE`); a spawn takes the group's but the name, which is
-# the environment's to give
+# the entry's own fields a spawn can take (`detected.DeviceSet.update`); it
+# takes the group's but the name, which is the listed entry's to give
 DEVICE_FIELDS = ("name", "taps", "source", "device", "channels")
 
 
@@ -1019,8 +1029,8 @@ def _changes(have: Mapping, mine: Mapping) -> tuple[list[str], list[str]]:
 
 
 def device_plan(devices: Iterable[Mapping], listed: Iterable[Mapping]) -> DevicePlan:
-    """A group's device members (`Landing.devices`) against the environment's
-    list (`listed`, its entries): each is landed once, by role. One whose role
+    """A group's device members (`Landing.devices`) against the device
+    registry's entries (`listed`): each is landed once, by role. One whose role
     is listed is never copied — spawning the same group on both decks, or
     again tomorrow, leaves the running devices alone — and one set up
     differently is the spawn's to answer (`DevicePlan.differ`)."""
@@ -1098,7 +1108,7 @@ def check(doc: Any) -> list[str]:
         out.append(f"schema {doc.get('schema')!r} is not {SCHEMA}")
     if GROUP_KEY in doc:                  # a patch of one param group
         return out + _check_group(doc)
-    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA, DEVICES})
+    extra = sorted(set(doc) - set(KEYS) - {KEYED, MEDIA, DEVICES, ANALYZERS})
     if extra:
         out.append(f"no key {', '.join(map(repr, extra))} in a patch")
     if not isinstance(doc.get("name", ""), str) or not isinstance(doc.get("note", ""), str):
@@ -1106,7 +1116,7 @@ def check(doc: Any) -> list[str]:
     for key, typ in (("nodes", list), ("wires", list), ("values", dict), ("modifiers", list),
                      ("routes", list), ("desk", list), ("macros", dict), ("lfos", list),
                      ("envs", list), ("ports", list), ("layout", dict), (UNITS_KEY, dict),
-                     (KEYED, list), (DEVICES, list)):
+                     (KEYED, list), (DEVICES, list), (ANALYZERS, dict)):
         if key in doc and not isinstance(doc[key], typ):
             out.append(f"{key} is not a {'list' if typ is list else 'map'}")
     if out:
@@ -1701,8 +1711,10 @@ class Landing:
     # the member channels no letter was left for. Not empty: this landing
     # does not land (`refusal`)
     full: tuple[str, ...] = ()
-    # the device members, as they land in the environment (`device_plan`)
+    # the device members, as they land in the meta controller (`device_plan`)
     devices: tuple[dict, ...] = ()
+    # the meta members (`ANALYZERS`), by id, as the file holds them
+    analyzers: dict[str, dict] = field(default_factory=dict)
 
     @property
     def refusal(self) -> str | None:
@@ -1781,7 +1793,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     row. `patch` is the group's provenance slug (default: the name's).
 
     The device members (`DEVICES`) are `Landing.devices`, for the
-    environment (`device_plan`): their roles as saved, or, landing a second
+    meta controller (`device_plan`): their roles as saved, or, landing a second
     unit, suffixed by `another` (`device_role`), with every row on their
     lanes renamed alike. What they feed is no want.
 
@@ -1902,8 +1914,8 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     canvas = [rn.canvas(cid) for cid in kept.canvas()]
     group = {"name": p.name, "patch": slug(p.name) if patch is None else patch,
              "nodes": canvas, "open": False}
-    if devices:
-        group[DEVICES] = [str(e["role"]) for e in devices]
+    if devices or p.analyzers:
+        group[DEVICES] = [*(str(e["role"]) for e in devices), *p.analyzers]
     ports = tuple(rn.port(x) for x in p.ports)
     # the conflicts: against the host as it stands
     conflicts: list[Conflict] = []
@@ -1931,7 +1943,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
     # the wants: every control-side source, by its scheme head (qualifier kept),
     # less what the patch's own devices feed
     wants: dict[str, list[dict]] = {}
-    fed = {f"lane@{e['role']}" for e in devices}
+    fed = {f"lane@{e['role']}" for e in devices} | {f"lane@{aid}" for aid in p.analyzers}
     own = _Members(kept.render, tuple(rn.voice(MOD, n) for n in kept.mods), lfos, envs,
                    tuple(rn.voice(MACRO, n) for n in kept.macros))
     for r in (*routes, *desk):
@@ -1955,7 +1967,7 @@ def spawn(doc: Mapping, host: Host, at: tuple[float, float] = (0.0, 0.0), *,
                                      if _node_of(k) in m.render)),
                    bins={_letter(rn.name(G.channel_name(c))): list(b)
                          for c, b in p.bins.items()},
-                   devices=devices)
+                   devices=devices, analyzers={k: dict(v) for k, v in p.analyzers.items()})
 
 
 def is_control_source(addr: str) -> bool:

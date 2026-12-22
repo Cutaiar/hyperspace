@@ -1,0 +1,28 @@
+{
+  "auto": {
+    "depth_fps": 29.98,
+    "colour_fps": 15.08,
+    "exposure_ms": 225.714,
+    "gain": 2.909
+  },
+  "manual_10ms_gain2": {
+    "depth_fps": 30.11,
+    "colour_fps": 14.93,
+    "exposure_ms": 23.181,
+    "gain": 2.0
+  },
+  "manual_40ms_gain1": {
+    "depth_fps": 30.11,
+    "colour_fps": 14.93,
+    "exposure_ms": 47.081,
+    "gain": 1.0
+  },
+  "auto_again": {
+    "depth_fps": 30.08,
+    "colour_fps": 15.29,
+    "exposure_ms": 225.97,
+    "gain": 3.2
+  },
+  "close_s": 4.257,
+  "manual_taken": false
+}

@@ -21,6 +21,7 @@ from hyperspace.ui import PAGE_KEYS, PageHistory, Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
 from support.analyzer import engine
 from support.routing import legacy6_routes
+from support.wire import inner
 
 
 class PanelDeck:
@@ -28,7 +29,7 @@ class PanelDeck:
     clock, router (and its table), Learn, view, renderer, sequencer and
     envelopes, its own (a test gives the engine a Learn or another router by
     setting it here); the playlist and pad the panel holds now; and
-    the meta controller, device list, band patches' control and displays' rows the
+    the meta controller, device registry, band patches' control and displays' rows the
     panel holds, which the app hands the engine (`Surface.meta`, `Surface.devices`,
     `Surface.control`, `Surface.display_rows`), the media folder and
     channels, outputs, recorder, audio and home (`Surface.folder` …), the
@@ -145,6 +146,34 @@ def give_client(panel, reg, *, loaded_patch=None, clock=None, control=None, audi
     return api, clients
 
 
+def answered(panel, got, frames: int = 4):
+    """What comes of `got` (the `ui_client.Asked` a page's verb returned)
+    once the panel's client has landed it and heard its reply: the client's
+    frames run (the clients' slot polled first where no frame of the client
+    does) until it is done. Anything else is returned as it is."""
+    if not isinstance(got, ui_client.Asked):
+        return got
+    client = ui_client.of(panel)
+    for k in range(frames):
+        if got.done:
+            break
+        if not client.lands:
+            client.device.poll(1 / 60, k / 60)
+        client.frame()
+    assert got.done, "the panel's ask was not answered"
+    return got.value
+
+
+def landed(panel, frames: int = 1) -> None:
+    """`frames` of the panel's client: what its pages asked lands, and what
+    they do with each reply runs (`answered`, for what no verb returned)."""
+    client = ui_client.of(panel)
+    for k in range(frames):
+        if not client.lands:
+            client.device.poll(1 / 60, k / 60)
+        client.frame()
+
+
 def panel_on(meta):
     """A `Panel` with no imgui, its client of a `Surface` over `meta` on the
     meta controller's panel pointer, as `app.main` makes it."""
@@ -158,7 +187,7 @@ def deck_of(panel):
     """The deck `panel`'s client lands on: the rig's `PanelDeck`, or the deck
     a host handed the engine."""
     client = ui_client.of(panel)
-    return client.api.deck_of(client.me)
+    return inner(client.api).deck_of(client.me)
 
 
 class FakeLeap:
@@ -203,7 +232,7 @@ def build_rig(tmp_path, renderer=None, audio=None):
     view = ViewState()
     lib = Library(tmp_path, period=0.0)
     live = {} if renderer is None else {"fx": renderer.fx.state}
-    reg = build_registry(view, control, audio, lib.install, **live)
+    reg = build_registry(view, control, audio, lib.meta_state, **live)
     # the rig has everything app.py gives the panel, so every page is
     # measured full: a hands setup over a tracker that sees no hands, an
     # Output, the factory table in a Router, the clock and the LFOs
@@ -223,11 +252,11 @@ def build_rig(tmp_path, renderer=None, audio=None):
     slots[0].size = (1920, 1080)
     register_switches(reg, slots)
     # the table before attach, as app.main reads it: the desk's meta controller
-    # param (`desk.slew`) is the table's and exists when the show lands
-    table = Bindings.factory(path=tmp_path / "bindings.json")
+    # param (`desk.slew`) is the table's and exists when the meta controller's values land
+    table = Bindings.factory(path=tmp_path / "desk.json")
     routing.register_desk(reg, table)
     lib.attach(reg)
-    panel = Panel(control, audio, bank=lib.install, registry=reg, library=lib)
+    panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
     # the launch defaults (GRAPH, no desk) asserted once, by
     # test_controls_fills_the_window_or_sits_right_of_the_column; the rig keeps the
     # desk up

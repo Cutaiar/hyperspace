@@ -248,7 +248,7 @@ class RoomSetting:
 def declare_mirror(reg) -> RoomSetting:
     """`hands.mirror`'s room setting, the param declared here if it isn't
     yet: the tracker's (group `hands`, the meta controller's — one for the
-    room, kept by the install), read by every hands node's state."""
+    room, kept by the meta controller), read by every hands node's state."""
     mirror = reg.get(MIRROR)
     room = mirror.__dict__.get("room") if mirror is not None else None
     if isinstance(room, RoomSetting):
@@ -275,6 +275,6 @@ def declare_mirror(reg) -> RoomSetting:
                 "node — for a real mirror in front of the performer's hands. For a "
                 "Pepper's Ghost glass use Flip X / Flip Y in the OUTPUT section, which "
                 "mirror the whole picture; with an output flip on, leave this off or "
-                "the hands flip twice. The room's, not the patch's: an install keeps it.")
+                "the hands flip twice. The room's, not the patch's: the meta controller keeps it.")
     mirror.__dict__["room"] = room
     return room

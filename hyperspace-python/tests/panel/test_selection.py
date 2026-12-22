@@ -12,7 +12,7 @@ from imgui_bundle import imgui_node_editor as ed
 from support.graph_edit import panel_edit
 from support.pad_learn import ScriptedPad
 from support.ui_pane import _st
-from support.ui_shell import build_rig, frame
+from support.ui_shell import answered, build_rig, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
 from hyperspace import (
@@ -67,7 +67,7 @@ def in_view(r, nid: str = "source:key", at=(650, 80)) -> None:
     """Node `nid` at a saved position the open canvas shows, clear of the laid-out nodes:
     a node with no page of its own for `node_point` to find."""
     lib = r.panel.library
-    (lib.install if lib.install is not None else lib.loaded_patch).layout[nid] = list(at)
+    (lib.meta_state if lib.meta_state is not None else lib.loaded_patch).layout[nid] = list(at)
 
 
 def test_select_graph_node_publishes_the_selection_and_the_pane_shows_it(pane, monkeypatch):  # noqa: F811
@@ -254,7 +254,7 @@ def test_a_hands_nodes_selection_is_its_own_block(pane, monkeypatch):  # noqa: F
     no other hands node's, none of the tracker's page (the room's Mirror), and
     no "open on" chip. With no note to read there is no "! more ▸" chip."""
     r, d = pane
-    assert ui_graph.add_render(r.panel, "hands", None, (650.0, 80.0)) is None
+    assert answered(r.panel, ui_graph.add_render(r.panel, "hands", None, (650.0, 80.0))) is None
     d.run(d.wait(2))
     r.reg["hands.2.on"].set(True)
     blocks = []

@@ -6,7 +6,6 @@ panel, then loopbacks through the real libraries where they import."""
 
 from __future__ import annotations
 
-import json
 import threading
 import time
 from types import SimpleNamespace
@@ -14,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from hyperspace import app, config
+from hyperspace import app, config, machinestore
 from hyperspace.media import publish
 from hyperspace.outputs import Offscreen, OutputDraw, Presenter, Slot, Switches
 
@@ -112,7 +111,7 @@ def test_config_reads_each_outputs_publish_keys(tmp_path):
     p = tmp_path / "config.toml"
     p.write_text('[[output.screens]]\nsyphon = "RIG"\n'
                  '[[output.screens]]\nwindow = false\nndi = "RIG"\nsyphon = "TD"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     a, b = config.screens(cfg)
     assert (a["syphon"], a["ndi"], a["window"]) == ("RIG", "", True)
     assert (b["syphon"], b["ndi"], b["window"]) == ("TD", "RIG", False)
@@ -123,7 +122,7 @@ def test_config_reads_each_outputs_publish_keys(tmp_path):
 
     # a bad type is a config note and the default — never a dead launch
     p.write_text('[[output.screens]]\n[[output.screens]]\nndi = 5\nwindow = "no"\nsyphon = true\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     b = config.screens(cfg)[1]
     assert (b["syphon"], b["ndi"], b["window"]) == ("", "", True)
     notes = " | ".join(cfg["notes"])
@@ -132,24 +131,24 @@ def test_config_reads_each_outputs_publish_keys(tmp_path):
 
     # whether output 1 has a window is the display rows' to say, not this key (SC2)
     p.write_text('[[output.screens]]\nwindow = false\nsyphon = "RIG"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert config.screens(cfg)[0]["window"] is True
     assert any("output 1" in n and "the display rows' to say" in n for n in cfg["notes"])
 
     # the one-output form: [output] says for output 1
     p.write_text('[output]\nsyphon = "RIG"\nndi = "RIG"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     (one,) = config.screens(cfg)
     assert (one["syphon"], one["ndi"], one["window"]) == ("RIG", "RIG", True)
     p.write_text('[output]\nndi = 3\nwindow = false\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     (one,) = config.screens(cfg)
     assert (one["ndi"], one["window"]) == ("", True)
     notes = " | ".join(cfg["notes"])
-    assert "[output] ndi = 3 is not a name" in notes and "the display rows' to say" in notes
+    assert "output ndi = 3 is not a name" in notes and "the display rows' to say" in notes
     # with a list, the list says: [output] syphon is ignored, with the note
     p.write_text('[output]\nsyphon = "X"\n[[output.screens]]\nname = "a"\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert config.screens(cfg)[0]["syphon"] == ""
     assert any("syphon" in n and "ignored" in n for n in cfg["notes"])
 
@@ -169,7 +168,7 @@ def test_a_publish_only_output_has_no_window_and_one_with_nothing_to_publish_is_
     p.write_text('[[output.screens]]\n'
                  '[[output.screens]]\nname = "td"\nwindow = false\nsyphon = "RIG"\nmonitor = 5\n'
                  '[[output.screens]]\nwindow = false\n')
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     g = _PlaceGlfw()
     monkeypatch.setattr(app, "glfw", g)
     slots, ctrl = app._windows(False, cfg, tmp_path)
@@ -220,6 +219,37 @@ def test_a_publish_only_output_draws_offscreen_at_the_render_cap():
         r.max_frame = None
         app._draw_render(r, _Ctx(log), object(), slots, root, flush=lambda: None)
         assert r.calls[1][1].size == (800, 500)
+    finally:
+        app.glfw = app_glfw
+
+
+def test_output_1s_picture_rides_its_view_only_while_a_client_holds_it():
+    """`_draw_render` with the shared pictures: nobody asking, output 1's view
+    carries no rider and no tap; once a client asks, the shared picture rides
+    output 1's view as one more publisher with its own tap, and the atlases
+    are done after the draw."""
+    from support.app_boundary import _Ctx, _Pres, _Renderer, _rig_root, _rig_slots, _SwapGlfw
+
+    from hyperspace.media.shared import Shared
+
+    log: list[str] = []
+    g = _SwapGlfw(log, {"w1": (800, 500)})
+    app_glfw, app.glfw = app.glfw, g
+    try:
+        slots = _rig_slots("one", presenter=lambda sl: _Pres(log, sl.name))
+        r = _Renderer(log)
+        root = _rig_root(log, slots, g)
+        sh = Shared(lambda name, ctx: Grab(name))
+        frames = []
+        sh.frame = lambda ctx: frames.append(len(r.calls))
+        app._draw_render(r, _Ctx(log), object(), slots, root, flush=lambda: None, shared=sh)
+        assert r.calls[0][0].publish == [] and r.calls[0][0].tap is None and frames == [1]
+        sh.ask_onair("telephone")
+        app._draw_render(r, _Ctx(log), object(), slots, root, flush=lambda: None, shared=sh)
+        v = r.calls[1][0]
+        rider = sh.pics["onair"]
+        assert v.publish == [rider] and v.tap is rider.tap is not None and frames == [1, 2]
+        assert rider.out.name == "hyperspace onair"
     finally:
         app.glfw = app_glfw
 
@@ -597,23 +627,70 @@ def test_turning_ndi_off_keeps_syphon_and_the_tap():
     assert sl.publishers == [syphon] and sl.tap is not None and not sl.tap.released
 
 
+class FakeSyphon(FakeNdi):
+    kind = "syphon"
+
+
+def test_a_syphon_ask_opens_then_closes_a_server_beside_ndi_on_the_next_frame():
+    ndi = FakeNdi("x", None)
+    sl = Slot(1, ndi="x", publishers=[ndi], tap=FakeTap(None))
+    name = publish.ask_syphon(sl, True)
+    assert name == publish.default_syphon_name(1) and publish.syphon_of(sl) == name
+    assert publish.asked(sl) and sl.publishers == [ndi]                # nothing until the frame
+    assert publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    (kept, made) = sl.publishers
+    assert kept is ndi and made.kind == "syphon" and made.name == name and sl.syphon == name
+    assert not publish.asked(sl) and not publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    publish.ask_syphon(sl, False)
+    publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    assert made.closed and sl.publishers == [ndi] and sl.syphon == "" and not sl.tap.released
+
+
+def test_a_syphon_ask_on_an_output_with_no_publisher_makes_its_tap_and_frees_it():
+    sl = Slot(1)
+    publish.ask_syphon(sl, True)
+    publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    tap = sl.tap
+    assert isinstance(tap, FakeTap)
+    publish.ask_syphon(sl, False)
+    publish.take_ask(sl, "ctx", FakeTap, make_syphon=FakeSyphon)
+    assert sl.publishers == [] and sl.tap is None and tap.released
+
+
+def test_syphon_is_missing_where_its_library_is(monkeypatch):
+    monkeypatch.setattr(publish, "SYPHON_LIB", "no_such_library_anywhere")
+    assert publish.syphon_missing() == publish.NO_SYPHON
+    monkeypatch.setattr(publish, "SYPHON_LIB", "json")
+    assert publish.syphon_missing() == ""
+
+
 def test_the_ndi_choice_is_this_macs_and_wins_at_launch(tmp_path, monkeypatch):
     monkeypatch.setattr(publish.pool, "submit", lambda fn, *a: fn(*a))
     monkeypatch.setattr(publish.socket, "gethostname", lambda: "B")
     one, two = Slot(1, ndi="from config"), Slot(2)
     publish.ask_ndi(two, True, tmp_path, [one, two])
     publish.ask_ndi(one, False, tmp_path, [one, two])
-    assert json.loads((tmp_path / publish.HERE).read_text()) == {"ndi": {"1": "", "2": "B out 2"}}
+    assert machinestore.read(tmp_path, machinestore.PUBLISH) == {"ndi": {"1": "", "2": "B out 2"}}
     fresh = [Slot(1, ndi="from config"), Slot(2)]
     publish.apply_here(fresh, publish.load_here(tmp_path))
     assert [s.ndi for s in fresh] == ["", "B out 2"]
 
 
-def test_a_missing_or_bad_choice_file_is_no_choice(tmp_path):
+def test_a_missing_or_bad_choice_is_no_choice(tmp_path):
     assert publish.load_here(tmp_path) == {}
-    (tmp_path / publish.HERE).write_text("{half")
+    machinestore.write(tmp_path, machinestore.PUBLISH, {"ndi": "half"})
+    assert publish.load_here(tmp_path) == {}
+    (tmp_path / machinestore.FILE).write_text("{half")
     assert publish.load_here(tmp_path) == {}
     assert publish.load_here(None) == {}
+
+
+def test_an_ndi_choice_that_cannot_be_kept_is_said_and_the_ask_stands(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(publish.pool, "submit", lambda fn, *a: fn(*a))
+    sl = Slot(1)
+    name = publish.ask_ndi(sl, True, tmp_path / "no-such-home", [sl])
+    assert sl.ndi_asked == name and name
+    assert "publish" in capsys.readouterr().err
 
 
 def test_a_publish_only_output_takes_no_ask():
@@ -630,3 +707,27 @@ def test_the_ndi_name_defaults_to_the_mac_and_keeps_a_configured_one(monkeypatch
     assert publish.default_ndi_name(1) == name
     sl = Slot(2, ndi="td")
     assert publish.ask_ndi(sl, True) == "td"
+
+
+def test_the_syphon_choice_is_this_macs_kept_in_its_store_and_wins_at_launch(tmp_path, monkeypatch):
+    from hyperspace import machinestore
+
+    monkeypatch.setattr(publish.pool, "submit", lambda fn, *a: fn(*a))
+    machinestore.write(tmp_path, machinestore.OUTPUT, {"fullscreen": True})
+    one, two, three = Slot(1, syphon="from the output namespace"), Slot(2), Slot(3, window=False, syphon="td")
+    publish.ask_syphon(two, True, tmp_path, [one, two, three])
+    publish.ask_syphon(one, False, tmp_path, [one, two, three])
+    kept = machinestore.read(tmp_path, machinestore.OUTPUT)
+    assert kept[publish.SYPHON_CHOSEN] == {"1": "", "2": publish.default_syphon_name(2)}
+    assert kept["fullscreen"] is True                                  # the rest of it stays
+    fresh = [Slot(1, syphon="from the output namespace"), Slot(2), Slot(3, window=False, syphon="td")]
+    publish.apply_syphon(fresh, publish.load_syphon(tmp_path))
+    assert [s.syphon for s in fresh] == ["", publish.default_syphon_name(2), "td"]
+
+
+def test_no_syphon_choice_is_no_choice(tmp_path):
+    from hyperspace import machinestore
+
+    assert publish.load_syphon(tmp_path) == {} and publish.load_syphon(None) == {}
+    machinestore.write(tmp_path, machinestore.OUTPUT, {publish.SYPHON_CHOSEN: "not a table"})
+    assert publish.load_syphon(tmp_path) == {}

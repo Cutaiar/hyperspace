@@ -4,18 +4,11 @@ behind a line and a button, and displays keep their numbers by uid for the run."
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
-from imgui_bundle import imgui
-from support.ui_shell import build_rig, frame
-from ui_driver import Driver
-
 from devices._14 import Mon, _laptop, _projector, _tv, rig  # noqa: F401
-from hyperspace import placement, ui, ui_displays
-from hyperspace.displays import CONTROL, DisplayList, Running, row, wanted
+from hyperspace import placement, ui
+from hyperspace.displays import CONTROL, row, wanted
 from hyperspace.hotplug import HOLD_S, SETTLE_S
 from hyperspace.overlay import GlfwBackend
-from hyperspace.ui import PAGE_KEYS
 
 
 def test_the_control_window_waits_the_hold_moves_to_a_free_display_and_comes_back(rig):  # noqa: F811
@@ -182,66 +175,14 @@ def test_a_row_chosen_on_this_mac_acts_at_once(rig):  # noqa: F811
     assert r.main.mode == "fullscreen" and r.g.get_window_pos(win) == tv.rect[:2]
 
 
-def test_what_the_other_mac_chose_waits_behind_a_line_and_a_button(rig, tmp_path, monkeypatch):  # noqa: F811
-    # both have a "Built-in Retina Display", so a shared row mustn't move a window in a show
+def test_a_row_for_a_display_away_is_acted_on_when_it_arrives(rig):  # noqa: F811
     r = rig()
-    r.store.rows["TV"] = row("output.2", at=2e9)        # as the merge lands it
-    r.g.log.clear()
     r.run_for(1.0)
-    assert r.shown() == {"TV": 1, "Projector": 2} and r.g.log == [], "nothing moved"
-    assert r.plug.others_chose() == [("TV", "output.2")]
-    # a display that isn't here takes its row as it comes, and acts on it when it arrives
     r.store.rows["Dell"] = row("output.3", at=2e9)
     new = Mon("Dell", (-1920, 0, 1920, 1080), 9)
     r.g.plug(new)
     r.run_for(SETTLE_S)
-    assert r.shown()["Dell"] == 3, "not here to move"
-    assert r.shown()["TV"] == 1, "still waiting"
-    # the panel's button
-    r.plug.take_others()
-    r.tick()
-    assert r.shown()["TV"] == 2 and r.plug.others_chose() == []
-
-    # one's own pick isn't the other Mac's
-    r = rig()
-    r.run_for(0.5)
-    r.store.set_target("TV", "output.3", ["Built-in", "TV", "Projector"])
-    assert r.plug.others_chose() == [], "a frame from being acted on, no warning flashes"
-    r.tick()
-    assert r.plug.others_chose() == []
-
-    # the panel shows the line and its button takes them
-    root = tmp_path / "Drive"
-    root.mkdir()
-    (tmp_path / "home").mkdir()
-    with build_rig(tmp_path) as rg:
-        rg.panel.desk = False
-        imgui.get_io().display_size = imgui.ImVec2(1600, 900)
-        store = DisplayList(root, tmp_path / "home", seed={"Built-in": row(CONTROL)})
-        store.sync()
-        taken = []
-        plug = SimpleNamespace(lines=lambda: ["TV has gone: output 1 waits for it, and the other pictures go on."],
-                               others_chose=lambda: [("Built-in", "output.1")], take_others=lambda: taken.append(1))
-        scr = [placement.Screen("Built-in", 0, 0, 1728, 1117, (0, 0), 1)]
-        run = Running(store, lambda: scr, rg.panel.outputs, plug=plug)
-        rg.panel.displays = run
-        d = Driver(step=lambda: frame(rg.panel))
-        d.record(monkeypatch.setattr)
-        d.run(d.wait(2))
-        rg.panel.go_page(PAGE_KEYS.index("output"))
-        d.run(d.wait(3))
-        said: list[str] = []
-        real = imgui.text_colored
-        imgui.text_colored = lambda c, t: (said.append(t), real(c, t))[1]
-        try:
-            d.run(d.wait(1))
-        finally:
-            imgui.text_colored = real
-        assert any("TV has gone" in t for t in said)
-        assert any(t.startswith(ui_displays.OTHER_MAC) and "Built-in" in t for t in said)
-        d.run(d.click("display.others"), d.park(), d.wait(2))
-        assert taken == [1]
-        assert ui_displays.TIP_TAKE
+    assert r.shown()["Dell"] == 3
 
 
 def test_displays_keep_their_numbers_for_the_run_by_uid(rig):  # noqa: F811

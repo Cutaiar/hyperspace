@@ -9,4 +9,4 @@ from __future__ import annotations
 
 SETTLE_S = 0.4        # quiet time that ends a step. The knob slew must stay under it.
 BOARD = "board"       # what `where` says over the player screen: the meta stack, for moves alone
-DEVICE = "device:"    # …and over an environment device's own controls, `DEVICE` + its role
+DEVICE = "device:"    # …and over a device's own controls, `DEVICE` + its role

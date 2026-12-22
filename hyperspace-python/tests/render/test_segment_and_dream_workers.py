@@ -700,8 +700,8 @@ def test_with_no_worker_the_picture_passes_through_said(ctx):
 
 @pytest.mark.slow
 def test_the_dream_is_on_by_default(tmp_path):
-    cfg = config.load(tmp_path / "config.toml")
+    cfg = config.read_toml(tmp_path / "config.toml")
     assert cfg["dream"]["enabled"] is True
     (tmp_path / "config.toml").write_text('[dream]\nenabled = false\n')
-    cfg = config.load(tmp_path / "config.toml")
+    cfg = config.read_toml(tmp_path / "config.toml")
     assert cfg["dream"]["enabled"] is False

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from built import patch, put, put_show, show
+from built import meta, patch, put, put_meta
 from support.analyzer import engine, feed
 from support.app_boundary import ORDER, Stub, _host
 from support.faces_view import copies_of
@@ -121,11 +121,11 @@ def test_a_launch_with_no_startup_patch_comes_up_on_the_default_patch(tmp_path):
     assert lp.layout == {}                         # no stored positions: GRAPH opens tidy
 
 
-def test_a_show_that_names_a_startup_patch_lands_that_one_instead(tmp_path):
+def test_a_meta_controller_that_names_a_startup_patch_lands_that_one_instead(tmp_path):
     home = tmp_path / "home"
     put(home, patch("TRIP", values={"shape.1.bright": 0.5}))
-    put_show(home, show("party", [None] * 8, startup="TRIP"))
-    r = boot(home, show="party")
+    put_meta(home, meta([None] * 8, startup="TRIP"))
+    r = boot(home)
     assert r.loaded_patch.current == "TRIP" and not r.loaded_patch.unsaved
     assert r.reg["shape.1.bright"].value == 0.5
 
@@ -159,8 +159,8 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     assert r.control.library is r.lib
     hooks = (dict(r.lib._layout_hooks), dict(r.lib._extra_hooks))
     startups: list = []
-    real_startup = type(r.lib.install).load_startup
-    monkeypatch.setattr(type(r.lib.install), "load_startup",
+    real_startup = type(r.lib.meta_state).load_startup
+    monkeypatch.setattr(type(r.lib.meta_state), "load_startup",
                         lambda self: (startups.append(1), real_startup(self))[1])
     loaded = r.lib.current(LOADABLE)
     # a second deck leaves the process's one-of-a-kind steps alone

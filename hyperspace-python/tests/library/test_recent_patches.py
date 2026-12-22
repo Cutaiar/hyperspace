@@ -54,8 +54,8 @@ def test_filled_the_rest_of_the_library_follows_by_the_file_written_last(rig, tm
     assert lib.recent() == ["OLD"] and lib.recent(fill=True) == ["OLD", "party/NEW", "MID"]
     lib.launch = LAUNCH_LATEST                                      # the latest is never a filled one
     lib.keep_recent([])
-    lib.install.startup = "MID"
-    assert lib.install.load_launch() is True and lib.current(LOADABLE) == "MID"
+    lib.meta_state.startup = "MID"
+    assert lib.meta_state.load_launch() is True and lib.current(LOADABLE) == "MID"
 
 
 def test_only_the_last_few_are_kept(rig):
@@ -107,13 +107,13 @@ def test_a_launch_opens_the_latest_where_the_mac_asks_else_the_startup_patch(rig
     lib = rig.lib
     for name in ("HOME", "ALPHA", "BETA"):
         rig.loaded_patch.save_as(name)
-    lib.install.startup = "HOME"
+    lib.meta_state.startup = "HOME"
     held = lib.recent_held()
-    assert lib.install.load_launch() is True
+    assert lib.meta_state.load_launch() is True
     assert lib.current(LOADABLE) == "HOME"
     assert lib.recent_held() == held                                # a launch's load is no recent
     lib.launch = LAUNCH_LATEST
-    assert lib.install.load_launch() is True
+    assert lib.meta_state.load_launch() is True
     assert lib.current(LOADABLE) == "BETA" and lib.recent_held() == held
 
 
@@ -121,14 +121,14 @@ def test_the_latest_that_will_not_load_gives_way_to_the_one_before_then_the_star
     lib = rig.lib
     for name in ("HOME", "ALPHA", "BETA"):
         rig.loaded_patch.save_as(name)
-    lib.install.startup = "HOME"
+    lib.meta_state.startup = "HOME"
     lib.launch = LAUNCH_LATEST
     lib.path_of(LOADABLE, "BETA").write_text("{ not json")
     lib._sync()
-    assert lib.install.load_launch() is True
+    assert lib.meta_state.load_launch() is True
     assert lib.current(LOADABLE) == "ALPHA" and lib.error == ""
     lib.keep_recent(["gone"])
-    assert lib.install.load_launch() is True and lib.current(LOADABLE) == "HOME"
+    assert lib.meta_state.load_launch() is True and lib.current(LOADABLE) == "HOME"
     lib.keep_recent([])
-    lib.install.startup = None
-    assert lib.install.load_launch() is None                        # the host's default patch
+    lib.meta_state.startup = None
+    assert lib.meta_state.load_launch() is None                        # the host's default patch

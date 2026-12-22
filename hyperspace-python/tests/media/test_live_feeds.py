@@ -4,6 +4,7 @@ and loopbacks through the real libraries where they import."""
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import sys
@@ -18,7 +19,7 @@ import pytest
 from support.media_channels import EIGHT
 from support.media_live import _gl_context
 
-from hyperspace import app, config, devices
+from hyperspace import app, deviceentry, devices
 from hyperspace.media import live, ndi
 from hyperspace.media.camera import PERMISSION, CameraKind
 from hyperspace.media.channels import MediaState
@@ -91,14 +92,6 @@ class FakeKind(live.LiveKind):
     def source(self, sid):
         r = self.readers[sid] = FakeReader()
         return live.LiveSource(sid, r, kind="ndi", clock=self.clock)
-
-
-def _read(text: str):
-    import tempfile
-    with tempfile.TemporaryDirectory() as d:
-        p = Path(d) / "config.toml"
-        p.write_text(text)
-        return config.read_devices(p)
 
 
 def test_a_live_feed_is_shared_and_let_go_five_seconds_after_the_last_holder():
@@ -233,9 +226,14 @@ def test_discovery_runs_off_the_frame_thread_every_two_seconds():
     k = FakeKind("ndi", {}, sleep=0.5)
     k.open()
     try:
-        t = time.perf_counter()
-        k.poll(0.016, 0.0)
-        assert time.perf_counter() - t < 0.010
+        gc.disable()            # a collection of earlier tests' garbage is no cost of poll's
+        try:
+            t = time.perf_counter()
+            k.poll(0.016, 0.0)
+            spent = time.perf_counter() - t
+        finally:
+            gc.enable()
+        assert spent < 0.010
         assert k.media_sources() == {} and k.status == "lost"
         assert until(lambda: "ndi:X" in k.media_sources())
         assert k.threads and all(n.startswith("media-pool") for n in k.threads)
@@ -337,12 +335,11 @@ def test_the_live_kinds_are_registry_kinds_that_feed_nothing():
     assert (kinds["ndi"], kinds["syphon"], kinds["camera"]) == (NdiKind, SyphonKind, CameraKind)
     for cls in (NdiKind, SyphonKind, CameraKind):
         assert cls.feeds == () and cls.schemes == ()
-    cfg_entries, problems = _read(
-        '[[devices]]\nrole = "ndi"\nkind = "ndi"\n[[devices]]\nrole = "cam"\nkind = "camera"\n')
+    cfg_entries, problems, _ = deviceentry.checked(
+        [{"role": "ndi", "kind": "ndi"}, {"role": "cam", "kind": "camera"}], Path("."))
     assert problems == []
     assert cfg_entries == [{"role": "ndi", "kind": "ndi", "enabled": True, "extra_ips": []},
                            {"role": "cam", "kind": "camera", "enabled": True}]
-    assert 'kind = "syphon"  enabled = true' in config.__doc__
 
 
 def test_ndi_senders_become_stream_ids_and_two_hosts_keep_full_names():

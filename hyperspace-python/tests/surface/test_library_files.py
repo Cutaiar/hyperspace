@@ -145,7 +145,7 @@ def test_the_key_reads_say_whether_a_learned_row_takes_the_press_and_list_the_ke
     rig.table.add(routing.Binding("key:SUPER+O", "shape.1.points", "toggle"))
     assert rig.api.key_fires(rig.panel, "O", ["SUPER"]) is True
     assert rig.api.key_fires(rig.panel, "O", ["CONTROL"]) is False
-    assert ("O", frozenset({"SUPER"})) in rig.api.key_chords(rig.panel)
+    assert ["O", ["SUPER"]] in rig.api.key_chords(rig.panel)
     # a row of the client's own on ⌘⇧O settles the chord: ⌘ alone with ⇧ held is no row's
     rig.table.add(routing.Binding("key:O", "shape.1.points", "toggle"))
     assert rig.api.key_fires(rig.panel, "O", ["SUPER", "SHIFT"]) is True

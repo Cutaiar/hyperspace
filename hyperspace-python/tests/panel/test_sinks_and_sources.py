@@ -7,7 +7,7 @@ import json
 import pytest
 from support.fx import PageRig
 from support.routing import legacy6_routes
-from support.ui_shell import frame, give_client
+from support.ui_shell import answered, frame, give_client
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
 
@@ -101,7 +101,7 @@ def _a_performer_landing_first_makes_the_route_ask_replace_or_keep(faces, monkey
     assert [b.source for b in table.routes_to("pattern.1.mod.0")] == ["hand:0"]
     q = ui_routing.route_asked(faces.panel)
     assert q is not None and (q["type"], q["detail"]["target"]) == ("replace", "pattern.1.mod.0")
-    assert ui_routing.answer_question(faces.panel, q, "replace").ok
+    assert answered(faces.panel, ui_routing.answer_question(faces.panel, q, "replace")).ok
     (b,) = table.routes_to("pattern.1.mod.0")
     assert (b.source, b.value) == ("lane@analyzer:0", ui_pattern.ROUTE_DEPTH)
     assert ui_routing.route_asked(faces.panel) is None
@@ -151,14 +151,14 @@ def test_routing_add_lands_a_lane_push_and_delete_removes_only_it(rig, tmp_path)
     panel, reg = rig.panel, rig.reg
     router = _with_router(rig, tmp_path)
     frame(panel, "routing")
-    assert ui_routing.add_route(panel, "shape.1.bright", depth=0.5)["source"] == "lane@analyzer:0"
+    assert answered(panel, ui_routing.add_route(panel, "shape.1.bright", depth=0.5))["source"] == "lane@analyzer:0"
     b = router.table.owner("shape.1.bright")
     assert b.op == "push" and b.value == 0.5
     assert b.motion == DEFAULT_ROUTE_FEEL        # a new route is the smooth spring
     assert router.table.routes_to("shape.1.bright") == [b]
     frame(panel)
     reg["band.select"].set(3)
-    ui_routing.add_route(panel, "shape.1.scale", depth=-0.25)
+    answered(panel, ui_routing.add_route(panel, "shape.1.scale", depth=-0.25))
     b2 = router.table.owner("shape.1.scale")
     assert b2.source == "lane@analyzer:3" and b2.value == -0.25
     frame(panel)

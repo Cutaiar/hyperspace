@@ -7,10 +7,11 @@
 
 Opens the sensor directly (quit Hyperspace first), counts down, then keeps
 every depth frame for `--seconds`: the cloud `kinect.deproject` makes of it
-(the same placement a `kind = "kinect"` entry takes), the picture itself at
+(the same placement the app's Kinect device takes), the picture itself at
 every `--depth-step`-th pixel and row, how the cloud was made from it, and
 the accelerometer's reading. The file is a `devices.write_clouds` recording:
-a `kind = "cloud"` entry plays it (and fits a body to it) with no sensor,
+a recorded cloud in the meta controller (``meta.clouds``) plays it (and fits
+a body to it) with no sensor,
 and `tools/body_replay.py` fits one and draws what it found.
 """
 

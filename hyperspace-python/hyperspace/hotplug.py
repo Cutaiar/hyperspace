@@ -12,7 +12,7 @@ window's picture, and it never sets `should_close`. Every other window's `monito
 those are indices into a list that just changed. A slot whose first display went promotes its next
 (`Slot.win` and `switches` are the first display's).
 
-**It comes back within `HOLD_S`** (`[output] unplug_hold_s`): the same window, shown again where
+**It comes back within `HOLD_S`** (`output.unplug_hold_s`): the same window, shown again where
 it was, and everything as it was: a promoted display steps back, so the slot's first, its flips,
 `output.fullscreen`, the mouse and who paces are all what they were, and output 1's frame keeps
 its size meanwhile (`Root.hold_size`). A TV's HDMI re-sync costs a blank TV and no window. **It doesn't:** the window closes, in
@@ -36,10 +36,8 @@ up in a `finally`, so nothing holds a destroyed window, and it's tried again a s
 One that drops its link is a display gone, after the hold. A window is never closed for being
 covered or on a sleeping display.
 
-**A row's target acts at once when it's chosen on this Mac** (`DisplayList.chosen`). **What the
-other Mac chose waits** on a display showing something here, with a line and a button on the
-panel: a shared row must not move a window in a show because someone is setting up elsewhere and
-both have a "Built-in Retina Display". A row for a display that isn't here is taken as it comes.
+**A row's target acts at once when it's chosen** (`DisplayList.chosen`). A row for a display
+that isn't here is taken as it comes.
 
 **The control window** goes to one display and can't be hidden: it's the operator's only panel.
 Its display gone, it stays where macOS put it for the hold, then moves to a display with no render
@@ -726,21 +724,3 @@ class Hotplug:
         if twins:
             out.append(TWINS.format(" and ".join(twins) + (" is" if len(twins) == 1 else " are")))
         return out
-
-    def others_chose(self) -> list[tuple[str, str]]:
-        """(label, target) of each connected display the other Mac has chosen another target for,
-        which waits for `take_others`. Read while the output section is drawn."""
-        tags = self.run.labels(self.screens)
-        rows = dict(self.run.store.current)
-        for key in self.run.store.chosen:       # this Mac's own, a frame from being acted on
-            if key in self.acting:
-                rows[key] = self.acting[key]
-            else:
-                rows.pop(key, None)
-        now = wanted(rows, self.screens, tags).shown
-        was = wanted(self.acting, self.screens, tags).shown
-        return [(t, v) for t, v in now.items() if was.get(t, "") != v]
-
-    def take_others(self) -> None:
-        """The panel's button: what the other Mac chose, acted on now."""
-        self.run.store.chosen = (*self.run.store.chosen, *self.run.store.current)

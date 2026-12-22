@@ -95,8 +95,8 @@ class HandSource:
 
 
 def entries(*extra: dict, apc: bool = True, launch: bool = True) -> list[dict]:
-    """The environment as checked `[[devices]]` entries: the APC40 first, a generic
-    second desk, the pad and the hands off unless `extra` says."""
+    """Checked device entries: the APC40 first, a generic second desk, and
+    `extra` after them (no pad and no hands unless it gives them)."""
     out = []
     if apc:
         out.append({"role": "apc40", "kind": "midi", "enabled": True, "port": "APC40",
@@ -124,7 +124,7 @@ def build(tmp_path, monkeypatch):
         audio, _ = engine()
         control = Control(audio)
         lib = Library(tmp_path)
-        reg = build_registry(ViewState(), control, audio, lib.install)
+        reg = build_registry(ViewState(), control, audio, lib.meta_state)
         declare_nodes(reg, "instances", ["instances.1"])   # the shape's copies' node
         lib.attach(reg)
         Output(None, None).register(reg)
@@ -136,6 +136,7 @@ def build(tmp_path, monkeypatch):
         path = bindings_path(tmp_path)
         if bindings is not None:
             path.write_text(bindings)
+        written = path.stat().st_mtime_ns if path.exists() else None   # what a rewrite moves
         table = Bindings.load(path)
         router = Router(reg, table)
         learn = Learn(reg, table, lane=router.lane)
@@ -147,7 +148,7 @@ def build(tmp_path, monkeypatch):
         rig.open_all()
         loaded_patch = LoadedPatch(lib, reg, router)
         return NS(reg=reg, table=table, router=router, learn=learn, devices=rig, lib=lib,
-                  loaded_patch=loaded_patch, bus=bus, notes=notes, path=path, tracker=tracker)
+                  loaded_patch=loaded_patch, bus=bus, notes=notes, path=path, written=written, tracker=tracker)
     return make
 
 

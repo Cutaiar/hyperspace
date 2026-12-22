@@ -13,7 +13,7 @@ from support.loadable import boot
 from support.modulator_wiring import make_app
 
 from hyperspace import params, view
-from hyperspace.view import BODYMASK_QUADS, MatteState, SegmentState
+from hyperspace.view import BODYMASK_BODIES, BODYMASK_QUADS, MatteState, SegmentState
 
 
 def _switch():
@@ -167,13 +167,16 @@ def _bodymask():
     params.declare_nodes(reg, "bodymask", ["bodymask.1", "bodymask.2"])
     ids = [p.id for p in reg if p.group == params.BODYMASK_GROUP]
     assert ids == [*params.node_ids("bodymask", "bodymask.1"), *params.node_ids("bodymask", "bodymask.2")]
-    assert params.node_ids("bodymask", "bodymask.1") == ["bodymask.1.quad", "bodymask.1.grow",
-                                                "bodymask.1.feather", "bodymask.1.invert"]
+    assert params.node_ids("bodymask", "bodymask.1") == ["bodymask.1.quad", "bodymask.1.body",
+                                                "bodymask.1.grow", "bodymask.1.feather",
+                                                "bodymask.1.invert"]
     assert all(params.is_node_param(i) for i in ids)
     assert not params.is_node_param("bodymask.1.eye") and not params.is_node_param("bodymask.quad")
     assert params.BODYMASK_GROUP in params.PATCH_GROUPS
     reg["bodymask.2.quad"].set(1)
     assert reg["bodymask.1.quad"].choices == [q for q, _ in BODYMASK_QUADS]
+    assert reg["bodymask.1.body"].choices == [w for w, _ in BODYMASK_BODIES]
+    assert reg.node_state["bodymask.1"].body == 0                  # the first person found
     assert all(reg[i].modulatable for i in ids)
     assert reg.node_state["bodymask.2"].quad == 1
     params.declare_nodes(reg, "bodymask", ["bodymask.1"])

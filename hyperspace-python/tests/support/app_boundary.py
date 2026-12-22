@@ -73,7 +73,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
     """Every piece of the loop as a recording stub; the gates all open."""
     g = app.glfw
     down = set(pressed)
-    keys = Stub("keys", log, typing=False)
+    keys = Stub("keys", log, typing=False, panel_chords=())
     keys.pressed = lambda k: k in down and down.discard(k) is None   # an edge, once
     keys.held = lambda k, now: 0.5 if k in held else 0.0
     keys.shift = lambda: False
@@ -91,9 +91,9 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
     reg.__dict__["fired"] = fired
     panel = Stub("panel", log, restart_requested=False, page=1, history=PageHistory(1))
     renderer = Stub("renderer", log, hands_devices=None)
-    # the four devices as the registry's shims over recording stubs, in
-    # the default list's order (config.DEFAULT_DEVICES): the pad, MIDI, the hands,
-    # the bridge — each counted open because it holds an adapter
+    # four devices as the registry's shims over recording stubs: the pad,
+    # MIDI, the hands, the bridge — each counted open because it holds an
+    # adapter
     midi = Stub("midi", log, on=True, error="", last="", bindings=[])
     midi.name = ""
     rig = devices.DeviceRegistry(devices=[
@@ -140,6 +140,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
 # sink after `reg.apply` (effective values, no longer a frame behind)
 ORDER = [
     "clock.tick", "reloader.poll",
+    "keys.begin",                                    # the panel sessions' keys, ahead of every read
     "router.keys",                                   # key rows (and the loop keys)
     "pad.poll", "router.pad",                        # devices.poll: the pad — axis lanes, pad and hat rows
     "router.claimed",                                #   …its sticks no route names, to the base

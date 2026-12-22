@@ -1,7 +1,7 @@
 """The ghost hands: drawn in the shape's camera, in every style, with the
 guide a picture of its own.
 
-The hands' calibration is fitted to the environment's reference eye, so hands drawn in
+The hands' calibration is fitted to the meta controller's reference eye, so hands drawn in
 the scene scale with the shape and hands in a scene of their own keep their size; every style
 draws from the same tracked poses under any material; the guide and tethers
 stay plain and unbent; with ghost off or no hand visible nothing is drawn.
@@ -101,8 +101,7 @@ def test_a_node_on_a_bare_registry_declares_the_one_mirror_and_follows_it():
 
 
 def test_the_show_look_is_bones_in_plain_on_at_50_and_the_bare_state_stays_neutral():
-    """The app starts every hands node as the show's
-    ghost hands — on, BONES, PLAIN, laid at 50% by the hands-over starter's composites —
+    """The app starts every hands node in the show look — on, BONES, PLAIN, laid at 50% by the hands-over starter's composites —
     while `GhostState()` stays the neutral draw."""
     st = G.show_look()
     assert st.on and framewords.HANDS_ALPHA == 0.5
@@ -195,7 +194,7 @@ def test_desktop_keeps_left_on_the_left_and_mirror_flips_it():
 
 
 def test_the_hands_calibration_is_the_meta_reference_eye():
-    """No GL: the box is fitted into the world against the environment's
+    """No GL: the box is fitted into the world against the meta controller's
     reference eye whatever the loadable patch's; through a zoomed eye the hands'
     picture scales about the centre as the shape's does (the scene's
     camera), and the reference eye's picture — a scene's with no camera wired —

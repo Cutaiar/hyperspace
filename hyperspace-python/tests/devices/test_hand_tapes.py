@@ -70,7 +70,7 @@ def _tilted():
 
 
 def _levelled(tmp_path, mode="desktop"):
-    cal = tmp_path / "hands.json"
+    cal = tmp_path / "calibration.json"
     level = R.level_of(*pose(sensor=_tilted()), mode)
     hc.save_calibration(cal, {}, room={"mode": mode, "level": level})
     return cal

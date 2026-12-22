@@ -105,7 +105,7 @@ def test_the_shared_device_list_sends_the_picture_id():
 def test_the_app_reads_no_scene_key_and_no_scene_id(tmp_path):
     p = tmp_path / "config.toml"
     p.write_text("[[output.screens]]\nscene = false\n")
-    cfg = config.load(p)
+    cfg = config.read_toml(p)
     assert "tools/migrate_library.py" in cfg["error"]
     assert config.screens(cfg)[0]["picture"] is True
     assert "hyperspace.bindings/18" in routing.refusal({"schema": "hyperspace.bindings/12",

@@ -1,5 +1,6 @@
-"""The band rig: node groups that bring an interface and an analyzer per microphone,
-and a loadable patch that gives each player their own params of the shape."""
+"""The band rig: groups that carry an analyzer per microphone, each on its
+interface's detected role, and a loadable patch that gives each player their
+own params of the shape."""
 
 from __future__ import annotations
 
@@ -11,11 +12,10 @@ import pytest
 from support.graph_groups import spawned
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 
-from hyperspace import audio, bandrig, patches
+from hyperspace import audio, bandrig, devicecatalog, groupmeta, patches
 from hyperspace.audio import AudioEngine, Bus
 from hyperspace.control import Control
-from hyperspace.devices import DeviceRegistry
-from hyperspace.library import LOADABLE
+from hyperspace.library import LOADABLE, PATCHES
 from hyperspace.params import build_registry, declare_nodes
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.routing_sources import Sources
@@ -26,22 +26,9 @@ BLOCK = int(RATE * DT)
 LANES = 6
 
 
-class _Store:
-    """The device list's surface a landing uses: its entries, and adopt."""
-
-    def __init__(self):
-        self.raw: list[dict] = []
-
-    def adopt(self, entry):
-        self.raw.append(dict(entry))
-        return entry["role"]
-
-
 @pytest.fixture()
 def rig(shell_rig):  # noqa: F811
-    reg = DeviceRegistry([], devices=[])
-    reg.store, reg.relist = _Store(), lambda: None
-    shell_rig.panel.devices = shell_rig.api.devices = reg
+    (shell_rig.lib.home / PATCHES).mkdir(exist_ok=True)
     return shell_rig
 
 
@@ -51,36 +38,40 @@ def _sections():
 
 @pytest.mark.parametrize("rehearse", [False, True])
 @pytest.mark.parametrize("section", _sections())
-def test_every_group_is_a_patch_the_library_will_save(section, rehearse):
+def test_every_group_is_a_patch_whose_analyzers_would_land(section, rehearse):
     doc = bandrig.group_doc(section, rehearse=rehearse)
     assert patches.check(doc) == []
-    roles = [e["role"] for e in doc[patches.DEVICES]]
-    assert len(roles) == len(set(roles))
+    assert patches.DEVICES not in doc, "a group carries analyzers, never device entries"
+    assert groupmeta.refusals(doc[groupmeta.ANALYZERS]) == []
     assert doc["routes"] == [], "a group's rows must involve its own members: the routes are the look's"
 
 
 def test_the_sections_are_the_band_once_each_and_every_id_is_an_analyzers():
     ids = [m.ident for m in bandrig.MICS]
-    assert len(ids) == len(set(ids)) and set(ids) == {e["role"] for e in
-            bandrig.group_doc()[patches.DEVICES] if e["kind"] == "analyzer"}
+    assert len(ids) == len(set(ids)) and set(ids) == set(bandrig.group_doc()[groupmeta.ANALYZERS])
     assert all(audio.id_refusal(i) is None for i in ids)
     assert {r[0] for r in bandrig.ROUTES} == set(ids), "every analyzer drives something"
 
 
-def test_a_mic_moves_to_another_input_and_the_interface_to_another_name():
-    devs = bandrig.group_doc("Vocals", device="AudioBox", moved={"vox": 1})[patches.DEVICES]
-    assert devs[0] == {"role": "scarlett", "kind": "audio-in", "device": "AudioBox",
-                       "channels": 0, "rate": 0}
-    assert devs[1]["taps"] == [[1, 1.0]] and devs[1]["source"] == "scarlett"
-    assert bandrig.group_doc("Vocals")[patches.DEVICES][1]["taps"] == [[7, 1.0]]
+def test_each_analyzer_names_its_interface_by_the_role_detection_gives_it():
+    held = bandrig.group_doc()[groupmeta.ANALYZERS]
+    assert held["kick"]["source"] == devicecatalog.audio_role("Scarlett 18i20") == "scarlett-18i20"
+    assert held["fl-mix"]["source"] == "blackhole-16ch", "BlackHole 16ch is a catalog model"
+    assert held["kick"] == {"source": "scarlett-18i20", "taps": [[1, 1.0]], "name": "kick"}
+
+
+def test_a_mic_moves_to_another_input_and_the_band_to_another_interface():
+    held = bandrig.group_doc("Vocals", device="AudioBox USB 96", moved={"vox": 1})[groupmeta.ANALYZERS]
+    assert held == {"vox": {"source": "audiobox-usb-96", "taps": [[1, 1.0]], "name": "vocals"}}
+    by_role = bandrig.group_doc("Vocals", device="audiobox-usb-96")[groupmeta.ANALYZERS]
+    assert by_role["vox"]["source"] == "audiobox-usb-96", "a role is taken as it is"
+    assert bandrig.group_doc("Vocals")[groupmeta.ANALYZERS]["vox"]["taps"] == [[7, 1.0]]
 
 
 def test_the_rehearsal_listens_to_one_blackhole_and_stereo_inserts_sum_to_unity():
-    devs = bandrig.group_doc(rehearse=True)[patches.DEVICES]
-    assert devs[0] == {"role": "bh", "kind": "audio-in", "device": "BlackHole 16ch",
-                       "channels": 0, "rate": 0}
-    by = {d["role"]: d for d in devs[1:]}
-    assert {d["source"] for d in by.values()} == {"bh"} and set(by) == {m.ident for m in bandrig.MICS}
+    by = bandrig.group_doc(rehearse=True)[groupmeta.ANALYZERS]
+    assert {d["source"] for d in by.values()} == {"blackhole-16ch"}
+    assert set(by) == {m.ident for m in bandrig.MICS}
     assert by["bass"]["taps"] == [[7, 1.0]], "bass is mono"
     for who in ("kick", "snare", "gtr", "vox"):
         assert [c for c, _ in by[who]["taps"]] == list(bandrig.REHEARSAL[who]) and len(by[who]["taps"]) == 2
@@ -111,18 +102,17 @@ def test_each_target_has_one_player_and_each_player_their_own_params():
         assert 0 <= lane < LANES and depth != 0
 
 
-def test_spawning_the_full_band_lands_the_interfaces_and_every_analyzer_once(rig):
-    store = rig.panel.devices.store
+def test_spawning_the_full_band_lands_every_analyzer_in_the_meta_controller(rig):
     for section in _sections():
         rig.lib.save_patch(bandrig.group_doc(section))
     assert spawned(rig, "full-band") is None
-    roles = [e["role"] for e in store.raw]
-    assert roles[:2] == ["scarlett", "fl"] and len(roles) == 2 + len(bandrig.MICS)
+    meta = rig.lib.meta_state
+    assert set(meta.analyzers) == {m.ident for m in bandrig.MICS}
+    assert meta.analyzers["kick"]["source"] == "scarlett-18i20"
     for slug in ("band-drums", "band-fl-studio"):
         assert spawned(rig, slug) is None
-    assert [e["role"] for e in store.raw] == roles, "a section lands nothing twice"
-    names = [g["name"] for g in rig.panel.library.loaded_patch.groups]
-    assert names[-2:] == ["Band: Drums", "Band: FL Studio"]
+    assert set(meta.analyzers) == {m.ident for m in bandrig.MICS}, "a section lands the same ids"
+    assert meta.meta_groups["band-drums"]["members"] == ["kick", "snare", "room-l", "room-r"]
 
 
 def test_the_look_loads_with_every_row_and_its_bases(rig):
@@ -169,12 +159,12 @@ def _live_rig(rehearse: bool = False):
     """The engine with the interfaces' buses and every analyzer, the registry
     with the look's bases, and a router holding the look's rows."""
     look, eng, buses = bandrig.look_doc(), AudioEngine(), {}
-    for e in bandrig.group_doc(rehearse=rehearse)[patches.DEVICES]:
-        if e["kind"] == "audio-in":
-            buses[e["role"]] = Bus({"scarlett": 8, "fl": 4}.get(e["role"], 16), RATE)
-            eng.attach_bus(e["role"], buses[e["role"]])
-        else:
-            eng.add_analyzer(e["role"], e["source"], e["taps"], e["name"])
+    held = bandrig.group_doc(rehearse=rehearse)[groupmeta.ANALYZERS]
+    for ident, a in held.items():
+        if a["source"] not in buses:
+            buses[a["source"]] = Bus({"scarlett-18i20": 8}.get(a["source"], 16), RATE)
+            eng.attach_bus(a["source"], buses[a["source"]])
+        eng.add_analyzer(ident, a["source"], a["taps"], a["name"])
     reg = build_registry(ViewState(), Control(eng), eng)
     declare_nodes(reg, "instances", ["instances.1"])
     for pid, v in look["values"].items():
@@ -190,7 +180,7 @@ def _live_rig(rehearse: bool = False):
 @pytest.mark.parametrize("who", [m.ident for m in bandrig.MICS])
 def test_a_player_moves_their_own_params_and_nobody_elses(who, rehearse):
     eng, buses, reg, src, router = _live_rig(rehearse)
-    entry = next(e for e in bandrig.group_doc(rehearse=rehearse)[patches.DEVICES] if e["role"] == who)
+    entry = bandrig.group_doc(rehearse=rehearse)[groupmeta.ANALYZERS][who]
     channels = [int(c) for c, _ in entry["taps"]]
     play = _players(np.random.default_rng(1))[who]
     base = {p.id: p.value for p in reg if isinstance(p.value, int | float)}

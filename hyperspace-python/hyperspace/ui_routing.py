@@ -13,7 +13,7 @@ in one scrolling child, the **desk** (the patch layer: one line per row — the
 control in Akai's words, its target, its op, × — and one dimmed line per
 patch-layer control the loadable patch leaves dark), the **macros** (each knob
 with its label and its base / depth subscribers) and the **meta controller**
-(the invariant and global-layer MIDI rows, read-only: bindings.json's,
+(the invariant and global-layer MIDI rows, read-only: meta.desk's,
 never learned or edited here).
 
 Every edit here changes the live table — the routes, the desk, the
@@ -52,7 +52,9 @@ route lands on a meta param (`route_target`: tuning
 happens before the show), so the combo does not offer one and the param's
 menu says why. The live bar is the
 source's normalized reading (white) with a red hairline at the target's
-effective norm, so a route can be read working. Edits land on the table
+effective norm, so a route can be read working; on a client's lane no
+client feeds now (the routing read's ``stale``: it stopped sending, or
+went) the fill is dim and "stale" follows it, the value held. Edits land on the table
 at once (the router reads it every frame) — nothing here is copied.
 
 The macros (`macro.1–8`): each knob is the panel's
@@ -75,8 +77,9 @@ question — the Replace / Keep prompt, an imgui modal the panel draws
 before anything else, on every page and with the panel hidden (`modal`,
 first thing in `Panel.draw`): "Brightness is already performed by R
 height positions — Replace / Keep". Every edit here is a table verb the
-panel's client lands at once (`edit`, `drag`: ``route``, ``enable``,
-``move``, ``tune``, ``gate``, ``unmap``), one undo step each, and one that
+panel's client queues for the next scene-setter slot (`edit`, `drag`:
+``route``, ``enable``, ``move``, ``tune``, ``gate``, ``unmap``), one undo
+step each, its reply heard at the panel's frame after it lands, and one that
 lands on a taken target, or beside a pair's mapping, is a question the
 engine asks (`surface.questions`), drawn and answered here
 (`asked_question`, `answer_route`); *Replace* lands through
@@ -159,6 +162,8 @@ BAR_W = 56.0
 SRC_W = 84.0             # the source combo: a lane's number and name
 DEPTH_W = 112.0
 REST_W = 44.0            # the push row's rest field
+STALE = "stale"          # after the live bar: the client feeding this lane stopped or went
+STALE_TIP = "The client feeding this lane has stopped sending or gone: the lane holds its last value"
 AUTO = "auto"            # the chip that gives a push row its source's rest back
 GATE_W = 62.0            # the pinch-gate combo on line 2
 MACRO_LABEL_W = 22.0     # a knob's number beside it; the section says "macros"
@@ -413,22 +418,25 @@ def found(panel) -> tuple[int, int]:
     return sum(matches(panel, text, *h) for h in hays), len(hays)
 
 
-def edit(panel, *commands: Command, label: str = "") -> dict | None:
-    """`commands`, the table's verbs, landed at once as one undo step
-    (`PanelClient.ask`): the first command's result, or None when refused
-    (the refusal's words on the head) or with no client. A verb that asks
-    (Replace / Keep, a pair's overlap) returns its result naming the
-    question, and the modal draws it (`route_asked`)."""
+def edit(panel, *commands: Command, label: str = "") -> ui_client.Asked:
+    """`commands`, the table's verbs, queued as one undo step
+    (`PanelClient.ask`); what comes of it is the first command's result, or
+    None when refused (the refusal's words on the head) or with no client. A
+    verb that asks (Replace / Keep, a pair's overlap) comes to its result
+    naming the question, and the modal draws it (`route_asked`)."""
     client = ui_client.of(panel)
     if client is None:
-        return None
-    reply = client.ask(*commands, label=label)
-    _state(panel)["lines_at"] = None        # the desk lines are read again
-    if not reply.ok:
-        _state(panel)["error"] = f"routing: {reply.refusal.words if reply.refusal else ''}"
-        return None
-    _state(panel)["error"] = ""
-    return reply.results[0] if reply.results else {}
+        return ui_client.Asked.now(None)
+    st = _state(panel)
+
+    def heard(reply) -> dict | None:
+        st["lines_at"] = None           # the desk lines are read again
+        if not reply.ok:
+            st["error"] = f"routing: {reply.refusal.words if reply.refusal else ''}"
+            return None
+        st["error"] = ""
+        return reply.results[0] if reply.results else {}
+    return client.ask(*commands, label=label, heard=heard)
 
 
 def drag(panel, key: str, command: Command, label: str = "", linger: float = 0.0) -> None:
@@ -453,12 +461,12 @@ def _row_args(r: dict) -> dict:
 
 
 def add_route(panel, target: str, source: str | None = None, depth: float = LANE_DEPTH,
-              op: str = "push") -> dict | None:
+              op: str = "push") -> ui_client.Asked:
     """A new `push` row from the selected band's lane of the analyzer the desk
     controls (or `source`) to target, into the loaded patch (no file written),
     by ``route``: it rests where its source does and travels on the default
-    feel (`motion.DEFAULT_ROUTE_FEEL`, the `smooth` spring). The verb's
-    result; it names the question when the target already has a performer
+    feel (`motion.DEFAULT_ROUTE_FEEL`, the `smooth` spring). What comes of
+    it (`edit`) is the verb's result; it names the question when the target already has a performer
     or the row would stand beside a pair's mapping (the modal is up, and
     *Replace* puts the row in). None when refused: no source and no
     analyzer, or the referee's words, said on the head."""
@@ -480,19 +488,19 @@ def say_pair(panel, words: str) -> None:
         client.note(words)
 
 
-def _move_source(panel, r: dict, source: str) -> dict | None:
+def _move_source(panel, r: dict, source: str) -> ui_client.Asked:
     """A row's source combo (``move``): onto a pair whose poles have rows, it asks."""
     return edit(panel, Command("move", r["target"], {**_row_args(r), "to_source": source}),
                 label=f"move {r['target']}")
 
 
-def _retarget(panel, r: dict, picked: str) -> dict | None:
+def _retarget(panel, r: dict, picked: str) -> ui_client.Asked:
     """A row's target combo (``move``): onto a taken target, it asks Replace / Keep."""
     return edit(panel, Command("move", r["target"], {**_row_args(r), "to_target": picked}),
                 label=f"move {r['target']}")
 
 
-def _tune(panel, r: dict, label: str, **cells) -> dict | None:
+def _tune(panel, r: dict, label: str, **cells) -> ui_client.Asked:
     """Route `r`'s cells set (``tune``), one undo step."""
     return edit(panel, Command("tune", r["target"], {**_row_args(r), **cells}), label=label)
 
@@ -502,30 +510,31 @@ def prompt(panel) -> dict | None:
     return next((q for q in _client_questions(panel) if q.get("type") == "replace"), None)
 
 
-def answer(panel, replace_it: bool) -> None:
+def answer(panel, replace_it: bool) -> ui_client.Asked:
     """*Replace* (True) or *Keep* (False) for the Replace / Keep question
     up: the engine's (``answer``), whoever asked it — a client's route, a
     cable on GRAPH, or a learn — its undo step the answer's. Replace changes
     the loaded patch's routes — no file is written."""
     q = prompt(panel)
-    if q is not None:
-        answer_route(panel, q, "replace" if replace_it else "keep")
+    if q is None:
+        return ui_client.Asked.now(None)
+    return answer_route(panel, q, "replace" if replace_it else "keep")
 
 
 # ---- the conflict sheet — a spawn's question ----
 #
 # The engine's ``spawn`` question: a patch whose control rows collide with the
-# loadable patch's, or whose devices the environment lists set up differently.
+# loadable patch's, or whose devices this Mac has set up differently.
 # Its `detail` says each conflict and device in words; the answers a person
 # picks before pressing Spawn (index → "patch" / "preset", every row the
-# patch's at first; a device by role, the environment's at first) are this
+# patch's at first; a device by role, this Mac's at first) are this
 # panel's until it answers (`sides`). The same modal draws it, ahead of the
 # Replace / Keep question, wider. While it is open the hands learn nothing
 # (the engine holds the `Learn`).
 
 SHEET_W = 560.0
-DEVICE_SHEET_TIP = ("Each device: which setup it has, the environment's or the group's. The "
-                    "group's changes the entry in the device list")
+DEVICE_SHEET_TIP = ("Each device: which setup it has, this Mac's or the group's. The "
+                    "group's changes it in the meta controller")
 SHEET_TIP = ("Each row: which keeps this control — the patch's row, or the one the loadable "
              "patch has. A row the loadable patch keeps is not added; the group says so")
 
@@ -543,8 +552,8 @@ def _sides(panel, q: dict) -> dict:
 
 
 def device_differs(panel, landing) -> dict[str, tuple[dict, dict]]:
-    """The sheet's device rows (`sheet`'s landing): each role the environment
-    lists set up differently, (its setup here, the group's)."""
+    """The sheet's device rows (`sheet`'s landing): each role this Mac has
+    set up differently, (its setup here, the group's)."""
     return landing.differ
 
 
@@ -572,7 +581,7 @@ def choose(panel, k: int, which: str) -> None:
 
 def choose_device(panel, role: str, which: str) -> None:
     """Device `role`'s row answered: ``"patch"`` (the group's setup) or
-    ``"preset"`` (the environment's). The answers are keyed by role beside
+    ``"preset"`` (this Mac's). The answers are keyed by role beside
     the conflicts' indexes."""
     q = engine_question(panel, "spawn")
     if q is not None and any(x["role"] == role for x in (q.get("detail") or {}).get("devices", ())):
@@ -583,7 +592,7 @@ def keep_all(panel, which: str = "preset") -> None:
     """**keep all existing** (every control row to the loadable patch) — or, with
     ``"patch"``, **take all** (every control row back to the patch). The device
     rows are not touched: each is answered on its own, since the group's
-    setup changes the shared device list."""
+    setup changes the meta controller."""
     q = engine_question(panel, "spawn")
     if q is not None:
         sides = _sides(panel, q)
@@ -591,35 +600,40 @@ def keep_all(panel, which: str = "preset") -> None:
             sides[k] = which
 
 
-def settle_sheet(panel, go: bool):
+def settle_sheet(panel, go: bool) -> ui_client.Asked:
     """**Spawn** (`go`: the whole landing with this panel's answers, one undo
     step) or **Cancel** (nothing lands, no undo step): the spawn's question
-    answered. Returns the refusal of a spawn the engine would not land (said
-    on the head; the question is then cancelled), else None."""
+    answered. What comes of it: the refusal of a spawn the engine would not
+    land (said on the head; the question is then cancelled), else None."""
     q = engine_question(panel, "spawn")
     if q is None:
-        return None
+        return ui_client.Asked.now(None)
+    if answering(panel, q["id"]):
+        return answering(panel, q["id"]).then(lambda _: None)
     if not go:
+        return answer_question(panel, q, "cancel").then(lambda _: None)
+
+    def landed(reply) -> str | None:
+        if reply is None or reply.ok:
+            return None
+        why = reply.refusal.words if reply.refusal is not None else ""
+        then = _state(panel).setdefault("on_answer", {}).pop(q["id"], None)
+        if then is not None:
+            then("spawn", {"refused": why})
         answer_question(panel, q, "cancel")
-        return None
-    reply = answer_question(panel, q, "spawn", wire_sides(_sides(panel, q)))
-    if reply is None or reply.ok:
-        return None
-    why = reply.refusal.words if reply.refusal is not None else ""
-    then = _state(panel).setdefault("on_answer", {}).pop(q["id"], None)
-    if then is not None:
-        then("spawn", {"refused": why})
-    answer_question(panel, q, "cancel")
-    return why
+        return why
+    return answer_question(panel, q, "spawn", wire_sides(_sides(panel, q))).then(landed)
 
 
 # ---- the engine's questions, as the modal draws and answers them ----
 #
 # A question the engine holds (`surface.questions`) is read off the panel's
-# client each frame (`PanelClient.questions`) and answered with ``answer``
-# (`PanelClient.ask`: at once). What the panel does once its own question is
-# answered (its words on the head) is kept by the question's id
-# (`on_answer`) and run when it answers.
+# client each frame (`PanelClient.questions`) and answered with ``answer``,
+# queued as every command is (`PanelClient.ask`): the sheet stays drawn until
+# the engine closes the question, and while this panel's answer is on its way
+# (`answering`) a second click sends no second answer. What the panel does
+# once its own question is answered (its words on the head) is kept by the
+# question's id (`on_answer`) and run when the answer's reply is heard.
 
 
 def engine_question(panel, kind: str) -> dict | None:
@@ -631,14 +645,17 @@ def engine_question(panel, kind: str) -> dict | None:
     return next((q for q in client.questions() if q.get("type") == kind), None)
 
 
-def answer_route(panel, q: dict, choice: str):
+def answer_route(panel, q: dict, choice: str) -> ui_client.Asked:
     """A route's question answered (`answer_question`), its words said where
-    every page shows them (`say_pair`); the reply."""
-    reply = answer_question(panel, q, choice)
+    every page shows them (`say_pair`) once its reply is heard; what comes of
+    it is the reply."""
     _state(panel).setdefault("answered", set()).add(q["id"])
-    if reply is not None and reply.ok and reply.results:
-        say_pair(panel, str(reply.results[0].get("said") or ""))
-    return reply
+
+    def said(reply):
+        if reply is not None and reply.ok and reply.results:
+            say_pair(panel, str(reply.results[0].get("said") or ""))
+        return reply
+    return answer_question(panel, q, choice).then(said)
 
 
 def _client_questions(panel) -> list[dict]:
@@ -667,20 +684,34 @@ def on_answer(panel, qid: str, then: Callable[[str, dict], None]) -> None:
     _state(panel).setdefault("on_answer", {})[qid] = then
 
 
-def answer_question(panel, q: dict, choice: str, sides: dict | None = None):
-    """Answer engine question `q` with `choice` (and a spawn's `sides`), landed
-    at once (``answer``); the reply, or None with no client. Answered, what
-    this panel asked to do then (`on_answer`) runs with the reply's result."""
+def answering(panel, qid: str) -> ui_client.Asked | None:
+    """This panel's answer to question `qid` while it is on its way, or None."""
+    return _state(panel).setdefault("answering", {}).get(qid)
+
+
+def answer_question(panel, q: dict, choice: str, sides: dict | None = None) -> ui_client.Asked:
+    """Answer engine question `q` with `choice` (and a spawn's `sides`),
+    queued (``answer``); what comes of it is the reply, or None with no
+    client. While this panel's answer is on its way, another is not sent:
+    the one on its way is returned. Answered, what this panel asked to do
+    then (`on_answer`) runs with the reply's result."""
     client = ui_client.of(panel)
     if client is None:
-        return None
+        return ui_client.Asked.now(None)
+    held = _state(panel).setdefault("answering", {})
+    if q["id"] in held:
+        return held[q["id"]]
     args = {"choice": choice, **({"sides": sides} if sides is not None else {})}
-    reply = client.ask(Command("answer", q["id"], args))
-    if reply.ok:
-        then = _state(panel).setdefault("on_answer", {}).pop(q["id"], None)
-        if then is not None:
-            then(choice, reply.results[0] if reply.results else {})
-    return reply
+
+    def heard(reply):
+        held.pop(q["id"], None)
+        if reply.ok:
+            then = _state(panel).setdefault("on_answer", {}).pop(q["id"], None)
+            if then is not None:
+                then(choice, reply.results[0] if reply.results else {})
+        return reply
+    got = held[q["id"]] = client.ask(Command("answer", q["id"], args), heard=heard)
+    return got
 
 
 WITHDRAWN = "nothing landed: the table changed while {asks} asked"
@@ -697,23 +728,23 @@ def _forget_answers(panel, open_ids) -> None:
         if qid not in answered:
             say_pair(panel, WITHDRAWN.format(asks=words))
     st["answered"] &= set(shown)
-    for key in ("on_answer", "sides"):
+    for key in ("on_answer", "sides", "answering"):
         held = _state(panel).get(key)
         if held:
             for qid in [k for k in held if k not in open_ids]:
                 del held[qid]
 
 
-# ---- the removal sheet — deleting devices from the shared list ----
+# ---- the removal sheet — deleting devices from the meta controller ----
 #
-# The engine's ``removal`` question: the roles to take out of the device list,
+# The engine's ``removal`` question: the roles to take out of the meta controller,
 # each role's words and the routes that go dormant (its `detail`). The same
 # modal draws it, at the Replace / Keep prompt's width, and holds the hands' learn.
 
-REMOVAL_TIP = ("The device list is the rig's, shared by every patch and both Macs: the "
-               "devices leave it for all of them, and no patch file is touched")
+REMOVAL_TIP = ("The meta controller's devices are every patch's: removing one takes it "
+               "out for all of them, and no patch file is touched")
 DORMANT_TIP = ("A row whose source is gone rests, and stays in the patch; it wakes when "
-               "a device of the same role is listed again")
+               "a device of the same role is back")
 
 
 def removal_sheet(panel):
@@ -727,26 +758,29 @@ def removal_sheet(panel):
             dict(d.get("names", {})))
 
 
-def settle_removal(panel, go: bool):
+def settle_removal(panel, go: bool) -> ui_client.Asked:
     """**Remove** (`go`) or **Cancel** (nothing changes): the removal question
-    answered; the words said, or None with no question open."""
+    answered; what comes of it is the words said, or None with no question
+    open."""
     q = engine_question(panel, "removal")
     if q is None:
-        return None
-    reply = answer_question(panel, q, "remove" if go else "cancel")
-    if reply is None:
-        return None
-    if not reply.ok:
-        return reply.refusal.words if reply.refusal is not None else ""
-    return str(reply.results[0].get("said") or "") if reply.results else ""
+        return ui_client.Asked.now(None)
+
+    def said(reply) -> str | None:
+        if reply is None:
+            return None
+        if not reply.ok:
+            return reply.refusal.words if reply.refusal is not None else ""
+        return str(reply.results[0].get("said") or "") if reply.results else ""
+    return answer_question(panel, q, "remove" if go else "cancel").then(said)
 
 
 def _removal_body(panel, q: dict) -> None:
-    """The sheet's body: what leaves the list, the routes that rest, **Remove** /
+    """The sheet's body: what leaves the meta controller, the routes that rest, **Remove** /
     **Cancel**."""
     d = q.get("detail") or {}
     names = d.get("names", {})
-    ui._micro("remove from the device list")
+    ui._micro("remove from the meta controller")
     imgui.text_wrapped(q["words"][0])
     if imgui.is_item_hovered():
         ui.tooltip(REMOVAL_TIP)
@@ -763,13 +797,11 @@ def _removal_body(panel, q: dict) -> None:
     imgui.spacing()
     if ui.chip("Remove##removal"):
         answer_question(panel, q, "remove")
-        imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip(REMOVAL_TIP)
     imgui.same_line()
     if ui.chip("Cancel##removal"):
         answer_question(panel, q, "cancel")
-        imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip("Remove nothing")
 
@@ -795,13 +827,11 @@ def _sheet(panel, q: dict) -> None:
     imgui.separator()
     if ui.chip("Spawn##sheet"):
         settle_sheet(panel, True)
-        imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip("Land the patch with these answers — one undo step")
     imgui.same_line()
     if ui.chip("Cancel##sheet"):
         settle_sheet(panel, False)
-        imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip("Land nothing")
 
@@ -849,19 +879,19 @@ def _short(words: str) -> str:
 
 
 def _device_rows(setups, panel, choices) -> None:
-    """The sheet's device rows: per role the environment lists set up
-    differently, **the environment's** / **the group's**, lit as answered
-    (the environment's at first: nothing listed is changed unasked)."""
+    """The sheet's device rows: per role this Mac has set up
+    differently, **this Mac's** / **the group's**, lit as answered
+    (this Mac's at first: nothing is changed unasked)."""
     imgui.spacing()
-    imgui.text_disabled(f"{len(setups)} device{'' if len(setups) == 1 else 's'} the "
-                        "environment lists set up differently: which keeps each?")
+    imgui.text_disabled(f"{len(setups)} device{'' if len(setups) == 1 else 's'} this "
+                        "Mac has set up differently: which keeps each?")
     if imgui.is_item_hovered():
         ui.tooltip(DEVICE_SHEET_TIP)
     for x in setups:
         role, have, mine = x["role"], x["here"], x["group"]
         imgui.text(f"{role}:")
         imgui.indent()
-        if ui.lit_chip(f"the environment's: {_short(device_words(have))}##sheet.{role}.env",
+        if ui.lit_chip(f"this Mac's: {_short(device_words(have))}##sheet.{role}.env",
                        choices.get(role) != "patch"):
             choose_device(panel, role, "preset")
         if imgui.is_item_hovered():
@@ -940,13 +970,11 @@ def _asked_replace_body(panel, q: dict) -> None:
     imgui.spacing()
     if ui.chip("Replace##asked"):
         answer_route(panel, q, "replace")
-        imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip(f"{d.get('performer', '')} lets go; {d.get('asks', '')}")
     imgui.same_line()
     if ui.chip("Keep##asked"):
         answer_route(panel, q, "keep")
-        imgui.close_current_popup()
     if imgui.is_item_hovered():
         ui.tooltip("Leave the table as it is")
 
@@ -969,7 +997,6 @@ def _asked_pair_body(panel, q: dict) -> None:
             (CANCEL, "Cancel", "Land nothing")):
         if ui.chip(f"{chip}##asked"):
             answer_route(panel, q, choice)
-            imgui.close_current_popup()
         if imgui.is_item_hovered():
             ui.tooltip(tip)
 
@@ -999,9 +1026,10 @@ def ctx_item(panel, p) -> None:
         imgui.text_disabled("not modulatable")
         return
     if imgui.menu_item_simple("Route a lane here…"):
-        got = add_route(panel, pid)
-        if got is not None and not asked(got):     # GRAPH selects it, its row in the pane
-            _state(panel)["reveal"] = RowRef(got["source"], pid, got["op"])
+        def landed(got: dict | None) -> None:
+            if got is not None and not asked(got):     # GRAPH selects it, its row in the pane
+                _state(panel)["reveal"] = RowRef(got["source"], pid, got["op"])
+        add_route(panel, pid).then(landed)
 
 
 # ---- the rows ----
@@ -1226,6 +1254,11 @@ def _route_row(panel, r: dict, k: int) -> bool:
         _gate_combo(panel, r, gates, gate_w)
     imgui.same_line()
     _live_bar(panel, r)
+    if r.get("stale"):
+        imgui.same_line()
+        imgui.text_colored(ui.DIM, STALE)
+        if imgui.is_item_hovered():
+            ui.tooltip(STALE_TIP)
     if r["dormant"] is not None:
         imgui.dummy(imgui.ImVec2(18, 0))
         imgui.same_line()
@@ -1354,7 +1387,7 @@ def _live_bar(panel, r: dict) -> None:
     if u is not None:
         w = (x1 - x0 - 2) * min(max(u, 0.0), 1.0)
         dl.add_rect_filled(imgui.ImVec2(x0 + 1, y0 + 1), imgui.ImVec2(x0 + 1 + w, y1 - 1),
-                           ui.u32(imgui.ImVec4(0.92, 0.92, 0.92, 0.85)), 3.0)
+                           ui.u32(imgui.ImVec4(0.92, 0.92, 0.92, 0.3 if r.get("stale") else 0.85)), 3.0)
     if p is not None and p.modulated:
         x = x0 + 1 + (x1 - x0 - 2) * p.eff_norm
         dl.add_line(imgui.ImVec2(x, y0), imgui.ImVec2(x, y1), ui.u32(ui.RED), 2.0)
@@ -1771,29 +1804,29 @@ def modifier_sources(panel, mid: str | None = None) -> list[tuple[str, str]]:
     return [(a, lb) for a, lb in read["mod_sources"] if a != own]
 
 
-def add_modifier(panel, kind: str, inputs=(), **params: float) -> dict | None:
+def add_modifier(panel, kind: str, inputs=(), **params: float) -> ui_client.Asked:
     """"+ modifier": a new `kind` node into the loaded patch, its params
-    declared (``add_modifier``); one undo step. The verb's result: the new
-    modifier's ``id``."""
+    declared (``add_modifier``); one undo step. What comes of it (`edit`):
+    the verb's result, the new modifier's ``id``."""
     return edit(panel, Command("add_modifier", kind, {"inputs": list(inputs),
                                                       "params": dict(params)}),
                 label=f"add modifier {kind}")
 
 
-def set_modifier_input(panel, mid: str, k: int, source: str) -> None:
+def set_modifier_input(panel, mid: str, k: int, source: str) -> ui_client.Asked:
     """Input `k` of modifier `mid` reads `source` from now on: the
     modifier replaced whole, its params at their bases (``modifier_input``),
     one undo step."""
-    edit(panel, Command("modifier_input", mid, {"at": k, **({"source": source} if source else {})}),
-         label=f"modifier input {mid}")
+    return edit(panel, Command("modifier_input", mid, {"at": k, **({"source": source} if source else {})}),
+                label=f"modifier input {mid}")
 
 
-def remove_modifier(panel, mid: str) -> None:
+def remove_modifier(panel, mid: str) -> ui_client.Asked:
     """The ×: the modifier and its params go, what fed it wired on to
     what it fed (``remove_modifier``). One undo step, with the library's
     marks (the modifier may be a GRAPH group's member; the table settles
     the group, the undo puts the member back)."""
-    edit(panel, Command("remove_modifier", mid), label=f"delete modifier {mid}")
+    return edit(panel, Command("remove_modifier", mid), label=f"delete modifier {mid}")
 
 
 def _modifier(panel, mid: str) -> dict | None:
@@ -1964,12 +1997,12 @@ def _modifier_block(panel, m: dict, stacked: bool = False) -> bool:
 # ---- the meta controller's rows, read-only ----
 
 def meta_rows(panel) -> None:
-    """The invariant and global-layer MIDI rows: bindings.json's, shown so a
+    """The invariant and global-layer MIDI rows: meta.desk's, shown so a
     loadable patch mapping one of them (dropped at load, in the head's notes) can
     be seen; never learned or edited here."""
     lines = desk_lines(panel)
     inv, glob = lines["invariant"], lines["global"]
-    _heading("meta controller", "its own rows — edit bindings.json")
+    _heading("meta controller", "its own rows — edit them in machine.json, meta.desk")
     col = _column([ln["glyph"] for ln in (*inv, *glob)])
     had = bool(inv or glob)
     inv, glob = ([ln for ln in rows
@@ -2010,7 +2043,7 @@ def _sinks_shown(panel, rows: list[dict]) -> list[int]:
 def sinks(panel) -> None:
     """The sink rows: what goes *out* — a param's effective value or a
     lane to a sink port (``param:shape.1.bright → bridge:3``), the meta controller's
-    (bindings.json; sinks are meta controller). A row's checkbox (``enable``)
+    (meta.desk; sinks are meta controller). A row's checkbox (``enable``)
     and its × (``unroute``) write the file now, a step on the meta
     controller's stack; a new one comes from a param's right-click → Learn sink ▸."""
     rows = table_read(panel)["sinks"]
@@ -2037,7 +2070,7 @@ def sinks(panel) -> None:
             edit(panel, Command("unroute", row["target"], {"source": row["source"]}),
                  label=f"stop {row['source']} → {row['target']}")
         if imgui.is_item_hovered():
-            ui.tooltip("Stop sending this — bindings.json is written now")
+            ui.tooltip("Stop sending this — saved now")
         imgui.pop_id()
 
 

@@ -109,6 +109,18 @@ def picture(surface: Any, by: Any, name: str) -> dict[str, Any] | None:
     return None if tex is None else media._texture(tex, True)
 
 
+def texture(surface: Any, by: Any, name: str) -> tuple[Any, Any, Any] | None:
+    """Loadable patch `name`'s thumbnail as `picture` finds it: (its texture,
+    the corners of its picture, ``uv0`` and ``uv1``); None until the
+    renderer has it."""
+    r = _renderer(surface, by)
+    if r is None:
+        return None
+    key = _key(surface, by, name)
+    tex = r.ui_texture(key) if key is not None else None
+    return None if tex is None else (tex, *media._uv(True))
+
+
 def ask(surface: Any, by: Any, names: Iterable[str]) -> None:
     """The thumbnails of the patches `names`, which the client shows: each
     the renderer lacks decoded on the pool, then handed to the renderer."""

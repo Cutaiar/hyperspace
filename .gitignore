@@ -26,3 +26,6 @@ hyperspace-python/*-check.jsonl
 
 # comment audit working files (docs/COMMENT-AUDIT.md)
 .audit/
+
+# the Kinect v2 probe's output (tools/kinect2_probe.py); evidence worth keeping is copied to docs/plans/assets/
+hyperspace-python/kinect2-spike/

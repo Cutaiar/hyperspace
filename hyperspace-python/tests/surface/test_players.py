@@ -16,7 +16,7 @@ from hyperspace.surface import PANEL, PERFORMER, Batch, Command, Surface
 
 
 def _api(rig):
-    """A surface over the rig's meta controller and device list, and the panel's session;
+    """A surface over the rig's meta controller and device registry, and the panel's session;
     the players told what is listed, as the device registry tells them."""
     rig.meta.players.tell(("pad", "p2", "hands"), ("pad",))
     api = Surface(meta=rig.meta)
@@ -42,14 +42,13 @@ def test_the_players_read_says_who_holds_what_and_where(rig):
     assert got["decks"] == {"on_air": 1, "off_air": 2}
     assert got["devices"]["hands"]["kind"] == "hands"
     assert got["devices"]["p2"]["pad"] and got["devices"]["p2"]["qualifier"] == "p2"
-    assert got["list"] is None, "a registry with no shared list"
     assert got["error"] == ""
 
 
 def test_a_language_client_reads_no_players_and_sends_no_move(rig):
     api, _ = _api(rig)
     them = api.hello("telephone", role=PERFORMER)
-    assert api.players(them).code == "role" and api.loose(them).code == "role"
+    assert api.players(them).code == "role"
     got = api.land(Batch(them.id, (Command("move_player", "2", {"duty": "off_air"}),)), them)
     assert not got.ok and got.refusal.code == "role"
     assert rig.meta.players.get(2).duty == Duty.ON_AIR
@@ -79,9 +78,7 @@ def test_a_player_verb_is_refused_in_words_and_writes_nothing(rig):
     api, me = _api(rig)
     for cmd, code in ((Command("move_player", "7", {"duty": "off_air"}), "bad-value"),
                       (Command("move_player", "2", {"duty": "sideways"}), "bad-value"),
-                      (Command("adopt", "2", {"entry": {"kind": "midi"}}), "no-devices"),
-                      (Command("register", "2", {"role": "apc40-typo"}), "no-devices"),
-                      (Command("here", "pad", {"on": False}), "no-devices")):
+                      (Command("register", "2", {"role": "apc40-typo"}), "no-devices")):
         got = _land(api, me, cmd)
         assert not got.ok and got.refusal.code == code and got.refusal.words, cmd
     dry = _land(api, me, Command("move_player", "2", {"duty": "off_air"}), dry=True)
@@ -107,6 +104,5 @@ def test_an_engine_with_no_meta_controller_has_no_players():
     api = Surface(deck=SimpleNamespace(reg=Registry()))
     me = api.hello("panel", role=PANEL)
     assert api.players(me) is None
-    assert api.loose(me) == {"items": [], "midi_why": None}
     got = _land(api, me, Command("register", "2", {"role": "pad"}))
     assert not got.ok and got.refusal.code == "no-players"

@@ -91,7 +91,7 @@ def _app(media=None, view=None):
     home = Path(tempfile.mkdtemp(prefix="hyperspace-switch-"))
     audio, _ = engine()
     lib = Library(home, period=0.0)
-    reg = build_registry(view, Control(audio), audio, lib.install,
+    reg = build_registry(view, Control(audio), audio, lib.meta_state,
                          fx=FxState(), media=media)
     clock = tempo.Clock(now=lambda: 0.0)
     lfos = lfo.LFOs(seed=1)

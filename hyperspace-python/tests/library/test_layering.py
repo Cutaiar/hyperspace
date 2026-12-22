@@ -3,7 +3,7 @@
 import ast
 from pathlib import Path
 
-from hyperspace import library, patches, playlist, sharedfile
+from hyperspace import filework, library, patches, playlist
 
 
 def _imports(module) -> list[tuple[str, int]]:
@@ -58,6 +58,6 @@ def test_playlist_imports_only_library():
     assert _package(playlist) == {"library"}
 
 
-def test_library_never_imports_config_and_sharedfile_imports_nothing_of_the_package():
+def test_library_never_imports_config_and_filework_imports_nothing_of_the_package():
     assert "config" not in _package(library)
-    assert _package(sharedfile) == set()
+    assert _package(filework) == set()

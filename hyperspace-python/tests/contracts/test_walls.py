@@ -70,15 +70,15 @@ def _mods(*names: str) -> set[str]:
 # what a patch is made of, and what draws one
 PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
-    "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "ghost", "handmesh", "masks", "stack", "view",
-    "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "fractal", "fractal_gl", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
-    "segment", "dream", "dreamhook", "flowhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
+    "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "mandelnative", "ghost", "handmesh", "masks", "stack", "view",
+    "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "pickpics", "fractal", "fractal_gl", "ladder", "shapeframe", "glsl", "motion", "tapers", "render", "media_tex",
+    "segment", "dream", "dreamhook", "flowhook", "accumhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
     "modspec", "routespec")
 # what is set for a performance or an install
 META_MODULES = _mods(
-    "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicelist", "interface_map", "sharedfile", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore",
-    "hotreload", "watchdog", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
-    "osc", "kinect", "kinectspec", "skeleton", "bodyspec", "bodytrack", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
+    "deck", "patchthumb", "playlist", "players", "duty", "pointer", "app", "devices", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "detected", "interface_map", "filework", "displays", "surfaces", "surfacelist", "hotplug", "control", "config", "placement", "machinestore", "metastore",
+    "hotreload", "watchdog", "daemon", "panelwatch", "cli", "probe", "probe_sample", "controlwindow", "frametimes", "midiports", "midi", "apc40spec", "apc40", "generic", "desk_heard", "idle_lights", "gamepad", "pads", "hands", "bridge",
+    "osc", "ingest", "jointfeed", "kinect", "kinectspec", "kinect2", "kinect2spec", "skeleton", "bodyspec", "bodytrack", "people", "peopletrack", "hwload", "totem", "poi", "poi_guide", "overlay", "audio", "analysis", "analyzer", "analyzer_pool", "bands", "bandshape",
     "tempo", "linkfollow", "seq_page", "node_desk", "replay", "imgui_gl", "pinch", "multitouch", "pacing", "world", "grip",
     "interfaces", "bandrig")
 # one module holding both layers' classes, which an import cannot tell apart. `META_NAMES`
@@ -88,8 +88,10 @@ BOTH_LAYERS = _mods("params", "routing", "routing_sources", "library", "undo", "
                     "learnspec", "undospec")
 # above both: the panel, the edit layer, the control API and the headless tools, which may
 # read either (`dkit`: the panel's component kit, imported by the panel alone, importing nothing of
-# the package's)
-ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "surface")
+# the package's; `browser`: the browser bridge, a process of its own importing none of it;
+# `panelmain`: the panel's own process, which reaches the engine over the wire alone)
+ABOVE = _mods("ui", "graphview", "graphmodel", "headless", "offline", "dkit", "surface", "browser",
+              "panelmain")
 
 # The named surface: every way a patch module reaches a module of the meta controller's today,
 # (module, what it imports, the names) and why. A new crossing fails the wall until it is named
@@ -101,6 +103,9 @@ SURFACE = {
     ("loadable", "apc40"): ({"*"}, "an old file's desk rows, spelled as the factory's (`_cc`)"),
     ("dream", "config"): ({"DEFAULTS"}, "the dream's model paths; lazily, on its worker"),
     ("media.live", "devices"): ({"*"}, "a live source is a device kind (`Port`)"),
+    ("media.record", "machinestore"): ({"*"}, "this Mac's preset and sound: the store's `record`"),
+    ("media.publish", "machinestore"): ({"*"}, ("this Mac's NDI and Syphon choices per output: "
+                                                 "the store's `publish` and `output.syphon_chosen`")),
     ("loadable", "graphview"): ({"*"}, "LISTED, should not cross: a new look's chain, the panel's model"),
     ("view", "world"): ({"Pose", "qmul", "rot3", "qexp", "qlog", "W_PLANES", "pair_matrix",
                          "pair_power", "pair_turn", "plane_turn", "three_part"},
@@ -121,7 +126,7 @@ SURFACE = {
 }
 # The meta controller's names inside `BOTH_LAYERS`, and who may import them
 META_NAMES = ("SHARED_META_", "PER_DECK_", "META_", "MetaRegistry", "MetaTable", "MetaMarks",
-              "DeckInstall", "is_shared_meta_", "is_meta_", "is_per_deck_", "meta_", "push_meta",
+              "DeckMetaState", "is_shared_meta_", "is_meta_", "is_per_deck_", "meta_", "push_meta",
               "install_meta")
 SURFACE_NAMES = {
     "loadable": {"SHARED_META_GROUPS": "which groups a file's values may not hold",

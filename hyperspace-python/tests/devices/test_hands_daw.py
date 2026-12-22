@@ -3,7 +3,7 @@
 import pytest
 from support.hands import hand, rig, run
 
-from hyperspace import config, hands
+from hyperspace import deviceentry, hands
 from hyperspace.hands import HandSettings
 from hyperspace.hands import signal as hs
 
@@ -123,18 +123,15 @@ def test_a_hand_entering_sends_presence_then_its_axes_and_a_pinch_its_note():
 
 def test_the_daw_sink_comes_through_the_list_and_only_where_the_hands_are_on(tmp_path):
     raw = [{"role": "leap", "kind": "hands", "enabled": True, "out": "My DAW"}]
-    entries, problems, _ = config.listed_devices(raw, tmp_path)
+    entries, problems, _ = deviceentry.checked(raw, tmp_path)
     assert not problems
-    daw = next(e for e in entries if e["role"] == config.DAW_ROLE)
+    daw = next(e for e in entries if e["role"] == deviceentry.DAW_ROLE)
     assert daw["port"] == "My DAW" and daw["carries"] == "leap" and daw["enabled"]
-    p = tmp_path / "config.toml"
-    p.write_text('[[devices]]\nrole = "leap"\nkind = "hands"\nenabled = true\nout = "My DAW"\n')
-    assert next(e for e in config.devices(config.load(p)) if e["role"] == config.DAW_ROLE) == daw
 
     raw = [{"role": "leap", "kind": "hands", "enabled": False, "out": "My DAW"}]
-    assert not any(e["role"] == config.DAW_ROLE for e in config.listed_devices(raw, tmp_path)[0])
-    on = config.listed_devices(raw, tmp_path, {"leap": True})[0]
-    assert any(e["role"] == config.DAW_ROLE for e in on)
+    assert not any(e["role"] == deviceentry.DAW_ROLE for e in deviceentry.checked(raw, tmp_path)[0])
+    on = deviceentry.checked(raw, tmp_path, {"leap": True})[0]
+    assert any(e["role"] == deviceentry.DAW_ROLE for e in on)
     raw = [{"role": "leap", "kind": "hands", "enabled": True, "out": "My DAW"}]
-    off = config.listed_devices(raw, tmp_path, {"leap": False})[0]
-    assert not any(e["role"] == config.DAW_ROLE for e in off)
+    off = deviceentry.checked(raw, tmp_path, {"leap": False})[0]
+    assert not any(e["role"] == deviceentry.DAW_ROLE for e in off)

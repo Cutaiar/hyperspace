@@ -10,7 +10,7 @@ The analyzer as its pane draws it (its label, taps, whether it is live, whether
 a desk controls it, its bands and its open band) is `PanelClient.analyzer`'s,
 the analyzers to pick among `PanelClient.analyzers`'; every knob is its shared
 meta param (`band.<id>.*`), drawn as the side pane draws any param
-(`ui_graph._param_row`), so a knob's edit is undoable and saved with the show.
+(`ui_graph._param_row`), so a knob's edit is undoable and the meta controller saves it.
 Adding, removing and opening a band and saving a band patch are the analyzer
 verbs (`surface.analyzers`): adding appends a band through `band.<id>.layout`,
 so no band's number moves; removing one renumbers the bands above it; each is
@@ -126,7 +126,7 @@ def remove_band(panel, ident: str, i: int, name: str = "") -> None:
 
 
 def listed(panel) -> list[dict]:
-    """Every analyzer this environment lists, by id and label, in listed order."""
+    """Every analyzer the meta controller has, by id and label, in listed order."""
     client = _client(panel)
     got = client.analyzers() if client is not None else None
     return got or []
@@ -154,7 +154,7 @@ def _picker(panel, ident: str) -> None:
 def _name(panel, device) -> None:
     """The analyzer's name: its entry's `name`, edited here (`ui_interface.name_field`) for an
     analyzer whose source is not an interface, as its interface's pane edits the rest. Read-only
-    with no device list on this Mac."""
+    with no analyzers to edit on this Mac."""
     from . import ui_interface
     ui_interface.prune_drafts(panel, {device.role})
     imgui.begin_disabled(not ui_interface.editable(panel))

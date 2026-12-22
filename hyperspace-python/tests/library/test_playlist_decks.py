@@ -70,8 +70,8 @@ def _run(air, t0: float, seconds: float, dt: float = 0.05) -> float:
 
 
 def _bank(air, *names):
-    """The install's bank, filled: slot k holds `names[k]`."""
-    project = air.one.loaded_patch.lib.install
+    """The meta state's bank, filled: slot k holds `names[k]`."""
+    project = air.one.loaded_patch.lib.meta_state
     project.bank[:] = [None] * len(project.bank)
     for k, name in enumerate(names):
         project.bank[k] = name

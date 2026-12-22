@@ -1,4 +1,4 @@
-"""The playlist: playing unattended, failing safe, its controls, editing it, and undo on an install.
+"""The playlist: playing unattended, failing safe, its controls, and editing it.
 
 The file, and `Playing.tick` over stand-in decks and a stand-in meta controller; the
 edits over a real library; the popup over the real panel.
@@ -204,7 +204,7 @@ def test_a_missing_or_unreadable_entry_is_skipped_and_said():
 
 
 def test_every_entry_failing_keeps_what_is_on_air_and_retries():
-    # Drive offline: an install runs on and never stops itself
+    # Drive offline: an unattended night runs on and never stops itself
     p, meta, lib = playing(("x", 20.0), ("y", 20.0), gone=("x", "y"))
     p.play()
     p.tick(0.0)

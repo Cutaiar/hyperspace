@@ -1,0 +1,16 @@
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 3 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+none: frame {'p50': 3.104, 'p99': 4.939, 'mean': 3.108}, Shared.frame with the GPU {'p50': 0.005, 'p99': 0.017, 'mean': 0.006}, CPU {'p50': 0.003, 'p99': 0.012, 'mean': 0.004}; published {}
+publish: syphon out hyperspace swatches 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+swatch: frame {'p50': 2.411, 'p99': 4.304, 'mean': 2.543}, Shared.frame with the GPU {'p50': 0.02, 'p99': 0.58, 'mean': 0.121}, CPU {'p50': 0.019, 'p99': 0.181, 'mean': 0.038}; published {'swatches 1': 90}
+publish: syphon out hyperspace wire 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+wire: frame {'p50': 2.53, 'p99': 4.461, 'mean': 2.637}, Shared.frame with the GPU {'p50': 0.01, 'p99': 0.037, 'mean': 0.012}, CPU {'p50': 0.009, 'p99': 0.033, 'mean': 0.01}; published {'wire 1': 359}
+publish: syphon out hyperspace channel 1 a: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+channel: frame {'p50': 2.449, 'p99': 3.842, 'mean': 2.558}, Shared.frame with the GPU {'p50': 0.006, 'p99': 0.028, 'mean': 0.008}, CPU {'p50': 0.005, 'p99': 0.023, 'mean': 0.006}; published {'channel 1 a': 360}
+publish: syphon out hyperspace backdrop 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+backdrop: frame {'p50': 2.524, 'p99': 3.951, 'mean': 2.568}, Shared.frame with the GPU {'p50': 0.008, 'p99': 0.033, 'mean': 0.011}, CPU {'p50': 0.007, 'p99': 0.023, 'mean': 0.009}; published {'backdrop 1': 360}
+publish: syphon out hyperspace patches 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+patch: frame {'p50': 2.672, 'p99': 4.415, 'mean': 2.641}, Shared.frame with the GPU {'p50': 0.025, 'p99': 0.077, 'mean': 0.028}, CPU {'p50': 0.023, 'p99': 0.073, 'mean': 0.026}; published {'patches 1': 90}
+publish: syphon out hyperspace nodes 1: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+publish: syphon out hyperspace nodes 1 page 2: NSOpenGLContextNotFoundException: Could not get current NSOpenGLContext.
+pages: frame {'p50': 2.944, 'p99': 5.895, 'mean': 3.025}, Shared.frame with the GPU {'p50': 0.078, 'p99': 1.0, 'mean': 0.408}, CPU {'p50': 0.073, 'p99': 0.501, 'mean': 0.2}; published {'nodes 1': 90, 'nodes 1 page 2': 91}
+none: frame {'p50': 3.165, 'p99': 6.066, 'mean': 3.165}, Shared.frame with the GPU {'p50': 0.006, 'p99': 0.035, 'mean': 0.008}, CPU {'p50': 0.004, 'p99': 0.02, 'mean': 0.005}; published {}

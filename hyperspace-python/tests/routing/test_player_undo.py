@@ -4,12 +4,12 @@ controller goes back to the side it was on."""
 
 # ruff: noqa: F811
 
-import json
 
 import pytest
+from support.players_store import players_held
 
 from hyperspace import devices, undo
-from hyperspace.players import FILE, THERE, UNLISTED, UNPLUGGED, Duty
+from hyperspace.players import THERE, UNLISTED, UNPLUGGED, Duty
 
 from ._6 import (
     PX,
@@ -35,21 +35,21 @@ def _call(scenario, rig, tmp_path, monkeypatch):
 # ---------------------------------------------------------------- a move is a step
 
 def _a_duty_move_is_one_step(rig, tmp_path, **_):
-    meta, path = rig.meta, tmp_path / FILE
-    meta.players.path = path
+    meta, path = rig.meta, tmp_path
+    meta.players.machine = path
     steps = len(meta.undo.stack)
     by_hand(rig, meta.move_player, 2, Duty.OFF_AIR)
     assert [s.label for s in meta.undo.stack[steps:]] == ["player 2 to off air"]
-    assert json.loads(path.read_text())["duties"] == {"2": "off_air"}
+    assert players_held(path)["duties"] == {"2": "off_air"}
     assert meta.pointer("p2").deck is rig.two
     z(rig)
     assert meta.players.get(2).duty == Duty.ON_AIR and meta.pointer("p2").deck is rig.one
-    assert json.loads(path.read_text())["duties"] == {}, "the saved file follows the undo"
+    assert players_held(path)["duties"] == {}, "the saved file follows the undo"
     assert meta.undo.status == "undid player 2 to off air"
     rig.tick()
     shift_z(rig)
     assert meta.players.get(2).duty == Duty.OFF_AIR and meta.pointer("p2").deck is rig.two
-    assert json.loads(path.read_text())["duties"] == {"2": "off_air"}
+    assert players_held(path)["duties"] == {"2": "off_air"}
 
 
 def _moving_nobody_makes_no_step(rig, **_):
@@ -160,14 +160,14 @@ def test_a_given_controller_goes_back_and_is_listed_again_on_the_next_tick(rig, 
 
 def _a_controller_unplugged_since_is_not_brought_back(rig, tmp_path, **_):
     """Refused in words, and no history moves: back in, the same press takes it back."""
-    meta, path = rig.meta, tmp_path / FILE
-    meta.players.path = path
+    meta, path = rig.meta, tmp_path
+    meta.players.machine = path
     where = away(rig)
     by_hand(rig, meta.register, "hands", 2)
-    saved, steps = path.read_text(), list(meta.undo.stack)
+    saved, steps = repr(players_held(path)), list(meta.undo.stack)
     where["hands"] = UNPLUGGED
     z(rig)
-    assert meta.players.player_of("hands").number == 2 and path.read_text() == saved
+    assert meta.players.player_of("hands").number == 2 and repr(players_held(path)) == saved
     assert meta.undo.stack == steps and not meta.undo.redos
     assert meta.undo.status == ("not undone: hands unplugged since that move. Plug it back in "
                                 "and try again")
@@ -473,7 +473,7 @@ def test_an_undo_whose_file_write_fails_still_restores_and_says_so(rig, tmp_path
     here_meta(rig)
     meta = rig.meta
     by_hand(rig, meta.move_player, 2, Duty.OFF_AIR)
-    meta.players.path = tmp_path / "no" / "such" / FILE
+    meta.players.machine = tmp_path / "no" / "such"
     z(rig)
     assert meta.players.get(2).duty == Duty.ON_AIR, "it stands for this run"
     assert "not remembered after this run" in meta.undo.status

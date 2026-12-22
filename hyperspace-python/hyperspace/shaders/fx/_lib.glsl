@@ -28,6 +28,9 @@
 //                          The rate may be a product, `drift*scale` (each of
 //                          the file's own params once): warp's scroll counted
 //                          in cells, so a scale step slides nothing.
+//                          `// @clock u_<c> u_<source> down u_<ladder>` is a
+//                          carried clock: add it to j × u_<source> to turn level
+//                          j of an endless zoom that u_<ladder> counts (fx.py)
 //                          THE RULE: no shader multiplies u_phase or u_time by
 //                          a param — `u_phase * u_drift` jumps the field by
 //                          phase × Δdrift on a knob step, hours into a set;

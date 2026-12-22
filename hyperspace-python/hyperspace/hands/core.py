@@ -62,12 +62,14 @@ Where things live: every per-axis setting and the few global ones are
 registry params in the ``hands`` group (`register`), so the library's
 preset strip saves and loads a *setup*, a project carries it, and an
 APC40 knob can be learned onto, say, the smoothing. The calibrated
-ranges belong to the box, not to a setup: they live in
-``<home>/hands.json`` (the HANDS page's calibrate button, or
-tools/hands_probe.py --calibrate). Meta controller choices — tracking mode, which
-features, the MIDI port — are a hands entry in config.toml's ``[[devices]]``.
+ranges belong to the box, not to a setup: they are this Mac's device
+settings, ``devices.leap.calibration`` in ``<home>/machine.json``
+(`devicesettings.Place`; the HANDS page's calibrate button, or
+tools/hands_probe.py --calibrate), kept as the document below. Meta controller choices — tracking mode, which
+features, the MIDI port — are this Mac's ``devices.leap``, laid over a hands device's
+entry (`devicesettings.over`); no detected unit builds one yet (DEBT `leap-not-listed`).
 
-The same file holds the interaction box: bounds on the palm's
+The same document holds the interaction box: bounds on the palm's
 x, y and z in the Leap's millimetres, one box for both hands, any
 coordinate open. A hand the tracker sees but whose palm is outside it
 reads absent — its axes NaN, its switches dropped, presence off, no
@@ -150,7 +152,7 @@ on both hands, whatever the camera does:
 Each is the whole circle, 0.5 + degrees / 360, filtered unwrapped so ±180°
 is a seam and never a sweep; NaN while the hand is away or has no skeleton.
 The frame is the tracking mode's, optionally levelled from a flat hand
-(`HandsIO.start_level`), kept as ``"room": {"mode", "level"}`` in hands.json
+(`HandsIO.start_level`), kept as ``"room": {"mode", "level"}`` in the calibration
 only when set: a key a file may lack, so no schema move. It applies only in
 the mode it was made in, and never to a tape, which plays in its own frame. Like the dance sources they have no
 setup params, no DAW output and no Learn.
@@ -167,6 +169,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Protocol
 
 import mido
 
@@ -213,7 +216,6 @@ from .spec import (
 from .tape import STALE_S, TapeSource  # STALE_S: no frame for this long, no hands
 
 LEARN_MOVE = 0.25        # y an axis must travel to win a learn
-CAL_FILE = "hands.json"
 CAL_SCHEMA = "hyperspace.hands/3"
 # the schemas before it (a file with none is the first), which the tool lifts
 CAL_OLDER = ("hyperspace.hands/1", "hyperspace.hands/2", None)
@@ -249,9 +251,9 @@ BIPOLAR = {"x", "z", "roll", "pitch", "yaw"}
 DEFAULT_DOFS = ["x", "y", "z", "roll", "pitch", "yaw"]
 DEADZONE_CENTRED = 0.04  # a level hand reads exactly neutral; a height axis starts at 0
 
-# a hands entry's keys in config.toml — the meta controller, not the performance. The one table:
-# config.DEFAULTS["hands"] is this dict, HandSettings.from_config and
-# HandsIO fill from it, so a key exists exactly here.
+# a hands entry's keys — the meta controller, not the performance. The one table:
+# a hands entry is filled from this dict (`deviceentry.kind_defaults`), and
+# HandSettings.from_config and HandsIO fill from it, so a key exists exactly here.
 DEFAULTS: dict = {
     "enabled": False,
     "mode": "desktop",       # desktop | screentop | hmd — where the camera looks from
@@ -266,7 +268,7 @@ DEFAULTS: dict = {
     "presence": True,        # note on/off to the DAW as each hand enters / leaves
     "note": 120,             # left hand's presence note; right is note+1
     "min_confidence": 0.1,
-    "calibration": CAL_FILE,
+    "calibration": "",       # a calibration file; "" = this Mac's store (devicesettings)
     "pinch_gates": True,     # the eight thumb-to-finger switches
     "pinch_notes": True,     # each one as a note on/off to the DAW
     "pinch_note": 100,       # left index…pinky = note…note+3, right = note+4…note+7
@@ -925,11 +927,23 @@ def conflicts(settings: HandSettings) -> dict[str, str]:
 
 # ----------------------------------------------------------- calibration
 
+class CalPlace(Protocol):
+    """Where a calibration is kept when it is no file of its own: read and
+    written as one (`devicesettings.Place`, this Mac's store)."""
+
+    name: str
+    parent: Any             # (`mkdir`, as a file's folder is made)
+
+    def exists(self) -> bool: ...
+    def read_text(self) -> str: ...
+    def write_text(self, text: str) -> int: ...
+
+
 def default_range(side: str, feature: str) -> tuple[float, float]:
     return X_RANGE[side] if feature == "x" else FEATURES[feature][1:]
 
 
-def _doc(path: Path | None) -> dict | None:
+def _doc(path: Path | CalPlace | None) -> dict | None:
     """The calibration file's document when it is a `CAL_SCHEMA` one; None for no
     file, one that does not read, or any other schema (`refusal` says which)."""
     if path is None or not path.exists():
@@ -941,7 +955,7 @@ def _doc(path: Path | None) -> dict | None:
     return doc if isinstance(doc, dict) and doc.get("schema") == CAL_SCHEMA else None
 
 
-def refusal(path: Path | None) -> str:
+def refusal(path: Path | CalPlace | None) -> str:
     """Why the calibration file at `path` is not read, in words; "" when it is,
     or when there is none."""
     if path is None or not path.exists():
@@ -961,7 +975,7 @@ def refusal(path: Path | None) -> str:
     return f"{path.name} is {schema!r}, not {CAL_SCHEMA}: not read and not written over"
 
 
-def load_calibration(path: Path | None) -> dict[str, dict]:
+def load_calibration(path: Path | CalPlace | None) -> dict[str, dict]:
     if path is None or not path.exists():
         return {}
     try:
@@ -985,7 +999,7 @@ def _pair(v) -> tuple[float, float] | None:
     return (lo, hi) if math.isfinite(lo) and math.isfinite(hi) and lo < hi else None
 
 
-def load_box(path: Path | None) -> Box | None:
+def load_box(path: Path | CalPlace | None) -> Box | None:
     """The interaction box in the calibration file, or None when it has
     none (no file, a refused one, ``"box": null``, every coordinate open).
 
@@ -1040,7 +1054,7 @@ class Units:
     None for "from the box": the box's centre, and the scale that fits the
     padded box in the eye's frame as the ghost hands' camera fits it
     (`ghost.calibration`). Room settings, beside the ranges and the box in
-    hands.json; the defaults are all "from the box"."""
+    the calibration; the defaults are all "from the box"."""
 
     mm: float | None = None
     origin: tuple[float, float, float] | None = None
@@ -1052,7 +1066,7 @@ class Units:
                 "tilt": round(self.tilt, 3)}
 
 
-def load_units(path: Path | None) -> Units:
+def load_units(path: Path | CalPlace | None) -> Units:
     """The calibration in the file, or the defaults (all from the box) when
     it has none: no file, a refused one, ``"units": null``. A bad entry
     is left at its default and said once on stderr — a typo never moves
@@ -1097,7 +1111,7 @@ def load_units(path: Path | None) -> Units:
     return out
 
 
-def load_room(path: Path | None) -> dict | None:
+def load_room(path: Path | CalPlace | None) -> dict | None:
     """The room's levelling in the file as ``{"mode", "level"}``,
     the tracking mode it was made in and its stage → room rotation; None when
     it has none: no file, a refused one, no key, ``"room": null``. A bad entry is
@@ -1115,7 +1129,7 @@ def load_room(path: Path | None) -> dict | None:
     return {"mode": raw["mode"], "level": tuple(tuple(float(n) for n in r) for r in raw["level"])}
 
 
-def save_calibration(path: Path, ranges: dict[str, tuple[float, float]],
+def save_calibration(path: Path | CalPlace, ranges: dict[str, tuple[float, float]],
                      box: Box | None = None, units: Units | None = None,
                      room: dict | None = None) -> None:
     data = {"schema": CAL_SCHEMA,
@@ -1328,7 +1342,7 @@ class Layout:
     ``hand:left.pinch.index`` (`addresses`); `index` maps each name to
     its lane and is what the adapter publishes as ``router.names["hand"]``,
     so a row keeps its axis whatever order or subset `dofs` lists, and a
-    name this environment lacks is dormant. ``hand:<i>`` — the lane at index i —
+    name `dofs` lacks is dormant. ``hand:<i>`` — the lane at index i —
     still reads, which is why every lane added after the switches (the
     dance sources, then the grab switches, then the room lanes) goes at
     the end: no older lane moves. The labels and the gate list are
@@ -1387,7 +1401,7 @@ class HandsIO:
     """
 
     def __init__(self, settings: HandSettings, cfg: dict | None = None, *, source=None,
-                 out=None, cal_path: Path | None = None, clock=time.monotonic):
+                 out=None, cal_path: Path | CalPlace | None = None, clock=time.monotonic):
         self.settings = settings
         self.cfg = filled_config(cfg)
         self.cal_path = cal_path
@@ -1579,7 +1593,7 @@ class HandsIO:
     @property
     def on_tape(self) -> bool:
         """Is a tape playing instead of the camera? It has its own mode and
-        is not the environment: no levelling applies to it, and none is made or cleared. By
+        is not the room before the camera: no levelling applies to it, and none is made or cleared. By
         what it holds, not `isinstance`: a tape from before a hot reload is
         an instance of the old class."""
         return isinstance(getattr(self.source, "tape", None), dict)
@@ -1992,7 +2006,7 @@ class HandsIO:
         """Level the room from the palm held flat for `seconds`: its axes
         become the room's, so a tilted mount reads level and its fingers
         point the way "forward" means. Not during a sweep, whose
-        palms are moving, and not from a tape, which is not this environment."""
+        palms are moving, and not from a tape, which is not the room before the camera."""
         if self.calibrating > 0:
             return
         if self.on_tape:
@@ -2052,7 +2066,7 @@ class HandsIO:
         self.save_ranges()
 
     def save_ranges(self) -> None:
-        """The ranges and the box to hands.json — never over a file this build
+        """The ranges and the box to the calibration — never over one this build
         refused (`refusal`): then `cal_note` says why, and the file stays."""
         if self.cal_path is None:
             return

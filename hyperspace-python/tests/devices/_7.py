@@ -28,12 +28,12 @@ JOYCON, EDGE = models.MODELS["joycon-l"], models.MODELS["edge"]
 
 
 def learn_rig(home):
-    """A registry, the table at `home`/bindings.json, its router and a Learn, over a
+    """A registry, the table at `home`/desk.json, its router and a Learn, over a
     scratch library of their own at `home`: a fresh rig for a test that needs two."""
     home.mkdir()
     audio, _ = engine()
-    reg = build_registry(ViewState(), Control(audio), audio, Library(home).install)
-    path = home / "bindings.json"
+    reg = build_registry(ViewState(), Control(audio), audio, Library(home).meta_state)
+    path = home / "desk.json"
     table = routing.Bindings.load(path)
     router = routing.Router(reg, table)
     return NS(reg=reg, table=table, router=router, path=path,

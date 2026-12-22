@@ -10,7 +10,7 @@
 // @tip dream only where it is lit) and makes the dreamed picture at its input's size —
 // @tip a Resize before it decides the size, so the cost. Hold 1 dreams each picture
 // @tip anew; lower, it keeps what it dreamed and dreams it again: deeper, slower to follow.
-// @tip Needs the worker: [dream] enabled = true in config.toml (torch).
+// @tip Needs the worker (torch): on unless dream.enabled is false in machine.json.
 
 // The dream node as an effect file with a Python half (`// @hook dream`,
 // `hyperspace/dreamhook.py`): the hook reads the picture back when the worker is free,

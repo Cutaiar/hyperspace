@@ -1,6 +1,6 @@
 """What the panel calls a param group, where that is not its key.
 
-A group's key is saved: a show's `modules`, a library folder, `band.*` ids. So
+A group's key is saved: the meta controller's `modules`, a library folder, `band.*` ids. So
 it stays what it is, and everything a person reads goes through here. Group
 `band` is the analyzer: the fixture on the graph and its tuning. One of its
 parts is a band, the plain audio word.

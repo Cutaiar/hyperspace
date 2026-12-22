@@ -5,7 +5,10 @@ and where every effect's paths end on the loaded graph.
   file declares it and as it runs now: its node id, its file's name and
   its label, its tip, its annotated params (key, label, a choice's names),
   the keys its Python half adds (``extras``: `fx.extras`)
-  and the key they are drawn above (``extras_above``: `fx.extras_above`),
+  and the key they are drawn above (``extras_above``: `fx.extras_above`), the
+  sections its strip is set out in (``sections``: `fx.sections`) and what the half
+  says of the node now (``reading``: `fx.reading`, which works a little at each read,
+  so only while a strip asks),
   its pads (`@pair`, `@volume`: their keys and label), why its file does
   not load or compile (``error``, "" when it does) and whether the faces
   draw (``faces``: some shape node's faces are on, or there is no shape
@@ -28,11 +31,13 @@ carry them). Imports `graph`'s word functions and
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
-from ..fx import extras, extras_above
+from ..fx import extras, extras_above, reading, sections
 from ..graph import (
     _PICTURE_PORTS,
+    FACE_PORTS,
     FED_BY_NOTHING,
     FIELD_PORT,
     effect_of,
@@ -55,7 +60,7 @@ UNFED = FED_BY_NOTHING      # nothing wired into its input, so never built (`gra
 # a picture port's sink → the group it ends in (an output, an aux: by name;
 # any shape's faces and any pattern's media by their port, `_end_of`)
 _ENDS = {"fx.image": RUN, "output.all.image": RUN}     # (a wired frame's run's end)
-_PORT_ENDS = {(SHAPE_KIND, "faces"): FACES, (PATTERN_KIND, "media"): PATTERN}
+_PORT_ENDS = {**{(SHAPE_KIND, p): FACES for p in FACE_PORTS}, (PATTERN_KIND, "media"): PATTERN}
 
 
 def groups(spec, overlays: frozenset[str] = frozenset()) -> list[tuple[str, list[str]]]:
@@ -200,6 +205,8 @@ def effect(deck: Any, name: Any) -> dict[str, Any] | Refusal:
                    for p in spec.params],
         "extras": list(extras(spec)),
         "extras_above": extras_above(spec),
+        "sections": sections(spec),
+        "reading": reading(spec, fx.values.get(name, {}), time.monotonic()),
         "pads": [{"keys": list(p.keys), "label": p.label} for p in getattr(spec, "pads", ())],
         "error": _error(chain, fx, name),
         "faces": not shapes or any(st.faces for st in shapes),

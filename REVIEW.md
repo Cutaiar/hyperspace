@@ -23,19 +23,26 @@ In Claude Code, `/deep-review` runs this review on the current branch
 - **A saved id or key is part of a file format.** The same applies to any
   change in a stored value's units. Ids and keys means:
   - a `persist=True` param's id;
-  - a key in a loadable patch, patch, show or `bindings.json`.
+  - a key in a loadable patch or a patch (a group's analyzer ids among them:
+    patches' rows name them, `lane@kick:2`);
+  - a key in one of `machine.json`'s namespaces: the meta controller's
+    (`meta`, its rows `meta.desk` among them) and this Mac's device settings
+    (`devices`).
 
   Renaming or removing one needs three things:
   - a mapping that reads an old file as it was;
   - a backup before the first rewrite, per CHECKPOINT: "a change to a file
     format backs the old file up before the first rewrite". Follow the
-    pattern in `routing.backup` and `Project.write`.
+    pattern in `tools/migrate_library.py:backup` and
+    `tools/migration/bindings.py:backup`.
   - a test that opens an old file end to end, not only a unit test of the
     converter.
 
-  Shows store every persisted shared meta param, so renaming a shared meta param
-  reaches every saved show. PR #289 renamed the stick spring's
-  `desk.pad.hz` to `desk.pad.duration` and was caught here.
+  Each Mac's meta controller (`machine.json`'s `meta.values`) stores every
+  persisted shared meta param, so renaming a shared meta param reaches every
+  Mac's saved state, and the migration must lift it there too. PR #289
+  renamed the stick spring's `desk.pad.hz` to `desk.pad.duration` and was
+  caught here.
 - **What a build from before makes of a file this branch writes.** Either
   bump the schema, or add a DECISIONS row saying why not. The precedent
   for "why not" is that both Macs sharing a library run one build.
@@ -51,6 +58,13 @@ In Claude Code, `/deep-review` runs this review on the current branch
     fine.
   - Leaves import nothing from the package.
 - A new module goes into `hotreload.MODULES` in dependency order.
+- **No retired primitive comes back.** Nothing outside `tools/migrate_library.py`
+  and `tools/migration/` reads, writes or names a retired file (the list is in
+  the root [`CLAUDE.md`](CLAUDE.md) and ARCHITECTURE), and nothing rebuilds
+  one under a new name: a list of devices on disk, a per-Mac on/off, a Save for
+  the meta controller, a document of state beside the patch. New state goes
+  where ARCHITECTURE says: the meta controller, the patch, a device setting, or
+  a group. A new device type is a catalog record from a real probe.
 - A decision the owner made gets a DECISIONS row.
 - ARCHITECTURE's component table names new public functions.
 

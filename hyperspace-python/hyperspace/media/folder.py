@@ -393,7 +393,7 @@ class MediaFolder:
         renamed, so a scan never lists half a file. A name clash gets a
         ` (n)` suffix."""
         if self.shared is None:
-            raise ValueError("no shared folder: set [library] path")
+            raise ValueError("no shared folder: choose a library")
         src = self.path(sid)
         if src is None:
             raise FileNotFoundError(sid)

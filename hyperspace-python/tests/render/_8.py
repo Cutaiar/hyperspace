@@ -271,6 +271,9 @@ class _FrozenProgram:
 
         return self.prog[name] if name in self.prog else SimpleNamespace(value=None)
 
+    def __contains__(self, name):
+        return name in self.prog
+
 
 def _freeze_faces(ctx, r):
     """Swap `r`'s face program for one built from the frozen source."""

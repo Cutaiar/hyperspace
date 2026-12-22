@@ -119,7 +119,7 @@ def test_a_sweep_sets_the_box_from_each_hands_own_palm_travel(tmp_path):
     assert r.io.cal_note.startswith("calibrated 3 axes, 9 not reached · box "
                                     f"{bx[1] - bx[0]:.0f} × {by[1] - by[0]:.0f} × "
                                     f"{bz[1] - bz[0]:.0f} mm")
-    saved = json.loads((tmp_path / "hands.json").read_text())
+    saved = json.loads((tmp_path / "calibration.json").read_text())
     assert saved["schema"] == "hyperspace.hands/3"
     assert saved["box"]["x"] == [round(-(xs[1] + m), 3), round(xs[1] + m, 3)]
     # the other hand, never swept, is inside on its own side
@@ -172,7 +172,7 @@ def test_a_sweep_sets_the_box_from_each_hands_own_palm_travel(tmp_path):
     assert r.io.present["right"]                      # x bounds nothing
     sweep(r, lambda j: hand(pos=(0.0, 150.0 + 100.0 * tri(j, 35), 0.0)))   # nothing wide enough
     assert r.io.box is None and r.io.cal_note.endswith("box: open (not swept)")
-    assert json.loads((tmp_path / "open" / "hands.json").read_text())["box"] is None
+    assert json.loads((tmp_path / "open" / "calibration.json").read_text())["box"] is None
     # a sweep that saw no hand leaves the box as it was
     r.io.box = dict(BOX)
     sweep(r, lambda j: ())
@@ -197,7 +197,7 @@ def test_a_sweep_sets_the_box_from_each_hands_own_palm_travel(tmp_path):
 
 
 def test_an_open_coordinate_bounds_nothing(tmp_path):
-    (tmp_path / "hands.json").write_text(json.dumps({
+    (tmp_path / "calibration.json").write_text(json.dumps({
         "schema": "hyperspace.hands/3", "axes": {},
         "box": {"x": [-200, 200], "y": None, "z": [-150, 150]}}))
     r = rig(tmp_path)

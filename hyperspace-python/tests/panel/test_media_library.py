@@ -11,13 +11,13 @@ import pytest
 from imgui_bundle import imgui
 from support.graph_edit import panel_edit
 from support.loadable import have_channels
-from support.media_library import FakeFolder, FakeStore, attach, entry, open_picker, select_channel
+from support.media_library import FakeFolder, attach, entry, open_picker, select_channel
 from support.ui_shell import _click, _mouse, deck_of, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
 from ui_driver import Driver
 
-from hyperspace import ui, ui_client, ui_graph, ui_media
+from hyperspace import devicesettings, ui, ui_client, ui_graph, ui_media
 from hyperspace.media import publish
 from hyperspace.media.channels import BIN
 from hyperspace.outputs import Slot
@@ -180,15 +180,15 @@ def _listen(panel, on):
 
 def test_find_ndi_and_send_ask_only_when_clicked(rig, monkeypatch):
     # drawing the picker's Live tab and OUTPUT asks for nothing
-    store = FakeStore()
-    attach(rig, FakeFolder(), feeds={}, store=store)
+    home = rig.lib.machine
+    attach(rig, FakeFolder(), feeds={}, home=home)
     rig.panel.outputs = [Slot(1), Slot(2, window=False, ndi="td")]
     st = open_picker(rig)
     st["tab"] = 2
     frame(rig.panel)
     frame(rig.panel, "output")
     assert all(sl.ndi_asked is None for sl in rig.panel.outputs)
-    assert not ui_media.ndi_listening(rig.panel) and store.raw == []
+    assert ui_media.ndi_listening(rig.panel), "the app's own receiver is on"
     # a Send chip on OUTPUT sets that output's ask alone
     real = ui.lit_chip
     monkeypatch.setattr(ui, "lit_chip", lambda label, on, *a, **k: (
@@ -200,23 +200,14 @@ def test_find_ndi_and_send_ask_only_when_clicked(rig, monkeypatch):
     assert rig.panel.outputs[1].ndi_asked is None
     assert ui_media._state(rig.panel)["said"] == (
         f"output 1 sending over NDI as \"{publish.default_ndi_name(1)}\"")
-    assert not ui_media.ndi_listening(rig.panel)
 
-    # Find NDI adds the entry once and turns it on here
+    # Find NDI turns the app's own receiver off and on, on this Mac alone
     panel = rig.panel
-    _listen(panel, True)
-    assert store.raw == [surface_media.NDI_ENTRY] and ui_media.ndi_listening(panel) and rig.api.devices.relisted
     _listen(panel, False)
-    assert not ui_media.ndi_listening(panel) and len(store.raw) == 1
+    assert not ui_media.ndi_listening(panel) and rig.api.devices.relisted
+    assert devicesettings.stored(home, "ndi") == {"enabled": False}
     _listen(panel, True)
-    assert len(store.raw) == 1 and ui_media.ndi_listening(panel)
-
-    # an entry already listed under another role is the one used
-    store = FakeStore([{"role": "net-video", "kind": "ndi"}])
-    store.here["net-video"] = False
-    rig.api.devices.store = store
-    _listen(panel, True)
-    assert len(store.raw) == 1 and store.here["net-video"] is True
+    assert ui_media.ndi_listening(panel)
 
 
 # ---- the channels missing media, and the library ----

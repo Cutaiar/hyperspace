@@ -1,7 +1,7 @@
 """The hands as a device on this host's registry.
 
 A thin wrapper that owns a `HandsIO` and satisfies the device protocol
-(devices.py): it opens the instrument behind its `[[devices]]` entry,
+(devices.py): it opens the instrument behind its device entry,
 makes the instrument's one call — ``HandsIO.poll(dt, learn, router)``,
 which reads the tracker, makes the frame's DAW MIDI, feeds ``hand`` and
 ``hands`` and completes a hand Learn at once — from the registry's feed
@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .. import devicesettings
 from ..devices import Base, Context, Port
 
 
@@ -54,7 +55,11 @@ class HandsDevice(Base):
         from . import HandsIO
         e = self.entry
         cal = e.get("calibration")
-        self.io = HandsIO(self.ctx.hand_settings, e, cal_path=Path(cal) if cal else None)
+        home = getattr(self.ctx, "home", None)
+        place = (Path(cal) if cal else
+                 devicesettings.Place(home, devicesettings.LEAP, devicesettings.CALIBRATION)
+                 if home is not None else None)
+        self.io = HandsIO(self.ctx.hand_settings, e, cal_path=place)
 
     @property
     def status(self) -> str:

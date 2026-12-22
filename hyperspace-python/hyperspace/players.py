@@ -21,29 +21,29 @@ controllers ever collide on a name, whatever is registered.
 **Who holds what, unless told otherwise:** a role ``p2``, ``p3``, ``p4`` is
 that player's, every other role player 1's, and a repeatable kind's primary
 (`primaries`, told by the device registry) is player 1's whatever its role, so
-an install whose first pad is called ``p2`` reads the bare rows as it always did.
+a meta controller whose first pad is called ``p2`` reads the bare rows as it always did.
 
-**Persistence.** The meta controller's, on this Mac: ``<home>/players.json``
-beside ``bindings.json`` (`library_home()`, never the shared library, never a
-patch, never a show). Only what differs from the defaults is written, and only
-when someone moves or registers a player; no file means everyone on air and
-the rule above. A file that cannot be read is said, set aside as
-``players.json.bad``, and the defaults stand.
+**Persistence.** The meta controller's, on this Mac: the ``players`` key of
+the store's ``meta`` namespace (`machinestore`, ``<home>/machine.json``), never
+the shared library, never a patch. Only what differs from the defaults is
+written, and only when someone moves or registers a player; none means everyone
+on air and the rule above. One that cannot be read is said, and the defaults
+stand until the next move writes over it. The meta controller's own saver
+(`metastore`) writes its other keys and never this one.
 
-A leaf: it imports nothing of the package but the duty's own leaf (`duty`).
+A leaf but for the store (`machinestore`) and the duty's own leaf (`duty`).
 """
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import machinestore
 from .duty import NUMBERS, Duty
 
-FILE = "players.json"
-SCHEMA = "players/1"
+KEY = "players"           # the `meta` namespace's key that holds them
 _ROLE = re.compile(r"p([1-4])")
 NAMES = frozenset(f"p{n}" for n in NUMBERS[1:])     # what a row calls players 2, 3, 4
 # where a controller is, for an undo of a move (`DeviceRegistry.presence`)
@@ -75,11 +75,11 @@ class Player:
 
 
 class Players:
-    """The four players, who holds what, and the file that remembers it.
-    `path` None: nothing is written (the tests', and a test rig with no home)."""
+    """The four players, who holds what, and the store that remembers it under
+    `machine`. `machine` None: nothing is written (the tests' with no home)."""
 
-    def __init__(self, path: Path | None = None, notes: list[str] | None = None):
-        self.path = Path(path) if path is not None else None
+    def __init__(self, machine: Path | str | None = None, notes: list[str] | None = None):
+        self.machine = Path(machine) if machine is not None else None
         self.notes = notes if notes is not None else []
         self.players = {n: Player(n) for n in NUMBERS}
         self.held: dict[str, int] = {}          # role → player, as registered
@@ -90,8 +90,8 @@ class Players:
 
     @classmethod
     def load(cls, home: Path | str | None, notes: list[str] | None = None) -> Players:
-        """This Mac's: ``<home>/players.json``."""
-        return cls(Path(home) / FILE if home is not None else None, notes)
+        """This Mac's: the store under `home`."""
+        return cls(home, notes)
 
     # ---- asking ----
 
@@ -127,7 +127,7 @@ class Players:
 
     def tell(self, known, primaries=()) -> None:
         """The device registry: the controllers listed, and which are their
-        kind's primaries (the module's rule). Not saved: the list is the config's."""
+        kind's primaries (the module's rule). Not saved: which devices exist is never stored."""
         self.known = tuple(known)
         self.primaries = frozenset(primaries)
 
@@ -150,13 +150,6 @@ class Players:
             self.held[role] = number
             self.save()
 
-    def rename(self, old: str, new: str) -> None:
-        """The controller `old` is called `new` from now on (`devicelist`, a name the
-        other Mac took first): who holds it, remembered, and `old` is nobody's."""
-        if old in self.held:
-            self.held[new] = self.held.pop(old)
-            self.save()
-
     def put(self, doc: dict) -> None:
         """Back to `to_json`'s `doc`, remembered: an undo's.
         `MetaController.put_players` also moves the pointers: call that."""
@@ -170,36 +163,34 @@ class Players:
 
     def to_json(self) -> dict:
         """What differs from the defaults."""
-        return {"schema": SCHEMA,
-                "duties": {str(p.number): p.duty.value for p in self if p.duty != Duty.ON_AIR},
+        return {"duties": {str(p.number): p.duty.value for p in self if p.duty != Duty.ON_AIR},
                 "controllers": dict(self.held)}
 
     def save(self) -> None:
-        """Written whole, through a temporary file; a failure is `error` and
-        a note, and the move stands for this run."""
-        if self.path is None:
+        """Into the store whole; a failure is `error` and a note, and the move
+        stands for this run."""
+        if self.machine is None:
             return
-        tmp = self.path.with_name(self.path.name + ".tmp")
         try:
-            tmp.write_text(json.dumps(self.to_json(), indent=2) + "\n")
-            tmp.replace(self.path)
+            machinestore.write(self.machine, machinestore.META, {KEY: self.to_json()})
             self.error = ""
-        except OSError as e:
+        except machinestore.StoreError as e:
             self._say(f"players: not remembered after this run: {e}")
 
     def _read(self) -> None:
-        if self.path is None or not self.path.exists():
+        if self.machine is None:
+            return
+        doc = machinestore.read(self.machine, machinestore.META).get(KEY)
+        if doc is None:
             return
         try:
-            doc = json.loads(self.path.read_text())
-            if doc.get("schema") != SCHEMA:
-                raise ValueError(f"schema {doc.get('schema')!r}")
             duties = {int(n): Duty(d) for n, d in doc.get("duties", {}).items()}
             held = {str(r): int(n) for r, n in doc.get("controllers", {}).items()}
             if not {*duties, *held.values()} <= set(NUMBERS):
                 raise ValueError("a player outside 1 to 4")
-        except (OSError, ValueError, AttributeError, TypeError) as e:
-            self._set_aside(e)
+        except (ValueError, AttributeError, TypeError) as e:
+            self._say(f"players: this Mac's players could not be read ({e}) — everyone on "
+                      "air until a move is remembered")
             return
         self.held = held
         for number, duty in duties.items():
@@ -208,17 +199,7 @@ class Players:
         if away:
             who = ", ".join(str(n) for n in away)
             self.notes.append(f"players: {'player' if len(away) == 1 else 'players'} {who} "
-                              f"off air, as left ({FILE})")
-
-    def _set_aside(self, why) -> None:
-        bad = self.path.with_name(self.path.name + ".bad")
-        try:
-            self.path.replace(bad)
-            self._say(f"players: {self.path.name} could not be read ({why}) — kept as "
-                      f"{bad.name}, everyone on air")
-        except OSError as e:
-            self._say(f"players: {self.path.name} could not be read ({why}; {e}) — "
-                      "everyone on air")
+                              "off air, as left")
 
     def _say(self, note: str) -> None:
         self.error = note[:200]

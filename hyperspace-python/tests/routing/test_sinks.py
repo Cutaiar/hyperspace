@@ -24,15 +24,15 @@ def _rig(tmp_path):
                                        layout=legacy_layout()), live=True)
     control = Control(audio)
     reg = build_registry(ViewState(), control, audio, None)
-    table = Bindings.load(tmp_path / "bindings.json")
+    table = Bindings.load(tmp_path / "desk.json")
     router = Router(reg, table)
     return NS(reg=reg, audio=audio, lst=lst, chain=lst.chain, table=table, router=router)
 
 
 def test_a_sink_row_is_a_meta_row_that_round_trips(tmp_path):
     """The sink row's form: ``{"source": "param:<id>" | "lane@<id>:<i>" |
-    "lane@<id>:*", "target": "<role>:<channel>", "op": "send"}``. bindings.json
-    keeps it; it is no route, owns nothing, and a loadable patch never sees it."""
+    "lane@<id>:*", "target": "<role>:<channel>", "op": "send"}``. The meta controller's
+    rows keep it; it is no route, owns nothing, and a loadable patch never sees it."""
     r = _rig(tmp_path)
     rows = [Binding("param:shape.1.bright", "bridge:3", SINK_OP),
             Binding("lane@analyzer:*", "bridge:0", SINK_OP),
@@ -43,11 +43,11 @@ def test_a_sink_row_is_a_meta_row_that_round_trips(tmp_path):
     assert r.table.routes() == [] and r.table.owner("shape.1.bright") is None
     assert [b.sink for b in rows] == [("bridge", 3), ("bridge", 0), ("hands-daw", 1)]
     r.table.write()
-    doc = json.loads((tmp_path / "bindings.json").read_text())
+    doc = json.loads((tmp_path / "desk.json").read_text())
     assert {"source": "param:shape.1.bright", "target": "bridge:3", "op": "send"} in doc["bindings"]
     assert {"source": "lane@analyzer:2", "target": "hands-daw:1", "op": "send",
             "enabled": False} in doc["bindings"]
-    again = Bindings.load(tmp_path / "bindings.json")
+    again = Bindings.load(tmp_path / "desk.json")
     assert [(b.source, b.target, b.op, b.enabled) for b in again.sinks(enabled=False)] == [
         (b.source, b.target, b.op, b.enabled) for b in rows]
     assert not again.notes

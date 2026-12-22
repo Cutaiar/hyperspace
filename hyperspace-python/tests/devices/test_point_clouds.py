@@ -17,28 +17,21 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from hyperspace import config, devices, routing
+from hyperspace import deviceentry, devices, routing
 
 FIXTURE = Path(__file__).resolve().parent.parent / "fixtures" / "clouds" / "knot.npz"
 
 
-def _home(tmp_path, entry: str) -> tuple[Path, list[dict]]:
-    """A scratch home whose config.toml lists `entry` (no [library]), the
-    fixture copied in beside it; the checked entries config.load gives."""
+def _home(tmp_path, entry: dict) -> tuple[Path, list[dict]]:
+    """A scratch home with the fixture copied in, and `entry` checked as the
+    registry's entries are (`deviceentry.checked`)."""
     home = tmp_path / "home"
     (home / "clouds").mkdir(parents=True)
     shutil.copyfile(FIXTURE, home / "clouds" / FIXTURE.name)
-    (home / "config.toml").write_text(entry)
-    cfg = config.load(home / "config.toml")
-    return home, config.devices(cfg)
+    return home, deviceentry.checked([entry], home)[0]
 
 
-SCAN = """
-[[devices]]
-role = "scan"
-kind = "cloud"
-file = "clouds/knot.npz"
-"""
+SCAN = {"role": "scan", "kind": "cloud", "file": "clouds/knot.npz"}
 
 
 def test_a_point_cloud_is_a_read_only_float32_buffer_with_bounds():
@@ -121,7 +114,7 @@ def test_a_cloud_is_on_the_registry_never_the_router(tmp_path):
 
 
 def test_a_cloud_device_plays_at_its_own_rate_looping_or_holding(tmp_path):
-    """A `[[devices]]` entry of kind `cloud` plays the file at the file's 12
+    """A device entry of kind `cloud` plays the file at the file's 12
     fps against the frame clock, whatever the app's frame rate, and the
     registry holds its latest frame as ``cloud:scan`` with every field the
     contract names."""
@@ -157,7 +150,7 @@ def test_a_cloud_device_plays_at_its_own_rate_looping_or_holding(tmp_path):
     assert rig.clouds == {} and d.status == "lost"
 
     # an entry can set its rate and stop at the end
-    home, entries = _home(tmp_path / "held", SCAN + "rate = 60\nloop = false\n")
+    home, entries = _home(tmp_path / "held", {**SCAN, "rate": 60, "loop": False})
     rig = devices.DeviceRegistry(entries, devices.Context(home=home))
     rig.open_all()
     frames = []
@@ -176,7 +169,7 @@ def test_a_bad_rate_or_missing_file_is_an_error_line(tmp_path):
         assert rig.get("scan").status.startswith("error:"), rate
         assert rig.clouds == {}
 
-    home, entries = _home(tmp_path / "late", SCAN.replace("clouds/knot.npz", "later.npz"))
+    home, entries = _home(tmp_path / "late", {**SCAN, "file": "later.npz"})
     now = [0.0]
     notes: list[str] = []
     rig = devices.DeviceRegistry(entries, devices.Context(home=home), clock=lambda: now[0],

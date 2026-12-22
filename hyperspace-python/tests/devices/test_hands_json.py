@@ -1,4 +1,6 @@
-"""hands.json keeps the box's calibration as hyperspace.hands/3, and refuses any other file."""
+"""The Leap's calibration document (what `devices.leap.calibration` holds)
+keeps the ranges, box, units and level as hyperspace.hands/3, and refuses
+any other form."""
 
 import json
 import math
@@ -62,7 +64,7 @@ def _level(tmp_path, sensor, seconds=0.5):
     turned_palm = pose(roll=25.0, pitch=-15.0, yaw=40.0, sensor=sensor)
     n = int(FPS * seconds) + 8
     path = write_tape(tmp_path / "t.json", [flat] * n + [turned_palm] * 3)
-    cal = tmp_path / "hands.json"
+    cal = tmp_path / "calibration.json"
 
     def start(io, k):
         if k == 0:
@@ -77,7 +79,7 @@ def _start(io, k):
 
 
 def _levelled(tmp_path, mode="desktop"):
-    cal = tmp_path / "hands.json"
+    cal = tmp_path / "calibration.json"
     level = R.level_of(*pose(sensor=_tilted()), mode)
     hc.save_calibration(cal, {}, room={"mode": mode, "level": level})
     return cal
@@ -91,7 +93,7 @@ def test_ranges_box_units_and_room_level_round_trip_as_hands_3(tmp_path, capsys)
     assert not r.io.calibrating and "calibrated" in r.io.cal_note
     st = r.io.state[ax(r, "right.y")]
     assert st.lo == pytest.approx(150, abs=8) and st.hi == pytest.approx(250, abs=8)
-    saved = json.loads((tmp_path / "hands.json").read_text())["axes"]
+    saved = json.loads((tmp_path / "calibration.json").read_text())["axes"]
     assert saved["right.y"]["hi"] == pytest.approx(st.hi, abs=1e-3)
     assert saved["left.y"] == {"lo": 100.0, "hi": 350.0}     # never reached: default
     again = rig(tmp_path)
@@ -107,7 +109,7 @@ def test_ranges_box_units_and_room_level_round_trip_as_hands_3(tmp_path, capsys)
     r.io.box = {"x": (-262.0, 262.0), "y": None, "z": (-148.1234567, 131.0)}
     r.io.save_ranges()
     assert rig(box_dir).io.box == {"x": (-262.0, 262.0), "y": None, "z": (-148.123, 131.0)}
-    saved = json.loads((box_dir / "hands.json").read_text())
+    saved = json.loads((box_dir / "calibration.json").read_text())
     assert saved["box"] == {"x": [-262.0, 262.0], "y": None, "z": [-148.123, 131.0]}
     assert saved["axes"]["right.y"]["hi"] == pytest.approx(r.io.state[ax(r, "right.y")].hi,
                                                            abs=1e-3)
@@ -142,10 +144,10 @@ def test_ranges_box_units_and_room_level_round_trip_as_hands_3(tmp_path, capsys)
 def test_reset_ranges_opens_the_box_and_saves_that(tmp_path):
     r = rig(tmp_path)
     sweep(r, wide)
-    assert r.io.box is not None and json.loads((tmp_path / "hands.json").read_text())["box"]
+    assert r.io.box is not None and json.loads((tmp_path / "calibration.json").read_text())["box"]
     r.io.reset_ranges()
     assert r.io.box is None and r.io.cal_note == "ranges back to the defaults, box open"
-    saved = json.loads((tmp_path / "hands.json").read_text())
+    saved = json.loads((tmp_path / "calibration.json").read_text())
     assert "box" in saved and saved["box"] is None
     run(r, 1, hand(pos=(600.0, 900.0, 500.0)))
     assert r.io.present["right"]
@@ -153,7 +155,7 @@ def test_reset_ranges_opens_the_box_and_saves_that(tmp_path):
 
 
 def test_an_unlevelled_file_is_written_as_it_was(tmp_path):
-    cal = tmp_path / "hands.json"
+    cal = tmp_path / "calibration.json"
     r = play(write_tape(tmp_path / "t.json", [UP_AWAY] * 2), cal=cal)
     r.io.save_ranges()
     assert set(json.loads(cal.read_text())) == {"schema", "axes", "box", "units"}
@@ -169,7 +171,7 @@ def test_an_unlevelled_file_is_written_as_it_was(tmp_path):
     "not json at all",
 ])
 def test_a_file_of_another_form_is_not_read_and_never_written_over(tmp_path, capsys, text):
-    path = tmp_path / "hands.json"
+    path = tmp_path / "calibration.json"
     path.write_text(text)
     r = rig(tmp_path)
     assert r.io.cal_refused and r.io.cal_note == r.io.cal_refused
@@ -185,7 +187,7 @@ def test_a_file_of_another_form_is_not_read_and_never_written_over(tmp_path, cap
     r.io.reset_ranges()
     assert r.io.cal_note == f"not saved: {r.io.cal_refused}"
     assert path.read_text() == text
-    assert [p.name for p in tmp_path.iterdir()] == ["hands.json"]
+    assert [p.name for p in tmp_path.iterdir()] == ["calibration.json"]
 
 
 def test_a_save_that_fails_is_said(tmp_path, monkeypatch):
@@ -207,8 +209,8 @@ _BAD_LEVELS = ["yes", [1, 2, 3], [[1, 0, 0], [0, 1, 0]],
                [[1, 0, 0], [0, 1, 0], [0, 0, "x"]]]
 
 
-def test_a_bad_entry_in_hands_json_is_ignored_and_said(tmp_path, capsys):
-    path = tmp_path / "hands.json"
+def test_a_bad_entry_in_the_calibration_is_ignored_and_said(tmp_path, capsys):
+    path = tmp_path / "calibration.json"
 
     def load(box):
         path.write_text(json.dumps({"schema": CAL3, "axes": {}, "box": box}))
@@ -218,15 +220,15 @@ def test_a_bad_entry_in_hands_json_is_ignored_and_said(tmp_path, capsys):
 
     r, said = load({"x": [5, 1], "y": "tall", "z": [-150, 150]})
     assert r.io.box == {"x": None, "y": None, "z": (-150.0, 150.0)}
-    assert len(said) == 2 and said[0].startswith("hands: hands.json: box.x:")
-    assert said[1].startswith("hands: hands.json: box.y:")
+    assert len(said) == 2 and said[0].startswith("hands: calibration.json: box.x:")
+    assert said[1].startswith("hands: calibration.json: box.y:")
     run(r, 1, hand(pos=(900.0, 900.0, 0.0)))
     assert r.io.present["right"]                      # the bad coordinates bound nothing
     run(r, 1, hand(pos=(900.0, 900.0, 300.0)))
     assert not r.io.present["right"]                  # the good one still does
     r, said = load({"x": [-200, 200], "y": [80, 400]})              # a missing pair
     assert r.io.box == {"x": (-200.0, 200.0), "y": (80.0, 400.0), "z": None}
-    assert len(said) == 1 and said[0].startswith("hands: hands.json: box.z:")
+    assert len(said) == 1 and said[0].startswith("hands: calibration.json: box.z:")
     for bad in ([1, 2, 3], [1], [True, 5], [None, 5], ["1", "2"], [3, 3], {"lo": 1, "hi": 2},
                 [float("nan"), 5], [0, float("inf")]):
         r, said = load({"x": bad, "y": None, "z": None})
@@ -319,7 +321,7 @@ def _a_sweep(tmp_path):
 @pytest.mark.parametrize("make", [_too_few, _two_hands, _moving, _facing_up, _a_sweep])
 def test_a_bad_levelling_capture_is_refused_and_saves_nothing(tmp_path, make):
     path, why = make(tmp_path)
-    cal = tmp_path / "hands.json"
+    cal = tmp_path / "calibration.json"
     if make is _a_sweep:
         played = play(path, cal=cal, live=True)
         played.io.start_calibration(5.0)

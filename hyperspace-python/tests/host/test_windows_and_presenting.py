@@ -82,7 +82,7 @@ def test_a_later_output_whose_screen_is_absent_or_ambiguous_is_not_opened(
     assert not slots[2].opened and slots[2].missing == 'screen "TV" is not connected'
     assert slots[3].publish_only and not slots[3].missing          # looks for no screen
     first, wall, tv = cfg["notes"]              # each said once, output 1's too
-    assert first.startswith("config: [output] monitor = 'MStar #1' asks for number 1")
+    assert first.startswith("config: output.monitor = 'MStar #1' asks for number 1")
     assert "only one is connected" in first
     assert wall == ("config: output 2 (wall): monitor = 'MStar #2' asks for number 2 of 'MStar', "
                     "and 1 connected (connected: Built-in, MStar) — not opened")

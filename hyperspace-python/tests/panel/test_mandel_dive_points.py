@@ -35,13 +35,12 @@ def test_the_picker_and_snap_work_from_the_strip(tmp_path, monkeypatch):
         assert (r.reg[f"{N}.centre_x"].base, r.reg[f"{N}.centre_y"].base) == (-0.75, 0.1)
 
 
-def test_the_row_sits_right_above_dive(tmp_path, monkeypatch):
+def test_snap_is_with_what_it_recovers_and_the_points_with_what_cuts(tmp_path, monkeypatch):
     with strip(tmp_path, monkeypatch, N) as (_r, d, _st):
         d.run(d.wait(2))
-        top = {k: d.rects[f"{N}.{k}"][1] for k in ("tier", "dive_at", "dive_snap", "dive", "c_drive_x")}
-        assert top["tier"] < top["dive_at"] < top["dive"] < top["c_drive_x"]
-        assert abs(top["dive_at"] - top["dive_snap"]) < top["dive"] - top["dive_at"]
-        between = [k for k, r in d.rects.items()
-                   if k.startswith(f"{N}.") and top["dive_snap"] < r[1] < top["dive"]
-                   and k not in (f"{N}.dive_at", f"{N}.dive_snap")]
-        assert not between
+        top = {k: d.rects[f"{N}.{k}"][1] for k in ("dive", "iters", "dive_snap", "lock", "slice", "power", "dive_next",
+                                                    "dive_at")}
+        assert top["dive"] < top["dive_snap"] < top["lock"]
+        assert abs(top["dive_snap"] - top["iters"]) < top["iters"] - top["dive"]
+        assert top["slice"] < top["dive_next"] < top["dive_at"]
+        assert abs(top["dive_next"] - top["power"]) < top["dive_at"] - top["power"]

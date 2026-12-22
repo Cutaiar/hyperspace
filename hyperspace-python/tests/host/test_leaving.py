@@ -211,7 +211,7 @@ def test_the_media_exit_joins_everything_within_two_seconds(tmp_path):
     left = [th.name for th in threading.enumerate()
             if th.name.startswith(("media-fake-", "media-folder-watch"))]
     assert left == []
-    other = app._open_media("", tmp_path / "home2")      # no [library] path: no shared folder
+    other = app._open_media("", tmp_path / "home2")      # no library path: no shared folder
     assert other.folder.shared is None
     other.close()
 

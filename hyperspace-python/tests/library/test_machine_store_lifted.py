@@ -45,6 +45,7 @@ def _old_home(home: Path) -> None:
     (home / "ui.json").write_text(json.dumps(
         {"pane": {"open": {"faces": True}}, "graph": {"side_w": 300, "side_open": False}}))
     (home / "windows.json").write_text(json.dumps(WINDOWS_OLD))
+    (home / "publish.here.json").write_text(json.dumps({"ndi": {"1": "", "2": "B out 2"}}))
 
 
 def test_the_old_files_become_the_store_and_the_app_reads_what_they_said(tmp_path):
@@ -52,8 +53,10 @@ def test_the_old_files_become_the_store_and_the_app_reads_what_they_said(tmp_pat
     _old_home(home)
     # the app reads no old file
     lib = Library(home, period=0.0)
-    assert (lib.last_install(), lib.recent_held(), lib.launch) == (None, [], "startup")
+    assert (lib.recent_held(), lib.launch) == ([], "startup")
     assert placement.load(home) == {}
+    from hyperspace.media import publish
+    assert publish.load_here(home) == {}
     got, problems = lift.plan(home)
     assert got is not None and problems == []
     assert (home / "last_install").exists() and not (home / FILE).exists()   # a plan writes nothing
@@ -61,21 +64,24 @@ def test_the_old_files_become_the_store_and_the_app_reads_what_they_said(tmp_pat
     assert problems == []
     assert sorted(p.name for p in home.iterdir() if p.is_file()) == [FILE]
     assert sorted(p.name for p in (kept / "home").iterdir()) == [
-        "last_install", "launch_opens", "recent_patches", "ui.json", "windows.json"]
+        "last_install", "launch_opens", "publish.here.json", "recent_patches", "ui.json",
+        "windows.json"]
     assert json.loads((kept / "home" / "windows.json").read_text()) == WINDOWS_OLD
     assert _doc(home) == {
         "schema": SCHEMA,
         "library": {"last_install": "rig", "recent_patches": ["party/BETA", "ALPHA"],
                     "launch_opens": "screen"},
         "panel": {"graph": {"side_w": 300, "side_open": False}},
-        "windows": {k: v for k, v in WINDOWS_OLD.items() if k != "schema"}}
+        "windows": {k: v for k, v in WINDOWS_OLD.items() if k != "schema"},
+        "publish": {"ndi": {"1": "", "2": "B out 2"}}}
     from hyperspace import ui_graph
 
     lib = Library(home, period=0.0)
-    assert (lib.last_install(), lib.recent_held(), lib.launch) == (
+    assert (lift.last_install(home), lib.recent_held(), lib.launch) == (
         "rig", ["party/BETA", "ALPHA"], "screen")
     assert (ui_graph.read_side(home), ui_graph.read_open(home)) == (300.0, False)
     assert placement.load(home)["control"]["x"] == 300
+    assert publish.load_here(home) == {1: "", 2: "B out 2"}
     assert lift.plan(home) == (None, [])                             # a second run: nothing
 
 

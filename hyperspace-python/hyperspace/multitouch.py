@@ -10,7 +10,7 @@ contact's position under that arbitration, at about 125 Hz, and two contacts
 carry a centroid, a distance and an angle at once.
 
 It is a private framework whose per-contact record is undocumented, so it
-stays off until `[trackpad] multitouch = true` asks for it, and every frame is
+stays off until ``"multitouch": true`` in the ``trackpad`` namespace asks for it, and every frame is
 checked against the layout before a byte of it is believed: the frame number
 and the timestamp the callback is handed must also be in the record, and a
 position must be in [0, 1]. The first frame that fails is the last one read:
@@ -280,7 +280,7 @@ def stop() -> None:
 
 
 def install(enabled: bool) -> bool:
-    """Start listening, once. False where `[trackpad] multitouch` is off, off
+    """Start listening, once. False where the ``trackpad`` namespace's ``multitouch`` is off, off
     macOS, or where the framework or its devices will not answer — the caller
     needs no branch of its own, since `take` then returns None and `live` is
     False."""

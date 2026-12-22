@@ -109,12 +109,13 @@ def atlas() -> np.ndarray:
     return out
 
 
-class ShapeGlyphs:
-    """The renderer's glyph atlas: asked for by the map, drawn off the
-    render thread, uploaded once."""
+class Atlas:
+    """One picture of many cells as a texture: asked for by a page, its pixels made by
+    `pixels()` ((h, w, 4) uint8, row 0 the top) off the render thread on
+    a thread called `name`, uploaded once."""
 
-    def __init__(self, ctx) -> None:
-        self.ctx = ctx
+    def __init__(self, ctx, pixels, name: str) -> None:
+        self.ctx, self.pixels, self.name = ctx, pixels, name
         self.tex = None
         self.error = ""
         self._asked = False
@@ -122,19 +123,13 @@ class ShapeGlyphs:
         self._pixels: np.ndarray | None = None
 
     def want(self) -> None:
-        """The map is on show this frame."""
+        """A page shows it this frame."""
         self._asked = True
-
-    def picture(self, i: int):
-        """(texture, uv0, uv1) of shape `i`'s glyph; None until the atlas is made."""
-        if self.tex is None or not 0 <= i < len(geometry.SHAPES):
-            return None
-        return (self.tex, *cell_uv(i, len(geometry.SHAPES)))
 
     def _draw(self) -> None:
         try:
-            self._pixels = atlas()
-        except Exception as e:  # noqa: BLE001 — a map without glyphs still names its shapes
+            self._pixels = self.pixels()
+        except Exception as e:  # noqa: BLE001 — a page without its pictures still has their names
             self.error = f"{type(e).__name__}: {e}"
 
     def make(self) -> bool:
@@ -144,7 +139,7 @@ class ShapeGlyphs:
         if self.tex is not None or not self._asked or self.error:
             return False
         if self._thread is None:
-            self._thread = threading.Thread(target=self._draw, name="shape-glyphs", daemon=True)
+            self._thread = threading.Thread(target=self._draw, name=self.name, daemon=True)
             self._thread.start()
             return False
         if self._pixels is None:
@@ -164,3 +159,16 @@ class ShapeGlyphs:
         if self.tex is not None:
             self.tex.release()
             self.tex = None
+
+
+class ShapeGlyphs(Atlas):
+    """The renderer's glyph atlas, asked for by the map."""
+
+    def __init__(self, ctx) -> None:
+        super().__init__(ctx, lambda: atlas(), "shape-glyphs")
+
+    def picture(self, i: int):
+        """(texture, uv0, uv1) of shape `i`'s glyph; None until the atlas is made."""
+        if self.tex is None or not 0 <= i < len(geometry.SHAPES):
+            return None
+        return (self.tex, *cell_uv(i, len(geometry.SHAPES)))

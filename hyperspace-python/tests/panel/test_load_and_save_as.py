@@ -47,9 +47,9 @@ def _duplicated(r) -> str | None:
 
 
 def test_a_picked_patch_loads_off_air_by_the_pads_road(rig):  # noqa: F811
-    """`DeckInstall.load_named`: the deck `row_load` names, refused (said) while the fader is
+    """`DeckMetaState.load_named`: the deck `row_load` names, refused (said) while the fader is
     between its ends."""
-    from hyperspace.library import DeckInstall
+    from hyperspace.library import DeckMetaState
 
     said, loaded = [], []
     deck = NS(current=None)
@@ -59,7 +59,7 @@ def test_a_picked_patch_loads_off_air_by_the_pads_road(rig):  # noqa: F811
         deck.current = name
     deck.load = load
     target = NS(_loader=lambda: deck, lib=NS(error=""))
-    inst = DeckInstall.__new__(DeckInstall)
+    inst = DeckMetaState.__new__(DeckMetaState)
     object.__setattr__(inst, "lib", NS(say=lambda **k: said.append(k)))
     object.__setattr__(inst, "meta", NS(
         row_load=lambda: (target, None), loaded_words=lambda n: f"{n} loaded off air"))
@@ -199,7 +199,7 @@ def _typed_name(tmp_path, monkeypatch):
         d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
               d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
         assert _naming(r) == ui_loadable.NAMING
-        assert lib.install.next_save_name() == f"{FOLDER}/moo 2"
+        assert lib.meta_state.next_save_name() == f"{FOLDER}/moo 2"
         assert ui_loadable._state(r.panel)["buf"] == "moo 2"     # one press's name, to type over
         r.reg["shape.1.bright"].set(0.41)
         want = _values(r.reg)
@@ -208,7 +208,7 @@ def _typed_name(tmp_path, monkeypatch):
         assert lib.current(LOADABLE) == f"{FOLDER}/closing look"
         assert lib.path_of(LOADABLE, f"{FOLDER}/closing look").parent \
             == lib.home / "loadable" / FOLDER
-        assert f"{FOLDER}/closing look" in lib.install.bank               # it took a pad
+        assert f"{FOLDER}/closing look" in lib.meta_state.bank               # it took a pad
         assert ui_loadable.duplicate_label(r.panel) == "saved closing look"
         r.reg["shape.1.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/closing look")
@@ -236,22 +236,23 @@ def _taken_name(tmp_path, monkeypatch):
 
 def _location_names(tmp_path, monkeypatch):
     from hyperspace import ui_browse
+    from hyperspace.surface.library import save_name
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         base = lib.home / "loadable"
-        assert ui_browse.save_name(base, base / "top.json") == "top"
-        assert ui_browse.save_name(
+        assert save_name(base, base / "top.json") == "top"
+        assert save_name(
             base, base / "party" / "deep" / "Last One.json") == "party/deep/Last One"
-        assert ui_browse.save_name(base, base / "plain") == "plain"          # no suffix typed
-        assert ui_browse.save_name(base, tmp_path / "Desktop" / "x.json") is None
-        assert ui_browse.save_name(base, base.parent / "installs" / "x.json") is None
+        assert save_name(base, base / "plain") == "plain"          # no suffix typed
+        assert save_name(base, tmp_path / "Desktop" / "x.json") is None
+        assert save_name(base, base.parent / "installs" / "x.json") is None
         # a new folder made in the dialog: saved there, loaded, on a pad
         (base / "new era").mkdir(parents=True)
         assert ui_browse.save_at(r.panel, base / "new era" / "opener.json") == "new era/opener"
         ui_client.frame(r.panel)                    # the save lands in the next frame
         assert lib.current(LOADABLE) == "new era/opener"
         assert lib.path_of(LOADABLE, "new era/opener").parent == base / "new era"
-        assert "new era/opener" in lib.install.bank
+        assert "new era/opener" in lib.meta_state.bank
 
 
 def _location_refused(tmp_path, monkeypatch):

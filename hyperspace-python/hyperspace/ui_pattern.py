@@ -383,7 +383,7 @@ def drivers(panel, pid: str) -> str:
     ("SUB pushes +0.5", "(off)" while disabled) with the macros scaling it
     ("× macro.2"), each desk control on it ("K3 sets it"), each macro that
     sets its base ("macro.4 sets its base"). A desk control is the loaded
-    loadable patch's or the meta controller's (bindings.json's): either sets the base, so
+    loadable patch's or the meta controller's (meta.desk's): either sets the base, so
     a row it drives offers no "+ <source>". "" when nothing does, or with
     no table (`Surface.rows`)."""
     c = ui_client.of(panel)

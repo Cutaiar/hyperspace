@@ -1,5 +1,5 @@
 """A Kinect's verbs and its crop: ``request`` and ``place`` reach the device the
-role names through the device list, checked in the device's words and asked
+role names through the device registry, checked in the device's words and asked
 nothing when refused or dry, and are no undo step; ``crop`` lands a cloud
 node's crop quads through the edit layer as one undo step, asked dry first;
 `cloud_crop` reads them back. All are the panel's alone."""
@@ -97,7 +97,7 @@ def test_a_request_reaches_the_kinect_by_its_role_and_is_no_undo_step(rig):
     (_request("tilt", "up"), "bad-value", "tilt 'up' is not a number"),
     (_request("led", 5), "bad-value", "led 5 is not one of"),
     (_request("spin", 1), "bad-value", "'spin' is not a Kinect request"),
-    (_request("tilt", 3.0, role="nope"), "no-node", "no Kinect nope is in the device list"),
+    (_request("tilt", 3.0, role="nope"), "no-node", "no Kinect nope is among the devices"),
 ], ids=["not-a-number", "no-such-led", "no-such-request", "no-such-kinect"])
 def test_a_request_the_kinect_would_refuse_is_refused_in_its_words_and_asks_nothing(rig, cmd, code,
                                                                                    words):

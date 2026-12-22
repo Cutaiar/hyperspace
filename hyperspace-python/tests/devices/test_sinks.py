@@ -21,7 +21,7 @@ from devices._2 import (
     table_rig,
 )
 from hyperspace import bridge as bridge_mod
-from hyperspace import config, devices, midi, routing
+from hyperspace import deviceentry, devices, midi, routing
 from hyperspace.bands import CEIL
 from hyperspace.bridge import FULL, Bridge, quantize
 from hyperspace.hands import HandSettings, HandsIO
@@ -99,13 +99,13 @@ def notes(msgs, kind="note_on"):
 
 
 def test_rows_deleted_on_routing_never_come_back(tmp_path):
-    """The translation is marked done in bindings.json (`sinks_seeded`),
-    not by consuming the config key: × every bridge row, reload the table,
-    re-run the registry (a launch) and re-apply the list (a config.toml
-    save mid-session) — no row comes back. A file from before the mark
+    """The translation is marked done in the table's document (`sinks_seeded`),
+    not by consuming the entry's key: × every bridge row, reload the table,
+    re-run the registry (a launch) and re-apply the entries (a device's
+    entry changing mid-session) — no row comes back. A file from before the mark
     that already holds rows on the role counts as seeded (the mark added)."""
     entries = [{"role": "bridge", "kind": "bridge", "enabled": True, "send": ["lane@analyzer:*"]}]
-    path = tmp_path / "bindings.json"
+    path = tmp_path / "desk.json"
     t = Bindings.load(path)
     rig = devices.DeviceRegistry(entries, devices.Context(table=t, notes=[]))
     assert len(t.sinks("bridge")) == 1 and t.sinks_seeded == ["bridge"]
@@ -113,7 +113,7 @@ def test_rows_deleted_on_routing_never_come_back(tmp_path):
     for b in t.sinks(enabled=False):                 # ROUTING's ×, each writing the file
         t.remove(b)
         t.write()
-    rig.apply([dict(entries[0], rate=50)])           # config.toml saved mid-session
+    rig.apply([dict(entries[0], rate=50)])           # the entry changed mid-session
     assert t.sinks(enabled=False) == []
     again = Bindings.load(path)
     assert again.sinks_seeded == ["bridge"]
@@ -319,7 +319,7 @@ def test_a_bad_sink_entry_is_an_error_line(tmp_path):
     with pytest.raises(ValueError):
         Bridge(r.reg, {"cc": 40}, inp=FakeIn(), out=FakeOut())
     reg = devices.DeviceRegistry([{"role": "o", "kind": "midi-out", "enabled": True,
-                                   **config.MIDI_OUT}], devices.Context(notes=[]))
+                                   **deviceentry.MIDI_OUT}], devices.Context(notes=[]))
     reg.open_all()
     assert reg.get("o").status.startswith("error: ValueError: a midi-out entry needs a port")
 

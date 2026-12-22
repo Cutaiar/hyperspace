@@ -14,7 +14,7 @@ controller plays.
 - ``dwell``: that entry's dwell set to ``value`` seconds, brought into range
   (`Playing.set_dwell`);
 - ``play_at_launch``: ``on``, the open list starts by itself at launch;
-  off, none does (`Install.play_at_launch`).
+  off, none does (`MetaState.play_at_launch`).
 
 Playing, stopping and stepping are the list's params (`playlist.register`:
 ``set playlist.play``, ``press playlist.next`` and ``playlist.prev``), so they
@@ -58,7 +58,7 @@ def state(p: Playing) -> dict[str, Any]:
     pass would not play, the seconds to the next fade, its entries, and whether it
     starts at launch."""
     pl = p.playlist
-    install = getattr(p.lib, "install", None)
+    meta = getattr(p.lib, "meta_state", None)
     return {
         "name": pl.name if pl is not None else None,
         "key": p.key,
@@ -68,7 +68,7 @@ def state(p: Playing) -> dict[str, Any]:
         "left": p.left(),
         "entries": [{"loadable": e.loadable, "dwell_s": e.dwell_s} for e in pl.entries]
                    if pl is not None else [],
-        "at_launch": bool(p.key) and getattr(install, "plays", None) == p.key,
+        "at_launch": bool(p.key) and getattr(meta, "plays", None) == p.key,
     }
 
 
@@ -92,16 +92,16 @@ def check(surface: Any, cmd: Any) -> Landing | Refusal:
         on = args["on"]
         if not isinstance(on, bool):
             return Refusal(BAD_VALUE, f"play_at_launch takes on as true or false, not {on!r}")
-        install = getattr(p.lib, "install", None)
-        if install is None:
-            return Refusal(REFUSED, "the library has no install to start a list at launch")
+        meta = getattr(p.lib, "meta_state", None)
+        if meta is None:
+            return Refusal(REFUSED, "the library has no meta controller to start a list at launch")
         if on and not p.key:
             return Refusal(NOTHING, "no list is open to start at launch: choose one first")
         key = p.key if on else None
 
         def launch() -> bool:
-            install.play_at_launch(key)
-            return getattr(install, "plays", None) == key
+            meta.play_at_launch(key)
+            return getattr(meta, "plays", None) == key
         return _landing(p, verb, launch)
     name = args["name"]
     if verb == "choose":

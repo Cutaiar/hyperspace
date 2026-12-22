@@ -58,7 +58,7 @@ def test_the_faces_read_only_what_is_wired_into_them(ctx):
     assert "pattern.1" not in bare.nodes and bare.nodes["shape.1"].inputs["faces"] is None
     flat = G.build_graph(vs, _wiring(*BASE, ("pattern.1", "shape.1.faces")), effects=("acid.1",))
     assert flat.nodes["shape.1"].inputs["faces"] is flat.nodes["pattern.1"]
-    assert G.Shape.INPUTS == {"faces": G.IMAGE}
+    assert G.Shape.INPUTS == {p: G.IMAGE for p in ("faces", "faces2", "faces3", "faces4")}
     assert G.PatternNode.KIND == "pattern" and G.PatternNode.INPUTS == {"media": G.IMAGE}
     assert G.PatternNode.OUTPUT == G.IMAGE and G.PatternNode.MAKES
     acid = [{"kind": "effect", "file": "acid"}]

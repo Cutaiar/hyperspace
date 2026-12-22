@@ -6,6 +6,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from support.modulator_wiring import frame, rig
+from support.ui_shell import answered
 
 from hyperspace import graphview, ui_graph, ui_graph_layout
 from hyperspace.routing import Binding
@@ -78,7 +79,7 @@ def test_envelopes_and_the_sequencer_are_drawn_idle_until_routed(page, monkeypat
     # too: the picker's add reveals it, drawn until deleted
     monkeypatch.setattr(ui_graph, "PATCH_ONLY", True)
     panel = page.panel
-    nid = ui_graph.add_voice(panel, "lfo", at=(10, 20))
+    nid = answered(panel, ui_graph.add_voice(panel, "lfo", at=(10, 20)))
     assert nid == "lfo.5"
     view = ui_graph.view_of(panel)
     st = ui_graph._state(panel)
@@ -86,7 +87,7 @@ def test_envelopes_and_the_sequencer_are_drawn_idle_until_routed(page, monkeypat
     n = view.node(nid)
     assert n is not None and n.idle
     assert nid in st["revealed"] and ui_graph.drawn_node(st, n)
-    assert not isinstance(ui_graph.remove_node(panel, nid), graphview.Refusal)
+    assert not isinstance(answered(panel, ui_graph.remove_node(panel, nid)), graphview.Refusal)
     assert nid not in st["revealed"]
     assert ui_graph.view_of(panel).node(nid) is None
 
@@ -153,7 +154,7 @@ def test_banks_add_and_remove_voices_in_one_undo_step_and_keep_their_gaps(page):
     r, panel = page.r, page.panel
     # the menu deletes an LFO through its bank, one undo step; its route stays, dormant
     ui_graph.view_of(panel)
-    assert ui_graph.remove_node(panel, "lfo.2") is None
+    assert answered(panel, ui_graph.remove_node(panel, "lfo.2")) is None
     assert r.lfos.ids() == [1, 3, 4] and "lfo.2.depth" not in r.reg
     view = ui_graph.view_of(panel)
     assert view.node("lfo.2") is None
@@ -166,29 +167,29 @@ def test_banks_add_and_remove_voices_in_one_undo_step_and_keep_their_gaps(page):
     # a lane's envelope is refused, an extra one goes
     ui_graph.view_of(panel)
     depth = len(page.u.stack)
-    assert ui_graph.remove_node(panel, "env.1") == graphview.LANE_ENV_KEPT.format(label="env 1")
+    assert answered(panel, ui_graph.remove_node(panel, "env.1")) == graphview.LANE_ENV_KEPT.format(label="env 1")
     assert r.envs.ids() == [1, 2, 3, 4, 5] and len(page.u.stack) == depth   # no step
     assert ui_graph.voice_refusal(panel, ui_graph.view_of(panel).node("env.5")) is not None
-    nid = ui_graph.add_voice(panel, "env", at=(10, 20))
+    nid = answered(panel, ui_graph.add_voice(panel, "env", at=(10, 20)))
     assert nid == "env.6" and r.envs.ids() == [1, 2, 3, 4, 5, 6]
     page.settle()
     assert ui_graph.view_of(panel).node("env.6").kind == "env"
     assert ui_graph.voice_refusal(panel, ui_graph.view_of(panel).node("env.6")) is None
-    assert ui_graph.remove_node(panel, "env.6") is None and 6 not in r.envs
+    assert answered(panel, ui_graph.remove_node(panel, "env.6")) is None and 6 not in r.envs
     page.settle()
     assert page.u.undo() and r.envs.ids() == [1, 2, 3, 4, 5, 6]
     page.settle()
     assert page.u.undo() and r.envs.ids() == [1, 2, 3, 4, 5]
     # the picker adds an LFO up to the cap, and refuses past it in words
     assert ui_graph.add_refusal(panel, "lfo") is None
-    assert ui_graph.add_voice(panel, "lfo") == "lfo.5"
+    assert answered(panel, ui_graph.add_voice(panel, "lfo")) == "lfo.5"
     page.settle()
     assert page.u.undo() and r.lfos.ids() == [1, 2, 3, 4]
     while r.lfos.can_add():
         r.lfos.add()
     why = graphview.BANK_FULL.format(k=r.lfos.MAX, what="LFOs")
     assert ui_graph.add_refusal(panel, "lfo") == why
-    assert ui_graph.add_voice(panel, "lfo") == why and len(r.lfos) == r.lfos.MAX
+    assert answered(panel, ui_graph.add_voice(panel, "lfo")) == why and len(r.lfos) == r.lfos.MAX
     # a rig with no bank says so
     bare = SimpleNamespace(router=SimpleNamespace(table=r.router.table), reg=r.reg)
     assert ui_graph.add_refusal(bare, "env") == graphview.NO_BANK.format(what="envelope")

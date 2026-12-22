@@ -72,7 +72,7 @@ def edit_of(surface: Any, by: Any, deck: Any) -> graphview.Edit | None:
                        graph=getattr(lp, "graph", None),
                        render=getattr(getattr(deck, "renderer", None), "_graph", None))
     e.loaded_patch = lp
-    e.show = getattr(getattr(lp, "lib", None), "install", None)
+    e.show = getattr(getattr(lp, "lib", None), "meta_state", None)
     slots = surface.outputs if surface.outputs is not None else getattr(deck, "outputs", None)
     e.slots = slots or ()
     return e

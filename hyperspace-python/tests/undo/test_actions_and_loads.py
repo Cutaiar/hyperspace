@@ -106,7 +106,7 @@ def test_a_push_and_its_changes_are_one_step(rig):
 
 def test_undoing_a_tidy_moves_positions_only_within_one_show(stacks):
     """The same show: positions go back. Another show: they are not landed on it."""
-    pr, one = stacks.lib.install, stacks.one
+    pr, one = stacks.lib.meta_state, stacks.one
     pr.layout["lfo.1"] = [1, 2]
     go_stacks(stacks)
     undo.push("tidy", load=True)

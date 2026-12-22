@@ -170,6 +170,7 @@ class _Slot:
     key: tuple | None = None                 # the (frame, t) written into it
     flipped: bool = True                     # what `texture` last returned is an upload
     fbo: moderngl.Framebuffer | None = None  # on `tex`: a rectangle frame's blit lands here
+    buf: moderngl.Buffer | None = None       # the upload's staging buffer: pixels are copied from it on the GPU
 
 
 class MediaTextures:
@@ -212,7 +213,7 @@ class MediaTextures:
         tex = self._owned(slot, tuple(f.size))
         key = (f.frame, f.t)
         if slot.key != key:
-            tex.write(f.pixels)
+            self._upload(slot, tex, f.pixels)
             tex.build_mipmaps()
             slot.key = key
             self.uploads += 1
@@ -244,15 +245,31 @@ class MediaTextures:
             wrappers.popitem(last=False)[1].release()     # the wrapper only: not the source's texture
         return tex
 
+    def _upload(self, slot: _Slot, tex: moderngl.Texture, pixels: np.ndarray) -> None:
+        """`pixels` into `tex` by way of the slot's buffer: the frame goes into
+        fresh buffer storage (`orphan`, so the write never waits on a copy the
+        GPU still reads) and the texture is filled from the buffer by the
+        GPU. A write from memory into a texture is synchronous in Apple's GL:
+        about 11 ms for a 1280 × 720 frame, queued behind the GPU's work."""
+        data = np.ascontiguousarray(pixels)
+        buf = slot.buf
+        if buf is None or buf.size != data.nbytes:
+            if buf is not None:
+                buf.release()
+            buf = slot.buf = self.ctx.buffer(reserve=data.nbytes, dynamic=True)
+        buf.orphan(data.nbytes)
+        buf.write(data)
+        tex.write(buf)
+
     def _owned(self, slot: _Slot, size: tuple[int, int]) -> moderngl.Texture:
         """The channel's own texture at `size`: made again (empty) when the
         size changed."""
         tex = slot.tex
         if tex is None or tuple(tex.size) != size:
-            for res in (slot.fbo, tex):
+            for res in (slot.fbo, tex, slot.buf):
                 if res is not None:
                     res.release()
-            slot.fbo = None
+            slot.fbo = slot.buf = None
             tex = slot.tex = self.ctx.texture(size, 4)
             tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
             tex.repeat_x = tex.repeat_y = False
@@ -356,7 +373,7 @@ class MediaTextures:
         for slots in (self._slots, getattr(self, "_previews", {})):
             for c in [c for c in slots if c not in keep]:
                 slot = slots.pop(c)
-                for res in (slot.fbo, slot.tex):
+                for res in (slot.fbo, slot.tex, slot.buf):
                     if res is not None:
                         res.release()
         for c in [c for c in self._shown if c not in keep]:
@@ -366,7 +383,7 @@ class MediaTextures:
         """Every texture made here, and every wrapper, released; the next
         `texture` uploads afresh."""
         for slot in [*self._slots.values(), *getattr(self, "_previews", {}).values()]:
-            for res in (slot.fbo, slot.tex):
+            for res in (slot.fbo, slot.tex, slot.buf):
                 if res is not None:
                     res.release()
         for tex in getattr(self, "_wrappers", {}).values():

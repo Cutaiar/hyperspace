@@ -8,9 +8,9 @@ gets there from whatever the hardware speaks, one piece per job:
 
   models.py    which controllers exist: a `Model` per kind of pad (its
                USB ids, what it has, what its buttons are called), and
-               `matches` — what a `[[devices]]` entry's ``controller =``
-               picks. A new controller is one `Model` and, if no road
-               reads it yet, one driver.
+               `matches` — what a pad entry's ``controller`` (detection's,
+               `detected.identity`) picks. A new controller is one
+               `Model` and, if no road reads it yet, one driver.
   sony.py      the DualSense / DualSense Edge report format: input over
                USB and Bluetooth decoded into the pad's vocabulary,
                output (light, rumble, triggers, LEDs) encoded, the

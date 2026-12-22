@@ -2,7 +2,7 @@
 
 **APC40-only:** with several MIDI desks listed, this draws
 the first MIDI role's rows (`Bindings.active()` with no role) over
-`apc40spec.LAYOUT` — the APC40 in every install that lists it first. A second
+`apc40spec.LAYOUT` — the APC40 wherever it is the first MIDI desk. A second
 desk (a `generic` profile) has no layout to draw.
 
 A picture of the desk in the control window: every control of
@@ -36,7 +36,7 @@ only, no label (`empty`); its hover still says what the pad is. The hover
 names the control: glyph · param · its label · layer, and Akai's name.
 
 It reads the table through the panel's client, never the port: with no
-MIDI device (or `[midi] enabled = false`) it draws the same picture from
+MIDI device (or MIDI switched off) it draws the same picture from
 the deck's table (`ui_client.PanelClient.desk`, `surface.desks`). The lit
 map is rebuilt only when the read's `mark` moves — the table's layer, its
 serials or its rows changed — and what each control says and shows is

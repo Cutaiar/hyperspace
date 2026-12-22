@@ -25,7 +25,7 @@ and a mix, in the reader (`fx.STACK_HEAD`).
 
 Time is the stack's own clock, in seconds, moved once a frame by the
 renderer's time (`tick`); a frame whose time did not move counts one frame
-at REF_HZ (as the look-back's ring), so a test drawing at one fixed time
+at REF_HZ, so a test drawing at one fixed time
 still sees frames go by, and a reader knows each kept frame's age by that
 clock. What it keeps is what the delay takes: every frame, or at the
 delay's own rate (`delay.<n>.every`: frames, Hz or the tempo), so a delay

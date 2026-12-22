@@ -47,19 +47,6 @@ def test_an_edit_on_disk_to_the_loaded_patch_is_re_applied(tmp_path):
     assert lib.list("view") == ["live", "Renamed"] and lib.error == ""   # still broken: by file
 
 
-def test_an_edit_to_the_open_install_re_applies_it_and_keeps_the_loaded_patch(tmp_path):
-    rig = make(tmp_path)
-    lib = rig.lib
-    p = lib.install.save("Set")
-    lib.poll(now=1.0)
-    shape_of(rig.view).form = 3                                 # the performance, the loadable patch's
-    edit(p, lambda d: (d["tuning"].__setitem__("band.analyzer.gain", 4.0),
-                       d["bank"].__setitem__(0, "RENAMED")))
-    assert lib.poll(now=2.0)
-    assert rig.chain.gain == 4.0 and lib.install.bank[0] == "RENAMED"
-    assert shape_of(rig.view).form == 3                         # an edit re-reads; no startup load
-
-
 def test_our_own_file_operations_are_never_taken_for_edits(tmp_path):
     rig = make(tmp_path)
     lib, reg = rig.lib, rig.reg

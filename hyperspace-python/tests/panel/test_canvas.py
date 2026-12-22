@@ -16,8 +16,9 @@ from support.media_channels import EIGHT
 from support.modulator_wiring import rig as wiring_rig
 from support.node_desk import client_on, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401
-from support.ui_shell import frame
+from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import inner
 from wiredframe import Shows
 
 from hyperspace import devices, graphview, kinect, ui_client, ui_graph, ui_graph_layout
@@ -164,7 +165,7 @@ def test_the_canvas_has_one_node_per_channel_the_patch_has(shell_rig, monkeypatc
     assert graphview.spec_name("rout:channel.e", g) == ("channel.e", None)  # not in the graph
 
     # the page draws a channel the picker makes, and every one the patch has
-    assert ui_graph.add_render(rig.panel, "channel") is None
+    assert answered(rig.panel, ui_graph.add_render(rig.panel, "channel")) is None
     frame(rig.panel, "graph")
     frame(rig.panel, "graph")
     drawn = drawn_ids(rig, monkeypatch)
@@ -454,15 +455,6 @@ def test_a_drop_onto_a_wire_the_page_strokes_is_measured_along_its_points():
     assert ui_graph_layout.cable_near(view, pins, over) is None
 
 
-def test_a_drop_where_two_wires_share_a_line_chooses_neither():
-    """A patch dropped where two wires run together is for neither; where one
-    runs alone, or is clearly the nearer, it is for that one."""
-    a, b = graphview.VCable("a", "x", "y"), graphview.VCable("b", "x", "z")
-    assert ui_graph.shared_drop([(0.0, a), (0.0, b)]) is None
-    assert ui_graph.shared_drop([(0.0, a), (ui_graph.ONTO_TIE + 3.0, b)]) is a
-    assert ui_graph.shared_drop([(2.0, b)]) is b
-
-
 def test_a_bundles_stripes_sit_inside_its_wire_at_even_steps():
     """A bundle's stripes sit one step apart along its wire, and each has two
     sides on the wire's two edges, so none of it shows past the wire."""
@@ -553,8 +545,10 @@ def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig,
     frame(panel, "graph")
     client = ui_client.of(panel)
     asks = []
-    real = client.api.graph
-    monkeypatch.setattr(client.api, "graph", lambda by, opened=(): (asks.append(1), real(by, opened))[1])
+    api = inner(client.api)                     # read whole in process, or as JSON over the wire
+    for name in ("graph", "graph_json"):
+        real = getattr(api, name)
+        monkeypatch.setattr(api, name, lambda *a, real=real, **k: (asks.append(1), real(*a, **k))[1])
     view = ui_graph.view_of(panel)
     p = next(q for q in shell_rig.reg if q.modulatable and not q.alias
              and ui_graph.view_of(panel).pins.get(f"mod:{q.id}"))
@@ -562,6 +556,6 @@ def test_a_drags_refusal_keeps_the_frames_read_and_a_landing_drops_it(shell_rig,
         client.would(Command("connect", f"mod:{p.id}", {"from": "out:lane@analyzer:3"}))
         assert ui_graph.view_of(panel) is view
     assert asks == []
-    ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}")
+    answered(panel, ui_graph.connect(panel, "out:lane@analyzer:3", f"mod:{p.id}"))
     assert any(c.dst_port == f"mod:{p.id}" for c in ui_graph.view_of(panel).cables)
     assert len(asks) == 1

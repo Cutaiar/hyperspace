@@ -28,8 +28,8 @@ after a hot reload or after an analyzer's trackers are made afresh at its
 source's rate (getters go through ``Listener.chain``, not a captured analyzer).
 
 Two flags say what a param is *for*: ``persist`` (it belongs in a
-snapshot — a loadable patch's values when its group is performance, a project's
-meta controller part when it is meta controller, `part_of`; off for transient UI state,
+snapshot — a loadable patch's values when its group is performance, the meta
+controller's values when it is meta controller, `part_of`; off for transient UI state,
 transport and triggers) and ``modulatable``
 (a continuous source such as an audio lane may drive it — off for things
 like which screen the output is on). An ``alias`` (band.sel.*, band.ctl.*) is neither.
@@ -87,11 +87,21 @@ from .fx import declare as declare_fx
 from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
-from .nodespec import INSTANCES_KEYS
-from .paramspec import GUIDE_KIND, KEY_GROUP, PAN_FLIP, PLANE_NAMES, RAW_STEPS, Kind, Widget
+from .nodespec import FACE_SPREADS, INSTANCES_KEYS
+from .paramspec import (
+    FACE_TURNS,
+    GUIDE_KIND,
+    KEY_GROUP,
+    PAN_FLIP,
+    PLANE_NAMES,
+    RAW_STEPS,
+    Kind,
+    Widget,
+)
 from .tapers import Taper
 from .tapers import clamp as _clamp
 from .view import (
+    BODYMASK_BODIES,
     BODYMASK_FEATHER,
     BODYMASK_GROW,
     BODYMASK_QUADS,
@@ -108,10 +118,13 @@ from .view import (
     KEY_KNOBS,
     KEY_MEASURES,
     KEY_RAMPS,
+    LEVELS_MOST,
     MATTE_FEATHER,
     MATTE_FROM,
     N_MOD,
     PATTERN_KIND,
+    RATIO_LEAST,
+    RATIO_MOST,
     RESIZE_ASPECTS,
     RESIZE_FILTERS,
     RESIZE_FITS,
@@ -216,7 +229,7 @@ SHARED_META_IDS = ("app.restart", "edit.undo", "edit.redo", "seq.page", "seq.sel
 # step and no dirty dot
 POSE_IDS = tuple(f"{SHAPE}.phase.{name}" for name in PLANE_NAMES)
 # the meta controller's params that are one per `Deck`. They
-# close over one deck (`preset.*` its `DeckInstall`, `deck.chase` its registry's
+# close over one deck (`preset.*` its `DeckMetaState`, `deck.chase` its registry's
 # `chasing`, `totem.*` and `poi.*` their `on_reg`), so they cannot be a shared meta param,
 # which `Registry.add` makes one object on every deck. They count as the meta controller's
 # for `routing.meta_refusal` and the one-layer test, and stay each deck's own object.
@@ -307,7 +320,7 @@ class Param:
     # no further, nothing is written. None: nobody asks
     touched: Callable[[float], bool] | None = field(repr=False, default=None)
     # what the param is for
-    persist: bool = True         # belongs in a snapshot: a loadable patch or a project's session (part_of)
+    persist: bool = True         # belongs in a snapshot: a loadable patch or the meta controller's values (part_of)
     modulatable: bool = True     # a lane may drive it; never on a meta param (`__post_init__`)
     alias: bool = False          # a view onto another param (band.sel.*)
     # modulation state — runtime only
@@ -1424,7 +1437,7 @@ class MetaRegistry(Registry):
     here is added to or removed from every deck at once, in the order it
     came. A patch param is refused: it is a deck's."""
 
-    # the launch readings of the sticks' dials ({"L": …, "R": …}; `app._dial_launch`), set
+    # the launch readings of the sticks' dials ({"L": …, "R": …}; `gamepad.DIAL_DEFAULT`, app.py), set
     # before any deck's registry is built: where each deck's start, and so the fresh values
     # a loadable patch naming none gets. None: `DIAL_SIDES`'s defaults
     dial_launch: dict[str, str] | None = None
@@ -1432,14 +1445,14 @@ class MetaRegistry(Registry):
     def __init__(self):
         super().__init__()
         self._decks: list[Any] = []       # weak references to the following registries
-        # values of analyzers this environment does not list yet, by id
+        # values of analyzers the device registry does not list yet, by id
         # (`hold`): landed when the analyzer is listed (`build_meta`)
         self.held: dict[str, Any] = {}
 
     def hold(self, values: dict[str, Any]) -> list[str]:
         """Keep each value of `values` that is an analyzer device's
-        (`is_analyzer_id`) until that analyzer is listed — a show's tuning
-        lands before the devices open; returns the ids it did not keep."""
+        (`is_analyzer_id`) until that analyzer is listed — the meta controller's
+        tuning lands before the devices open; returns the ids it did not keep."""
         held = self.__dict__.setdefault("held", {})
         rest = []
         for pid, v in values.items():
@@ -1896,6 +1909,27 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                  hi=float(INST_PERIOD), wrap=True, widget="knob",
                  fmt=lambda v: f"phase {v:.2f}", group=g,
                  persist=False, tip="Where the motion is in its turn right now.")
+    r.continuous(f"{name}.levels", label("Levels"), *_attr(st, "levels"), lo=1,
+                 hi=LEVELS_MOST, integer=True,
+                 fmt=lambda v: "1 level · not nested" if int(v) <= 1 else f"{int(v)} levels",
+                 group=g,
+                 tip="Nest the field in itself: this many of it about its centre, each "
+                     "smaller than the one outside it by Ratio. One copy nests a shape "
+                     "inside itself; a grid or a lattice nests the whole field. 1 is the "
+                     "field alone.")
+    r.continuous(f"{name}.ratio", label("Ratio"), *_attr(st, "ratio"),
+                 lo=RATIO_LEAST, hi=RATIO_MOST,
+                 fmt=lambda v: f"ratio {v:.3f}", group=g,
+                 tip="Each level's size against the one outside it.")
+    r.continuous(f"{name}.dive", label("Dive"), *_attr(st, "dive"), lo=-4.0, hi=4.0,
+                 fmt=lambda v: f"dive {v:+.2f} levels/s", group=g, widget="knob",
+                 tip="How fast the view falls into the nest, in levels a second: each "
+                     "level grows into the place of the one outside it, without end. "
+                     "Negative climbs out.")
+    # where the dive is: integrated by the host like `phase`
+    r.continuous(f"{name}.depth", label("Depth"), *_attr(st, "depth"), lo=0.0, hi=1.0,
+                 wrap=True, widget="knob", fmt=lambda v: f"depth {v:.2f}", group=g,
+                 persist=False, tip="Where the dive is between one level and the next.")
 
 
 # ---- the point clouds' values ----
@@ -1931,11 +1965,12 @@ NODE_PADS: dict[str, tuple[NodePad, ...]] = {
 _SHAPE_KEYS = ("form", "bright", "speed", "depth4", *(f"plane.{n}" for n in PLANE_NAMES),
                "points", "lines", "points_alpha", "lines_alpha", "screen_strokes",
                "frac_detail", "frac_far", "frac_near", "frac_dive", "frac_top",
-               "frac_additive", "faces", "faces_opacity", "three_d", "rotate",
+               "frac_additive",
+               "faces", "faces_opacity", "three_d", "rotate",
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
                "reset_w", "scale", "position.x", "position.y", "position.z", "orientation.x",
                "orientation.y", "orientation.z", "reset",
-               "face_map")
+               "face_map", "face_inputs", "face_turn", "face_settle")
 
 
 def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
@@ -2112,12 +2147,30 @@ def _shape_place(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
 
 
 def _shape_face_map(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
-    """How the shape's faces show a picture wired into them (`face_map`)."""
+    """How the shape's faces show a picture wired into them (`face_map`), and
+    how several spread over them (`face_inputs`)."""
     r.enum(f"{sid}.face_map", "Faces show", *_attr(st, "face_map"), FACE_MAPS, group="view",
            tip="How a picture wired into the faces sits on the shape: per face, every "
                "face carries the whole picture and it turns with the shape; screen, "
                "the faces are windows onto one picture that stays still while the "
                "shape moves across it.")
+    r.enum(f"{sid}.face_inputs", "Face inputs", *_attr(st, "face_inputs"), FACE_SPREADS,
+           group="view",
+           tip="How the pictures wired into faces, faces2, faces3 and faces4 spread over "
+               "the faces: all, the first on every face; alternate, the first two on "
+               "alternate faces; cycle, every wired picture in turn.")
+    r.enum(f"{sid}.face_turn", "Face turn", *_attr(st, "face_turn"), FACE_TURNS,
+           group="view",
+           tip="Fixed: each face's picture is fixed to the face and turns with it. "
+               "Upright: every face's picture reads upright on screen, so faces that "
+               "trade places show it the same way up, but it turns on a face as the "
+               "shape spins. Hand-off: a face that is seen keeps its picture fixed; "
+               "a dim or inner face turns, unseen, to match the faces that are seen, "
+               "so it arrives lined up when it comes to the front.")
+    r.continuous(f"{sid}.face_settle", "Hand-off settle", *_attr(st, "face_settle"),
+                 lo=0.05, hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group="view",
+                 tip="How long a hidden face takes to turn most of the way to match "
+                     "the seen faces (hand-off only).")
 
 
 def _shape_params(r: Registry, name: str, st: ShapeState) -> None:
@@ -2425,12 +2478,15 @@ def _handmask_param(r: Registry, name: str, st: HandMaskState, pid: str,
 
 # ---- the body masks' values ----
 BODYMASK_GROUP = "bodymask"
-_BODYMASK_KEYS = ("quad", "grow", "feather", "invert")
+_BODYMASK_KEYS = ("quad", "body", "grow", "feather", "invert")
 
 
 _BODYMASK_TIPS = {
     "quad": "Which of the body's joints {name}'s polygon joins: both hands and both feet, "
             "the shoulders and hips, the hands and shoulders, or the head, hands and feet.",
+    "body": "Whose body {name} follows: the first person Apple Vision finds in the Kinect v2's "
+            "picture (the one found in the most frames), or the skeleton fitted to the cloud. "
+            "A Kinect that finds no people (the 360) gives its fitted skeleton either way.",
     "grow": "Pushes {name}'s polygon out by this many pixels, or pulls it in (negative).",
     "feather": "The width of {name}'s soft edge, in pixels: 0 keeps a crisp edge.",
     "invert": "{name} passes outside the body's polygon instead of inside it.",
@@ -2439,13 +2495,17 @@ _BODYMASK_TIPS = {
 
 def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
                     key: str) -> None:
-    """A body mask's param `key` (`quad` (an enum over `BODYMASK_QUADS`' names), `grow`
+    """A body mask's param `key` (`quad` (an enum over `BODYMASK_QUADS`' names), `body`
+    (an enum over `BODYMASK_BODIES`' words), `grow`
     ±`BODYMASK_GROW` px, `feather` 0–`BODYMASK_FEATHER` px and `invert`)."""
     label = f"{name} {key}"
     tip = _BODYMASK_TIPS[key].format(name=name)
     got = _attr(st, key)
     if key == "quad":
         r.enum(pid, label, *got, [q for q, _ in BODYMASK_QUADS], group=BODYMASK_GROUP,
+               tip=tip)
+    elif key == "body":
+        r.enum(pid, label, *got, [w for w, _ in BODYMASK_BODIES], group=BODYMASK_GROUP,
                tip=tip)
     elif key == "invert":
         r.toggle(pid, label, *got, group=BODYMASK_GROUP, tip=tip)
@@ -2684,8 +2744,8 @@ def build_registry(view, control, audio, bank=None, fx=None,
     effects' values, the dream's among them, `dream.<n>.*`) — a
     fresh one stands in when there is no renderer — and `media` (media.channels.MediaState, the
     channels the ``channel.<c>.*`` params write; kept as ``r.media``, the
-    one the loadable patch's bins and the renderer read). `bank` is the open project
-    (library.Install), whose loadable patch slots the ``preset.*`` params
+    one the loadable patch's bins and the renderer read). `bank` is the meta controller
+    (library.MetaState), whose loadable patch slots the ``preset.*`` params
     load, save and cycle. `restart` is the host's request to
     restart the process (``app.restart``; app.py polls a flag) — a no-op
     without a host. The panel adds nothing: its own state is no param.
@@ -2782,8 +2842,8 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
 
     # ---- the analyzer devices ----
     # One block per analyzer the engine lists (`AudioEngine.listed`), each
-    # under ``band.<id>.``, group `analyzer`: its layout as text (what a
-    # show saves; landing it rebuilds this block), its three master knobs,
+    # under ``band.<id>.``, group `analyzer`: its layout as text (what the
+    # meta controller keeps; landing it rebuilds this block), its three master knobs,
     # a strip per band and each band's reset.
     def analyzer_params(lst) -> None:
         g = "analyzer"
@@ -2807,7 +2867,7 @@ def build_meta(control, audio, restart=None, media=None) -> MetaRegistry:
 
         r.text(f"{pre}.layout", f"{lst.label} layout",
                lambda: json.dumps(ch().layout(), sort_keys=True), set_layout, group=g,
-               tip="The analyzer's bands, where each listens. Saved with the show.")
+               tip="The analyzer's bands, where each listens. Kept by the meta controller.")
         master_params(pre, lst.label, ch, g)
         for i, name in enumerate(ch().band_names):
             band_params(f"{pre}.{i}", (lambda i=i: i),
@@ -2991,7 +3051,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
     media channels' (`media`, the deck's `Channels`), the
     shape's look, spin and placement, the clouds' and the hands' looks, the
     effects (the dream among them), the macros — and the bank's
-    (`bank`, the show's loadable patch slots, which load into this deck), on a
+    (`bank`, the meta controller's loadable patch slots, which load into this deck), on a
     registry that follows `meta_reg` (the meta controller's params by reference: one
     `Param` in every deck). `meta_reg` None: a fresh one of its own. The
     other arguments are `build_registry`'s."""
@@ -3077,7 +3137,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                          "own from → to. Own it with a hand or LFO to ride the depths.")
 
     # ---- the loadable patch bank ----
-    if bank is not None:                   # library.Install: the bank of loadable patch names
+    if bank is not None:                   # library.MetaState: the bank of loadable patch names
         g = "preset"
         names = lambda: [n or f"SLOT {k + 1}" for k, n in enumerate(bank.bank)]
         # active is −1 until a loadable patch loads: no choice selected, no LED lit
@@ -3093,7 +3153,7 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                # SAVE held and a pad tapped: a new loadable patch into
                # that slot, filled or empty; the old loadable patch stays listed
                save_into=bank.save_into,
-               tip="The install's twenty-four pads: the desk's clip rows 1, 4 and 5, the "
+               tip="The meta controller's twenty-four pads: the desk's clip rows 1, 4 and 5, the "
                    "first eight on F1–F8. Each one points at a patch — the whole "
                    "performance: the look, its routes, its LFOs and macros, never the "
                    "tempo, the hands or the analyzer. Hold SAVE (track 8's clip stop) "
@@ -3151,11 +3211,11 @@ def build_patch(view, bank=None, fx=None, media=None, *,
                   tip="Load the patch before the one on air onto the deck off air and fade "
                       "the room into it, over the crossfader's seconds. The D-pad's ← on a "
                       "DualSense Edge.")
-        # home: the show's startup loadable patch. Lit
-        # while the show names one — the light the desk's OVERDUB shows
+        # home: the meta controller's startup loadable patch. Lit
+        # while it names one — the light the desk's OVERDUB shows
         r.trigger("preset.home", "Home", bank.home, group=g,
                   lit=lambda: bool(bank.startup),
-                  tip="Home: load this install's startup patch into the deck off air — "
+                  tip="Home: load the meta controller's startup patch into the deck off air — "
                       "the Home key (fn ← on a laptop) and OVERDUB (B11) on the desk. "
                       "The room does not move. The line at the foot of the window says "
                       "whether ⌘Z takes it back.")

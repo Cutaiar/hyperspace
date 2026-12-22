@@ -28,7 +28,7 @@ JOYCON, EDGE = models.MODELS["joycon-l"], models.MODELS["edge"]
 # ---------------------------------------------------------------- the factory table
 
 def meta_rows() -> list[Binding]:
-    """The factory table's rows a bindings.json keeps."""
+    """The factory table's rows the meta controller keeps (`meta.desk`)."""
     return [b for b in Bindings.factory().bindings if routing.is_meta_row(b)]
 
 
@@ -218,7 +218,7 @@ def note(on: bool, number: int = 94, channel: int = 0):
 
 
 def row_on_desk(rig, src: str = "note:0:94") -> Binding:
-    """A person's row on a desk button, as `bindings.json` may hold one."""
+    """A person's row on a desk button, as `meta.desk` may hold one."""
     return rig.table.add(Binding(src, CHASE_PARAM, "momentary"))
 
 

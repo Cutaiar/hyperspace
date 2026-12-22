@@ -4,17 +4,16 @@ the callback by hand. Where a voice's level matters the soundtrack is a
 ramp, each sample's value its own place in the clip, so what comes out is
 the read head."""
 
-import tracemalloc
 from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
+from support.allocations import peaks
 from support.media_mixer import DT, Factory, FakeTrack, opened, rig, track
 
 from hyperspace.media import mixer as M
 from hyperspace.media.transport import Transport
 from hyperspace.media.video import AUDIO_RATE, Soundtrack, _Window
-from hyperspace.surface import media as surface_media
 
 N = M.BLOCK
 SCALE = 1e-6            # a ramp's value per sample: 1e6 samples before it clips (21 s)
@@ -162,6 +161,9 @@ def test_a_voice_whose_read_raises_is_silence_counted_once():
 
 
 def test_a_read_error_is_counted_but_only_a_failed_stream_warns():
+    # not at the top: `peaks` imports this file in a child, which needs no surface
+    from hyperspace.surface import media as surface_media
+
     m, _, f = rig("shared:a.mp4", raises=("shared:a.mp4",))
     m.channels["a"].play_audio = True
     m.poll(DT, 0.0)
@@ -209,12 +211,10 @@ def test_an_extreme_rate_or_a_tiny_loop_never_reads_past_the_block(case):
         assert p.min() >= 0 and p.max() < 0.05 * AUDIO_RATE
 
 
-@pytest.mark.parametrize("short", [0, 240])
-def test_the_callback_allocates_nothing_once_warm(short):
+def _warm_callback(probe, short):
     """Rate 1.37 with a wrap in the block and a gain moving: the worst of
-    it, and with a seam to bridge (`short`). Every array the callback touches
-    is kept; python's small objects (a float, a view) come and go. A real
-    `Soundtrack`: the fake allocates."""
+    it, and with a seam to bridge (`short`). A real `Soundtrack`: the fake
+    allocates."""
     st = Soundtrack("nothing.mov")
     st._win = _Window(0, _ramp_data(0, AUDIO_RATE - short))
     st.whole = True
@@ -222,29 +222,68 @@ def test_the_callback_allocates_nothing_once_warm(short):
     d.rate = 1.37
     d.play(10)
     out = np.zeros((N, 2), np.float32)
-    tracemalloc.start()
-    try:
-        for k in range(200):
-            d.gain = 0.5 + 0.5 * (k % 2)
-            if k % 3 == 0:
-                d.frame()               # (the frame thread's own, not the callback's)
-            tracemalloc.reset_peak()
-            base = tracemalloc.get_traced_memory()[0]
-            d.mx._callback(out, N, None, None)
-            peak = tracemalloc.get_traced_memory()[1] - base
-            assert peak < 2 * N, f"{peak} bytes: a block's array would be {N * 8}"
-        # a block of another size is warmed once, then allocates nothing
-        big = np.zeros((512, 2), np.float32)
-        d.mx._callback(big, 512, None, None)
-        for _ in range(20):
-            tracemalloc.reset_peak()
-            base = tracemalloc.get_traced_memory()[0]
-            d.mx._callback(big, 512, None, None)
-            peak = tracemalloc.get_traced_memory()[1] - base
-            assert peak < 2 * 512, f"{peak} bytes: a block's array would be {512 * 8}"
-    finally:
-        tracemalloc.stop()
-    assert d.mx.errors == 0
+    for k in range(200):
+        d.gain = 0.5 + 0.5 * (k % 2)
+        if k % 3 == 0:
+            d.frame()               # (the frame thread's own, not the callback's)
+        probe(f"block {k}", lambda: d.mx._callback(out, N, None, None), 2 * N)
+    big = np.zeros((512, 2), np.float32)
+    d.mx._callback(big, 512, None, None)        # a block of another size: warmed once
+    for k in range(20):
+        probe(f"512-frame block {k}", lambda: d.mx._callback(big, 512, None, None), 2 * 512)
+    if d.mx.errors:
+        raise AssertionError(f"{d.mx.errors} read errors")
+
+
+def _allocates_per_block(probe, kind):
+    """A stand-in callback that allocates what a real one must not: a list,
+    or a numpy temporary made and freed within one statement."""
+    out = np.zeros((N, 2), np.float32)
+    mix = np.zeros((N, 2), np.float32)
+
+    def callback():
+        if kind == "list":
+            scratch = [0.5] * N
+            out[0, 0] = scratch[-1]
+        else:
+            out[:] = mix * 0.5
+
+    callback()
+    probe("block", callback, 2 * N)
+
+
+def over(records):
+    """What reached its limit: the first such call by name and where it
+    allocated, then how many more and their largest peak. Empty if none."""
+    hit = [r for r in records if r["peak"] >= r["limit"]]
+    if not hit:
+        return ""
+    said = [f"{hit[0]['label']}: {hit[0]['peak']} bytes (limit {hit[0]['limit']})", *hit[0]["where"]]
+    if len(hit) > 1:
+        said.append(f"and {len(hit) - 1} more, up to {max(r['peak'] for r in hit[1:])} bytes")
+    return "\n".join(said)
+
+
+@pytest.mark.parametrize("short", [0, 240])
+def test_the_callback_allocates_nothing_once_warm(short):
+    """Each warm block's peak, under a limit a quarter of one block's array
+    (N stereo float32 frames is N x 8 bytes): every array the callback
+    touches is kept, and python's small objects (a float, a view) come and
+    go. The blocks run in a child interpreter with only its main thread
+    (`support.allocations`), because tracemalloc's peak counts every
+    thread's allocations, and a snapshot filtered to the callback's frames
+    would miss a block built and freed inside it."""
+    records = peaks(__name__, "_warm_callback", short=short)
+    assert len(records) == 220
+    assert not over(records), over(records)
+
+
+@pytest.mark.parametrize(("kind", "line"), [("list", "scratch = [0.5] * N"),
+                                            ("temporary", "out[:] = mix * 0.5")])
+def test_an_allocation_in_the_callback_is_caught_and_named(kind, line):
+    said = over(peaks(__name__, "_allocates_per_block", kind=kind))
+    assert said.startswith("block: ") and line in said, said
+    assert int(said.splitlines()[1].split()[2]) >= N * 8, said
 
 
 def test_the_mix_lands_in_the_analyzers_ring_as_heard():

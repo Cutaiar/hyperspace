@@ -1,4 +1,8 @@
-# Decision register — the open decisions
+# Decision register
+
+A record of decisions as they were registered: each row as it was asked, recommended and answered at the time, kept unrewritten. It is history, not the rules: the decisions in force are in [`DECISIONS.md`](DECISIONS.md), and where a row here and DECISIONS or the code disagree, they win.
+
+**Still open**: the rows whose answer reads pending or open — 310, 687, 704, 712–714, 757, 770, 772, 774–777, 780, 783–785, 788–789, 791, 809, 818–822, 833–836, 901, 1001–1002, 1004, 1007, 1018, 1020–1029, 1040–1044, 1060–1061, 1105, 1178 and 1202–1229 (1215, 1216 and 1220 built on the owner's design with their details pending). Every other row is answered, most of them by the bulk acceptance below.
 
 **Bulk acceptance, 2026-11-06.** The owner accepted every row still marked pending, in one nod and without reading each: "these were bulk accepted by Dan and not really reviewed that heavily". Such a row says so in the table, and the table overrules an `Answer` line in its section. Rows 417, 609 and 751 were kept out for the owner to see. A bulk-accepted row should be easy to reopen. **Rows 417, 609 and 751 were answered the same day: for them too the table overrules the section.**
 
@@ -66,8 +70,9 @@ plain words, by hardware, are in [`TESTING-GUIDE.md`](TESTING-GUIDE.md)
 
 Decisions already settled, and these rows once kept, are in
 [`DECISIONS.md`](DECISIONS.md); a row there marked "row N" points here.
-When you answer a row: keep → mark it "owner" in DECISIONS and delete it
-here; overturn → the change, then the same.
+When an open row is answered, its answer goes in its last column here
+and DECISIONS is made to say what is in force: keep → its DECISIONS row
+says "owner"; overturn → the change, and DECISIONS rewritten to it.
 
 ## Answer sheet
 

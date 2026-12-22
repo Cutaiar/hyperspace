@@ -1,0 +1,219 @@
+{
+  "built": [
+    "cpu",
+    "opengl",
+    "opencl",
+    "opencl-kde"
+  ],
+  "seconds": 8.0,
+  "cases": [
+    {
+      "pipeline": "cpu",
+      "thread": "main",
+      "colour": false,
+      "opened": true,
+      "open_s": 1.13,
+      "used": "cpu",
+      "frames": 120,
+      "fps": 15.01,
+      "gaps_ms": {
+        "p50": 64.11,
+        "p95": 80.06,
+        "max": 91.83
+      },
+      "cpu_cores": 0.56,
+      "resample_ms": 1.033,
+      "read_share": 0.741,
+      "close_s": 4.146
+    },
+    {
+      "pipeline": "cpu",
+      "thread": "main",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.829,
+      "used": "cpu",
+      "frames": 120,
+      "fps": 15.01,
+      "gaps_ms": {
+        "p50": 64.0,
+        "p95": 80.3,
+        "max": 81.21
+      },
+      "cpu_cores": 0.63,
+      "resample_ms": 1.021,
+      "read_share": 0.741,
+      "colour_frames": 111,
+      "colour_fps": 14.98,
+      "close_s": 4.248
+    },
+    {
+      "pipeline": "cpu",
+      "thread": "background",
+      "colour": false,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "cpu",
+      "thread": "background",
+      "colour": true,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "opengl",
+      "thread": "main",
+      "colour": false,
+      "opened": true,
+      "open_s": 1.097,
+      "used": "opengl",
+      "frames": 235,
+      "fps": 29.94,
+      "gaps_ms": {
+        "p50": 32.03,
+        "p95": 47.97,
+        "max": 64.98
+      },
+      "cpu_cores": 0.12,
+      "resample_ms": 1.157,
+      "read_share": 0.738,
+      "close_s": 4.138
+    },
+    {
+      "pipeline": "opengl",
+      "thread": "main",
+      "colour": true,
+      "opened": true,
+      "open_s": 0.903,
+      "used": "opengl",
+      "frames": 240,
+      "fps": 30.0,
+      "gaps_ms": {
+        "p50": 32.05,
+        "p95": 47.89,
+        "max": 49.37
+      },
+      "cpu_cores": 0.25,
+      "resample_ms": 1.067,
+      "read_share": 0.738,
+      "colour_frames": 112,
+      "colour_fps": 15.05,
+      "close_s": 4.261
+    },
+    {
+      "pipeline": "opengl",
+      "thread": "background",
+      "colour": false,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "opengl",
+      "thread": "background",
+      "colour": true,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "opencl",
+      "thread": "main",
+      "colour": false,
+      "opened": true,
+      "open_s": 1.089,
+      "used": "opencl",
+      "frames": 234,
+      "fps": 30.03,
+      "gaps_ms": {
+        "p50": 32.04,
+        "p95": 48.02,
+        "max": 48.74
+      },
+      "cpu_cores": 0.09,
+      "resample_ms": 1.09,
+      "read_share": 0.741,
+      "close_s": 4.155
+    },
+    {
+      "pipeline": "opencl",
+      "thread": "main",
+      "colour": true,
+      "opened": false,
+      "exit": -11,
+      "signal": "SIGSEGV",
+      "stderr": "2026-12-14 17:03:46.700 Python[24602:236591744] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState\n"
+    },
+    {
+      "pipeline": "opencl",
+      "thread": "background",
+      "colour": false,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "opencl",
+      "thread": "background",
+      "colour": true,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "opencl-kde",
+      "thread": "main",
+      "colour": false,
+      "opened": true,
+      "open_s": 0.998,
+      "used": "opencl-kde",
+      "frames": 238,
+      "fps": 30.16,
+      "gaps_ms": {
+        "p50": 32.08,
+        "p95": 47.83,
+        "max": 49.78
+      },
+      "cpu_cores": 0.1,
+      "resample_ms": 1.334,
+      "read_share": 0.79,
+      "close_s": 4.138
+    },
+    {
+      "pipeline": "opencl-kde",
+      "thread": "main",
+      "colour": true,
+      "opened": false,
+      "exit": -11,
+      "signal": "SIGSEGV",
+      "stderr": "2026-12-14 17:04:22.295 Python[25537:236596282] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState\n"
+    },
+    {
+      "pipeline": "opencl-kde",
+      "thread": "background",
+      "colour": false,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    },
+    {
+      "pipeline": "opencl-kde",
+      "thread": "background",
+      "colour": true,
+      "opened": false,
+      "exit": -5,
+      "signal": "SIGTRAP",
+      "stderr": ""
+    }
+  ]
+}

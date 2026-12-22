@@ -95,6 +95,26 @@ def test_pixels_upload_only_when_the_frame_moves(ctx):
     mt.release()
 
 @pytest.mark.slow
+def test_pixels_reach_the_texture_through_the_staging_buffer(ctx):
+    """An uploaded frame is written into the texture from the slot's buffer
+    (not from memory), the buffer kept while the size holds, made again when
+    it changes, and every frame's pixels land whole."""
+    from hyperspace.media_tex import MediaTextures
+
+    mt = MediaTextures(ctx)
+    tex = mt.texture("a", MediaFrame(_rgba(8, 4, (10, 20, 30)), 1.0, 0))
+    buf = mt._slots["a"].buf
+    assert buf is not None and buf.size == 8 * 4 * 4
+    assert np.frombuffer(tex.read(), np.uint8)[:4].tolist() == [10, 20, 30, 255]
+    tex = mt.texture("a", MediaFrame(_rgba(8, 4, (40, 50, 60)), 1.5, 1))
+    assert mt._slots["a"].buf is buf
+    assert np.frombuffer(tex.read(), np.uint8)[:4].tolist() == [40, 50, 60, 255]
+    tex = mt.texture("a", MediaFrame(_rgba(16, 8, (70, 80, 90)), 2.0, 2))
+    assert mt._slots["a"].buf is not buf and mt._slots["a"].buf.size == 16 * 8 * 4
+    assert np.frombuffer(tex.read(), np.uint8)[:4].tolist() == [70, 80, 90, 255]
+    mt.release()
+
+@pytest.mark.slow
 def test_a_gpu_frame_is_wrapped_never_uploaded(ctx):
     """A GPU frame (Syphon's) is the source's own texture, wrapped
     (`ctx.external_texture`), never copied; wrapping it again is free and

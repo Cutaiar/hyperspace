@@ -267,6 +267,18 @@ def put(prog: moderngl.Program, name: str, value) -> None:
         u.value = value
 
 
+# the face programs' picture units, face inputs 1 … 4 (`u_pic` … `u_pic4`):
+# unit 0 is the pattern's media layer's
+FACE_UNITS = (1, 2, 3, 4)
+FACE_SAMPLERS = ("u_pic", "u_pic2", "u_pic3", "u_pic4")
+
+
+def bind_face_units(prog: moderngl.Program) -> None:
+    """A face program's picture samplers on their units (`FACE_UNITS`)."""
+    for name, unit in zip(FACE_SAMPLERS, FACE_UNITS):
+        put(prog, name, unit)
+
+
 def blend(ctx: moderngl.Context, func: tuple) -> None:
     """`ctx.blend_func = func` (moderngl's stubs give it no setter)."""
     cast(Any, ctx).blend_func = func
@@ -348,7 +360,7 @@ class CellDraw:
             if self.face is not None:
                 self.face.release()
             self.face, self._face_fs = prog, face_fs
-            put(prog, "u_pic", 1)
+            bind_face_units(prog)
         return self.face
 
     def meshes(self, spec: fractal.Fractal, name: str) -> Meshes:

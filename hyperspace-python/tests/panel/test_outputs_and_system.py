@@ -216,7 +216,7 @@ def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tm
     rig.panel.devices = devices.DeviceRegistry([])
     # an empty list says so, and the patch's wanted devices still stand as dashed tiles
     assert {t.state for t in shown()} == {"missing"}
-    assert "no devices — drag one from the player board's tray" in words()
+    assert "no devices — plug one in" in words()
     monkeypatch.undo()
 
     # the loud lines stand at the section's top, before PERFORMANCE
@@ -419,7 +419,7 @@ def test_the_video_sound_line_shows_only_while_true(tmp_path, monkeypatch, on, m
 
 def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  # noqa: F811
     panel, lib, reg = rig.panel, rig.lib, rig.reg
-    proj = lib.install
+    proj = lib.meta_state
     clock = [1000.0]
     monkeypatch.setattr(ui.time, "monotonic", lambda: clock[0])
     page_frame(panel, SHAPE_BODY)                                      # the first look only remembers
@@ -443,8 +443,8 @@ def test_the_footer_shows_each_library_line_once_per_saying(rig, monkeypatch):  
     for _ in range(2):                                        # a status as well
         clock[0] += ui.MESSAGE_S + 1
         assert panel._message() == ("", False)
-        proj.save("MINE")
-        assert panel._message() == ("install: saved MINE", False)
+        lib.say("saved MINE")
+        assert panel._message() == ("saved MINE", False)
     # a line assigned in the same words every frame is not said again, and clears on time
     clock[0] += ui.MESSAGE_S + 1
     frame(panel, SHAPE_BODY)

@@ -139,6 +139,21 @@ def test_every_output_is_applied_and_keys_poll_from_every_window(fake):
     assert keys.pressed(g.KEY_B)
 
 
+def test_the_palettes_chord_gives_the_panels_window_the_keyboard(monkeypatch):
+    """Pressed in a render window, ⌘K leaves the keyboard there, and the
+    palette's field and its Esc are the panel window's."""
+    focused: list[str] = []
+    monkeypatch.setattr(app.glfw, "focus_window", focused.append)
+    h = _host([], pressed=(app.glfw.KEY_K,), super_=True)
+    h.keys.ctrl_win = "ctrl"
+    app.frame(h, 0.0, 1 / 60, 60.0)
+    assert focused == ["ctrl"]
+    h = _host([], pressed=(app.glfw.KEY_K,))        # bare K is no chord of the palette's
+    h.keys.ctrl_win = "ctrl"
+    app.frame(h, 0.0, 1 / 60, 60.0)
+    assert focused == ["ctrl"]
+
+
 def test_a_hot_reload_runs_with_the_render_context_current():
     """`reloader.poll()` runs with the render context current, so
     `on_reload`'s vertex arrays and framebuffers are built in it."""

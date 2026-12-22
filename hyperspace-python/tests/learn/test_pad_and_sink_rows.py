@@ -1,5 +1,5 @@
 # ruff: noqa: F811 — the fixture `rig` is support.pad_learn's, taken as an argument
-"""Meta rows in bindings.json: pad button and D-pad learns, and Learn sink."""
+"""Meta rows in the desk's table: pad button and D-pad learns, and Learn sink."""
 
 import json
 from types import SimpleNamespace as NS
@@ -59,7 +59,7 @@ def _rig(tmp_path):
     audio, _ = engine(chain=chain)
     control = Control(audio)
     reg = build_registry(ViewState(), control, audio, None)
-    table = Bindings.load(tmp_path / "bindings.json")
+    table = Bindings.load(tmp_path / "desk.json")
     router = Router(reg, table)
     return NS(reg=reg, chain=chain, table=table, router=router)
 
@@ -132,7 +132,7 @@ def test_a_button_learn_on_one_pole_of_a_pair_leaves_the_other_moving(rig):
 
 def test_learn_sink_sends_a_param_on_a_port_as_a_meta_row_at_once(tmp_path):
     """Right-click → Learn sink ▸ bridge:2: the row lands at once in the
-    meta controller (bindings.json written), even on a param a hand performs — no
+    meta controller (its table written), even on a param a hand performs — no
     Replace / Keep, no pending question, the performer untouched; a second
     param on the same port takes it; a trigger is refused."""
     r = _rig(tmp_path)
@@ -147,7 +147,7 @@ def test_learn_sink_sends_a_param_on_a_port_as_a_meta_row_at_once(tmp_path):
     assert (b.source, b.target, b.op) == ("param:shape.1.bright", "bridge:2", "send")
     assert learn.pending is None and not learn.refused and learn.learning is None
     assert r.table.owner("shape.1.bright") is hand_row
-    doc = json.loads((tmp_path / "bindings.json").read_text())
+    doc = json.loads((tmp_path / "desk.json").read_text())
     assert {"source": "param:shape.1.bright", "target": "bridge:2", "op": "send"} in doc["bindings"]
     assert "sent shape.1.bright → bridge:2" in learn.last
     learn.learn_sink("shape.1.speed", "bridge:2")

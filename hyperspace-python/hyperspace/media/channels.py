@@ -582,7 +582,7 @@ class Channels:
         if kind == "phone":
             return False
         # a live id: arrived, or now another object — its device was closed
-        # and made again by a [[devices]] edit, so the held one is dead. A
+        # and made again when its entry changed, so the held one is dead. A
         # feed that has only gone stays held (`lost`), to be found again
         live = r.live(sid)
         return live is not None and live is not src

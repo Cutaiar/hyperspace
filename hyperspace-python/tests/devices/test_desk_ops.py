@@ -26,7 +26,7 @@ def _note(on: bool, number: int = 94, channel: int = 0):
 
 
 def _row_on_desk(rig, src: str = "note:0:94") -> Binding:
-    """A person's row on a desk button, as `bindings.json` may hold one: no Learn
+    """A person's row on a desk button, as `meta.desk` may hold one: no Learn
     lands one, and a file's patch-layer row on it drops with a note."""
     return rig.table.add(Binding(src, CHASE_PARAM, "momentary"))
 

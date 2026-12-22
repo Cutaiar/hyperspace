@@ -109,7 +109,7 @@ def test_a_bank_pad_held_on_an_empty_slot_saves_and_a_filled_one_only_loads(rig)
 @pytest.mark.parametrize("letting_go", ["reconnect", "cable", "close", "_let_go_held"])
 def test_a_reconnect_or_the_cable_going_lets_go_of_save_and_every_press(chase, letting_go):
     reg, m = chase.reg, chase.midi
-    pr = chase.lib.install
+    pr = chase.lib.meta_state
     slot, (pad, channel) = 3, apc40.BANK_PADS[3]
     save = (apc40.N_CLIPSTOP, 7)                  # track 8's clip stop: SAVE
     if letting_go in ("close", "_let_go_held"):
