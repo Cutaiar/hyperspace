@@ -740,3 +740,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** the first move of a term in a view that is not centred on a landmark searches the view for one on the render thread, 15 ms at the median and up to about 40 ms measured alone on a cloud machine; a view a dive point, Snap or Next centred is read in under 5 ms.
 - **The proper fix:** search on a worker, drawing the terms as they were until it answers.
 - **Cost while it stays:** a dropped frame or two when a hand first takes a term after a free pan or zoom.
+
+### reach-off-a-landmark
+
+- **Where:** `hyperspace/mandel.py:Reach._round`
+- **What it does now:** a term's safe range follows the lock's landmark, or the one the view is centred on. A view on neither (after a free pan, before the first move of a term) shows none and says so, as a search of the view for one takes up to about 50 ms.
+- **The proper fix:** the worker search of `lock-search-on-the-frame`, its answer used here too.
+- **Cost while it stays:** no range in such a view until Snap, Next or, with Lock on, the first move.
