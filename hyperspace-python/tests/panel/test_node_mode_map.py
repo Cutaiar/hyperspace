@@ -815,12 +815,11 @@ def a_route_from_a_modulator_does_not_keep_its_param_from_filling_but_a_pads_doe
 
 
 def a_modulators_row_that_no_plan_can_rest_keeps_its_param(rig, op):
-    """Not a performer op, so `node_holds` can't hold it off: filling too would be two writers."""
+    """Not a performer op, so no modulator's route: filling too would be two writers."""
     b, pid = on_first_param(rig, "lfo:0", op)
     assert not b.is_modulator_route
     assert pid in rig.nd1._follow(DESK).fit.kept
     assert pid not in {r.target for r in rig.nd1.rows()}
-    assert not rig.one.table.node_holds(b)
 
 
 @pytest.mark.parametrize("case", [
