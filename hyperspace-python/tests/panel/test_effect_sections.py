@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 from support.ui_pane import _spills
 
-from hyperspace import fx, mandel, ui_graph, ui_sections
+from hyperspace import fx, mandel, ui, ui_fields, ui_graph, ui_sections
 from panel._1 import strip
 
 N = "mandel.1"
@@ -95,35 +95,66 @@ def test_a_term_the_slice_ignores_is_dimmed_and_still_takes_a_value(tmp_path, mo
         assert r.reg[f"{N}.{idle}_x"].base == pytest.approx(0.25)
 
 
-def test_the_strip_shows_the_range_the_engine_found_and_the_lock_changes_it(tmp_path, monkeypatch):
+@pytest.fixture()
+def rings(monkeypatch):
+    """The region each knob was drawn with last, by param id; the engine measures at once."""
+    monkeypatch.setattr(mandel, "REACH_REST", 0.0)
+    monkeypatch.setattr(mandel, "REACH_APART", 0.0)
+    monkeypatch.setattr(mandel, "REACH_MS", 1e4)
     seen = {}
-    real, read = ui_sections._body, ("c_x", "z0_x", "slice")
-    monkeypatch.setattr(ui_sections, "_body", lambda panel, pre, spec, *a: (
-        seen.update({f"{N}.{k}": spec["reading"]["spans"].get(k) for k in read}), real(panel, pre, spec, *a))[1])
+    real = ui_fields._draw_dial
+    monkeypatch.setattr(ui_fields, "_draw_dial", lambda panel, dl, p, *a, region=None, **k: (
+        seen.__setitem__(p.id, region), real(panel, dl, p, *a, region=region, **k))[1])
+    return seen
+
+
+def test_a_safe_range_is_a_region_of_its_knobs_ring_and_a_wall_a_tick(tmp_path, monkeypatch, rings):
     with strip(tmp_path, monkeypatch, N) as (r, d, _st):
         r.reg[f"{N}.dive_at"].set(JULIA)
         r.reg[f"{N}.zoom"].set(1e8)
         r.reg[f"{N}.lock"].set(1)
-
-        def settle() -> list:
-            for _ in range(200):
-                d.run(d.wait(1))
-                if seen[f"{N}.c_x"] and seen[f"{N}.slice"]:
-                    break
-            return seen[f"{N}.c_x"]
-        held = settle()
-        assert held[1] > 0.01 and held[3] == "wall"
-        assert seen[f"{N}.z0_x"] is None
-        d.run(d.click(f"{N}.lock"), d.park(), d.wait(3))
-        assert r.reg[f"{N}.lock"].base == 0
-        free = settle()
-        assert 0.0 < free[1] < 1e-6 and free[3] == "drift"
+        d.run(d.wait(6))
+        c, p = rings[f"{N}.c_x"], r.reg[f"{N}.c_x"]
+        assert c.lo == 0.0 and not c.wall_lo and c.wall_hi
+        assert p.norm < c.hi < p.norm + 0.05            # on the knob's own travel, a little past its pointer
+        assert "to a wall" in c.words
+        assert rings[f"{N}.z0_x"] is None and rings[f"{N}.c_drive_x"] is None and rings[f"{N}.zoom"] is None
+        assert rings[f"{N}.slice"].wall_lo
+        where = rings[f"{N}.c_x"][:4]
+        p.set(p.base - 0.5)                             # the pointer moves through it
+        d.run(d.wait(1))
+        assert rings[f"{N}.c_x"][:4] == where
 
 
-def test_a_distance_is_a_place_on_the_bar_by_its_decade():
-    assert ui_sections.span_at(0.0, 4.0) == 0.0 and ui_sections.span_at(4.0, 4.0) == 1.0
-    a, b, c = (ui_sections.span_at(x, 4.0) for x in (1e-8, 1e-6, 1e-4))
-    assert 0.0 < a < b < c < 1.0 and b - a == pytest.approx(c - b)
+def test_a_range_too_small_to_show_is_a_triangle_and_no_sliver(tmp_path, monkeypatch, rings):
+    drawn = []
+    real = ui_fields.arc
+    monkeypatch.setattr(ui_fields, "arc", lambda dl, cx, cy, r, t0, t1, col, *a, **k: (
+        drawn.append(col), real(dl, cx, cy, r, t0, t1, col, *a, **k))[1])
+    with strip(tmp_path, monkeypatch, N) as (r, d, _st):
+        r.reg[f"{N}.dive_at"].set(JULIA)
+        r.reg[f"{N}.zoom"].set(1e8)
+        r.reg[f"{N}.lock"].set(0)
+        d.run(d.wait(6))
+        c = rings[f"{N}.c_x"]
+        assert 0.0 < c.hi - c.lo < ui_fields.REGION_MIN and "triangle" in c.words and "e-8" in c.words
+        assert all(rings[f"{N}.{k}"].hi - rings[f"{N}.{k}"].lo < ui_fields.REGION_MIN for k in ("c_y", "slice"))
+        drawn.clear()
+        d.run(d.wait(1))
+        assert drawn and ui.u32(ui.SOFT) not in drawn       # no solid part on any ring
+
+
+def test_turning_one_term_takes_the_others_regions_away_until_it_rests(tmp_path, monkeypatch, rings):
+    tilt = 1 + next(i for i, p in enumerate(mandel.DIVE_POINTS) if p.name == "Tilt spiral")
+    with strip(tmp_path, monkeypatch, N) as (r, d, _st):
+        r.reg[f"{N}.dive_at"].set(tilt)
+        r.reg[f"{N}.zoom"].set(1e6)
+        d.run(d.wait(6))
+        assert all(rings[f"{N}.{k}"] for k in ("c_x", "c_y", "z0_x", "slice"))
+        monkeypatch.setattr(mandel, "REACH_REST", 1e9)
+        r.reg[f"{N}.c_x"].set(r.reg[f"{N}.c_x"].base + 0.01)
+        d.run(d.wait(1))
+        assert rings[f"{N}.c_x"] and not any(rings[f"{N}.{k}"] for k in ("c_y", "z0_x", "slice"))
 
 
 def test_the_tiles_are_the_sets_own_points_then_the_rest_and_a_click_goes_there(tmp_path, monkeypatch):
@@ -189,27 +220,6 @@ def test_every_pair_is_a_square_with_a_knob_an_axis(tmp_path, monkeypatch, width
             for i, frac in zip(ids, (0.8, 0.7), strict=True):
                 p = r.reg[i]
                 assert p.base == pytest.approx(p.lo + frac * (p.hi - p.lo), abs=0.02 * (p.hi - p.lo)), i
-
-
-def test_a_squares_ranges_run_along_its_edges_an_axis_each(tmp_path, monkeypatch):
-    bars = []
-    real = ui_sections.bar
-    monkeypatch.setattr(ui_sections, "bar", lambda dl, x, y, length, span, room, upright=False: (
-        bars.append((x, y, length, span, upright)), real(dl, x, y, length, span, room, upright))[1])
-    with strip(tmp_path, monkeypatch, N) as (r, d, _st):
-        r.reg[f"{N}.dive_at"].set(JULIA)
-        r.reg[f"{N}.zoom"].set(1e8)
-        d.run(d.wait(40))
-        bars.clear()
-        d.run(d.wait(1))
-        x0, y0, x1, y1 = d.rect(f"pad.{N}.c_x")
-        across = next(b for b in bars if not b[4] and b[0] == pytest.approx(x0) and b[1] >= y1)
-        up = next(b for b in bars if b[4] and b[1] == pytest.approx(y0) and b[0] < x0)
-        assert across[2] == pytest.approx(x1 - x0) and up[2] == pytest.approx(y1 - y0)
-        assert across[3] != up[3] and across[3][3] == "wall" and up[3][3] == "end"
-        # a drive has no range, and is level with its term
-        assert not any(b[0] == pytest.approx(d.rect(f"pad.{N}.c_drive_x")[0]) for b in bars)
-        assert d.rect(f"pad.{N}.c_drive_x")[1] == pytest.approx(y0)
 
 
 def test_an_off_on_choice_is_a_switch(tmp_path, monkeypatch):

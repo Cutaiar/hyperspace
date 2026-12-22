@@ -751,6 +751,6 @@ fix deletes the entry and its pointers.
 ### reach-off-a-landmark
 
 - **Where:** `hyperspace/mandel.py:Reach._round`
-- **What it does now:** a term's safe range follows the lock's landmark, or the one the view is centred on. In a view on neither (after a free pan, before the first move of a term) it is estimated from the picture's rate of change in one step of up to about 3 ms, as with Lock off, though Lock would find a landmark near the middle at the first move and hold it further; the strip says it is an estimate.
+- **What it does now:** a term's safe range follows the lock's landmark, or the one the view is centred on. A view on neither (after a free pan, before the first move of a term) shows none and says so, as a search of the view for one takes up to about 50 ms.
 - **The proper fix:** the worker search of `lock-search-on-the-frame`, its answer used here too.
-- **Cost while it stays:** in such a view with Lock on the range reads far shorter than it is, until Snap, Next or the first move.
+- **Cost while it stays:** no range in such a view until Snap, Next or, with Lock on, the first move.

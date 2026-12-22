@@ -645,26 +645,22 @@ def knob_h() -> float:
     return 2 * ui.KNOB_R + PAD_LABEL_GAP + 2 * head_h()
 
 
-def pad_h(w: float, n: int, left: float = 0.0, under: float = 0.0) -> float:
+def pad_h(w: float, n: int) -> float:
     """A pad's height `w` wide with `n` (2 or 3) params: its header, the
-    square, and the knobs under it where they do not fit beside. `left`, `under`:
-    `pad`'s."""
+    square, and the knobs under it where they do not fit beside."""
     T = _m("tokens")
-    side, beside = _knob_layout(w - left, n)
-    side += under
+    side, beside = _knob_layout(w, n)
     body = max(side, n * knob_h() + (n - 1) * T.SPACE[2]) if beside else side + T.SPACE[3] + knob_h()
     return head_h() + T.SPACE[1] + body
 
 
-def pad(panel, k, pids, label: str, rect, flip: str = "", *, left: float = 0.0,
-        under: float = 0.0, edges=None) -> dict:
+def pad(panel, k, pids, label: str, rect, flip: str = "", regions: dict | None = None) -> dict:
     """Two params (an XY pad) or three (an XYZ volume) in `rect`: a header
     (the pad's label), the square, and a knob per axis, its value under it.
     `flip` names the square's axes ("x", "y") whose param runs the other
     way (a y-down param): the square shows it reversed, so up on the pad is
-    up on screen; its knob keeps the param's own direction. `left` and `under` keep
-    that many px clear beside the square and below it, for `edges(x, y, side)`, the
-    square's corner and side, to draw in. Returns {param id: (its knob's min, max)} for a caller that frames them
+    up on screen; its knob keeps the param's own direction. `regions`: a knob's
+    `Region`, by param id. Returns {param id: (its knob's min, max)} for a caller that frames them
     again (`ui_fx._relearn_frame`)."""
     T = _m("tokens")
     x, y, w, _h = rect
@@ -673,11 +669,8 @@ def pad(panel, k, pids, label: str, rect, flip: str = "", *, left: float = 0.0,
     # the head is the label alone: each knob says its value under it
     text(k.dl, x, y, hh, ui.fit_micro(label, w), "micro", ui.FONT_MICRO, ui.DIM)
     top = y + hh + T.SPACE[1]
-    x, w = x + left, w - left
     side, beside = _knob_layout(w, len(pids))
     _square(panel, k, acts, ps, x, top, side, label, flip)
-    if edges is not None:
-        edges(x, top, side)
     out = {}
     kw = 2 * ui.KNOB_R
     for i, (a, p) in enumerate(zip(acts, ps)):
@@ -686,9 +679,9 @@ def pad(panel, k, pids, label: str, rect, flip: str = "", *, left: float = 0.0,
             ky = top + i * (knob_h() + T.SPACE[2])
         else:
             cell = w / len(pids)
-            kx, ky = x + i * cell + (cell - kw) / 2, top + side + under + T.SPACE[3]
+            kx, ky = x + i * cell + (cell - kw) / 2, top + side + T.SPACE[3]
         room = ui.KNOB_COL if beside else w / len(pids)
-        out[a.id] = knob(panel, k, a, p, kx, ky, "xyz"[i], room)   # its tooltip names it in full
+        out[a.id] = knob(panel, k, a, p, kx, ky, "xyz"[i], room, (regions or {}).get(a.id))   # its tooltip names it in full
     return out
 
 
@@ -804,6 +797,59 @@ def _square(panel, k, acts, ps, x, y, side, label, flip: str = "") -> None:
 # the base to it.
 
 
+class Region(NamedTuple):
+    """A part of a knob's throw marked on its ring, `lo` … `hi` in throw fractions: solid inside, dashed
+    outside, a tick at an end that is a wall (`wall_lo`, `wall_hi`). `words` say it in the knob's hover."""
+
+    lo: float
+    hi: float
+    wall_lo: bool = False
+    wall_hi: bool = False
+    words: str = ""
+
+
+REGION_MIN = 0.03       # of the throw: a region narrower than this cannot be seen, or turned to by hand
+DASHES = 12             # the dashes a whole ring takes
+WALL_TICK = 3.0         # px a wall's tick stands out each side of the ring
+
+
+def _dashes(dl, cx: float, cy: float, r: float, t0: float, t1: float, col: int, w: float) -> None:
+    """The ring from `t0` to `t1` in dashes that stay where they are as the ends move."""
+    step = 1.0 / DASHES
+    for i in range(int(t0 / step), DASHES):
+        a, b = max(i * step, t0), min((i + 0.55) * step, t1)
+        if a >= t1:
+            break
+        if b > a:
+            dl.add_line(at(cx, cy, r, ui_dial.angle(a)), at(cx, cy, r, ui_dial.angle(b)), col, w)
+
+
+def _region(dl, reg: Region, cx: float, cy: float, r: float, w: float, fade: float) -> None:
+    """`reg` as a knob's ring. One under `REGION_MIN` is not drawn as a sliver: the ring is dashed all
+    round, a caution triangle in its gap."""
+    fine = reg.hi - reg.lo < REGION_MIN
+    dash, c = _ink(ui.FAINT, fade), ui.CAUTION
+    if fine:
+        _dashes(dl, cx, cy, r, 0.0, 1.0, dash, w / 2)
+        size = ui.FONT_MICRO
+        _m("draw").icon(dl, "triangle_alert", cx - size / 2, cy + r - size / 2, size, (c.x, c.y, c.z, c.w * fade))
+        return
+    _dashes(dl, cx, cy, r, 0.0, reg.lo, dash, w / 2)
+    _dashes(dl, cx, cy, r, reg.hi, 1.0, dash, w / 2)
+    arc(dl, cx, cy, r, reg.lo, reg.hi, _ink(ui.SOFT, fade), w)
+
+
+def _walls(dl, reg: Region, cx: float, cy: float, r: float, w: float, fade: float) -> None:
+    """`reg`'s ticks, over the pointer's dot: a wall right beside it is the one that matters."""
+    if reg.hi - reg.lo < REGION_MIN:
+        return
+    for wall, t in ((reg.wall_lo, reg.lo), (reg.wall_hi, reg.hi)):
+        if wall:
+            u = ui_dial.angle(t)
+            dl.add_line(at(cx, cy, r - WALL_TICK, u), at(cx, cy, r + w / 2 + WALL_TICK, u),
+                        _ink(ui.CAUTION, fade), 2.0)
+
+
 def _ink(col, fade: float = 1.0) -> int:
     """`col` as the draw list takes it, its alpha × `fade` (a disabled knob's)."""
     return ui.u32(imgui.ImVec4(col.x, col.y, col.z, col.w * fade))
@@ -900,9 +946,11 @@ def _entry(panel, a: ParamView, p: ParamView, x0: float, y0: float, side: float,
     return True
 
 
-def dial(panel, k, a: ParamView, p: ParamView, cx: float, cy: float, r: float) -> tuple[bool, tuple]:
+def dial(panel, k, a: ParamView, p: ParamView, cx: float, cy: float, r: float,
+         region: Region | None = None) -> tuple[bool, tuple]:
     """The knob for param `a` (reading and writing `p`), radius `r` about
-    (`cx`, `cy`): its item, its turn, its marks (the section's rules above).
+    (`cx`, `cy`): its item, its turn, its marks (the section's rules above). With a
+    `region` its ring is that region, the base a red dot on it.
     Returns (written, its item's (min, max))."""
     fm = marks_of(panel, p)
     dim = _dim(panel)
@@ -943,19 +991,21 @@ def dial(panel, k, a: ParamView, p: ParamView, cx: float, cy: float, r: float) -
         moved = _drag(panel, f"knob.{a.id}", (write,), a.label)
     if not typing:                          # (no tooltip over the field being typed in)
         panel._fine_tip(a, p)
+        if region is not None and region.words and hovered:
+            ui.tooltip(region.words)        # a line more in the same hover
     if active and not hovered and io.key_shift and not p.integer:
         ui.tooltip(ui.FINE_TIP)             # a fine drag gone off the knob: no hover to show it
     panel._ctx(a)
     panel._learn_frame(a)
     _draw_dial(panel, k.dl, p, fm, cx, cy, r, hot=active or hovered,
-               fade=imgui.get_style().disabled_alpha if dim else 1.0)
+               fade=imgui.get_style().disabled_alpha if dim else 1.0, region=region)
     if typing:                              # over the knob, drawn last
         moved = _entry(panel, a, p, x0, y0, side, iid) or moved
     return moved, rect
 
 
 def _draw_dial(panel, dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r: float, *,
-               hot: bool, fade: float) -> None:
+               hot: bool, fade: float, region: Region | None = None) -> None:
     """A knob's picture (the section's rules above): its track, fill,
     marks, cap and pointer, and the effective value while a lane rides it."""
     ring = r - 3
@@ -968,9 +1018,14 @@ def _draw_dial(panel, dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r:
         u = ui_dial.turn_angle(t)
         dl.add_circle_filled(at(cx, cy, ring, u), w * 0.9, fill, 12)
     else:
-        arc(dl, cx, cy, ring, 0.0, 1.0, track, w)
-        arc(dl, cx, cy, ring, fm.origin, t, fill, w)
         u = ui_dial.angle(t)
+        if region is None:
+            arc(dl, cx, cy, ring, 0.0, 1.0, track, w)
+            arc(dl, cx, cy, ring, fm.origin, t, fill, w)
+        else:
+            _region(dl, region, cx, cy, ring, w, fade)
+            dl.add_circle_filled(at(cx, cy, ring, u), w * 0.9, fill, 12)
+            _walls(dl, region, cx, cy, ring, w, fade)
         _marks(dl, p, fm, cx, cy, r, fade)
     dl.add_circle_filled(imgui.ImVec2(cx, cy), ring - w - 1,
                          _ink(ui.FAINT if hot else ui.LINE, fade), 24)
@@ -985,6 +1040,8 @@ def _draw_dial(panel, dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r:
         else:
             arc(dl, cx, cy, ring + 3, t, g, span, 2.0)
             ga = ui_dial.angle(g)
+        if region is not None:              # a white dot on a bright ring: a dark edge parts them
+            dl.add_circle_filled(at(cx, cy, ring, ga), w * 0.9 + 1.5, _ink(ui.PALETTE_INK, fade), 12)
         dl.add_circle_filled(at(cx, cy, ring, ga), w * 0.9, _ink(ghost, fade), 12)
         panel.ghosts += 1
 
@@ -1013,14 +1070,15 @@ def _marks(dl, p: ParamView, fm: FaderMarks, cx: float, cy: float, r: float, fad
                     _ink(ui.RED if lit else ui.FAINT, fade), 3.0 if lit else 1.5)
 
 
-def knob(panel, k, a: ParamView, p: ParamView, x, y, words: str, room: float | None = None):
+def knob(panel, k, a: ParamView, p: ParamView, x, y, words: str, room: float | None = None,
+         region: Region | None = None):
     """A pad's knob for param `a` (reading and writing `p`), `ui.KNOB_R`
     about its centre, its square's corner at (x, y) — `dial`'s knob — with
     its words under it: `words`, its value, and where a lane rides it the
     effective value on a line of its own. Returns its item's rect."""
     r = ui.KNOB_R
     cx, cy = x + r, y + r
-    _moved, rect = dial(panel, k, a, p, cx, cy, r)
+    _moved, rect = dial(panel, k, a, p, cx, cy, r, region)
     dl = k.dl
     hh = head_h()
     # the readout, each line inside the knob's column `room`: its letter and
@@ -1049,7 +1107,8 @@ def knob_field_h() -> float:
     return max(2 * (ui.KNOB_R + ui.KNOB_MARGIN), 3 * head_h())
 
 
-def knob_field(panel, k, pid: str, rect, label: str | None = None) -> bool:
+def knob_field(panel, k, pid: str, rect, label: str | None = None,
+               region: Region | None = None) -> bool:
     """A CONTINUOUS param as a knob in `rect` (`knob_field_h` tall): the
     knob at the left, and beside it its label (DIM, the label face, cut to
     fit; a right-click on it opens the param's menu), its value in the
@@ -1067,7 +1126,7 @@ def knob_field(panel, k, pid: str, rect, label: str | None = None) -> bool:
     words = words_of(a, label)
     ty = cy - (3 if p.modulated else 2) * hh / 2
     _label_hit(panel, a, tx, ty, tw, hh)
-    changed, _rect = dial(panel, k, a, p, cx, cy, r)
+    changed, _rect = dial(panel, k, a, p, cx, cy, r, region)
     col = ui.RED if p.modulated else ui.TEXT
     text(k.dl, tx, ty, hh, ui.fit_micro(words, tw), "micro", ui.FONT_MICRO, ui.DIM)
     imgui.push_font(ui._FONTS["num"], ui.FONT_NUM)

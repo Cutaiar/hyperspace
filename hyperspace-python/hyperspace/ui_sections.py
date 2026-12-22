@@ -8,13 +8,11 @@ half sets sections out (`fx.sections`, read in `surface.effects.effect`).
   own, by effect file, never saved.
 - **A row** is its cells side by side: a param drawn as its kind asks, or a pair as one XY
   square with a knob an axis (`ui_fields.pad`), which is the param's own control.
-- **A safe range** is drawn under each knob the half gives one for (`span_bar`), and along
-  the edges of a square, x's under it and y's beside it (`square`), its words below: how far the param can go down and up from where it is with the picture kept.
-  It is a scale of distance from the value, a decade a step and the value in the
-  middle, so a range of 1e-9 and one of 1 both read: bright as far as is safe, hatched past it,
-  with a post at a wall. Its ends are said under it, a triangle by one that is
-  under `FINE_PX` of the knob's throw: too near to stop at by a drag. Each is one axis moved
-  alone: the two of a square are never drawn as an area.
+- **A safe range** is a region of its knob's own ring (`region`, `ui_fields.Region`): solid where
+  the picture is kept, dashed where it is not, a tick at a wall, the exact distances in the
+  hover. The ring is the knob's travel, so the region stays put and the pointer moves
+  through it; one too small to show there is a triangle, never a sliver. Each is one param
+  moved alone: the two of a square are never drawn as an area.
 - **A picker with pictures** (`shelf`) is its select, then a tile a choice: those in the
   set the picture is of now, under its name, and the rest behind a chip.
 - **An idle param** — one the picture does not read as things stand — is
@@ -24,8 +22,6 @@ Functions over the Panel, like `ui_fx`: what is drawn is the client's read of
 the effect, and every write is a control's own."""
 
 from __future__ import annotations
-
-import math
 
 from imgui_bundle import imgui
 
@@ -43,20 +39,13 @@ RISKS = {
 }
 FOLDS = "_fx_folds"         # the panel's attribute: (effect file, title) → folded
 HEAD_ICON = 14.0            # px: a header's chevron
-EDGE_W = 16.0               # px beside a square that a range along its edge takes: the bar, its posts, a gap
 WALL, END = "wall", "end"   # what stops a range (`fx.reading`); anything else is a drift
-BAR_H = 8.0                 # px: a safe range's bar
-BAR_NEAR = 1e-14            # the distance at the bar's middle; its ends are the param's whole range
 STACK_W = 240.0             # px: a strip narrower than this has no room for two squares, or words beside two knobs
-HATCH = 5.0                 # px between two strokes of the hatching
-POST_OUT = 2.0              # px a wall's post stands out of the bar
-FINE_PX = 3.0               # px of a knob's throw: a range under this is too fine for a drag
-MARK_W = 2.0                # px: the value's own mark, and a post
-SPAN_TIP = ("Safe range: {down} down, {up} up.\nThe bar is distance from the value, a tenth as far "
-            "each step in. Bright keeps the picture, hatched does not.")
+MARK_W = 2.0                # px: the ring round a tile that is lit
+SPAN_TIP = "Keeps the picture: {down} down, {up} up, this one moved alone."
 SPAN_WORDS = {WALL: "to a wall", END: "to the end of the knob"}
 SPAN_DRIFT = "before the view leaves its detail"
-SPAN_FINE = "\nThe triangle: too fine for a drag of this knob. Use the drive, or type a value."
+SPAN_FINE = "\nThe triangle: too little to show on the ring or to turn to. Use the drive, or type a value."
 
 
 TILE_W = 80.0               # px: a tile is at least this wide; as many as fit share the row
@@ -135,10 +124,11 @@ def _body(panel, pre: str, spec: dict, rows: list[list], words: dict, rects: dic
     """A section's `rows` as one form."""
     k = ui_kit.begin(panel)
     T = ui_kit.mod("tokens")
-    spans, idle = spec["reading"]["spans"], set(spec["reading"]["idle"])
-    ranged = set(spec["reading"]["terms"])
+    regions = {f"{pre}.{key}": region(panel, f"{pre}.{key}", span)
+               for key, span in spec["reading"]["spans"].items()}
+    idle = set(spec["reading"]["idle"])
     picks = spec["reading"]["picks"]
-    squares: dict[str, tuple] = {}      # a square's cell key → (the cell, the room its ranges take)
+    squares: dict[str, dict] = {}       # a square's cell, by its key in the form
     over: set[str] = set()              # the keys whose words are over and under their knobs
     if imgui.get_content_region_avail().x < STACK_W:        # a square over the next
         rows = [part for row in rows for part in
@@ -153,25 +143,23 @@ def _body(panel, pre: str, spec: dict, rows: list[list], words: dict, rects: dic
                           + T.SPACE[2] + shelf_h(panel, pid, got, w))])
             continue
         if any(isinstance(c, dict) for c in row):
-            # squares side by side keep the same room for ranges, so their knobs line up
-            has = any(ranged.intersection(_keys(c)) for c in row)
-            left, under = (EDGE_W, EDGE_W + 2 * ui.FONT_MICRO + T.SPACE[0.5]) if has else (0.0, 0.0)
             cells = []
             for c in row:
-                squares["/".join(c["keys"])] = (c, left, under)
-                cells.append(("/".join(c["keys"]), lambda w, a=left, b=under: ui_fields.pad_h(w, 2, a, b)))
+                squares["/".join(c["keys"])] = c
+                cells.append(("/".join(c["keys"]), lambda w: ui_fields.pad_h(w, 2)))
             form.append(cells)
             continue
         if upright and len(row) > 1:
             over.update(row)
-        tall = max(_height(panel, f"{pre}.{key}", key in ranged, key in over) for key in row)
+        tall = max(_height(panel, f"{pre}.{key}", key in over) for key in row)
         form.append([(key, tall) for key in row])
 
     def cell(key: str, rect) -> None:
         x, y, w, h = rect
         if key in squares:
-            c, left, under = squares[key]
-            rects.update(square(panel, k, pre, c, spans, ranged, rect, left, under))
+            c = squares[key]
+            rects.update(ui_fields.pad(panel, k, [f"{pre}.{x}" for x in c["keys"]], c["label"], rect,
+                                       regions=regions))
             if idle.issuperset(c["keys"]):
                 veil(imgui.ImVec2(x, y), imgui.ImVec2(x + w, y + h))
             return
@@ -182,7 +170,7 @@ def _body(panel, pre: str, spec: dict, rows: list[list], words: dict, rects: dic
             if key in over:
                 ui_fields.knob_upright(panel, k, pid, (x, y, w, h), word)
             else:
-                ui_fields.knob_field(panel, k, pid, (x, y, w, ui_fields.knob_field_h()), word)
+                ui_fields.knob_field(panel, k, pid, rect, word, regions.get(pid))
         elif kind is Kind.TRIGGER:
             ui_fields.button(panel, k, pid, rect, word)
         elif is_switch(panel, pid):
@@ -195,9 +183,6 @@ def _body(panel, pre: str, spec: dict, rows: list[list], words: dict, rects: dic
                 shelf(panel, k, pid, picks[key], (x, y + top, w, h - top))
                 return
         rects[pid] = (imgui.get_item_rect_min(), imgui.get_item_rect_max())
-        if key in ranged:
-            span_bar(panel, k, pid, spans.get(key),
-                     (x, y + ui_fields.knob_field_h() + T.SPACE[0.5], w, span_h()))
         if key in idle:
             veil(imgui.ImVec2(x, y), imgui.ImVec2(x + w, y + h))
 
@@ -210,156 +195,32 @@ def is_switch(panel, pid: str) -> bool:
     return p.kind is Kind.TOGGLE or (p.kind is Kind.ENUM and list(p.names) == ["off", "on"])
 
 
-def _height(panel, pid: str, ranged: bool, over: bool) -> float:
-    if panel._view(pid).kind is Kind.CONTINUOUS:
-        if over:
-            return ui_fields.knob_upright_h()
-        return ui_fields.knob_field_h() + (ui_kit.mod("tokens").SPACE[0.5] + span_h() if ranged else 0.0)
-    return ui.FIELD_ROW_H if is_switch(panel, pid) or panel._view(pid).kind is Kind.TRIGGER \
-        else ui_fields.labelled_h(panel, pid)
+def _height(panel, pid: str, over: bool) -> float:
+    kind = panel._view(pid).kind
+    if kind is Kind.CONTINUOUS:
+        return ui_fields.knob_upright_h() if over else ui_fields.knob_field_h()
+    return ui.FIELD_ROW_H if is_switch(panel, pid) or kind is Kind.TRIGGER else ui_fields.labelled_h(panel, pid)
 
 
 # ---------------------------------------------------------------- a safe range
 
-def span_h() -> float:
-    """A safe range's height: its bar, and its ends' words."""
-    return BAR_H + 2 * POST_OUT + ui.FONT_MICRO
-
-
-def span_at(far: float, room: float) -> float:
-    """Where a distance `far` from the value is on its half of the bar, 0 at the middle … 1
-    at `room`, the param's whole range: a decade is the same length anywhere."""
-    if far <= BAR_NEAR or room <= BAR_NEAR:
-        return 0.0
-    return min(math.log(far / BAR_NEAR) / math.log(room / BAR_NEAR), 1.0)
-
-
 def said(far: float) -> str:
-    """A distance as the bar's words say it: two figures, "0.064", "2.5e-8"."""
+    """A distance in two figures, "0.064", "2.5e-8"."""
     return "0" if far <= 0.0 else f"{far:.2g}".replace("e-0", "e-")
 
 
-def _fine(span, room: float) -> list[bool]:
-    """Whether each way of `span` is too near to stop at by a drag of its knob."""
-    return [why != END and far < FINE_PX * room / ui.KNOB_THROW
-            for far, why in ((span[0], span[2]), (span[1], span[3]))]
-
-
-def _room(p) -> float:
-    return float(p.hi) - float(p.lo)
-
-
-def bar(dl, x: float, y: float, length: float, span, room: float, upright: bool = False) -> None:
-    """A safe range `span` ([down, up, what stops it down, … up]; None: not worked out, or none) of
-    a param `room` wide, `length` px along from (x, y): across, or `upright`, up the way up."""
-    def at(along: float, across: float) -> imgui.ImVec2:
-        return imgui.ImVec2(x + across, y + length - along) if upright else imgui.ImVec2(x + along, y + across)
-
-    def box(a: float, b: float, col) -> None:
-        p, q = at(a, 0.0), at(b, BAR_H)
-        dl.add_rect_filled(imgui.ImVec2(min(p.x, q.x), min(p.y, q.y)), imgui.ImVec2(max(p.x, q.x), max(p.y, q.y)),
-                           ui.u32(col))
-
-    def post(a: float, col) -> None:
-        dl.add_line(at(a, -POST_OUT), at(a, BAR_H + POST_OUT), ui.u32(col), MARK_W)
-    mid = length / 2
-    box(0.0, length, ui.PAD_BG)
-    if span is not None:
-        for side, far, why in ((-1, span[0], span[2]), (1, span[1], span[3])):
-            edge = mid + side * mid * (1.0 if why == END else span_at(far, room))
-            box(min(mid, edge), max(mid, edge), ui.SOFT)
-            a, b = sorted((edge, mid + side * mid))
-            if b - a > 1.0:
-                _hatch(dl, at(a, 0.0), at(b, BAR_H))
-            if why == WALL:
-                post(edge, ui.CAUTION)
-    p, q = at(0.0, 0.0), at(length, BAR_H)
-    dl.add_rect(imgui.ImVec2(min(p.x, q.x), min(p.y, q.y)), imgui.ImVec2(max(p.x, q.x), max(p.y, q.y)),
-                ui.u32(ui.LINE))
-    post(mid, ui.RED)
-
-
-def ends(dl, x: float, y: float, w: float, span, room: float) -> None:
-    """`span`'s two distances in words along a line `w` wide, a triangle by one too fine to drag;
-    one between them where there is no room for each."""
-    fine = _fine(span, room)
-    down, up = f"−{said(span[0])}", f"+{said(span[1])}"
-    down_w, up_w = ui._micro_width(down), ui._micro_width(up)
-    step, c = ui_kit.mod("tokens").SPACE[1], ui.CAUTION
-    ui_fields.text(dl, x, y, ui.FONT_MICRO, down, "micro", ui.FONT_MICRO, ui.DIM)
-    ui_fields.text(dl, x + w - up_w, y, ui.FONT_MICRO, up, "micro", ui.FONT_MICRO, ui.DIM)
-    if down_w + up_w + sum(fine) * (step + ui.FONT_MICRO) + step > w:       # no room for one each
-        fine_at = ((any(fine) and down_w + up_w + ui.FONT_MICRO < w,
-                    x + (w + down_w - up_w - ui.FONT_MICRO) / 2),)
-    else:
-        fine_at = ((fine[0], x + down_w + step), (fine[1], x + w - up_w - step - ui.FONT_MICRO))
-    for shown, ix in fine_at:
-        if shown:
-            ui_kit.mod("draw").icon(dl, "triangle_alert", ix, y, ui.FONT_MICRO, (c.x, c.y, c.z, c.w))
-
-
-def _span_tip(span, room: float, lo: imgui.ImVec2, hi: imgui.ImVec2, name: str = "") -> None:
-    """The range's hover, over the rect."""
-    if imgui.is_window_hovered() and not imgui.is_any_item_active() and imgui.is_mouse_hovering_rect(lo, hi):
-        said_ends = [f"{said(far)} {SPAN_WORDS.get(why, SPAN_DRIFT)}"
-                     for far, why in ((span[0], span[2]), (span[1], span[3]))]
-        ui.tooltip(name + SPAN_TIP.format(down=said_ends[0], up=said_ends[1])
-                   + (SPAN_FINE if any(_fine(span, room)) else ""))
-
-
-def span_bar(panel, k, pid: str, span, rect) -> None:
-    """Param `pid`'s safe range `span` (`bar`) in `rect`, its ends in words under it."""
-    x, y, w, _ = rect
-    room = _room(panel._view(pid))
-    bar(k.dl, x, y + POST_OUT, w, span, room)
-    if span is not None:
-        ends(k.dl, x, y + BAR_H + 2 * POST_OUT, w, span, room)
-        _span_tip(span, room, imgui.ImVec2(x, y), imgui.ImVec2(x + w, y + span_h()))
-
-
-def square(panel, k, pre: str, cell: dict, spans: dict, ranged: set, rect, left: float, under: float) -> dict:
-    """Pair `cell` as one XY square in `rect`, with a knob an axis; where the pair has ranges, y's bar
-    up its left edge and x's along its foot, in the `left` and `under` px kept clear for them,
-    and each one's ends in words under those. Its knobs' item rects, by param id."""
-    pids = [f"{pre}.{key}" for key in cell["keys"]]
-    has = ranged.intersection(cell["keys"])
-
-    def edges(x: float, y: float, side: float) -> None:
-        if not has:
-            return
-        gap = EDGE_W - BAR_H - POST_OUT
-        line = y + side + EDGE_W
-        lx = x - left
-        for i, (axis, key, pid) in enumerate(zip("xy", cell["keys"], pids, strict=True)):
-            span, room = spans.get(key), _room(panel._view(pid))
-            if axis == "x":
-                lo = imgui.ImVec2(x, y + side + gap)
-                bar(k.dl, lo.x, lo.y, side, span, room)
-                hi = imgui.ImVec2(x + side, lo.y + BAR_H)
-            else:
-                lo = imgui.ImVec2(lx + POST_OUT, y)
-                bar(k.dl, lo.x, lo.y, side, span, room, upright=True)
-                hi = imgui.ImVec2(lo.x + BAR_H, y + side)
-            if span is not None:
-                ty = line + i * ui.FONT_MICRO
-                ui_fields.text(k.dl, lx, ty, ui.FONT_MICRO, axis, "micro", ui.FONT_MICRO, ui.DIM)
-                ends(k.dl, x, ty, side, span, room)
-                _span_tip(span, room, lo, hi, f"{axis}, moved alone. ")
-                _span_tip(span, room, imgui.ImVec2(lx, ty), imgui.ImVec2(x + side, ty + ui.FONT_MICRO),
-                          f"{axis}, moved alone. ")
-    return ui_fields.pad(panel, k, pids, cell["label"], rect, left=left, under=under, edges=edges)
-
-
-def _hatch(dl, p: imgui.ImVec2, q: imgui.ImVec2) -> None:
-    """Diagonal strokes over the box between corners `p` and `q`."""
-    x0, x1, y0, y1 = min(p.x, q.x), max(p.x, q.x), min(p.y, q.y), max(p.y, q.y)
-    h, col = y1 - y0, ui.u32(ui.FAINT)
-    dl.push_clip_rect(imgui.ImVec2(x0, y0), imgui.ImVec2(x1, y1), True)
-    x = math.floor((x0 - h) / HATCH) * HATCH
-    while x < x1:
-        dl.add_line(imgui.ImVec2(x, y1), imgui.ImVec2(x + h, y0), col, 1.0)
-        x += HATCH
-    dl.pop_clip_rect()
+def region(panel, pid: str, span) -> ui_fields.Region | None:
+    """Param `pid`'s safe range `span` ([its low end, its high, what stops it at each]) as a part of its
+    knob's throw; None for none."""
+    if span is None:
+        return None
+    p = panel._view(pid)
+    lo, hi, why_lo, why_hi = span
+    base = float(p.base)
+    ends = [f"{said(far)} {SPAN_WORDS.get(why, SPAN_DRIFT)}" for far, why in ((base - lo, why_lo), (hi - base, why_hi))]
+    a, b = p._norm_of(lo), p._norm_of(hi)
+    return ui_fields.Region(a, b, why_lo == WALL, why_hi == WALL, SPAN_TIP.format(down=ends[0], up=ends[1])
+                            + (SPAN_FINE if b - a < ui_fields.REGION_MIN else ""))
 
 
 # ---------------------------------------------------------------- a picker's pictures

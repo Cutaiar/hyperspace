@@ -55,11 +55,12 @@ file is fx.py's as for any effect.
 from __future__ import annotations
 
 import cmath
+import functools
 import math
 import time
 from collections.abc import Generator
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 import moderngl
 import numpy as np
@@ -454,14 +455,13 @@ _sens: dict[int, dict] = {}     # id(values) → the cache, which holds its valu
 
 def sensitivity(v: dict, w: int = SENS_GRID[0], h: int = SENS_GRID[1],
                 steps: int = SENS_STEPS) -> dict[str, float]:
-    """R for each term, c, z₀ and slice, under the values `v`: the change a pan
+    """R for each term, c and z₀, under the values `v`: the change a pan
     makes to the picture over the change the term makes, both per plane
     unit — Σ|∂z/∂q|·g / Σ|∂z/∂term|·g over a grid of the view's points, g
     = 1 / (|z| ln|z|) at the step a point escaped (how its smooth count, and
     so its brightness, answers a change of z; an inside point, which stays
     black, counts nothing). With q laid in by Slice s: ∂z/∂q = (1 − s)∂z/∂c
-    + s ∂z/∂z₀, ∂z/∂c_term = s ∂z/∂c, ∂z/∂z₀_term = (1 − s) ∂z/∂z₀ and
-    ∂z/∂s = (c − q)∂z/∂c + (q − z₀)∂z/∂z₀. A term
+    + s ∂z/∂z₀, ∂z/∂c_term = s ∂z/∂c, ∂z/∂z₀_term = (1 − s) ∂z/∂z₀. A term
     the slice does not use (c at Slice 0, z₀ at 1) is inf: its drive keeps
     a pan's rate. A used term the measure cannot read — nothing escaped,
     or a first derivative of 0, as z₀ = 0 has (z₁ = z₀² + c: a step of z₀
@@ -493,9 +493,7 @@ def sensitivity(v: dict, w: int = SENS_GRID[0], h: int = SENS_GRID[1],
         g = 1.0 / (a * np.log(np.maximum(a, 1.0001)))
         screen = float(np.sum(np.abs((1.0 - s) * dc[out] + s * dz[out]) * g))
         got = {}
-        tilt = ((complex(v["c_x"], v["c_y"]) - q[out]) * dc[out]
-                + (q[out] - complex(v["z0_x"], v["z0_y"])) * dz[out])
-        for term, share, d in (("c", s, dc[out]), ("z0", 1.0 - s, dz[out]), ("slice", 1.0, tilt)):
+        for term, share, d in (("c", s, dc[out]), ("z0", 1.0 - s, dz[out])):
             if share <= 0.0:
                 got[term] = math.inf                      # unused by this slice
                 continue
@@ -521,9 +519,7 @@ def term_scale(v: dict, dt: float) -> dict[str, float]:
     got["t"] += dt
     if got["t"] >= (SENS_SOON if key != got["key"] else SENS_EVERY):
         got["t"], got["key"] = 0.0, key
-        R = sensitivity(v)
-        for term in ("c", "z0"):
-            r = R[term]
+        for term, r in sensitivity(v).items():
             got["want"][term] = math.log(min(1.0, TERM_RATE * r)) if r > 0.0 else math.log(1e-6)
     ease = 1.0 - math.exp(-max(dt, 0.0) / SENS_EASE)
     for term, want in got["want"].items():
@@ -652,8 +648,8 @@ SECTIONS = (
      "rows": ((("centre_x", "centre_y", "Centre"), ("pan_x", "pan_y", "Pan")), ("zoom", "dive"),
               ("iters", DIVE_SNAP))},
     {"title": "Shape", "risk": "live",
-     "note": "How far these can go depends on the depth and on Lock: the bar along each axis is "
-             "how far it can move alone with the picture kept.",
+     "note": "How far these can go depends on the depth and on Lock: the bright part of a "
+             "knob's ring is how far it can turn alone with the picture kept.",
      "rows": (("lock",), (("c_x", "c_y", "c"), ("c_drive_x", "c_drive_y", "c drive")),
               (("z0_x", "z0_y", "z₀"), ("z0_drive_x", "z0_drive_y", "z₀ drive")), ("slice",))},
     {"title": "Jump", "risk": "cut", "note": "Each of these cuts to another picture.",
@@ -840,6 +836,7 @@ HOLD_FROM, HOLD_FULL = 1.0, 3.0     # doublings of zoom: under the first the loc
 HOLD_STARTS = 5         # the search for a landmark to hold: this many points a side
 HOLD_ON = 1e-2          # view heights: a view is centred on a landmark this near its middle
 HOLD_ORBIT = 256        # the steps of the centre's orbit read for one
+CENTRED_STEPS = 16      # … this many at a time, for one that spreads the look over frames
 HOLD_SHRINK = 0.1       # a followed point's second Newton step is at most this much of its first
 HOLD_TURN = 0.2         # … and its cycle's multiplier moves by at most this share of itself
 HOLD_SPLIT = 10         # a move of the terms is halved at most this often to be followed
@@ -928,12 +925,24 @@ def centred(v: dict) -> Snap | None:
     """The landmark the view `v` is centred on, or None: `snap`'s search starts from
     points that escape, which this one does not. Of several that one point can
     be read as, the one that repeats soonest, the cheapest to follow."""
+    looking = _centred(v)
+    while True:
+        try:
+            next(looking)
+        except StopIteration as done:
+            return done.value
+
+
+def _centred(v: dict) -> Generator[None, None, Snap | None]:
+    """`centred`, yielding every `CENTRED_STEPS` steps of the orbit."""
     p, s = int(v["power"]), float(v["slice"])
     here = complex(v["centre_x"], v["centre_y"])
     c, z = (complex(x) for x in terms(here, v))
     d, orbit = complex(s), []
     near = HOLD_ON * view_height(v["zoom"])
     for n in range(HOLD_ORBIT):
+        if n % CENTRED_STEPS == 0:
+            yield
         orbit.append((z, d))
         if not abs(z) < 4.0:
             return None
@@ -1094,20 +1103,18 @@ def shown(v: dict) -> dict:
 
 # ---- how far a term may travel ----
 
-# the terms a safe range is given for: (its key, its place in `TERM_KEYS`, its
-# name in `sensitivity`)
-REACH_KEYS = tuple((k, TERM_KEYS.index(k), t) for k, t in
-                   (("c_x", "c"), ("c_y", "c"), ("z0_x", "z0"), ("z0_y", "z0"), ("slice", "slice")))
+# the terms a safe range is given for, each with its place in `TERM_KEYS`
+REACH_KEYS = tuple((k, TERM_KEYS.index(k)) for k in ("c_x", "c_y", "z0_x", "z0_y", "slice"))
+_SLICE = TERM_KEYS.index("slice")
 REACH_VIEW = 0.5        # view heights: a landmark that slid this far has left the view's middle for its edge
 REACH_FINE = 1.0 / 128  # a wall is one where a step this share of the way there cannot be followed
 REACH_FIRST = 1.0 / 16  # the first step looked at, as a share of the param's room, where the lock holds
 REACH_TINY = 1e-15      # a step under this moves nothing in float64
 REACH_MOST = 200        # the most points solved for along one way: past it the range ends short
-REACH_MS = 0.75         # ms of a read spent on it: a round takes from one read to about a hundred
+REACH_REST = 0.3        # s a view is still before it is measured
+REACH_MS = 0.5          # ms of a read spent on it: a round takes from one read to about 150
 REACH_APART = 0.004     # s from one read's share of the work to the next's
-REACH_AGAIN = 0.1       # s from a round to the next
-REACH_JUMP = 4.0        # a zoom changed by more than this many times is another view
-REACH_STEPS = 96        # `sensitivity`'s steps, where there is no landmark to follow
+HELD_ZOOM = 2.0 ** HOLD_FULL        # from here in the lock holds in full
 WALL, DRIFT, END = "wall", "drift", "end"       # what stops a range: `Reach`
 
 
@@ -1123,13 +1130,14 @@ def lock_on(v: dict) -> bool:
     return int(v.get("lock", 0)) == 1
 
 
-def _march(mark: Snap, at: tuple, i: int, end: float, first: float, v: dict, hold: float
-           ) -> Generator[None, None, tuple[float, str]]:
+def _march(mark: Snap, at: tuple, i: int, end: float, first: float, v: dict, hold: float, cap: float,
+           zoom: float) -> Generator[None, None, tuple[float, str]]:
     """How far term `i` of `at` (`terms_of`) may go towards `end` with the picture kept,
     and what stops it (`WALL`, `DRIFT`, or `END`, the param's own). The landmark `mark` is
     followed out from `first`, in steps that grow while it can be and shrink
     where it cannot, and yields before each: a range stops short of what
-    stops it. `hold`: the share of the landmark's move the lock takes."""
+    stops it. `hold`: the share of the landmark's move the lock takes; where it takes any, a landmark that
+    needs more than `cap` Steps to `zoom` is a wall too."""
     way, room = math.copysign(1.0, end - at[i]), abs(end - at[i])
     slack = REACH_VIEW * view_height(v["zoom"])
     here, terms, gone, step, grow = mark, at, 0.0, min(first, room), 8.0
@@ -1140,7 +1148,7 @@ def _march(mark: Snap, at: tuple, i: int, end: float, first: float, v: dict, hol
         to = min(gone + step, room)
         there = (*at[:i], end if to >= room else at[i] + way * to, *at[i + 1:])
         got = follow(here, terms, there, 1)
-        if got is None or (hold > 0.0 and _kept(got, v) is None):
+        if got is None or (hold > 0.0 and got.steps_at(zoom) > cap):
             why = WALL
         elif (1.0 - hold) * abs(got.at - mark.at) > slack:
             why = DRIFT
@@ -1153,118 +1161,159 @@ def _march(mark: Snap, at: tuple, i: int, end: float, first: float, v: dict, hol
     return (room, END) if gone >= room else (gone, WALL)
 
 
+class View(NamedTuple):
+    """What a safe range hangs on: the bases of the terms, where the view is, its zoom, whether the
+    lock is on and how many Steps it may ask for."""
+
+    terms: tuple[float, ...]
+    centre: complex
+    zoom: float
+    lock: bool
+    cap: float
+
+    @property
+    def held(self) -> bool:
+        """The lock takes the whole of a landmark's move."""
+        return self.lock and self.zoom >= HELD_ZOOM
+
+
+class Span(NamedTuple):
+    """One term's safe range: its low and high ends, what stops it at each, and the view it was
+    measured in. `deep`: measured for a dive to the deepest zoom (`Reach._round`), so with the lock
+    held it is good at any."""
+
+    lo: float
+    hi: float
+    why_lo: str
+    why_hi: str
+    of: View
+    deep: bool
+
+    def current(self, i: int, now: View) -> bool:
+        """Whether it holds in view `now`: nothing but its own term, `TERM_KEYS`' `i`, has moved since,
+        and with it what the lock moved after it. A move of the term itself leaves its ends where they are."""
+        was = self.of
+        if now.lock != was.lock or now.cap < was.cap or any(a != b for j, (a, b) in enumerate(zip(now.terms, was.terms, strict=True))
+                                       if j != i):
+            return False
+        moved = now.terms[i] != was.terms[i]
+        if now.centre != was.centre and not (moved and now.lock):
+            return False
+        return now.zoom == was.zoom or (self.deep and now.held and was.held)
+
+
 @dataclass
 class Reach:
-    """How far each term of one node may move with the picture kept
-    (`EffectState.reach`), worked out while its strip is on show, a little a read, each
-    in place once it is found.
+    """How far each term of one node may move with the picture kept (`EffectState.reach`), worked
+    out while its strip is on show and the view has rested `REACH_REST`, a little a read. While a base
+    moves nothing is worked out: a read compares the view and no more.
 
-    `spans`: by key, (how far down, how far up, what stops it down, … up): a `WALL`,
-    where the landmark stops being one, `DRIFT`, where it has slid out of the
-    middle of the view, or `END`, the param's own. `rough`: no landmark is at the middle of
-    the view, so the ranges are what the picture's rate of change there gives."""
+    `spans`: by key, each in place once it is found, and shown only while it is `Span.current`.
+    `rough`: no landmark is at the middle of the view, so there is none to measure by."""
 
-    spans: dict[str, tuple[float, float, str, str]] = field(default_factory=dict)
-    at: dict[str, float] = field(default_factory=dict)      # the value each is measured from
+    spans: dict[str, Span] = field(default_factory=dict)
     rough: bool = False
-    key: tuple = ()                 # the view `spans` is of, or the one being worked out
+    seen: View | None = None        # the view at the last read
+    since: float = 0.0              # when it came to that
+    done: View | None = None        # the last view measured whole
     work: Generator[None, None, None] | None = None
-    next: float = 0.0               # the time the next share of the work, or round, may start
+    next: float = 0.0               # the time the next share of the work may start
+    said: tuple[View, dict[str, Any]] | None = None     # the last `reading` of a view measured whole
 
-    def read(self, v: dict, lock: bool, mark: Hold | None, rng: dict, now: float) -> None:
-        """Do this read's share of the work: `v` the bases of the view, `mark` its lock's state."""
-        if now < self.next:
+    def read(self, view: View, v: dict, held: Hold | None, spec, now: float) -> None:
+        """Do this read's share of the work: `v` the bases of the view, `held` its lock's state."""
+        if view != self.seen:
+            self.seen, self.since, self.work = view, now, None
             return
-        key = (*(float(v[k]) for k in VIEW_KEYS), lock)
-        if self._jumped(key):
-            self.spans, self.rough, self.work = {}, False, None
+        if view == self.done or now - self.since < REACH_REST or now < self.next:
+            return
         if self.work is None:
-            if key == self.key:
+            if self._settled(view):
+                self.done = view
                 return
-            self.key, self.work = key, self._round(dict(v), lock, mark, rng)
+            self.work = self._round(view, dict(v), held, _ranges(spec))
         until = time.perf_counter() + REACH_MS / 1e3
         while time.perf_counter() < until:
             if next(self.work, self) is self:
-                self.work, self.next = None, now + REACH_AGAIN
+                self.work, self.done = None, view
                 return
         self.next = now + REACH_APART
 
-    def _jumped(self, key: tuple) -> bool:
-        """Whether view `key` is another than the last one, not that one moved a little: other terms
-        read, another Power or lock, or, where the lock does not hold in full, a zoom past
-        `REACH_JUMP` of it. Its ranges then say nothing."""
-        if not self.key:
-            return False
-        a, b = (dict(zip((*VIEW_KEYS, "lock"), k, strict=True)) for k in (self.key, key))
-        low, high = sorted((a["zoom"], b["zoom"]))
-        near = high <= REACH_JUMP * low or (lock_on(a) and lock_on(b) and hold_weight(low) >= 1.0)
-        return not near or idle(a) != idle(b) or any(a[k] != b[k] for k in ("power", "lock"))
+    def _settled(self, view: View) -> bool:
+        """Whether every range there is to have is current and measured from here: a dive under a held lock."""
+        keys = _read(view.terms)
+        return not self.rough and all(
+            k in self.spans and self.spans[k].of.terms == view.terms and self.spans[k].current(i, view)
+            for k, i in keys)
 
-    def _round(self, v: dict, lock: bool, held: Hold | None, rng: dict) -> Generator[None, None, None]:
-        at, w = terms_of(v), hold_weight(v["zoom"]) if lock else 0.0
-        here, height = complex(v["centre_x"], v["centre_y"]), view_height(v["zoom"])
+    def _round(self, view: View, v: dict, held: Hold | None, rng: dict) -> Generator[None, None, None]:
+        at, w = view.terms, hold_weight(view.zoom) if view.lock else 0.0
+        height = view_height(view.zoom)
         mark = held.mark if w > 0.0 and held is not None and held.terms == at else None
-        if mark is None or abs(mark.at - here) > HOLD_NEAR * height:
-            mark = centred(v)
-        yield
-        self.rough = mark is None
-        value: dict[str, float] = dict(zip(TERM_KEYS, at, strict=True))
-        used = [k for k in REACH_KEYS if k[0] not in idle(v)]
+        if mark is None or abs(mark.at - view.centre) > HOLD_NEAR * height:
+            mark = yield from _centred(v)
+        self.rough = mark is None       # DEBT: reach-off-a-landmark
         if mark is None:
-            # DEBT: reach-off-a-landmark
-            R = sensitivity(v, steps=REACH_STEPS)
-            for key, i, term in used:
-                far = REACH_VIEW * height * R[term]
-                rooms = (at[i] - rng[key][0], rng[key][1] - at[i])
-                self.spans[key] = (min(far, rooms[0]), min(far, rooms[1]),
-                                   DRIFT if far < rooms[0] else END, DRIFT if far < rooms[1] else END)
-                self.at[key] = value[key]
-        else:
-            for key, i, _term in used:
-                ends = []
-                for side, end in enumerate(rng[key]):
-                    was = self.spans[key][:2][side] if key in self.spans else 0.0
-                    first = (was / 2.0 if was > REACH_TINY else
-                             REACH_FIRST * abs(end - at[i]) if w >= 1.0 else REACH_VIEW * height)
-                    ends.append((yield from _march(mark, at, i, end, first, v, w)))
-                self.spans[key] = (ends[0][0], ends[1][0], ends[0][1], ends[1][1])
-                self.at[key] = value[key]
+            return
+        # a landmark's Steps grow with the zoom, so a wall they make comes nearer in a dive: measured for
+        # the deepest one, a little short of what holds here, it need not be measured again on the way
+        deep = mark.steps_at(DEEPEST) <= view.cap
+        for key, i in _read(at):
+            ends = []
+            was = self.spans.get(key)
+            for end, before in zip(rng[key], (was.lo, was.hi) if was else (at[i], at[i]), strict=True):
+                near = abs(before - at[i])
+                first = (near / 2.0 if near > REACH_TINY else
+                         REACH_FIRST * abs(end - at[i]) if w >= 1.0 else REACH_VIEW * height)
+                ends.append((yield from _march(mark, at, i, end, first, v, w, view.cap,
+                                              DEEPEST if deep else view.zoom)))
+            (down, why_lo), (up, why_hi) = ends
+            self.spans[key] = Span(at[i] - down, at[i] + up, why_lo, why_hi, view, deep)
 
-    def shown(self, key: str, now: float) -> list:
-        """`key`'s span from the value `now`: a wall and an end stay where they are as the term moves
-        towards or away from them, before the next round measures again."""
-        down, up, why_down, why_up = self.spans[key]
-        moved = now - self.at[key]
-        return [down if why_down == DRIFT else max(0.0, down + moved),
-                up if why_up == DRIFT else max(0.0, up - moved), why_down, why_up]
+
+def _read(terms: tuple) -> list[tuple[str, int]]:
+    """The terms the picture reads at `terms`, each its key and its place in them."""
+    off = idle({"slice": terms[_SLICE]})
+    return [(k, i) for k, i in REACH_KEYS if k not in off]
 
 
 SAYS_HELD = "Lock on: safe to the nearest wall, where the view cuts to another landmark."
 SAYS_PART = "Lock on, but this far out it leaves the set where it is. It holds in full from 8× in."
 SAYS_FREE = "Lock off: the deeper the view, the less a move keeps."
-SAYS_ROUGH = "No landmark at the middle of the view: an estimate. Snap finds one."
+SAYS_ROUGH = "No landmark at the middle of the view, so nothing to measure by. Snap finds one."
 
 
 def reading(spec, v: Any, now: float) -> dict[str, Any]:
     """What node `v`'s strip shows beside its values: the keys the picture does not read
-    (``idle``), how far each term may move with the picture kept (``spans``, as `Reach`'s) and what
-    those are of, in words (``says``). A read a frame while the strip is on show does the work, `REACH_MS`
-    of it."""
+    (``idle``), the ends each term may move between with the picture kept (``spans``: low, high, what
+    stops it at each) and what those are of, in words (``says``). A read a frame while the strip is on show
+    does the work, once the view rests (`Reach`)."""
     base = _bases(v)
     lock = lock_on(v)
-    out: dict[str, Any] = {"idle": list(idle(base)), "spans": {}, "says": "",
-                           "terms": [k for k, _i, _t in REACH_KEYS], "picks": picks(base)}
     if not hasattr(v, "reach"):
-        return out
+        return {"idle": list(idle(base)), "spans": {}, "says": "", "picks": picks(base)}
     got = v.reach
     if got is None:
         got = v.reach = Reach()
-    got.read(base, lock, v.held, {p.key: (p.lo, p.hi) for p in spec.params}, now)
-    out["spans"] = {k: got.shown(k, float(base[k])) for k in got.spans if k not in out["idle"]}
-    w = hold_weight(base["zoom"]) if lock else 0.0
-    out["says"] = (SAYS_ROUGH if got.rough and got.spans else SAYS_FREE if not lock
-                   else SAYS_HELD if w >= 1.0 else SAYS_PART)
+    zoom = float(base["zoom"])
+    view = View(terms_of(base), complex(base["centre_x"], base["centre_y"]), zoom, lock,
+                float(max(steps(base), SNAP_STEPS_MAX)) if lock else 0.0)
+    if got.said is not None and view == got.done == got.said[0]:
+        return got.said[1]                  # at rest and measured: as it was
+    got.read(view, base, v.held, spec, now)
+    out: dict[str, Any] = {"idle": list(idle(base)), "spans": {}, "says": "", "picks": picks(base)}
+    out["spans"] = {k: list(got.spans[k][:4]) for k, i in _read(view.terms)
+                    if k in got.spans and got.spans[k].current(i, view)}
+    out["says"] = (SAYS_ROUGH if got.rough and got.done == view else SAYS_FREE if not lock
+                   else SAYS_HELD if view.held else SAYS_PART)
+    if got.done == view:
+        got.said = (view, out)
     return out
+
+
+def _ranges(spec) -> dict[str, tuple[float, float]]:
+    """Each param's (lo, hi) in the file `spec`."""
+    return {p.key: (p.lo, p.hi) for p in spec.params}
 
 
 NEXT_LOOKS = 8          # Next's searches: a ring of this many views over the whole set
@@ -1321,7 +1370,11 @@ def picks(v: dict) -> dict[str, dict[str, Any]]:
     """The dive points as the picker lays them out at the values `v`: by its key, the set the view is in
     (``here``), the choices in that set (``in``), the rest (``rest``), the words for
     none (``none``) and the name of their pictures (``pictures``, `pickpics`)."""
-    here = set_of(int(v["power"]), float(v["slice"]), complex(v["z0_x"], v["z0_y"]))
+    return _picks(set_of(int(v["power"]), float(v["slice"]), complex(v["z0_x"], v["z0_y"])))
+
+
+@functools.lru_cache(maxsize=64)
+def _picks(here: str) -> dict[str, dict[str, Any]]:
     near = [i for i, pt in enumerate(DIVE_POINTS, 1) if set_of(pt.power, pt.slice, pt.z0) == here]
     return {DIVE_AT: {"here": here, "in": near, "none": PICKS_NONE, "pictures": f"mandel.{DIVE_AT}",
                       "rest": [i for i in range(1, len(DIVE_POINTS) + 1) if i not in near]}}

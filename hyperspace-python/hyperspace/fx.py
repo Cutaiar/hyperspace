@@ -1192,10 +1192,14 @@ def sections(spec: EffectSpec) -> list[dict[str, Any]]:
     ``folded``, and its ``rows`` of cells: a param key, the file's or the half's own
     (`extras`), or a pair of them to be one XY square, given as (x's key, y's, its label) and
     read as ``{"keys": [x, y], "label": …}``. A key the node has not is left out, and one no section names is in a last one, `MORE`,
-    so every param is on the strip. [] for an effect that sets out none."""
+    so every param is on the strip. [] for an effect that sets out none.
+    Made once a parsed file (kept on `spec`): a strip on show asks each frame."""
     laid = getattr(HOOKS.get(spec.hook), "SECTIONS", ())
     if not laid:
         return []
+    kept = spec.__dict__.get("_sections")
+    if kept is not None and kept[0] is laid:
+        return kept[1]
     left = [*(p.key for p in spec.params), *extras(spec)]
     has, out = set(left), []
     for s in laid:
@@ -1211,18 +1215,18 @@ def sections(spec: EffectSpec) -> list[dict[str, Any]]:
                     "folded": bool(s.get("folded", False)), "rows": [row for row in rows if row]})
     if left:
         out.append({"title": MORE, "risk": "", "note": "", "folded": False, "rows": [[k] for k in left]})
+    spec.__dict__["_sections"] = (laid, out)
     return out
 
 
 def reading(spec: EffectSpec, values: Any, now: float) -> dict[str, Any]:
     """What the Python half says of node `values` for its strip (its `reading`): the
-    keys the picture does not read now (``idle``), how far a param may move with the
-    picture kept (``spans``, key → [down, up, what stops it down, … up]: ``wall``,
-    ``drift`` or the param's own ``end``), the keys it may give one for (``terms``) and
-    that in words (``says``), and how a picker with pictures lays its choices out (``picks``, by
+    keys the picture does not read now (``idle``), the ends a param may move between with the
+    picture kept (``spans``, key → [low, high, what stops it at each]: ``wall``,
+    ``drift`` or the param's own ``end``) and that in words (``says``), and how a picker with pictures lays its choices out (``picks``, by
     key, as `mandel.picks`). Nothing of any for a half that says none."""
     read = getattr(HOOKS.get(spec.hook), "reading", None)
-    return {"idle": [], "spans": {}, "terms": [], "says": "", "picks": {}} if read is None else read(spec, values, now)
+    return {"idle": [], "spans": {}, "says": "", "picks": {}} if read is None else read(spec, values, now)
 
 
 _key = writes.key
