@@ -76,7 +76,8 @@ MODULES = (
 # `render`, which binds its MaskPasses. `segment`, `bodytrack`,
 # `peopletrack`, `hwload` and `media.record` are left out — cold, as `app` is: a worker module whose
 # threads outlive any reload, so a re-executed copy would be a second module
-# beside the live workers. `cli`, `probe` and `probe_sample` are the command line's, never the app's.)
+# beside the live workers. `cli`, `probe` and `probe_sample` are the command line's, never the app's.
+# `glguard` is cold too: it wraps moderngl's classes, and a reload would wrap the wrappers.)
 
 
 def _enums(mod) -> dict[str, type[Enum]]:
