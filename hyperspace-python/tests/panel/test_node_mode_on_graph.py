@@ -1,6 +1,6 @@
 # ruff: noqa: F811 — `rig` is support.node_desk's fixture, taken as each test's argument
 """Node mode's rows drawn on GRAPH: each a cable of its own kind, dormant when its player is on
-the other deck, holding the routes it rests, offering leave when selected."""
+the other deck, offering leave when selected."""
 
 from __future__ import annotations
 
@@ -9,8 +9,7 @@ import pytest
 from imgui_bundle import imgui
 from support.analyzer import feed
 from support.meta_controller import _pointed
-from support.midi import FakeIn, FakeOut
-from support.node_desk import K1, K2, client_on, controller, pick_node
+from support.node_desk import K1, K2, client_on, pick_node
 from support.node_desk import rig as desk_rig  # noqa: F401 — the fixture, under its name
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot
@@ -28,8 +27,6 @@ from hyperspace import (
     ui_graph,
     undo,
 )
-from hyperspace.midi import MidiIO
-from hyperspace.routing import Binding
 from hyperspace.surface import desks
 
 from ._8 import run_scenario
@@ -317,63 +314,6 @@ def test_a_node_mode_cable_reads_its_params_value(request, scenario):
 # ---------------------------------------------------------------- the routes it holds
 
 
-def _route_cable(rig, route):
-    view = view_of(rig.one, rig.devs)
-    return next(c for c in view.cables if c.kind == "route" and c.ref is route)
-
-
-def _a_route_at_rest_says_so_and_comes_back(rig):
-    node, params = pick_node(rig.one)
-    route = Binding("lane@analyzer:0", params[0], "push", 0.5)
-    rig.one.table.set_routes([*rig.one.table.routes(), route])
-    assert graphview.NODE_MODE_HOLDS not in _route_cable(rig, route).label
-    was = graphview.key(rig.one.table, rig.one.reg, rig.one.router, rig.devs, None, None)
-    rig.nd1.enter(rig.desk.role, node)
-    assert graphview.key(rig.one.table, rig.one.reg, rig.one.router, rig.devs, None, None) != was
-    c = _route_cable(rig, route)
-    assert c.off and graphview.NODE_MODE_HOLDS in c.label
-    h = controller(rig, node, rig.desk.role)
-    assert ui_graph.RESTING.format(n=1, s="") in ui_graph.node_mode_words(
-        h, node, view_of(rig.one, rig.devs))
-    rig.nd1.leave(rig.desk.role)
-    c = _route_cable(rig, route)
-    assert not c.off and graphview.NODE_MODE_HOLDS not in c.label
-
-
-def _a_route_a_loop_will_cut_is_promised_nothing(rig):
-    rig.one.lfos.add(1)
-    route = Binding("lfo:0", "lfo.1.rate", "push", 0.5)     # the voice's output onto its own knob
-    router, t = rig.one.router, rig.one.table
-    t.set_routes([*t.routes(), route])
-    key = (route.source, route.target)
-    assert key in router.modgraph_cut and key in router.modgraph_stays_cut
-    assert rig.nd1.enter(rig.desk.role, "lfo.1") is None
-    assert t.node_holds(route)
-    assert key not in router.modgraph_cut and key in router.modgraph_stays_cut
-    view = view_of(rig.one, rig.devs)
-    c = next(x for x in view.cables if x.kind == "route" and x.ref is route)
-    for _ in range(2):
-        assert c.off and graphview.NODE_MODE_HOLDS not in c.label
-        assert "a loop needs a delay" in c.label
-        graphview.refresh(view, rig.one.reg, router, None)
-    h = controller(rig, "lfo.1", rig.desk.role)
-    assert not any("at rest" in w for w in ui_graph.node_mode_words(h, "lfo.1", view))
-    rig.nd1.leave(rig.desk.role)
-    assert key in router.modgraph_cut                       # …as it said
-    assert key in router.modgraph_stays_cut
-
-
-def _a_switched_off_route_is_promised_nothing(rig):
-    node, params = pick_node(rig.one)
-    route = Binding("lane@analyzer:0", params[0], "push", 0.5)
-    route.enabled = False
-    rig.one.table.set_routes([*rig.one.table.routes(), route])
-    rig.nd1.enter(rig.desk.role, node)
-    assert rig.one.table.node_holds(route)
-    c = _route_cable(rig, route)
-    assert c.off and graphview.NODE_MODE_HOLDS not in c.label
-
-
 def _a_saved_row_under_a_filled_control_is_drawn_faint(rig):
     node, params = pick_node(rig.one)
     rig.one.loaded_patch.node_params = lambda _n: params[:1]
@@ -389,9 +329,6 @@ def _a_saved_row_under_a_filled_control_is_drawn_faint(rig):
 
 
 @pytest.mark.parametrize("scenario", [
-    _a_route_at_rest_says_so_and_comes_back,
-    _a_route_a_loop_will_cut_is_promised_nothing,
-    _a_switched_off_route_is_promised_nothing,
     _a_saved_row_under_a_filled_control_is_drawn_faint,
 ], ids=lambda f: f.__name__.lstrip("_"))
 def test_a_held_or_shadowed_route_is_drawn_off_and_comes_back(request, scenario):
@@ -466,39 +403,6 @@ def test_a_selected_node_mode_cable_or_bundle_offers_leave(rig, panel_rig, monke
     _pane(panel_rig.panel, view, sel, monkeypatch, client, press=f"{rig.desk.role}: leave")
     client.frame()
     assert not rig.nd1.rows()
-
-
-def _second_desk(rig, node) -> None:
-    """A second desk, player 2's, pointed at `node` of deck 1."""
-    t = rig.one.table
-    io2 = MidiIO(rig.one.reg, t, inp=FakeIn(), out=FakeOut(), learner=rig.one.learn, role="launch")
-    second = devices.MidiDevice("launch", {"profile": "apc40"},
-                                devices.Context(reg=rig.one.reg, table=t), io=io2)
-    rig.devs.devices.append(second)
-    t.midi_roles = (rig.desk.role, "launch")
-    rig.meta.players.hold("launch", 2)
-    second.point(rig.meta.pointer("launch"), rig.meta.panel_pointer)
-    assert rig.nd1.enter("launch", node) is None
-
-
-def test_the_pane_counts_this_desks_resting_routes(rig):
-    node, params = pick_node(rig.one)
-    patch = rig.one.loaded_patch
-    other = next(n for n in sorted(patch._pointable())
-                 if n != node and rig.nd1.refusal(rig.desk.role, n) is None
-                 and not set(patch.node_params(n)) & set(params)
-                 and not any(b.target in patch.node_params(n) for b in rig.one.table.bindings))
-    theirs = nodemode.fillable(rig.one.reg, patch.node_params(other))[0]
-    off = Binding("lane@analyzer:1", params[1], "push", 0.5)
-    off.enabled = False
-    rig.one.table.set_routes([*rig.one.table.routes(), Binding("lane@analyzer:0", params[0], "push", 0.5),
-                              off, Binding("lane@analyzer:0", theirs, "push", 0.5)])
-    _second_desk(rig, other)
-    rig.nd1.enter(rig.desk.role, node)
-    assert theirs in rig.one.table.node_held()      # held, by the other desk, on the other node
-    h = controller(rig, node, rig.desk.role)
-    assert ui_graph.RESTING.format(n=1, s="") in ui_graph.node_mode_words(
-        h, node, view_of(rig.one, rig.devs))
 
 
 def test_the_on_screen_desk_shows_the_node_row(rig):

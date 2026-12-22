@@ -1,7 +1,7 @@
 """tools/app_driver.py's script for node mode: the real app, an APC40 on fake ports.
 
-The chip clicked, the rows on the node, a knob moving the param, its ring following, an LFO's route
-resting and coming back, and leaving by the other chip. Run from `hyperspace-python/`:
+The controller picked from the node's chip, the rows on the node, its knob moving the param, its
+ring following, an LFO's route riding beside the knob, and leaving by the same row. Run from `hyperspace-python/`:
 
     uv run python tools/app_driver.py tools/drive_node_mode.py --out <scratch>/run --every 30
 
@@ -19,8 +19,8 @@ from hyperspace.midi import MidiIO
 from hyperspace.routing import Binding
 
 ROLE = "apc40"
-K1 = 0x30
-CHIP = f"graph.side.node_mode.{ROLE}"
+CHIP = "graph.side.node_mode"           # the controllers' chip, which opens their menu
+ROW = f"{CHIP}.{ROLE}"                  # this controller's row in it
 
 
 def say(*a):
@@ -60,7 +60,7 @@ def _desk(panel):
 
 
 def _node(deck) -> tuple[str, str]:
-    """A node to point at, with the modulatable param its K1 will hold."""
+    """A node to point at, with a modulatable param a row of it will hold."""
     patch = deck.loaded_patch
     for n in ("render:pattern", *sorted(patch._pointable(), reverse=True)):
         params = nodemode.fillable(deck.reg, patch.node_params(n))
@@ -71,10 +71,19 @@ def _node(deck) -> tuple[str, str]:
     raise SystemExit("no node to point at")
 
 
-def _ring(out) -> int | None:
-    """The last ring value K1 was sent."""
-    got = [m.value for m in out.sent if m.type == "control_change" and m.control == K1]
+def _ring(out, cc: int) -> int | None:
+    """The last ring value knob `cc` was sent."""
+    got = [m.value for m in out.sent if m.type == "control_change" and m.control == cc]
     return got[-1] if got else None
+
+
+def _pick(d):
+    """The controller's row, picked from the chip's menu: onto the node, or off it."""
+    yield from d.reveal(CHIP)
+    yield from d.click(CHIP)
+    yield from d.wait(3)
+    yield from d.click(ROW)
+    yield from d.wait(3)
 
 
 def _span(deck, pid, d, frames=60):
@@ -92,9 +101,9 @@ def script(d, panel):
     yield from d.wait(3)
     node, pid = _node(deck)
     table = deck.table
-    say(f"deck's patch {deck.loaded_patch.current!r}, node {node}, K1 will hold {pid}")
+    say(f"deck's patch {deck.loaded_patch.current!r}, node {node}, a knob will hold {pid}")
 
-    # an LFO's route on the param K1 will hold, and it moves it
+    # an LFO's route on the param a knob will hold, and it moves it
     if 1 not in deck.lfos:                          # a new patch has no LFO
         deck.lfos.add(1)
     route = Binding("lfo:0", pid, "push", 0.4)
@@ -108,22 +117,21 @@ def script(d, panel):
     say(f"the route rides: {pid} moved {moved:.3f} over 60 frames")
     assert moved > 0.01
 
-    # the chip, clicked
+    # the controller, picked from the chip's menu
     panel.select_graph_node(node)
     yield from d.wait(4)
-    yield from d.reveal(CHIP)
-    yield from d.click(CHIP)
-    yield from d.wait(3)
-    assert deck.loaded_patch.node_mode.of(1, "midi") == node, "the chip wrote nothing"
+    yield from _pick(d)
+    assert deck.loaded_patch.node_mode.of(1, "midi") == node, "the pick wrote nothing"
     rows = table.node_rows(ROLE)
-    assert rows and rows[0].target == pid and rows[0].source == f"cc:0:{K1}"
-    say(f"chip clicked: node_mode saved, {len(rows)} rows on {node}; K1 → {rows[0].target}")
+    row = next(b for b in rows if b.target == pid)
+    cc = int(row.source.removeprefix("cc:0:"))
+    knob = f"cc {cc:#x}"
+    say(f"picked: node_mode saved, {len(rows)} rows on {node}; {knob} → {row.target}")
 
-    # a route at rest
-    assert table.node_holds(route)
-    still = yield from _span(deck, pid, d, 30)
-    say(f"the route rests: {pid} moved {still:.6f} over 30 frames")
-    assert still == 0.0
+    # the route still rides on the param the knob holds
+    still = yield from _span(deck, pid, d)
+    say(f"under node mode: {pid} moved {still:.3f} over 60 frames")
+    assert still > 0.01
     assert any(b is route for b in table.routes()) and route.to_json() == saved
 
     # the knob moves the param
@@ -132,25 +140,24 @@ def script(d, panel):
     want = 0.16 if before > 0.5 else 0.84
     mark = len(out.sent)
     for v in range(int(before * 127), int(want * 127), 4 if want > before else -4):
-        inp.queue.append(mido.Message("control_change", channel=0, control=K1, value=v))
+        inp.queue.append(mido.Message("control_change", channel=0, control=cc, value=v))
         yield from d.wait(1)
-    inp.queue.append(mido.Message("control_change", channel=0, control=K1, value=int(want * 127)))
+    inp.queue.append(mido.Message("control_change", channel=0, control=cc, value=int(want * 127)))
     yield from d.wait(4)
-    say(f"K1 turned: {pid} {before:.3f} → {p.norm:.3f}")
+    say(f"{knob} turned: {pid} {before:.3f} → {p.norm:.3f}")
     assert abs(p.norm - before) > 0.1
 
     # the ring follows, a move of the param from the panel's side too
     p.set_norm(0.5)
     yield from d.wait(4)
-    ring = _ring(out)
+    ring = _ring(out, cc)
     say(f"ring after the param went to 0.50: {ring} ({len(out.sent) - mark} messages since)")
     assert ring is not None and abs(ring - 0.5 * 127) <= 3
 
-    # leave, by the chip that says so: the route comes back, unedited
+    # leave, by the same row: the route goes on, unedited
     yield from d.wait(2)
-    yield from d.click(CHIP)
-    yield from d.wait(3)
-    assert not table.node_rows(ROLE) and not table.node_holds(route)
+    yield from _pick(d)
+    assert not table.node_rows(ROLE)
     assert deck.loaded_patch.node_mode.of(1, "midi") is None
     back = yield from _span(deck, pid, d)
     say(f"left: no rows, route as saved {route.to_json() == saved}, {pid} moved {back:.3f}")
