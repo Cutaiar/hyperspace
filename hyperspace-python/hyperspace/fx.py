@@ -1148,6 +1148,26 @@ def declare(r, fx: FxState, names: set[str] | None = None) -> None:
         more = getattr(HOOKS.get(spec.hook), "declare", None)
         if more is not None:
             more(r, name, lb, g)
+        if isinstance(v, EffectState):
+            v.base = functools.partial(_base_of, r, pre)
+
+
+def _base_of(r, name: str, key: str) -> Any:
+    """The base of node `name`'s param `key` on registry `r`."""
+    return r[f"{name}.{key}"].base
+
+
+def unsaid(values: dict) -> dict[str, Any]:
+    """What a saved file's `values` mean by the params they leave out, by id: where
+    a file names some of an effect node's params and not one its Python half
+    lists in `UNSAID`, the value it had before there was such a param, not the
+    one a new node starts with."""
+    out: dict[str, Any] = {}
+    for node in {pid.rpartition(".")[0] for pid in values}:
+        for key, x in getattr(HOOKS.get(node.partition(".")[0]), "UNSAID", {}).items():
+            if f"{node}.{key}" not in values:
+                out[f"{node}.{key}"] = x
+    return out
 
 
 def extras(spec: EffectSpec) -> tuple[str, ...]:
