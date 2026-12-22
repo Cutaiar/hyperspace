@@ -55,6 +55,7 @@ def test_the_pane_draws_an_analyzer_device_waiting_and_listening(rig):
     _draw(rig)                                    # its source silent this frame: resting
     rig.bus.push(np.ones((800, 4)) * 0.2)
     rig.eng.step(1 / 60)
+    _land(rig)                                    # the panel reads the engine at its next frame
     assert ui_analyzers.read(rig.panel, "scar-1")["live"]
     _draw(rig)
     assert ui_analyzers.taps_words(ui_analyzers.read(rig.panel, "scar-1")) == "scarlett:1"

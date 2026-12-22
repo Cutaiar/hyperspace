@@ -18,7 +18,9 @@ and every read asked in a panel frame is asked again together, in one
 frame whose `tick` finds the last still unanswered sends none, and its reads
 are asked with the next. So a panel frame costs at most about one round trip
 in steady state, and a value is a frame or two old. A read not asked for
-`FORGET_FRAMES` frames is let go. What the panel keeps itself across frames
+`FORGET_FRAMES` frames is let go, and one not asked for `LAPSE_FRAMES`
+(a read on a poll's cadence) is read afresh when it is asked again, its
+answer being as old as its last ask. What the panel keeps itself across frames
 (a description, `describe`) is let go too when an event may have changed it
 (`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
 
@@ -79,6 +81,7 @@ EVENT_HWM = 10_000
 QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listened for
 LOG_MAX = 10_000       # events kept until the panel reads them
 FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
+LAPSE_FRAMES = 30      # …and one not asked for this many is read afresh when asked again
 # the events after which a description the panel keeps may be out of date
 STALE = ("graph", "params", "patch", "gap")
 KEPT_BY_CLIENT = ("describe",)    # reads the panel keeps itself across frames
@@ -501,6 +504,10 @@ class RemoteSurface:
         r = self.kept.get(key)
         if r is not None and r.pending and r.name in KEPT_BY_CLIENT and not _holds(r.answer, sent):
             del self.kept[key]               # what it lacked may be there now: asked afresh
+            r = None
+        if (r is not None and not r.asked and r.frame < self.frames - LAPSE_FRAMES
+                and name not in KEPT_BY_CLIENT and name not in ONCE):
+            del self.kept[key]               # its answer is as old as its last ask: asked afresh
             r = None
         if r is not None:
             r.asked, r.frame = True, self.frames

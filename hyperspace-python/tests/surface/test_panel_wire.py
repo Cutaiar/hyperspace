@@ -355,3 +355,42 @@ def test_a_read_answered_for_the_first_time_is_refreshed_at_the_next_tick(over):
     over.api.audio_source(over.pc.me)                   # asked for the first time: answered now
     over.api.tick()                                      # the next frame's refresh asks it again
     assert "audio_source" in [r.name for r in over.api.inflight_reads]
+
+
+def test_a_listing_the_panels_own_trash_changed_shows_it_gone_the_frame_the_trash_lands(
+        over, monkeypatch):
+    from hyperspace import ui_loadable
+    from hyperspace.library import LOADABLE
+    monkeypatch.setattr(ui_loadable.imgui, "get_time", lambda: 0.0)   # the listing's poll never comes
+    with over.served.held() as r:
+        r.loaded_patch.save_as("x/moo")
+    panel = SimpleNamespace(client=over.pc)
+    for _ in range(3):
+        _panel_frame(over)
+    assert "x/moo" in ui_loadable.names(panel, LOADABLE)
+    heard: list = []
+    assert ui_loadable._send(panel, Command("trash", LOADABLE, {"name": "x/moo"}), "trash",
+                             (LOADABLE,), heard.append)
+    end = time.monotonic() + 5
+    while time.monotonic() < end and not heard:
+        _panel_frame(over)
+        time.sleep(0.005)
+    assert heard and heard[0].ok, heard
+    assert "x/moo" not in ui_loadable.names(panel, LOADABLE)
+    assert "x/moo" in [t["name"] for t in ui_loadable.trashed(panel)]
+
+
+def test_a_read_asked_on_a_polls_cadence_answers_the_engine_as_it_is_when_asked(over):
+    me = over.pc.me
+    for _ in range(3):
+        _panel_frame(over, read=())
+    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] != pytest.approx(2.5)
+    over.api.tick()                                       # its refresh, answered before the change
+    end = time.monotonic() + 5
+    while time.monotonic() < end and over.api.inflight is not None:
+        over.conn.pump(0.005)
+    with over.served.held() as r:
+        r.reg[BRIGHT].set(2.5)
+    for _ in range(remote.LAPSE_FRAMES + 1):             # a poll's frames, the read not asked
+        over.api.tick()
+    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
