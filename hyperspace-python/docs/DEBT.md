@@ -460,13 +460,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** give every effect file an `@family` line and delete `ORDER_FAMILIES` and the fallback.
 - **Cost while it stays:** a file's family depends on its stack position, so moving an effect in the stack can move it to another family in the picker.
 
-### node-mode-modulators-always-give-way
-
-- **Where:** `hyperspace/node_desk.py` (module docstring; `holding` and the `Router` plan)
-- **What it does now:** while a node-mode desk holds a param, every modulator route on it (LFO, envelope, analyzer lane, sequencer, modifier) is left out of the `Router` plan, and it comes back when the desk lets go. There is no way to keep a chosen modulator running under node mode.
-- **The proper fix:** a per-patch or per-controller setting that lets chosen modulators keep running while node mode holds their param.
-- **Cost while it stays:** a param cannot be modulated and played from a node-mode controller at the same time.
-
 ### both-layers-modules
 
 - **Where:** `tests/contracts/test_walls.py:BOTH_LAYERS` and `META_NAMES`; the modules listed in `BOTH_LAYERS`: `hyperspace/params.py`, `routing.py`, `routing_sources.py`, `library.py`, `undo.py`, `learn.py`, `outputs.py`, `groupwords.py`, `hot_slots.py`, `writes.py`

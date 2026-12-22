@@ -1,7 +1,7 @@
 """tools/app_driver.py's script for node mode on a pad: the real app, a stand-in pad.
 
 The chip clicked, the rows on the node, a stick moving the param and the view leaving that stick and
-no other, an LFO's route resting and coming back, the pad window saying what the stick holds, and
+no other, an LFO's route riding beside the stick, the pad window saying what the stick holds, and
 leaving by the other chip. Run from `hyperspace-python/`, once for a pad and once for a Joy-Con, whose
 stick would read NaN with the totem off if `PadDevice.quiet_stick` did not stand down:
 
@@ -139,12 +139,13 @@ def script(d, panel):
         assert [(b.source, b.target) for b in after] == [(b.source, b.target) for b in rows]
     rows = table.node_rows(ROLE)
 
-    # a route at rest
-    assert table.node_holds(route)
-    still = yield from _span(deck, pid, d, 30)
-    say(f"the route rests: {pid} moved {still:.6f} over 30 frames")
-    assert still == 0.0
+    # the route still rides on the param the stick holds
+    still = yield from _span(deck, pid, d)
+    say(f"under node mode: {pid} moved {still:.3f} over 60 frames")
+    assert still > 0.01
     assert any(b is route for b in table.routes()) and route.to_json() == saved
+    route.enabled = False                        # off, so the stick's own reach reads alone
+    table.rows_serial += 1
 
     # the stick moves the param, and the view leaves the axes filled
     p = reg[pid]
@@ -179,10 +180,12 @@ def script(d, panel):
     panel.pad_diagram = False
     yield from d.wait(2)
 
-    # leave, by the chip that says so: the route comes back, unedited, and the view its stick
+    # leave, by the chip that says so: the route goes on, unedited, and the view its stick
+    route.enabled = True
+    table.rows_serial += 1
     yield from d.click(CHIP)
     yield from d.wait(3)
-    assert not table.node_rows(ROLE) and not table.node_holds(route)
+    assert not table.node_rows(ROLE)
     assert deck.loaded_patch.node_mode.of(1, "gamepad") is None
     back = yield from _span(deck, pid, d)
     say(f"left: no rows, route as saved {route.to_json() == saved}, {pid} moved {back:.3f}")

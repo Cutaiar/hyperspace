@@ -163,7 +163,7 @@ def test_the_read_says_what_the_side_pane_says_of_a_node_and_a_cable(rig, monkey
     assert sw.words.switch == f"{name}.select"
     assert sw.words.inputs == tuple(f"rin:{name}/{p}" for p in rgraph.SWITCH_PORTS)
     route = next(c for c in view.cables if c.kind == "route" and c.ref.target == "shape.1.bright")
-    assert route.words.endswith("→ shape.1.bright") and route.held == ""
+    assert route.words.endswith("→ shape.1.bright")
     shape = next(n for n in view.nodes if graphmodel.is_a(n.ref, "Shape"))
     assert shape.words.head and shape.words.canvas
 

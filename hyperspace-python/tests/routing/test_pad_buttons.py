@@ -230,13 +230,12 @@ def _a_pad_gone_lets_go_of_what_a_node_held(rig):
     q.set_norm(0.5)
     for _ in range(3):
         step(rig, push(lx=1.0))
-    assert rig.one.table.node_held() == {pid}
+    assert [b.target for b in rig.one.table.node_routes()] == [pid]
     rig.io.lose()
     rig.pad.act(rig.one.router)
     feed(rig.one.router, np.zeros(32))
     rig.one.router.modulate(DT, 100.0)
     rig.one.reg.apply()
-    assert rig.one.table.node_held() == frozenset()
     assert q.eff_norm == pytest.approx(0.5, abs=1e-6)
     assert rig.one.table.node_rows(ROLE)            # still drawn: the file still says so
 
