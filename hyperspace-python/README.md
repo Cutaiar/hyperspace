@@ -41,6 +41,11 @@ uv sync --no-group hands        # plain `uv sync` once Ultraleap Hand Tracking i
 uv run --no-sync hyperspace --laptop
 ```
 
+Optional, for the Mandelbrot effect: `brew install rust`, then
+`tools/build_mandel.sh`. It compiles the search that keeps a deep view on its
+landmark; without it the app does the same search in Python, slowly enough to drop a
+frame. Run it again when a pull changes `native/hs_mandel/`.
+
 The `hands` group compiles against Ultraleap Hand Tracking, so a plain
 `uv sync` (and a plain `uv run`, which syncs first) fails on a Mac without
 it. Everything but the hands runs without that group.
