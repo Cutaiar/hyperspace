@@ -21,6 +21,10 @@ under its own key:
   tracker holds now: ``found`` the people kept, ``rate``, ``said``) and
   ``analyzers`` (each listed analyzer's ``id``, ``label``, ``source``, ``live``
   and its band ``levels`` 0 to 1 as the routes read them, ``peak`` the largest).
+- ``stages``: the GPU layer's accounting of the engine's frames
+  (`gpu.Stages.read`): each stage's p50, p99, worst and budget, the frames',
+  the pressure, the newest hitches (`HITCH_ROWS`), the deferred work's counts;
+  None with no layer.
 
 Every part is a copy of what the app already keeps and is read only when asked:
 nothing is measured, and nothing on the frame writes to it. A part nothing
@@ -35,7 +39,8 @@ from .. import undo
 from . import onair, status
 from .media import handle
 
-PARTS = ("frames", "passes", "state")
+PARTS = ("frames", "passes", "state", "stages")
+HITCH_ROWS = 20          # hitch rows a `stages` read gives, newest last
 LEVEL_DIGITS = 3
 
 
@@ -54,6 +59,24 @@ def read(surface: Any, by: Any, parts: Any) -> dict[str, Any]:
         out["passes"] = _passes(surface, deck)
     if "state" in asked:
         out["state"] = _state(surface, by, deck)
+    if "stages" in asked:
+        out["stages"] = _stages(getattr(surface, "gpu", None))
+    return out
+
+
+def _stages(g: Any) -> dict[str, Any] | None:
+    """The GPU layer's frame accounting (`gpu.Stages.read`) and its newest
+    hitches, each its ms, its stages' ms and the stages over budget; None with
+    no layer."""
+    if g is None:
+        return None
+    st = g.stages
+    out = st.read()
+    out["hitch_rows"] = [{"at": round(r.at, 3), "ms": round(r.ms, 3),
+                          "stages": {n: round(v, 3) for n, v in r.stages.items()},
+                          "over": list(r.over)} for r in list(st.hitches)[-HITCH_ROWS:]]
+    out["deferred"] = {"waiting": len(g.deferred), "ran": g.deferred.ran,
+                       "put_off": g.deferred.put_off, "errors": g.deferred.errors}
     return out
 
 
