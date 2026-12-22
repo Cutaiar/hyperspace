@@ -165,28 +165,6 @@ def modulated(rig, deck=None):
     return node, pid, route
 
 
-def _pass(deck) -> None:
-    """One pass with the analyzer's first lane full up."""
-    lanes = np.zeros(32)
-    lanes[:] = CEIL
-    feed(deck.router, lanes)
-    deck.router.modulate(1 / 60, 100.0)
-    deck.reg.apply()
-
-
-def rides(deck, pid) -> bool:
-    """Does the route move the param, over a few frames (a follower may ease in)?"""
-    for _ in range(6):
-        _pass(deck)
-    return deck.reg[pid].value != pytest.approx(deck.reg[pid].base)
-
-
-def rides_after_load(deck, patch, stem, pid) -> bool:
-    patch.load(stem)
-    deck.reg[pid].set_norm(0.25)
-    return rides(deck, pid)
-
-
 def _at(deck, level: float) -> None:
     """One pass with the analyzer's lanes at `level` of their range."""
     lanes = np.zeros(32)

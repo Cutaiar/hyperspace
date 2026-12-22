@@ -621,9 +621,8 @@ class Binding(writes.Observed):
 
     @property
     def is_modulator_route(self) -> bool:
-        """A performer row from a source no controller feeds: what node mode rests on a
-        param it fills, and a mapping that keeps a param from filling
-        only if it is not this. The one rule: `Bindings.node_holds` and `NodeDesk._kept`."""
+        """A performer row from a source no controller feeds. It does not keep a param
+        out of node mode's fill (`NodeDesk._kept`): it rides on the knob's setting."""
         return self.op in MOD_OPS and self.scheme in MODULATOR_SCHEMES
 
     @property
@@ -2106,7 +2105,6 @@ class NodeRows(Protocol):
     def rows(self, role: str | None = None) -> list[Binding]: ...
     def serial(self, role: str | None = None) -> int: ...
     def under(self, b: Binding) -> bool: ...
-    def holding(self) -> frozenset[str]: ...
     def away(self, b: Binding, role: str | None = None) -> bool | None: ...
     def routed(self) -> list[Binding]: ...
     def pressed(self) -> list[Binding]: ...
@@ -2569,18 +2567,6 @@ class Bindings:
         nd = self.node_desk
         pressed = getattr(nd, "pressed", None)      # (a NodeDesk from before a hot reload)
         return pressed() if pressed is not None else []
-
-    def node_held(self) -> frozenset[str]:
-        """The params a desk in node mode holds on this deck (`NodeDesk.holding`)."""
-        nd = self.node_desk
-        return nd.holding() if nd is not None else frozenset()
-
-    def node_holds(self, b: Binding, held: frozenset[str] | None = None) -> bool:
-        """Does node mode hold route `b` off its param now? A modulator's, on a filled
-        param. The row is untouched: this is read, never written."""
-        if not b.is_modulator_route:
-            return False
-        return b.target in (self.node_held() if held is None else held)
 
     def node_rows_serial(self, role: str | None = None) -> int:
         """How many times those rows have changed: a desk redraws on one."""
@@ -3590,7 +3576,7 @@ class Router:
 
     def performer_of(self, pid: str) -> Binding | None:
         """The row performing `pid` now, for the panel's words: a filled stick's, ahead of any
-        modulator's it rests, else the table's owner."""
+        modulator's riding with it, else the table's owner."""
         node = getattr(self.table, "node_routes", None)
         for b in node() if node is not None else ():
             if b.target == pid:
@@ -3801,11 +3787,10 @@ class Router:
                 *((getattr(m, "id", ""), getattr(m, "kind", ""),
                    tuple(getattr(m, "inputs", ()))) for m in _modifiers_of(t)))
         banks = tuple((scheme, tuple(b.ids())) for scheme, b in self._banks().items())
-        held = t.node_held() if hasattr(t, "node_held") else frozenset()    # (node mode)
         return (id(t), rows, t.macros_serial, subs, mods, banks,
-                getattr(self.reg, "serial", 0), held)
+                getattr(self.reg, "serial", 0))
 
-    def build_modgraph(self, held: frozenset[str] | None = None) -> modgraph.ModGraph:
+    def build_modgraph(self) -> modgraph.ModGraph:
         """The modulation graph of this table (modgraph.py's nodes and edges):
         every bank voice (when the router steps the bank: each LFO, by id)
         and modifier first, in their
@@ -3816,8 +3801,7 @@ class Router:
         subscribers as `base` edges; each voice's knob params (and the
         bank-wide ones, ``lfo.trigger``) and each modifier's own params, where the patch
         holds them, into their node. A switched-off row's edges are drawn
-        disabled. No loop is cut here (`modgraph` does that). `held`: the params node mode
-        holds, by default as they stand now."""
+        disabled. No loop is cut here (`modgraph` does that)."""
         g = modgraph.ModGraph()
         t = self.table
         for scheme, bank in self._banks().items():
@@ -3840,11 +3824,8 @@ class Router:
             for inp in getattr(m, "inputs", ()):
                 if inp:                                  # "" is an input not chosen yet
                     g.link(source(inp), _modifier_node(m), "in")
-        if held is None:
-            held = t.node_held() if hasattr(t, "node_held") else frozenset()
         for b in self.performers(switched_off=True):
-            # (a route node mode holds off is an edge switched off, so it closes no loop)
-            cable, on = (b.source, b.target), b.enabled and not (held and t.node_holds(b, held))
+            cable, on = (b.source, b.target), b.enabled
             src = source(b.source)
             gate = source(b.when) if b.when is not None else None
             scale = param(b.scale) if b.scale is not None else None
@@ -3905,24 +3886,11 @@ class Router:
         self.modgraph                                # noqa: B018 — current
         return self.__dict__["_modgraph_cut"]
 
-    @property
-    def modgraph_stays_cut(self) -> set[tuple[str, str]]:
-        """The cables a loop keeps off with no desk holding anything: what `modgraph_cut`
-        is once node mode lets go. A route it holds is an edge off, so it closes no loop
-        now and the live cut does not name it, and "back on leave" would be untrue of one
-        this names."""
-        self.modgraph                                # noqa: B018 — current
-        return self.__dict__["_modgraph_stays_cut"]
-
-    def _forget_lost_rows(self, by_target: dict[str, list], resting: Iterable[Binding] = ()) -> None:
+    def _forget_lost_rows(self, by_target: dict[str, list]) -> None:
         """A param none of whose rows is left has lost the source its base
-        chase ledger was about: a row made later rides in full. A route node
-        mode holds off (`resting`) is not lost: it comes back with the offset the base
-        holds, as a source's flicker does."""
+        chase ledger was about: a row made later rides in full."""
         had = self.__dict__.get("_row_sources", {})
         now = {t: {b.source for b, _ in rows} for t, rows in by_target.items()}
-        for b in resting:
-            now.setdefault(b.target, set()).add(b.source)
         self.reg.forget_commits(t for t, was in had.items() if not was & now.get(t, set()))
         self._row_sources = now
 
@@ -3969,26 +3937,16 @@ class Router:
 
     def _rebuild_modgraph(self, key: tuple) -> None:
         t = self.table
-        held = t.node_held() if hasattr(t, "node_held") else frozenset()
-        g = self.build_modgraph(held)
+        g = self.build_modgraph()
         mods = _modifiers_of(t)
         mod_ids = {_modifier_node(m): getattr(m, "id", "") for m in mods}
         cut, cut_in, notes = self._break_loops(g, mod_ids)
-        stays_cut = cut | cut_in
-        if held:                # asked again as if every desk had let go (`modgraph_stays_cut`)
-            a, b, _ = self._break_loops(self.build_modgraph(frozenset()), mod_ids)
-            stays_cut = a | b
         # the evaluation plan: per node in order, what `modulate` does there
         banks = self._banks()
         reads = {e.src for e in modgraph.ordering(g)}
         by_target: dict[str, list] = {}
-        resting: list[Binding] = []
         for b in self.performers():
             if (b.source, b.target) in cut:
-                continue
-            if held and t.node_holds(b, held):
-                if (b.source, b.target) not in stays_cut:
-                    resting.append(b)
                 continue
             by_target.setdefault(b.target, []).append((b, tuple(t.depth_subs(b))))
         # a delay closing a loop runs before its input (`modgraph.ordering`):
@@ -3998,7 +3956,7 @@ class Router:
         early = {e.dst for e in live if id(e) not in ordered}
         dormant = {node for _, node in cut_in}
         plan: list[tuple] = []
-        self._forget_lost_rows(by_target, resting)
+        self._forget_lost_rows(by_target)
         for node in modgraph.order(g):
             if node.kind in banks:
                 i = int(node.id.split(":")[1])
@@ -4015,7 +3973,6 @@ class Router:
         d = self.__dict__
         d["_modgraph"], d["_plan"], d["_modgraph_seen"] = g, plan, key
         d["_modgraph_notes"], d["_modgraph_cut"] = notes, cut | cut_in
-        d["_modgraph_stays_cut"] = stays_cut
 
     # ---- the modifiers: their output lanes, ``mod:<n>`` ----
 
