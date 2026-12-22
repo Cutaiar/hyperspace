@@ -403,10 +403,12 @@ class EffectState(writes.ObservedDict):
 
     `base` reads the base of the param on a key (`fx.declare` sets it), for a
     Python half that must tell a setting from a performer's offset; `held` is that
-    half's own, never saved (`mandel.Hold`)."""
+    half's own, never saved (`mandel.Hold`), and so is `reach`, what it works out for
+    the strip (`mandel.Reach`)."""
 
     base: Callable[[str], Any] | None = None
     held: Any = None
+    reach: Any = None
 
 
 def orbit_pose(distance: float = EYE_DISTANCE, yaw: float = 0.0, pitch: float = 0.0,

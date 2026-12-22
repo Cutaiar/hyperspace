@@ -28,6 +28,7 @@ words (``glo``, ``uv0``, ``uv1``, ``size``, a node's ``made_from`` and
   catalog's shape at a fixed angle, so this process makes the glyphs'
   atlas itself (`glyphs.ShapeGlyphs`, off its frame thread, on the first
   ask) and answers a glyph's cell in it.
+- ``pick``: likewise read here (`pickpics.PickPictures`): the image is shipped with the app.
 
 **Holds.** The engine publishes a picture only while a client asks for it
 (`media.shared.HOLD_S`). The seam asks again (`share`) while a page keeps
@@ -116,6 +117,7 @@ FLOOR_S = 1 / 240         # a frame's least time, whatever the swap waits for
 
 NODE, EFFECT, THUMB, CANVAS, HUE = "node", "effect", "thumb", "canvas", "hue"
 SWATCH, PATCH, WIRE, CHANNEL, GLYPH = "swatch", "patch", "wire", "channel", "glyph"
+PICK = "pick"
 ATLAS_KINDS = (NODE, EFFECT, THUMB, SWATCH, PATCH)
 WHOLE_KINDS = (CANVAS, WIRE, CHANNEL)
 GL_UP = ([0.0, 1.0], [1.0, 0.0])        # a whole texture, GL's rows bottom first
@@ -301,6 +303,7 @@ class Pictures:
         self.late = False                      # the frame's read is `read(late=True)`, before rendering
         self.make_glyphs = glyphs if glyphs is not None else _shape_glyphs
         self.glyphs: Any = None                # the shape glyphs, made on the first ask
+        self.picks: Any = None                 # the choices' images, likewise
         self._graph_at = -math.inf
         self._patterns: dict[str, Any] = {}
 
@@ -330,6 +333,11 @@ class Pictures:
                 self._wish(*_whole_of(kind, pid))
         elif kind == GLYPH:
             self._glyphs().want()
+        elif kind == PICK:
+            if self.picks is None and self.ctx is not None:
+                self.picks = _pick_pictures(self.ctx)
+            if self.picks is not None:
+                self.picks.want(ids)
         elif kind in ATLAS_KINDS:
             w = self._wish(kind, kind)
             w.names.update(dict(ids) if isinstance(ids, Mapping) else dict.fromkeys(ids, ""))
@@ -343,6 +351,8 @@ class Pictures:
         engine nothing."""
         if kind == GLYPH:
             return self._glyph(pid)
+        if kind == PICK:
+            return None if self.picks is None else _cell_of(self.picks.picture(pid))
         if kind not in WHOLE_KINDS and kind not in ATLAS_KINDS:
             return None
         w = self.wishes.get(_whole_of(kind, pid)[0] if kind in WHOLE_KINDS else kind)
@@ -360,11 +370,8 @@ class Pictures:
         return self.glyphs if self.glyphs is not None else _NoGlyphs()
 
     def _glyph(self, pid: str) -> dict[str, Any] | None:
-        got = self.glyphs.picture(int(pid)) if self.glyphs is not None and pid.isdecimal() else None
-        if got is None:
-            return None
-        tex, uv0, uv1 = got
-        return {"glo": int(tex.glo), "uv0": tuple(uv0), "uv1": tuple(uv1)}
+        return _cell_of(self.glyphs.picture(int(pid)) if self.glyphs is not None and pid.isdecimal()
+                        else None)
 
     def _feed_of(self, a: _Ask) -> Feed | None:
         server = (a.answer or {}).get("server")
@@ -469,6 +476,8 @@ class Pictures:
                 self.glyphs.make()
             except Exception:  # noqa: BLE001, S110 — a map without glyphs still names its shapes
                 pass
+        if self.picks is not None:
+            self.picks.make()
         servers = {s for w in self.wishes.values() for a in w.pages
                    if isinstance(s := (a.answer or {}).get("server"), str)}
         for server in [s for s in self.feeds if s not in servers]:
@@ -597,6 +606,9 @@ class Pictures:
         if self.glyphs is not None:
             live._quiet(self.glyphs.release)
             self.glyphs = None
+        if self.picks is not None:
+            live._quiet(self.picks.release)
+            self.picks = None
         if self.graph is not None:
             self.graph.close()
 
@@ -616,6 +628,20 @@ def _shape_glyphs(ctx: Any) -> Any:
     from ..glyphs import ShapeGlyphs
 
     return ShapeGlyphs(ctx)
+
+
+def _pick_pictures(ctx: Any) -> Any:
+    from ..pickpics import PickPictures
+
+    return PickPictures(ctx)
+
+
+def _cell_of(got: Any) -> dict[str, Any] | None:
+    """A cache's (texture, uv0, uv1) in the in-process answer's words."""
+    if got is None:
+        return None
+    tex, uv0, uv1 = got
+    return {"glo": int(tex.glo), "uv0": tuple(uv0), "uv1": tuple(uv1)}
 
 
 class _NoGlyphs:
