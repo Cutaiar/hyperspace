@@ -6,6 +6,7 @@ through the sensor's pinhole, and a depth picture painted under them."""
 
 from __future__ import annotations
 
+import sys
 import time
 from types import SimpleNamespace as NS
 
@@ -131,14 +132,22 @@ def test_the_fill_is_what_the_cut_leaves_and_the_picture_is_never_written():
     assert cut.shape == rgb.shape and (cut[0, 0] == 0).all() and (cut[250, 250] == 200).all()
 
 
-def test_a_cut_of_a_whole_picture_costs_under_a_millisecond():
+def test_a_cut_of_a_whole_picture_costs_a_few_plain_ones_and_under_a_millisecond_on_a_mac():
     ir, d = room()
-    best = float("inf")
-    for _ in range(20):                    # the best of several: a loaded machine slows some
+    lo, hi = NEAR * 1000.0, 3000.0
+
+    def cost(work) -> float:
         t0 = time.perf_counter()
-        people.cut_picture(ir, d, NEAR, 3.0, kernel=7, fill=people.cut_fill(ir, "grey"))
-        best = min(best, time.perf_counter() - t0)
-    assert best < 1e-3
+        work()
+        return time.perf_counter() - t0
+
+    # the best of several, in turn: a loaded machine slows some, and a slow one both alike
+    cut, plain = (min(x) for x in zip(*(
+        (cost(lambda: people.cut_picture(ir, d, NEAR, 3.0, kernel=7, fill=people.cut_fill(ir, "grey"))),
+         cost(lambda: np.where((d > lo) & (d < hi), ir, np.uint8(90)))) for _ in range(20)), strict=True))
+    assert cut < 6.0 * plain
+    if sys.platform == "darwin":
+        assert cut < 1e-3
 
 
 # ---------------------------------------------------------------- the lift
