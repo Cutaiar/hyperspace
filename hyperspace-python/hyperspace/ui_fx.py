@@ -51,7 +51,6 @@ NOTICE_FILL = 0.10
 NOTICE_EDGE = 0.38
 FADER_W = 40.0        # px: the mix fader's column beside the shared controls
 FADER_H = 128.0       # px: the least height that column has
-BPM = ui_lfo.BPM
 FREE, TEMPO = CLOCK_MODES.index("free"), CLOCK_MODES.index("tempo")
 NO_LFOS = "no LFOs yet"
 NO_LFOS_TIP = "Add one from the canvas picker; it then appears in this list."
@@ -235,7 +234,7 @@ def _clock(panel, spec: dict, pre: str, drawn: Callable[[str], None]) -> None:
         _named(panel, f"{pre}.division", "every")
         panel._combo(f"{pre}.division")
         drawn(f"{pre}.division")
-        bpm = c.base(BPM) if c is not None else None
+        bpm = c.base(ui_lfo.BPM) if c is not None else None
         if bpm is not None:
             _reading(f"{bpm:.0f} bpm")
         return
@@ -251,7 +250,7 @@ def _clock(panel, spec: dict, pre: str, drawn: Callable[[str], None]) -> None:
     if lf is None:
         _reading(f"no LFO {n}: held still" if ids else NO_LFOS, ui.CAUTION)
     else:
-        _reading(ui_lfo.where(lf, c.base(BPM) if c is not None else None))
+        _reading(ui_lfo.where(lf, c.base(ui_lfo.BPM) if c is not None else None))
 
 
 def _lfo_picker(panel, p, n: int, ids: list[int]) -> None:

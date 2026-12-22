@@ -573,7 +573,8 @@ def effect_report(ctx, state: fx.FxState, r: Registry, name: str,
     spec = state.specs[name]
     v = state.values[name]
     rest = dict(v)
-    keys = keys or ["speed", *[p.key for p in spec.params if not p.choices]]
+    keys = keys or [*(["speed"] if spec.timed else []),
+                    *[p.key for p in spec.params if not p.choices]]
     chain = fx.FxChain(ctx, state)
     aux = ctx.texture((uv_flow.W, uv_flow.H), 4, dtype="f2")
     out = {}
