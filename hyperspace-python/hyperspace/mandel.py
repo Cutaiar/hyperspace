@@ -9,7 +9,7 @@ z₀ = mix(z₀, q, s), so s = 0 is the Mandelbrot set (z₀ fixed, 0 by default
 and s = 1 a Julia set (c fixed), with a tilt through both between
 (2swap's "Mandelbrot's Evil Twin").
 
-Four things live here and not in the shader:
+Five things live here and not in the shader:
 
 - **The drives** (`advance`). Pan x/y, Dive and the c and z₀ drives are rates,
   integrated in float64 into the terms every frame they run, in *view
@@ -28,8 +28,13 @@ Four things live here and not in the shader:
   Zhuoran's rule; with Z₀ = 0 it is |Z + δ| < |δ|). The reference is kept
   while its terms hold and it is still in view (`Reference.stale`).
 - **The dive points** (`declare`). A picker of places worth diving into
-  (`DIVE_POINTS`) and a Snap onto the nearest point a dive can go into for ever
-  (`snap`): two params that write the file's own and are never saved.
+  (`DIVE_POINTS`), a Snap onto the nearest point a dive can go into for ever
+  (`snap`) and a Next round those of the set as it is (`landmarks`): three
+  params that write the file's own and are never saved.
+- **The lock** (`hold`). As c, z₀ or Slice moves, the centre moves with the
+  landmark the view is at, so a dive keeps its detail. At a wall, where that
+  landmark stops being one, and at a change of Power, the view cuts to another
+  at the same zoom.
 - **The size and the skip** (`run`). The pass renders at 540, 810 or 1080
   lines and is upscaled to its output. With the inside black, on a slice
   whose set has no holes (p whole and z₀ = 0, or a pure Julia slice:
@@ -525,10 +530,17 @@ def advance(spec, v: dict, dt: float) -> None:
     a second; clamped to each param's range. Pan moves the centre in view
     heights a second; a c or z₀ drive moves its term by the view height
     times that term's measured scale (`term_scale`). A rate at 0
-    writes nothing (and measures nothing)."""
-    if dt <= 0.0:
-        return
+    writes nothing (and measures nothing). Then the lock (`hold`)."""
     rng = {p.key: (p.lo, p.hi) for p in spec.params}
+    base = _bases(v) if hasattr(v, "held") else v
+    was, here = complex(base["centre_x"], base["centre_y"]), complex(v["centre_x"], v["centre_y"])
+    if dt > 0.0:
+        _drive(v, dt, rng)
+    hold(v, was, complex(v["centre_x"], v["centre_y"]) - here, dt, rng)
+
+
+def _drive(v: dict, dt: float, rng: dict) -> None:
+    """`advance`'s drives over `dt` > 0 seconds."""
     dive = float(v.get("dive", 0.0))
     if dive:
         lo, hi = rng["zoom"]
@@ -556,14 +568,22 @@ def advance(spec, v: dict, dt: float) -> None:
 
 @dataclass(frozen=True)
 class DivePoint:
-    """A place worth diving into: the view's centre, the Julia constant `c`
-    (None: the Mandelbrot set) and the Steps it needs to keep its detail from
-    zoom 1 to the deepest. `centre` None is the spiral centre of `c`'s own
-    Julia set (`julia_centre`)."""
+    """A place worth diving into: the view's centre, the set it is in (the Julia
+    constant `c`, None the Mandelbrot set; with a `c`, the Slice `tilt`; the
+    Power; z₀) and the Steps it needs to keep its detail from zoom 1 to the
+    deepest. `centre` None is the spiral centre of `c`'s own Julia set
+    (`julia_centre`), at Power 2."""
     name: str
     centre: complex | None
     c: complex | None = None
     steps: int = 1024
+    power: int = 2
+    tilt: float = 1.0
+    z0: complex = 0j
+
+    @property
+    def slice(self) -> float:
+        return 0.0 if self.c is None else self.tilt
 
     @property
     def at(self) -> complex:
@@ -578,9 +598,9 @@ def julia_centre(c: complex) -> complex:
     return (1.0 - cmath.sqrt(1.0 - 4.0 * c)) / 2.0
 
 
-# the spirals, stars and branches of the Mandelbrot set are Misiurewicz points, to
-# every digit float64 holds: the set is self-similar about one, so a dive there
-# never runs out of detail
+# the spirals, stars and branches of a set are points with a repelling cycle
+# (`Snap`; the Mandelbrot set's are its Misiurewicz points), to every digit float64
+# holds: the set is self-similar about one, so a dive there never runs out of detail
 DIVE_POINTS = (
     DivePoint("Seahorse spiral", -0.7756837680090538 + 0.1364673682946901j),
     DivePoint("Seven-armed star", 0.3973918222965412 + 0.13351120487187762j),
@@ -595,10 +615,24 @@ DIVE_POINTS = (
     DivePoint("Julia flower rings", None, -0.4 + 0.6j, steps=2048),
     DivePoint("Julia shell rings", None, 0.285 + 0.01j, steps=2048),
     DivePoint("Julia star", None, 0.3973918222965412 + 0.13351120487187762j),
+    DivePoint("Tilt spiral", -0.7896334285731588 + 0.2983350361057587j, -0.8 + 0.156j, tilt=0.5),
+    DivePoint("Tilt star", -0.2858940139041572 + 1.087676182853473j, -0.8 + 0.156j, tilt=0.5),
+    DivePoint("Tilt pinwheel", 0.5170525303079525 + 0.03273887984549018j, 0.3 + 0.6j, tilt=0.5),
+    DivePoint("Off-centre whorl", -0.5837991775517495 - 0.5582275907893572j, z0=0.4 + 0.3j),
+    DivePoint("Power 3 branch", -0.22032992735402326 + 1.1863292989343286j, power=3),
+    DivePoint("Power 3 Julia spiral", 0.247648418338341 + 0.5411167161627611j, 0.45 + 0.6j, power=3),
+    DivePoint("Power 4 branch", -0.7327794605516291 - 0.3039061646313729j, power=4),
+    DivePoint("Power 4 Julia web", 0.5288465432524035 + 0.8469875837001589j, 0.6 + 0.55j, power=4),
+    DivePoint("Power 5 branch", 0.5841333728410968 + 0.8438082958352778j, power=5),
+    DivePoint("Power 5 Julia rings", -0.18105130871983302 - 0.7919124404074553j, 0.9j, power=5),
+    DivePoint("Power 6 branch", -0.5301026340468429 + 0.5398465361406457j, power=6),
+    DivePoint("Power 7 branch", -0.7551299368994985 + 0.6010695984839053j, power=7),
+    DivePoint("Power 8 branch", 0.8051307887421911 + 0.5318161534283432j, power=8),
 )
 NO_POINT = "free"       # the picker's first choice: the view is at none of them
-DIVE_AT, DIVE_SNAP = "dive_at", "dive_snap"
-EXTRAS = (DIVE_AT, DIVE_SNAP)      # the params `declare` adds, by key: the strip's own rows
+DIVE_AT, DIVE_SNAP, DIVE_NEXT = "dive_at", "dive_snap", "dive_next"
+EXTRAS = (DIVE_AT, DIVE_SNAP, DIVE_NEXT)      # the params `declare` adds, by key: the strip's own rows
+UNSAID = {"lock": 0}    # a file with this node and no Lock was made without one (`fx.unsaid`)
 EXTRAS_ABOVE = "dive"              # … drawn right above this param's row
 
 SNAP_STARTS = 9         # the search starts from a grid of this many points a side
@@ -627,7 +661,11 @@ class Snap:
         """The Steps a dive there needs to the deepest zoom: `period` more each
         time the zoom grows |by| times, and half as many again for the detail
         round it."""
-        grows = math.log(DEEPEST) / math.log(abs(self.by))
+        return self.steps_at(DEEPEST)
+
+    def steps_at(self, zoom: float) -> int:
+        """`steps`, for a dive that ends at `zoom`."""
+        grows = math.log(max(zoom, 1.0)) / math.log(abs(self.by))
         return int(1.5 * (self.start + self.period * grows)) + 128
 
 
@@ -648,12 +686,15 @@ def _meets(a, da, b, db, p: int):
     return g, dg
 
 
-def _newton(q: complex, start: int, period: int, v: dict) -> Snap | None:
+def _newton(q: complex, start: int, period: int, v: dict, sure: bool = False) -> Snap | None:
     """The point near `q` whose orbit, after `start` steps, repeats every
     `period`, by Newton's method in float64; None when it runs off or the
-    cycle does not repel."""
+    cycle does not repel. `sure`: None too unless the second step is far
+    shorter than the first (`HOLD_SHRINK`), which says the point found is the
+    one `q` was moved off and not a neighbour with the same cycle."""
     p, s = int(v["power"]), float(v["slice"])
-    for _ in range(32):
+    first = 0.0
+    for turn in range(32):
         c, z = (complex(x) for x in terms(q, v))
         d, orbit = complex(s), []
         for _n in range(start + period):
@@ -668,6 +709,10 @@ def _newton(q: complex, start: int, period: int, v: dict) -> Snap | None:
             return None
         step = g / dg
         q -= step
+        if turn == 0:
+            first = abs(step)
+        elif turn == 1 and sure and abs(step) > max(HOLD_SHRINK * first, 1e-14):
+            return None
         if abs(step) <= 4e-16 * max(1.0, abs(q)):
             break
     else:
@@ -681,17 +726,19 @@ def _newton(q: complex, start: int, period: int, v: dict) -> Snap | None:
     return Snap(q, start, period, by) if abs(by) > 1.001 else None
 
 
-def _snap_in(v: dict, height: float) -> Snap | None:
-    """The best point within half of `height` of the view's centre, or None."""
+def _snap_in(v: dict, height: float, starts: int = SNAP_STARTS, far: int = SNAP_STEPS
+             ) -> Snap | None:
+    """The best point within half of `height` of the view's centre, or None,
+    searched from `starts` points a side, each orbit followed `far` steps at most."""
     p, s = int(v["power"]), float(v["slice"])
     here = complex(v["centre_x"], v["centre_y"])
-    side = np.linspace(-0.4, 0.4, SNAP_STARTS) * height
+    side = np.linspace(-0.4, 0.4, starts) * height
     q = (here + side[None, :] + 1j * side[:, None]).ravel()
     c, z = (np.broadcast_to(np.asarray(x, np.complex128), q.shape) for x in terms(q, v))
     d = np.full(q.shape, s, np.complex128)
     zs, ds = [z], [d]
     with np.errstate(all="ignore"):
-        for _ in range(min(SNAP_STEPS, steps(v))):
+        for _ in range(min(far, steps(v))):
             d = p * z ** (p - 1) * d + (1.0 - s)
             z = z ** p + c
             zs.append(z)
@@ -754,14 +801,305 @@ def snap(v: dict) -> Snap | None:
         height = min(height * SNAP_WIDEN, VIEW)
 
 
+# ---- the lock ----
+
+# a term (c, z₀, Slice) moves every landmark of the set across the plane, by
+# millions of view heights deep in. The lock moves the centre with one, so the view
+# stays on it: a landmark is a point with a repelling cycle (`Snap`), and as the
+# terms move, Newton's method follows it from where it was
+TERM_KEYS = ("z0_x", "z0_y", "c_x", "c_y", "slice", "power")
+HOLD_FROM, HOLD_FULL = 1.0, 3.0     # doublings of zoom: under the first the lock leaves the
+                                    # whole set where it is, from the second it holds in full
+HOLD_STARTS = 5         # the search for a landmark to hold: this many points a side
+HOLD_ON = 1e-2          # view heights: a view is centred on a landmark this near its middle
+HOLD_ORBIT = 256        # the steps of the centre's orbit read for one
+HOLD_SHRINK = 0.1       # a followed point's second Newton step is at most this much of its first
+HOLD_TURN = 0.2         # … and its cycle's multiplier moves by at most this share of itself
+HOLD_SPLIT = 10         # a move of the terms is halved at most this often to be followed
+HOLD_NEWTONS = 300      # … and solved for at most this many points on the way
+HOME_NEWTONS = 12       # … or this many on the way back from past a wall, tried every frame
+HOLD_NEAR = 2.0         # view heights: a landmark further off the centre is let go for a nearer
+HOLD_AGAIN = 0.25       # s from a search that found nothing, or a hop, to the next
+HOP_LOOKS = ((2.0, 5), (3.0, 7))    # a hop's searches: (how tall, plane units; points a side)
+HOP_ORBIT = 256         # … following each orbit at most this far
+HOLD_TOL = 4e-15        # a centre this near where the lock left it was not moved since: what a
+                        # modulated param's trip through its norm costs
+
+
+def terms_of(v: dict) -> tuple[float, ...]:
+    """What moves the landmarks: the values of `TERM_KEYS`."""
+    return tuple(float(v[k]) for k in TERM_KEYS)
+
+
+def follow(mark: Snap, a: tuple, b: tuple, most: int = HOLD_NEWTONS) -> Snap | None:
+    """The landmark `mark` of terms `a` (`terms_of`), followed to terms `b`: in one
+    step where Newton's method is sure of it, else by halves. None at a wall, where it
+    stops being one (its cycle no longer repels), across a change of Power, which
+    has nothing between, and past `most` points solved for."""
+    if a == b:
+        return mark
+    if a[-1] != b[-1]:
+        return None
+    t, step, tries = 0.0, 1.0, 0
+    while t < 1.0:
+        tries += 1
+        to = min(1.0, t + step)
+        v = {k: x + (y - x) * to if to < 1.0 else y
+             for k, x, y in zip(TERM_KEYS, a, b, strict=True)}
+        got = _newton(mark.at, mark.start, mark.period, v, sure=True)
+        if got is not None and abs(got.by - mark.by) <= HOLD_TURN * abs(mark.by):
+            mark, t, step = got, to, step * 2.0
+            continue
+        step *= 0.5
+        if step < 2.0 ** -HOLD_SPLIT or tries >= most:
+            return None
+    return mark
+
+
+def hold_weight(zoom: float) -> float:
+    """How much of a landmark's move the lock takes at `zoom`, 0 … 1: none with the
+    whole set in view, all of it a few doublings in."""
+    x = (math.log2(max(float(zoom), 1e-300)) - HOLD_FROM) / (HOLD_FULL - HOLD_FROM)
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3.0 - 2.0 * x)
+
+
+@dataclass
+class Hold:
+    """One node's lock, kept on its values (`EffectState.held`), never saved.
+
+    Two things move a term. A **setting** (a knob, a drive, the panel) moves its base, and
+    the centre's base moves with it, so what is saved is a view on its landmark. A
+    **performer** (a hand, an LFO) moves it off its base for a frame, and the centre
+    rides along in what is drawn alone (`off`), so its base is left where the
+    terms' bases want it."""
+
+    terms: tuple = ()               # the terms' bases `mark` is at
+    centre: complex | None = None   # the centre's base as this left it
+    mark: Snap | None = None
+    ride: Snap | None = None        # the landmark at the terms drawn, while they are off their bases
+    rode: tuple = ()                # … and those terms
+    home: tuple | None = None       # (mark, terms) a ride was last at before it met a wall and took
+                                    # another landmark
+    off: complex = 0j               # what is added to the centre drawn
+    steps: float = 0.0              # the Steps drawn with, at least
+    wait: float = 0.0               # s until the next search
+    lost: bool = False              # past a wall, and no other landmark found yet
+
+    def drop(self) -> None:
+        self.ride, self.rode, self.home, self.off, self.steps = None, (), None, 0j, 0.0
+
+
+def _bases(v: dict) -> dict:
+    """The bases of `VIEW_KEYS`: what is saved, whatever a performer adds this
+    frame. The values themselves on a dict no registry reads."""
+    read = getattr(v, "base", None)
+    return {k: v[k] for k in VIEW_KEYS} if read is None else {k: read(k) for k in VIEW_KEYS}
+
+
+def centred(v: dict) -> Snap | None:
+    """The landmark the view `v` is centred on, or None: `snap`'s search starts from
+    points that escape, which this one does not. Of several that one point can
+    be read as, the one that repeats soonest, the cheapest to follow."""
+    p, s = int(v["power"]), float(v["slice"])
+    here = complex(v["centre_x"], v["centre_y"])
+    c, z = (complex(x) for x in terms(here, v))
+    d, orbit = complex(s), []
+    near = HOLD_ON * view_height(v["zoom"])
+    for n in range(HOLD_ORBIT):
+        orbit.append((z, d))
+        if not abs(z) < 4.0:
+            return None
+        for period in range(1, min(SNAP_PERIOD, n) + 1):
+            start = n - period
+            before = orbit[start - 1] if start else None
+            if before is None and not s:
+                continue                        # (z₀ is no point of the plane here)
+            g, dg = (_meets(before[0], before[1], orbit[n - 1][0], orbit[n - 1][1], p) if before is not None
+                     else (z - orbit[0][0], d - orbit[0][1]))
+            if abs(g) <= near * abs(dg):
+                got = _newton(here, start, period, v)
+                if got is not None and abs(got.at - here) <= near:
+                    return got
+        d = p * z ** (p - 1) * d + (1.0 - s)
+        z = z ** p + c
+    return None
+
+
+def _seek(h: Hold, v: dict, hop: bool = False) -> Snap | None:
+    """A landmark to hold at view `v`: the one it is centred on, else the one that
+    stands out near its middle. `hop`: one to go to instead, past a wall; the view
+    is cut to it wherever it is, so it is looked for at the scale of the whole set,
+    where a landmark is far from its next wall and cheap to follow. None too while
+    the last search is recent (`HOLD_AGAIN`)."""
+    if h.wait > 0.0:
+        return None
+    if hop:
+        got = next((g for tall, side in HOP_LOOKS if (g := _snap_in(v, tall, side, HOP_ORBIT))), None)
+        h.wait = HOLD_AGAIN
+    else:
+        # DEBT: lock-search-on-the-frame
+        got = centred(v) or _snap_in(v, view_height(v["zoom"]), HOLD_STARTS)
+    if got is None or got.steps_at(v["zoom"]) > max(steps(v), SNAP_STEPS_MAX):
+        h.wait, got = HOLD_AGAIN, None
+    return got
+
+
+def _kept(mark: Snap | None, v: dict) -> Snap | None:
+    """`mark`, unless a dive at `v`'s zoom needs more Steps there than the lock may
+    ask for: so near a wall the picture is flat already."""
+    if mark is None or mark.steps_at(v["zoom"]) > max(steps(v), SNAP_STEPS_MAX):
+        return None
+    return mark
+
+
+def _with(v: dict, terms: tuple, centre: complex) -> dict:
+    return {**v, **dict(zip(TERM_KEYS, terms, strict=True)),
+            "centre_x": centre.real, "centre_y": centre.imag}
+
+
+def hold(v: dict, was: complex, panned: complex, dt: float, rng: dict) -> None:
+    """The lock, once a frame after the drives: `was` the centre's base before
+    them, `panned` what Pan added to it, `rng` each param's (lo, hi)."""
+    if not hasattr(v, "held"):
+        return                                  # a plain dict: no node's values
+    node: Any = v
+    if int(v.get("lock", 0)) != 1:
+        node.held = None
+        return
+    base = _bases(v)
+    to, centre = terms_of(base), was + panned
+    h = node.held
+    if h is None:
+        h = node.held = Hold(terms=to, centre=was)
+    h.wait = max(0.0, h.wait - max(dt, 0.0))
+    w = hold_weight(base["zoom"])
+    # a centre someone else moved (Snap, an undo, a load, a person) is where it is
+    # wanted: the landmark is followed, and the view left there
+    placed = h.centre is None or abs(was - h.centre) > HOLD_TOL
+    drawn = terms_of(v)
+    h.lost = h.lost and not placed
+    if w <= 0.0:
+        h.terms, h.centre, h.mark, h.lost = to, centre, None, False
+        h.drop()
+        return
+    near = HOLD_NEAR * view_height(base["zoom"])
+    if h.mark is not None and not placed and abs(h.mark.at - centre) > near:
+        h.mark = None
+        h.drop()
+    if to != h.terms:
+        if h.mark is None and not placed and not h.lost:
+            h.mark = _seek(h, _with(base, h.terms, centre))
+        got = _kept(follow(h.mark, h.terms, to), base) if h.mark is not None else None
+        shift = 0j
+        if not placed:
+            if got is not None:
+                assert h.mark is not None
+                shift = got.at - h.mark.at
+            elif h.mark is not None or h.lost:
+                got = _seek(h, _with(base, to, centre), hop=True)
+                h.lost = got is None
+                if got is not None:
+                    shift = got.at - centre
+        elif got is not None and abs(got.at - centre) > near:
+            got = None
+        shift *= w
+        # clamped as a drive is; written on the values, which the param takes
+        # as its base's move
+        for key, d, at in (("centre_x", shift.real, centre.real),
+                           ("centre_y", shift.imag, centre.imag)):
+            if d:
+                lo, hi = rng[key]
+                v[key] = float(v[key]) + (min(max(at + d, lo), hi) - at)
+        centre += shift
+        need = got.steps_at(base["zoom"]) if got is not None and not placed else 0
+        if need > steps(base):
+            v["iters"] = min(float(v["iters"]) + need - float(base["iters"]), rng["iters"][1])
+            base["iters"] = float(need)
+        h.mark, h.terms = got, to
+        h.drop()
+    h.centre = centre
+    if drawn == to:
+        h.drop()
+        return
+    _ride(h, base, centre, to, drawn, w)
+
+
+def _ride(h: Hold, base: dict, centre: complex, at: tuple, to: tuple, w: float) -> None:
+    """The centre drawn while the terms drawn, `to`, are off their bases, `at`."""
+    if h.mark is None:
+        h.mark = _seek(h, _with(base, at, centre))
+        if h.mark is None:
+            return
+    if h.ride is None:
+        h.ride, h.rode = h.mark, at
+    got = None
+    if h.home is not None:                      # back from past a wall?
+        got = _kept(follow(h.home[0], h.home[1], to, HOME_NEWTONS), base)
+        if got is not None:
+            h.home = None
+    if got is None:
+        got = _kept(follow(h.ride, h.rode, to), base)
+        if got is None:
+            if h.wait > 0.0:
+                return                          # (drawn where it was until the next search)
+            found = _seek(h, _with(base, to, centre + h.off), hop=True)
+            if found is None:
+                return
+            h.home = h.home or (h.ride, h.rode)
+            got = found
+    h.ride, h.rode = got, to
+    # on another landmark the view is centred on it; on its own, as far off as it is set
+    want = got.at - centre if h.home is not None else got.at - h.mark.at
+    h.off, h.steps = w * want, float(got.steps_at(base["zoom"]))
+
+
+def shown(v: dict) -> dict:
+    """The values the pass draws: `v`, with the centre and the Steps its lock rides
+    a performer's terms with."""
+    h = getattr(v, "held", None)
+    if h is None or not (h.off or h.steps > steps(v)):
+        return v
+    return {**v, "centre_x": float(v["centre_x"]) + h.off.real,
+            "centre_y": float(v["centre_y"]) + h.off.imag,
+            "iters": max(float(v["iters"]), h.steps)}
+
+
+NEXT_LOOKS = 8          # Next's searches: a ring of this many views over the whole set
+NEXT_APART = 0.05       # plane units: nearer than this, two landmarks are one place
+
+
+def landmarks(v: dict) -> list[Snap]:
+    """Places worth diving into in the set the values `v` make, whatever its Power,
+    Slice, c and z₀: the landmarks that stand out over the whole of it, in order round
+    it. The same list for the same terms."""
+    out: list[Snap] = []
+    for i in range(NEXT_LOOKS):
+        at = 0.75 * cmath.exp(2j * math.pi * i / NEXT_LOOKS)
+        got = _snap_in({**v, "centre_x": at.real, "centre_y": at.imag}, 1.5, HOLD_STARTS, HOP_ORBIT)
+        if got is not None and got.steps <= SNAP_STEPS_MAX and all(
+                abs(got.at - o.at) > NEXT_APART for o in out):
+            out.append(got)
+    return sorted(out, key=lambda m: cmath.phase(m.at))
+
+
+def next_landmark(v: dict) -> Snap | None:
+    """The one of `landmarks` after the one the view is centred on; the first from
+    anywhere else, None with none."""
+    all_ = landmarks(v)
+    here = complex(v["centre_x"], v["centre_y"])
+    at = next((i for i, m in enumerate(all_) if abs(m.at - here) < 1e-12), -1)
+    return all_[(at + 1) % len(all_)] if all_ else None
+
+
 def point_at(v: dict) -> int:
     """The picker's choice for the values `v`: 1 + the index in `DIVE_POINTS`
     of the point the view is centred on, 0 at none."""
-    if int(v["power"]) != 2 or float(v["z0_x"]) or float(v["z0_y"]):
-        return 0
+    z0 = complex(v["z0_x"], v["z0_y"])
     here, c = complex(v["centre_x"], v["centre_y"]), complex(v["c_x"], v["c_y"])
     for i, pt in enumerate(DIVE_POINTS):
-        if here == pt.at and float(v["slice"]) == float(pt.c is not None) and pt.c in (None, c):
+        if (here == pt.at and int(v["power"]) == pt.power and z0 == pt.z0
+                and float(v["slice"]) == pt.slice and pt.c in (None, c)):
             return i + 1
     return 0
 
@@ -779,20 +1117,29 @@ def declare(r, name: str, label: str, group: str) -> None:
                 p.set(x)
 
     def now() -> dict:
-        return {k: r[f"{name}.{k}"].value for k in VIEW_KEYS}
+        # held, the centre is where the terms' bases want it (`Hold`)
+        lock = r.get(f"{name}.lock")
+        base = lock is not None and int(lock.value) == 1
+        return {k: r[f"{name}.{k}"].base if base else r[f"{name}.{k}"].value for k in VIEW_KEYS}
 
     def go(i) -> None:
         if not 1 <= int(i) <= len(DIVE_POINTS):
             return
         pt = DIVE_POINTS[int(i) - 1]
         to = {} if pt.c is None else {"c_x": pt.c.real, "c_y": pt.c.imag}
-        put(power=2, slice=float(pt.c is not None), z0_x=0.0, z0_y=0.0, zoom=1.0,
+        put(power=pt.power, slice=pt.slice, z0_x=pt.z0.real, z0_y=pt.z0.imag, zoom=1.0,
             centre_x=pt.at.real, centre_y=pt.at.imag, iters=float(pt.steps), **to,
             **{rate: 0.0 for _term, rate in DRIVES})
 
     def to_nearest() -> None:
+        land(snap)
+
+    def to_next() -> None:
+        land(next_landmark)
+
+    def land(find) -> None:
         v = now()
-        got = snap(v)
+        got = find(v)
         if got is not None:
             put(centre_x=got.at.real, centre_y=got.at.imag,
                 iters=float(min(max(steps(v), got.steps), max(steps(v), SNAP_STEPS_MAX))),
@@ -808,6 +1155,10 @@ def declare(r, name: str, label: str, group: str) -> None:
               tip="Moves the centre onto the nearest spiral, star or branch point, where a "
                   "dive never runs into black or flat colour, and raises Steps to what it "
                   "needs. Zoom stays.")
+    r.trigger(f"{name}.{DIVE_NEXT}", f"{label} next landmark", to_next, group=group,
+              modulatable=False,
+              tip="Goes to the next spiral, star or branch point round the set as it is now, "
+                  "at any Power, Slice, c and z₀, and raises Steps to what it needs. Zoom stays.")
 
 
 # ---- the reference orbit ----
@@ -1092,7 +1443,7 @@ def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
     ctx = chain.ctx
     gl = gl_of(chain)
     st = gl.state(name)
-    v = chain.state.values[name]
+    v = shown(chain.state.values[name])
     vx, vy, vw, vh = (int(x) for x in dst.viewport)
     w, h = render_size(int(v["size"]), vw, vh)
     direct = (w, h) == (vw, vh)
@@ -1112,6 +1463,7 @@ def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
         c, z0 = complex(v["c_x"], v["c_y"]), complex(v["z0_x"], v["z0_y"])
         _set(prog, "u_view_x", float(v["centre_x"]))
         _set(prog, "u_view_y", float(v["centre_y"]))
+    _set(prog, "u_iters", float(v["iters"]))
     _set(prog, "u_perturb", int(pert))
     _set(prog, "u_ref_cx", float(c.real))
     _set(prog, "u_ref_cy", float(c.imag))

@@ -44,8 +44,8 @@ def test_picking_a_point_goes_there_and_the_picker_says_so(rig, point):
     assert reg[f"{N}.dive_at"].value == i
     assert complex(v["centre_x"], v["centre_y"]) == point.at
     assert (v["zoom"], v["power"], v["z0_x"], v["pan_x"], v["iters"]) == (
-        1.0, 2, 0.0, 0.0, point.steps)
-    assert v["slice"] == (0.0 if point.c is None else 1.0)
+        1.0, point.power, point.z0.real, 0.0, point.steps)
+    assert v["slice"] == point.slice
 
 
 @pytest.mark.parametrize("point", REPEATING, ids=lambda p: p.name)
@@ -119,3 +119,37 @@ def test_neither_is_saved_or_driven(rig):
         p = reg[f"{N}.{key}"]
         assert not p.persist and not p.modulatable
     assert not set(reg.snapshot()) & {f"{N}.{key}" for key in M.EXTRAS}
+
+
+SETS = {
+    "the Mandelbrot set": {},
+    "a tilt": {"slice": 0.5, "c_x": -0.8, "c_y": 0.156},
+    "z₀ off zero": {"z0_x": 0.4, "z0_y": 0.3},
+    "a cubic Julia set": {"slice": 1.0, "power": 3, "c_x": 0.45, "c_y": 0.6},
+    "the seventh power": {"power": 7},
+}
+
+
+@pytest.mark.parametrize("terms", SETS.values(), ids=SETS)
+def test_next_goes_round_the_landmarks_of_the_set_as_it_is(rig, terms):
+    reg, v = rig
+    v.update(terms, zoom=1e6)
+    seen = []
+    for _ in range(3):
+        reg[f"{N}.dive_next"].fire()
+        seen.append((v["centre_x"], v["centre_y"]))
+        assert v["zoom"] == 1e6 and all(v[k] == x for k, x in terms.items())
+        for zoom in (1e6, 1e12):
+            inside, spread = look(v, zoom)
+            assert inside < 0.9 and spread > 3.0, (zoom, inside, spread)
+    assert len(set(seen)) == 3
+
+
+def test_next_comes_back_to_where_it_began(rig):
+    reg, v = rig
+    round_ = len(M.landmarks(v))
+    reg[f"{N}.dive_next"].fire()
+    first = (v["centre_x"], v["centre_y"])
+    for _ in range(round_):
+        reg[f"{N}.dive_next"].fire()
+    assert (v["centre_x"], v["centre_y"]) == first
