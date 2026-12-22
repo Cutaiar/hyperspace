@@ -48,6 +48,7 @@ NOT_GL: dict[str, str] = {
     "hyperspace.fx:FxChain._bind_stack:u.write": "a uniform's value",
     "hyperspace.ghost:_put:u.write": "a uniform's value",
     "hyperspace.graph:Delay.stack:get(self.name).read": "the look-back ring's frame at a depth",
+    "hyperspace.mandel:reading:got.read": "the safe ranges' own measure (`Reach.read`), no GL",
     "hyperspace.mandel:run:st.gate.read": "the skip gate's own method (its query read is `SkipGate.read`'s)",
     "hyperspace.media.record:Recorder.publish:self._pass.read": "the NV12 pass's own method (its pack is `Nv12Pass.read`'s)",
     "hyperspace.media.remote:Feed.read:self.seen.read": "a shared picture's frame counter",
