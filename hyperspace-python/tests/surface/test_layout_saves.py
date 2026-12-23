@@ -168,3 +168,40 @@ def test_keep_layout_refuses_what_it_cannot_read(rig):
 def test_save_new_takes_a_folder_only_with_a_name(rig):
     got = _send(rig, Command("save_new", LOADABLE, {"folder": "party"}))
     assert not got.ok and got.refusal.code == BAD_VALUE
+
+
+@pytest.mark.parametrize("verb", sorted(SAVES))
+def test_a_layout_laid_over_a_map_another_load_replaced_is_not_written(rig, verb):
+    """A save carrying the map it was laid over (``token``, ``serial``)
+    that lands after another load writes what a save with no layout
+    would: the layout a panel kept over the map now, else the map."""
+    over = layout_map(rig.loaded_patch)
+    rig.lib.load(LOADABLE, "Laid")
+    _frame(rig)
+    cmd = SAVES[verb]()
+    got = _send(rig, Command(cmd.verb, cmd.id, {**cmd.args, "token": over.token,
+                                                "serial": over.serial}))
+    assert got.ok, got.refusal
+    assert _layout(rig, rig.lib.current(LOADABLE)) == FILE
+    kept = {"render:shape.1": [9, 9]}
+    assert _keep(rig, rig.loaded_patch, kept).ok
+    args = {**cmd.args, "token": over.token, "serial": over.serial}
+    if cmd.verb == "save_new" and "name" in args:
+        args["name"] = "Laid 8"
+    assert _send(rig, Command(cmd.verb, cmd.id, args)).ok
+    assert _layout(rig, rig.lib.current(LOADABLE)) == {**FILE, **kept}
+
+
+@pytest.mark.parametrize("verb", sorted(SAVES))
+def test_a_layout_laid_over_the_map_as_it_stands_is_written(rig, verb):
+    m = layout_map(rig.loaded_patch)
+    cmd = SAVES[verb]()
+    got = _send(rig, Command(cmd.verb, cmd.id, {**cmd.args, "token": m.token, "serial": m.serial}))
+    assert got.ok, got.refusal
+    assert _layout(rig, rig.lib.current(LOADABLE)) == WRITTEN
+
+
+def test_a_save_refuses_a_map_it_cannot_read(rig):
+    for args in ({"token": "1", "serial": 1}, {"token": 1, "serial": True}, {"token": 1}):
+        got = _send(rig, Command("save", LOADABLE, {"layout": MOVED, **args}))
+        assert not got.ok and got.refusal.code == BAD_VALUE

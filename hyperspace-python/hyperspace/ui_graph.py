@@ -4954,7 +4954,8 @@ def take_over(panel, asked: dict) -> ui_client.Asked:
 def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
     """**Save** on the side pane's form: the control API's ``save_patch``,
     landed in the next frame's slot, carrying this panel's positions of the
-    group's nodes (`_saved_layout`): the patch's file written and nothing else.
+    group's nodes (`_saved_layout`) and the map they are over: the patch's file
+    written and nothing else.
     A meta controller's group (`graphmodel.META_GROUP`) carries its patch's group's.
     Once landed, its words on the footer's line and the form closed; a refusal
     on the footer, nothing written, the form open. False when it was not sent."""
@@ -4964,8 +4965,10 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
         return False
     st = _state(panel)
     view = view_of(panel)
+    pre = view.layouts[0] if view is not None else None
+    over = {} if pre is None else {"token": pre.token, "serial": pre.serial}
     cmd = Command("save_patch", gid, {"name": name, "note": note,
-                                      "layout": _saved_layout(panel, view, gid)})
+                                      "layout": _saved_layout(panel, view, gid), **over})
 
     def heard(reply) -> None:
         if not reply.ok:

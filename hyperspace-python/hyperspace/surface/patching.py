@@ -20,7 +20,9 @@ poll, never once a frame.
 as the library's patch ``name``, with ``note`` (`Edit.save_patch`). Its
 ``layout`` is the client's positions of the group's nodes (``{node id:
 [x, y]}``, in whole layout units; null: a node it has no position for), which the file takes
-(`library.carried`, `saving`): a save writes the saving client's layout. The
+(`library.carried`, `saving`): a save writes the saving client's layout,
+while the loaded patch's map is the one its ``token`` and ``serial`` name
+(`carrying`). The
 group then names the patch, the batch's one undo step; an update of the patch
 it already names changes nothing on the canvas and leaves no step. The
 ``panel`` role's alone.
@@ -41,9 +43,9 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from .. import graphview, patches, undo
-from ..library import PATCHES, LibraryError, carried, keep, layout_map, layout_token, saving
+from ..library import PATCHES, LibraryError, keep, layout_map, layout_token
 from .clients import PANEL
-from .library import layout_arg, library_of
+from .library import carried_arg, carrying, layout_arg, library_of
 from .refusal import BAD_VALUE, BUSY, NO_NODE, REFUSED, ROLE, Refusal
 
 KEPT = 8        # the patch lists kept, one per library
@@ -151,7 +153,7 @@ def save(surface: Any, deck: Any, cmd: Any) -> Callable[[], dict[str, Any]] | Re
         return Refusal(BAD_VALUE, f"save_patch {cmd.id} takes name as words, not {name!r}")
     if not isinstance(note, str):
         return Refusal(BAD_VALUE, f"save_patch {cmd.id} takes note as words, not {note!r}")
-    laid = layout_arg("save_patch", cmd.args.get("layout", {}))
+    laid = carried_arg("save_patch", cmd.args)
     if isinstance(laid, Refusal):
         return laid
     lp = getattr(deck, "loaded_patch", None)
@@ -165,7 +167,7 @@ def save(surface: Any, deck: Any, cmd: Any) -> Callable[[], dict[str, Any]] | Re
     def run(dry: bool) -> tuple[Any, str | None]:
         e = surface.spawn_edit(deck)
         e.dry = dry
-        with saving(carried(lp, laid)):
+        with carrying(lp, laid):
             return e, e.save_patch(cmd.id, name, note)
 
     _, why = run(True)

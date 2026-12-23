@@ -19,9 +19,12 @@ or ``loadable``, the loadable patches (`library.LOADABLE`, a whole look).
 A save of the loadable patches (``save``, ``save_as``, ``save_new``) writes
 the GRAPH layout its ``layout`` carries: the saving client's own positions
 over the deck's loaded patch's map (``{node id: [x, y]}``, null for a node
-it has forgotten), as ``save_patch``'s (`layout_arg`, `library.carried`
-under `saving`); a client with no layout carries none, and the map is
-written as the engine holds it.
+it has forgotten), and ``token`` and ``serial``, the map they were laid
+over as the client's graph read named it, as ``save_patch``'s
+(`carried_arg`, `carrying`). Where another load has landed since, the
+layout is not written: the save writes what it would for a client with no
+layout, the layout a panel kept over the map now (``keep_layout``), else
+the map as the engine holds it.
 
 The files' own verbs write a file and make **no undo step** (the trash is
 their net, ARCHITECTURE §3.10):
@@ -93,6 +96,7 @@ Imports `library`, `groupwords` and the package's `clients`, `commands` and `ref
 
 from __future__ import annotations
 
+import contextlib
 import math
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -109,6 +113,7 @@ from ..library import (
     carried,
     fold_folder,
     harmless,
+    layout_map,
     saving,
 )
 from .clients import PANEL
@@ -159,14 +164,43 @@ def layout_arg(verb: str, given: Any) -> dict[str, list[float] | None] | Refusal
     return out
 
 
-def _carrying(lib: Any, laid: dict[str, Any], call: Callable[[], Any]) -> Callable[[], Any]:
-    """`call` under the layout a save carries, `laid` over the loaded
+def carried_arg(verb: str, args: Any) -> tuple[dict[str, Any], tuple[int, int] | None] | Refusal:
+    """A saving verb's ``layout`` (`layout_arg`) and the map it was laid
+    over: ``token`` and ``serial`` as the client's graph read named that map
+    (`graphmodel.LayoutMap`), both or neither; neither, the map as the save
+    finds it."""
+    laid = layout_arg(verb, args.get("layout", {}))
+    if isinstance(laid, Refusal):
+        return laid
+    token, serial = args.get("token"), args.get("serial")
+    if token is None and serial is None:
+        return laid, None
+    if not isinstance(token, int) or isinstance(token, bool):
+        return Refusal(BAD_VALUE, f"{verb} takes token as a whole number, not {token!r}")
+    if not isinstance(serial, int) or isinstance(serial, bool):
+        return Refusal(BAD_VALUE, f"{verb} takes serial as a whole number, not {serial!r}")
+    return laid, (token, serial)
+
+
+def carrying(lp: Any, given: tuple[dict[str, Any], tuple[int, int] | None]) -> Any:
+    """What a save carrying `given` (`carried_arg`) lands under: its layout
+    over loaded patch `lp`'s map (`library.carried` under `saving`) when the
+    map is still the one it was laid over; over another map (another load
+    landed first) nothing, so the save writes what it would for a client
+    that carried none: the layout a panel kept over this map, else the map."""
+    laid, over = given
+    m = layout_map(lp) if lp is not None else None
+    if m is None or (over is not None and (m.token, m.serial) != over):
+        return contextlib.nullcontext()
+    return saving(carried(lp, laid))
+
+
+def _carrying(lib: Any, given: tuple[dict[str, Any], tuple[int, int] | None],
+              call: Callable[[], Any]) -> Callable[[], Any]:
+    """`call` under the layout a save carries (`carrying`), the loaded
     patch's map as it is when the save lands."""
     def run() -> Any:
-        lp = getattr(lib, "loaded_patch", None)
-        if lp is None:
-            return call()
-        with saving(carried(lp, laid)):
+        with carrying(getattr(lib, "loaded_patch", None), given):
             return call()
     return run
 
@@ -421,7 +455,7 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
         return Refusal(REFUSED, f"{words} is on air: a loadable patch loads off air; "
                                 "say air to load it on air")
     verb = cmd.verb
-    laid = layout_arg(verb, args.get("layout", {}))
+    laid = carried_arg(verb, args)
     if isinstance(laid, Refusal):
         return laid
     if verb == "load":
@@ -503,7 +537,7 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
         if folder is not None and name is not None:
             name = harmless(name.strip())
             name = f"{folder}/{name}" if folder else name
-        laid = layout_arg(verb, args.get("layout", {}))
+        laid = carried_arg(verb, args)
         if isinstance(laid, Refusal):
             return laid
 

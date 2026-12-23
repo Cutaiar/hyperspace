@@ -1087,7 +1087,7 @@ class PanelClient:
         False when the engine would not queue it (`busy`). A save of the
         loadable patches (`SAVES`) carries this panel's own layout
         (`saved_layout`), unless it names one."""
-        commands = tuple(Command(c.verb, c.id, {**c.args, "layout": self.saved_layout()})
+        commands = tuple(Command(c.verb, c.id, {**c.args, **self.saved_layout()})
                          if c.verb in SAVES and c.id == LOADABLE and "layout" not in c.args
                          else c for c in commands)
         self._wrote(commands)
@@ -1166,21 +1166,25 @@ class PanelClient:
         """The engine's open questions (`Surface.open_questions`), oldest first."""
         return self.api.open_questions()
 
-    def saved_layout(self) -> dict[str, Spot | None]:
-        """This panel's own positions over its deck's loaded patch's layout
-        map as this frame's graph read carries it (`Layout.mine`): what a
-        save carries as its ``layout``, a forgotten node null. With no
-        graph read (no router), none: the save writes the engine's map."""
+    def saved_layout(self) -> dict[str, Any]:
+        """What a save carries of this panel's layout, as its arguments: its
+        own positions over its deck's loaded patch's layout map as this
+        frame's graph read carries it (`Layout.mine`, a forgotten node null),
+        ``layout``, and that map's ``token`` and ``serial``, so a save that
+        lands after another load writes none of them (`layout_over`). With
+        no graph read (no router), no layout: the save writes the engine's."""
         held = self.__dict__.get("_graph")
         view = held[0][1] if held else self.graph()
-        m = view.layouts[0] if view is not None else None
-        return {} if m is None else self.layout.mine(m)
+        return layout_over(self.layout, view.layouts[0] if view is not None else None)
 
     def _keep_layout(self) -> None:
         """Once a frame, first: where this panel's layout over a map its last
         graph read carried has changed since it last said (a node put or
         forgotten, another load's map), it says so (``keep_layout``), so a
-        save no client asks for, and the meta controller's own, writes it."""
+        save no client asks for, and the meta controller's own, writes it.
+        Over a map it has never told of it says nothing until it has an
+        entry of its own there: a panel that only looks never takes the
+        place of the layout another panel kept."""
         held = self.__dict__.get("_graph")
         view = held[0][1] if held else None
         lay = self.__dict__.get("layout")
@@ -1193,10 +1197,15 @@ class PanelClient:
         self._layout_key = key
         told = self.__dict__.setdefault("_layout_told", {})
         for m in maps:
-            mine = lay.mine(m)
-            if told.get(m.token) == (m.serial, mine):
+            mine, key = lay.mine(m), (m.token, m.serial)
+            if key in told and told[key] == mine:
                 continue
-            told[m.token] = (m.serial, mine)
+            if key not in told and not mine:        # another panel's kept layout stands
+                continue
+            told.pop(key, None)
+            told[key] = mine
+            while len(told) > KEPT_LAYOUTS:
+                del told[next(iter(told))]
             cmd = Command("keep_layout", "", {"token": m.token, "serial": m.serial,
                                               "layout": mine})
             self.send_batch(Batch(self.me.id, (cmd,), "keep layout"))
@@ -1722,6 +1731,15 @@ class HeldDevices:
         """The adapter of `kind` the panel holds now: its MIDI desk, tracker or pad."""
         return getattr(self.panel, {"midi": "midi", "hands": "hands", "gamepad": "pad"}.get(kind, ""),
                        None)
+
+
+def layout_over(layout: Layout, m: Any) -> dict[str, Any]:
+    """`layout`'s own positions over layout map `m` as a save's arguments:
+    ``layout`` and the map it is over, ``token`` and ``serial``; for no map,
+    an empty ``layout`` alone."""
+    if m is None:
+        return {"layout": {}}
+    return {"layout": layout.mine(m), "token": m.token, "serial": m.serial}
 
 
 def layout_of(panel: Any) -> Layout:

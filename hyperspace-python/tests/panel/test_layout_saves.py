@@ -124,3 +124,33 @@ def test_the_meta_controller_keeps_its_nodes_where_the_panel_put_them(rig):
     _settled(rig)
     assert rig.lib.meta_state.to_meta()["layout"]["device:pad"] == [40, -60]
     assert "device:pad" not in rig.lib.meta_state.layout        # the engine's map: as it was
+
+
+def test_a_save_that_lands_after_another_load_writes_none_of_the_old_patchs_positions(rig):
+    """The save left the panel laid over patch A's map; patch B loaded
+    before it landed (another client's load, the panel's GRAPH not drawn):
+    B's file keeps B's positions."""
+    nid = _patch_node(rig).id
+    doc = json.loads(rig.lib.path_of(LOADABLE, "moo").read_text())
+    doc["layout"] = {**(doc.get("layout") or {}), nid: [5, 5]}
+    (rig.lib.home / LOADABLE / "boo.json").write_text(json.dumps(doc))
+    _moved(rig)
+    _save(rig)
+    rig.lib.load(LOADABLE, "boo")
+    landed(rig.panel, 2)
+    assert rig.lib.current(LOADABLE) == "boo"
+    assert _file_layout(rig, "boo")[nid] == [5, 5]
+
+
+def test_a_panel_that_only_looks_leaves_another_panels_kept_layout_standing(rig):
+    nid = _moved(rig)
+    show = ui_graph._maps(rig.panel)[1]
+    ui_graph.own_layout(rig.panel).put(show, "device:pad", (40, -60))
+    _settled(rig)
+    other = ui_client.PanelClient(rig.api, rig.clients, lands=True)
+    for _ in range(3):                               # its GRAPH open, nothing moved
+        assert other.graph() is not None
+        other.frame()
+    rig.lib.meta_state.save_slot(0)                  # ⇧F1, a key's: no client asked
+    assert _file_layout(rig, rig.lib.meta_state.bank[0])[nid] == list(PUT)
+    assert rig.lib.meta_state.to_meta()["layout"]["device:pad"] == [40, -60]

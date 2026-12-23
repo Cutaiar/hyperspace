@@ -152,7 +152,9 @@ The verbs and their arguments (`VERBS`):
   A graph verb.
 - ``save_patch``: group `id` of the loadable patch written as the library's
   patch ``name`` with ``note``, its layout the client's ``layout`` (``{node
-  id: [x, y]}``, null where it has none): the group then names the patch
+  id: [x, y]}``, null where it has none) over the map ``token`` and
+  ``serial`` name, written only while the loaded patch's map is still that
+  one (neither: the map as the save finds it): the group then names the patch
   (`patching`, which says what it does). A graph verb, the ``panel`` role's
   alone.
 - ``keep_layout`` (``token``, ``serial``, ``layout``), named by no id: a
@@ -164,8 +166,9 @@ The verbs and their arguments (`VERBS`):
   library's verbs on the group `id` names, each a batch of its own; those
   that load take ``air``, and ``load`` takes ``off_air``, the deck off air by
   the meta controller's road (`library`, which says what each does).
-  ``save``, ``save_as`` and ``save_new`` take ``layout``, the saving client's
-  positions as ``save_patch``'s.
+  ``save``, ``save_as`` and ``save_new`` take ``layout``, ``token`` and
+  ``serial``, the saving client's positions and the map they are over, as
+  ``save_patch``'s.
 - ``rename_patch`` (``name``, ``to``), ``trash`` (``name``), ``move_patch``
   (``name``, ``folder``) and ``save_new`` (``name``, ``folder``) on the group
   `id` names; ``restore``, the trashed file `id` names; ``empty_trash``,
@@ -275,7 +278,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "spawn": ((), ("at", "into")),
     "add_node": ((), ("of", "at", "into", "inlet")),
     "set_node": (("draw", "blend", "device", "key"), ()),
-    "save_patch": ((), ("name", "note", "layout")),
+    "save_patch": ((), ("name", "note", "layout", "token", "serial")),
     "keep_layout": ((), ("token", "serial", "layout")),
     "select": ((), ()),
     "answer": ((), ("choice", "sides")),
@@ -283,14 +286,14 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "step": ((), ("by", "air")),
     "reset": ((), ("air",)),
     "new": ((), ("at", "air")),
-    "save": ((), ("layout",)),
-    "save_as": ((), ("name", "layout")),
+    "save": ((), ("layout", "token", "serial")),
+    "save_as": ((), ("name", "layout", "token", "serial")),
     "rename_patch": ((), ("name", "to")),
     "trash": ((), ("name",)),
     "restore": ((), ()),
     "empty_trash": ((), ()),
     "move_patch": ((), ("name", "folder")),
-    "save_new": ((), ("name", "folder", "layout")),
+    "save_new": ((), ("name", "folder", "layout", "token", "serial")),
     "retake": ((), ()),
     "launch_opens": ((), ("opens",)),
     "arm": ((), ("want",)),
