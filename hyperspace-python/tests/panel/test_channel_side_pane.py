@@ -172,3 +172,35 @@ def test_where_a_source_lives_is_said_in_the_panes_words():
     assert ui_media.where("shared:logo.png") == "shared"
     assert ui_media.where("local:take.mp4") == ui_media.where("file:/tmp/x.png") == "this Mac"
     assert ui_media.where("ndi:Booth Mac") == "ndi"
+
+
+def test_escape_closes_the_picker_and_the_channel_stays_selected(side):
+    r, d = side
+    st = ui_media._state(r.panel)
+    d.run(d.click("cell.b.5"), d.wait(4), d.key(imgui.Key.escape), d.wait(2))
+    assert st["target"] is None
+    assert "cell.b.5" in d.rects                    # the pane still stands
+    assert r.reg.media.channels["b"].bin[5] is None
+
+
+def test_a_picker_whose_pane_went_away_is_closed_when_the_channel_is_next_shown(side):
+    r, d = side
+    st = ui_media._state(r.panel)
+    d.run(d.click("cell.b.5"), d.wait(4))
+    ui_graph.select_node(r.panel, "channel.a")
+    d.run(d.wait(3))
+    ui_graph.select_node(r.panel, "channel.b")
+    d.run(d.wait(3))
+    assert st["target"] is None and "channel.b.rate" in d.rects
+
+
+def test_a_rate_moved_by_another_hand_while_held_is_not_gone_back_to(side):
+    r, d = side
+    rate = r.reg["channel.b.rate"]
+    rate.set(2.0)
+    d.run(d.wait(2), d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    rate.set(0.5)
+    d.run(d.wait(2))
+    rate.set(0.0)
+    d.run(d.wait(2), d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    assert rate.value == 1.0

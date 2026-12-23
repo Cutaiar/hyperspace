@@ -1082,7 +1082,8 @@ def page(panel, dt: float) -> None:
     st["hide"] = hidden_ids(st, view)       # before anything asks `drawn_node`
     _fit_on_a_load(panel, st, view)
     sel = _selection(st, view)
-    if sel is not None and escaped():           # Esc closes the details: nothing selected
+    # Esc closes a channel's source picker, else the details: nothing selected
+    if sel is not None and escaped() and not ui_media.close_picker(panel):
         st["deselect"], sel = True, None
     publish(panel, st, sel)
     # the one node selected, if it is a page node: the section its selection shows

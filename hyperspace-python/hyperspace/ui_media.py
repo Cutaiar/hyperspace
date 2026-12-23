@@ -83,6 +83,7 @@ THUMB_R = 6.0              # …and its thumb's radius
 CLOCK_PX = 26.0            # the playhead's time on the picture
 PAD = 10.0                 # the words on the picture, from its edges
 KNOB_CELL = 78.0           # the rate's and the jog's knob, each in a column this wide
+SET_MIN = 120.0            # px: the least a select or a slider is drawn in beside something
 CELL_COLS = 4              # a channel node's bin: sixteen cells, four to a row
 HOLD = "media.{c}.hold"                # the hold button's id, what a driver clicks
 PICK_CANCEL = "media.pick.cancel"      # the picker's Cancel
@@ -200,7 +201,7 @@ def _library(panel, st: dict, rows_shown: int = LIST_ROWS, cell: str = "") -> No
         panel._section("library", note=_fit_note("library", st["said"] or "pick, then click a cell"))
     for k, label in enumerate(TABS):
         if k:
-            imgui.same_line()
+            ui.beside(ui.chip_w(label))
         if ui.lit_chip(f"{label}##media.tab", st["tab"] == k):
             st["tab"] = k
     add = "Add file…"
@@ -799,9 +800,15 @@ def body(panel, c: str) -> None:
     _name_line(ch)
     _cells(panel, st, ch, c, w)
     target = picking(st, c)
+    now = imgui.get_frame_count()
+    if target is not None and now - st.get("pick_frame", now) > 1:
+        _pick_done(st)                  # its pane went away (another selection, the node deleted)
+        target = None
     if target is not None:
+        st["pick_frame"] = now
         _picker(panel, st, ch, c, target)
         _folded(panel, c)
+        _reveal(st)
     else:
         _ride(panel, c)
         _key(panel, c, ch)
@@ -900,6 +907,9 @@ def _transport_line(panel, st: dict, ch: dict, c: str) -> None:
     (`channel.<c>.pos`, with the param's menu, Learn frame and tooltip) —
     and where the playhead is along the clip, 0 … 1."""
     stopped = held(panel, c)
+    rate = panel._view(f"channel.{c}.rate").base
+    if not stopped and st["held"].get(c, rate) != rate:
+        del st["held"][c]               # the rate moved by another hand: nothing to go back to
     if ui.icon_chip(f"{'play' if stopped else 'hold'}##{HOLD.format(c=c)}",
                     "play" if stopped else "pause", lit=stopped):
         hold(panel, c)
@@ -1082,6 +1092,7 @@ def picking(st: dict, c: str) -> int | None:
 def _pick_for(st: dict, c: str, i: int) -> None:
     """The source picker opened for channel `c`'s cell `i`."""
     st["target"], st["pick"] = (c, i), None
+    st["pick_frame"] = imgui.get_frame_count()
 
 
 def _pick_done(st: dict) -> None:
@@ -1089,10 +1100,21 @@ def _pick_done(st: dict) -> None:
     st["target"], st["pick"], st["shown"] = None, None, (None, 0)
 
 
+def close_picker(panel) -> bool:
+    """Close the picker, the cell left empty. True when one was open: Esc is
+    the picker's before it is the selection's (`ui_graph`)."""
+    st = _state(panel)
+    shown = imgui.get_frame_count() - st.get("pick_frame", 0) <= 1
+    if st["target"] is None or not shown:
+        return False
+    _pick_done(st)
+    return True
+
+
 def _picker(panel, st: dict, ch: dict, c: str, i: int) -> None:
     """The library as a picker for channel `c`'s cell `i`, framed, where
-    the channel's controls stand: its title names the cell, Cancel (or Esc)
-    closes it; then the tabs, search, Add file… and Find NDI. A row says the
+    the channel's controls stand: its title names the cell, Cancel closes it
+    (and Esc: `close_picker`); then the tabs, search, Add file… and Find NDI. A row says the
     cell that already holds it. A row picked goes into the cell, cued, one
     undo step, and the picker closes."""
     cell = f"{c.upper()} {i + 1}"
@@ -1116,14 +1138,16 @@ def _picker(panel, st: dict, ch: dict, c: str, i: int) -> None:
         if st["pick"]:
             assign(panel, c, i, st["pick"], cue=True)
             closed = True
-        elif imgui.is_key_pressed(imgui.Key.escape) and not imgui.is_any_item_active():
-            closed = True
         if closed:
             _pick_done(st)
     imgui.end_child()
     st["placed"] = {}
-    # a picker opened under the pane's fold is brought up into it, on its
-    # second frame: the child sizes itself, and its height is known by then
+
+
+def _reveal(st: dict) -> None:
+    """A picker opened under the pane's fold is brought up into it, with the
+    line under it, on its second frame: the picker sizes itself, and its
+    height is known by then."""
     seen, frames = st.get("shown", (None, 0))
     if st["target"] is not None and (seen != st["target"] or frames < 2):
         frames = 1 if seen != st["target"] else frames + 1
@@ -1159,34 +1183,41 @@ def _ride(panel, c: str) -> None:
     k = ui_kit.begin(panel)
     kh = ui_fields.knob_upright_h()
     imgui.dummy(imgui.ImVec2(0, 2))
-    if not imgui.begin_table(f"##media.{c}.ride", 3):
+    beside = imgui.get_content_region_avail().x >= 2 * KNOB_CELL + SET_MIN
+    if not imgui.begin_table(f"##media.{c}.ride", 3 if beside else 2):
         return
     fixed, stretch = imgui.TableColumnFlags_.width_fixed, imgui.TableColumnFlags_.width_stretch
-    imgui.table_setup_column("rate", fixed, KNOB_CELL)
-    imgui.table_setup_column("jog", fixed, KNOB_CELL)
-    imgui.table_setup_column("set", stretch)
+    imgui.table_setup_column("rate", fixed if beside else stretch, KNOB_CELL)
+    imgui.table_setup_column("jog", fixed if beside else stretch, KNOB_CELL)
+    if beside:
+        imgui.table_setup_column("set", stretch)
     for key in ("rate", "jog"):
         imgui.table_next_column()
         x, y, w, _ = ui_kit.block(kh)
         with ui_kit.mod("uictx").chrome(k):
             ui_fields.knob_upright(panel, k, pre + key, (x, y, w, kh), label=key)
         ui_kit.end_block((x, y, w, kh))
-    imgui.table_next_column()
-    sp = imgui.get_style().item_spacing.y
-    imgui.dummy(imgui.ImVec2(0, max((kh - 3 * imgui.get_frame_height() - 4 * sp) / 2, 0.0)))
+    if beside:
+        imgui.table_next_column()
+        sp = imgui.get_style().item_spacing.y
+        imgui.dummy(imgui.ImVec2(0, max((kh - 3 * imgui.get_frame_height() - 4 * sp) / 2, 0.0)))
+    else:
+        imgui.end_table()               # a narrow pane: the three under the knobs
     panel._combo(pre + "loop")
     panel._combo(pre + "fit")
     panel._slider(pre + "slot")
-    imgui.end_table()
+    if beside:
+        imgui.end_table()
 
 
 def _sound(panel, c: str) -> None:
-    """The clip's own sound: its switch and, on the same line, its level."""
+    """The clip's own sound: its switch and, on its line where there is
+    room, its level."""
     client = ui_client.of(panel)
     if client is None or client.describe(f"channel.{c}.audio") is None:
         return
     panel._check(f"channel.{c}.audio", "sound")
-    imgui.same_line()
+    ui.beside(SET_MIN)
     panel._slider(f"channel.{c}.gain")
 
 
