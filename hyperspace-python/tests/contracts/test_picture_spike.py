@@ -324,7 +324,27 @@ def test_a_pacing_cell_runs_end_to_end_with_shared_memory_and_a_simulated_displa
     assert [c["pace"] for c in cells] == ["paced", "late"]
     for c in cells:
         assert not c.get("error"), c
-        assert c["seen"] > 0.5 and c["hz"] > 40 and c["on_screen"] > 0.5
+        # frames published, read and shown, each only after it was published: how many
+        # depends on what the runner gives the processes, which the live test below measures
+        pub, seen, shown, ran = c["published"], c["seen_n"], c["on_screen_n"], c["frames_in"]
+        assert pub > 0 and 0 < seen <= pub and 0 < shown <= seen and ran > 1, c
+        assert c["read_ms"][0] >= 0 and c["screen_ms"][0] >= 0, c
+
+
+@pytest.mark.live
+def test_a_pacing_cell_on_a_calm_machine_reads_and_shows_most_frames_at_the_displays_rate(tmp_path):
+    """How well it keeps pace: real processes on the machine's own clock, so
+    a live test, one at a time and never beside a loaded run."""
+    import json
+
+    from tools.picture_spike import pacing as P
+
+    out = tmp_path / "pp.json"
+    assert P.main(["--paces", "paced,late", "--seconds", "3", "--work", "1", "--option", "s3",
+                   "--display", "sim", "--json", str(out)]) == 0
+    for c in json.loads(out.read_text())["cells"]:
+        assert not c.get("error"), c
+        assert c["seen"] > 0.5 and c["hz"] > 40 and c["on_screen"] > 0.5, c
 
 
 @pytest.mark.live
