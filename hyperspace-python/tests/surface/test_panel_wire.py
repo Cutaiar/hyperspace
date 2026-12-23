@@ -402,20 +402,56 @@ def test_a_listing_the_panels_own_trash_changed_shows_it_gone_the_frame_the_tras
     assert "x/moo" in [t["name"] for t in ui_loadable.trashed(panel)]
 
 
-def test_a_read_asked_on_a_polls_cadence_answers_the_engine_as_it_is_when_asked(over):
+def _changed_behind_a_read(over) -> float:
+    """BRIGHT read until the mirror holds it, then changed in the engine: the value the mirror
+    holds."""
     me = over.pc.me
     for _ in range(3):
         _panel_frame(over, read=())
-    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] != pytest.approx(2.5)
+    over.api.values(me, [BRIGHT])
     over.api.tick()                                       # its refresh, answered before the change
     end = time.monotonic() + 5
     while time.monotonic() < end and over.api.inflight is not None:
         over.conn.pump(0.005)
+    held = over.api.values(me, [BRIGHT])[BRIGHT]["value"]
+    over.api.tick()
+    end = time.monotonic() + 5
+    while time.monotonic() < end and over.api.inflight is not None:
+        over.conn.pump(0.005)
+    assert held != pytest.approx(2.5)
     with over.served.held() as r:
         r.reg[BRIGHT].set(2.5)
-    for _ in range(remote.LAPSE_FRAMES + 1):             # a poll's frames, the read not asked
+    return held
+
+
+def test_a_read_asked_once_a_second_waits_for_no_answer_and_is_refreshed_beside_it(
+        over, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(remote, "_clock", lambda: clock[0])
+    held = _changed_behind_a_read(over)
+    me, misses = over.pc.me, over.api.misses
+    for _ in range(2 * remote.LAPSE_FRAMES):             # a second of frames, the read not asked
         over.api.tick()
+    clock[0] += 1.0
+    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(held)
+    assert over.api.misses == misses
+    over.api.tick()                                       # …and asked again beside the frame
+    end = time.monotonic() + 5
+    while time.monotonic() < end and over.api.inflight is not None:
+        over.conn.pump(0.005)
+    clock[0] += 1.0
     assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+    assert over.api.misses == misses
+
+
+def test_a_read_whose_page_was_away_answers_the_engine_as_it_is_when_asked(over, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(remote, "_clock", lambda: clock[0])
+    _changed_behind_a_read(over)
+    for _ in range(remote.LAPSE_FRAMES + 1):
+        over.api.tick()
+    clock[0] += remote.LAPSE_S + 0.1
+    assert over.api.values(over.pc.me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
 
 
 def test_a_panel_that_is_going_gives_up_a_wait_at_once_and_asks_no_bye(served, conn):
