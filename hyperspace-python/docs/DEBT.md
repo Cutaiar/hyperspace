@@ -258,6 +258,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** one panel host, the panel's own process, once the owner chooses it as the default; `app.main` then draws no panel and the in-process road goes.
 - **Cost while it stays:** a change to how the panel's window or frame is set up (error recovery, fonts, a backend flag) is made twice; and the panel's own process opens its window where it was kept, else on the config's `output.control_monitor` (`panelmain._monitor`), never where the display rows put the controls (`displays.Wanted.control`), which are the engine's.
 
+### tools-drive-in-process-panel
+
+- **Where:** `tools/app_driver.py`, `tools/control_shots.py`, `tools/backfill_thumbnails.py`; the scripts `app_driver.py` runs (`tools/drive_*.py`, `tools/flight_video.py`)
+- **What it does now:** each replaces `ui.Panel.draw` inside `app.main` to step a script or take a picture, so it needs the panel drawn in the engine's process. Some also reach engine objects through that panel: scripts load patches with `panel.library.loaded_patch` and replace `panel.devices.get`; `control_shots.py` modulates the registry, feeds the analyzer's ring and adds routes to the router; `backfill_thumbnails.py` calls `Library.want_thumb`.
+- **The proper fix:** `app_driver.py` starts an engine with `--no-panel` and drives a panel process through `panelmain.PanelHost(keys=…)`, as `tests/support/driven_panel.py` does; scripts load patches through the panel's client; the engine writes output 1's frames where the tool asks; a verb takes a thumbnail, so `backfill_thumbnails.py` needs no panel; `control_shots.py` and the scripts that hand in a stand-in device set it up in the engine's process.
+- **Cost while it stays:** none of these tools shows the panel process's own behaviour (its pacing, its wire, its pictures), and none runs once the in-process panel is gone.
+
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`, its read of `panel.reg`
