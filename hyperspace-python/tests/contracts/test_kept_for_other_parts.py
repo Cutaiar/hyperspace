@@ -3,7 +3,6 @@ signals, the keyed ramp. They stay here until those parts claim them."""
 
 import json
 import os
-import re
 import shutil
 import signal
 import subprocess
@@ -237,6 +236,8 @@ def test_ctrl_c_quits_the_real_app_without_a_traceback(quiet_on_a_mac, gl_window
     engine = Path(tempfile.mkdtemp(prefix="hs-"))     # short: its sockets' paths have a limit
     p = _launch(home, PANELS[panel], engine)
     _in_the_loop(p, home)
+    started = _panels_of(engine, within=UP_S if panel == "process" else 0.0)
+    assert bool(started) == (panel == "process"), f"panel processes: {started}"
 
     sent = time.monotonic()
     p.send_signal(signal.SIGINT)
@@ -255,11 +256,21 @@ def test_ctrl_c_quits_the_real_app_without_a_traceback(quiet_on_a_mac, gl_window
     # else in a launch writes the windows' places (placement.py)
     assert machinestore.read(home, machinestore.WINDOWS), f"Ctrl-C skipped the teardown:\n{tail}"
     assert time.monotonic() - sent < QUIT_S
-    started = [int(w) for w in re.findall(r"panel: started, pid (\d+)", err)]
-    assert bool(started) == (panel == "process"), tail
     for pid in started:
         assert not _alive(pid), f"the panel process {pid} outlived its engine"
     shutil.rmtree(engine, ignore_errors=True)
+
+
+def _panels_of(engine: Path, within: float) -> list[int]:
+    """The pids of the panel processes serving `engine`'s folder, waited for
+    up to `within` s: the engine starts its panel once its frames run."""
+    until = time.monotonic() + within
+    while True:
+        got = subprocess.run(["pgrep", "-f", f"hyperspace.panelmain --dir {engine}"],
+                             capture_output=True, text=True, check=False).stdout.split()
+        if got or time.monotonic() >= until:
+            return [int(x) for x in got]
+        time.sleep(0.1)
 
 
 def _alive(pid: int) -> bool:
