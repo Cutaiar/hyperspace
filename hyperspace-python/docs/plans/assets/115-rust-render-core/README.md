@@ -49,7 +49,7 @@ rt:crowd: schedule SCHED_FIFO 20
 | carry:worker | 599 | 16.7 / 20.2 / 21.9 | 0.0 % | 8.3 / 11.3 / 13.1 | 22.2 / 29.5 / 31.8 | 1.9 | 0.6 / 1.2 / 3.9 |
 | carry:hog | 599 | 16.6 / 20.9 / 37.0 | 0.3 % | 8.4 / 14.4 / 28.1 | 20.1 / 43.7 / 52.8 | 1.9 | 0.5 / 4.9 / 11.7 |
 
-## The real engine, a client reading beside it (2 runs, a 320 × 180 window, `distort/distort-wave-ripple`)
+## The real engine, a client reading beside it (2 runs, a 320 × 180 window, `distort/distort-wave-ripple`; before #880: `engine` left the shapes' warm-up thread out, `engine-warm` kept it)
 
 | cell | frames | interval ms p50 / p99 / worst | late | motion age | params age | CPU p50 | read ms p50 / p99 / worst |
 |---|---|---|---|---|---|---|---|

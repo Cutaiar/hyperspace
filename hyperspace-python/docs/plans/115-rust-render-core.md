@@ -38,9 +38,8 @@ heavy patch [M, earlier session].
 
 1. **Now: leave no busy Python thread in the engine's process.** In the running engine
    here, the main thread held the GIL for 64 % of the samples, the shapes' warm-up for
-   34 %, and every other thread together for 1 % [M]. #880 removes the warm-up. #874
-   (imports) and #882 (file watching, key reads) take away calls that hold it or queue
-   for it. Then a check that keeps it so (§11, Stage 0).
+   34 %, and every other thread together for 1 % [M]. #880 has removed the warm-up
+   and #882 the frame's file checks and lock-dropping key reads; #874 (imports) is open. Then a check that keeps it so (§11, Stage 0).
 2. **Now: one session on the show Mac** (§12), to learn who holds the GIL in a real
    show and what is still late once the above has landed.
 3. **Soon: a trial of free-threaded Python** (§10). It is the cheapest road to "no
@@ -155,12 +154,12 @@ this machine, so only the comparison counts [M]:
 | | Frame interval ms, p50 / p99 / worst |
 |---|---|
 | the shapes' warm-up left out, as #880 does | 24.2 / 31.1 / 32.7 |
-| with the warm-up thread, as `main` is today | 31.5 / **187.2** / 609.7 |
+| with the warm-up thread, as `main` was before #880 | 31.5 / **187.2** / 609.7 |
 | no warm-up, `worker` beside it | 31.8 / 43.0 / 50.1 |
 | no warm-up, `hog` beside it | **1,509** / 1,691 / 1,691 |
 
-The second line is the strongest argument for the cheap fixes. One thread, already being
-removed, was most of what this engine suffered from the GIL in its first half minute.
+The second line is the strongest argument for the cheap fixes. One thread, removed since,
+was most of what this engine suffered from the GIL in its first half minute.
 
 **The same picture [M].** Rust and today's `Renderer` were given the same state and
 their windows read back: on five shapes, no pixel differed by more than 1/255, and at
