@@ -7,8 +7,8 @@
     .venv/bin/python -m tools.render_spike.run --vsync --hz 120       # on a Mac: paced by the display
 
 A cell is ``arm:load`` (`arms.py`, `load.py`), each run in a process of its own, one at a
-time. ``--python`` runs the cells under another interpreter (a free-threaded one, with
-``PYTHON_GIL=0``). The table: the time between two presented frames, how many ran longer than
+time, by the interpreter this runs under (a free-threaded one: ``PYTHON_GIL=0 PYTHON -m …``).
+The table: the time between two presented frames, how many ran longer than
 one and a half periods, how old the motion and the params on screen were when they were shown,
 the frame's own CPU, and with ``--client`` the round trip of a client's read. Nothing here is
 part of the app."""
@@ -68,7 +68,6 @@ def main() -> None:
     p.add_argument("--client", action="store_true")
     p.add_argument("--vsync", action="store_true")
     p.add_argument("--hz", type=float, default=60.0, help="the rate a late frame is judged against")
-    p.add_argument("--python", default=sys.executable)
     p.add_argument("--json", type=Path)
     a = p.parse_args()
     got: dict[str, list[dict]] = {c: [] for c in a.cells}
@@ -81,7 +80,7 @@ def main() -> None:
                 out = Path(tmp) / "one.json"
                 out.unlink(missing_ok=True)
                 said = subprocess.run(
-                    [a.python, "-m", "tools.render_spike.arms", arm, load, "--seconds", str(a.seconds),
+                    [sys.executable, "-m", "tools.render_spike.arms", arm, load, "--seconds", str(a.seconds),
                      "--size", *map(str, a.size), "--form", str(a.form), "--out", str(out),
                      *(["--patch", a.patch] if a.patch else []), *(["--client"] if a.client else []),
                      *(["--vsync"] if a.vsync else [])],

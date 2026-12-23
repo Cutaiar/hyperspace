@@ -29,7 +29,7 @@ What the evidence says:
 | Today's loop, the busy thread moved to another *process* | **22 ms** | spike [M] |
 | Today's loop, unchanged, on free-threaded Python 3.14 | **21 ms** | spike [M] |
 
-So the problem is as real as you think, and Rust cures it. Two far smaller changes
+So the problem is as real as you think, and Rust cures it. Two cheaper changes
 cure *that symptom* as well. What only Rust cures is the frame thread's **own** Python:
 a rebuild, a save, garbage collection, and the 6–7 ms of Python in each frame of a
 heavy patch [M, earlier session].
@@ -39,12 +39,12 @@ heavy patch [M, earlier session].
 1. **Now: leave no busy Python thread in the engine's process.** In the running engine
    here, the main thread held the GIL for 64 % of the samples, the shapes' warm-up for
    34 %, and every other thread together for 1 % [M]. #880 removes the warm-up. #874
-   and the file-watching work take away the calls that hold it or queue for it. Then a check
-   that keeps it so (§11, Stage 0).
+   (imports) and #882 (file watching, key reads) take away calls that hold it or queue
+   for it. Then a check that keeps it so (§11, Stage 0).
 2. **Now: one session on the show Mac** (§12), to learn who holds the GIL in a real
    show and what is still late once the above has landed.
 3. **Soon: a trial of free-threaded Python** (§10). It is the cheapest road to "no
-   thread waits for another", and four libraries stand in its way.
+   thread waits for another", and three of the engine's libraries stand in its way.
 4. **Then the Rust render thread, if the gate says so.** The gate: after 1, frames on the
    show Mac are still late, and the cause is Python on the frame thread, not the GPU.
    You may also choose it without the gate, for the guarantee: it is the only option
@@ -131,10 +131,10 @@ machine, software GL, Xvfb: **trust the comparisons, not the milliseconds.**
 (Three runs of 5 s each, about 900 frames a cell; `loop` beside `hog` showed only 25.)
 
 How to read the loads: `worker` is a Python thread doing 8 ms of work 30 times a
-second: a made-up middle case. `hog` is one that never rests: the worst case, and
-not something seen in a show. `hold` keeps the GIL
-for 60 ms twice a second, as a native library's first import does. `stall` is 12 ms of
-Python on the frame's own thread twice a second, as a GRAPH rebuild is.
+second: a made-up middle case. `hog` is one that never rests: the worst case, not
+something seen in a show. `hold` keeps the GIL for 60 ms twice a second, as a native
+library's first import does. `stall` is 12 ms of Python on the frame's own thread twice a
+second, as a GRAPH rebuild is.
 
 What this says [M]:
 
@@ -143,13 +143,28 @@ What this says [M]:
 - **A hog is ruinous to today's loop, not merely costly.** Each time the frame calls
   something that lets the GIL go, it waits up to 5 ms to get it back. 553 ms is about 110
   such waits in one frame [I].
-- **A middling worker is not.** It cost the loop 1 ms at the median and 4 ms at p99.
+- **A middling worker costs this small loop little** (1 ms at the median), **and the real
+  engine more** (next table), because its frame has more places to wait.
 - **The same frame costs less.** 2.2 ms of CPU against 5.4. Some of that is work the
   spike leaves out (the graph's walk, GPU timers).
 
+**The real engine, the same way.** `app.main` with no panel, a library patch
+(`distort-wave-ripple`), a 320 × 180 window, a client reading. It does not reach 60 fps on
+this machine, so only the comparison counts [M]:
+
+| | Frame interval ms, p50 / p99 / worst |
+|---|---|
+| the shapes' warm-up left out, as #880 does | 24.2 / 31.1 / 32.7 |
+| with the warm-up thread, as `main` is today | 31.5 / **187.2** / 609.7 |
+| no warm-up, `worker` beside it | 31.8 / 43.0 / 50.1 |
+| no warm-up, `hog` beside it | **1,509** / 1,691 / 1,691 |
+
+The second line is the strongest argument for the cheap fixes. One thread, already being
+removed, was most of what this engine suffered from the GIL in its first half minute.
+
 **The same picture [M].** Rust and today's `Renderer` were given the same state and
 their windows read back: on five shapes, no pixel differed by more than 1/255, and at
-most 0.023 % of pixels differed at all. The GLSL was the app's, byte for byte. The two
+most 0.023 % of pixels differed at all (`tools/render_spike/compare.py`). The GLSL was the app's, byte for byte. The two
 are not *identical*, which matters for the goldens (D4).
 
 **Two costs of splitting the frame from Python** [M]:
@@ -163,7 +178,7 @@ are not *identical*, which matters for the goldens (D4).
   frees it from the GIL, not from other programs.
 
 **What the spike does not show.** No Mac, no real GPU, no display's vsync, one shape and
-one effect, no media, no hands, no second output. Its Rust is about 700 lines that
+one effect, no media, no hands, no second output. Its Rust is about 750 lines that
 know one scene, not an executor of plans.
 
 ## 4. The boundary, and how a frame crosses it
@@ -207,17 +222,17 @@ has stopped*.
 
 If Python stops for a quarter of a second:
 
-| | Renderer alone moved ("hold") | + spins and clocks ("carry", Stage 2) | + LFOs, envelopes, sequencer, routes (Stage 4) |
+| | Renderer alone moved | + spins and clocks (`carry`, Stage 2) | + LFOs, envelopes, sequencer, routes (Stage 4) |
 |---|---|---|---|
 | Frame rate | steady | steady | steady |
 | The shape's turn, effects' own motion | **freezes, then jumps** | keeps turning | keeps turning |
 | LFO sweeps, tempo pulses, envelopes | freeze, then jump | freeze, then jump | keep going |
 | Beat-reactive motion | freezes | freezes | keeps going only if audio analysis moves too |
 | A performer's knob, pad or hand | felt late | felt late | felt late, unless that device's input is native |
-| What the audience sees | a hitch, as today | slow motion holds; pulses stick | nothing, unless someone was playing at that moment |
+| What the audience sees | a hitch, as today | turning goes on; pulses stick | nothing, unless someone was playing at that moment |
 
-The spike shows both halves [M]. Beside `hold`, `carry` frames kept their time and their
-motion was 9 ms old at the median and 11 at p99. The *params* on those same frames were
+The spike shows both halves [M]. With the GIL held for 60 ms at a time (`hold`), the Rust
+thread's frames kept their time and their motion was 9 ms old at the median and 11 at p99. The *params* on those same frames were
 19 ms old at the median and 70 at p99: that is what an LFO's sweep would have done.
 
 Why it is feasible: at Stage 4, Python keeps *editing* the routing table and compiles
@@ -303,7 +318,19 @@ slot cost it 4.7 ms at p99 with two clients. The panel process's failing check (
 is the same fact from the other side: each blocking read takes 16–19 ms, about one
 engine frame, and five or six in one panel frame make its 100 ms stalls.
 
-@@NET@@
+The spike measured both ends on one machine [M]: a client in its own process asking one
+panel read 60 times a second.
+
+| | today's engine: read ms, p50 / p99 | Rust net thread: read ms, p50 / p99 |
+|---|---|---|
+| no load | 24.2 / 30.0 | 0.5 / 3.2 |
+| `worker` | 32.2 / 47.1 | 0.6 / 1.2 |
+| `hog` | 1,645 / 1,894 | 0.5 / 4.9 |
+
+The engine's read times are its frame times (24.2 and 31.8 ms a frame at the median):
+a read waits for one frame. The spike answers one small read from a small snapshot,
+with no sessions or tokens. The real one does more, though none of it waits for a
+frame.
 
 **Receiving and answering in Rust**
 
@@ -385,7 +412,7 @@ sequence numbers. There is no reason strong enough to break it.
 |---|---|---|---|
 | **A. Fix the known GIL offenders** (the open PRs) | today's in-process hog gone [M: the warm-up was the only one here] | a guarantee: the next library that keeps the GIL brings it back | S, under way |
 | **B. Busy workers in processes** (the body fit already is one) | the same cure as Rust for a hog [M] | calls that hold the GIL inside the engine; the frame's own Python | S–M each, and few are left |
-| **C. Free-threaded Python 3.14** | the same cure for hogs *and* held GILs, with today's code [M] | the frame's own Python; collections still stop every thread [I] | M to try, if four libraries can be replaced or built |
+| **C. Free-threaded Python 3.14** | the same cure for hogs *and* held GILs, with today's code [M] | the frame's own Python; collections still stop every thread [I] | M to try, if three libraries can be replaced or built |
 | **D. A native core for the hot path** (this plan) | frames no Python can make late | GPU waits, by itself | L–XL in stages |
 | **E. The whole engine in Rust** | D, and one language | nothing further for the frame | XXL; no way back |
 
@@ -431,8 +458,9 @@ say so.** C and D do not exclude each other, and D needs no C.
 
 ## 11. The stages
 
-Each ships alone, keeps the app performable, and has a switch back. Sizes: S up to a
-few days of review and checking, M one to two weeks, L a month or so, XL more.
+Each ships alone, keeps the app performable, and has a switch back. Sizes are
+rough: S one or two pull requests, M a handful, L about ten, XL some tens, each with its
+checks on the show Mac.
 
 | # | Ships | Size | Way back | Done when |
 |---|---|---|---|---|
@@ -472,8 +500,8 @@ required crate, wheels from CI, the mailbox, thread priorities) while the risk i
    hog; #846's M1a check run again.
 
 One thing to settle first: #877 traces the panel's stalls to reads that *block* when
-they lapse. Showing the old answer while a fresh one comes fixes that in Python in a
-day, and plan 114's session should do it whatever happens here. Stage 1 then makes a
+they lapse. Showing the old answer while a fresh one comes fixes that in
+Python, a small change, and plan 114's session should do it whatever happens here. Stage 1 then makes a
 first ask cheaper and takes the serving off the frame.
 
 ### Stage 2, the order inside it
@@ -496,11 +524,10 @@ uv sync && tools/render_spike/build.sh
 # 3. what a client waits, today's engine against the net thread
 .venv/bin/python -m tools.render_spike.run --client --cells engine:idle engine:worker carry:idle carry:worker --json /tmp/spike-net.json
 # 4. the app itself, once the GIL PRs are in: what is still late, and why
- .venv/bin/python tools/hitchtrace.py --load flow/flow-obstacle --ms 25 --seconds 60
-
+.venv/bin/python tools/hitchtrace.py --load flow/flow-obstacle --ms 25 --seconds 60
 # 5. in a real show set-up (Kinect, media, desk), the engine running: who holds the GIL?
 hyperspace engine status      # the engine's pid
-sudo uvx py-spy record --gil --threads -d 60 -r 200 -f raw -o /tmp/gil.txt --pid PID
+sudo $(which uvx) py-spy record --gil --threads -d 60 -r 200 -f raw -o /tmp/gil.txt --pid PID
 awk '{n=$NF; sub(/ [0-9]+$/,""); split($0,a,";"); t[a[1]]+=n; s+=n} END {for (k in t) printf "%5.1f%% %s\n", 100*t[k]/s, k}' /tmp/gil.txt | sort -rn
 ```
 
@@ -510,7 +537,7 @@ window stutters?
 
 | Answer | Then |
 |---|---|
-| 1: `carry` steady, `loop` not | the claim holds on the Mac; Stage 1, then 2 |
+| 1: `carry` steady, `loop` not | the claim holds on the Mac; the gate decides when |
 | 1: both hitch | the wait is the GPU's or the window server's: Metal before Rust |
 | 1: both steady even under `hog` | the GIL costs less there than here; do A and B, and think again |
 | 2: `rt` clearly better than `carry` | the real-time policy goes into Stage 2 |

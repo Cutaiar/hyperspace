@@ -1,0 +1,79 @@
+[
+ {
+  "cell": "loop:hogprocs",
+  "frames": 598,
+  "interval": "16.5 / 21.9 / 23.3",
+  "late": "0.0 %",
+  "motion": "15.3 / 20.8 / 23.2",
+  "params": "15.3 / 20.8 / 23.2",
+  "cpu": "5.8",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "carry:hogprocs",
+  "frames": 599,
+  "interval": "16.7 / 20.9 / 24.2",
+  "late": "0.0 %",
+  "motion": "9.3 / 13.5 / 17.8",
+  "params": "23.1 / 28.7 / 34.7",
+  "cpu": "2.3",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "hold:worker",
+  "frames": 599,
+  "interval": "16.7 / 19.0 / 21.2",
+  "late": "0.0 %",
+  "motion": "25.3 / 28.7 / 30.3",
+  "params": "25.3 / 28.7 / 30.3",
+  "cpu": "2.3",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "hold:hog",
+  "frames": 600,
+  "interval": "16.6 / 20.7 / 22.9",
+  "late": "0.0 %",
+  "motion": "31.1 / 37.6 / 52.3",
+  "params": "31.1 / 37.6 / 52.3",
+  "cpu": "2.2",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "loop:crowd",
+  "frames": 281,
+  "interval": "32.8 / 78.1 / 83.9",
+  "late": "80.8 %",
+  "motion": "33.0 / 79.7 / 106.8",
+  "params": "33.0 / 79.7 / 106.8",
+  "cpu": "6.2",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "carry:crowd",
+  "frames": 409,
+  "interval": "23.8 / 48.8 / 53.7",
+  "late": "36.4 %",
+  "motion": "22.9 / 48.8 / 53.7",
+  "params": "32.0 / 58.4 / 72.4",
+  "cpu": "2.0",
+  "read": "\u2013",
+  "schedule": ""
+ },
+ {
+  "cell": "rt:crowd",
+  "frames": 447,
+  "interval": "20.9 / 36.8 / 41.3",
+  "late": "24.6 %",
+  "motion": "20.3 / 36.7 / 41.3",
+  "params": "30.4 / 53.2 / 77.3",
+  "cpu": "2.0",
+  "read": "\u2013",
+  "schedule": "SCHED_FIFO 20"
+ }
+]
