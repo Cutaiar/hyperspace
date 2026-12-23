@@ -67,7 +67,7 @@ def main() -> None:
     p.add_argument("--patch", default="")
     p.add_argument("--client", action="store_true")
     p.add_argument("--vsync", action="store_true")
-    p.add_argument("--hz", type=float, default=60.0, help="the rate a late frame is judged against")
+    p.add_argument("--hz", type=float, default=60.0, help="the rate a late frame is judged against, and the Rust thread's timer")
     p.add_argument("--json", type=Path)
     a = p.parse_args()
     got: dict[str, list[dict]] = {c: [] for c in a.cells}
@@ -83,7 +83,7 @@ def main() -> None:
                     [sys.executable, "-m", "tools.render_spike.arms", arm, load, "--seconds", str(a.seconds),
                      "--size", *map(str, a.size), "--form", str(a.form), "--out", str(out),
                      *(["--patch", a.patch] if a.patch else []), *(["--client"] if a.client else []),
-                     *(["--vsync"] if a.vsync else [])],
+                     *(["--vsync"] if a.vsync else ["--rate", str(a.hz)])],
                     cwd=ROOT, env=env, capture_output=True, text=True, timeout=120, check=False)
                 one = json.loads(out.read_text()) if out.exists() else {}
                 if one.get("at"):

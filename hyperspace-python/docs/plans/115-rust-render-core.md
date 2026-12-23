@@ -14,7 +14,43 @@ of what must never stall.
 Marks: **[M]** measured, here or on the show Mac as said; **[I]** inferred;
 **[?]** unknown.
 
+## 0. What the show Mac said (2026-12-23)
+
+The owner chose to measure on the Mac before building (D1, option A). Tables:
+[`assets/115-rust-render-core/mac.md`](assets/115-rust-render-core/mac.md).
+
+**The gate is undecided: one run is still missing. Nothing seen so far calls for building
+the render thread now.**
+
+- **The camera patch is not settled.** With `flow/flow-obstacle` on air and the panel in
+  its own process, the app held 60 fps for a minute (p99 17.6 ms, worst 19.6, none over
+  25) [M]. But the engine said its camera was `lost`: no picture arrived, so the camera,
+  segmentation and flow work that gave the 65–165 ms spikes earlier did not run. The run
+  shows that the rest of the patch is cheap (4.3 ms of the frame drawing it), and no more.
+- **An ordinary worker hardly costs the real engine**: p99 from 14 to 18 ms at 120 Hz [M].
+- **The danger is real on the Mac too.** Beside a thread that never rests, today's small
+  loop showed a frame every 268 ms and the real engine one every 63 [M]. So the rule "no
+  busy Python thread in the engine" is worth a check that enforces it.
+- **The Rust thread never stalled**: 24 ms worst beside the same hog [M]. But paced by the
+  display it dropped from 120 to 60 Hz whenever any core was busy, even with another
+  process's work, where Python's main-thread loop kept 120 [M]. The cause is unknown [?].
+  On its own 120 Hz timer it held (p99 10 ms, worst 17) [M], though that times the swaps,
+  not what reached the glass. A real build would have to pace itself by a display link.
+- **Real-time scheduling changed nothing** [M]. Leave it out.
+- **The net thread's gain is smaller here.** A read of today's engine takes 3.4 ms at the
+  median and 12.5 at p99, against 0.4 and 1.6 [M].
+
+**Still to run, by the owner**, from a terminal that may use the camera: steps 4 and 5 of
+§12, step 5 with the show's Kinect, cameras, hands and desk. They decide the gate:
+
+- late frames whose stacks are GL calls: plan 113's fixes, not Rust;
+- late frames in Python on the main thread: Stage 2;
+- another thread holding the GIL: move that thread;
+- no late frames: the render thread waits.
+
 ## 1. The recommendation
+
+(Written before the Mac's runs, §0.)
 
 **An owned render thread in Rust is the right destination. "Entirely" is not, and it
 should not start yet.** Do three cheap things first; the numbers say they may give
@@ -176,7 +212,7 @@ are not *identical*, which matters for the goldens (D4).
   p99 was 78 ms and the Rust thread's 49; on a real-time schedule, 37. Owning a thread
   frees it from the GIL, not from other programs.
 
-**What the spike does not show.** No Mac, no real GPU, no display's vsync, one shape and
+**What the spike does not show.** (The Mac's numbers are §0's.) One shape and
 one effect, no media, no hands, no second output. Its Rust is about 750 lines that
 know one scene, not an executor of plans.
 
@@ -268,7 +304,7 @@ promise that a new renderer runs that patch at 60.
 | | OpenGL kept | wgpu | Metal directly |
 |---|---|---|---|
 | The GLSL effects and patterns | run unchanged [M, spike] | its GLSL reader takes 440+ in Vulkan's dialect only; ours is 330, so every file is translated or rewritten | translated at load (GLSL → SPIR-V → Metal), or rewritten |
-| Goldens | within 1/255 here [M] | all re-recorded | all re-recorded |
+| Goldens | within 1/255, here and on the M3 Max [M] | all re-recorded | all re-recorded |
 | Syphon | as now | through its Metal layer [I] | Syphon's Metal server |
 | NDI, recording | as now | readbacks redone | readbacks redone; shared memory, no copy |
 | Float textures | as now | optional features, to check on the M3 [?] | full control |
@@ -505,7 +541,7 @@ first ask cheaper and takes the serving off the frame.
 
 ### Stage 2, the order inside it
 
-The plan format and its compiler (tested with no GL) → an executor that runs a plan
+Pacing by a display link, settled in the spike first (§0's drop to 60 Hz) → the plan format and its compiler (tested with no GL) → an executor that runs a plan
 off screen against the goldens → the executor on its own thread with one output → more
 outputs, surfaces and fades → the loader thread → default on.
 
@@ -523,7 +559,10 @@ uv sync && tools/render_spike/build.sh
 # 3. what a client waits, today's engine against the net thread
 .venv/bin/python -m tools.render_spike.run --client --cells engine:idle engine:worker carry:idle carry:worker --json /tmp/spike-net.json
 # 4. the app itself, once the GIL PRs are in: what is still late, and why
-.venv/bin/python tools/hitchtrace.py --load flow/flow-obstacle --ms 25 --seconds 60
+#    (hitchtrace's own --load puts the patch on the deck off air, which draws nothing)
+.venv/bin/python tools/hitchtrace.py --ms 25 --seconds 60 --warmup 35 -- --engine --panel process
+#    and, in a second terminal within 30 s; the camera's pane must show a picture:
+.venv/bin/hyperspace load flow/flow-obstacle --air
 # 5. in a real show set-up (Kinect, media, desk), the engine running: who holds the GIL?
 hyperspace engine status      # the engine's pid
 sudo $(which uvx) py-spy record --gil --threads -d 60 -r 200 -f raw -o /tmp/gil.txt --pid PID
@@ -561,7 +600,7 @@ different rates.
 
 ## 14. The owner's decisions
 
-**D1. How far to commit.**
+**D1. How far to commit.** *Answered 2026-12-23: A. §0 has the result.*
 - A. Stage 0, then decide at the gate.
 - B. Stages 0–2 now, for the guarantee, whatever the gate says.
 - C. The full road now.

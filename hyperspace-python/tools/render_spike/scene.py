@@ -63,6 +63,18 @@ class Scene:
             (f"{FX}.slot.1", "output.1.image"))).wiring()
         return r
 
+    def draw(self, r: Any, size: tuple[int, int], t: float) -> None:
+        """One frame by `renderer`'s `r` into the window, single-sampled as the Rust
+        thread's is (the sample count said, as the app says its own)."""
+        from hyperspace.outputs import OutputDraw, Switches
+
+        view = OutputDraw(Switches(), size, target=r.ctx.screen, bg_alpha=1.0,
+                          viewport=(0, 0, *size), samples=0)
+        r.ctx.screen.use()
+        r.draw_outputs(self.view, *size, 1.0, [view], t_now=t)
+        if view.exc is not None:
+            raise view.exc
+
     def rates(self) -> list[float]:
         """Each plane's turn, radians a second."""
         return self.shape._spin_rates(1.0, None)

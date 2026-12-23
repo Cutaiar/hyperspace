@@ -26,7 +26,7 @@ def main() -> None:
     r = sc.renderer()
     for k in range(STEPS):
         sc.step(1 / 60)
-        r.draw(sc.view, *size, t_now=k / 60)
+        sc.draw(r, size, k / 60)
     ours = np.frombuffer(r.ctx.screen.read(components=3, alignment=1), "u1").reshape(size[1], size[0], 3)
     rust = Native(sc, win, size).picture(state(sc, size, (STEPS - 1) / 60, State(), 0.0))
     d = np.abs(ours.astype(int) - rust.astype(int)).max(axis=2)
