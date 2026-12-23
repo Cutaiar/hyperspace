@@ -20,7 +20,7 @@ from support.ui_shell import (
 )
 from wiredframe import Shows, wiring
 
-from hyperspace import app, devices, graphview, ui, ui_graph, ui_system
+from hyperspace import app, devices, frametimes, graphview, ui, ui_graph, ui_system
 from hyperspace import graph as G
 from hyperspace.graph import BUS_PORTS, EMPTY, BusCuts, Wire, Wiring, bus_wire
 from hyperspace.library import HOME_UNSET, Library
@@ -168,6 +168,42 @@ def test_the_footer_names_a_black_output_and_a_dim(rig, monkeypatch):  # noqa: F
     said.clear()
     frame(rig.panel, "output")
     assert "dim: Error: refused — the picture is not dimmed" in said
+
+
+def test_a_panel_process_shows_its_own_frames_beside_the_engines_and_says_when_those_are_old(
+        rig, monkeypatch):  # noqa: F811
+    said: list[str] = []
+    monkeypatch.setattr(ui_system, "said", lambda text, col: said.append(text))
+    ring = frametimes.FrameTimes()
+    for _ in range(30):
+        ring.add(0.0167)
+    rig.panel.client.api.frames = ring
+    frame(rig.panel, "system")
+    assert "Frame time" in said and "Panel frame" not in said       # drawn by the engine: one loop, one card
+
+    t = [0.0]
+    own = frametimes.PanelFrames(lambda: t[0])
+    for look in [0.0] * 20 + [1.0, 0.0]:
+        own.frame()
+        t[0] += 0.020
+        own.timed(frametimes.PICTURES, lambda s: t.__setitem__(0, t[0] + s))(look)
+    own.frame()
+    rig.panel.__dict__["own_frames"] = own
+    said.clear()
+    frame(rig.panel, "system")
+    assert "Engine frame" in said and "Panel frame" in said and "Frame time" not in said
+    assert "in the worst, pictures took 1000 ms" in said and "worst 1020 ms" in said
+    assert not any(s.startswith("old:") for s in said)
+
+    t[0] += 12.0                                # the engine's numbers have not moved since
+    said.clear()
+    frame(rig.panel, "system")
+    assert "old: nothing new from the engine for 12 s" in said
+    ring.add(0.0301)
+    frame(rig.panel, "system")                  # (a read in a panel process is a frame behind)
+    said.clear()
+    frame(rig.panel, "system")
+    assert not any(s.startswith("old:") for s in said)
 
 
 def test_system_draws_a_tile_per_device_its_state_as_a_word(rig, monkeypatch, tmp_path, request):  # noqa: F811

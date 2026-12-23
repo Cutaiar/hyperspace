@@ -20,7 +20,11 @@ is ZeroMQ"), and a fourth for what clients feed:
   the panel's `read`, the owner's `quit`, and a ``panel`` session's `panel`: how the
   panel process the engine supervises is (`panelwatch.Watch.read`), with
   ``"do": "restart"`` started again first (`Watch.restart`), refused in words
-  when the engine supervises none (`Surface.panels`). A ``picture``
+  when the engine supervises none (`Surface.panels`). `panel_frames` with
+  ``frames`` is a panel process's report of its own loop
+  (`frametimes.PanelFrames.report`), kept with its session and not answered;
+  without, it is answered with every other panel session's last one and how
+  long ago it came. A ``picture``
   (``kind``, ``id``, and for a node atlas ``ids``) is answered with where
   the client reads it from the GPU (`Surface.share_picture`), never a
   texture of this process; asked again before its ``hold`` runs out, it
@@ -207,8 +211,8 @@ INGEST_MS = 1.0            # the ingest's time a frame; one message is always re
 INGEST_HWM = 16            # ingest messages queued from one client before it waits
 KEY_LEN = 32               # an ingest key's length, in bytes (hex)
 OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "keys", "ping", "bye",
-       "read", "quit", "panel")
-PANEL_OPS = ("read", "keys", "panel")  # the ops a panel's session alone may send
+       "read", "quit", "panel", "panel_frames")
+PANEL_OPS = ("read", "keys", "panel", "panel_frames")  # the ops a panel's session alone may send
 MAX_READS = 512            # the reads one ``read`` request names
 READS_MS = 4.0             # a read request's time; the reads not reached are answered ``busy``
 # the `Surface` reads a panel may name in a ``read``: the ones `ui_client.PanelClient` calls.
@@ -248,6 +252,7 @@ READ_UNFIT = "{name}'s answer cannot cross the wire: JSON has no form for {what}
 READ_BUSY = "the frame's reading time ran out before this read; ask again"
 PANEL_ROLE = "a {role} client may not ask after the panel"
 PANEL_NONE = "this engine supervises no panel process"
+PANEL_FRAMES = "a panel's frames are one object, not {what}"
 PANEL_DO = "a panel op does nothing or \"restart\", not {do!r}"
 
 
@@ -257,8 +262,9 @@ class Session:
     `client`, its feed topic, its feed's ids as last read (`feed`), sent
     whole, whether it said hello with the owner's token, its ingest `key`
     (empty: its role may not ingest), the `prefix` its lanes are named
-    under, whether its subscriber has joined the topic (`joined`) and
-    whether it has been sent `feed` since it joined (`told`)."""
+    under, whether its subscriber has joined the topic (`joined`),
+    whether it has been sent `feed` since it joined (`told`), and a panel
+    process's last report of its own frames (`frames`) and when it came."""
 
     ident: bytes
     client: Any
@@ -269,6 +275,8 @@ class Session:
     prefix: str = ""
     joined: bool = False
     told: bool = False
+    frames: dict[str, Any] | None = None
+    frames_at: float = 0.0
 
 
 def _number(x: Any) -> float | None:
@@ -729,6 +737,8 @@ class Server:
             self._read(s, ask, msg.get("reads"), surface)
         elif op == "panel":
             self._panel(s, ask, msg.get("do"), surface)
+        elif op == "panel_frames":
+            self._panel_frames(s, ask, msg.get("frames"))
         else:
             self._refuse(ident, ask, Refusal(BAD_COMMAND, f"no op {op!r}: the ops are {', '.join(OPS)}"))
 
@@ -880,6 +890,23 @@ class Server:
             self._refuse(s.ident, ask, Refusal(REFUSED, why))
             return
         self._answer(s.ident, ask, "panel", watch.read())
+
+    def _panel_frames(self, s: Session, ask: Any, frames: Any) -> None:
+        """A panel's report of its own frames kept, or with none given every
+        other panel session's: ``client``, ``said`` (its last report, None
+        for none) and ``heard_s``, its age."""
+        if s.client.role != PANEL:
+            self._refuse(s.ident, ask, Refusal(ROLE, PANEL_ROLE.format(role=s.client.role)))
+        elif frames is None:
+            now = time.monotonic()
+            self._answer(s.ident, ask, "panel_frames", [
+                {"client": o.client.id, "said": o.frames,
+                 "heard_s": None if o.frames is None else now - o.frames_at}
+                for o in self.sessions.values() if o is not s and o.client.role == PANEL])
+        elif isinstance(frames, dict):
+            s.frames, s.frames_at = frames, time.monotonic()
+        else:
+            self._refuse(s.ident, ask, Refusal(BAD_COMMAND, PANEL_FRAMES.format(what=type(frames).__name__)))
 
     def _replier(self, ident: bytes, ask: Any) -> Callable[[Reply], None]:
         return lambda reply: self.send(ident, {"op": "reply", "ask": ask, "reply": reply.to_json()})

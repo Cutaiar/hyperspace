@@ -221,7 +221,7 @@ class ShotRouter(app.Router):
 
 
 if __name__ == "__main__":
-    ui.Panel.draw = draw
+    ui.Panel.draw = draw    # DEBT: tools-drive-in-process-panel
     app.ControlRenderer = ShotRenderer
     app.Router = ShotRouter
     import os

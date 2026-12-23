@@ -579,6 +579,12 @@ class RemoteSurface:
             raise AttributeError(NO_READ.format(name=name))
         return lambda *args, **kwargs: self._read(name, args, kwargs)
 
+    def say_frames(self, frames: dict[str, Any]) -> None:
+        """This panel's report of its own loop, sent to an engine that keeps
+        one (the ``panel_frames`` op) and not waited for."""
+        if "panel_frames" in self.conn.welcome.get("ops", ()):
+            self.conn.tell({"op": "panel_frames", "frames": frames})
+
     # ---- the session, the events and the feed ----
 
     def hello(self, name: str, role: str = PANEL, **said: Any) -> Client | Refusal:
