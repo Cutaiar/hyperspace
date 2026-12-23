@@ -254,29 +254,75 @@ def test_a_held_view_equals_a_whole_read_through_random_edits_undos_and_lost_ans
 # the loadable patch whose whole view is the largest (`tools/graph_json_cost.py`'s first row)
 LARGEST = "kinect/kinect-mirror"
 # a shape change's frame-thread stages, each at most this many times what
-# the standard library's `json` takes to encode the same answer
-# (`wire.server.encode_json`), on the same machine at the same time, so the
-# budget scales with the machine; each in the thread's own CPU time
-# (`time.thread_time`), so a runner whose other processes hold the CPU moves
-# none: on Linux that encoding is about 1.3 ms, the wire's own (`encode`,
-# orjson) 0.18 times it, the writing (`graphmodel.view_json`) 1.7 times it
-# and the build (`graphread.read`, again from what the client's last build
-# kept) 5.2 times it
+# the standard library takes to encode the same answer just after it: in C
+# (`wire.server.encode_json`) for the wire's own encoding
+# (`encode`, orjson: 0.18 times it on Linux) and the writing
+# (`graphmodel.view_json`: 1.7), in Python (`iterencode`) for the build
+# (`graphread.read`, again from what the client's last build kept: 1.0 to
+# 1.2). Python is measured by Python because a machine that is loaded or
+# clocked down slows it and C by different amounts. Each is in the thread's
+# own CPU time (`time.thread_time`), and the ratio is taken change by change:
+# the machine's speed moves between changes, so the least of each stage may
+# come from different speeds
 ENCODE_BUDGET = 0.4
 JSON_BUDGET = 3.0
-BUILD_BUDGET = 6.5
+BUILD_BUDGET = 1.5
+# the build's calls of Python functions, the same on every machine: again
+# after a change, at most this share of a build from nothing (0.79), and from
+# nothing at most this many a node and cable (179)
+AGAIN_CALLS = 0.85
+CALLS_EACH = 220
 
 
 def test_a_shape_change_on_the_largest_patch_costs_the_frame_within_its_budget():
+    import statistics
     import time
 
     from tools.graph_json_cost import engine, shape_change
     with engine(LARGEST) as r:
         runs = [shape_change(r, [], clock=time.thread_time) for _ in range(15)]
-    least = {k: min(x[k] for x in runs) for k in ("build", "json", "encode", "stdlib")}
-    assert least["encode"] <= ENCODE_BUDGET * least["stdlib"], least
-    assert least["json"] <= JSON_BUDGET * least["stdlib"], least
-    assert least["build"] <= BUILD_BUDGET * least["stdlib"], least
+
+    def times(stage: str, yardstick: str) -> float:
+        return statistics.median(x[stage] / x[yardstick] for x in runs)
+
+    assert times("encode", "stdlib") <= ENCODE_BUDGET, runs
+    assert times("json", "stdlib") <= JSON_BUDGET, runs
+    assert times("build", "python") <= BUILD_BUDGET, runs
+
+
+def _calls(fn, *args) -> tuple[int, object]:
+    """How many Python functions `fn(*args)` calls, itself one, and what it returns."""
+    import sys
+    calls = 0
+
+    def heard(frame, event, arg):
+        nonlocal calls
+        calls += event == "call"
+
+    before = sys.getprofile()
+    sys.setprofile(heard)
+    try:
+        got = fn(*args)
+    finally:
+        sys.setprofile(before)
+    return calls, got
+
+
+def test_a_build_after_a_shape_change_makes_fewer_calls_than_one_from_nothing():
+    from hyperspace.surface import graphread
+    from tools.graph_json_cost import engine
+    with engine(LARGEST) as r:
+        def read() -> tuple[int, object]:
+            return _calls(graphread.read, r.api, r.me, r.deck, [])
+
+        read()
+        r.table.add(r.route)
+        r.step()
+        again, view = read()
+        r.api.graph_reads.clear()
+        whole, _ = read()
+    assert again <= AGAIN_CALLS * whole, (again, whole)
+    assert whole <= CALLS_EACH * (len(view.nodes) + len(view.cables)), whole
 
 
 def test_a_layered_row_is_shadowed_once_an_invariant_row_takes_its_control_and_freed_after(tunnel):
