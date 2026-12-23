@@ -99,7 +99,12 @@ meta controller's) are the starting positions, and the place the engine suggests
 node any client adds; this panel's own entries sit over them. A load gives
 every panel the file's layout: the engine moves the map's `layout_serial`,
 and the panel's entries over that map are put by; an undo of the load moves
-the serial back, and they are the panel's again.
+the serial back, and they are the panel's again. A save of the loadable
+patches carries this panel's entries over the loaded patch's map (`send`,
+`saved_layout`), as GRAPH's save as patch carries the group's; and once
+they change over either map the panel tells the engine (``keep_layout``,
+`_keep_layout`), for the saves no client asks for and the meta
+controller's own.
 
 A page's own warning (a dialog that would not open, a
 refusal it was told of) is `warn`'s: the footer shows it, in the warning
@@ -107,7 +112,8 @@ colour, as it shows the library's; a page's own news (a player moved) is
 `note`'s, which the footer shows as it shows the library's status.
 
 Imports the control API (`surface`) and, of the rest of
-the engine, only the pure leaf `paramspec`'s words (`Kind`, `Widget`, `RAW_STEPS`)."""
+the engine, only the pure leaves `paramspec`'s words (`Kind`, `Widget`, `RAW_STEPS`)
+and `libraryspec`'s `LOADABLE`."""
 
 from __future__ import annotations
 
@@ -119,6 +125,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
+from .libraryspec import LOADABLE
 from .paramspec import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Refusal, Reply, Surface
 from .surface.streams import PRESSURE
@@ -126,6 +133,9 @@ from .surface.streams import PRESSURE
 # the events after which a description read before may be out of date
 STALE = ("graph", "params", "patch", "gap")
 KINDS = {k.value: k for k in Kind}          # a description's kind, by its word
+
+# the library's verbs that save the loadable patches, each carrying the saver's layout
+SAVES = ("save", "save_as", "save_new")
 
 # where a node sits, in GRAPH's layout units: [x, y], whole numbers
 Spot = list[int]
@@ -149,6 +159,7 @@ class Layout:
 
     def __init__(self) -> None:
         self._own: dict[tuple[int, int], dict[str, tuple[Spot | None, Any]]] = {}
+        self.changes = 0            # entries set, ever: moved by each put and forget
 
     def _entries(self, m: Any) -> dict[str, tuple[Spot | None, Any]]:
         key = (m.token, m.serial)
@@ -181,6 +192,7 @@ class Layout:
     def _set(self, m: Any, nid: str, xy: Spot | None) -> None:
         over = m.places.get(nid)
         self._entries(m)[nid] = (xy, None if over is None else list(over))
+        self.changes = self.__dict__.get("changes", 0) + 1
 
     def put(self, m: Any, nid: str, xy: Any) -> None:
         """Node `nid` put at `xy` (layout units) on this panel, over map `m`."""
@@ -305,6 +317,7 @@ class PanelClient:
         self._read_events(got["events"])
         self.pending = {}
         self._kept()
+        self._keep_layout()
         self._armed = self._playlist = ()
         self._clock = ()
         self._seq = ()
@@ -1071,7 +1084,12 @@ class PanelClient:
              heard: Callable[[Reply], object] | None = None) -> bool:
         """`commands` as one batch: one undo step, landed in the next scene-setter
         slot; `heard` is handed its reply then, after the client has read it.
-        False when the engine would not queue it (`busy`)."""
+        False when the engine would not queue it (`busy`). A save of the
+        loadable patches (`SAVES`) carries this panel's own layout
+        (`saved_layout`), unless it names one."""
+        commands = tuple(Command(c.verb, c.id, {**c.args, "layout": self.saved_layout()})
+                         if c.verb in SAVES and c.id == LOADABLE and "layout" not in c.args
+                         else c for c in commands)
         self._wrote(commands)
         self._playlist = ()
         return self.send_batch(Batch(self.me.id, tuple(commands), label), heard)
@@ -1147,6 +1165,41 @@ class PanelClient:
     def questions(self) -> list[dict[str, Any]]:
         """The engine's open questions (`Surface.open_questions`), oldest first."""
         return self.api.open_questions()
+
+    def saved_layout(self) -> dict[str, Spot | None]:
+        """This panel's own positions over its deck's loaded patch's layout
+        map as this frame's graph read carries it (`Layout.mine`): what a
+        save carries as its ``layout``, a forgotten node null. With no
+        graph read (no router), none: the save writes the engine's map."""
+        held = self.__dict__.get("_graph")
+        view = held[0][1] if held else self.graph()
+        m = view.layouts[0] if view is not None else None
+        return {} if m is None else self.layout.mine(m)
+
+    def _keep_layout(self) -> None:
+        """Once a frame, first: where this panel's layout over a map its last
+        graph read carried has changed since it last said (a node put or
+        forgotten, another load's map), it says so (``keep_layout``), so a
+        save no client asks for, and the meta controller's own, writes it."""
+        held = self.__dict__.get("_graph")
+        view = held[0][1] if held else None
+        lay = self.__dict__.get("layout")
+        if view is None or lay is None:
+            return
+        maps = [m for m in view.layouts if m is not None]
+        key = (lay.__dict__.get("changes", 0), tuple((m.token, m.serial) for m in maps))
+        if key == self.__dict__.get("_layout_key"):
+            return
+        self._layout_key = key
+        told = self.__dict__.setdefault("_layout_told", {})
+        for m in maps:
+            mine = lay.mine(m)
+            if told.get(m.token) == (m.serial, mine):
+                continue
+            told[m.token] = (m.serial, mine)
+            cmd = Command("keep_layout", "", {"token": m.token, "serial": m.serial,
+                                              "layout": mine})
+            self.send_batch(Batch(self.me.id, (cmd,), "keep layout"))
 
     def send_batch(self, batch: Batch, heard: Callable[[Reply], object] | None = None) -> bool:
         """`batch` queued for the next scene-setter slot, `heard` handed its
