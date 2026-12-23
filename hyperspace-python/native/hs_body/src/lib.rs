@@ -20,7 +20,7 @@ mod voxels;
 
 pub use foreground::{foreground, Grid};
 pub use geometry::{Pose, View, NJ, NT, V3};
-pub use matching::{confidence, weak_limbs, Match};
+pub use matching::{confidence, near_tubes, weak_limbs, Match};
 pub use search::search_limbs;
 pub use settle::settle;
 pub use voxels::{voxels, Voxels};
@@ -243,6 +243,23 @@ pub unsafe extern "C" fn hb_voxels(
         to[..got.centroids.len()].copy_from_slice(&got.centroids);
         n[..got.counts.len()].copy_from_slice(&got.counts);
         Some(got.counts.len() as i64)
+    })
+}
+
+/// `skeleton._near_tubes`: which of `points` lie within `reach` of the surface of a tube of `pose`,
+/// 0 or 1 each in `out`. Returns how many.
+///
+/// # Safety
+/// `points` and `out` hold `count` each; every other pointer is valid for what it points to.
+#[no_mangle]
+pub unsafe extern "C" fn hb_near_tubes(
+    rules: *const Rules, points: *const V3, count: usize, pose: *const Pose,
+    sizes: *const [f64; NT], reach: f64, out: *mut u8,
+) -> i64 {
+    guard(|| {
+        let (points, out) = (slice(points, count)?, slice_mut(out, count)?);
+        near_tubes(rules.as_ref()?, points, pose.as_ref()?, sizes.as_ref()?, reach, out);
+        Some(out.iter().map(|&m| m as i64).sum())
     })
 }
 

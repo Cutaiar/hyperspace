@@ -1,8 +1,8 @@
 """The compiled half of the body fit: ``hs_body``, a Rust library of ours in
 ``native/hs_body`` (built by ``tools/build_body.sh``), loaded with ctypes.
 
-It does what `skeleton.foreground`, `voxels`, `search_limbs`, `settle`, `_confidence` and
-`_weak_limbs` do in Python, and gives the same answers some tens of times sooner, with Python's
+It does what `skeleton.foreground`, `voxels`, `_near_tubes`, `search_limbs`, `settle`,
+`_confidence` and `_weak_limbs` do in Python, and gives the same answers some tens of times sooner, with Python's
 interpreter lock let go for the length of each call. Those stay: they say what the rules are, the
 tests hold this to them, and they are what runs where the library is not built (`built` is then
 False). A change to a rule is made in both.
@@ -85,6 +85,7 @@ def _load(path: Path) -> tuple[C.CDLL | None, str]:
     for name, args in (
             ("foreground", [to(Rules), to(View), to(Grid), at, at, _N, at]),
             ("voxels", [at, _N, _F, at, at]),
+            ("near_tubes", [to(Rules), at, _N, to(_Pose), to(_F * TUBES), _F, at]),
             ("search_limbs", [to(Rules), to(Scene), at, _N, at, _N, to(_Pose)]),
             ("settle", [to(Rules), to(Scene), to(_F * TERMS), _I, _F, _F, to(_Pose), to(_F * TERMS)]),
             ("confidence", [to(Rules), to(Scene), to(_Pose), to(Match)]),
@@ -201,6 +202,15 @@ def voxels(points: np.ndarray, cell: float) -> tuple[np.ndarray, np.ndarray]:
     cents, counts = np.empty((len(p), 3)), np.empty(len(p))
     n = _done(_lib().hb_voxels(p.ctypes.data, len(p), cell, cents.ctypes.data, counts.ctypes.data))
     return cents[:n].copy(), counts[:n].copy()
+
+
+def near_tubes(rules: Rules, points: np.ndarray, pose, sizes, reach: float) -> np.ndarray:
+    """`skeleton._near_tubes`: which of `points` (N, 3) lie within `reach` of a tube's surface."""
+    p = _array(points, np.float64, (len(points), 3))
+    out = np.zeros(len(p), np.bool_)
+    _done(_lib().hb_near_tubes(rules, p.ctypes.data, len(p), _pose(pose), _filled(_F * TUBES, sizes),
+                               reach, out.ctypes.data))
+    return out
 
 
 def search_limbs(rules: Rules, scene: Scene, directions: np.ndarray, limbs, pose) -> np.ndarray:

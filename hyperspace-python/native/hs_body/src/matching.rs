@@ -1,7 +1,7 @@
 //! How well a pose matches its frame (`skeleton._confidence`, `_weak_limbs`).
 
 use crate::geometry::{argmax, dot, floor_at, norm, sub, Segment};
-use crate::{Pose, Rules, Scene, NJ, NT, SAMPLES};
+use crate::{Pose, Rules, Scene, NJ, NT, SAMPLES, V3};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -16,6 +16,14 @@ pub struct Match {
 
 pub fn tubes(r: &Rules, p: &Pose) -> [Segment; NT] {
     std::array::from_fn(|i| Segment::new(p[r.tube_a[i] as usize], p[r.tube_b[i] as usize]))
+}
+
+/// Which of `points` lie within `reach` of some tube's surface, into `out`.
+pub fn near_tubes(r: &Rules, points: &[V3], p: &Pose, sizes: &[f64; NT], reach: f64, out: &mut [u8]) {
+    let tubes = tubes(r, p);
+    for (o, &c) in out.iter_mut().zip(points) {
+        *o = tubes.iter().zip(sizes).any(|(tube, &size)| tube.distance(c) - size < reach) as u8;
+    }
 }
 
 /// How well `p` matches a frame that has centroids.

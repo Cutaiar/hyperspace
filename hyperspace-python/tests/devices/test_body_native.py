@@ -159,6 +159,15 @@ def test_voxels_are_the_same_in_the_same_order(both, n):
     assert np.array_equal(gc, wc) and np.array_equal(gn, wn) and gn.sum() == n
 
 
+def test_a_blob_bigger_than_a_person_is_cut_to_the_same_points(both):
+    truth, _ = figure(POSES["turned"])
+    pts = np.random.default_rng(5).uniform((-2, -1.2, -2), (2, 1, 1), (20000, 3))
+    red = S.Reduced(pts, np.ones(len(pts)), pts, np.array([0.0, 1.0, 0.0]), None, (-1.2, 1.0))
+    got, want = both(lambda: S._near_body(red, truth, 1.75))
+    assert np.array_equal(got.points, want.points) and 100 < len(want.points) < len(pts)
+    assert np.array_equal(got.centroids, want.centroids) and got.extent == want.extent
+
+
 # ---------------------------------------------------------------- the fit
 
 @pytest.mark.parametrize("pose", POSES.values(), ids=POSES)

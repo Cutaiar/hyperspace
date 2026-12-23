@@ -39,8 +39,8 @@ right; the prediction carries identity through a turn, and a re-seed may
 swap them. Crossed arms and fast swings lose the fit; a lost fit relaxes,
 fades and re-seeds itself upright on the blob (`Skeleton.step`).
 
-**Compiled where it can be.** `foreground`, `voxels`, `search_limbs`,
-`settle`, `_confidence` and `_weak_limbs` ask `bodynative` where it is
+**Compiled where it can be.** `foreground`, `voxels`, `_near_tubes`,
+`search_limbs`, `settle`, `_confidence` and `_weak_limbs` ask `bodynative` where it is
 built. The Python beside each ask says the same rule, is what the tests hold
 the library to and is what runs without it, so a rule is changed in both.
 
@@ -601,12 +601,18 @@ def _nothing(red: Reduced) -> Reduced:
     return Reduced(z, np.zeros(0), z, red.up, red.floor, (0.0, 0.0))
 
 
+def _near_tubes(points: np.ndarray, pose: np.ndarray, sizes: np.ndarray, reach: float) -> np.ndarray:
+    """Which points (N, 3) lie within `reach` of the surface of a pose's tubes."""
+    if bodynative.built():
+        return bodynative.near_tubes(_rules(), points, pose, sizes, reach)
+    return _gaps(points, pose[TUBE_A], pose[TUBE_B], sizes).min(axis=1) < reach
+
+
 def _near_body(red: Reduced, pose: np.ndarray, height: float, cell: float = CELL) -> Reduced:
     """`red` cut to its points within `BODY_REACH` of a pose's tubes'
     surfaces, averaged into voxels again."""
     pts = red.points
-    near = _gaps(pts, pose[TUBE_A], pose[TUBE_B], TUBE_R * height).min(axis=1) < BODY_REACH
-    pts = pts[near]
+    pts = pts[_near_tubes(pts, pose, TUBE_R * height, BODY_REACH)]
     if len(pts) == 0:
         return _nothing(red)
     cents, cnt = voxels(pts, cell)
