@@ -16,6 +16,13 @@ or ``loadable``, the loadable patches (`library.LOADABLE`, a whole look).
   would write over: that is ``save_as``'s;
 - ``save_as``: the group's values written as the patch ``name``, made current.
 
+A save of the loadable patches (``save``, ``save_as``, ``save_new``) writes
+the GRAPH layout its ``layout`` carries: the saving client's own positions
+over the deck's loaded patch's map (``{node id: [x, y]}``, null for a node
+it has forgotten), as ``save_patch``'s (`layout_arg`, `library.carried`
+under `saving`); a client with no layout carries none, and the map is
+written as the engine holds it.
+
 The files' own verbs write a file and make **no undo step** (the trash is
 their net, ARCHITECTURE §3.10):
 
@@ -32,7 +39,9 @@ their net, ARCHITECTURE §3.10):
 - ``save_new``: the client's deck saved as a new loadable patch ``name``,
   never over a file, taking the next empty pad (`MetaState.save_named`); with
   ``folder`` the name is one leaf, a ``/`` in it part of the name
-  (`harmless`), saved in that folder;
+  (`harmless`), saved in that folder; with no ``name``, the name grown from
+  the loaded patch's (`MetaState.save_new`, as a press of
+  ``preset.save_new`` saves);
 - ``retake``, on the loadable patches: a new thumbnail of the client's deck's
   picture for the patch that deck holds (`Library.retake`); the patch's file
   is not written. Refused while that patch has no file;
@@ -85,7 +94,7 @@ Imports `library`, `groupwords` and the package's `clients`, `commands` and `ref
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -97,8 +106,10 @@ from ..library import (
     NO_LIBRARY,
     RENAMABLE,
     LibraryError,
+    carried,
     fold_folder,
     harmless,
+    saving,
 )
 from .clients import PANEL
 from .commands import FILE_VERBS as FILES
@@ -127,6 +138,37 @@ def bad_group(group: Any) -> Refusal | None:
             or group.startswith("."):
         return Refusal(BAD_COMMAND, f"a library group is a group's name, not {group!r}")
     return None
+
+
+def layout_arg(verb: str, given: Any) -> dict[str, list[float] | None] | Refusal:
+    """A saving verb's ``layout`` read: node ids to [x, y] (made whole layout
+    units, as a panel puts them) or null."""
+    if not isinstance(given, Mapping):
+        return Refusal(BAD_VALUE, f"{verb} takes layout as node ids to [x, y], not {given!r}")
+    out: dict[str, list[float] | None] = {}
+    for k, v in given.items():
+        if isinstance(k, str) and v is None:
+            out[k] = None
+            continue
+        if (not isinstance(k, str) or not isinstance(v, (list, tuple)) or len(v) != 2
+                or not all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                           and math.isfinite(x) for x in v)):
+            return Refusal(BAD_VALUE, f"{verb} takes layout as node ids to [x, y], "
+                                      f"not {k!r}: {v!r}")
+        out[k] = [round(float(v[0])), round(float(v[1]))]
+    return out
+
+
+def _carrying(lib: Any, laid: dict[str, Any], call: Callable[[], Any]) -> Callable[[], Any]:
+    """`call` under the layout a save carries, `laid` over the loaded
+    patch's map as it is when the save lands."""
+    def run() -> Any:
+        lp = getattr(lib, "loaded_patch", None)
+        if lp is None:
+            return call()
+        with saving(carried(lp, laid)):
+            return call()
+    return run
 
 
 def on_air(surface: Any, deck: Any) -> bool:
@@ -379,6 +421,9 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
         return Refusal(REFUSED, f"{words} is on air: a loadable patch loads off air; "
                                 "say air to load it on air")
     verb = cmd.verb
+    laid = layout_arg(verb, args.get("layout", {}))
+    if isinstance(laid, Refusal):
+        return laid
     if verb == "load":
         name = args["name"]
         if name not in lib.list(group):
@@ -413,11 +458,11 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
         if lib.unsaved(group):
             return Refusal(REFUSED, f"{cur} was never opened from a file: save_as names it, "
                                     "so no file of that name is written over")
-        return _landing(lib, verb, group, lambda: lib.overwrite(group), cur)
+        return _landing(lib, verb, group, _carrying(lib, laid, lambda: lib.overwrite(group)), cur)
     name = args["name"]
     if not name.strip():
         return Refusal(BAD_VALUE, "a patch needs a name")
-    return _landing(lib, verb, group, lambda: lib.save_as(group, name), name)
+    return _landing(lib, verb, group, _carrying(lib, laid, lambda: lib.save_as(group, name)), name)
 
 
 def _file(lib: Any, cmd: Any) -> Landing | Refusal:
@@ -448,20 +493,27 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
     if verb == "save_new":
         if group != LOADABLE:
             return Refusal(REFUSED, f"save_new saves a loadable patch; {group} is a module's")
-        name, folder = args["name"], args.get("folder")
-        if not name.strip():
+        name, folder = args.get("name"), args.get("folder")
+        if name is not None and (not isinstance(name, str) or not name.strip()):
             return Refusal(BAD_VALUE, "a patch needs a name")
         if folder is not None and not isinstance(folder, str):
             return Refusal(BAD_VALUE, f"save_new takes folder as words, not {folder!r}")
+        if folder is not None and name is None:
+            return Refusal(BAD_VALUE, "save_new takes folder with a name to save under in it")
         if folder is not None:
             name = harmless(name.strip())
             name = f"{folder}/{name}" if folder else name
+        laid = layout_arg(verb, args.get("layout", {}))
+        if isinstance(laid, Refusal):
+            return laid
 
         def save() -> dict[str, Any]:
-            if not lib.meta_state.save_named(name):    # said on the library's own lines
-                raise RuntimeError(lib.meta_state.bank_error or f"{name}: not saved")
+            state = lib.meta_state
+            # said on the library's own lines
+            if not (state.save_new() if name is None else state.save_named(name)):
+                raise RuntimeError(state.bank_error or f"{name or 'the patch'}: not saved")
             return {"name": lib.current(LOADABLE)}
-        return _landing(lib, verb, group, save, warn=True)
+        return _landing(lib, verb, group, _carrying(lib, laid, save), warn=True)
     if verb == "launch_opens":
         opens = args["opens"]
         if group != LOADABLE:

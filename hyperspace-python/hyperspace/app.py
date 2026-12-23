@@ -131,7 +131,6 @@ from .imgui_gl import ControlRenderer
 from .learn import Learn
 from .library import LAUNCH_SCREEN, NO_LIBRARY, Library
 from .library import home as library_home
-from .library import host_saver as library_saver
 from .media import pool as media_pool
 from .media import proxy as media_proxy
 from .media import publish, record
@@ -2893,8 +2892,6 @@ def main(argv: list[str] | None = None) -> None:
         held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
     if drawn:
         api.draws(panel.client.me)          # the panel window here: a drop on output 1 is its
-    # a save no panel asked for (the desk's, a key's, the bank's) writes this panel's layout
-    library_saver(panel.client.layout)
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped

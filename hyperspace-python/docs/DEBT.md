@@ -237,13 +237,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the meta controller's pushes take a label from their caller, and the control API passes `<client>: <label>`, keeping the words the board's ⌘Z line says.
 - **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
 
-### layout-saver-by-host
-
-- **Where:** `hyperspace/library.py:host_saver`, `saving`, `written_layout`; `hyperspace/app.py:main` (its `library_saver` call)
-- **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the meta controller's own save of its GRAPH positions, `MetaState.to_meta`, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`) writes the layout of the host's panel, `app.main`'s, set by `host_saver`, read in process through the object itself.
-- **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `host_saver` goes.
-- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included), and the meta controller's positions whoever moved them, write the first panel's positions; and a panel in another process (`hyperspace panel`) cannot have its layout saved by those roads.
-
 ### panel-first-reads-wait
 
 - **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`

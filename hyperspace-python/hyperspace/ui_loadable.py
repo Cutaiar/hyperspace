@@ -477,15 +477,16 @@ def _saved(panel, was: str | None):
 
 
 def duplicate(panel) -> bool:
-    """Press `preset.save_new` on the panel's deck (`MetaState.save_new`: the live state
-    as a new loadable patch beside the loaded one, never over a file); once it has
-    landed, the new name is kept for the chip. False with nothing to press (why a
-    save made nothing is on the footer and under the bank)."""
+    """`save_new` with no name on the panel's deck, the save `preset.save_new`
+    presses (`MetaState.save_new`: the live state as a new loadable patch beside
+    the loaded one, never over a file), carrying this panel's layout; once it
+    has landed, the new name is kept for the chip. False with nothing to save
+    (why a save made nothing is on the footer and under the bank)."""
     client = ui_client.of(panel)
     said = _loaded(panel)
     if client is None or said is None or client.describe(SAVE_PARAM) is None:
         return False
-    return _send(panel, Command("press", SAVE_PARAM), DUPLICATE, (LOADABLE,),
+    return _send(panel, Command("save_new", LOADABLE), DUPLICATE, (LOADABLE,),
                  _saved(panel, said["current"]))
 
 
