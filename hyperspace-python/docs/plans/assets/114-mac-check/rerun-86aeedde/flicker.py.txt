@@ -1,0 +1,32 @@
+"""The panel process's thumbnail loop on the real `Pictures`, against a stand-in engine that
+answers a cell for each name asked: how many of four rows have a picture, frame by frame."""
+from hyperspace.media import remote as R
+
+IDS = ["a.mp4", "b.mp4", "c.mp4", "d.mp4"]
+
+def run(ask_all: bool, frames: int = 600):
+    now = [0.0]
+    cell = {"rect": [0, 0, 64, 36], "uv0": [0, 0], "uv1": [1, 1]}
+    p = R.Pictures(lambda server, pace: None, clock=lambda: now[0])
+    p.share = lambda kind, pid, ids, page=0: {"hold": 1.0, "server": "s", "cells": {n: cell for n in ids}}
+    p._texture = lambda kind, a: type("T", (), {"glo": 1})() if a.answer else None
+    rows = []
+    for _ in range(frames):
+        now[0] += 1 / 60
+        p.frame()
+        wants, got = [], 0
+        for sid in IDS:                              # `ui_media._thumb`, one row each
+            missing = p.picture("thumb", sid) is None
+            got += not missing
+            if missing or ask_all:
+                wants.append(sid)
+        if wants:
+            p.ask("thumb", wants)
+        rows.append(got)
+    rows = rows[60:]                                 # after the first second
+    flips = sum(a != b for a, b in zip(rows, rows[1:]))
+    print(f"{'asks every row shown' if ask_all else 'asks only missing rows (as ui_media does)':45s}"
+          f" frames with all 4: {100 * rows.count(4) / len(rows):3.0f}%  changes in 9 s: {flips}")
+
+run(False)
+run(True)

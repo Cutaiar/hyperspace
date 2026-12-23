@@ -56,3 +56,23 @@ after the run equals its state before (`record.preset` put back to `reel`).
 #846 moved to 94521842, which was not measured. c1eb60ad and 4fb1229d change the quit test to wait for the
 engine's panel process, and CI is green on every check there, so the `sweeps` line above is closed. 941dec92
 (a form's fields read at once when it opens) also changes what the panel reads.
+
+## By hand (the owner, around 03:00)
+
+| What | Result |
+|---|---|
+| A media channel on the graph view (`panel:graph`) | shows; not wired to anything further |
+| Media previews in the channel picker | **flicker hard**, with a word flashing over them (read as "cut"; the code draws "clip" on a video with no thumbnail); less on This Mac |
+| Paste media (⌘V) | not tried |
+| Pages | cycled many times, both first opens and pages already open |
+| The other hand checks | not reported |
+
+### The flicker
+
+`ui_media._thumb` asks for a thumbnail only while it has none. `media.remote.Pictures` asks the engine
+for the names asked in the last frame, so each answer drops the rows that already had a picture, which
+are then missing and asked again. `flicker.py.txt` runs that loop on the real `Pictures` against a stand-in
+engine: four rows change state 36 times in 9 s, and not at all when every shown row is asked for.
+`ui_patch_browser` asks for every shown name; `ui_command` (its `wants.append` under `tex is None`) has the
+same shape as `_thumb` and was not tried. In process the engine's atlas is asked directly. Not run in the
+app after diagnosis; unchanged at 94521842.
