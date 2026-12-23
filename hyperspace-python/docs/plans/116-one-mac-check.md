@@ -58,10 +58,11 @@ finished on this Mac. That run is not repeated here; §2 says what is reused.
 
 ## 2. Before starting (the owner, about 10 minutes)
 
-1. **The Rust run is finished**, and its results are pushed to #883.
-   - If §12 step 4 (`hitchtrace` on `flow/flow-obstacle`) or step 5 (`py-spy`
-     on a show set-up) was skipped there, they are done in B3 here.
-   - If those steps did run, B3 reuses their files instead of repeating them.
+1. **The Rust run's results are on #883.** Plan 115 §12 steps 1–3 ran on this
+   Mac, and their tables are in `docs/plans/assets/115-rust-render-core/mac.md`
+   on #883's branch. Don't repeat them. Steps 4 and 5 did not run: step 4's
+   camera was `lost`, so the patch drew without its picture. They are done
+   here, step 4 in B2 and step 5 in B3, and they decide plan 115's gate.
 2. **No other Claude session** is driving Hyperspace on this Mac. The session
    that ran the M1 rerun, `pr-846-plan-114-m1a`, has nothing left in flight and
    can be closed.
@@ -69,9 +70,11 @@ finished on this Mac. That run is not repeated here; §2 says what is reused.
    - the Mac is on power;
    - every GPU app is quit;
    - Rust and CMake are installed: `brew install rust cmake`.
-4. **The terminal running the session has Accessibility and Screen Recording
-   permission** (System Settings → Privacy & Security). B6's real-input scripts
-   and Instruments need them.
+4. **The terminal running the session has Camera, Accessibility and Screen
+   Recording permission** (System Settings → Privacy & Security). The camera
+   patch, #874's recording and plan 115's steps need Camera: without it, the
+   camera's channel reads `lost` and the run is void. B6's real-input scripts
+   and Instruments need the other two.
 5. **The show's devices are plugged in where possible:**
    - the Kinect;
    - a camera;
@@ -135,7 +138,9 @@ Also record:
    its log and the stall log. One run elsewhere reported "the engine wrote no
    log (exit 1)".
 6. **Panels defer to the engine (plan 113 §5.4).** With M1c's heaviest patch
-   loaded, run the two `hitchtrace` commands in §5.4: the panel idle, then a
+   loaded on air (#846's branch predates `hitchtrace --load` loading on air,
+   so drop `--load` and run `hyperspace load <patch> --air` from a second
+   terminal within the warm-up), run the two `hitchtrace` commands in §5.4: the panel idle, then a
    person dragging GRAPH's canvas and opening the media browser. Pass: the
    engine's p99 with the panel busy is within 0.5 ms of idle. Keep the output
    under `b1-846/`, not under plan 113's folder.
@@ -152,12 +157,19 @@ Run the check written for #874, unchanged; it is attached in §5.
 
 **[device]** The recording step needs a camera and an NDI output.
 
-If plan 115 §12 step 4 still has to be run (§2), run it here on #874's branch
-too, after the check:
+Then run plan 115 §12 step 4 on #874's branch. That plan asks for it once
+"the GIL PRs are in", and #874 is the last one. #874's branch predates
+`hitchtrace --load` loading on air, so load the patch by hand:
 
-    .venv/bin/python tools/hitchtrace.py --load flow/flow-obstacle --ms 25 --seconds 60
+    .venv/bin/python tools/hitchtrace.py --ms 25 --seconds 60 --warmup 35 -- --engine --panel process
+    # in a second terminal, within 30 s:
+    .venv/bin/hyperspace load flow/flow-obstacle --air
 
-That plan asks for it once "the GIL PRs are in", and #874 is the last one.
+Before the recording starts, the camera's pane must show a picture, and
+`hyperspace engine status` must not say the channel is `lost`; otherwise the
+run is void. Read the result against plan 115 §0's list: late frames in GL
+calls, late frames in Python on the main thread, another thread holding the
+GIL, or no late frames.
 
 **Verdict:** does #874 merge? Give a table comparing `main` with #874:
 - the time to the first `engine status` answer;
@@ -171,8 +183,18 @@ the commands there give them. Write the output under
 `b3-hitches/`, not under plan 113's folder, and add a table of the results to
 `RESULTS.md`, one row per hypothesis.
 
-Where plan 115 §12 steps 4 and 5 already ran, link to their files and don't
-repeat them. If step 5 still has to run, run it here **[device]**.
+Every run here that loads a patch must draw it: on `main`, `hitchtrace
+--load` loads on air; check the camera's picture as in B2.
+
+Then run plan 115 §12 step 5 **[device]**: the show's set-up (Kinect,
+cameras, hands, desk), the engine running a show patch, and `py-spy` on it:
+
+    hyperspace engine status      # the engine's pid
+    sudo $(which uvx) py-spy record --gil --threads -d 60 -r 200 -f raw -o b3-hitches/gil.txt --pid PID
+    awk '{n=$NF; sub(/ [0-9]+$/,""); split($0,a,";"); t[a[1]]+=n; s+=n} END {for (k in t) printf "%5.1f%% %s\n", 100*t[k]/s, k}' b3-hitches/gil.txt | sort -rn
+
+Report each thread's share of the GIL. A thread other than `MainThread` over
+about 5 % is a finding.
 
 Instruments' Metal System Trace (H4) needs the Screen Recording permission from
 §2.
