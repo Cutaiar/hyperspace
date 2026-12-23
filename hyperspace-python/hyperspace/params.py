@@ -94,6 +94,7 @@ from .paramspec import (
     FACE_TURNS,
     GUIDE_KIND,
     KEY_GROUP,
+    MORPH_MODES,
     PAN_FLIP,
     PLANE_NAMES,
     RAW_STEPS,
@@ -1967,7 +1968,7 @@ NODE_PADS: dict[str, tuple[NodePad, ...]] = {
 # `declare_nodes` all at once (`NODE_PARAMS["shape"]`)
 _SHAPE_KEYS = ("form", "bright", "speed", "clock", "division", "lfo", "depth4", *(f"plane.{n}" for n in PLANE_NAMES),
                "points", "lines", "points_alpha", "lines_alpha", "screen_strokes",
-               "frac_detail", "frac_far", "frac_near", "frac_dive", "frac_top",
+               "morph", "morph_mode", "morph_time", "frac_detail", "frac_far", "frac_near", "frac_dive", "frac_top",
                "frac_additive",
                "faces", "faces_opacity", "three_d", "rotate",
                *(f"rate.{n}" for n in PLANE_NAMES), *(f"phase.{n}" for n in PLANE_NAMES),
@@ -2013,6 +2014,18 @@ def _shape_look(r: Registry, st: ShapeState, sid: str = SHAPE) -> None:
              tip="Off: the edges and the dots are drawn in world space — they grow and "
                  "shrink with the shape as you zoom. On: screen space — they keep the "
                  "same pixel weight whatever the zoom.")
+    r.toggle(f"{sid}.morph", "Morph", *_attr(st, "morph"), group=g,
+             tip="On: a change of shape carries the old shape to the new one, easing out, "
+                 "over the morph time, the way the morph mode says. Off: the new shape is "
+                 "there at once. A fractal never morphs.")
+    r.enum(f"{sid}.morph_mode", "Morph mode", *_attr(st, "morph_mode"), MORPH_MODES, group=g,
+           tip="Vertices: each corner of the old shape travels to a corner of the new one, "
+               "the lines staying joined, the old wireframe fading out as the new one "
+               "grows out of it. Points: a cloud of points along the old shape's lines "
+               "flies to the new shape's lines (shown only while Points is on).")
+    r.continuous(f"{sid}.morph_time", "Morph time", *_attr(st, "morph_time"), lo=0.05,
+                 hi=5.0, log=True, fmt=lambda x: f"{x:.2f} s", group=g,
+                 tip="How long a morph takes from the old shape to the new one.")
     # The fractal section: what a fractal draws, the look's own —
     # persisted params, so undo, the dirty dot and a patch export hold them, but
     # a loadable patch writes them in the shape's state, under its `fractal`

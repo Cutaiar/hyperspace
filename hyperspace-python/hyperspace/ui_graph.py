@@ -1774,7 +1774,8 @@ def _fade_key(panel) -> None:
 def _select(st: dict, view: graphmodel.View) -> None:
     """Inside the editor, the nodes drawn: a group Rename… asked for, or a
     frame node `select_node` / `select_id` asked for (OUTPUT's "open on
-    GRAPH"), selected and brought on screen."""
+    GRAPH"), selected and brought on screen. A selection `go_to` asked for
+    is a pick, as a click on the canvas is (`canvas_pick`): the pane shows it."""
     if st.pop("deselect", False):
         ed.clear_selection()
     tucked = graphmodel.folded_clusters(view)
@@ -1787,6 +1788,7 @@ def _select(st: dict, view: graphmodel.View) -> None:
     if g is not None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + (region_id(g.id) if g.open else g.id))))
+        st["canvas_pick"] = st.pop("select_pick", False) or st.get("canvas_pick", False)
         return
     nid = st.pop("select_node", None)
     got = view.node(nid) if nid else None
@@ -1797,18 +1799,21 @@ def _select(st: dict, view: graphmodel.View) -> None:
         st["open"].add(cluster.id)
         st["select_node"] = nid
         return
+    pick = st.pop("select_pick", False)
     if got is not None and not drawn_node(st, got):
         # a member of a folded group: the group is what is drawn, so it is selected
         g = graphmodel.folded(view).get(got.id)
         if g is not None:
             ed.clear_selection()
             ed.select_node(ed.NodeId(_id(st, "n:" + g.id)))
+            st["canvas_pick"] = pick or st.get("canvas_pick", False)
             if not st.get("fit"):               # (a go-to frames it itself: `frame_on`)
                 ed.navigate_to_selection(False)
         return
     if got is not None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
+        st["canvas_pick"] = pick or st.get("canvas_pick", False)
         if not st.get("fit"):
             ed.navigate_to_selection(False)
 
@@ -2226,49 +2231,33 @@ def _patch_card(panel, st: dict) -> Card:
 
 
 def _patch_block(panel, st: dict) -> None:
-    """The patch's block, `PATCH_W` × a card's inside: the loaded patch's
-    name, red with its dot while the deck has moved off it; **open** (a
-    patch from the library onto the deck off air, ui_browse), **new** (a
-    blank patch on this deck) and **playlist** (its controls in a popup,
-    ui_playlist); and on the row under them **duplicate** (this deck as a
-    new patch, one press) with every other way of saving under its ▾ —
-    save over the patch it came from, save as, save to (ui_loadable). With
-    no meta controller (a panel from a
-    test), the playlist's chip alone."""
+    """The patch's block, `PATCH_W` × a card's inside. The block itself is
+    saving (`ui_loadable.save_block`): the **save** pad, which is the loaded
+    patch's name and lights while the deck has moved off it, and down its
+    right the ways to a new file — save as, save to, duplicate. On the row
+    under it, what puts another patch on the deck: **open** (one from the
+    library, off air, ui_browse), **new** (a blank one) and **playlist** (its
+    controls in a popup, ui_playlist). With no meta controller (a panel from
+    a test), the playlist's chip alone."""
     o = imgui.get_cursor_screen_pos()
     imgui.begin_group()
-    _block_title(o, "PATCH")
     client = ui_client.of(panel)
     if client is None or client.decks() is None:
+        _block_title(o, "PATCH")
         _row(o, ui_tempo.BLOCK_H - _chip_h())
         ui_playlist.chip(panel, st)
     else:
-        said = ui_loadable._loaded(panel)
-        name = said["current"] if said is not None else None
-        edited = ui_loadable.deck_edited(panel)
-        _row(o, PATCH_NAME_Y)
-        dot = 2 * ui.DOT_R + imgui.get_style().item_spacing.x if edited else 0.0
-        imgui.text_colored(ui.RED if edited else ui.TEXT if name else ui.DIM,
-                           ui.fit_text(name or NO_PATCH, PATCH_W - dot))
-        if imgui.is_item_hovered():
-            ui.tooltip(f"the loaded patch — {name}" + (f"\n\n{ui_loadable.EDITED_TIP}"
-                                                      if edited else "") if name else NO_PATCH)
-        if edited:
-            lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-            imgui.get_window_draw_list().add_circle_filled(
-                imgui.ImVec2(hi.x + imgui.get_style().item_spacing.x + ui.DOT_R,
-                             (lo.y + hi.y) / 2), ui.DOT_R, ui.u32(ui.RED))
-        _row(o, ui_tempo.BLOCK_H - _chip_h())
+        _row(o, 0.0)
+        ui_loadable.save_block(panel, PATCH_W)
+        _row(o, ui_tempo.BLOCK_H + ui_tempo.LINK_GAP)
         ui_browse.chip(panel)               # onto the deck off air: the meta controller's
         if ui_loadable.new_w(panel) > 0:
             imgui.same_line()
             ui_loadable.new_chip(panel)
         if (words := ui_playlist.label(panel)) is not None:
             imgui.same_line()
-            fits = ui.chip_w(words) <= imgui.get_content_region_avail().x
+            fits = ui.chip_w(words) <= o.x + PATCH_W - imgui.get_cursor_screen_pos().x
             ui_playlist.chip(panel, st, None if fits else ui_playlist.SHORT)
-        _row(o, ui_tempo.BLOCK_H + ui_tempo.LINK_GAP)
-        ui_loadable.duplicate_chip(panel, o.x + PATCH_W - imgui.get_cursor_screen_pos().x)
     _row(o, 0.0)
     imgui.dummy(imgui.ImVec2(PATCH_W, ui_tempo.BLOCK_H + ui_tempo.LINK_GAP + foot_h()))
     imgui.end_group()
@@ -3283,10 +3272,11 @@ def frame_on(panel, nid: str, instant: bool = False) -> bool:
 
 
 def go_to(panel, nid: str) -> bool:
-    """Select node or group `nid`, centre it (`frame_on`) and ring it for
-    `SPOT_S`. A node the canvas leaves off (idle, or outside the patch-only
-    view) is brought on first (`reveal_node`). False for an id the view
-    does not hold."""
+    """Select node or group `nid` as a click on it does, so the pane shows
+    it (`_select`), open the side pane if it is shut, centre the node
+    (`frame_on`) and ring it for `SPOT_S`. A node the canvas leaves off
+    (idle, or outside the patch-only view) is brought on first
+    (`reveal_node`). False for an id the view does not hold."""
     st, view = _state(panel), view_of(panel)
     if view is None:
         return False
@@ -3300,6 +3290,8 @@ def go_to(panel, nid: str) -> bool:
             reveal_node(st, nid)
             st["hide"] = hidden_ids(st, view)
         st["select_node"] = nid
+    st["select_pick"] = True
+    ui_nav.put(panel, "ui.side", True)
     frame_on(panel, nid)
     st["spot"] = {"id": nid, "t0": imgui.get_time()}
     return True

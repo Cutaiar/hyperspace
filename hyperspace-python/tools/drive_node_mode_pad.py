@@ -134,6 +134,7 @@ def script(d, panel):
     for name in ("devices", "node_desk"):
         reloader.status, reloader.error = "", ""
         reloader._mtimes[name] = 0.0                # as if the module had just been saved
+        reloader._looked = None                     # ...and `filewatch` had said so
         for _ in range(4000):
             if reloader.status.startswith("hot:") or reloader.error:
                 break

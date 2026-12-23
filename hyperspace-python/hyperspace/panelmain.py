@@ -46,9 +46,12 @@ in-process panel does: the window's place in ``machine.json``'s
 (`ui_pane`), the panel's own rows in ``navigation.json`` (`ui_nav`), all in
 the machine home (`library.home`).
 
-**The engine going.** When the engine stops answering (`Connection.lost`)
+**The engine going.** When the engine stops answering, or an engine
+started again in its place no longer knows the session (`Connection.lost`),
 the panel says so on its window and connects again once an engine serves
-from the folder, as a new session; ``--supervised`` (an engine that started
+from the folder, as a new session, its pages read afresh. While it has no
+session its loop waits on the window's events for `IDLE_S` a frame, so it
+costs next to nothing and still answers the mouse at once; ``--supervised`` (an engine that started
 this process) exits instead, as it does when the engine says ``bye``
 unasked, and when its stdin ends (the supervisor holds it). It says ``bye``
 and exits 0 (`CLOSED`) only when its window is closed (or ``--frames`` ran
@@ -56,13 +59,21 @@ out); any other end (SIGINT, SIGTERM, the engine gone or saying ``bye``, its
 stdin ended) exits 1 (`GONE`), which a supervisor reads as a panel to start
 again.
 
+**Hot reload.** The panel's modules (`hotreload.MODULES`) are watched in
+this process as the engine watches them in its own: a save is taken in at
+the next frame, the panel and its client re-classed in place
+(`PanelHost.targets`), and a save that does not take is said on stderr and
+on the panel's banner (`PanelHost.reload`). This module is the cold core,
+as `app` is the engine's: a change to it needs the panel restarted
+(``hyperspace panel restart``).
+
 A read the wire refuses is said in the engine's words where it would be drawn (GRAPH's canvas,
 `PanelClient.graph_refused`; a Kinect's pane, `ui_graph.KINECT_ELSEWHERE`).
 
 Imports the panel (`ui`, `ui_client`, `ui_keys`, `ui_media`, `ui_nav`), the
 wire's panel side (`surface.wire.remote`), the pictures' (`media.remote`,
 `outputs.CanvasTap`, `replay`) and the hosts' leaves (`controlwindow`,
-`placement`, `config`, `daemon`), `frametimes` and `ui_pane`'s settings; nothing of the engine's frame."""
+`placement`, `config`, `daemon`), `frametimes`, `hotreload` and `ui_pane`'s settings; nothing of the engine's frame."""
 
 from __future__ import annotations
 
@@ -86,8 +97,10 @@ from . import (
     config,
     daemon,
     frametimes,
+    glfwreads,
     placement,
     replay,
+    ui,
     ui_client,
     ui_keys,
     ui_media,
@@ -95,6 +108,7 @@ from . import (
     ui_pane,
 )
 from .controlwindow import CONTROL_SIZE, TITLE, Front
+from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
 from .library import home as library_home
 from .media import remote as remote_pictures
@@ -106,6 +120,7 @@ NAME = "panel"             # the name the panel says hello as
 ID_ENV = "HYPERSPACE_PANEL_ID"   # a supervisor's number for this panel, said in the title
 CLOSED, GONE = 0, 1         # the exit codes: the window closed (or --frames ran out); anything else
 RETRY_S = 0.5              # how often a panel that lost its engine looks for one
+IDLE_S = 0.1               # a frame's wait for the window's events while there is no session
 PACE_KEY = "pace"          # this Mac's pacing in machine.json's ``panel`` (`media.remote.PACINGS`)
 WAITING = "waiting for the engine at {where}: {why}"
 KEPT = frozenset({"describe"})   # reads the panel keeps itself, asked again only when they change: never stale
@@ -148,6 +163,7 @@ class PanelHost:
         self.folder, self.supervised = folder, supervised
         self.pictures = pictures
         self.keys, self.made = keys, made
+        self.reader: Any = None             # the window's key reader, when this process made it
         self.conn: Connection | None = None
         self.api: RemoteSurface | None = None
         self.panel: Panel | None = None
@@ -180,7 +196,7 @@ class PanelHost:
         self.connects += 1
         self.say_frames(now=True)           # who this panel is, before a first frame that may be long
         if self.panel is None:
-            self.panel = Panel(None, None, client=client)
+            self.panel = ui.Panel(None, None, client=client)     # the class as reloaded, if it was
             self.panel.__dict__["own_frames"] = self.times    # SYSTEM's panel card
             if self.made is not None:
                 self.made(self.panel)
@@ -196,12 +212,46 @@ class PanelHost:
             with contextlib.suppress(Exception):
                 conn.close()
         self.said = said
+        self.tried = time.monotonic()       # said for `RETRY_S` at least before the next try
 
     def close(self) -> None:
         conn, self.conn = self.conn, None
         if conn is not None:
             with contextlib.suppress(Exception):
                 conn.close()
+
+    def targets(self) -> list[tuple]:
+        """The live objects a hot reload re-classes in this process
+        (`hotreload.HotReloader`): the panel, its client and what the
+        client holds, and the on-screen pad's canvas once drawn."""
+        panel = self.panel
+        if panel is None:
+            return []
+        client = panel.__dict__.get("client")
+        pad = panel.__dict__.get("_pad_nvg")
+        nav = panel.__dict__.get("nav")
+        return [(panel, "ui", "Panel"),
+                *(client.targets() if client is not None else []),
+                *([(pad, "ui_pad_nvg", "Surface")] if pad is not None else []),
+                *([(self.reader, "ui_keys", "Reader")] if self.reader is not None else []),
+                *([(nav, "ui_nav", "Table"), *((r, "ui_nav", "Row") for r in nav.rows)]
+                  if nav is not None else [])]
+
+    def reload(self, reloader: Any) -> None:
+        """A panel module saved since the last look is taken in (`reloader.poll`):
+        said once on stderr, and a failed reload on the panel's banner until a
+        good one replaces it."""
+        was = reloader.error
+        swapped = reloader.poll()
+        panel = self.panel
+        if reloader.error and reloader.error != was:
+            print(f"hot reload: {reloader.error}", file=sys.stderr, flush=True)
+            if panel is not None:
+                panel.hot_error = reloader.error
+        elif swapped:
+            print(f"hot reload: {reloader.status}", file=sys.stderr, flush=True)
+            if panel is not None and panel.hot_error == was and was:
+                panel.hot_error = ""
 
     def say_frames(self, now: bool = False) -> None:
         """This loop's frames said to the engine when due, or `now`: its pid,
@@ -312,6 +362,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     fronting = Front().install()
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise"))
+    glfwreads.hold(glfw)
     home = library_home()
     win = _window(home)
     glfw.make_context_current(win)
@@ -324,7 +375,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     times = host.times
     times.wrap(host.pictures, frametimes.PICTURES, "frame", "read")
     if host.keys is None:
-        reader = ui_keys.Reader(win)
+        reader = host.reader = ui_keys.Reader(win)
         host.keys = lambda w, panel: ui_keys.frame(panel, reader, imgui.get_io())
     glfw.set_drop_callback(win, lambda w, paths: ui_media.on_drop(w, paths))  # pyright: ignore[reportArgumentType]
     ctx = imgui.create_context()
@@ -341,6 +392,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
 
     host.made = made
     host.connect()
+    reloader = HotReloader(targets=host.targets)     # the panel's modules saved: taken in live
     last = start = time.perf_counter()
     cpu0 = time.thread_time()
     frame_s = 0.0
@@ -363,6 +415,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             frame_s = took if frame_s <= 0.0 else frame_s * 0.95 + took * 0.05
             imgui.set_current_context(ctx)
             impl.process_inputs()
+            host.reload(reloader)
             imgui.new_frame()
             times.at(frametimes.DRAW)
             try:
@@ -372,7 +425,9 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                     pacing.pressure = client.pressure()     # the engine pressed: fewer frames here
             except Exception as e:  # noqa: BLE001 — a page that raises costs its frame, never the process
                 said = f"panel.draw: {type(e).__name__}: {e}"
-                if host.panel is not None:
+                if host.conn is not None and host.conn.lost:
+                    pass                                 # the engine went mid-frame: said at the next frame
+                elif host.panel is not None:
                     if host.panel.hot_error != said:     # said once on stderr, with where
                         traceback.print_exc(file=sys.stderr)
                     host.panel.hot_error = said
@@ -394,6 +449,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                 closed = True
                 break
             pacing.after()
+            if host.api is None:
+                glfw.wait_events_timeout(IDLE_S)
     except KeyboardInterrupt:
         pass
     finally:

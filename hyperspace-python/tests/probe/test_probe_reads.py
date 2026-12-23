@@ -12,7 +12,7 @@ import pytest
 from support.wire import Engine as Rig
 
 from hyperspace import cli, probe
-from hyperspace.frametimes import PICTURES, FrameTimes, PanelFrames
+from hyperspace.frametimes import FORCED_OF, PICTURES, FrameTimes, PanelFrames
 from hyperspace.surface.wire import remote
 from hyperspace.surface.wire import server as wire_server
 from hyperspace.surface.wire.client import Engine
@@ -115,10 +115,13 @@ def panel(served, monkeypatch):
     conn.close()
 
 
+OF = "" if FORCED_OF == "thread" else " of the process"
+
+
 def _frames(*looks: float) -> PanelFrames:
     """A record of panel frames, each 16 ms and a picture looked up in so many s."""
     t = [0.0]
-    rec = PanelFrames(lambda: t[0])
+    rec = PanelFrames(lambda: t[0], cpu=lambda: 0.002, forced=lambda: 0, load=lambda: 3.0)
 
     def look(s: float) -> None:
         t[0] += s
@@ -147,7 +150,8 @@ def test_a_frame_that_stalls_a_panel_is_said_with_the_part_that_took_it_while_th
     row = _said(eng, panel, {"pid": 7, **_frames(*[0.0] * 30, 1.0, *[0.0] * 10).report()})
     assert row["of"] == "panel" and row["panel"] == panel.me.id
     assert row["count"] == 41 and row["max_ms"] == 1016.0 and row["parts"]["pictures"]["max_ms"] == 1000.0
-    assert row["said"] == ["froze: a frame of 1016 ms, 0 s ago, most of it in pictures"]
+    assert row["said"] == [("froze: a frame of 1016 ms, 0 s ago, most of it in pictures "
+                            f"(there, its thread's CPU 0 ms and 0 forced switches{OF}; load 3.0)")]
     got = probe.frames(eng, 10.0)
     assert got["of"] == "engine" and got["max_ms"] == 40.0          # the engine's own numbers, as ever
     assert got["panels"][0]["worst_hitch"] == {"ms": 1016.0, "ago_s": 0.2, "part": "pictures"}
@@ -214,6 +218,19 @@ def test_a_panels_pid_is_the_only_ones_the_named_ones_or_refused_in_words(served
     with pytest.raises(probe.ProbeError, match="no panel 'nope'"):
         probe.panel_pid(eng, "nope")
     conn.close()
+
+
+def test_with_none_named_the_panel_the_engine_supervises_comes_before_the_only_one_heard(
+        served, eng, panel):
+    _said(eng, panel, {"pid": 7})                 # a panel standing alone, the only one that reported
+    with served.held():
+        served.api.panels = SimpleNamespace(read=lambda: {"mode": "process", "state": "running", "pid": 99})
+    try:
+        assert probe.panel_pid(eng) == 99
+    finally:
+        with served.held():
+            served.api.panels = None
+    assert probe.panel_pid(eng) == 7
 
 
 def test_a_performer_may_not_read_the_probe(served):

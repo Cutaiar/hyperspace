@@ -1145,8 +1145,10 @@ class PanelClient:
         return [tuple(x) for x in got] if isinstance(got, list) else []
 
     def questions(self) -> list[dict[str, Any]]:
-        """The engine's open questions (`Surface.open_questions`), oldest first."""
-        return self.api.open_questions()
+        """The engine's open questions (`Surface.open_questions`), oldest
+        first; none while the read is refused."""
+        got = self.api.open_questions()
+        return got if isinstance(got, list) else []
 
     def send_batch(self, batch: Batch, heard: Callable[[Reply], object] | None = None) -> bool:
         """`batch` queued for the next scene-setter slot, `heard` handed its
@@ -1161,8 +1163,10 @@ class PanelClient:
         self.said = reply.refusal.words if not reply.ok and reply.refusal is not None else ""
 
     def targets(self) -> list[tuple]:
-        """The hot reloader's swap target: this client."""
-        return [(self, "ui_client", "PanelClient")]
+        """The hot reloader's swap targets: this client and its GRAPH layout."""
+        layout = self.__dict__.get("layout")
+        return [(self, "ui_client", "PanelClient"),
+                *([(layout, "ui_client", "Layout")] if layout is not None else [])]
 
 
 class Asked:

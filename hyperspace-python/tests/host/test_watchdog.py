@@ -8,7 +8,10 @@ is on tmp_path, never ~/Hyperspace.
 """
 
 import os
+import re
 import signal
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -136,14 +139,178 @@ def test_sigusr1_dumps_on_demand(tmp_path):
         wd.close()
 
 
+# a line of the log: a header, a body line the tests write, or a line of faulthandler's dump
+LINE = re.compile(r'^(|=== .* ===|body \d+-\d+ x+|<freed thread state>|(Current thread|Thread) 0x[0-9a-f]+ .*\(most recent call first\):'
+                  r'|  File ".*", line (\d+|\?\?\?) in \S+|  <no Python frame>|  <invalid frame>|  \.\.\.'
+                  r'|Timeout \(\d+:\d\d:\d\d\)!'
+                  r'|Stack \(most recent call first\):)$')
+
+STACKS = re.compile(r"^((Current thread|Thread) 0x|<freed thread state>)")
+
+
+def _whole(text: str) -> list[str]:
+    """Each headed entry of the log, every line checked whole and each entry's body before its stacks."""
+    bad = [ln for ln in text.splitlines() if not LINE.match(ln)]
+    assert not bad, bad[:5]
+    entries = text.split("\n=== ")[1:]
+    for e in entries:
+        head, *rest = e.split("\n")
+        n = head.split("entry ")[-1].split(" ")[0]
+        assert rest[0].startswith(f"body {n} ") and STACKS.match(rest[1]), e[:300]
+    return entries
+
+
+def _logs(wd: Watchdog, who: int, n: int) -> None:
+    for i in range(n):
+        wd.log("warning", f"entry {who}-{i} ===", f"body {who}-{i} " + "x" * 2000)
+
+
+def test_entries_logged_together_from_threads_and_processes_land_whole(tmp_path):
+    log = tmp_path / "stall.log"
+    code = ("import sys\nfrom hyperspace.watchdog import Watchdog\n"
+            f"wd = Watchdog({str(log)!r})\nassert wd.open()\n"
+            "for i in range(40):\n"
+            "    wd.log('warning', f'entry 9{sys.argv[1]}-{i} ===', f'body 9{sys.argv[1]}-{i} ' + 'x' * 2000)\n"
+            "wd.close()\n")
+    procs = [subprocess.Popen([sys.executable, "-c", code, str(k)], cwd=str(Path(__file__).parents[2]))
+             for k in range(2)]
+    wd = Watchdog(log)
+    assert wd.open()
+    threads = [threading.Thread(target=_logs, args=(wd, k, 40)) for k in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert all(p.wait(timeout=60) == 0 for p in procs)
+    wd.close()
+    entries = _whole(log.read_text())
+    assert len(entries) == 6 * 40 and wd.error == ""
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGUSR1"), reason="no SIGUSR1 on this platform")
+def _usr1_moved(wd: Watchdog) -> int:
+    """The bytes of kill -USR1 dumps the watchdog has moved from its side file into the log."""
+    got = wd._side.get("usr1")
+    return got[2] if got is not None else 0
+
+
+def test_sigusr1_while_entries_are_written_breaks_none_and_each_dump_lands_whole(tmp_path):
+    wd = Watchdog(tmp_path / "stall.log", limit=60.0, period=0.02).start()
+    try:
+        stop = threading.Event()
+
+        written = [0]
+
+        def signals():
+            # one at a time: a signal sent while the last one's dump is still being
+            # written is pending already, and a pending signal is not queued twice;
+            # and an entry between two dumps, or the log reads them as one
+            for _ in range(15):
+                moved = _usr1_moved(wd)
+                os.kill(os.getpid(), signal.SIGUSR1)
+                until = time.monotonic() + 2.0
+                while _usr1_moved(wd) <= moved and time.monotonic() < until:
+                    time.sleep(0.005)
+                after = written[0]
+                while written[0] <= after and time.monotonic() < until:
+                    time.sleep(0.005)
+            stop.set()
+
+        t = threading.Thread(target=signals)
+        t.start()
+        i = 0
+        while not stop.is_set():
+            wd.log("warning", f"entry 1-{i} ===", f"body 1-{i} " + "x" * 500)
+            i += 1
+            written[0] = i
+        t.join()
+        time.sleep(0.2)
+    finally:
+        wd.close()
+    text = wd.path.read_text()
+    entries = _whole(text)
+    assert len(entries) == i and wd.counts() == {"warning": i, "raw dump": 15}
+    assert list(tmp_path.iterdir()) == [wd.path]               # its side files gone with it
+
+
+def test_a_dump_a_killed_process_left_unmoved_is_moved_by_the_next_and_its_file_removed(tmp_path):
+    done = subprocess.Popen([sys.executable, "-c", ""])
+    done.wait()
+    log = tmp_path / "stall.log"
+    log.write_text("")
+    moved = "Current thread 0x0001 (most recent call first):\n  File \"a.py\", line 1 in moved\n"
+    left = "Timeout (0:00:02)!\nThread 0x0002 (most recent call first):\n  File \"b.py\", line 2 in left\n"
+    (tmp_path / f"stall.log.{done.pid}.timer.{len(moved)}").write_text(moved + left)
+    (tmp_path / f"stall.log.{os.getpid()}.usr1.0").write_text("not ours to move")   # a process that runs
+    wd = Watchdog(log)
+    assert wd.open()
+    wd.close()
+    assert log.read_text() == left
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["stall.log", f"stall.log.{os.getpid()}.usr1.0"]
+
+
+def test_two_processes_opening_the_log_together_move_a_killed_ones_dump_once(tmp_path):
+    done = subprocess.Popen([sys.executable, "-c", ""])
+    done.wait()
+    log = tmp_path / "stall.log"
+    left = "Timeout (0:00:02)!\nThread 0x0002 (most recent call first):\n  File \"b.py\", line 2 in left\n"
+    (tmp_path / f"stall.log.{done.pid}.timer.0").write_text(left)
+    dogs = [Watchdog(log) for _ in range(4)]
+    threads = [threading.Thread(target=d.open) for d in dogs]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    for d in dogs:
+        d.close()
+    assert log.read_text() == left and all(d.error == "" for d in dogs)
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGUSR1"), reason="no SIGUSR1 on this platform")
+def test_a_dump_asked_for_while_the_app_starts_lands_before_the_loop_runs(tmp_path):
+    wd = Watchdog(tmp_path / "stall.log", period=0.02).listen()
+    try:
+        os.kill(os.getpid(), signal.SIGUSR1)
+        end = time.monotonic() + 2.0
+        while "Current thread" not in wd.path.read_text() and time.monotonic() < end:
+            time.sleep(0.02)
+        assert "Current thread" in wd.path.read_text() and wd.stalls == 0
+    finally:
+        wd.close()
+
+
+def test_a_log_on_a_file_system_with_no_locks_still_opens_and_writes_whole(tmp_path, monkeypatch):
+    from hyperspace import watchdog
+
+    def no_lock(fd, how):
+        raise OSError(45, "Operation not supported")
+
+    monkeypatch.setattr(watchdog.fcntl, "flock", no_lock)
+    wd = Watchdog(tmp_path / "stall.log")
+    assert wd.open() and "no lock" in wd.error
+    assert wd.log("warning", "entry 1-0 ===", "body 1-0 x")
+    wd.close()
+    assert len(_whole(wd.path.read_text())) == 1
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGUSR1"), reason="no SIGUSR1 on this platform")
+def test_sigusr1_with_no_side_file_dumps_to_stderr_and_never_ends_the_process(tmp_path):
+    code = ("import os, signal, time\nfrom hyperspace.watchdog import Watchdog\n"
+            f"wd = Watchdog({str(tmp_path / 'stall.log')!r})\n"
+            "wd._side_file = lambda source: None\n"
+            "wd.listen()\nos.kill(os.getpid(), signal.SIGUSR1)\ntime.sleep(0.2)\n"
+            "print('alive', flush=True)\nwd.close()\n")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                         cwd=str(Path(__file__).parents[2]), check=False)
+    assert out.returncode == 0 and out.stdout.strip() == "alive", out.stderr
+    assert "Current thread" in out.stderr
+
+
 @pytest.mark.slow
 def test_a_stall_that_holds_the_gil_is_caught_by_faulthandler(tmp_path):
     """The thread cannot run while a C call holds the GIL, so it re-arms
     faulthandler's own timer every look; when it stops re-arming, the C
     timer dumps every thread with no GIL needed."""
-    import subprocess
-    import sys
-
     log = tmp_path / "stall.log"
     code = (
         "import time, ctypes\n"

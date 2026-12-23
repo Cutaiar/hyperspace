@@ -125,8 +125,8 @@ from typing import Any, cast
 import moderngl
 import numpy as np
 
-from . import accumhook, dreamhook, flowhook, gpu, mandel, tapers, writes
-from .glsl import QUAD_VS, common, common_mtime, gl_error
+from . import accumhook, dreamhook, filewatch, flowhook, gpu, mandel, tapers, writes
+from .glsl import COMMON_GLSL, QUAD_VS, common, common_mtime, gl_error
 from .ladder import carried_step
 from .lfo import declare_clock, synced_cycles
 from .modspec import CLOCK_FREE, DIVISION_DEFAULT
@@ -893,6 +893,10 @@ class FxState(writes.Observed):
                     pass
         return out
 
+    def _watched(self) -> filewatch.Entries:
+        """The files `_scan` stats, for `filewatch`."""
+        return (*filewatch.files((COMMON_GLSL,)), *filewatch.folder(self.dir, ".glsl"))
+
     def load(self) -> set[str]:
         """(Re)read the folder. Returns the effects whose declared params
         changed (added, removed, or re-shaped)."""
@@ -1059,8 +1063,14 @@ class FxState(writes.Observed):
         return clocks
 
     def poll(self) -> set[str]:
-        """Pick up edited, added and removed files; re-declare what changed."""
-        if self._scan() == self._mtimes:
+        """Pick up edited, added and removed files; re-declare what changed.
+        Stats nothing while `filewatch` says the folder has not moved."""
+        at = filewatch.serial(f"fx:{self.dir}", self._watched)
+        if at is not None and at == getattr(self, "_looked", None):
+            return set()
+        seen = self._scan()
+        self._looked = at
+        if seen == self._mtimes:
             return set()
         changed = self.load()
         if changed and self.on_specs is not None:

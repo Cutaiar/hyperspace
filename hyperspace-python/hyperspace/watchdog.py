@@ -48,10 +48,27 @@ message, time and count — and the warnings, until the performer
 dismisses them: a freeze that fixed itself is still worth knowing about.
 
 **Raw dumps** (no header; the SYSTEM page counts them): ``kill -USR1
-<pid>`` dumps every thread into the same file (``faulthandler.register``),
-and a stall that holds the GIL — which the thread cannot see, since it
-cannot run — is caught by faulthandler's own C timer, which the thread
-re-arms every look (`Watchdog._arm`).
+<pid>`` dumps every thread (``faulthandler.register``), and a stall that
+holds the GIL — which the thread cannot see, since it cannot run — is caught
+by faulthandler's own C timer, which the thread re-arms every look
+(`Watchdog._arm`).
+
+**Each entry whole.** Several writers reach the log: this process's thread
+and main thread, faulthandler's signal handler and C timer (which write in
+C, at any moment, a line at a time), and every other process of the app
+writing its own. So nothing writes the log a piece at a time. An entry with
+a header is made whole in memory (the stacks dumped into a temporary file
+first) and appended with one write, under the log's ``flock``
+(`Watchdog._append`). faulthandler's two dumps go to side files of this
+process's own, ``stall.log.<pid>.usr1`` and ``stall.log.<pid>.timer``, which
+only faulthandler writes and only ever grows; the thread moves what is new
+in each into the log once it has stopped growing for a look (`_collect`), and
+renames the side file to say how much it moved (``….<moved>``), so a process
+killed before it moved a dump leaves it to the next process that opens the
+log, which moves the rest and removes the file. A dump is a few kilobytes
+written in a few milliseconds; a look is `PERIOD`. A dump taken while the
+process holds the GIL waits in its side file until the process lets go, or
+until the next launch moves it (DEBT: gil-held-dump-waits-in-its-side-file).
 
 It must never stop the show: every failure — the file will not open, the
 platform has no SIGUSR1, a write fails — is kept on `error` and the show
@@ -61,18 +78,29 @@ out): it has to outlive whatever a reload does.
 
 from __future__ import annotations
 
+import contextlib
 import faulthandler
+import os
+import re
 import signal
+import sys
+import tempfile
 import threading
 import time
 import traceback
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 LIMIT = 2.0          # seconds without a completed frame before it counts as a stall
 PERIOD = 0.25        # how often the thread looks
 POLL = 0.5           # how often RenderWatch reads the render window's attributes
 LOG_NAME = "stall.log"
+SIDE = re.compile(r"\.(\d+)\.(usr1|timer)\.(\d+)$")   # a side file's pid, source and bytes moved
+try:
+    import fcntl
+except ImportError:      # no flock where there is no fcntl: the one process's lock alone
+    fcntl = None
 KINDS = ("stall", "render error", "render stall", "stranded target", "non-finite",
          "warning")                                   # the headers' kinds, in status order
 
@@ -105,8 +133,10 @@ class Watchdog:
         self.stalls = 0              # stalls this process has logged
         self.error = ""
         self._dumped_for: float | None = None   # the `last` a dump already answered
-        self._file = None            # held open: faulthandler writes to its fd
+        self._file = None            # the log, opened to append, written only by `_append`
         self._lock = threading.Lock()   # the thread and the main thread both write
+        self._watching = False        # `start` ran: the loop's stalls are looked for
+        self._side: dict[str, list] = {}   # usr1 / timer → [its file, its path, bytes moved, size last look]
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._seen: tuple[int, int] | None = None    # (size, mtime_ns) the counts are from
@@ -126,55 +156,167 @@ class Watchdog:
             return True
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            self._file = open(self.path, "a", encoding="utf-8")  # noqa: SIM115 — held for faulthandler
+            self._file = open(self.path, "ab")  # noqa: SIM115 — held: every append goes through it
         except OSError as e:
             self.error = f"stall log: {e}"[:160]
             return False
+        try:
+            self._sweep()
+        except OSError as e:
+            self.error = f"stall log: {e}"[:160]
         return True
+
+    @contextlib.contextmanager
+    def _locked(self):
+        """The log to this thread alone: this process's lock, then its ``flock``."""
+        f = self._file
+        if f is None:
+            raise ValueError("the stall log is not open")
+        fd = f.fileno()
+        with self._lock:
+            locked = False
+            if fcntl is not None:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                    locked = True
+                except OSError as e:     # a file system with no locks: this process's lock alone
+                    self.error = f"stall log: no lock: {e}"[:160]
+            try:
+                yield fd
+            finally:
+                if locked and fcntl is not None:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+
+    @staticmethod
+    def _write(fd: int, data: bytes) -> None:
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+
+    def _append(self, data: bytes) -> None:
+        """`data` at the log's end in one write, no other writer between (see the module)."""
+        if self._file is None or not data:
+            return
+        with self._locked() as fd:
+            self._write(fd, data)
 
     def log(self, kind: str, headline: str, body: str = "") -> bool:
         """One entry: the header (kind, wall time, loadable patch, `headline`), then
-        `body`, then every thread's stack. Never raises."""
+        `body`, then every thread's stack, appended whole. Never raises."""
         if self._file is None:
             return False
         try:
             name = _quiet_call(self.loadable)
-            with self._lock:
-                f = self._file
-                f.write(f"\n=== {kind} {_stamp(self.wall())} · patch "
-                        f"{name or '(none)'}: {headline} ===\n")
-                if body:
-                    f.write(body if body.endswith("\n") else body + "\n")
-                f.flush()
-                faulthandler.dump_traceback(file=f, all_threads=True)
-                f.flush()
+            head = f"\n=== {kind} {_stamp(self.wall())} · patch {name or '(none)'}: {headline} ===\n"
+            if body:
+                head += body if body.endswith("\n") else body + "\n"
+            with tempfile.TemporaryFile() as t:
+                faulthandler.dump_traceback(file=t, all_threads=True)
+                t.seek(0)
+                stacks = t.read()
+            self._append(head.encode("utf-8", "replace") + stacks)
             return True
         except Exception as e:  # noqa: BLE001 — the log must never stop the show
             self.error = f"stall log: {type(e).__name__}: {e}"[:160]
             return False
 
+    # ---- faulthandler's side files ----
+
+    def _side_file(self, source: str) -> Any:
+        """This process's side file for `source` (``usr1``, ``timer``), made
+        on first use; None where it cannot be."""
+        got = self._side.get(source)
+        if got is not None:
+            return got[0]
+        path = self.path.with_name(f"{self.path.name}.{os.getpid()}.{source}.0")
+        try:
+            f = open(path, "ab")  # noqa: SIM115 — held: faulthandler writes to its fd
+        except OSError as e:
+            self.error = f"stall log: {e}"[:160]
+            return None
+        self._side[source] = [f, path, 0, 0]
+        return f
+
+    def _collect(self, last: bool = False) -> None:
+        """What faulthandler added to a side file since the last move, moved
+        into the log once its size held for a look (`last`: whatever there is)."""
+        for got in self._side.values():
+            f, path, moved, seen = got
+            try:
+                size = os.fstat(f.fileno()).st_size
+            except OSError:
+                continue
+            got[3] = size
+            if size <= moved or (size != seen and not last):
+                continue
+            with open(path, "rb") as r:
+                r.seek(moved)
+                data = r.read(size - moved)
+            self._append(data)
+            moved += len(data)
+            m = SIDE.search(path.name)
+            new = path.with_name(f"{path.name[:m.start()]}.{m[1]}.{m[2]}.{moved}") if m else path
+            with contextlib.suppress(OSError):
+                os.rename(path, new)
+                path = new
+            got[1], got[2] = path, moved
+
+    def _sweep(self) -> None:
+        """The side files of processes that have ended, what they had not
+        moved moved, then removed; under the log's lock throughout, so two
+        processes opening the log together move each once."""
+        with self._locked() as fd:
+            for path in self.path.parent.glob(f"{self.path.name}.*.*.*"):
+                m = SIDE.search(path.name)
+                if m is None or path.name != f"{self.path.name}{m[0]}" or _runs(int(m[1])):
+                    continue
+                try:
+                    with open(path, "rb") as r:
+                        r.seek(int(m[3]))
+                        self._write(fd, r.read())
+                    path.unlink()
+                except FileNotFoundError:
+                    continue
+                except OSError as e:
+                    self.error = f"stall log: {e}"[:160]
+
     # ---- the thread ----
 
-    def start(self) -> Watchdog:
-        """Open the log, register SIGUSR1 and start the thread; a failure
-        is kept on `error` and the show goes on."""
-        if not self.open():
+    def listen(self) -> Watchdog:
+        """Open the log and register SIGUSR1, so a dump can be asked for
+        while the app is still starting (its default would end the process);
+        and start the thread, which moves what it dumps into the log from now
+        on, and looks for stalls once `start` says the loop runs. A failure
+        is kept on `error`."""
+        if not self.open() or self._thread is not None:
             return self
         if hasattr(signal, "SIGUSR1"):
+            # with no side file, a dump to stderr: the signal's own action would end the process
+            side = self._side_file("usr1") or sys.stderr
             try:
-                faulthandler.register(signal.SIGUSR1, file=self._file, all_threads=True)
+                faulthandler.register(signal.SIGUSR1, file=side, all_threads=True)
             except (RuntimeError, ValueError, OSError) as e:   # not the main thread, no signals
                 self.error = f"stall log: SIGUSR1: {e}"[:160]
-        self.last = self.clock()
         self._thread = threading.Thread(target=self._run, name="stall-watchdog", daemon=True)
         self._thread.start()
+        return self
+
+    def start(self) -> Watchdog:
+        """`listen`, then the loop's stalls looked for from now; a failure is
+        kept on `error` and the show goes on."""
+        if self.listen()._file is None:
+            return self
+        self.last = self.clock()
+        self._watching = True
         return self
 
     def _run(self) -> None:
         while not self._stop.wait(self.period):
             try:
-                self._arm()
-                self.check()
+                self._collect()
+                if self._watching:
+                    self._arm()
+                    self.check()
             except Exception as e:  # noqa: BLE001 — the watchdog must never stop the show
                 self.error = f"stall log: {type(e).__name__}: {e}"[:160]
 
@@ -185,7 +327,7 @@ class Watchdog:
         not re-armed it within the limit and a little. Re-armed every look,
         so while this thread runs the timer never fires; its dump has no
         header (a "raw dump", like SIGUSR1's)."""
-        f = self._file
+        f = self._side_file("timer") if self._file is not None else None
         if f is not None:
             faulthandler.dump_traceback_later(self.limit + 2 * self.period, repeat=False,
                                               file=f)
@@ -219,6 +361,12 @@ class Watchdog:
                     faulthandler.unregister(signal.SIGUSR1)
                 except (RuntimeError, ValueError):
                     pass
+            self._collect(last=True)
+            for f, path, _moved, _seen in self._side.values():
+                with contextlib.suppress(OSError):
+                    f.close()
+                    path.unlink()
+            self._side.clear()
             with self._lock:
                 self._file.close()
                 self._file = None
@@ -260,6 +408,17 @@ class Watchdog:
             plural = "s" if n != 1 else ""
             parts.append(f"{n} {k}{plural}")
         return f"stall log: {self.path} ({', '.join(parts)})"
+
+
+def _runs(pid: int) -> bool:
+    """Does process `pid` run (one this user may not signal counts)?"""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 class RenderWatch:
