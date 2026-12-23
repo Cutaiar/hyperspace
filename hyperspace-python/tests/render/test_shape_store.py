@@ -241,7 +241,7 @@ def test_a_first_launch_builds_the_file_and_a_hot_reload_never_reads_a_stale_one
     """The real builder and reloader on a copy of the package with three shapes."""
     pkg = tmp_path / "copy" / "hyperspace"
     pkg.mkdir(parents=True)
-    for name in ("__init__", "hotreload", *S.SOURCES):
+    for name in ("__init__", "hotreload", "filewatch", *S.SOURCES):
         shutil.copy(PKG / f"{name}.py", pkg)
     with open(pkg / "geometry.py", "a") as f:
         f.write("\nSHAPES = SHAPES[:3]\n")
