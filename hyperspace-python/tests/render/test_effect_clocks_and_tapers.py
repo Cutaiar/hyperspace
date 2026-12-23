@@ -232,6 +232,28 @@ def test_advance_to_moves_the_clocks_once_per_frame_time():
     assert old.advance_to(1.0) == 0.0 and old.advance_to(1.5) == 0.25
 
 
+def test_later_passes_of_one_drawn_frame_visit_no_effect(monkeypatch):
+    """The first call of a drawn frame moves the clocks; the rest of its calls
+    return at once. Another frame, another time, or a call outside a frame
+    visits every effect, though no time has passed."""
+    st = FxState()
+    st.values["warp.1"]["speed"] = 2.0
+    moves: list[float] = []
+    real = FxState.advance
+    monkeypatch.setattr(FxState, "advance", lambda self, dt: (moves.append(dt), real(self, dt))[1])
+    st.advance_to(5.0, 1)
+    assert [st.advance_to(5.1, 2) for _ in range(3)] == pytest.approx([0.1, 0.0, 0.0])
+    assert moves == pytest.approx([0.0, 0.1]) and st.phase["warp.1"] == pytest.approx(0.2)
+    st.advance_to(5.1, 3)                                    # the same time drawn again
+    st.advance_to(5.1)
+    st.advance_to(5.1)                                       # no frame: a preview, a tool
+    st.advance_to(5.1, 3)
+    assert moves == pytest.approx([0.0, 0.1, 0.0, 0.0, 0.0, 0.0])
+    assert st.phase["warp.1"] == pytest.approx(0.2)
+    del st._moved                                            # a state from before a hot reload
+    assert st.advance_to(5.2, 4) == pytest.approx(0.1)
+
+
 @pytest.mark.slow
 def test_two_chains_or_nodes_in_a_frame_run_the_clocks_once(ctx):
     """Two effect nodes run at one frame time (`run_one`), and both chains
