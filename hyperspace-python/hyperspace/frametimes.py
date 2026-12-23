@@ -158,7 +158,7 @@ class PanelFrames:
         self.load = load if load is not None else _load
         self.times = FrameTimes()
         self.split: deque[dict[str, float]] = deque(maxlen=CAP)      # each frame's seconds by part
-        self.hitches: list[tuple[float, float, dict[str, float]]] = []   # when it ended, its ms, by part
+        self.hitches: list[tuple[float, float, dict[str, float], dict[str, Any]]] = []   # when it ended, its ms, by part, what it was
         self.count = 0                       # frames ended
         self.reported = -math.inf            # when `report` was last due
         self.engine = Changed(clock)         # the engine's frame times, as SYSTEM last drew them
