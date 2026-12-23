@@ -1,0 +1,9 @@
+ 1:36  up 34 days,  6:42, 4 users, load averages: 23.93 24.52 24.84
+PID    COMMAND      %CPU  MEM   
+59281  mds_stores   107.4 352M+ 
+409    fseventsd    103.3 34G+  
+481    WindowServer 44.4  987M+ 
+434    mds          16.5  472M- 
+0      kernel_task  14.7  9824K-
+721    diagnosticd  14.3  4016K 
+ 1:39  up 34 days,  6:45, 4 users, load averages: 28.73 25.49 25.05

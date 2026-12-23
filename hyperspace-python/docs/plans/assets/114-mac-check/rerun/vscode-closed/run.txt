@@ -1,0 +1,13 @@
+record start 01:36:46
+killed 94354 at t=18.919s
+new process 94723 after .608s
+new panel first reported after 1.670s
+recording output 1 for 60 s
+saved /Users/dallman/My Drive/Hyperspace/recordings/hyperspace-hd-20261223-013646.mp4 (01:00)
+the engine runs: pid 94323
+control: ipc:///Users/dallman/.hyperspace/control/cmd.sock
+log: /Users/dallman/.hyperspace/control/engine.log
+clients: 2
+  panel (panel) on deck 1 · on air
+  panel.3 (panel) on deck 1 · on air
+panel: its own process, pid 94723, up 40 s, started again 1 time (it last ended by SIGKILL)

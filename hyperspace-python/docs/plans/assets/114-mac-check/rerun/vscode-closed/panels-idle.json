@@ -1,0 +1,130 @@
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 94354,
+      "heard_s": 0.0,
+      "said": [],
+      "frames": 1346,
+      "current_ms": 17.281,
+      "mean_ms": 18.403,
+      "p50_ms": 16.636,
+      "p99_ms": 96.098,
+      "max_ms": 112.602,
+      "count": 547,
+      "over": {
+        "16.7": 243,
+        "20": 39,
+        "33.4": 14
+      },
+      "window_s": 10.066,
+      "loop_hz": 54.34,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.547,
+          "max_ms": 17.13
+        },
+        "events": {
+          "mean_ms": 0.071,
+          "max_ms": 0.132
+        },
+        "wire": {
+          "mean_ms": 2.16,
+          "max_ms": 95.678
+        },
+        "pictures": {
+          "mean_ms": 0.243,
+          "max_ms": 0.569
+        },
+        "draw": {
+          "mean_ms": 4.64,
+          "max_ms": 5.806
+        },
+        "render": {
+          "mean_ms": 0.152,
+          "max_ms": 0.455
+        },
+        "swap": {
+          "mean_ms": 0.588,
+          "max_ms": 9.846
+        },
+        "other": {
+          "mean_ms": 0.003,
+          "max_ms": 0.019
+        }
+      },
+      "hitches": [
+        {
+          "ms": 832.0,
+          "ago_s": 22.3,
+          "part": "wire",
+          "parts": {
+            "pace": 7.2,
+            "draw": 4.2,
+            "wire": 820.0,
+            "render": 0.1,
+            "swap": 0.4
+          }
+        },
+        {
+          "ms": 721.1,
+          "ago_s": 25.5,
+          "part": "wire",
+          "parts": {
+            "events": 60.5,
+            "draw": 16.7,
+            "wire": 636.4,
+            "render": 2.2,
+            "swap": 5.2
+          }
+        },
+        {
+          "ms": 190.7,
+          "ago_s": 23.4,
+          "part": "wire",
+          "parts": {
+            "pace": 12.9,
+            "events": 0.1,
+            "draw": 4.1,
+            "wire": 173.0,
+            "render": 0.2,
+            "swap": 0.4
+          }
+        },
+        {
+          "ms": 148.3,
+          "ago_s": 24.5,
+          "part": "wire",
+          "parts": {
+            "pace": 7.7,
+            "events": 0.1,
+            "draw": 4.4,
+            "wire": 135.6,
+            "render": 0.2,
+            "swap": 0.3
+          }
+        },
+        {
+          "ms": 113.2,
+          "ago_s": 16.0,
+          "part": "wire",
+          "parts": {
+            "pace": 10.3,
+            "events": 0.1,
+            "draw": 5.3,
+            "wire": 96.7,
+            "pictures": 0.2,
+            "render": 0.2,
+            "swap": 0.4
+          }
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 94354, up 27 s"
+}

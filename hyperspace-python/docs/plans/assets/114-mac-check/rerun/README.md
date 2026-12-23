@@ -26,3 +26,14 @@ It happens with and without a recording running. The rollback (`--panel here`) m
 ## Conditions
 
 AC power, High Power mode. Not restarted (34 days up): `fseventsd` at about 100% CPU and 34 GB, load average 16–25, VS Code open. Per-read times may be inflated by that; the blocking is in the code.
+
+## Second run, VS Code closed (`vscode-closed/`): the same fail
+
+| Check | Measured | Result |
+|---|---|---|
+| Panel back after `kill -9` | 0.61 s, first report 1.7 s | pass |
+| Missing frames | 0 of 3608 | pass |
+| Repeated frames at `--still 0.05` | 5, all in the first 0.2 s | pass |
+| Panel gap over 100 ms outside the kill | to 128 ms, p99 95–116 ms, 16–22 frames over 33 ms per 10 s | **fail** |
+
+Each blocking ask takes a median 16–19 ms, about one engine frame, so five or six of them in one panel frame make the 100 ms whatever else the Mac is doing. Load stayed 25–29 from `fseventsd` and Spotlight.

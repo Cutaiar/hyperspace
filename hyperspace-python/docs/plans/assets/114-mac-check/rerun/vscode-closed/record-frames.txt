@@ -1,0 +1,3 @@
+  repeat at    8.817 s: 1 frame
+  … and 217 more repeats
+missing 0 frames in 0 gaps, repeated 1572 in 237 runs
