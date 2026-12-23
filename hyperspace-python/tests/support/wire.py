@@ -483,3 +483,33 @@ def wire_clients(monkeypatch: Any, opened: list[Inline]) -> None:
         made(self, api, device, *args, **kwargs)
 
     monkeypatch.setattr(ui_client.PanelClient, "__init__", init)
+
+
+class Turns:
+    """How many answered refresh requests each read a panel asks every frame
+    has gone without a fresh answer, over a `remote.RemoteSurface`: `count`
+    once a frame, after the frame's refresh is answered and the page has
+    asked its reads; then `worst`, the most requests a read waited (by read
+    name in `names`), and `most`, the most reads one request asked."""
+
+    def __init__(self, api: remote.RemoteSurface):
+        self.api = api
+        self.last: dict[str, float] = {}
+        self.waited: dict[str, int] = {}
+        self.worst = 0
+        self.most = 0
+        self.names: dict[str, int] = {}
+
+    def count(self) -> None:
+        api = self.api
+        self.most = max(self.most, sum(1 for r in api.kept.values() if r.asked))   # the next request's
+        for key, r in api.kept.items():
+            if r.frame != api.frames:
+                continue                        # not asked this frame
+            self.names.setdefault(r.name, 0)
+            if r.fresh != self.last.get(key):
+                self.last[key], self.waited[key] = r.fresh, 0
+                continue
+            n = self.waited[key] = self.waited.get(key, 0) + 1
+            self.worst = max(self.worst, n)
+            self.names[r.name] = max(self.names[r.name], n)
