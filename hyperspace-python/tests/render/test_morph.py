@@ -157,3 +157,28 @@ def test_a_morph_draws_as_the_old_shape_at_its_start_and_the_new_at_its_end(ctx,
     end = st.morph_time * (1 - 1e-6)
     assert np.abs(shot(src) - shot(dst, src)).mean() < 2.0
     assert np.abs(shot(dst) - shot(dst, src, end)).mean() < 2.0
+
+
+def test_a_patch_load_shows_its_shape_at_once(tmp_path):
+    from support.graph_wired import wired
+    from support.modulator_wiring import make_app
+
+    from hyperspace import loadable
+
+    app = make_app(tmp_path)
+    shapes = app.loaded_patch._shapes()
+    st = shapes[SHAPE]
+    st.form, st.morph = CUBE, True
+    st.integrate(1 / 60)
+    doc = {"schema": loadable.SAVE_SCHEMA, "name": "t",
+           "graph": wired(("shape.1", "scene.geometry"), ("scene", "output.all.image")),
+           "values": {"shape.1.form": OCTA, "shape.1.morph": True}}
+    assert app.loaded_patch.load_doc(doc) == []
+    st = app.loaded_patch._shapes()[SHAPE]
+    assert st.form == OCTA and st.morph
+    st.integrate(1 / 60)
+    assert st.morph_progress() is None
+    # a pick after the load morphs as any change of shape does
+    st.form = CUBE
+    st.integrate(1 / 60)
+    assert st.morph_from == OCTA

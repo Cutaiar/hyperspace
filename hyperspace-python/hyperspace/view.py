@@ -1171,6 +1171,11 @@ class ShapeState(Placed, writes.Observed):
         if not self.morph or self.morph_age >= self.morph_time:
             self.morph_from = None
 
+    def settle_morph(self) -> None:
+        """No morph under way, and the form as it is now the one seen, so
+        the next frame starts none: what a patch load does to each shape."""
+        self.morph_from, self.morph_seen = None, self.form
+
     def morph_progress(self) -> float | None:
         """How far the morph under way has run, 0 to 1, or None while
         there is none."""

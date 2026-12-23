@@ -1320,6 +1320,9 @@ class LoadedPatch:
                     shapes[sid].set_spin(*turn)
                     # (a load's spin holds no commit)
                     reg.forget_commits(tuple(f"{sid}.phase.{p}" for p in PLANES))
+            # 3. a load is a new look, not a change of shape: no shape morphs in
+            for st in shapes.values():
+                st.settle_morph()
         except BaseException:
             if table.modifiers_doc(reg) != held_mods:     # the modifiers as they were
                 table.set_modifiers(held_mods, reg)
