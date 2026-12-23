@@ -266,11 +266,15 @@ def _tempo_row(tmp_path, monkeypatch, ids):
         rig.lfos.step(1 / 60, 0.5, rig.clock)
         for _ in range(2):
             lfo_frame(rig.panel)
+
+        def drawn(panel, dt):
+            ui_tempo.view(panel)
+            return ui_lfo.view(panel, f"lfo.{ids[-1]}")
+        settled(rig.panel, lambda: (ui_client.frame(rig.panel), _draw_page(drawn, rig.panel)))
         seen = record_ids(monkeypatch, *LFO_WIDGETS)
 
         def body(panel, dt):
-            ui_tempo.view(panel)
-            assert ui_lfo.view(panel, f"lfo.{ids[-1]}")
+            assert drawn(panel, dt)
         _draw_page(body, rig.panel)
         assert seen
         no_repeats(seen)

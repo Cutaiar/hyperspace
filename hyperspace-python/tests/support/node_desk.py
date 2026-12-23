@@ -6,6 +6,7 @@ from hyperspace import devices, node_desk, nodemode, surface, ui_client, undo
 from hyperspace.pointer import Pointer
 from support.meta_controller import DESK, _pointed
 from support.undo import boot
+from support.wire import heard
 
 K1, K2, K3 = 0x30, 0x31, 0x32
 
@@ -53,4 +54,4 @@ def client_on(rig, deck=None) -> ui_client.PanelClient:
 def controller(rig, node: str, role: str = DESK, deck=None) -> dict:
     """Controller `role` as the node mode read of `node` gives it."""
     client = client_on(rig, deck)
-    return next(c for c in client.node_mode(node)["controllers"] if c["role"] == role)
+    return next(c for c in heard(client, lambda: client.node_mode(node))["controllers"] if c["role"] == role)

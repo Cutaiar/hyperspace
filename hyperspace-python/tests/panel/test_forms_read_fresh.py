@@ -16,6 +16,7 @@ from support.graph_groups import save_as_patch, spawned
 from support.patches import ACID_WASH
 from support.ui_shell import frame, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import heard
 
 from hyperspace import ui_client, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
@@ -73,7 +74,7 @@ def test_the_save_as_field_opens_on_the_patch_loaded_now(rig, still):
     lib.loaded_patch.save_as("moo")
     lib.load(LOADABLE, "moo")
     client = ui_client.of(panel)
-    assert client.library(LOADABLE, dirty=False)["current"] == "moo"
+    assert heard(client, lambda: client.library(LOADABLE, dirty=False))["current"] == "moo"
     for _ in range(2):
         ui_client.frame(panel)
     lib.load(LOADABLE, "boo")                      # another client's load

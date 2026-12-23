@@ -14,6 +14,7 @@ import json
 import pytest
 from support.ui_shell import frame, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import heard
 
 from hyperspace import graphmodel, ui_client, ui_graph, ui_loadable, undo
 from hyperspace.library import LOADABLE, Marks, layout_map
@@ -149,7 +150,7 @@ def test_a_panel_that_only_looks_leaves_another_panels_kept_layout_standing(rig)
     _settled(rig)
     other = ui_client.PanelClient(rig.api, rig.clients, lands=True)
     for _ in range(3):                               # its GRAPH open, nothing moved
-        assert other.graph() is not None
+        assert heard(other, other.graph) is not None
         other.frame()
     rig.lib.meta_state.save_slot(0)                  # ⇧F1, a key's: no client asked
     assert _file_layout(rig, rig.lib.meta_state.bank[0])[nid] == list(PUT)

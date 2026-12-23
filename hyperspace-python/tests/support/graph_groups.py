@@ -5,6 +5,7 @@ import pytest
 from hyperspace import patches, ui_client, ui_graph, undo
 from hyperspace.library import Marks
 from support.ui_shell import answered
+from support.wire import heard
 
 
 @pytest.fixture()
@@ -46,7 +47,7 @@ def spawned(rig, slug="acid-wash", at=(100.0, 50.0), keep=False, splice=None):
     every row the loadable patch's."""
     from hyperspace import ui_routing
     assert answered(rig.panel, ui_graph.spawn(rig.panel, slug, at, splice=splice)) is None
-    if ui_routing.sheet(rig.panel) is not None:
+    if heard(ui_client.of(rig.panel), lambda: ui_routing.sheet(rig.panel)) is not None:
         if keep:
             ui_routing.keep_all(rig.panel)
         return answered(rig.panel, ui_routing.settle_sheet(rig.panel, True))

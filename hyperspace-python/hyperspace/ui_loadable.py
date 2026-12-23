@@ -158,9 +158,11 @@ def names(panel, key: str) -> list[str]:
     hit = st["lists"].get(key)
     if hit is None or now - hit[0] >= LIST_POLL:
         got = _listing(panel, key)
-        if got is None and hit is None:
-            return []
-        st["lists"][key] = hit = (now, got if got is not None else hit[1])
+        if got is None:
+            if hit is None:
+                return []
+            got = hit[1]
+        st["lists"][key] = hit = (now, got)
     return hit[1]
 
 
@@ -186,9 +188,11 @@ def trashed(panel) -> list[dict]:
     if hit is None or now - hit[0] >= LIST_POLL:
         client = ui_client.of(panel)
         got = client.trash() if client is not None else None
-        if got is None and hit is None:
-            return []                       # its first answer on its way: asked again next frame
-        st["lists"][TRASH_KEY] = hit = (now, got if got is not None else hit[1])
+        if got is None:
+            if hit is None:
+                return []                       # its first answer on its way: asked again next frame
+            got = hit[1]
+        st["lists"][TRASH_KEY] = hit = (now, got)
     return hit[1]
 
 
@@ -513,11 +517,11 @@ def duplicate(panel) -> bool:
     has landed, the new name is kept for the pad. False with nothing to save
     (why a save made nothing is on the footer and under the bank)."""
     client = ui_client.of(panel)
-    said = _loaded(panel)
-    if client is None or said is None or client.describe(SAVE_PARAM) is None:
+    said = _loaded(panel)               # None while not heard: the save goes all the same
+    if client is None or client.describe(SAVE_PARAM) is None:
         return False
     return _send(panel, Command("save_new", LOADABLE), DUPLICATE, (LOADABLE,),
-                 _saved(panel, said["current"]))
+                 _saved(panel, said["current"] if said is not None else None))
 
 
 def save_named(panel, name: str, folder: str | None = None, *,
@@ -527,11 +531,9 @@ def save_named(panel, name: str, folder: str | None = None, *,
     `folder` one leaf in it. Once it has landed the pad says so, as `duplicate`'s
     does; refused (why is on the footer), the pad's field opens again on the
     name with `reopen`, to type another. The name sent, or None with nothing sent."""
-    said = _loaded(panel)
-    if said is None:
-        return None
+    said = _loaded(panel)               # None while not heard: the save goes all the same
     args = {"name": name} if folder is None else {"name": name, "folder": folder}
-    saved = _saved(panel, said["current"])
+    saved = _saved(panel, said["current"] if said is not None else None)
 
     def heard(reply) -> None:
         saved(reply)

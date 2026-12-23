@@ -8,16 +8,32 @@
     while drawing:
         api.tick()                                 # once a panel frame, before the panel draws
         panel.draw(dt, fps)
+        api.flush()                                # the frame's first asks, sent
 
-**Reads.** A `Surface` read the panel makes (`RemoteSurface.<name>`, each a
-name the welcome lists, `server.READS`) is answered from a read-through
-mirror: the first time a read (its name and arguments) is asked it waits for
-its answer, a round trip; from then on it returns the last answer at once,
-and every read asked in a panel frame is asked again together, in one
-``read`` request, at the next `tick`. One request is in flight at a time: a
-frame whose `tick` finds the last still unanswered sends none, and its reads
-are asked with the next. So a panel frame costs at most about one round trip
-in steady state, and a value is a frame or two old.
+**The panel never waits while it draws.** A `Surface` read the panel makes
+(`RemoteSurface.<name>`, each a name the welcome lists, `server.READS`) is
+answered at once from a read-through mirror. A read the mirror lacks (its
+name and arguments asked for the first time, or asked again after it
+lapsed) answers "not yet" (`not_yet`, a `Refusal` coded
+`refusal.NOT_YET`), which `ui_client.PanelClient` hands its pages as
+nothing to draw (a param as a placeholder view); every read a frame
+answered so is asked in one ``read`` request when the frame is drawn
+(`flush`), with what is read ahead beside them, so the engine answers them
+in its next control slot and the panel's next frame draws them. One such
+request is in flight at a time; the reads a frame asks while one is on its
+way go with the next. The only reads that wait for their answer are those
+asked at once on purpose: `read_now`, as a form or dialog opens or as a
+click or key press decides by a read the mirror lacks
+(`ui_client.PanelClient._acted`); `files` (`AT_ONCE`), as a file dialog
+opens; and a read a batch reply's follow-up makes (`Connection.answering`),
+which reads what that landing wrote.
+
+**Refreshing.** From its first answer on, a read returns the last answer
+at once, and every read asked in a panel frame is asked again together, in
+one ``read`` request, at the next `tick`. One refresh is in flight at a
+time: a frame whose `tick` finds the last still unanswered sends none, and
+its reads are asked with the next. So a warm panel frame costs at most
+about one round trip and a value is a frame or two old.
 
 The engine answers a request's reads within its time (`server.READS_MS`),
 the first always, and the rest it cannot reach ``busy``. So a refresh
@@ -25,59 +41,66 @@ names its reads by their turn, the one the engine reached longest ago
 first: each request moves at least its first read to the back, and with
 `n` reads asked each one is reached within `n` requests, whatever the others
 cost. A read refused ``busy`` keeps its place and is asked again only while
-the panel still asks it (within `LAPSE_FRAMES`). `ages` says how long each
-read the panel asks now has gone without a fresh answer.
+the panel still asks it (within `LAPSE_FRAMES`); a first ask refused so
+stays "not yet" and goes with the next request of first asks. `ages` says
+how long each read the panel asks now has gone without a fresh answer.
 
-A read not asked for
-`FORGET_FRAMES` frames is let go. One asked on a poll's cadence is answered
-from the mirror and refreshed beside it, its answer as old as its last ask.
-One not asked for both `LAPSE_FRAMES` frames and `LAPSE_S` (its page was
-away) is read afresh when it is asked again: the frames keep a stalled loop
-from lapsing every read at once, the seconds a poll from lapsing at all.
-**Reading ahead.** A round trip costs a wait for the engine's frame, however
-much it asks, so a read that must wait takes others with it in one request.
-One param's `describe` or `values` takes its family (the ids that share its
-first dotted word, as `ids` lists them): the descriptions and values of those
-the mirror does not hold, the values in one read; and a lapsed read takes the other lapsed reads last asked
-within `TOGETHER` frames of it (the rest of the page it was on). What was
-read ahead and not asked for `LAPSE_FRAMES` frames is read afresh, whatever
-the seconds. The engine reaches what its time allows and the next miss asks
-for the rest.
+A read not asked for `FORGET_FRAMES` frames is let go. One asked on a
+poll's cadence is answered from the mirror and refreshed beside it, its
+answer as old as its last ask. One not asked for both `LAPSE_FRAMES`
+frames and `LAPSE_S` (its page was away) is "not yet" when it is asked
+again, never its old answer, and is read afresh: the frames keep a stalled
+loop from lapsing every read at once, the seconds a poll from lapsing at all.
+
+**Reading ahead.** A round trip costs the engine's next slot, however much
+it asks, so a first ask takes others with it. A description's values come
+beside it (`BESIDE`); one param's `describe` or `values` takes its family
+(the ids that share its first dotted word, as `ids` lists them, asked once
+the panel connects and after a stale event): the descriptions and values
+of those the mirror does not hold, the values in one read; and a lapsed
+read takes the other lapsed reads last asked within `TOGETHER` frames of it
+(the rest of the page it was on). What was read ahead and not asked for
+`LAPSE_FRAMES` frames is read afresh, whatever the seconds. The panel's own
+asks go first in a request, what is read ahead after them.
 
 What the panel keeps itself across frames
 (a description, `describe`) is not asked again after its first answer, and
-is let go when an event may have changed it
-(`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
-A ``values`` read naming an id the feed begins to watch is let go, so the
-read the panel makes of it then, until the feed's first word, is of the
-engine as it stands, not as it stood when the id was last watched.
+is let go when an event may have changed it (`STALE`) or the panel's deck
+moved: the next ask answers the last description marked ``provisional``
+(`provisional`) until a fresh one comes, or "not yet" where the last
+lacked it. A ``values`` read naming an id the feed begins to watch is let
+go, so the read the panel makes of it then, until the feed's first word, is
+of the engine as it stands, not as it stood when the id was last watched.
 
-A read the panel asks with `read_now` is asked at once whatever the mirror
-holds, and its answer kept as the mirror's: a form asks so the values it
-copies into fields the user edits, which a save may write back untouched.
+A read the panel asks with `read_now` waits for the engine's answer whatever
+the mirror holds, and its answer is kept as the mirror's: a form asks so the
+values it copies into fields the user edits, which a save may write back
+untouched.
 
-A read that takes what it answers, or reads the disk for a dialog, is never
-mirrored: `take_dropped` and `files` are asked at once (`AT_ONCE`), and
-`take_copy`'s answer is handed out once, the next ask answered None until a
-refresh brings another, a refresh's None never taking the place of an answer
-not yet handed out (`ONCE`).
+A read that takes what it answers is never mirrored: `take_dropped` is
+asked once at a time without waiting, the paths it took handed out at the
+next ask (`take_dropped`), and `take_copy`'s answer is handed out once, the
+next ask answered None until a refresh brings another, a refresh's None
+never taking the place of an answer not yet handed out (`ONCE`).
 
 **GRAPH** (`graph`) reads `Surface.graph_json` and keeps the view in a
-`graphmodel.Held`: the first read, and a read of other nodes opened, waits
-for its answer; later frames return the view held, and the next `tick` asks
-for what moved since (``since``, the shape and serial held), one such read
-in flight at a time, the answer taken into the held view in place.
+`graphmodel.Held`: until the first view comes the read is "not yet", and
+while a view with other nodes opened is on its way the view held is
+returned; each frame's `flush` asks for what moved since (``since``, the
+shape and serial held), one such read in flight at a time, the answer taken
+into the held view in place.
 
 **The rest.** The events come over the engine's event feed (`events`), the
-fast feed over the session's own topic (`take_feed`); `subscribe` asks at
-once. A batch sent to the device (`RemoteDevice.send`) goes as a ``batch``
+fast feed over the session's own topic (`take_feed`); `subscribe` is sent
+once for the ids asked and answers "not yet" until the engine's answer
+comes. A batch sent to the device (`RemoteDevice.send`) goes as a ``batch``
 and its reply reaches its ``answer`` at a later `tick` (one not come within
 `LOST_S` reaches it as a refusal ``timeout``); the window's keys go
 as a ``keys`` message (`RemoteDevice.keys`), its refusal said at the next.
 A texture is no read: the host hands the client a pictures seam
 (`media.remote.Pictures`), whose asks for where a picture is published go
-over the ``picture`` op (`share_picture`): the first ask of a picture waits
-for its answer, later ones return the last answer and ask again beside it.
+over the ``picture`` op (`share_picture`): each ask returns the last answer
+("not yet" before the first) and asks again unless an ask is on its way.
 A picture whose answer is numbers (``hue``) is read as any read is.
 
 **Losing the engine.** The engine sends every session a ``here`` each second
@@ -659,6 +682,8 @@ class RemoteSurface:
             return
         now = time.monotonic()
         for r, doc in zip(reads, answers, strict=True):
+            if r.first:
+                continue                            # asked afresh since: its first ask answers it
             a = answer_of(doc)
             if _unreached(a):
                 r.asked = r.asked or self._in_use(r)    # asked again with the next, its turn kept
@@ -742,7 +767,7 @@ class RemoteSurface:
             self._ahead(name, sent, named)
         r.frame, r.at, r.ahead = self.frames, _clock(), False
         if r.first:
-            return ONCE[name] if name in ONCE else r.answer
+            return ONCE.get(name, r.answer)
         r.asked = True
         if name in ONCE:
             out, r.answer = r.answer, ONCE[name]
@@ -977,11 +1002,19 @@ class RemoteSurface:
         if want == self.sub_want and self.sub_said is not None:
             said, self.sub_want, self.sub_said = self.sub_said, None, None
             return said
+        self.ask_subscription(want)
+        return not_yet()
+
+    def ask_subscription(self, ids: Any) -> None:
+        """The ``subscribe`` for `ids` sent, unless it is the one asked last:
+        its answer is the next `subscribe`'s of the same ids. The panel's
+        client sends it before its frame's landing poll, so the engine
+        watches the new ids from its next slot."""
+        want = sorted(str(i) for i in ids)
         if want != self.sub_want:
             self.sub_want, self.sub_said = want, None
             self.conn.send({"op": "subscribe", "ids": want},
                            lambda got, w=want: self._subscribed(w, got), within=ASK_S)
-        return not_yet()
 
     def _subscribed(self, want: list[str], got: dict[str, Any]) -> None:
         if want != self.sub_want:
@@ -1003,13 +1036,15 @@ class RemoteSurface:
 
     def _let_values_go(self, ids: frozenset[str]) -> None:
         """Forget every kept ``values`` read that names one of `ids`, the ids
-        the feed has just begun to watch. The panel reads them at once
+        the feed has just begun to watch, but one the panel asked in its last
+        frame, which is refreshed with every frame. The panel reads them
         (`ui_client.PanelClient.frame`) to stand in until the feed's first
         word: answered from the mirror, an id watched again would read as it
         stood when it was last let go, however long ago that was."""
         if not ids:
             return
-        for key in [k for k, r in self.kept.items() if r.name == "values" and r.spec[1]
+        since = self.frames - 1
+        for key in [k for k, r in self.kept.items() if r.name == "values" and r.spec[1] and r.frame < since
                     and isinstance(r.spec[1][0], list) and ids.intersection(r.spec[1][0])]:
             del self.kept[key]
 

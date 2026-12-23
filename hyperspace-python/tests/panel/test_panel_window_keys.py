@@ -151,6 +151,7 @@ def test_tab_is_the_palettes_while_it_is_up(rig, monkeypatch):
     monkeypatch.setattr(ui_command, "is_open", lambda p: True)
     win.held.add(TAB)
     ui_keys.frame(panel, r, _io(typing=True))
+    landed(panel)                                                 # the engine's frame reads the message
     [k] = rig.clients.panel_keys()
     assert k.menu and k.take_presses() == [] and TAB not in k.held(k.at)[0]
 

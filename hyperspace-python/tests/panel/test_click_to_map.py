@@ -13,8 +13,9 @@ from imgui_bundle import imgui
 from support.routing import legacy6_routes
 from support.ui_desk import _control
 from support.ui_shell import SHAPE_BODY, _click, _learn_over, deck_of, frame, rig  # noqa: F401
+from support.wire import heard
 
-from hyperspace import apc40, routing, ui, ui_desk, ui_pane, ui_routing
+from hyperspace import apc40, routing, ui, ui_client, ui_desk, ui_pane, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.learn import Learn
 from hyperspace.surface import desks
@@ -23,6 +24,13 @@ from hyperspace.ui import PAGE_KEYS, Panel
 # the sections `ui.page` focuses with a `_page_<key>` body of their own (GRAPH is always drawn;
 # a retired slot shows the selection)
 DRAWN = [k for k in PAGE_KEYS if k in ui_pane.KEYS]
+
+
+def _desk_click(panel, c: apc40.Control) -> None:
+    """A click on desk control `c`, the mouse over it first: the hover reads
+    what a click would do (`ui_desk._hover`), so the click finds it read."""
+    heard(ui_client.of(panel), lambda: ui_desk._control(panel, c.source))
+    ui_desk.click(panel, c)
 
 
 def _a_file_path(rig, monkeypatch) -> str:
@@ -295,21 +303,23 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     lrn = _learn_over(rig)
     clock = [3000.0]
     monkeypatch.setattr(ui.time, "monotonic", lambda: clock[0])
-    shown: list[tuple[str, tuple, tuple]] = []
+    shown: list[tuple[int, tuple[str, tuple, tuple]]] = []
     colored = imgui.text_colored
 
     def text_colored(col, s):
         out = colored(col, s)
         lo, hi = imgui.get_item_rect_min(), imgui.get_item_rect_max()
-        shown.append((s, (round(col.x, 3), round(col.y, 3), round(col.z, 3)),
-                      (lo.x, lo.y, hi.x, hi.y)))
+        shown.append((imgui.get_frame_count(), (s, (round(col.x, 3), round(col.y, 3), round(col.z, 3)),
+                                                (lo.x, lo.y, hi.x, hi.y))))
         return out
     monkeypatch.setattr(imgui, "text_colored", text_colored)
 
     def lines(page=None) -> list[tuple[str, tuple, tuple]]:
+        """What the frame drawn last shows, once its reads are in."""
         shown.clear()
         frame(panel, page)
-        return list(shown)
+        last = max((n for n, _ in shown), default=0)
+        return [x for n, x in shown if n == last]
 
     def footer(page=None):
         return [x for x in lines(page) if x[0].startswith("·  ")]
@@ -373,7 +383,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     lrn.said("said while the panel was hidden")
     clock[0] += 30.0
     frame(panel)
-    ui_desk.click(panel, d3)
+    _desk_click(panel, d3)
     assert panel.open
     (said,) = footer()
     assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0]
@@ -494,11 +504,11 @@ def _fine_is_no_target(rig, monkeypatch, tmp_path):
     c = _fine_control()
     before = len(table.bindings)
     assert "tenth" in desks.mappable(table, c.source)
-    ui_desk.click(panel, c)
+    _desk_click(panel, c)
     frame(panel)
     assert deck_of(panel).learn.control is None and desks.FINE_OWNS in deck_of(panel).learn.last
     deck_of(panel).learn.arm("shape.1.speed", "desk")
-    ui_desk.click(panel, c)
+    _desk_click(panel, c)
     frame(panel)
     assert len(table.bindings) == before and deck_of(panel).learn.learning == "shape.1.speed"
     deck_of(panel).learn.arm(None)

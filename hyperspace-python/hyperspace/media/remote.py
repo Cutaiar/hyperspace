@@ -293,7 +293,8 @@ class Pictures:
     a `GraphOut` or None; `glyphs(ctx)` makes the shape glyphs' atlas
     (`glyphs.ShapeGlyphs`); `done()` is called as the seam closes, its
     readers closed. `attach(share)` is the client's: `share(kind,
-    pid, ids, page)` asks the engine (`Surface.share_picture`)."""
+    pid, ids, page)` asks the engine (`Surface.share_picture`), None while
+    its answer is on its way, which is asked again at the next `frame`."""
 
     def __init__(self, open_feed: Callable[[str, Pace | None], Any], *, ctx: Any = None,
                  textures: Any = None, graph: GraphOut | None = None, pattern: bool = False,

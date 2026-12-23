@@ -406,6 +406,7 @@ def test_a_missing_device_is_said_on_output_the_graph_head_and_system(rig, monke
     want = [graphview.WINDOW_WANTED.format(n=n) for n in (5, 6)]
     landed(p)                       # a panel process reads the patch's change a frame later
     assert ui_graph.window_wants(p) == want
+    frame(p, "output")             # its reads in, so the frame recorded draws it once
     texts.clear()
     said = [f"·  {w}" for w in want]        # the footer's standing warnings, on every view
     frame(p, "output")             # the focused section says them; the footer has them too

@@ -9,6 +9,7 @@ import copy
 from types import SimpleNamespace as NS
 
 from support.ui_shell import build_rig, landed, page_frame
+from support.wire import heard
 
 from hyperspace import ui_client
 from hyperspace.hands import core
@@ -34,7 +35,7 @@ def test_mirror_copies_the_feel_onto_the_twin_as_the_setup_would(tmp_path):
         core.mirror(want, src.name)
         client = ui_client.of(rig.panel)
         _frames(rig)
-        a = client.hands()["axes"][0]
+        a = heard(client, client.hands)["axes"][0]
         hp._mirror(client, a)
         _frames(rig)
         assert settings.axes == want.axes
@@ -47,11 +48,11 @@ def test_a_hand_rows_gate_is_the_tables_gate_and_solo_the_trackers_verb(tmp_path
         ro.names["hand"], ro.labels["hand"], ro.gates["hand"] = lay.index, lay.names, lay.gates
         rig.router.table.set_routes([Binding("hand:right.y", BRIGHT, "position", 1.0)])
         client = ui_client.of(rig.panel)
-        rows = [r for r in client.rows(BRIGHT)["routes"] if r["scheme"] == "hand"]
+        rows = [r for r in heard(client, lambda: client.rows(BRIGHT))["routes"] if r["scheme"] == "hand"]
         hp._gate(client, BRIGHT, rows, "hand:right.pinch.index")
         _frames(rig)
         assert rig.router.table.routes_to(BRIGHT)[0].when == "hand:right.pinch.index"
-        h = client.hands()
+        h = heard(client, client.hands)
         hp._tell(client, h, "solo", axis=2)
         _frames(rig)
         assert rig.panel.hands.solo == 2
@@ -62,9 +63,10 @@ def test_a_panel_with_no_client_of_its_hosts_reads_the_hands_and_a_ghosts_error(
         del rig.panel.__dict__["client"]            # a tool's panel: its own client
         rig.panel.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error="ghost: no GL")})
         client = ui_client.of(rig.panel)
-        h = client.hands()
+        h = heard(client, client.hands)
         assert h["role"] == "hands" and h["tracker"]["status"] == "tracking"
-        assert client.render_error("ghost:hands.1") == "ghost: no GL"
+        assert heard(client, lambda: client.render_error("ghost:hands.1")) == "ghost: no GL"
+        client.hands()                              # asked this frame, as the page asks it each frame
         rig.panel.hands = None
         landed(rig.panel)       # the tracker's going is read the frame after, as any read is
         assert client.hands()["tracker"] is None and client.hands()["axes"]

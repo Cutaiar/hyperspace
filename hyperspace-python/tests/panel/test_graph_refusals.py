@@ -12,8 +12,9 @@ from support.ui_shell import (
     deck_of,
     rig,  # noqa: F401
 )
+from support.wire import heard
 
-from hyperspace import graphview, ui_graph, ui_routing
+from hyperspace import graphview, ui_client, ui_graph, ui_routing
 from hyperspace.learn import Learn
 from hyperspace.params import part_of
 from hyperspace.routing import Binding
@@ -53,13 +54,15 @@ def _add_route(rig):  # noqa: F811
 
 def _route_from_items(rig):  # noqa: F811
     panel, reg = rig.panel, rig.reg
-    assert ui_graph.route_from_items(panel, reg["band.analyzer.gain"]) is None
-    assert ui_graph.route_from_items(panel, reg["shape.1.bright"])
+    c = ui_client.of(panel)
+    assert heard(c, lambda: ui_graph.route_from_items(panel, reg["band.analyzer.gain"])) is None
+    assert heard(c, lambda: ui_graph.route_from_items(panel, reg["shape.1.bright"]))
 
 
 def _pickers(rig):  # noqa: F811
     panel, reg = rig.panel, rig.reg
-    for offered in (ui_routing._targets(panel), ui_routing._desk_targets(panel)):
+    c = ui_client.of(panel)
+    for offered in (heard(c, lambda: ui_routing._targets(panel)), heard(c, lambda: ui_routing._desk_targets(panel))):
         assert offered and not [p for p in offered if part_of(reg[p["id"]]) == "shared_meta"]
     gain = reg["band.analyzer.gain"]
     assert not ui_routing.route_target(gain) and not ui_routing.desk_target(gain)

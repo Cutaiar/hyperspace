@@ -15,6 +15,7 @@ from support.meta_controller import DESK, _pointed
 from support.midi import note, push, rig, shift  # noqa: F401 — `rig` is a fixture
 from support.ui_shell import page_frame
 from support.undo import boot
+from support.wire import heard
 
 from hyperspace import (
     apc40,
@@ -125,7 +126,7 @@ def _read(ui_rig) -> dict:
     """The sequencer as the panel's client reads it, a frame on (what it sent landed)."""
     c = ui_client.of(ui_rig.panel)
     c.frame()
-    return c.sequencer()
+    return heard(c, c.sequencer)
 
 
 def _undo(rig):
@@ -441,6 +442,8 @@ def test_learn_never_takes_a_page_control_and_leaving_restores_all(request, scen
 def _a_click_toggles_a_step_and_is_undoable(ui_rig):
     u, settle = _undo(ui_rig)
     depth = len(u.stack)
+    c = ui_client.of(ui_rig.panel)
+    heard(c, lambda: (ui_seq.reading(ui_rig.panel), c.view("seq.3.5")))    # the grid's reads, as drawn
     try:
         assert ui_seq.toggle_step(ui_rig.panel, 2, 4)
         _read(ui_rig)

@@ -260,6 +260,7 @@ class PanelClient:
     _decks: tuple[dict[str, Any] | None, ...]
     _wants: tuple[dict[str, Any], ...]
     _groups: dict[tuple[str, str], dict[str, Any] | None]
+    _waiting: set[str]
     answers: list[tuple[Asked, Callable[[Reply], Any] | None, Reply]]
     _dry: Dry
 
@@ -328,6 +329,10 @@ class PanelClient:
     # ---- the frame ----
 
     def frame(self) -> None:
+        ahead = getattr(self.api, "ask_subscription", None)
+        want = tuple(sorted(self.asked))
+        if ahead is not None and want != self.watching and want != self.__dict__.get("_subscribed"):
+            ahead(want)                         # sent before the landing poll: answered within it
         if self.lands:
             self._ticks += 1 / 60
             self.device.poll(1 / 60, self._ticks)
@@ -472,6 +477,14 @@ class PanelClient:
             return self.api.read_now(name, self.me, *args, **kwargs)
         return getattr(self.api, name)(self.me, *args, **kwargs)
 
+    def _acted(self, name: str, *args: Any) -> Any:
+        """The engine's read `name` that a click or a key press decides by: the
+        mirror's answer, or, where a panel in its own process has none yet,
+        asked at once (`_read`'s `now`), so the act waits for it rather than
+        come to nothing."""
+        got = getattr(self.api, name)(self.me, *args)
+        return self._read(name, *args, now=True) if not_yet(got) else got
+
     def library(self, group: str, *, dirty: bool = True, now: bool = False) -> dict[str, Any] | None:
         """Library group `group` as a strip shows it (`Surface.library`), whether
         it has moved off its patch only with `dirty`; `now`: asked at once
@@ -500,12 +513,15 @@ class PanelClient:
         got = self.api.folders(self.me)
         return got if isinstance(got, list) else None
 
-    def recent(self) -> list[str] | None:
+    def recent(self, *, opened: bool = False) -> list[str] | None:
         """This Mac's recent loadable patches, the newest first
-        (`Surface.recent`). It reads the disk: asked when a start screen
-        opens. None: refused."""
-        got = self.api.recent(self.me)
-        return got if isinstance(got, list) else None
+        (`Surface.recent`), none when refused. It reads the disk: asked when
+        a start screen opens; `opened`, as the palette opens (`_acted`).
+        None: not heard yet by a panel in its own process."""
+        got = self._acted("recent") if opened else self.api.recent(self.me)
+        if not_yet(got):
+            return None
+        return got if isinstance(got, list) else []
 
     def trash(self) -> list[dict[str, str]] | None:
         """The files the trash holds, newest first (`Surface.trash`). It lists a
@@ -523,8 +539,9 @@ class PanelClient:
     def key_fires(self, key: str, held: frozenset[str], beside: frozenset[str] = frozenset()) -> bool:
         """Does the live table fire on `key` pressed with the modifiers `held`,
         settled with the modifiers `beside` the panel's own rows on the key name
-        (`Surface.key_fires`)? A refused ask fires nothing."""
-        return self.api.key_fires(self.me, key, sorted(held), sorted(beside)) is True
+        (`Surface.key_fires`)? Asked as the key is pressed (`_acted`). A
+        refused ask fires nothing."""
+        return self._acted("key_fires", key, sorted(held), sorted(beside)) is True
 
     def key_chords(self) -> list[tuple[str, frozenset[str]]]:
         """The live table's key rows as (key name, modifiers) (`Surface.key_chords`)."""
@@ -867,12 +884,12 @@ class PanelClient:
             self._desk = (got if isinstance(got, dict) else None,)
         return self._desk[0]
 
-    def desk_control(self, source: str | None = None) -> dict[str, Any] | None:
+    def desk_control(self, source: str | None = None, *, clicked: bool = False) -> dict[str, Any] | None:
         """What a click on desk control `source` would do (`Surface.desk_control`),
-        read at once; with none, the picked control's, read once a frame. None:
-        no Learn."""
+        read at once; `clicked`: as the click lands (`_acted`). With none, the
+        picked control's, read once a frame. None: no Learn."""
         if source is not None:
-            got = self.api.desk_control(self.me, source)
+            got = self._acted("desk_control", source) if clicked else self.api.desk_control(self.me, source)
             return got if isinstance(got, dict) else None
         if not self._picked:
             got = self.api.desk_control(self.me)

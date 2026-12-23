@@ -9,6 +9,7 @@ GRAPH, and of the selection on each kind of node the rig's frame holds."""
 from __future__ import annotations
 
 import os
+from types import SimpleNamespace
 
 import pytest
 from support.ui_shell import (
@@ -21,7 +22,7 @@ from support.ui_shell import (
 )
 from support.wire import WIRE_ENV, wire_clients
 
-from hyperspace import ui_client, ui_pane
+from hyperspace import ui, ui_client, ui_pane
 from hyperspace.surface.wire import remote
 
 FRAMES = 6          # frames each view is drawn: its first open, and its answers coming in
@@ -87,5 +88,16 @@ def test_no_view_waits_for_a_read_on_its_first_open(tmp_path, wired, waits):
     by: dict[str, list[str]] = {}
     for view, what in seen:
         by.setdefault(view, []).append(what)
-    print("WAITS", {v: (len(w), w) for v, w in by.items()})
     assert not by, by
+
+
+def test_a_placeholder_control_is_drawn_empty_and_writes_nothing():
+    sent: list = []
+    panel = ui.Panel.__new__(ui.Panel)
+    panel.client = SimpleNamespace(send=lambda *a, **k: sent.append(a), drag=lambda *a, **k: sent.append(a))
+    v = ui_client.ParamView(ui_client.placeholder("shape.1.bright"), ui_client.EMPTY)
+    assert v.placeholder and v.label == "" and v.norm == 0.0 and v.text() == ""
+    panel._set(v, {"norm": 0.5})
+    panel._set(v, {"norm": 0.5}, drag="k")
+    panel._press(v)
+    assert sent == []

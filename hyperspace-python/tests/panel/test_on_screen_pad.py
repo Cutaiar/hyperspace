@@ -13,6 +13,7 @@ from support.totem import DT
 from support.totem import FakePad as MotionPad
 from support.totem import rig as totem_rig
 from support.ui_shell import NARROW_CONTROL, deck_of, frame, rig  # noqa: F401 — the panel fixture
+from support.wire import heard
 
 from hyperspace import gamepad, params, routing, ui_client, ui_pad, ui_pad_lab, ui_pad_views
 from hyperspace.app import CONTROL_SIZE
@@ -64,9 +65,16 @@ def _panel_of(reg, pad, dev=None, router=None):
 
 
 def _fresh(panel):
-    """The client's next frame: what it reads once a frame is read again."""
-    ui_client.of(panel)
+    """The client's next frame: what it reads once a frame is read again,
+    the pad window's read heard."""
     ui_client.frame(panel)
+    _pad_heard(panel)
+
+
+def _pad_heard(panel):
+    """The pad window's read of a panel made just now, heard (`support.wire.heard`)."""
+    c = ui_client.of(panel)
+    heard(c, c.pad)
 
 
 def _reading(panel, **over):
@@ -129,7 +137,8 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
     row = table.add(Binding("axis:LX", "shape.1.bright", "push", 0.5))
     _fresh(panel)
     b = ui_pad.mapped(panel)["axis:LX"]
-    assert ui_pad.says(panel, lx, b) == deck_of(panel).reg["shape.1.bright"].label
+    said = heard(ui_client.of(panel), lambda: ui_pad.says(panel, lx, b))   # its param's description in
+    assert said == deck_of(panel).reg["shape.1.bright"].label
     table.remove(row)
 
     # a Joy-Con's stick with the totem off says what it does, and shows no dial
@@ -137,6 +146,7 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
     jc = _panel_of(reg, pad, dev)
     pad.frame()
     dev.act(router)
+    _pad_heard(jc)
     assert ui_pad._stick_quiet(jc, "axis:LX") and ui_pad._stick_quiet(jc, "axis:L.NE")
     assert not ui_pad._stick_quiet(jc, "axis:RX") and not ui_pad._stick_quiet(jc, "pad:LSTICK")
     assert ui_pad.built_in(jc, "axis:LX") and not ui_pad.built_in(jc, "axis:LT")
@@ -155,6 +165,7 @@ def test_a_free_control_shows_the_apps_built_in_job_in_grey(rig):  # noqa: F811
         reg2, _, router2, _ = _layout_rig()
         asleep = types.SimpleNamespace(on=False, controller=spec)
         sleeping = _panel_of(reg2, asleep, router=router2)
+        _pad_heard(sleeping)
         assert ui_pad._model(sleeping) is models.MODELS[spec]
         assert ui_pad.mapped(sleeping)[source].target == target
 
@@ -372,6 +383,7 @@ def test_where_nanovg_cannot_draw_the_room_says_why(rig, monkeypatch):  # noqa: 
 def test_the_totems_word_reads_its_state_and_a_click_switches_it_through_the_client():
     reg, state, _ = totem_rig()
     panel = _panel_of(reg, None)
+    _pad_heard(panel)
     assert ui_pad.totem_word(ui_pad._read(panel)["totem"])[0] == "totem off"
     assert not ui_pad._is_on(panel, "totem.on")
     ui_pad._switch(panel, "totem.on", True, "totem on")

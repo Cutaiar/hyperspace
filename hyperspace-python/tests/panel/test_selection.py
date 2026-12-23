@@ -14,6 +14,7 @@ from support.pad_learn import ScriptedPad
 from support.ui_pane import _st
 from support.ui_shell import answered, build_rig, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import settled
 
 from hyperspace import (
     app,
@@ -360,11 +361,15 @@ def _pad_pane(panel, pad):
     frame(panel, "graph")
     st = ui_graph._state(panel)
     n = graphview.VNode("device:pad", "device", "pad", ref=graphview.NodeRef(kind="gamepad", primary=True))
-    imgui.new_frame()
-    imgui.begin("side", None)
-    ui_graph._node_side(panel, st, st["view"], n)
-    imgui.end()
-    imgui.end_frame()
+
+    def draw() -> None:
+        ui_client.frame(panel)
+        imgui.new_frame()
+        imgui.begin("side", None)
+        ui_graph._node_side(panel, st, st["view"], n)
+        imgui.end()
+        imgui.end_frame()
+    settled(panel, draw)
 
 
 def test_a_selected_pad_node_sets_its_dial_readings(tmp_path, monkeypatch):

@@ -7210,8 +7210,8 @@ def _switch_block(panel, view: graphmodel.View, n: graphmodel.VNode) -> None:
     other rows."""
     pid = side_words(n).switch
     v = panel._view_of(pid) if pid else None
-    if v is None:
-        return
+    if v is None or v.placeholder:
+        return                          # none, or its choices not heard yet
     try:
         cur = int(v.value)
     except (TypeError, ValueError):

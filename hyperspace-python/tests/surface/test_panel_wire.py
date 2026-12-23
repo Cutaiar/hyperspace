@@ -420,11 +420,43 @@ def test_the_client_knows_it_is_a_panel_in_its_own_process(over, served):
     assert here.remote is False
 
 
-def test_a_shared_picture_is_asked_over_the_picture_op(over):
-    got = over.api.share_picture(over.pc.me, "output", "1")
-    assert isinstance(got, (dict, Refusal))          # no publisher on this machine: refused in words
-    if isinstance(got, Refusal):
+def test_a_shared_picture_is_asked_over_the_picture_op_without_waiting(over, monkeypatch):
+    waits = _waits(over, monkeypatch)
+    assert remote.is_not_yet(over.api.share_picture(over.pc.me, "output", "1"))
+    got = _heard(over, lambda: over.api.share_picture(over.pc.me, "output", "1"))
+    assert isinstance(got, (dict, Refusal)) and not remote.is_not_yet(got)
+    if isinstance(got, Refusal):                     # no publisher on this machine: refused in words
         assert got.words
+    assert waits == []
+
+
+def test_the_feed_is_subscribed_without_waiting_and_answered_once_for_the_ids_asked(over, monkeypatch):
+    waits = _waits(over, monkeypatch)
+    assert remote.is_not_yet(over.api.subscribe(over.pc.me, [BRIGHT]))
+    sent = over.conn.requests
+    assert remote.is_not_yet(over.api.subscribe(over.pc.me, [BRIGHT]))
+    assert over.conn.requests == sent                # asked once for the same ids
+    got = _heard(over, lambda: over.api.subscribe(over.pc.me, [BRIGHT]))
+    assert got["ids"] == [BRIGHT] and over.api.watched == {BRIGHT}
+    assert waits == []
+
+
+def test_graphs_first_view_is_not_yet_and_comes_without_waiting(over, monkeypatch):
+    waits = _waits(over, monkeypatch)
+    assert remote.is_not_yet(over.api.graph(over.pc.me, []))
+    got = _heard(over, lambda: over.api.graph(over.pc.me, []))
+    assert got is not None and not isinstance(got, Refusal)
+    assert waits == []
+
+
+def test_dropped_files_are_taken_without_waiting_and_handed_out_once(over, monkeypatch):
+    waits = _waits(over, monkeypatch)
+    with over.served.held():
+        over.served.api.__dict__.setdefault("drops", {})[over.pc.me.id] = ["/tmp/a.png"]
+    assert remote.is_not_yet(over.api.take_dropped(over.pc.me))
+    assert _heard(over, lambda: over.api.take_dropped(over.pc.me)) == ["/tmp/a.png"]
+    assert _heard(over, lambda: over.api.take_dropped(over.pc.me)) == []
+    assert waits == []
 
 
 def test_an_answer_waited_on_past_its_time_is_a_timeout_and_a_lost_graph_read_is_asked_again(over):
