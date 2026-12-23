@@ -564,7 +564,9 @@ def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
         assert ui_loadable.MORE_DOT not in rects          # saved: nothing to say
 
         r.reg["shape.1.bright"].set(0.37)
-        d.run(d.wait(int(ui_loadable.LIST_POLL * 60) + 4))   # the dot is on the poll cadence
+        # the dot is on the poll cadence, and a panel in its own process answers a poll
+        # from its mirror: the edit shows at the poll after the one that asked for it
+        d.run(d.wait(2 * int(ui_loadable.LIST_POLL * 60) + 4))
 
         dot = rects[ui_loadable.MORE_DOT]
         arrow = d.rect(ui_loadable.MORE_ID)

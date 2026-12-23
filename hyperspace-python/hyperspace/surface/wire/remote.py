@@ -29,9 +29,12 @@ the panel still asks it (within `LAPSE_FRAMES`). `ages` says how long each
 read the panel asks now has gone without a fresh answer.
 
 A read not asked for
-`FORGET_FRAMES` frames is let go, and one not asked for `LAPSE_FRAMES`
-(a read on a poll's cadence) is read afresh when it is asked again, its
-answer being as old as its last ask. What the panel keeps itself across frames
+`FORGET_FRAMES` frames is let go. One asked on a poll's cadence is answered
+from the mirror and refreshed beside it, its answer as old as its last ask.
+One not asked for both `LAPSE_FRAMES` frames and `LAPSE_S` (its page was
+away) is read afresh when it is asked again: the frames keep a stalled loop
+from lapsing every read at once, the seconds a poll from lapsing at all.
+What the panel keeps itself across frames
 (a description, `describe`) is not asked again after its first answer, and
 is let go when an event may have changed it
 (`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
@@ -97,7 +100,9 @@ QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listene
 LOG_MAX = 10_000       # events kept until the panel reads them
 STOP_LOOK_S = 0.05     # how often a wait for an answer looks whether the panel is going
 FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
-LAPSE_FRAMES = 30      # …and one not asked for this many is read afresh when asked again
+LAPSE_FRAMES = 30      # …and one not asked for this many is no longer refreshed, and
+LAPSE_S = 2.0          # …after this long too, is read afresh; longer than any page's poll
+_clock = time.monotonic                 # when a read was last asked (`LAPSE_S`)
 # the events after which a description the panel keeps may be out of date
 STALE = ("graph", "params", "patch", "gap")
 KEPT_BY_CLIENT = ("describe",)    # reads the panel keeps itself across frames
@@ -394,14 +399,15 @@ def _unfit(answer: Any) -> bool:
 
 class _Read:
     """A read as the panel last asked it: its request and its answer, the
-    panel frame it was last asked in (`frame`), when the engine last reached
+    panel frame and time it was last asked (`frame`, `at`), when the engine last reached
     it (`turn`) and last answered it afresh (`fresh`), `time.monotonic`."""
 
-    __slots__ = ("answer", "asked", "frame", "fresh", "name", "pending", "spec", "turn")
+    __slots__ = ("answer", "asked", "at", "frame", "fresh", "name", "pending", "spec", "turn")
 
     def __init__(self, name: str, spec: list[Any], answer: Any, frame: int):
         self.name, self.spec, self.answer, self.frame = name, spec, answer, frame
         self.asked = True
+        self.at = _clock()
         self.pending = False            # its answer is a stand-in until the refresh brings it
         self.fresh = self.turn = time.monotonic()
 
@@ -547,11 +553,12 @@ class RemoteSurface:
             del self.kept[key]               # what it lacked may be there now: asked afresh
             r = None
         if (r is not None and not r.asked and r.frame < self.frames - LAPSE_FRAMES
+                and _clock() - r.at > LAPSE_S
                 and name not in KEPT_BY_CLIENT and name not in ONCE):
             del self.kept[key]               # its answer is as old as its last ask: asked afresh
             r = None
         if r is not None:
-            r.asked, r.frame = True, self.frames
+            r.asked, r.frame, r.at = True, self.frames, _clock()
             if name in ONCE:
                 out, r.answer = r.answer, ONCE[name]
                 return out
