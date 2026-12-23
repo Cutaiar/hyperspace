@@ -11,6 +11,11 @@ finished on this Mac. That run is not repeated here; §2 says what is reused.
 
 ## 1. Rules for the whole run
 
+- **The owner's home.** The show checks need the show's own set-up, so this
+  run uses the real `~/Hyperspace` with the owner's consent, an exception to
+  CHECKPOINT's standing rule for this run only. In it, read only the engine's
+  log and the stall log, and write nothing: no patch, no library file, no
+  `machine.json`. B6's suite uses its own scratch home.
 - **Measure, don't fix.** Change no code, no `machine.json`, no library, no
   patch and no setting. Moving a cache aside to time a cold start is allowed,
   and is put back after.
@@ -101,8 +106,10 @@ Also record:
    - every other section.
 
    For each, record the panel's longest frame from `probe panels`. The last run
-   had HANDS at about 900 ms and SEQ at about 750 ms. The pass line is no panel
-   frame over 100 ms.
+   had HANDS at about 900 ms and SEQ at about 750 ms; after #895, on a busy
+   Mac, it had 66–166 ms. The pass line for a section's **first** open is
+   200 ms (the owner's ruling: what is left is DEBT `panel-first-reads-wait`).
+   Every later visit, and every other panel frame, keeps M1's 100 ms line.
 2. **Start and restart stalls.** The panel's worst frame when it starts, and
    again after it is killed and restarts. These were about 1.05 s and 0.82 s
    before #878. Record `cpu_ms`, `preempted` and `load` for each.
