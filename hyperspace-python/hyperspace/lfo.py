@@ -155,6 +155,20 @@ def synced_cycles(mode: int, division: int, lfo_id: int, tempo,
     return lf.cycles, (mode, lfo_id, tempo.epoch, lf.sync, lf.restarts)
 
 
+def cycles_gone(lock: tuple | None, mode: int, division: int, lfo_id: int,
+                sources: tuple) -> tuple[float, tuple | None]:
+    """The cycles a synced node's source (`sources`: the tempo clock and the
+    LFO bank) went since `lock` was read, and the lock to keep for the next
+    read. 0 on a source newly chosen, restarted or triggered, and where there
+    is none."""
+    got = synced_cycles(mode, division, lfo_id, *sources)
+    if got is None:
+        return 0.0, None
+    cycles, key = got
+    gone = cycles - lock[1] if lock is not None and lock[0] == key else 0.0
+    return gone, (key, cycles)
+
+
 def declare_clock(reg, pre: str, label: str, bind, group: str) -> None:
     """The params every synced node clock has, ``<pre>.clock`` / ``.division`` /
     ``.lfo``; `bind(key)` gives a key's (get, set). The last two are kept as

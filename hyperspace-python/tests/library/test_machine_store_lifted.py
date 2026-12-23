@@ -138,3 +138,78 @@ def test_the_tool_lifts_this_macs_files_with_no_library_there(tmp_path, monkeypa
     backups = sorted(p.name for p in home.iterdir())
     assert tool.main([*away, "--apply", "--closed"], running=lambda: (False, "")) == 2
     assert sorted(p.name for p in home.iterdir()) == backups
+
+
+def test_config_toml_carries_the_library_path_into_the_store_and_stays(tmp_path):
+    """The library root lived in ``config.toml``'s ``[library] path``, which the app no
+    longer reads: without it in the store nothing is listed and every save is refused.
+    The lift carries it, and leaves the file for an older build."""
+    home = tmp_path / "home"
+    home.mkdir()
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    (home / "config.toml").write_text(
+        f'[library]\npath = "{shared}"\n\n[output]\ncontrol_monitor = 2\n'
+        '[[output.screens]]\nname = "projector"\nmonitor = 1\n')
+    assert Library(home, period=0.0).home == home           # no library: the home is none
+    got, problems = lift.plan(home)
+    assert got is not None and problems == []
+    assert got.files == []                                  # config.toml is not one of them
+    _kept, problems = lift.write(got)
+    assert problems == []
+    assert (home / "config.toml").is_file()
+    assert _doc(home) == {
+        "schema": SCHEMA,
+        "library": {"path": str(shared)},
+        "output": {"control_monitor": 2, "screens": {"1": {"name": "projector",
+                                                           "monitor": 1}}}}
+    from hyperspace import config
+
+    cfg = config.load(home)
+    assert cfg["library"]["path"] == str(shared)
+    assert cfg["output"]["control_monitor"] == 2
+    assert cfg["output"]["screens"][0]["name"] == "projector"
+    assert lift.plan(home) == (None, [])                    # a second run: nothing
+
+
+def test_the_store_wins_over_config_toml_and_there_is_then_nothing_to_lift(tmp_path):
+    machinestore.write(tmp_path, LIBRARY, {"path": "/mine"})
+    (tmp_path / "config.toml").write_text('[library]\npath = "/theirs"\n')
+    assert lift.plan(tmp_path) == (None, [])        # the store already says it
+    assert _doc(tmp_path) == {"schema": SCHEMA, "library": {"path": "/mine"}}
+
+
+def test_a_config_toml_that_sets_no_library_path_carries_no_key(tmp_path):
+    """``path = ""`` is no library, which no key says, so there is nothing to lift."""
+    (tmp_path / "config.toml").write_text('[library]\npath = ""\n')
+    assert lift.plan(tmp_path) == (None, [])
+    assert not (tmp_path / FILE).exists()
+
+
+def test_a_config_toml_that_will_not_parse_is_said_and_stops_nothing(tmp_path):
+    (tmp_path / "last_show").write_text("rig\n")
+    (tmp_path / "config.toml").write_text("[library\n")
+    got, problems = lift.plan(tmp_path)
+    assert got is not None and len(problems) == 1 and "not read as TOML" in problems[0]
+    lift.write(got)
+    assert _doc(tmp_path) == {"schema": SCHEMA, "library": {"last_install": "rig"}}
+
+
+def test_an_older_config_toml_is_lifted_by_the_earlier_step_and_carried_on_the_next_run(tmp_path):
+    """`machine.config_text` rewrites an older form in the same run, so its sections
+    reach the store on the run after: this run carries none of them and stops nothing
+    (the tool's own config step is what says to run it again)."""
+    (tmp_path / "config.toml").write_text('[overlay]\ncontrol_monitor = 1\n')
+    (tmp_path / "last_show").write_text("rig\n")
+    got, problems = lift.plan(tmp_path)
+    assert got is not None and problems == []   # an older form is no trouble
+    assert "run the tool again" in "; ".join(got.notes)
+    from tools.migration import machine
+
+    text, _said = machine.config_text((tmp_path / "config.toml").read_text())
+    (tmp_path / "config.toml").write_text(text)
+    got, problems = lift.plan(tmp_path)
+    assert got is not None and problems == []
+    lift.write(got)
+    assert _doc(tmp_path) == {"schema": SCHEMA, "library": {"last_install": "rig"},
+                              "output": {"control_monitor": 1}}
