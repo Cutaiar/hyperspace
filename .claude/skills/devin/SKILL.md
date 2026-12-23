@@ -16,16 +16,16 @@ of its own (a connector or plugin), use those and tell the owner this skill
 can be deleted.
 
 ```bash
-S=.claude/skills/devin/devin.sh
+S="$(git rev-parse --show-toplevel)/.claude/skills/devin/devin.sh"
 
 # Start a session. Prints its id and url: give the owner the url.
-$S devin_session_create '{"repos": ["cutaiar/hyperspace"], "sessions": [
+"$S" devin_session_create '{"repos": ["cutaiar/hyperspace"], "sessions": [
   {"title": "QA the save panel", "prompt": "..."}]}'
 
-$S devin_session_search   '{"session_ids": ["<id>"]}'                 # status, cost
-$S devin_session_interact '{"action": "get_messages", "session_id": "<id>"}'
-$S devin_session_interact '{"action": "message", "session_id": "<id>", "message": "..."}'
-$S devin_session_interact '{"action": "terminate", "session_id": "<id>"}'
+"$S" devin_session_search   '{"session_ids": ["<id>"]}'                 # status, cost
+"$S" devin_session_interact '{"action": "get_messages", "session_id": "<id>"}'
+"$S" devin_session_interact '{"action": "message", "session_id": "<id>", "message": "..."}'
+"$S" devin_session_interact '{"action": "terminate", "session_id": "<id>"}'
 ```
 
 ## The prompt

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Call one tool on the Devin MCP server and print its text result.
+# Call one tool on the Devin MCP server and print its text result. Exits
+# nonzero when the server sends no reply or the tool reports an error.
 #   devin.sh <tool> [json-arguments]
 # The cloud environment's proxy replaces the Authorization header with the
 # saved key for mcp.devin.ai; DEVIN_ORG_ID names the organization.
@@ -14,5 +15,8 @@ curl -sS --fail-with-body -m 120 https://mcp.devin.ai/mcp \
   -H 'Authorization: Bearer proxy-injected' \
   -H "X-Org-Id: $DEVIN_ORG_ID" \
   -d "$body" |
-  sed -n 's/^data: //p' |
-  jq -r 'if .error then "error: \(.error.message)" else .result.content[].text end'
+  sed -n 's/^data: \{0,1\}//p; /^{/p' |
+  jq -rse 'map(select(.id == 1))[0] // error("no reply from Devin")
+    | if .error then error(.error.message)
+      elif .result.isError then error(.result.content[0].text)
+      else .result.content[].text end'
