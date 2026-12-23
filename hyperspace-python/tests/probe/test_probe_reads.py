@@ -216,6 +216,19 @@ def test_a_panels_pid_is_the_only_ones_the_named_ones_or_refused_in_words(served
     conn.close()
 
 
+def test_with_none_named_the_panel_the_engine_supervises_comes_before_the_only_one_heard(
+        served, eng, panel):
+    _said(eng, panel, {"pid": 7})                 # a panel standing alone, the only one that reported
+    with served.held():
+        served.api.panels = SimpleNamespace(read=lambda: {"mode": "process", "state": "running", "pid": 99})
+    try:
+        assert probe.panel_pid(eng) == 99
+    finally:
+        with served.held():
+            served.api.panels = None
+    assert probe.panel_pid(eng) == 7
+
+
 def test_a_performer_may_not_read_the_probe(served):
     with Engine.connect(served.dir, name="telephone", read=False) as e:
         assert "probe" not in e.welcome.get("reads", [])
