@@ -364,11 +364,16 @@ class PanelClient:
     def take_dropped(self) -> list[str]:
         """The paths of the files dropped on an output window that the engine
         kept for this panel (`Surface.take_dropped`), asked only once an event
-        said there are some, for the panel's own intake (`ui_media`)."""
-        if not self.__dict__.pop("dropped", False):
+        said there are some, for the panel's own intake (`ui_media`). An ask
+        not answered (busy, timed out) is asked again at the next frame: the
+        engine keeps the paths until they are taken."""
+        if not self.__dict__.get("dropped", False):
             return []
         got = self.api.take_dropped(self.me)
-        return [str(p) for p in got] if isinstance(got, list) else []
+        if not isinstance(got, list):
+            return []
+        self.__dict__.pop("dropped", None)
+        return [str(p) for p in got]
 
     def keys(self, keys: dict[str, Any]) -> Refusal | None:
         """The panel window's keys this frame (`surface.keys`, a ``keys``
