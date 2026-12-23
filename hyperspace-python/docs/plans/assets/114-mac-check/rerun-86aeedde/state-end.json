@@ -1,0 +1,227 @@
+{
+  "decks": [
+    {
+      "deck": "deck 1 \u00b7 on air",
+      "on_air": true,
+      "yours": true,
+      "patch": "kinetic/kinetic-tunnel"
+    },
+    {
+      "deck": "deck 2 \u00b7 off air",
+      "on_air": false,
+      "yours": false,
+      "patch": null
+    }
+  ],
+  "devices": [
+    {
+      "role": "bridge",
+      "kind": "bridge",
+      "words": "bridge",
+      "status": "off",
+      "sources": 0,
+      "last": "",
+      "under": "",
+      "analyzer": false
+    },
+    {
+      "role": "ndi",
+      "kind": "ndi",
+      "words": "NDI in",
+      "status": "lost",
+      "sources": 0,
+      "last": "",
+      "under": "",
+      "analyzer": false
+    },
+    {
+      "role": "syphon",
+      "kind": "syphon",
+      "words": "syphon",
+      "status": "connected \u2014 4 feeds",
+      "sources": 0,
+      "last": "syphon:Python/hyperspace channel 1 a",
+      "under": "",
+      "analyzer": false
+    },
+    {
+      "role": "camera",
+      "kind": "camera",
+      "words": "camera",
+      "status": "connected \u2014 1 feed",
+      "sources": 0,
+      "last": "camera:FaceTime HD Camera",
+      "under": "",
+      "analyzer": false
+    },
+    {
+      "role": "control",
+      "kind": "control",
+      "words": "control",
+      "status": "connected",
+      "sources": 0,
+      "last": "2 clients  \u00b7  ipc:///Users/dallman/.hyperspace/control/cmd.sock  \u00b7  2.88 ms  \u00b7  1 not sent",
+      "under": "",
+      "analyzer": false
+    },
+    {
+      "role": "volt-276",
+      "kind": "audio-in",
+      "words": "audio in",
+      "status": "lost",
+      "sources": 0,
+      "last": "waiting for volt-276",
+      "under": "",
+      "analyzer": false
+    },
+    {
+      "role": "ac-drums",
+      "kind": "analyzer",
+      "words": "analyzer",
+      "status": "lost",
+      "sources": 6,
+      "last": "waiting for volt-276",
+      "under": "volt-276",
+      "analyzer": true
+    },
+    {
+      "role": "el-drums",
+      "kind": "analyzer",
+      "words": "analyzer",
+      "status": "lost",
+      "sources": 6,
+      "last": "waiting for volt-276",
+      "under": "volt-276",
+      "analyzer": true
+    },
+    {
+      "role": "bass",
+      "kind": "analyzer",
+      "words": "analyzer",
+      "status": "lost",
+      "sources": 6,
+      "last": "waiting for volt-276",
+      "under": "volt-276",
+      "analyzer": true
+    },
+    {
+      "role": "gtr",
+      "kind": "analyzer",
+      "words": "analyzer",
+      "status": "lost",
+      "sources": 6,
+      "last": "waiting for volt-276",
+      "under": "volt-276",
+      "analyzer": true
+    },
+    {
+      "role": "vox",
+      "kind": "analyzer",
+      "words": "analyzer",
+      "status": "lost",
+      "sources": 6,
+      "last": "waiting for volt-276",
+      "under": "volt-276",
+      "analyzer": true
+    },
+    {
+      "role": "analyzer",
+      "kind": "analyzer",
+      "words": "analyzer",
+      "status": "lost",
+      "sources": 6,
+      "last": "waiting for audio",
+      "under": "",
+      "analyzer": true
+    }
+  ],
+  "desk": [],
+  "undo": {
+    "deck": {
+      "undo": 3,
+      "redo": 0
+    },
+    "meta": {
+      "undo": 0,
+      "redo": 0
+    }
+  },
+  "footer": "",
+  "lines": {
+    "warning": "patch/kinetic/kinetic-tunnel: 7 unknown id(s): combine.1.speed, fade.1.speed, line.1.speed, rings.1.speed\u2026",
+    "error": "",
+    "status": "recording saved: hyperspace-hd-20261223-024742.mp4",
+    "said": {
+      "status": 5,
+      "warning": 2
+    },
+    "meta": "",
+    "where": [
+      [
+        "library: /Users/dallman/My Drive/Hyperspace",
+        false
+      ],
+      [
+        "machine: /Users/dallman/Hyperspace",
+        false
+      ]
+    ],
+    "machine": "/Users/dallman/Hyperspace",
+    "launch": "startup"
+  },
+  "alerts": {
+    "lines": [],
+    "dismissible": false
+  },
+  "people": [],
+  "analyzers": [
+    {
+      "id": "ac-drums",
+      "label": "acoustic drums",
+      "source": "volt-276",
+      "live": false,
+      "levels": [],
+      "peak": 0.0
+    },
+    {
+      "id": "el-drums",
+      "label": "electronic drums",
+      "source": "volt-276",
+      "live": false,
+      "levels": [],
+      "peak": 0.0
+    },
+    {
+      "id": "bass",
+      "label": "bass",
+      "source": "volt-276",
+      "live": false,
+      "levels": [],
+      "peak": 0.0
+    },
+    {
+      "id": "gtr",
+      "label": "guitar",
+      "source": "volt-276",
+      "live": false,
+      "levels": [],
+      "peak": 0.0
+    },
+    {
+      "id": "vox",
+      "label": "vocals",
+      "source": "volt-276",
+      "live": false,
+      "levels": [],
+      "peak": 0.0
+    },
+    {
+      "id": "analyzer",
+      "label": "analyzer",
+      "source": "audio",
+      "live": false,
+      "levels": [],
+      "peak": 0.0
+    }
+  ]
+}

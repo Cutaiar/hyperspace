@@ -1,0 +1,8 @@
+ 2:47  up 34 days,  7:53, 4 users, load averages: 20.04 22.66 24.03
+PID    COMMAND      %CPU  MEM   
+409    fseventsd    120.7 34G+  
+59281  mds_stores   82.4  405M+ 
+481    WindowServer 45.5  1012M+
+81694  duetexpertd  35.5  13M   
+0      kernel_task  16.1  10M-  
+2624   ghostty      13.0  460M+ 

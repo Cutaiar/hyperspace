@@ -1,0 +1,386 @@
+{
+  "frames": 1200,
+  "frame": {
+    "p50_ms": 16.541,
+    "p99_ms": 18.485,
+    "max_ms": 19.561
+  },
+  "stages": {
+    "input": {
+      "p50_ms": 0.247,
+      "p99_ms": 4.057,
+      "max_ms": 5.432,
+      "budget_ms": 0.3
+    },
+    "setters": {
+      "p50_ms": 2.439,
+      "p99_ms": 11.068,
+      "max_ms": 12.655,
+      "budget_ms": 3.0
+    },
+    "pass": {
+      "p50_ms": 1.195,
+      "p99_ms": 1.453,
+      "max_ms": 2.877,
+      "budget_ms": 1.5
+    },
+    "render": {
+      "p50_ms": 4.155,
+      "p99_ms": 5.931,
+      "max_ms": 8.812,
+      "budget_ms": 5.0
+    },
+    "panel": {
+      "p50_ms": 0.001,
+      "p99_ms": 0.004,
+      "max_ms": 0.006,
+      "budget_ms": 4.0
+    },
+    "deferred": {
+      "p50_ms": 0.009,
+      "p99_ms": 0.021,
+      "max_ms": 0.026,
+      "budget_ms": 2.0
+    },
+    "swap": {
+      "p50_ms": 8.526,
+      "p99_ms": 12.95,
+      "max_ms": 14.192,
+      "budget_ms": null
+    }
+  },
+  "hitches": 256,
+  "pressure": 0.456,
+  "gpu_ms": {},
+  "hitch_rows": [
+    {
+      "at": 2472335.41,
+      "ms": 15.597,
+      "stages": {
+        "input": 4.091,
+        "setters": 2.369,
+        "pass": 1.113,
+        "render": 3.614,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 4.4
+      },
+      "over": [
+        "input"
+      ]
+    },
+    {
+      "at": 2472335.61,
+      "ms": 15.38,
+      "stages": {
+        "input": 0.246,
+        "setters": 0.442,
+        "pass": 1.305,
+        "render": 5.548,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 7.827
+      },
+      "over": [
+        "render"
+      ]
+    },
+    {
+      "at": 2472335.677,
+      "ms": 15.885,
+      "stages": {
+        "input": 0.265,
+        "setters": 3.07,
+        "pass": 1.124,
+        "render": 4.811,
+        "panel": 0.002,
+        "deferred": 0.014,
+        "swap": 6.595
+      },
+      "over": [
+        "setters"
+      ]
+    },
+    {
+      "at": 2472335.844,
+      "ms": 15.972,
+      "stages": {
+        "input": 0.266,
+        "setters": 3.033,
+        "pass": 1.2,
+        "render": 4.369,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 7.091
+      },
+      "over": [
+        "setters"
+      ]
+    },
+    {
+      "at": 2472335.91,
+      "ms": 15.141,
+      "stages": {
+        "input": 4.069,
+        "setters": 2.507,
+        "pass": 1.226,
+        "render": 4.395,
+        "panel": 0.001,
+        "deferred": 0.013,
+        "swap": 2.927
+      },
+      "over": [
+        "input"
+      ]
+    },
+    {
+      "at": 2472336.11,
+      "ms": 17.197,
+      "stages": {
+        "input": 0.239,
+        "setters": 11.127,
+        "pass": 1.269,
+        "render": 4.518,
+        "panel": 0.001,
+        "deferred": 0.013,
+        "swap": 0.027
+      },
+      "over": [
+        "setters"
+      ]
+    },
+    {
+      "at": 2472336.26,
+      "ms": 15.132,
+      "stages": {
+        "input": 0.236,
+        "setters": 3.92,
+        "pass": 1.227,
+        "render": 4.183,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 5.555
+      },
+      "over": [
+        "setters"
+      ]
+    },
+    {
+      "at": 2472336.36,
+      "ms": 16.197,
+      "stages": {
+        "input": 0.245,
+        "setters": 2.42,
+        "pass": 1.104,
+        "render": 5.931,
+        "panel": 0.001,
+        "deferred": 0.008,
+        "swap": 6.486
+      },
+      "over": [
+        "render"
+      ]
+    },
+    {
+      "at": 2472336.427,
+      "ms": 15.197,
+      "stages": {
+        "input": 3.891,
+        "setters": 2.811,
+        "pass": 1.199,
+        "render": 5.18,
+        "panel": 0.002,
+        "deferred": 0.015,
+        "swap": 2.098
+      },
+      "over": [
+        "input",
+        "render"
+      ]
+    },
+    {
+      "at": 2472336.677,
+      "ms": 15.936,
+      "stages": {
+        "input": 0.248,
+        "setters": 4.426,
+        "pass": 1.191,
+        "render": 4.353,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 5.708
+      },
+      "over": [
+        "setters"
+      ]
+    },
+    {
+      "at": 2472336.893,
+      "ms": 16.473,
+      "stages": {
+        "input": 0.269,
+        "setters": 1.649,
+        "pass": 1.326,
+        "render": 5.555,
+        "panel": 0.001,
+        "deferred": 0.012,
+        "swap": 7.658
+      },
+      "over": [
+        "render"
+      ]
+    },
+    {
+      "at": 2472336.943,
+      "ms": 15.134,
+      "stages": {
+        "input": 3.892,
+        "setters": 2.5,
+        "pass": 1.193,
+        "render": 4.068,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 3.469
+      },
+      "over": [
+        "input"
+      ]
+    },
+    {
+      "at": 2472337.01,
+      "ms": 15.925,
+      "stages": {
+        "input": 0.247,
+        "setters": 3.235,
+        "pass": 1.274,
+        "render": 4.433,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 6.723
+      },
+      "over": [
+        "setters"
+      ]
+    },
+    {
+      "at": 2472337.144,
+      "ms": 18.653,
+      "stages": {
+        "input": 0.273,
+        "setters": 12.331,
+        "pass": 1.224,
+        "render": 4.804,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 0.01
+      },
+      "over": [
+        "setters"
+      ]
+    },
+    {
+      "at": 2472337.327,
+      "ms": 15.595,
+      "stages": {
+        "input": 0.234,
+        "setters": 2.577,
+        "pass": 1.164,
+        "render": 6.495,
+        "panel": 0.001,
+        "deferred": 0.01,
+        "swap": 5.112
+      },
+      "over": [
+        "render"
+      ]
+    },
+    {
+      "at": 2472337.46,
+      "ms": 15.69,
+      "stages": {
+        "input": 4.006,
+        "setters": 2.317,
+        "pass": 1.111,
+        "render": 4.175,
+        "panel": 0.002,
+        "deferred": 0.011,
+        "swap": 4.067
+      },
+      "over": [
+        "input"
+      ]
+    },
+    {
+      "at": 2472337.543,
+      "ms": 16.269,
+      "stages": {
+        "input": 0.232,
+        "setters": 2.457,
+        "pass": 1.252,
+        "render": 5.535,
+        "panel": 0.002,
+        "deferred": 0.014,
+        "swap": 6.776
+      },
+      "over": [
+        "render"
+      ]
+    },
+    {
+      "at": 2472337.677,
+      "ms": 16.315,
+      "stages": {
+        "input": 0.286,
+        "setters": 3.039,
+        "pass": 1.125,
+        "render": 4.236,
+        "panel": 0.001,
+        "deferred": 0.008,
+        "swap": 7.617
+      },
+      "over": [
+        "setters"
+      ]
+    },
+    {
+      "at": 2472337.76,
+      "ms": 15.532,
+      "stages": {
+        "input": 0.346,
+        "setters": 4.088,
+        "pass": 1.176,
+        "render": 5.058,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 4.852
+      },
+      "over": [
+        "input",
+        "setters",
+        "render"
+      ]
+    },
+    {
+      "at": 2472337.877,
+      "ms": 15.209,
+      "stages": {
+        "input": 0.252,
+        "setters": 0.386,
+        "pass": 1.5,
+        "render": 4.76,
+        "panel": 0.001,
+        "deferred": 0.009,
+        "swap": 8.298
+      },
+      "over": [
+        "pass"
+      ]
+    }
+  ],
+  "deferred": {
+    "waiting": 0,
+    "ran": 0,
+    "put_off": 0,
+    "errors": 0
+  }
+}

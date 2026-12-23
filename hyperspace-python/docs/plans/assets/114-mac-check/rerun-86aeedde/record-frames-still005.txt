@@ -1,0 +1,4 @@
+3613 frames at 60 fps, 60.22 s
+  repeat at    0.050 s: 3 frames
+  repeat at    0.117 s: 3 frames
+missing 0 frames in 0 gaps, repeated 6 in 2 runs
