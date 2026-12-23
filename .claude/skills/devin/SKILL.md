@@ -10,6 +10,11 @@ MCP server and prints the result. The key is injected by the cloud
 environment; the organization comes from `DEVIN_ORG_ID`. If that is unset, ask
 the owner for the id (`org-…`) and export it.
 
+This skill stands in for a Devin connector: Devin's MCP server takes an API
+key, which a claude.ai connector cannot send. If the session has Devin tools
+of its own (a connector or plugin), use those and tell the owner this skill
+can be deleted.
+
 ```bash
 S=.claude/skills/devin/devin.sh
 
