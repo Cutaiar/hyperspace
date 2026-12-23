@@ -572,9 +572,13 @@ def _the_pad_lights_while_edited(tmp_path, monkeypatch):
 
         assert said[ui_loadable.PAD_KEY] == ("SAVE", True)
 
-        d.run(d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
+        d.run(d.click(ui_loadable.SAVE_ID, frames=2))
+        for _ in range(30):                      # the save's reply, then the frame that draws it
+            if said[ui_loadable.PAD_KEY] == ("SAVED", False):
+                break
+            d.run(d.wait(1))
 
-        assert said[ui_loadable.PAD_KEY] == ("SAVED", False)
+        assert said[ui_loadable.PAD_KEY] == ("SAVED", False), (_naming(r), lib.warning, lib.error)
 
 
 def _the_name_fields_answers(tmp_path, monkeypatch):
