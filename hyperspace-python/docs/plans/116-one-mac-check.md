@@ -13,12 +13,18 @@ finished on this Mac. That run is not repeated here; §2 says what is reused.
 
 - **The owner's home.** The show checks need the show's own set-up, so this
   run uses the real `~/Hyperspace` with the owner's consent, an exception to
-  CHECKPOINT's standing rule for this run only. In it, read only the engine's
-  log and the stall log, and write nothing: no patch, no library file, no
-  `machine.json`. B6's suite uses its own scratch home.
+  CHECKPOINT's standing rule for this run only. There, the agent reads only
+  the engine's log and the stall log, writes no file itself, and does nothing
+  in the app that saves: no patch or group saved, no library file, no setting
+  or `machine.json` changed. Undo and redo are fine (they save nothing).
+  **Every check that saves runs in a scratch home** with a disposable library
+  holding a copy of one patch group (`HYPERSPACE_HOME` and `HYPERSPACE_ENGINE`
+  set to fresh temp folders, the library pointed at a temp folder, as
+  `tools/panel_suite/run.py` on #894's branch sets them up); such checks are
+  marked **[scratch]**. B6's suite makes its own.
 - **Measure, don't fix.** Change no code, no `machine.json`, no library, no
-  patch and no setting. Moving a cache aside to time a cold start is allowed,
-  and is put back after.
+  patch and no setting in the real home; a cold start is timed in a scratch
+  home.
 - **Record a failure and keep going.** On a failure, spend at most 15 minutes
   diagnosing it, write down what you found, and go on to the next check. Stop
   the whole run only if the Mac is left in a state that spoils what follows,
@@ -121,7 +127,8 @@ Also record:
 
    Say when `panel.2` appears, which pid and session it is, and whether it is
    ever freed. Diagnose only.
-4. **Forms read fresh.** Save a new note on a patch. Reopen Update Patch within
+4. **Forms read fresh [scratch].** On the copied patch in the scratch home,
+   with `--panel process`, save a new note. Reopen Update Patch within
    two seconds and save without changing anything. The new note must survive.
    Do the same for the save-as name.
 5. **The engine's unexplained exit.** If the engine ever exits on its own, keep
@@ -179,9 +186,9 @@ On `main`, after `uv sync`:
 | Golden frames | #891 and everything since | `pytest --all` from `hyperspace-python/` | Passes, or each failure is listed with its test name |
 | Mandelbrot compiled | #857 | `tools/build_mandel.sh`, then `pytest tests/render/test_mandel_native.py`; load a Mandelbrot patch and dive | It builds, the tests pass, and `mandelnative.built()` is true in the app |
 | Body fit compiled **[device]** | #881 | `tools/build_body.sh`, then `pytest tests/devices/test_body_native.py`; stand in front of the Kinect for 60 s | It builds, the tests pass, and the fit keeps up with the sensor (the worker's CPU in Activity Monitor, before and after) |
-| Shape store | #880 | Move the store aside (find its path from `shapestore.py`), launch, and read `probe frames` for the first 7 s; launch again with the store in place | The cold launch builds in the background at low priority without frames over 50 ms; the warm launch reads the store; then put the store back |
+| Shape store **[scratch]** | #880 | Launch in a fresh scratch home (no `shape-cache/` yet) and read `probe frames` for the first 7 s; stop, and launch again in the same home | The cold launch builds in the background at low priority without frames over 50 ms; the warm launch reads the store |
 | Window handling | #882 | In the engine's and the panel's windows: typing in a field, hotkeys, dragging a window between displays, fullscreen in and out; the watcher process's CPU in Activity Monitor | All work as before; the watcher uses under 1 % of a core |
-| Save panel | #864 | Save to… on an output | The panel opens expanded, in list view, sized, with no name filled in, and the save works |
+| Save panel **[scratch]** | #864 | Save to… on an output, in the scratch home, saving into a temp folder | The panel opens expanded, in list view, sized, with no name filled in, and the save works |
 
 ### B5 — open PRs that only need a look
 
