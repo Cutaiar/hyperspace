@@ -108,8 +108,13 @@ A name not in `READS` is refused in words, as is an answer JSON has no
 form for (an object with no ``to_json``). A read request holds at most
 `MAX_READS` reads, and its reading stops once it has spent `READS_MS`:
 the reads not reached are answered ``busy``, and the panel keeps what it
-had and asks again. So the reads cost the frame at most about `READS_MS`
-a panel request; a panel sends one a frame (`remote.RemoteSurface`).
+had and asks again. The first read is always answered. The server keeps
+each read's last cost (`_cost_key`), and a later read whose last cost is
+more than the time left is answered ``busy`` without being read, the reads
+behind it still tried. So a request costs the frame about the larger of
+`READS_MS` and its first read, never the two added; a panel sends one a
+frame, its oldest reads first (`remote.RemoteSurface`), so a read dearer
+than `READS_MS` waits for its turn at the front and stops no other.
 
 **The owner.** With ``owner = true`` the server makes a second token at each
 open and writes it, with the pid and the command endpoint, to `owner.json`
@@ -211,6 +216,7 @@ OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "keys",
 PANEL_OPS = ("read", "keys", "panel")  # the ops a panel's session alone may send
 MAX_READS = 512            # the reads one ``read`` request names
 READS_MS = 4.0             # a read request's time; the reads not reached are answered ``busy``
+MAX_COSTS = 4096           # the reads whose last cost is remembered (`_cost_key`) before all are forgotten
 # the `Surface` reads a panel may name in a ``read``: the ones `ui_client.PanelClient` calls.
 # Each is asked of the session's client but those in `UNASKED`, which take none (a
 # selection names its client by id).
@@ -448,6 +454,16 @@ def unfit(x: Any, at: str = "") -> str | None:
     if isinstance(x, View):
         return None
     return f"{at or 'the value'}: {type(x).__name__}"
+
+
+def _cost_key(one: Any) -> tuple[str, str | None]:
+    """What a read's cost is remembered by: its name, and its first argument
+    when that is a word (a group, a kind), which is what makes
+    ``library("loadable")`` dearer than ``library("patches")``."""
+    if not isinstance(one, list) or not one or not isinstance(one[0], str):
+        return ("", None)
+    args = one[1] if len(one) > 1 and isinstance(one[1], list) else []
+    return (one[0], args[0] if args and isinstance(args[0], str) else None)
 
 
 class Server:
@@ -814,14 +830,24 @@ class Server:
         if not isinstance(reads, list) or len(reads) > MAX_READS:
             self._refuse(s.ident, ask, Refusal(BAD_COMMAND, READ_FORM.format(most=MAX_READS)))
             return
+        costs = self.__dict__.setdefault("read_costs", {})   # (a server from before a reload)
+        if len(costs) > MAX_COSTS:
+            costs.clear()
         t0 = _clock()
         out: list[dict[str, Any]] = []
+        busy = {"r": Refusal(BUSY, READ_BUSY).to_json()}
         for n, one in enumerate(reads):
-            if n and (_clock() - t0) * 1000.0 >= READS_MS:
-                busy = {"r": Refusal(BUSY, READ_BUSY).to_json()}
+            spent = (_clock() - t0) * 1000.0
+            if n and spent >= READS_MS:
                 out.extend(busy for _ in range(len(reads) - n))
                 break
+            key = _cost_key(one)
+            if n and costs.get(key, 0.0) > READS_MS - spent:
+                out.append(busy)            # it would not fit: a read behind it may
+                continue
+            t1 = _clock()
             out.append(self._one_read(s.client, one, surface))
+            costs[key] = (_clock() - t1) * 1000.0
         self.read_cost += (_clock() - t0) * 1000.0
         self.reads_answered += len(reads)
         self.send(s.ident, {"op": "read", "ask": ask, "read": out})

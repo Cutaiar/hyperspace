@@ -17,11 +17,23 @@ and every read asked in a panel frame is asked again together, in one
 ``read`` request, at the next `tick`. One request is in flight at a time: a
 frame whose `tick` finds the last still unanswered sends none, and its reads
 are asked with the next. So a panel frame costs at most about one round trip
-in steady state, and a value is a frame or two old. A read not asked for
+in steady state, and a value is a frame or two old.
+
+The engine answers a request's reads within its time (`server.READS_MS`),
+the first always, and the rest it cannot reach ``busy``. So a refresh
+names its reads by their turn, the one the engine reached longest ago
+first: each request moves at least its first read to the back, and with
+`n` reads asked each one is reached within `n` requests, whatever the others
+cost. A read refused ``busy`` keeps its place and is asked again only while
+the panel still asks it (within `LAPSE_FRAMES`). `ages` says how long each
+read the panel asks now has gone without a fresh answer.
+
+A read not asked for
 `FORGET_FRAMES` frames is let go, and one not asked for `LAPSE_FRAMES`
 (a read on a poll's cadence) is read afresh when it is asked again, its
 answer being as old as its last ask. What the panel keeps itself across frames
-(a description, `describe`) is let go too when an event may have changed it
+(a description, `describe`) is not asked again after its first answer, and
+is let go when an event may have changed it
 (`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
 A ``values`` read naming an id the feed begins to watch is let go, so the
 read the panel makes of it then, until the feed's first word, is of the
@@ -76,7 +88,7 @@ from ...graphmodel import Held, View
 from ..clients import PANEL, Client
 from ..commands import PROTOCOL, Batch, Reply
 from ..refusal import BUSY, REFUSED, UNFIT, Refusal
-from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, decode, encode
+from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, READ_BUSY, decode, encode
 
 ASK_S = 5.0            # how long a request the panel waits on may take
 LOST_S = 10.0          # nothing heard for this long (a ``here`` comes each second): the engine has gone
@@ -367,20 +379,28 @@ def _holds(answer: Any, args: list[Any]) -> bool:
     return isinstance(answer, dict) and all(i in answer for i in ids)
 
 
+def _unreached(answer: Any) -> bool:  # DEBT: wire-unreached-by-words
+    """Is `answer` the server saying its request's time ran out before this read?"""
+    return isinstance(answer, Refusal) and answer.code == BUSY and answer.words == READ_BUSY
+
+
 def _unfit(answer: Any) -> bool:
     """Is `answer` the engine saying the read cannot cross the wire? Never asked again."""
     return isinstance(answer, Refusal) and answer.code == UNFIT
 
 
 class _Read:
-    """A read as the panel last asked it: its request and its answer."""
+    """A read as the panel last asked it: its request and its answer, the
+    panel frame it was last asked in (`frame`), when the engine last reached
+    it (`turn`) and last answered it afresh (`fresh`), `time.monotonic`."""
 
-    __slots__ = ("answer", "asked", "frame", "name", "pending", "spec")
+    __slots__ = ("answer", "asked", "frame", "fresh", "name", "pending", "spec", "turn")
 
     def __init__(self, name: str, spec: list[Any], answer: Any, frame: int):
         self.name, self.spec, self.answer, self.frame = name, spec, answer, frame
         self.asked = True
         self.pending = False            # its answer is a stand-in until the refresh brings it
+        self.fresh = self.turn = time.monotonic()
 
 
 class RemoteSurface:
@@ -408,6 +428,8 @@ class RemoteSurface:
         self.graph_said: Refusal | None = None        # …or why the engine would not
         self.graph_want: list[str] | None = None      # the nodes opened a frame read the graph for
         self.graph_inflight = False                   # a graph read on its way
+        self.graph_frame = -1                         # the panel frame GRAPH's view was last asked in
+        self.graph_fresh = time.monotonic()           # …and when the engine last answered it
         self.shared: dict[str, Any] = {}              # a picture's ask → the engine's last answer
         self.watched: frozenset[str] = frozenset()    # the ids the fast feed watches
 
@@ -423,11 +445,12 @@ class RemoteSurface:
         if self.inflight is not None and time.monotonic() - self.sent_at > ASK_S:
             self.conn.waiting.pop(self.inflight, None)       # its answer lost: asked again
             for r in self.inflight_reads:
-                r.asked = True
+                r.asked = r.asked or self._in_use(r)
             self.inflight = None
         if self.inflight is None:
             most = int(self.conn.welcome.get("max_reads", MAX_READS))
-            asked = [r for r in self.kept.values() if r.asked and not _unfit(r.answer)][:most]
+            asked = sorted((r for r in self.kept.values() if r.asked and not _unfit(r.answer)),
+                           key=lambda r: r.turn)[:most]
             if asked:
                 for r in asked:
                     r.asked = False
@@ -447,21 +470,32 @@ class RemoteSurface:
             for key in [k for k, r in self.kept.items() if r.frame < old and not r.asked]:
                 del self.kept[key]
 
+    def _in_use(self, r: _Read) -> bool:
+        """Has the panel asked `r` within `LAPSE_FRAMES`? Past that, its next
+        ask reads it afresh, so it is no longer refreshed."""
+        return r.frame >= self.frames - LAPSE_FRAMES
+
     def _refreshed(self, reads: list[_Read], got: dict[str, Any], sent: int) -> None:
         self.inflight, self.inflight_reads = None, []
         answers = got.get("read")
         if not isinstance(answers, list) or len(answers) != len(reads):
             for r in reads:
-                r.asked = True
+                r.asked = r.asked or self._in_use(r)
             return
+        now = time.monotonic()
         for r, doc in zip(reads, answers, strict=True):
             a = answer_of(doc)
+            if _unreached(a):
+                r.asked = r.asked or self._in_use(r)    # asked again with the next, its turn kept
+                continue
+            r.turn = now
             if isinstance(a, Refusal) and a.code == BUSY:
-                r.asked = True                      # not reached: asked again with the next
+                r.asked = r.asked or self._in_use(r)    # the engine's own "not now"
                 continue
             if r.pending and r.name in KEPT_BY_CLIENT and sent <= self.stale_frame:
-                r.asked = True                      # read before what made it stale was heard
+                r.asked = r.asked or self._in_use(r)    # read before what made it stale was heard
                 continue
+            r.fresh = now
             if r.name in ONCE and a == ONCE[r.name] and r.answer != ONCE[r.name]:
                 continue                            # an answer not yet handed out stays
             r.answer, r.pending = a, False
@@ -534,7 +568,9 @@ class RemoteSurface:
             out = a if out is None else out
             if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
                 r = self.kept[encode(one).decode()] = _Read(one[0], one, a, self.frames)
-                r.asked = one is not spec or name not in ONCE   # refreshed at the next tick, before the next draw
+                # refreshed at the next tick, before the next draw; but what the
+                # panel keeps itself, or is handed out once, has just been answered
+                r.asked = one is not spec or (name not in ONCE and name not in KEPT_BY_CLIENT)
                 if one is spec and name in ONCE:
                     r.answer = ONCE[name]          # handed out now
         return out
@@ -544,6 +580,7 @@ class RemoteSurface:
         answer), from the view held here (see the module); a refusal in the
         engine's words."""
         want = sorted(str(i) for i in opened)
+        self.graph_frame = self.frames
         if "graph_json" not in self.conn.reads:
             return Refusal(UNFIT, NO_READ.format(name="graph_json"))
         if self.held.view is None or want != self.graph_opened:
@@ -565,13 +602,31 @@ class RemoteSurface:
         if isinstance(answer, Refusal):
             if answer.code not in (BUSY, TIMEOUT):
                 self.graph_said, self.graph_opened = answer, want
+                self.graph_fresh = time.monotonic()
             return
+        self.graph_fresh = time.monotonic()
         self.graph_said = None
         if answer is None:                     # no router: no view
             self.held = Held()
             self.graph_opened = want
             return
         self.graph_opened = want if self.held.take(answer) is not None else None
+
+    def ages(self) -> dict[str, float]:
+        """Seconds since each read the panel asks now (in this frame or the
+        last) last had a fresh answer from the engine, by read name, the
+        oldest where a name is asked with several arguments; GRAPH's view
+        under ``graph``. Not listed: a read asked at once (`AT_ONCE`), which
+        is never kept; one the panel keeps itself (`KEPT_BY_CLIENT`), which is
+        not refreshed; one refused `unfit`, never asked again."""
+        now, since = time.monotonic(), self.frames - 1
+        out: dict[str, float] = {}
+        for r in self.kept.values():
+            if r.frame >= since and r.name not in KEPT_BY_CLIENT and not _unfit(r.answer):
+                out[r.name] = max(out.get(r.name, 0.0), now - r.fresh)
+        if self.graph_frame >= since:
+            out["graph"] = now - self.graph_fresh
+        return out
 
     def __getattr__(self, name: str) -> Any:
         conn = self.__dict__.get("conn")
