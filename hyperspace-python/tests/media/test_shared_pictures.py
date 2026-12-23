@@ -323,6 +323,7 @@ def test_the_atlas_is_published_at_most_fifteen_times_a_second(sh, made, clock, 
     sh.ask_nodes("telephone", nodes_key(1), _deck(th), _w({"shape.1": "scene"}))
     for _ in range(120):                        # two seconds at 60 Hz
         clock.t += 1 / 60
+        th.paint("shape.1", (255, 0, 0), at=clock.t)
         sh.ask_nodes("telephone", nodes_key(1), _deck(th), _w({"shape.1": "scene"}))
         sh.frame(ctx)
     assert len(made.made[0].got) == pytest.approx(2 * NODES_HZ, abs=1)
@@ -342,8 +343,8 @@ def test_only_the_cells_copied_since_the_last_publish_are_drawn_again(sh, made, 
     drawn.clear()
     clock.t += 1 / NODES_HZ
     sh.frame(ctx)
-    assert drawn == []                          # nothing copied since: nothing drawn, still published
-    assert len(made.made[0].got) == 2
+    assert drawn == []                          # nothing copied since: nothing drawn or published
+    assert len(made.made[0].got) == 1
     th.paint("b.1", (0, 0, 255), at=2.0)
     clock.t += 1 / NODES_HZ
     sh.frame(ctx)
@@ -463,6 +464,8 @@ def test_two_pages_of_an_atlas_publish_in_different_frames(sh, made, clock, ctx)
     frames = []
     for _ in range(60):
         clock.t += 1 / 60
+        for n in names:
+            th.paint(n, (10, 20, 30), at=clock.t)
         for p in range(2):
             page = names[p * CELLS:(p + 1) * CELLS]
             sh.ask_nodes("a", shared.atlas_key(shared.NODES, 1, p), deck, _w(dict.fromkeys(page, "picture")))

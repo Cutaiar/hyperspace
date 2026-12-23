@@ -22,7 +22,7 @@ class Latest:
     def __init__(self):
         self._f: MediaFrame | None = None
 
-    def put(self, f: MediaFrame) -> None:
+    def put(self, f: MediaFrame | None) -> None:
         self._f = f
 
     def get(self) -> MediaFrame | None:
