@@ -47,6 +47,9 @@ device entry — dream, bridge, midi) is skipped, not an error.
 Data is watched the same way: `watchers` are objects with a ``poll(now)``
 (the loadable patch library) that get polled on the same cadence, so a loadable patch
 JSON saved in an editor lands like a module save does.
+
+While `filewatch`'s process looks at the files, a poll stats none of them
+until it says some moved; with no process every poll looks for itself.
 """
 
 from __future__ import annotations
@@ -58,6 +61,8 @@ import time
 from enum import Enum
 from pathlib import Path
 
+from . import filewatch
+
 # dependency order, leaves first: a change reloads its module and every
 # module after it, so cross-module imports always rebind fresh. Every
 # module in the package but app (the cold core) and this one is here; a
@@ -65,8 +70,8 @@ from pathlib import Path
 # subpackage's modules are named with a dot (tests/host/test_hot_reload.py
 # holds both rules against the package's own imports).
 MODULES = (
-    "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "gpu", "writes", "machinestore", "metastore", "frametimes", "paramspec", "nodespec", "modspec", "libraryspec", "learnspec", "undospec", "routespec", "graphmodel", "media.frame", "media.ids", "media.spec", "media.source", "media.pool", "media.still", "media.proxy", "media.video", "media.adapters", "media.thumbs", "media.folder", "media",
-    "pointer", "duty", "players", "analysis", "tapers", "motion", "media.transport", "media.mixer", "media.channels", "modifiers", "groupwords", "undo", "placement", "geometry", "catalog", "glyphs", "pickpics", "bodyspec", "skeleton", "people", "world", "flight", "fractal", "fractal_gl", "ladder", "shapeframe", "grip", "bandshape", "bands", "analyzer_pool", "analyzer", "audio", "tempo", "linkfollow", "modbank", "adsr", "lfo", "envelope", "sequencer", "glsl", "masks", "stack", "patterns", "field", "view",
+    "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "gpu", "writes", "filewatch", "glfwreads", "machinestore", "metastore", "frametimes", "paramspec", "nodespec", "modspec", "libraryspec", "learnspec", "undospec", "routespec", "graphmodel", "media.frame", "media.ids", "media.spec", "media.source", "media.pool", "media.still", "media.proxy", "media.video", "media.adapters", "media.thumbs", "media.folder", "media",
+    "pointer", "duty", "players", "analysis", "tapers", "motion", "media.transport", "media.mixer", "media.channels", "modifiers", "groupwords", "undo", "placement", "geometry", "catalog", "glyphs", "pickpics", "bodyspec", "bodynative", "skeleton", "people", "world", "flight", "fractal", "shapestore", "fractal_gl", "ladder", "morph", "shapeframe", "grip", "bandshape", "bands", "analyzer_pool", "analyzer", "audio", "tempo", "linkfollow", "modbank", "adsr", "lfo", "envelope", "sequencer", "glsl", "masks", "stack", "patterns", "field", "view",
     "dreamhook", "dream", "mandelnative", "mandel", "flowhook", "accumhook", "fx", "previews", "handmesh", "ghost", "surfaces", "cropquads", "crops", "outputs", "pacing", "replay", "graph", "sandbox", "schema", "framewords", "routing_sources", "media_tex", "poi_guide", "render", "params", "library", "patchthumb", "playlist", "control", "config", "daemon", "panelwatch",
     "overlay", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "routing_sources", "poi", "totem", "pads.sony", "pads.nintendo", "pads.hid", "pads", "gamepad", "apc40spec", "kinectspec", "devicecatalog", "devicesettings", "deviceentry", "groupmeta", "apc40", "generic", "idle_lights", "filework", "desk_heard", "displays", "surfacelist", "hotplug", "modgraph", "seq_page", "routing", "nodemode", "patches", "bandrig", "interface_map", "interfaces", "loadable", "learn", "deck", "midiports", "detected", "midi", "bridge",
     "hands.spec", "hands.signal", "hands.tape", "hands.room", "hands.core", "hands", "devices", "media.live", "media.panel", "media.ndi", "media.syphon", "media.camera", "media.publish", "media.shared", "media.remote", "kinectspec", "kinect", "kinect2spec", "jointfeed", "kinect2", "hands.device", "node_desk", "osc", "ingest", "graphview", "surface.refusal", "surface.commands", "surface.clients", "surface.glide", "surface.schema", "surface.tempo", "surface.streams", "surface.read", "surface.questions", "surface.desks", "surface.players", "surface.learns", "surface.hands", "surface.analyzers", "surface.kinects", "surface.library", "surface.blob", "surface.media", "surface.onair", "surface.nodemodes", "surface.patchpics", "surface.pictures", "surface.effects", "surface.displays", "surface.gamepads", "surface.projection", "surface.rows", "surface.patching", "surface.picks", "surface.seq", "surface.playlists", "surface.source", "surface.status", "surface.seen", "surface.outputs", "surface.graphread", "surface.nodes", "surface.cables", "surface.costs", "surface.engine", "surface.keys", "surface.device", "surface", "surface.wire.client", "surface.wire.server", "surface.wire", "ui_client", "ui_dialog", "ui_nav", "ui_browse", "ui_loadable", "ui_analyzers", "ui_interface", "ui_spectrogram", "ui_feel", "ui_routing", "ui_palette", "ui_sections", "ui_clock", "ui_fx", "ui_pattern", "ui_camera",
@@ -136,6 +141,7 @@ class HotReloader:
         self.status = ""
         self.restart = ""
         self._next = 0.0
+        self._looked: filewatch.Serial | None = None     # where `filewatch` stood at the last look
         self._mtimes: dict[str, float] = {}
         for name, f in self._files():
             self._mtimes[name] = f.stat().st_mtime
@@ -155,6 +161,11 @@ class HotReloader:
             if mod is not None and getattr(mod, "__file__", None):
                 yield name, Path(mod.__file__)
 
+    def _watched(self) -> filewatch.Entries:
+        """The files `poll` stats, for `filewatch`: the modules imported by now."""
+        mods = (sys.modules.get(f"{self.package}.{name}") for name in self.modules)
+        return filewatch.files(f for m in mods if (f := getattr(m, "__file__", None)))
+
     def poll(self, now: float | None = None) -> bool:
         """Check for edits; returns True when a swap happened."""
         now = time.monotonic() if now is None else now
@@ -164,6 +175,10 @@ class HotReloader:
         for w in self.watchers:
             if w.poll(now) and getattr(w, "status", ""):
                 self.status = w.status
+        at = filewatch.serial("modules", self._watched)
+        if at is not None and at == self._looked:
+            return False
+        self._looked = at
         changed = []
         for name, f in self._files():
             try:

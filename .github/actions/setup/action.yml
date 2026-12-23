@@ -42,3 +42,8 @@ runs:
       shell: bash
       working-directory: hyperspace-python
       run: tools/build_mandel.sh
+
+    - name: Compiled body fit
+      shell: bash
+      working-directory: hyperspace-python
+      run: tools/build_body.sh
