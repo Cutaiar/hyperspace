@@ -63,3 +63,21 @@ work or preemption. They were about 1.05 s and 0.82 s before #878.
 process. After kill and restart the process is `panel.3` and `panel.2` is gone. A second panel
 joins as the next number and is freed when killed. A `cli.N` entry is a `hyperspace record` or
 `status` call still connected.
+
+## M1c
+
+The owner's ruling during the run: judge the panel on whether it is usable and leaves the engine's
+rendering unblocked; millisecond lines are data.
+
+| check | result |
+|---|---|
+| every patch loads on air (all 262, a superset of any set: no playlist is saved) | all loaded, no error in the engine log. This is not a benchmark set |
+| engine under 58 Hz | 4 patches: their own cost (`m1c/sweep.jsonl`) |
+| panel froze | once, 0.6 s on one load, the engine drawing normally (max 20 ms) |
+| heaviest patch in the bank, panel process, 5 min | engine 34–38 Hz, p50 23–25 ms |
+| the same, `--panel here` (today's default), 1 min | engine 30–32 Hz, p50 30–31 ms |
+| undo and redo | work (`m1c/heavy/undo.txt`) |
+| quit and relaunch | the same devices come back |
+| record 60 s | see M1a and M1b (scratch home) |
+
+The panel process slows the engine less than the panel in the engine does.
