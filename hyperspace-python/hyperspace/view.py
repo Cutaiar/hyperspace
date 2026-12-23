@@ -1180,16 +1180,16 @@ class ShapeState(Placed, writes.Observed):
         by `dt` and ends at `morph_time`; a change mid-morph starts afresh
         from the shape it was heading to."""
         seen, self.morph_seen = self.morph_seen, self.form
-        changed = seen is not None and seen != self.form
+        left = seen if seen is not None and seen != self.form else None
         if not self.morph or fractal.spec_of(self.form) is not None or (
-                changed and fractal.spec_of(seen) is not None):
+                left is not None and fractal.spec_of(left) is not None):
             self.morph_from, self.swarm = None, None
             return
         if self.morph_mode == 1:
             self.morph_from = None
-            if changed:
+            if left is not None:
                 if self.swarm is None:
-                    self.swarm = Swarm.at_rest(seen, *self._posed(seen))
+                    self.swarm = Swarm.at_rest(left, *self._posed(left))
                 self.swarm.retarget(self.form, *self._posed(self.form),
                                     geom(self.swarm.form)["E"])
             if self.swarm is not None:
@@ -1199,8 +1199,8 @@ class ShapeState(Placed, writes.Observed):
                     self.swarm = None
             return
         self.swarm = None
-        if changed:
-            self.morph_from, self.morph_age = seen, 0.0
+        if left is not None:
+            self.morph_from, self.morph_age = left, 0.0
             return
         if self.morph_from is None:
             return
