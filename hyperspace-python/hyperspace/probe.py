@@ -181,8 +181,11 @@ def panel_row(heard: dict[str, Any]) -> dict[str, Any]:
         return {**row, "said": [SILENT.format(s=age)], "last": nums}
     froze = [h for h in nums.get("hitches") or [] if h["ms"] > FROZE_MS and h["ago_s"] <= SPAN_S]
     if froze:
-        row["said"].append(f"froze: a frame of {froze[0]['ms']:.0f} ms, {froze[0]['ago_s']:.0f} s ago, "
-                           f"most of it in {froze[0]['part']}")
+        h = froze[0]
+        why = (f" (its thread's CPU {h['cpu_ms']:.0f} ms, preempted {h['preempted']}×, load {h['load']:.1f})"
+               if "cpu_ms" in h else "")
+        row["said"].append(f"froze: a frame of {h['ms']:.0f} ms, {h['ago_s']:.0f} s ago, "
+                           f"most of it in {h['part']}{why}")
     stalest = nums.get("stalest")
     if stalest and stalest["age_s"] > STALE_S:
         row["said"].append(f"stale: its read {stalest['read']} has had no fresh answer for "

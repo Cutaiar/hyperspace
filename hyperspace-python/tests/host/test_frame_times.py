@@ -4,6 +4,7 @@ process's record of its own loop: a frame's parts, its hitches, its report."""
 from __future__ import annotations
 
 import math
+import time
 
 import pytest
 
@@ -104,6 +105,38 @@ def test_a_hitch_names_the_part_that_took_it_and_the_worst_come_first():
     worst = rec.report()["hitches"]
     assert [(h["part"], h["ms"]) for h in worst] == [("pictures", 1016.0), ("draw", 52.0)]
     assert worst[0]["parts"]["pictures"] == 1000.0 and worst[0]["ago_s"] == pytest.approx(0.9, abs=0.06)
+
+
+def test_a_hitch_says_whether_its_frame_worked_waited_for_a_cpu_or_waited_on_something_else():
+    clock, cpu, forced = _Clock(), [0.0], [0]
+    rec = PanelFrames(clock, cpu=lambda: cpu[0], forced=lambda: forced[0], load=lambda: 35.25)
+
+    def frame(swap: float, used: float, switches: int) -> None:
+        rec.frame()
+        rec.at(frametimes.SWAP)
+        clock.t += swap
+        cpu[0] += used
+        forced[0] += switches
+
+    frame(0.150, 0.140, 1)        # worked: its CPU near its length
+    frame(0.120, 0.003, 60)       # preempted: a loaded machine
+    frame(0.200, 0.002, 0)        # waited on the GPU or the window server
+    frame(0.004, 0.004, 0)
+    rec.frame()
+    got = {h["ms"]: (h["part"], h["cpu_ms"], h["preempted"], h["load"]) for h in rec.worst()}
+    assert got == {150.0: ("swap", 140.0, 1, 35.2), 120.0: ("swap", 3.0, 60, 35.2),
+                   200.0: ("swap", 2.0, 0, 35.2)}
+
+
+def test_a_real_record_reads_its_threads_cpu_its_switches_and_the_load():
+    rec = PanelFrames()
+    rec.frame()
+    end = time.perf_counter() + 0.06
+    while time.perf_counter() < end:
+        pass
+    rec.frame()
+    h = rec.worst(1)[0]
+    assert h["cpu_ms"] > 30 and h["preempted"] >= 0 and h["load"] >= 0.0
 
 
 def test_a_sleep_within_the_frames_budget_is_not_blamed_and_a_longer_one_is():

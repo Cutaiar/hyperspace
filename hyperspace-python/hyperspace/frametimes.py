@@ -16,15 +16,32 @@ summary it sends the engine once every `REPORT_S`, and SYSTEM's panel card
 reads the ring and the hitches in place. `Changed` says how long a value
 has stood still, so a reader can tell a live number from its last copy.
 
+**What a hitch was.** A long part (``swap`` most of all) can be the GPU or
+the window server making the loop wait, the loop's own work, or the machine
+too loaded to run it. So each hitch also keeps ``cpu_ms``, the loop thread's
+CPU time over the frame, ``preempted``, the context switches the process was
+forced into over it (`resource`'s ``ru_nivcsw``), and ``load``, the
+one-minute load average when it ended: a long frame with ``cpu_ms`` near its
+length was work; one with little CPU and many ``preempted`` was waiting for
+a CPU (load); one with little CPU and few was waiting on something else
+(the swap's GPU or window server). Reading them costs a microsecond or two a
+frame.
+
 A pure leaf: the standard library only."""
 
 from __future__ import annotations
 
 import math
+import os
 import time
 from collections import deque
 from collections.abc import Callable
 from typing import Any
+
+try:
+    import resource
+except ImportError:             # no getrusage on this platform: no forced switches counted
+    resource = None
 
 SPAN_S = 10.0       # the window `read` reports, seconds
 CAP = 1200          # frames kept at most: `SPAN_S` at 120 fps
@@ -129,8 +146,13 @@ class PanelFrames:
     """A panel loop's own frame record (see the module). Once a frame the
     loop calls `frame`, then `at` as it goes from part to part."""
 
-    def __init__(self, clock: Callable[[], float] = time.perf_counter):
-        self.clock = clock
+    def __init__(self, clock: Callable[[], float] = time.perf_counter,
+                 cpu: Callable[[], float] = time.thread_time,
+                 forced: Callable[[], int] | None = None,
+                 load: Callable[[], float] | None = None):
+        self.clock, self.cpu = clock, cpu
+        self.forced = forced if forced is not None else _forced
+        self.load = load if load is not None else _load
         self.times = FrameTimes()
         self.split: deque[dict[str, float]] = deque(maxlen=CAP)      # each frame's seconds by part
         self.hitches: list[tuple[float, float, dict[str, float]]] = []   # when it ended, its ms, by part
@@ -141,6 +163,7 @@ class PanelFrames:
         self._spent: dict[str, float] = {}
         self._began: float | None = None
         self._mark = clock()
+        self._cpu0, self._forced0 = cpu(), self.forced()   # the thread's CPU and forced switches at the frame's start
 
     # ---- the loop's side ----
 
@@ -154,14 +177,18 @@ class PanelFrames:
     def frame(self) -> None:
         """A frame starts now, and the one before it ends."""
         now = self._charge()
+        cpu, forced = self.cpu(), self.forced()
         if self._began is not None:
             took = now - self._began
             self.times.add(took)
             self.split.append(self._spent)
             self.count += 1
             if took * 1000.0 > HITCH_MS:
-                self._hitch(now, took * 1000.0, {k: v * 1000.0 for k, v in self._spent.items()})
+                self._hitch(now, took * 1000.0, {k: v * 1000.0 for k, v in self._spent.items()},
+                            {"cpu_ms": round(1000.0 * (cpu - self._cpu0), 1),
+                             "preempted": forced - self._forced0, "load": round(self.load(), 1)})
         self._began, self._spent, self._in = now, {}, [OTHER]
+        self._cpu0, self._forced0 = cpu, forced
 
     def at(self, part: str) -> None:
         """The loop is in `part` from now on."""
@@ -188,9 +215,10 @@ class PanelFrames:
             if callable(fn):
                 setattr(obj, name, self.timed(part, fn))
 
-    def _hitch(self, now: float, ms: float, parts: dict[str, float]) -> None:
+    def _hitch(self, now: float, ms: float, parts: dict[str, float],
+               why: dict[str, Any] | None = None) -> None:
         self.hitches = [h for h in self.hitches if now - h[0] <= HITCH_SPAN_S]
-        self.hitches.append((now, ms, parts))
+        self.hitches.append((now, ms, parts, why or {}))
         if len(self.hitches) > HITCH_KEEP:
             self.hitches.remove(min(self.hitches, key=lambda h: h[1]))
 
@@ -198,13 +226,13 @@ class PanelFrames:
 
     def worst(self, n: int = HITCHES, within_s: float = HITCH_SPAN_S) -> list[dict[str, Any]]:
         """The `n` longest hitches of the last `within_s` seconds, longest
-        first: ``ms``, ``ago_s``, the ``part`` that took it (`blamed`) and its
-        ``parts``."""
+        first: ``ms``, ``ago_s``, the ``part`` that took it (`blamed`), its
+        ``parts``, and ``cpu_ms``, ``preempted`` and ``load`` (see the module)."""
         now = self.clock()
         late = sorted((h for h in self.hitches if now - h[0] <= within_s), key=lambda h: h[1], reverse=True)
         return [{"ms": round(ms, 1), "ago_s": round(now - at, 1), "part": blamed(parts),
-                 "parts": {k: round(v, 1) for k, v in parts.items() if v >= 0.05}}
-                for at, ms, parts in late[:n]]
+                 "parts": {k: round(v, 1) for k, v in parts.items() if v >= 0.05}, **why}
+                for at, ms, parts, why in late[:n]]
 
     def due(self) -> bool:
         """Is a report due (every `REPORT_S`)? True once each time."""
@@ -227,6 +255,21 @@ class PanelFrames:
                 parts[part] = {"mean_ms": round(1000.0 * sum(spent) / len(rows), 3),
                                "max_ms": round(1000.0 * max(spent), 3)}
         return {"frames": self.count, **numbers(ms), "parts": parts, "hitches": self.worst()}
+
+
+def _forced() -> int:
+    """The context switches this process was forced into so far (0 where none are counted)."""
+    if resource is None:
+        return 0
+    return int(resource.getrusage(resource.RUSAGE_SELF).ru_nivcsw)
+
+
+def _load() -> float:
+    """The one-minute load average (0.0 where there is none)."""
+    try:
+        return os.getloadavg()[0]
+    except (OSError, AttributeError):
+        return 0.0
 
 
 class Changed:
