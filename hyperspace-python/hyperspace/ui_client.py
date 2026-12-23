@@ -433,10 +433,20 @@ class PanelClient:
         e = self.entry(pid)
         return None if e is None else e["value"]
 
-    def library(self, group: str, *, dirty: bool = True) -> dict[str, Any] | None:
+    def _read(self, name: str, *args: Any, now: bool = False, **kwargs: Any) -> Any:
+        """The engine's read `name` (`Surface.<name>`) by this panel; `now`:
+        asked at once, past the mirror a panel in its own process answers
+        reads from (`RemoteSurface.read_now`). A form asks so the values it
+        copies into the fields the user edits."""
+        if now and self.remote:
+            return self.api.read_now(name, self.me, *args, **kwargs)
+        return getattr(self.api, name)(self.me, *args, **kwargs)
+
+    def library(self, group: str, *, dirty: bool = True, now: bool = False) -> dict[str, Any] | None:
         """Library group `group` as a strip shows it (`Surface.library`), whether
-        it has moved off its patch only with `dirty`; None: refused."""
-        got = self.api.library(self.me, group, dirty=dirty)
+        it has moved off its patch only with `dirty`; `now`: asked at once
+        (`_read`). None: refused."""
+        got = self._read("library", group, dirty=dirty, now=now)
         return got if isinstance(got, dict) else None
 
     def files(self, group: str, *, off_air: bool = False,
@@ -512,11 +522,11 @@ class PanelClient:
         got = self.api.picker(self.me)
         return got if isinstance(got, list) else []
 
-    def patches(self) -> list[dict[str, Any]] | None:
+    def patches(self, *, now: bool = False) -> list[dict[str, Any]] | None:
         """The library's patches as GRAPH's browser lists them (`Surface.patches`),
-        read at once: it reads their folder, so a page asks it on a poll. None:
-        refused."""
-        got = self.api.patches(self.me)
+        read at once: it reads their folder, so a page asks it on a poll;
+        `now`: asked at once (`_read`). None: refused."""
+        got = self._read("patches", now=now)
         return got if isinstance(got, list) else None
 
     def picture(self, kind: str, pid: str, at: float | None = None) -> dict[str, Any] | None:
@@ -712,10 +722,10 @@ class PanelClient:
         """Has this Mac analyzers to edit (`Surface.editable`), read at once."""
         return self.api.editable(self.me) is True
 
-    def band_patch(self, role: str) -> dict[str, Any] | None:
+    def band_patch(self, role: str, *, now: bool = False) -> dict[str, Any] | None:
         """The band patch analyzer `role` is on (`Surface.band_patch`), read
-        at once; None with no band patches to open."""
-        got = self.api.band_patch(self.me, role)
+        at once; `now`: asked at once (`_read`). None with no band patches to open."""
+        got = self._read("band_patch", role, now=now)
         return got if isinstance(got, dict) else None
 
     def displays(self) -> dict[str, Any] | None:

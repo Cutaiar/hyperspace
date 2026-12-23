@@ -314,7 +314,12 @@ def placed(name: str, place: str | None) -> str:
 
 def _begin_save_as(panel, group: str, said: dict) -> None:
     """Open the strip's name field: on the loaded patch's name, without its
-    folder (the field's line says where it saves), empty for one with no file."""
+    folder (the field's line says where it saves), empty for one with no file.
+    The name is read at once (`PanelClient.library`'s `now`), `said` where
+    that is refused."""
+    client = ui_client.of(panel)
+    now = client.library(group, dirty=False, now=True) if client is not None else None
+    said = now if now is not None else said
     cur = said["current"]
     seed = "" if said["unsaved"] or cur is None else cur
     if group == LOADABLE:

@@ -42,6 +42,10 @@ A ``values`` read naming an id the feed begins to watch is let go, so the
 read the panel makes of it then, until the feed's first word, is of the
 engine as it stands, not as it stood when the id was last watched.
 
+A read the panel asks with `read_now` is asked at once whatever the mirror
+holds, and its answer kept as the mirror's: a form asks so the values it
+copies into fields the user edits, which a save may write back untouched.
+
 A read that takes what it answers, or reads the disk for a dialog, is never
 mirrored: `take_dropped` and `files` are asked at once (`AT_ONCE`), and
 `take_copy`'s answer is handed out once, the next ask answered None until a
@@ -575,7 +579,16 @@ class RemoteSurface:
             return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
         return [answer_of(a) for a in answers]
 
-    def _read(self, name: str, args: tuple, kwargs: dict[str, Any]) -> Any:
+    def read_now(self, name: str, *args: Any, **kwargs: Any) -> Any:
+        """Read `name` (`Surface.<name>`) at once, waiting for the engine's
+        answer, whatever the mirror holds of it, and keep that answer as the
+        mirror's: what a form copies into the fields it lets the user edit is
+        read so as it opens, as a read in a batch reply's follow-up is."""
+        if name.startswith("_") or name not in self.conn.reads:
+            raise AttributeError(NO_READ.format(name=name))
+        return self._read(name, args, kwargs, now=True)
+
+    def _read(self, name: str, args: tuple, kwargs: dict[str, Any], now: bool = False) -> Any:
         sent = [a for a in args if not isinstance(a, Client)]
         named = {k: v for k, v in kwargs.items() if not isinstance(v, Client)}
         spec = [name, sent, named]
@@ -583,7 +596,8 @@ class RemoteSurface:
             got = self._now([spec])
             return got if isinstance(got, Refusal) else got[0]
         key = encode(spec).decode()
-        if self.conn.answering and name not in ONCE:   # after a landing the mirror's answer is from before it
+        # asked now, or after a landing, when the mirror's answer is from before it
+        if (now or self.conn.answering) and name not in ONCE:
             got = self._now([spec])
             if isinstance(got, Refusal):
                 return got
