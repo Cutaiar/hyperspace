@@ -33,12 +33,15 @@ from .geometry import (
     EYE_FOV,
     RATE,
     SHAPES,
+    geom,
     is_3d,
     pose_angles,
+    shape_model,
     spin_keys,
 )
 from .lfo import cycles_gone
 from .modspec import CLOCK_FREE, DIVISION_DEFAULT
+from .morph import Swarm
 from .nodespec import (  # noqa: F401 — the node kinds' words, read as view.SHAPE_KIND
     CAMERA_KIND,
     INSTANCES_KIND,
@@ -999,6 +1002,18 @@ class ShapeState(Placed, writes.Observed):
     # (`render.FaceTurns`), over `face_settle` seconds
     face_turn: int = 0
     face_settle: float = 0.15
+    # the morph: on, a change of `form` carries the old shape's points to the
+    # new one's over `morph_time` seconds (`shapeframe.Morph`); off, it snaps
+    morph: bool = False
+    morph_time: float = 0.4
+    morph_mode: int = 1          # `paramspec.MORPH_MODES`: 1 vertices
+    # runtime: the form the morph leaves (None: no morph under way), how long
+    # it has run, seconds, and the form `integrate` last saw. Not saved
+    morph_from: int | None = field(default=None, repr=False, compare=False)
+    morph_age: float = field(default=0.0, repr=False, compare=False)
+    morph_seen: int | None = field(default=None, repr=False, compare=False)
+    # the vertices morph's particles while it runs (`morph.Swarm`), else None
+    swarm: Swarm | None = field(default=None, repr=False, compare=False)
     three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
     playing: bool = True         # the spin's own play switch (`shape.1.rotate`)
     planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])
@@ -1120,7 +1135,13 @@ class ShapeState(Placed, writes.Observed):
         the exponential of dt × the plane rates at its fraction (a 3D part's,
         and every part's under the 3D switch, by the 3D planes alone), each
         plane's phase moved by its own (`_spin_rates`). `sources`: the tempo
-        clock and LFO bank a synced spin reads (`ViewState.follow`)."""
+        clock and LFO bank a synced spin reads (`ViewState.follow`). The
+        morph steps after it, whether or not the spin plays (`step_morph`),
+        so a swarm chases the shape where this frame draws it."""
+        self._spin(dt, sources)
+        self.step_morph(dt)
+
+    def _spin(self, dt: float, sources: tuple | None) -> None:
         if not self.playing:
             self.lock = None
             return
@@ -1140,6 +1161,70 @@ class ShapeState(Placed, writes.Observed):
                 b[list(W_PLANES)] = 0.0
             if b.any():
                 self.spins[(f, flat)] = pair_turn(pair, plane_turn(f * b))
+
+    def step_morph(self, dt: float) -> None:
+        """The morph's frame. A `form` other than the one last seen is a
+        change of shape; it morphs while `morph` is on and neither shape is
+        a fractal (a fractal is made for the frame and has no fixed points
+        to carry). The first form seen is no change, so a node made or a
+        patch loaded does not morph in.
+
+        Vertices (`morph_mode` 1): the change retargets the node's swarm
+        (`morph.Swarm`, made standing as the shape left if there is none),
+        whose particles keep moving from wherever they are, so a change
+        mid-morph bends the motion instead of restarting it; each frame
+        they chase the shape as drawn, over a time constant of a fifth of
+        `morph_time` (99 % of the way by then), and the swarm is let go once it stands as the shape.
+
+        Points (0): the change starts a morph from the shape left that ages
+        by `dt` and ends at `morph_time`; a change mid-morph starts afresh
+        from the shape it was heading to."""
+        seen, self.morph_seen = self.morph_seen, self.form
+        left = seen if seen is not None and seen != self.form else None
+        if not self.morph or fractal.spec_of(self.form) is not None or (
+                left is not None and fractal.spec_of(left) is not None):
+            self.morph_from, self.swarm = None, None
+            return
+        if self.morph_mode == 1:
+            self.morph_from = None
+            if left is not None:
+                if self.swarm is None:
+                    self.swarm = Swarm.at_rest(left, *self._posed(left))
+                self.swarm.retarget(self.form, *self._posed(self.form),
+                                    geom(self.swarm.form)["E"])
+            if self.swarm is not None:
+                P, w4, pd = self._posed(self.form)
+                self.swarm.step(dt, P, w4, pd, self.morph_time / 5.0)
+                if self.swarm.settled(P):
+                    self.swarm = None
+            return
+        self.swarm = None
+        if left is not None:
+            self.morph_from, self.morph_age = left, 0.0
+            return
+        if self.morph_from is None:
+            return
+        self.morph_age += dt
+        if self.morph_age >= self.morph_time:
+            self.morph_from = None
+
+    def _posed(self, i: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Shape `i` as this node draws it now: (P, w4, pd) at its spin, turn
+        and 4D depth (`geometry.shape_model`)."""
+        return shape_model(i, self.spin_matrix, self.turn(), d4=self.depth4)
+
+    def settle_morph(self) -> None:
+        """No morph under way, and the form as it is now the one seen, so
+        the next frame starts none, no swarm: what a patch load does to each
+        shape."""
+        self.morph_from, self.morph_seen, self.swarm = None, self.form, None
+
+    def morph_progress(self) -> float | None:
+        """How far the points morph under way has run, 0 to 1, or None
+        while there is none."""
+        if self.morph_from is None:
+            return None
+        return min(self.morph_age / max(self.morph_time, 1e-6), 1.0)
 
     def set_phase(self, p: int, v: float) -> None:
         """Plane `p`'s phase to `v`: its offset moved by the difference (the

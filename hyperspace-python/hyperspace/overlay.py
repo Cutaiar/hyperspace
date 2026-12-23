@@ -107,8 +107,8 @@ class GlfwBackend:
         return list(self.glfw.get_monitors())
 
     def monitor_name(self, m) -> str:
-        return self.glfw.get_monitor_name(m).decode() if isinstance(
-            self.glfw.get_monitor_name(m), bytes) else str(self.glfw.get_monitor_name(m))
+        name = self.glfw.get_monitor_name(m)
+        return name.decode() if isinstance(name, bytes) else str(name)
 
     def monitor_rect(self, m) -> tuple[int, int, int, int]:
         x, y = self.glfw.get_monitor_pos(m)

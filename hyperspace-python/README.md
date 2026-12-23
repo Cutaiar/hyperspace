@@ -46,6 +46,11 @@ Optional, for the Mandelbrot effect: `brew install rust`, then
 landmark; without it the app does the same search in Python, slowly enough to drop a
 frame. Run it again when a pull changes `native/hs_mandel/`.
 
+Optional, for the Kinect's body fit: the same Rust, then `tools/build_body.sh`.
+It compiles the work of fitting a skeleton to each cloud; without it the app does
+the same work in Python, about five times slower and too slow for the sensor's 30
+a second in the harder poses. Run it again when a pull changes `native/hs_body/`.
+
 The `hands` group compiles against Ultraleap Hand Tracking, so a plain
 `uv sync` (and a plain `uv run`, which syncs first) fails on a Mac without
 it. Everything but the hands runs without that group.

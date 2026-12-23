@@ -493,7 +493,7 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/skeleton.py:_confidence`, `_weak_limbs`
 - **What it does now:** a joint's confidence is the frame's overall fit times its tubes' coverage, so in a hard pose (arms reached towards the sensor, rms 4–5 cm) every joint sits near `LIMB_WEAK` and all four limbs are searched afresh every frame.
 - **The proper fix:** a joint's confidence from its own tubes' residuals and coverage only, so only the limb that is wrong is searched.
-- **Cost while it stays:** the settle takes about 55 ms a frame in such poses (about 20 ms otherwise), so the worker drops frames and fits about 18 a second while they last.
+- **Cost while it stays:** a frame in such poses takes the search, a second settle and a second match more: a few milliseconds compiled (`bodynative`). In Python, where the library is not built, about 55 ms, so the worker drops frames and fits about 18 a second while they last.
 
 ### skeleton-touching-furniture
 
@@ -798,10 +798,10 @@ fix deletes the entry and its pointers.
 
 ### stat-on-the-frame-thread
 
-- **Where:** `hyperspace/hotreload.py:HotReloader.poll` (seen on Linux under `tools/hitchtrace.py`), and callers not yet named on the Mac
-- **What it does now:** `os.stat` takes 2–5 % of the frame thread on the show Mac; the hot reloader's poll stats its watched files from the frame.
-- **The proper fix:** stat on a watcher thread (or with the OS's file events) and hand the frame a flag; name the Mac's other callers with `hyperspace probe sample`, whose main thread is now found (plan 113 §8.3).
-- **Cost while it stays:** a slow disk or a cloud-synced folder can stretch a frame by the length of a `stat`.
+- **Where:** `hyperspace/library.py:Library._walked`, `default_name`, `_files` (asked by the library's read, `surface/library.py`); `hyperspace/watchdog.py:Watchdog.counts` (asked by `surface/status.py:read`)
+- **What it does now:** with the panel drawn, or a client reading the library, each read of the library's list stats every folder of loadable patches, a few files beside them, and the stall log: about 13 `os.stat` calls a frame, on the frame thread. Each lets go of the interpreter lock, and waits up to 5 ms for it beside a busy Python thread. (The watched files are not among them: `filewatch` looks at those.) Which callers the show Mac still has is not measured.
+- **The proper fix:** keep the walk and `default_name`'s answer while `filewatch.serial("library", …)` stands still, once every write into the tree goes through `Library._sync`, so a write of the app's own is listed at once; read the log's size where it is written. Then `hyperspace probe sample` on the Mac for what is left.
+- **Cost while it stays:** a slow disk or a cloud-synced folder can stretch a frame by the length of a `stat` while the library's list is on screen.
 
 ### stall-log-blind-below-two-seconds
 
@@ -858,3 +858,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** on the show Mac, under a load average of 30–40, the panel process showed 115–200 ms frames with most of the time in `swap`. Nothing in the code says why: with the default pacing the swap interval is 0, so the swap should not wait on the display. Each hitch now carries, for the part that took it, `cpu_ms` and `preempted`, plus `frame_cpu_ms` and `load` (`probe panels`). These tell three causes apart. `cpu_ms` near the part's length means the driver was working. Little CPU means the loop thread was not running. A high `load` with many forced switches then means it waited for a CPU; a low `load` means it waited on the GPU or the window server. On macOS `preempted` counts the whole process's switches (`preempted_of`), so there it is the weaker sign and `load` the stronger. Nothing is changed until a calm Mac says which it is.
 - **The proper fix:** run the check on a calm Mac (load under 4, nothing else drawing): `hyperspace engine start --panel process`, the panel open on GRAPH with the inset shown for 60 s, then `hyperspace probe panels` three times, 20 s apart. No swap hitch over 50 ms means the hitches were load: close this entry. Swap hitches on a calm Mac with low `cpu_ms` are a wait on the window server: try `--pace vsync` against `paced` (`probe panels` again), and look at the GL context's swap behaviour while the window is occluded. Swap hitches with high `cpu_ms` are driver work: sample the panel during one with `hyperspace probe sample --panel`.
 - **Cost while it stays:** the panel may hitch for 100–200 ms under load, and nobody knows whether a calm show Mac does too.
+
+### pacing-quality-checked-only-live
+
+- **Where:** `tests/contracts/test_picture_spike.py` (`test_a_pacing_cell_on_a_calm_machine_reads_and_shows_most_frames_at_the_displays_rate`), `tools/picture_spike/pacing.py`
+- **What it does now:** CI checks only that a pacing cell's frames are published, read and shown in order. How well the panel keeps pace (the share of frames it reads and shows, its rate) is checked only by a `live` test, which CI does not run, because real processes on a shared runner do not keep time.
+- **The proper fix:** run the cell on a simulated clock shared by the engine and the panel, so its shares and rate are the same whatever the runner gives it, and assert them in the fast tier.
+- **Cost while it stays:** a change that slows the panel's pacing, without breaking it, passes CI until someone runs `pytest -m live` on a calm machine.

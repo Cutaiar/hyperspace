@@ -45,5 +45,10 @@ GUIDE_KIND = "guide"
 # shape.<n>.face_turn's choices
 FACE_TURNS = ["fixed", "upright", "hand-off"]
 FIXED_TURN, UPRIGHT_TURN, HANDOFF_TURN = range(3)
+# how a shape's morph carries one shape to the next (`shape.<n>.morph_mode`,
+# `shapeframe.Morph`): a cloud of points sampled along the edges, or each
+# vertex matched to one of the new shape's, the edges staying joined
+MORPH_MODES = ["points", "vertices"]
+POINTS_MORPH, VERTICES_MORPH = range(2)
 
 PAN_FLIP = "y"   # a pan's y runs down the screen: a pad over it shows y reversed (`ui_fields.pad`)

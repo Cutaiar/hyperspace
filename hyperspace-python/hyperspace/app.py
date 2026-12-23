@@ -87,8 +87,10 @@ from . import (
     detected,
     devices,
     devicesettings,
+    filewatch,
     fractal,
     gamepad,
+    glfwreads,
     gpu,
     grip,
     lfo,
@@ -1581,8 +1583,9 @@ class Keys:
         the engine's rows to settle a chord with (`Router.keys`)."""
         return getattr(self, "panel_chords", [])
 
-    def _here(self, key: int) -> bool:
-        """Down in one of this process's windows, and counting."""
+    def _here(self, key: int, ctrl: bool | None = None) -> bool:
+        """Down in one of this process's windows, and counting. `ctrl`: down
+        in the control window, when the caller has read it."""
         if self.render_win is not None and glfw.get_key(self.render_win, key) == glfw.PRESS:
             return True
         for win in getattr(self, "more", ()):
@@ -1591,7 +1594,10 @@ class Keys:
         if self.ctrl_win is None:
             return False
         free = not self.typing or (key in self.THROUGH and not getattr(self, "menu", False))
-        return free and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
+        return free and (self._in_ctrl(key) if ctrl is None else ctrl)
+
+    def _in_ctrl(self, key: int) -> bool:
+        return self.ctrl_win is not None and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
 
     def _down(self, key: int) -> bool:
         return self._here(key) or key in getattr(self, "from_panels", ())
@@ -1600,10 +1606,10 @@ class Keys:
         """An edge: down now in a window here and not at the last ask, or
         pressed in a panel window since the last frame (a panel session's
         press is its own edge, never its held keys')."""
-        here = self._here(key)
+        ctrl = self._in_ctrl(key)
+        here = self._here(key, ctrl)
         was = self.prev.get(key, False)
-        self.prev[key] = (here or key in getattr(self, "in_panels", ())
-                          or (self.ctrl_win is not None and glfw.get_key(self.ctrl_win, key) == glfw.PRESS))
+        self.prev[key] = here or key in getattr(self, "in_panels", ()) or ctrl
         mods = getattr(self, "panel_presses", {}).pop(key, None)
         if here and not was:
             self.from_panel = False
@@ -2555,6 +2561,7 @@ def main(argv: list[str] | None = None) -> None:
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise") if args.engine
                          else "GLFW failed to initialise")
+    glfwreads.hold(glfw)
     cfg = config.load()                   # before the windows: output.overlay is a creation hint
     if args.laptop:
         config.laptop(cfg)
@@ -2911,10 +2918,12 @@ def main(argv: list[str] | None = None) -> None:
     panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder)
                                   if served is not None else [])
     api.panels = panel_watch
+    file_watch = filewatch.start()      # what stats the files hot reload watches, off the frame
     # the live objects that get re-classed on a hot reload; re-evaluated
     # each swap so recreated ones (an analyzer's trackers at a new rate) count
     reloader = HotReloader(targets=lambda: [
         *panel_watch.targets(),
+        (file_watch, "filewatch", "Watch"),
         # the deck's objects (deck.py): the renderer and its
         # parts, the view state, the registry and every param, the marks,
         # undo, the router, the loadable patches, learn and the banks
@@ -3109,7 +3118,7 @@ def main(argv: list[str] | None = None) -> None:
                 renderer=deck.renderer, panel=panel, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render, draw_panel=draw_panel if drawn else _no_panel,
-                restart=lambda: _restart(audio, (watchdog, panel_watch, awake, panel, canvas_tap,
+                restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, awake, panel, canvas_tap,
                                                  *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
@@ -3249,7 +3258,7 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, panel_watch, awake, panel, canvas_tap, *host.adapters, publishers,
+    close_all(audio, watchdog, file_watch, panel_watch, awake, panel, canvas_tap, *host.adapters, publishers,
               segmenters)
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash

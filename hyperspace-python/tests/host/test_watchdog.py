@@ -141,7 +141,8 @@ def test_sigusr1_dumps_on_demand(tmp_path):
 
 # a line of the log: a header, a body line the tests write, or a line of faulthandler's dump
 LINE = re.compile(r'^(|=== .* ===|body \d+-\d+ x+|<freed thread state>|(Current thread|Thread) 0x[0-9a-f]+ .*\(most recent call first\):'
-                  r'|  File ".*", line \d+ in \S+|  <no Python frame>|  \.\.\.|Timeout \(\d+:\d\d:\d\d\)!'
+                  r'|  File ".*", line (\d+|\?\?\?) in \S+|  <no Python frame>|  <invalid frame>|  \.\.\.'
+                  r'|Timeout \(\d+:\d\d:\d\d\)!'
                   r'|Stack \(most recent call first\):)$')
 
 STACKS = re.compile(r"^((Current thread|Thread) 0x|<freed thread state>)")
@@ -187,15 +188,32 @@ def test_entries_logged_together_from_threads_and_processes_land_whole(tmp_path)
 
 
 @pytest.mark.skipif(not hasattr(signal, "SIGUSR1"), reason="no SIGUSR1 on this platform")
+def _usr1_moved(wd: Watchdog) -> int:
+    """The bytes of kill -USR1 dumps the watchdog has moved from its side file into the log."""
+    got = wd._side.get("usr1")
+    return got[2] if got is not None else 0
+
+
 def test_sigusr1_while_entries_are_written_breaks_none_and_each_dump_lands_whole(tmp_path):
     wd = Watchdog(tmp_path / "stall.log", limit=60.0, period=0.02).start()
     try:
         stop = threading.Event()
 
+        written = [0]
+
         def signals():
+            # one at a time: a signal sent while the last one's dump is still being
+            # written is pending already, and a pending signal is not queued twice;
+            # and an entry between two dumps, or the log reads them as one
             for _ in range(15):
+                moved = _usr1_moved(wd)
                 os.kill(os.getpid(), signal.SIGUSR1)
-                time.sleep(0.01)
+                until = time.monotonic() + 2.0
+                while _usr1_moved(wd) <= moved and time.monotonic() < until:
+                    time.sleep(0.005)
+                after = written[0]
+                while written[0] <= after and time.monotonic() < until:
+                    time.sleep(0.005)
             stop.set()
 
         t = threading.Thread(target=signals)
@@ -204,6 +222,7 @@ def test_sigusr1_while_entries_are_written_breaks_none_and_each_dump_lands_whole
         while not stop.is_set():
             wd.log("warning", f"entry 1-{i} ===", f"body 1-{i} " + "x" * 500)
             i += 1
+            written[0] = i
         t.join()
         time.sleep(0.2)
     finally:
