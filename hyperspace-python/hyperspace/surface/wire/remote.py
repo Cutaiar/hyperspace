@@ -34,6 +34,16 @@ from the mirror and refreshed beside it, its answer as old as its last ask.
 One not asked for both `LAPSE_FRAMES` frames and `LAPSE_S` (its page was
 away) is read afresh when it is asked again: the frames keep a stalled loop
 from lapsing every read at once, the seconds a poll from lapsing at all.
+**Reading ahead.** A round trip costs a wait for the engine's frame, however
+much it asks, so a read that must wait takes others with it in one request.
+One param's `describe` or `values` takes its family (the ids that share its
+first dotted word, as `ids` lists them): the descriptions and values of those
+the mirror does not hold, the values in one read; and a lapsed read takes the other lapsed reads last asked
+within `TOGETHER` frames of it (the rest of the page it was on). What was
+read ahead and not asked for `LAPSE_FRAMES` frames is read afresh, whatever
+the seconds. The engine reaches what its time allows and the next miss asks
+for the rest.
+
 What the panel keeps itself across frames
 (a description, `describe`) is not asked again after its first answer, and
 is let go when an event may have changed it
@@ -112,9 +122,10 @@ EVENT_HWM = 10_000
 QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listened for
 LOG_MAX = 10_000       # events kept until the panel reads them
 STOP_LOOK_S = 0.05     # how often a wait for an answer looks whether the panel is going
-FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
+FORGET_FRAMES = 36_000 # a read not asked for this many panel frames (ten minutes) is let go
 LAPSE_FRAMES = 30      # …and one not asked for this many is no longer refreshed, and
 LAPSE_S = 2.0          # …after this long too, is read afresh; longer than any page's poll
+TOGETHER = 90          # lapsed reads last asked this near were on one page: longer than a poll
 _clock = time.monotonic                 # when a read was last asked (`LAPSE_S`)
 # the events after which a description the panel keeps may be out of date
 STALE = ("graph", "params", "patch", "gap")
@@ -122,6 +133,7 @@ KEPT_BY_CLIENT = ("describe",)    # reads the panel keeps itself across frames
 # the reads asked beside a read asked for the first time, in the same request,
 # since the panel asks them next: a param's description is followed by its values
 BESIDE: dict[str, str] = {"describe": "values"}
+FAMILY = ("describe", "values")   # reads of one param that take its family with them
 AT_ONCE = ("take_dropped", "files")   # reads that take what they answer, or read the disk for a
                                       # dialog: asked at once, never kept
 ONCE: dict[str, Any] = {"take_copy": None}   # reads whose answer is handed out once, then this
@@ -448,12 +460,13 @@ class _Read:
     panel frame and time it was last asked (`frame`, `at`), when the engine last reached
     it (`turn`) and last answered it afresh (`fresh`), `time.monotonic`."""
 
-    __slots__ = ("answer", "asked", "at", "frame", "fresh", "name", "pending", "spec", "turn")
+    __slots__ = ("ahead", "answer", "asked", "at", "frame", "fresh", "name", "pending", "spec", "turn")
 
     def __init__(self, name: str, spec: list[Any], answer: Any, frame: int):
         self.name, self.spec, self.answer, self.frame = name, spec, answer, frame
         self.asked = True
         self.at = _clock()
+        self.ahead = False              # read before the panel asked for it
         self.pending = False            # its answer is a stand-in until the refresh brings it
         self.fresh = self.turn = time.monotonic()
 
@@ -481,6 +494,7 @@ class RemoteSurface:
         self.held = Held()                            # GRAPH's view as the engine last said it
         self.graph_opened: list[str] | None = None    # …for these nodes opened
         self.graph_said: Refusal | None = None        # …or why the engine would not
+        self.param_ids: list[str] | None = None       # the deck's param ids, for reading ahead
         self.graph_want: list[str] | None = None      # the nodes opened a frame read the graph for
         self.graph_inflight = False                   # a graph read on its way
         self.graph_frame = -1                         # the panel frame GRAPH's view was last asked in
@@ -564,6 +578,7 @@ class RemoteSurface:
         comes, a read of it is answered with the last, marked provisional
         (`provisional`), which the panel uses and does not keep."""
         self.stale_frame = self.frames
+        self.param_ids = None
         for r in self.kept.values():
             if r.name in KEPT_BY_CLIENT:
                 r.pending = True
@@ -608,13 +623,14 @@ class RemoteSurface:
         if r is not None and r.pending and r.name in KEPT_BY_CLIENT and not _holds(r.answer, sent):
             del self.kept[key]               # what it lacked may be there now: asked afresh
             r = None
-        if (r is not None and not r.asked and r.frame < self.frames - LAPSE_FRAMES
-                and _clock() - r.at > LAPSE_S
-                and name not in KEPT_BY_CLIENT and name not in ONCE):
+        page: list[list[Any]] = []
+        if r is not None and self._lapsed(r):
+            page = [x.spec for x in self.kept.values()
+                    if x is not r and abs(x.frame - r.frame) <= TOGETHER and self._lapsed(x)]
             del self.kept[key]               # its answer is as old as its last ask: asked afresh
             r = None
         if r is not None:
-            r.asked, r.frame, r.at = True, self.frames, _clock()
+            r.asked, r.frame, r.at, r.ahead = True, self.frames, _clock(), False
             if name in ONCE:
                 out, r.answer = r.answer, ONCE[name]
                 return out
@@ -626,20 +642,79 @@ class RemoteSurface:
             also = [beside, sent, named]
             if encode(also).decode() not in self.kept:
                 specs.append(also)
+        mine = len(specs)                   # what the panel asks; the rest is read ahead
+        have = {encode(one).decode() for one in specs}
+        describes, many = self._family(name, sent, named)
+        bulk = ["values", [many], {}] if many else None      # one read for all of their values
+        for one in [*([bulk] if bulk else []), *page, *describes]:
+            k = encode(one).decode()
+            if k not in have:
+                have.add(k)
+                specs.append(one)
+        specs = specs[:int(self.conn.welcome.get("max_reads", MAX_READS))]
         answers = self._now(specs)
         if isinstance(answers, Refusal):
             return answers
-        out = None
-        for one, a in zip(specs, answers, strict=True):
-            out = a if out is None else out
+        out = answers[0]
+        for i, (one, a) in enumerate(zip(specs, answers, strict=True)):
+            if one is bulk:
+                if isinstance(a, dict):
+                    self._keep_each(many, a)
+                continue
             if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
                 r = self.kept[encode(one).decode()] = _Read(one[0], one, a, self.frames)
                 # refreshed at the next tick, before the next draw; but what the
                 # panel keeps itself, or is handed out once, has just been answered
-                r.asked = one is not spec or (name not in ONCE and name not in KEPT_BY_CLIENT)
+                r.asked = i < mine and (one is not spec or (name not in ONCE and name not in KEPT_BY_CLIENT))
+                r.ahead = i >= mine
                 if one is spec and name in ONCE:
                     r.answer = ONCE[name]          # handed out now
         return out
+
+    def _lapsed(self, r: _Read) -> bool:
+        """Is `r`'s answer too old to hand out: not asked, nor refreshed, since
+        its page was away (read ahead: since it was read)?"""
+        return (not r.asked and r.frame < self.frames - LAPSE_FRAMES
+                and (r.ahead or _clock() - r.at > LAPSE_S)
+                and r.name not in KEPT_BY_CLIENT and r.name not in ONCE)
+
+    def _family(self, name: str, sent: list[Any], named: dict[str, Any]) -> tuple[list[list[Any]], list[str]]:
+        """What to take along with read `name` of one param, of the other ids
+        of its family: the descriptions the mirror lacks (for a `describe`),
+        and the ids whose values it does not hold, or holds lapsed."""
+        ids = sent[0] if len(sent) == 1 and not named else None
+        if name not in FAMILY or not isinstance(ids, list) or len(ids) != 1 or "ids" not in self.conn.reads:
+            return [], []
+        first, dot, _ = str(ids[0]).partition(".")
+        if not dot:
+            return [], []
+        if self.param_ids is None:
+            got = self._now([["ids", [], {}]])
+            if isinstance(got, Refusal) or not isinstance(got[0], list):
+                return [], []
+            self.param_ids = got[0]
+        describes: list[list[Any]] = []
+        values: list[str] = []
+        for pid in self.param_ids:
+            if pid == ids[0] or not pid.startswith(first + dot):
+                continue
+            if name == "describe" and self._lacks(["describe", [[pid]], {}]):
+                describes.append(["describe", [[pid]], {}])
+            if "values" in self.conn.reads and self._lacks(["values", [[pid]], {}]):
+                values.append(pid)
+        return describes, values
+
+    def _lacks(self, spec: list[Any]) -> bool:
+        r = self.kept.get(encode(spec).decode())
+        return r is None or self._lapsed(r)
+
+    def _keep_each(self, ids: list[str], values: dict[str, Any]) -> None:
+        """One read of many ids' values, read ahead, kept as the read of each."""
+        for pid in ids:
+            spec = ["values", [[pid]], {}]
+            r = self.kept[encode(spec).decode()] = _Read("values", spec, {pid: values[pid]} if pid in values else {},
+                                                         self.frames)
+            r.asked, r.ahead = False, True
 
     def graph(self, by: Any = None, opened: Any = ()) -> Any:
         """GRAPH's view of the deck, `opened` nodes expanded (`Surface.graph`'s
