@@ -1,0 +1,6 @@
+2026-12-23 01:24:21.216 Python[74002:279519316] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+SLOW t=3.5 ms=50 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=5.5 ms=53 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=10.6 ms=50 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=11.6 ms=51 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+panel: 1200 frames, connected 1×, pace paced: 52.8 Hz, CPU 5.83 ms a frame; seen: hyperspace onair 89.2 %, hyperspace nodes 1 98.5 %

@@ -1,0 +1,1 @@
+the engine runs (pid 70277); control at ipc:///Users/dallman/.hyperspace/control/cmd.sock; its log is /Users/dallman/.hyperspace/control/engine.log

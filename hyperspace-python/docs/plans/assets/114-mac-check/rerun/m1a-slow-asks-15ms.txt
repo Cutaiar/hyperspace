@@ -1,0 +1,128 @@
+SLOW t=0.4 ms=21 hello | __init__:203@remote.py < connect:234@remote.py < run:178@frametimes.py < connect:170@panelmain.py < main:367@panelmain.py < <module>:19@slowasks.py
+SLOW t=0.4 ms=17 read events[-1] | run:178@frametimes.py < events:660@remote.py < __init__:262@ui_client.py < connect:180@panelmain.py < main:367@panelmain.py < <module>:19@slowasks.py
+SLOW t=0.5 ms=29 read key_chords[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < key_chords:491@ui_client.py < frame:160@ui_keys.py
+SLOW t=0.6 ms=15 read deck_id[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < _stale:933@ui_client.py < frame:331@ui_client.py
+SLOW t=0.6 ms=17 read open_questions[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < questions:1167@ui_client.py < engine_question:646@ui_routing.py
+SLOW t=0.6 ms=16 read desk_control[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < desk_control:820@ui_client.py < _control:147@ui_desk.py
+SLOW t=0.6 ms=16 read describe[['poi.on']] values[['poi.on']] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < describe:614@ui_client.py < poi_window:859@ui_pad.py
+SLOW t=0.6 ms=26 read graph_json[[]] | run:178@frametimes.py < _now:523@remote.py < graph:590@remote.py < graph:860@ui_client.py < view_of:751@ui_graph.py < page:1068@ui_graph.py
+SLOW t=0.7 ms=17 read selection['panel.5'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < _published:1586@ui_graph.py < publish:1578@ui_graph.py
+SLOW t=0.7 ms=33 read lines[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < lines:480@ui_client.py < machine_of:1463@ui_graph.py
+SLOW t=0.7 ms=33 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=0.7 ms=16 read decks[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < decks:569@ui_client.py < now:77@ui_decks.py
+SLOW t=0.8 ms=15 read describe[['output.xfade']] values[['output.xfade']] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < describe:614@ui_client.py < has_fader:95@ui_decks.py
+SLOW t=0.8 ms=17 read tempo[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < tempo:790@ui_client.py < shown:130@ui_tempo.py
+SLOW t=0.8 ms=20 read describe[['tempo.bpm']] values[['tempo.bpm']] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < describe:614@ui_client.py < <genexpr>:131@ui_tempo.py
+SLOW t=0.8 ms=18 read describe[['tempo.meter']] values[['tempo.meter']] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < describe:614@ui_client.py < <genexpr>:131@ui_tempo.py
+SLOW t=0.9 ms=31 read group['group.1'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < _group_read:908@ui_client.py < group:898@ui_client.py
+SLOW t=0.9 ms=33 read describe[['record.on']] values[['record.on']] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < describe:614@ui_client.py < view:640@ui_client.py
+SLOW t=1.0 ms=15 read describe[['preset.save_new']] values[['preset.save_new']] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < describe:614@ui_client.py < view:640@ui_client.py
+SLOW t=1.0 ms=35 read library['seq'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=1.1 ms=16 read learn_state[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < learn_state:776@ui_client.py < _learn_said:1452@ui.py
+SLOW t=1.1 ms=17 read status[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < status:695@ui_client.py < _footer:2802@ui.py
+SLOW t=1.1 ms=15 read black_outputs[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < black_outputs:1036@ui_client.py < black_outputs:2928@ui.py
+SLOW t=1.1 ms=16 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=1.1 ms=16 read values[['engine@pressure']] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < entry:424@ui_client.py < pressure:409@ui_client.py
+SLOW t=1.2 ms=40 picture | run:178@frametimes.py < share_picture:736@remote.py < share:547@ui_client.py < _ask:548@remote.py < frame:473@remote.py < run:178@frametimes.py
+SLOW t=1.2 ms=32 subscribe | run:178@frametimes.py < subscribe:696@remote.py < frame:335@ui_client.py < frame:1761@ui_client.py < _draw:2498@ui.py < draw:2489@ui.py
+SLOW t=1.2 ms=15 read graph_epoch[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < graph_epoch:593@ui_client.py < settle:1602@ui_graph.py
+SLOW t=1.3 ms=43 picture | run:178@frametimes.py < share_picture:736@remote.py < share:547@ui_client.py < _ask:545@remote.py < frame:473@remote.py < run:178@frametimes.py
+SLOW t=1.3 ms=39 picture | run:178@frametimes.py < share_picture:736@remote.py < share:547@ui_client.py < _ask:545@remote.py < frame:473@remote.py < run:178@frametimes.py
+SLOW t=2.1 ms=27 read dream_rate[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < dream_rate:983@ui_client.py < _rates:2745@ui.py
+SLOW t=2.1 ms=47 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=2.6 ms=18 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=2.6 ms=16 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=2.6 ms=17 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=2.6 ms=17 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=3.1 ms=32 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=3.2 ms=35 read dream_rate[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < dream_rate:983@ui_client.py < _rates:2745@ui.py
+SLOW t=3.6 ms=16 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=3.6 ms=29 read library['seq'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=3.6 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=3.6 ms=17 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=3.7 ms=16 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=4.1 ms=31 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=4.6 ms=20 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=4.6 ms=18 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=4.6 ms=16 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=4.6 ms=17 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=5.1 ms=30 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=5.6 ms=17 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=5.6 ms=28 read library['seq'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=5.6 ms=16 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=5.7 ms=16 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=6.1 ms=27 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=6.6 ms=19 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=6.6 ms=21 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=6.7 ms=17 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=7.1 ms=21 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=7.2 ms=19 read dream_rate[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < dream_rate:983@ui_client.py < _rates:2745@ui.py
+SLOW t=7.6 ms=50 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=7.7 ms=20 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=8.2 ms=37 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=8.6 ms=19 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=8.6 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=9.2 ms=15 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=9.3 ms=34 read dream_rate[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < dream_rate:983@ui_client.py < _rates:2745@ui.py
+SLOW t=9.6 ms=16 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=9.6 ms=16 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=10.2 ms=31 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=10.6 ms=18 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=10.6 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=10.7 ms=16 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=10.7 ms=16 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=11.3 ms=36 read dream_rate[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < dream_rate:983@ui_client.py < _rates:2745@ui.py
+SLOW t=11.6 ms=18 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=11.7 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=11.7 ms=15 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=11.7 ms=17 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=12.2 ms=30 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=12.7 ms=41 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=12.7 ms=16 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=13.2 ms=29 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=13.7 ms=34 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=13.7 ms=16 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=13.7 ms=16 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=14.2 ms=30 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=14.7 ms=49 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=14.7 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=14.7 ms=16 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=14.7 ms=17 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=15.2 ms=27 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=15.7 ms=36 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=15.7 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=15.7 ms=18 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=15.7 ms=15 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=16.2 ms=16 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=16.7 ms=35 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=16.7 ms=28 read library['seq'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=16.7 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=16.7 ms=17 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=16.8 ms=16 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=17.2 ms=31 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=17.7 ms=55 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=17.8 ms=17 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=18.2 ms=47 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=18.7 ms=50 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=18.7 ms=18 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=18.8 ms=15 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=18.8 ms=17 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=19.2 ms=31 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=19.7 ms=35 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=19.7 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=19.7 ms=15 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=20.2 ms=30 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=20.7 ms=35 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=20.8 ms=17 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=21.2 ms=27 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=21.7 ms=51 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=21.8 ms=33 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=21.8 ms=16 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=22.2 ms=29 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+SLOW t=22.7 ms=17 read library['loadable'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=22.7 ms=17 read library['env'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=22.8 ms=17 read library['hands'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=22.8 ms=16 read library['output'] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < library:439@ui_client.py < _read:114@ui_loadable.py
+SLOW t=23.3 ms=46 read media_channels[] | run:178@frametimes.py < _now:523@remote.py < _read:566@remote.py < <lambda>:638@remote.py < media:1024@ui_client.py < channels:121@ui_media.py
+panel: 1200 frames, connected 1×, pace paced: 51.6 Hz, CPU 6.06 ms a frame; seen: hyperspace onair 86.2 %, hyperspace nodes 1 96.1 %
+SLOW t=23.7 ms=44 bye | run:178@frametimes.py < close:362@remote.py < close:207@panelmain.py < main:428@panelmain.py < <module>:19@slowasks.py

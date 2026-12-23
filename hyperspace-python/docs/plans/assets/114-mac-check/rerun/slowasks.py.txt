@@ -1,0 +1,19 @@
+import sys, time, collections, traceback
+from hyperspace.surface.wire import remote
+from hyperspace import panelmain
+ask, pump = remote.Connection.ask, remote.Connection.pump
+n = collections.Counter(); T0 = time.monotonic()
+def timed_ask(self, msg, timeout=None):
+    t = time.perf_counter()
+    try:
+        return ask(self, msg, timeout)
+    finally:
+        ms = (time.perf_counter() - t) * 1000
+        if ms > 15:
+            what = msg.get("op")
+            if what == "read":
+                what = "read " + " ".join(f"{s[0]}{s[1]}" for s in msg["reads"])
+            where = [f"{f.name}:{f.lineno}@{f.filename.rsplit('/',1)[1]}" for f in traceback.extract_stack()[:-1]][-6:]
+            print(f"SLOW t={time.monotonic()-T0:.1f} ms={ms:.0f} {what[:200]} | {' < '.join(reversed(where))}", file=sys.stderr, flush=True)
+remote.Connection.ask = timed_ask
+sys.exit(panelmain.main(sys.argv[1:]))

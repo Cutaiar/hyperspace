@@ -1,0 +1,22 @@
+R=$1; H=.venv/bin/hyperspace
+now() { perl -MTime::HiRes=time -e 'printf "%.3f", time'; }
+q() { "$H" "$@" 2>&1 | grep -v '^objc\['; }
+T0=$(now)
+echo "record start $(date +%T)"
+q record --format hd --for 60s > $R/m1a-record.txt &
+REC=$!
+sample() { t=$(echo "$(now) - $T0" | bc); echo "=== t=${t}s"; q probe panels; echo; echo "--- frames"; q probe frames; echo; }
+: > $R/m1a-probes.txt
+for i in 1 2 3; do sleep 5; sample >> $R/m1a-probes.txt; done
+sleep 3
+PID=$(pgrep -f "hyperspace.panelmain.*--supervised")
+sample >> $R/m1a-probes.txt
+K=$(now); kill -9 $PID; echo "killed $PID at t=$(echo "$K - $T0" | bc)s"
+NEW=""; while [ -z "$NEW" ]; do sleep 0.05; NEW=$(pgrep -f "hyperspace.panelmain.*--supervised" | grep -v "^$PID\$"); [ $(echo "$(now) - $K > 30" | bc) = 1 ] && break; done
+echo "new process $NEW after $(echo "$(now) - $K" | bc)s"
+for i in $(seq 1 60); do out=$(q probe panels); if echo "$out" | grep -q "\"pid\": $NEW,"; then break; fi; sleep 0.1; done
+echo "new panel first reported after $(echo "$(now) - $K" | bc)s"
+for i in 1 2 3 4 5 6 7; do sleep 4.5; sample >> $R/m1a-probes.txt; done
+wait $REC
+cat $R/m1a-record.txt
+q engine status
