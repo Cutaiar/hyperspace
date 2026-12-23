@@ -473,9 +473,9 @@ def _row(panel, e: Entry, selected: bool, wants: list[str]) -> bool:
         p0, p1 = imgui.ImVec2(x, mid - th / 2), imgui.ImVec2(x + lead, mid + th / 2)
         client = ui_client.of(panel)
         tex = client.picture("patch", e.key) if client is not None else None
+        wants.append(e.key)         # held only while asked: every frame it is drawn
         if tex is None:
             dl.add_rect_filled(p0, p1, ui.u32(ui_media.DEAD), 3.0)
-            wants.append(e.key)
         else:
             ui_media._image_cover(dl, tex, p0, p1, 3.0)
     elif ui_kit.ready() and e.icon:

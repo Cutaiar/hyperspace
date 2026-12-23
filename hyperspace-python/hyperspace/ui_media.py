@@ -444,13 +444,13 @@ def hint(status: str) -> str:
 def _thumb(panel, it: Item, dl, p0, p1, wants: list[str]) -> None:
     """A library item's thumbnail into the box p0–p1, aspect kept (the
     picture by name, `thumb`); a dark box with the item's kind until it is
-    there, its id then asked for (`wants`)."""
+    there. Its id is asked for (`wants`) every frame it is drawn: a panel in
+    a process of its own holds only the pictures asked for in the last one."""
     client = ui_client.of(panel)
     tex = None
     if it.kind != "live" and client is not None:
         tex = client.picture("thumb", it.sid)
-        if tex is None:
-            wants.append(it.sid)
+        wants.append(it.sid)
     if tex is None:
         dl.add_rect_filled(p0, p1, ui.u32(DEAD), 4.0)
         imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)

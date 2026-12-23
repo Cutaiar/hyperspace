@@ -8,7 +8,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import app, ui_browse, ui_command, ui_graph, ui_nav, ui_patch_browser
+from hyperspace import app, ui_browse, ui_client, ui_command, ui_graph, ui_nav, ui_patch_browser
 from hyperspace.ui_command import ALL, COMMAND, NODE, PATCH, Entry
 
 SHAPE = "render:shape.1"
@@ -281,3 +281,22 @@ def test_over_the_start_screen_the_chord_opens_the_palette_in_its_place(palette)
     assert r.panel.start_screen                 # the start screen is up, a modal with the keyboard
     d.run(d.key(imgui.Key.k, imgui.Key.mod_super), d.wait(3))
     assert ui_command.is_open(r.panel) and not r.panel.start_screen
+
+
+def test_a_patch_row_asks_for_its_thumbnail_every_frame_picture_or_none(palette, monkeypatch):
+    r, d = palette
+    r.lib.loaded_patch.save_as("ALPHA")
+    client = ui_client.of(r.panel)
+    asked: list[list[str]] = []
+    picture, ask = client.picture, client.ask_pictures
+    held = {"glo": 1, "size": [16, 9], "uv0": [0, 0], "uv1": [1, 1]}
+    monkeypatch.setattr(client, "picture", lambda kind, pid, at=None: (
+        held if kind == "patch" else picture(kind, pid, at)))
+    monkeypatch.setattr(client, "ask_pictures", lambda kind, ids, play=None: (
+        asked.append(list(ids)) if kind == "patch" else ask(kind, ids, play)))
+    ui_nav.fire(r.panel, "ui.command.patches")
+    d.run(d.wait(3), d.type("alp"), d.wait(3))
+    assert "command.patch.ALPHA" in d.rects and "command.card.ALPHA" not in d.rects      # a row
+    del asked[:]
+    d.run(d.wait(2))
+    assert len(asked) >= 2 and all(a == ["ALPHA"] for a in asked)                     # each frame
