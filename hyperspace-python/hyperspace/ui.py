@@ -1681,7 +1681,7 @@ class Panel:
         `choice`, `on` or `text`). `drag`: this frame's write of that held control,
         one undo step however long it is held; else a click, a step of its own."""
         c = ui_client.of(self)
-        if c is None:
+        if c is None or v.placeholder:
             return
         cmd = Command("set", v.id, args)
         if drag:
@@ -1708,7 +1708,7 @@ class Panel:
     def _press(self, v: ParamView) -> None:
         """A button's press: a trigger fired, a toggle flipped."""
         c = ui_client.of(self)
-        if c is None:
+        if c is None or v.placeholder:
             return
         if v.kind is Kind.TRIGGER:
             c.send(Command("press", v.id), label=v.label)

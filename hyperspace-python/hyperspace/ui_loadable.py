@@ -151,13 +151,16 @@ def _send(panel, cmd: Command, label: str, keys: tuple[str, ...] = (), heard=Non
 def names(panel, key: str) -> list[str]:
     """A group's patches by name, as the
     client reads them (`PanelClient.listing`), refreshed on the poll
-    cadence. A listing refused keeps the last one."""
+    cadence. A listing refused keeps the last one; with none yet (its first
+    answer on its way), none is kept and it is asked again at the next frame."""
     st = _state(panel)
     now = imgui.get_time()
     hit = st["lists"].get(key)
     if hit is None or now - hit[0] >= LIST_POLL:
         got = _listing(panel, key)
-        st["lists"][key] = hit = (now, got if got is not None else (hit[1] if hit else []))
+        if got is None and hit is None:
+            return []
+        st["lists"][key] = hit = (now, got if got is not None else hit[1])
     return hit[1]
 
 
@@ -183,7 +186,9 @@ def trashed(panel) -> list[dict]:
     if hit is None or now - hit[0] >= LIST_POLL:
         client = ui_client.of(panel)
         got = client.trash() if client is not None else None
-        st["lists"][TRASH_KEY] = hit = (now, got if got is not None else (hit[1] if hit else []))
+        if got is None and hit is None:
+            return []                       # its first answer on its way: asked again next frame
+        st["lists"][TRASH_KEY] = hit = (now, got if got is not None else hit[1])
     return hit[1]
 
 
@@ -200,7 +205,10 @@ def dirty(panel, group: str, *, polled: bool = False) -> bool:
     st, now = _state(panel), imgui.get_time()
     hit = st["dirty"].get(group)
     if hit is None or now - hit[0] >= LIST_POLL:
-        st["dirty"][group] = hit = (now, _dirty(panel, group))
+        said = _read(panel, group, fresh=True)
+        if said is None:
+            return bool(hit and hit[1])     # refused, or its first answer on its way: not kept
+        st["dirty"][group] = hit = (now, bool(said["dirty"]))
     return hit[1]
 
 

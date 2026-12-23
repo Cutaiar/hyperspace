@@ -808,6 +808,9 @@ def _dance_bar(address: str, v: float | None, h: float, *, centred: bool = False
 
 
 def _out_text(feel) -> str:
+    """An axis's out as its row says it; "" while its channel or number is not heard yet."""
+    if feel["channel"] is None or feel["number"] is None:
+        return ""
     out, ch, n = feel["out"], int(feel["channel"]), int(feel["number"])
     if out == "cc":
         return f"{ch}·cc{n}"

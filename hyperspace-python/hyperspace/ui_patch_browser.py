@@ -163,7 +163,9 @@ def folders(panel) -> list[str]:
     if hit is None or now - hit[0] >= ui_loadable.LIST_POLL:
         client = ui_client.of(panel)
         got = client.folders() if client is not None else None
-        st["folders"] = hit = (now, got if got is not None else (hit[1] if hit else []))
+        if got is None and hit is None:
+            return []                       # its first answer on its way: asked again next frame
+        st["folders"] = hit = (now, got if got is not None else hit[1])
     return hit[1]
 
 

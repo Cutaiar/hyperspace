@@ -23,6 +23,7 @@ from support.ui_shell import (
     shape_frame,
     with_instances,
 )
+from support.wire import settled
 from ui_driver import WIDGETS, Driver
 
 from hyperspace import (
@@ -337,6 +338,9 @@ class FacesRig(PageRig):
         monkeypatch.setattr(ui, "tooltip", lambda t: (self.tips.append(t), real_tip(t))[1])
 
     def frame(self) -> None:
+        settled(self.panel, self._frame)
+
+    def _frame(self) -> None:
         self.rects.clear()
         self.texts.clear()
         self.wrapped.clear()

@@ -128,11 +128,34 @@ from imgui_bundle import imgui
 from .libraryspec import LOADABLE
 from .paramspec import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Refusal, Reply, Surface
+from .surface.refusal import NOT_YET
 from .surface.streams import PRESSURE
 
 # the events after which a description read before may be out of date
 STALE = ("graph", "params", "patch", "gap")
 KINDS = {k.value: k for k in Kind}          # a description's kind, by its word
+
+
+def not_yet(got: Any) -> bool:
+    """Is `got` a read a panel in its own process has asked and not yet
+    heard (`surface.wire.remote`), so nothing to draw for a frame or two?"""
+    return isinstance(got, Refusal) and got.code == NOT_YET
+
+
+# what a placeholder view holds (`PanelClient.view`): nothing, at the bottom of its range
+EMPTY: dict[str, Any] = {"norm": 0.0, "value": 0.0, "eff": 0.0, "text": ""}
+
+
+def placeholder(pid: str) -> dict[str, Any]:
+    """What `PanelClient.describe` answers for `pid` while its description
+    is on its way: a continuous param with no label, marked ``placeholder``,
+    which a control draws empty and never writes (`ParamView.placeholder`):
+    its value the bottom of its range, its one choice no word."""
+    return {"id": pid, "pattern": pid, "node": None, "node_kind": pid.split(".", 1)[0],
+            "kind": Kind.CONTINUOUS.value, "group": "", "part": None, "label": "", "tip": "",
+            "persist": False, "modulatable": False, "alias": False, "lo": 0.0, "hi": 1.0,
+            "steps": 0, "curve": "linear", "integer": False, "wrap": False, "taper": None,
+            "readout": {"lo": None, "hi": None}, "choices": [""], "placeholder": True}
 
 # the library's verbs that save the loadable patches, each carrying the saver's layout
 SAVES = ("save", "save_as", "save_new")
@@ -275,6 +298,7 @@ class PanelClient:
         d.setdefault("_fresh", set())           # …of those, the ones asked again this frame
         d.setdefault("_seen", (None, -1, None))  # (deck id, event seq, run) the frame last saw
         d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
+        d.setdefault("_waiting", set())         # ids whose values are on their way (`entry`)
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
         d.setdefault("_playlist", ())           # (the playlist's read,) once read this frame
         d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
@@ -331,16 +355,17 @@ class PanelClient:
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
         if asked != self.watching and asked != self.__dict__.get("_subscribed"):
-            self._subscribed = asked            # an id it could not watch is not asked for again
             got = self.api.subscribe(self.me, list(asked))
-            fresh = [p for p in (got.get("ids", ()) if isinstance(got, dict) else ())
-                     if p not in self.watching]
-            self.watching = tuple(got.get("ids", ())) if isinstance(got, dict) else ()
-            for pid in [p for p in self.mirror if p not in asked]:
-                del self.mirror[pid]
-            if fresh:           # until the feed's first word on them: as they stand now
-                read = self.api.values(self.me, fresh)
-                self.mirror.update(read if isinstance(read, dict) else {})
+            if not not_yet(got):                # else asked again at the next frame
+                self._subscribed = asked        # an id it could not watch is not asked for again
+                fresh = [p for p in (got.get("ids", ()) if isinstance(got, dict) else ())
+                         if p not in self.watching]
+                self.watching = tuple(got.get("ids", ())) if isinstance(got, dict) else ()
+                for pid in [p for p in self.mirror if p not in asked]:
+                    del self.mirror[pid]
+                if fresh:       # until the feed's first word on them: as they stand now
+                    read = self.api.values(self.me, fresh)
+                    self.mirror.update(read if isinstance(read, dict) else {})
         down = self.held() if self.held is not None else False
         now = self.seconds()
         for key, (gid, at, linger) in list(self.drags.items()):
@@ -415,13 +440,17 @@ class PanelClient:
 
     def entry(self, pid: str) -> dict[str, Any] | None:
         """What the mirror holds of `pid` (its norm, value, effective norm,
-        owner and learn marks, readout), read at once the first time. A
+        owner and learn marks, readout), read at once the first time; None
+        while that read is on its way to a panel in its own process. A
         stream's id (`surface.streams`: a lane, an analyzer's spectrum) reads
         what its feed says of it."""
         self.asked.add(pid)
         got = self.mirror.get(pid)
         if got is None or (pid not in self.watching and pid not in self.pending):
             read = self.api.values(self.me, [pid])
+            if not_yet(read):
+                self._waiting.add(pid)  # on its way to a panel in its own process
+                return None
             got = read.get(pid) if isinstance(read, dict) else None
             if got is not None:
                 self.mirror[pid] = got
@@ -429,7 +458,8 @@ class PanelClient:
         return got if wrote is None or got is None else {**got, **wrote}
 
     def base(self, pid: str) -> Any:
-        """`pid`'s base in its own units, as the mirror holds it (None: no such param)."""
+        """`pid`'s base in its own units, as the mirror holds it (None: no
+        such param, or not heard yet)."""
         e = self.entry(pid)
         return None if e is None else e["value"]
 
@@ -548,13 +578,13 @@ class PanelClient:
             return
         self.api.ask_pictures(self.me, kind, ids, play)
 
-    def share(self, kind: str, pid: str = "", ids: Any = None, page: int = 0) -> dict[str, Any] | Refusal:
+    def share(self, kind: str, pid: str = "", ids: Any = None, page: int = 0) -> dict[str, Any] | Refusal | None:
         """A picture published for this panel in another process while it
         asks, an atlas's page `page` (`Surface.share_picture`): where to read
-        it, its size and frame."""
-        if page:
-            return self.api.share_picture(self.me, kind, pid, ids, page)
-        return self.api.share_picture(self.me, kind, pid, ids)
+        it, its size and frame. None: asked, its answer not come yet."""
+        got = (self.api.share_picture(self.me, kind, pid, ids, page) if page
+               else self.api.share_picture(self.me, kind, pid, ids))
+        return None if not_yet(got) else got
 
     def thumbnails(self) -> dict[str, int] | None:
         """What GRAPH's thumbnails cost the last frame (`Surface.thumbnails`); None: none."""
@@ -599,8 +629,10 @@ class PanelClient:
         return got if isinstance(got, list) else []
 
     def graph_epoch(self) -> int:
-        """The deck's graph epoch (`Surface.graph_epoch`), read at once: it moves with every landing."""
-        return int(self.api.graph_epoch(self.me))
+        """The deck's graph epoch (`Surface.graph_epoch`), read at once: it
+        moves with every landing. -1 until a panel in its own process has heard it."""
+        got = self.api.graph_epoch(self.me)
+        return int(got) if isinstance(got, int) else -1
 
     def owner(self, pid: str) -> str | None:
         """Who performs `pid` now, in `Router.describe`'s words (None: no
@@ -619,9 +651,12 @@ class PanelClient:
         if got is None and pid in self._missing:
             return None
         if got is None or (pid in self._live and pid not in self._fresh):
-            if self._seen[0] is None:       # the first description: the events from here on
-                self._seen = (self.api.deck_id(self.me), self.seq, self.run)
+            deck = self.api.deck_id(self.me) if self._seen[0] is None else None
+            if deck is not None and not not_yet(deck):   # the first description: the events from here on
+                self._seen = (deck, self.seq, self.run)
             read = self.api.describe(self.me, [pid])
+            if not_yet(read):
+                return placeholder(pid)     # its description on its way: drawn empty, not kept
             got = read.get(pid) if isinstance(read, dict) else None
             if got is not None and got.get("provisional"):
                 return got                  # the last answer while a fresh one is asked: not kept
@@ -646,13 +681,19 @@ class PanelClient:
 
     def view(self, pid: str) -> ParamView | None:
         """`pid` as a control reads it (`ParamView`): its description and what
-        the mirror holds of it. None: the deck has no such param."""
+        the mirror holds of it; a placeholder (`ParamView.placeholder`) while
+        either is on its way to a panel in its own process. None: the deck
+        has no such param."""
         rec = self.describe(pid)
         if rec is None:
             return None
-        if rec["kind"] == "trigger":    # nothing the feed watches: its Learn mark alone
-            return ParamView(rec, None, armed=self.armed() == pid)
-        return ParamView(rec, self.entry(pid))
+        if rec["kind"] == "trigger" and not rec.get("placeholder"):
+            return ParamView(rec, None, armed=self.armed() == pid)   # nothing the feed watches: its Learn mark alone
+        self._waiting.discard(pid)
+        e = self.entry(pid)             # asked with its description, if that is on its way
+        if rec.get("placeholder") or pid in self._waiting:
+            return ParamView(placeholder(pid), EMPTY)
+        return ParamView(rec, e)
 
     def shape(self, i: int) -> dict[str, Any] | None:
         """Shape `i` of the catalog (`Surface.shape`): its names, cells,
@@ -664,17 +705,21 @@ class PanelClient:
     def shape_menu(self) -> list[dict[str, Any]]:
         """The shape catalog as a form's menu groups it (`Surface.shape_menu`):
         each family's section, name and shapes by index and name."""
-        return self.api.shape_menu(self.me)
+        got = self.api.shape_menu(self.me)
+        return got if isinstance(got, list) else []
 
-    def shape_graph(self) -> dict[str, Any]:
+    def shape_graph(self) -> dict[str, Any] | None:
         """The shape catalog as one graph (`Surface.shape_graph`): sections of
-        families of shapes, and the descent and kin links between shapes."""
-        return self.api.shape_graph(self.me)
+        families of shapes, and the descent and kin links between shapes.
+        None: not heard yet, or refused."""
+        got = self.api.shape_graph(self.me)
+        return got if isinstance(got, dict) else None
 
     def cloud_crop(self, role: str) -> dict[str, Any] | None:
         """The crop of the patch's first cloud node naming device `role`
         (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
-        return self.api.cloud_crop(self.me, role)
+        got = self.api.cloud_crop(self.me, role)
+        return got if isinstance(got, dict) else None
 
     def node_mode(self, node: str) -> dict[str, Any] | None:
         """Node mode on `node` of the deck's patch (`Surface.node_mode`): the
@@ -743,8 +788,11 @@ class PanelClient:
     def effect(self, name: str) -> dict[str, Any] | str:
         """Effect node `name` as its strip reads it (`Surface.effect`): its
         file, label, tip, params, pads, its file's error and whether the
-        faces draw; or the refusal's words (no renderer, no such node)."""
+        faces draw; or the refusal's words (no renderer, no such node), ""
+        while it is on its way to a panel in its own process."""
         got = self.api.effect(self.me, name)
+        if not_yet(got):
+            return ""
         return got if isinstance(got, dict) else getattr(got, "words", str(got))
 
     def effect_ends(self) -> list[list[Any]]:
@@ -869,7 +917,7 @@ class PanelClient:
         if not held or held[0][0] != asked:
             got = self.api.graph(self.me, sorted(asked))
             self._graph = ((asked, None if isinstance(got, Refusal) else got),)
-            self.graph_refused = got.words if isinstance(got, Refusal) else ""
+            self.graph_refused = got.words if isinstance(got, Refusal) and not not_yet(got) else ""
         return self._graph[0][1]
 
     def node_menu(self, nid: str) -> dict[str, Any] | None:
@@ -899,7 +947,8 @@ class PanelClient:
 
     def inlets(self, kind: str) -> list[str]:
         """The inlets a node of `kind` takes a cable's picture into (`Surface.inlets`)."""
-        return list(self.api.inlets(kind))
+        got = self.api.inlets(kind)
+        return list(got) if isinstance(got, (list, tuple)) else []
 
     def group(self, gid: str) -> dict[str, Any] | None:
         """Group `gid` of the deck's graph as values (`Surface.group`: what it
@@ -920,8 +969,10 @@ class PanelClient:
         return self._groups[key]
 
     def deck_number(self) -> int:
-        """Which deck the panel is on (`Surface.deck_number`), from 1."""
-        return self.api.deck_number(self.me)
+        """Which deck the panel is on (`Surface.deck_number`), from 1; 0 until
+        a panel in its own process has heard it."""
+        got = self.api.deck_number(self.me)
+        return got if isinstance(got, int) else 0
 
     def dive(self, name: str) -> dict[str, Any] | None:
         """Where the view of shape node `name` is inside its fractal
@@ -941,6 +992,8 @@ class PanelClient:
         all of them when the panel is on another deck."""
         self._fresh = set()
         deck = self.api.deck_id(self.me)
+        if not_yet(deck):
+            deck = self._seen[0]                # not heard yet: the deck it last saw
         if deck != self._seen[0] or any(e.get("kind") in STALE for e in events):
             self.described.clear()
             self._live.clear()
@@ -1053,8 +1106,10 @@ class PanelClient:
         return got if isinstance(got, dict) else None
 
     def audio_source(self) -> dict[str, Any] | None:
-        """The audio engine's source as the AUDIO page shows it (`Surface.audio_source`)."""
-        return self.api.audio_source(self.me)
+        """The audio engine's source as the AUDIO page shows it (`Surface.audio_source`);
+        None: none, or not heard yet."""
+        got = self.api.audio_source(self.me)
+        return got if isinstance(got, dict) else None
 
     def media_sound(self) -> dict[str, Any] | None:
         """The media mixer's line and whether it warns (`Surface.media_sound`)."""
@@ -1393,6 +1448,12 @@ class ParamView:
     @property
     def label(self) -> str:
         return self.rec["label"]
+
+    @property
+    def placeholder(self) -> bool:
+        """Is this a stand-in drawn while its description is on its way
+        (`placeholder`)? A control draws it empty and writes nothing through it."""
+        return bool(self.rec.get("placeholder", False))
 
     @property
     def tip(self) -> str:

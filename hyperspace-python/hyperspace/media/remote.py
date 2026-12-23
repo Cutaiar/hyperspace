@@ -556,7 +556,9 @@ class Pictures:
             got = self.share(w.kind, w.pid, None)
             a.asked_pid = w.pid
         self.asks += 1
-        if isinstance(got, dict):
+        if got is None:
+            a.at = -math.inf                    # its answer on its way: asked again next frame
+        elif isinstance(got, dict):
             a.answer, a.error = got, str(got.get("error", ""))
         else:
             a.answer, a.error = None, str(getattr(got, "words", got) or "refused")
@@ -597,7 +599,10 @@ class Pictures:
                 self._graph_at = now
                 self.asks += 1
                 got = self.share("graph", "", None)
-                g.answer = got if isinstance(got, dict) else None
+                if got is None:
+                    self._graph_at = -math.inf      # its answer on its way: asked again next frame
+                else:
+                    g.answer = got if isinstance(got, dict) else None
             g.frame(self.ctx)
         except Exception as e:  # noqa: BLE001 — the canvas out must not take the panel down
             g.error = f"{type(e).__name__}: {e}"

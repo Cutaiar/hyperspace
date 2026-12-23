@@ -7313,7 +7313,8 @@ def _route_row(panel, view: graphmodel.View, c: graphmodel.VCable) -> None:
                 ui_routing.edit(panel, Command("unroute", r.target, args),
                                 label=f"delete route {r.source} → {r.target}")
             return
-    imgui.text_wrapped(cable_tip(view, c))
+    if view is not None:                        # else GRAPH's view not heard yet: nothing to say
+        imgui.text_wrapped(cable_tip(view, c))
 
 
 def route_rows(panel, rows) -> None:

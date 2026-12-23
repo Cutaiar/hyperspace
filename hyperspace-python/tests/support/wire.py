@@ -446,7 +446,7 @@ class InlineDevice(remote.RemoteDevice):
         api = self.api
         api.tick()
         for _ in range(REFRESH_PUMPS):
-            if api.inflight is None and not api.graph_inflight:
+            if not api.asking():
                 break
             conn.pump(PUMP_S)
 
@@ -513,3 +513,54 @@ class Turns:
             n = self.waited[key] = self.waited.get(key, 0) + 1
             self.worst = max(self.worst, n)
             self.names[r.name] = max(self.names[r.name], n)
+
+
+# ---- a frame drawn once its reads are in ----
+#
+# A panel in its own process draws a read its mirror lacks as nothing for a
+# frame ("not yet"), and the next frame draws its answer. A test that looks at
+# what a page shows draws it with `settled`: the frame again while the one
+# before asked a read not answered yet, as the panel's own window would show
+# it a frame later. In the engine's process every frame is settled.
+
+SETTLE_FRAMES = 8       # at most this many frames for a page's reads to come in
+
+
+def _waiting(api: Any) -> bool:
+    """Did the last frame of `api`'s panel ask a read its mirror answered
+    "not yet": one of its own, or GRAPH's view?"""
+    if not isinstance(api, remote.RemoteSurface):
+        return False
+    since = api.frames - 1
+    if any(r.first and not r.ahead and r.frame >= since for r in api.kept.values()):
+        return True
+    return api.graph_frame >= since and api.held.view is None and api.graph_said is None
+
+
+def reads_in(panel: Any) -> bool:
+    """Has every read `panel`'s last frame asked an answer (`_waiting`)?"""
+    client = ui_client.of(panel)
+    return not _waiting(getattr(client, "api", None))
+
+
+def heard(client: Any, ask: Callable[[], Any]) -> Any:
+    """`ask()` (a read through `client`, outside a drawn frame) once its
+    answer is in: asked, then the client's frame and asked again while the
+    read is on its way, at most `SETTLE_FRAMES` times. In the engine's
+    process, `ask()` at once."""
+    got = ask()
+    for _ in range(SETTLE_FRAMES):
+        if not _waiting(client.api):
+            break
+        client.frame()
+        got = ask()
+    return got
+
+
+def settled(panel: Any, draw: Callable[[], None]) -> None:
+    """`draw()` (one frame of `panel`), again while the frame drawn asked a
+    read whose answer was not in (`reads_in`), at most `SETTLE_FRAMES` times."""
+    for _ in range(SETTLE_FRAMES):
+        draw()
+        if reads_in(panel):
+            return
