@@ -157,6 +157,24 @@ def test_a_panel_process_attaches_to_the_engine_draws_its_frames_and_goes(rig):
 
 
 @pytest.mark.slow
+@pytest.mark.timeout(UP_S + 4 * ASK_S)
+def test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole(rig):
+    hs, base, home = rig
+    pid = _started(hs("engine", "start", "--no-window", "--wait", str(UP_S), timeout=UP_S + 10), base)
+    log = home / "stall.log"
+    for n in (1, 2):                                  # the second while the engine moves the first
+        os.kill(pid, signal.SIGUSR1)
+        end = time.monotonic() + ASK_S
+        while time.monotonic() < end and log.read_text().count("Current thread") < n:
+            time.sleep(0.05)
+    text = log.read_text()
+    assert text.count("Current thread") == 2 and daemon.alive(pid), text[-2000:]
+    assert all(ln.startswith(("Current thread", "Thread 0x", "  File ", "  <", "<")) or not ln
+               for ln in text.splitlines()), text[-2000:]
+    assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
+    assert sorted(p.name for p in home.glob("stall.log*")) == ["stall.log"]
+
+
 @pytest.mark.timeout(2 * UP_S + 6 * ASK_S)
 def test_a_panel_whose_engine_is_killed_waits_idle_and_finds_the_engine_started_again(rig):
     hs, base, home = rig
