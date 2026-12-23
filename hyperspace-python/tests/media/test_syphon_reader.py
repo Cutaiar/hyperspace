@@ -98,7 +98,6 @@ class _Mac:
         native = SimpleNamespace(sharedDirectory=lambda: SimpleNamespace(servers=servers))
         self.gone: set[str] = set()            # servers whose process was killed: their port is gone
         monkeypatch.setattr(syphon_mod, "_port_lookup", lambda: lambda uuid: uuid not in mac.gone)
-        monkeypatch.setattr(syphon_mod, "_own_apps", frozenset)
         monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(
             lookUpClass=lambda _name: native, autorelease_pool=contextlib.nullcontext))
 
@@ -185,16 +184,21 @@ def test_a_sweep_refuses_each_server_whose_port_went_with_its_process(mac):
     assert not d.sweep()
 
 
-def test_a_server_whose_port_comes_back_is_let_back_and_its_own_apps_never_looked_up(mac, monkeypatch):
-    monkeypatch.setattr(syphon_mod, "_own_apps", lambda: frozenset({"Hyperspace"}))
+def test_a_server_whose_port_comes_back_is_let_back_and_this_processs_own_never_looked_up(mac, monkeypatch):
+    monkeypatch.setattr(syphon_mod, "OURS", set())
+    syphon_mod.ours("mine")
     d = Directory()
-    mac.announce("blip", "out", "Resolume")
-    mac.announce("mine", "onair", "Hyperspace")
-    mac.gone |= {"blip", "mine"}
+    mac.announce("blip", "out", "Python")
+    mac.announce("mine", "onair", "Python")
+    mac.announce("dead", "preview", "Python")         # another process of the same app name, killed
+    mac.gone |= {"blip", "mine", "dead"}
     d.sweep()
     assert d.sweep() and [s.uuid for s in d.servers()] == ["mine"]
     mac.gone.discard("blip")
     assert d.sweep() and [s.uuid for s in d.servers()] == ["blip", "mine"]
+    syphon_mod.ours("mine", publishing=False)
+    d.sweep()
+    assert d.sweep() and [s.uuid for s in d.servers()] == ["blip"]
 
 
 def test_a_directory_with_no_way_to_look_a_port_up_never_sweeps(mac, monkeypatch):

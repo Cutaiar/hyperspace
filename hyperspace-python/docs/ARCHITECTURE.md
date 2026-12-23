@@ -3054,7 +3054,7 @@ the asking thread's run loop, is never read. A server's newest namesake is
 the one read, so one that comes back after a crash is found at once. A
 server whose process was killed never retires; `Directory.sweep` looks up
 each listed server's CFMessagePort (named by its uuid, gone with its
-process; this process's own app's never) every `ALIVE_S` on the
+process; those this process publishes, `syphon.OURS`, never) every `ALIVE_S` on the
 `syphon-alive` thread (`Directory.watch`) and refuses one gone `MISSES`
 sweeps running, letting it back if its port is seen again, and the engine's `SyphonKind` scans again at its next poll, so the
 feed leaves the list within about a second.

@@ -34,7 +34,7 @@ one that refuses a client is never tried again (`Directory.refuse`). A killed
 server is also found without a client: Syphon's clients reach a server
 through a CFMessagePort named by its uuid, which goes with its process, so
 `Directory.sweep` looks that port up (``CFMessagePortCreateRemote``, no
-message sent) for each server listed, but this process's own app's, and
+message sent) for each server listed, but those this process publishes (`OURS`), and
 refuses one whose port has been gone `MISSES` sweeps running (one that comes
 back is let back); a
 daemon thread (``syphon-alive``) sweeps every `ALIVE_S`, off the frame
@@ -60,19 +60,19 @@ ALIVE_S = 0.4      # how often the listed servers' ports are looked up (`Directo
 MISSES = 2         # sweeps running a server's port must be missing before it is refused
 
 
-def _own_apps() -> frozenset[str]:
-    """The names this process's own servers say as their app (Syphon's
-    ``app_name``), as AppKit and Foundation give them; none where neither can."""
-    names = set()
-    try:
-        names.add(str(live.need("AppKit").NSRunningApplication.currentApplication().localizedName()))
-    except Exception:  # noqa: BLE001, S110 — no AppKit: the next name, or none
-        pass
-    try:
-        names.add(str(live.need("Foundation").NSProcessInfo.processInfo().processName()))
-    except Exception:  # noqa: BLE001, S110 — no Foundation: none
-        pass
-    return frozenset(names)
+# the uuids of the servers this process publishes (`media.publish.SyphonOut`): their
+# port is this process's, never looked up; kept across a hot reload of this module
+OURS: set[str] = globals().get("OURS", set())
+
+
+def ours(uuid: str, publishing: bool = True) -> None:
+    """Server `uuid` is (or, `publishing` False, is no more) one this process publishes."""
+    if not uuid:
+        return
+    if publishing:
+        OURS.add(uuid)
+    else:
+        OURS.discard(uuid)
 
 
 def _port_lookup() -> Callable[[str], bool] | None:
@@ -143,8 +143,8 @@ class Directory:
     def sweep(self) -> bool:
         """Each server listed whose port has been gone `MISSES` sweeps running
         refused, and one this refused whose port is there again let back
-        (see the module); whether the list changed. A server of this process's
-        own app is never looked up: its port is this process's. Never on the
+        (see the module); whether the list changed. A server this process
+        publishes (`OURS`) is never looked up: its port is this process's. Never on the
         frame thread: a lookup asks launchd."""
         there = self._there
         if there is None:
@@ -157,9 +157,8 @@ class Directory:
                     self._refused.discard(uuid)
                     self._moved = True
                 changed = True
-        mine = _own_apps()
         for d in self.servers():
-            if d.app_name in mine or there(d.uuid):
+            if d.uuid in OURS or there(d.uuid):
                 self._missed.pop(d.uuid, None)
                 continue
             self._missed[d.uuid] = self._missed.get(d.uuid, 0) + 1
@@ -180,7 +179,9 @@ class Directory:
         def run() -> None:
             while not stop.wait(every):
                 try:
-                    if self.sweep():
+                    with self._pool():            # what the lookups bridge is let go each sweep
+                        changed = self.sweep()
+                    if changed:
                         went()
                 except Exception:  # noqa: BLE001, S112 — a lookup that fails is tried at the next sweep
                     continue
