@@ -12,12 +12,13 @@ A device that publishes a cloud (a Kinect, a recording) owns one
   (latest wins; one that arrives while another waits replaces it and is
   counted in `drops`), and its thread hands the newest on when the last
   fit is done;
-- fits in a **worker process** of its own (`process`, the default): the fit
-  is numpy, thousands of small array operations a frame, and on a thread
-  it would hold Python's interpreter lock against the frame thread — the
-  app's frames would stutter and the fit would starve. The process is
-  spawned on the first fit (importing only numpy and `skeleton`), keeps the
-  person between frames, is sent each cloud with the fit's settings and
+- fits in a **worker process** of its own (`process`, the default): where
+  the compiled half (`bodynative`) is not built the fit is numpy, thousands
+  of small array operations a frame, and on a thread it would hold Python's
+  interpreter lock against the frame thread — the app's frames would
+  stutter and the fit would starve. The process is spawned on the first fit
+  (importing only numpy, `skeleton` and what it asks), keeps the person
+  between frames, is sent each cloud with the fit's settings and
   answers with the `skeleton.Body`; one that dies is said in `error` and
   spawned again on the next fit. `process=False` fits on the thread itself
   (tests, and a machine where a process cannot be spawned);

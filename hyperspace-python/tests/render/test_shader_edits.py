@@ -102,6 +102,46 @@ def test_a_broken_effect_edit_keeps_the_last_good_program_and_says_its_line(ctx,
     assert np.allclose(px.reshape(8, 8, 4)[4, 4], [0.5, 0.25, 0.75, 1.0], atol=1e-3)
 
 
+@pytest.mark.slow
+def test_a_pass_builds_its_source_once_and_again_only_after_an_edit(ctx, fxdir, monkeypatch):
+    """The whole source is put together at an effect's first pass, and again
+    when its file, the lib or the common text is saved; each edit reaches the
+    program."""
+    import hyperspace.fx as F
+
+    write(fxdir, "test", EFFECT)
+    write(fxdir, "other", EFFECT)
+    st = FxState(fxdir)
+    chain = FxChain(ctx, st)
+    built: list[str] = []
+    real = F.fragment_source
+    monkeypatch.setattr(F, "fragment_source", lambda *a, **k: built.append(a[1]) or real(*a, **k))
+
+    def passes() -> tuple:
+        got = [chain._program(n) for _ in range(3) for n in ("test.1", "other.1")]
+        assert got[:2] == got[2:4] == got[4:] and not chain.errors
+        return tuple(got[:2])
+
+    first = passes()
+    assert len(built) == 2
+    write(fxdir, "test", EFFECT.replace("* u_amount", "* u_amount * 0.5"))
+    st.poll()
+    edited = passes()
+    assert edited[0] is not first[0] and edited[0][0] is not first[0][0]
+    assert edited[1][0] is first[1][0] and "0.5" in built[-1] + built[-2]
+    write(fxdir, "_lib", (fxdir / "_lib.glsl").read_text() + "\nfloat more_lib() { return 1.0; }\n")
+    st.poll()
+    lib = passes()
+    assert all(a[0] is not b[0] for a, b in zip(lib, edited, strict=True))
+    st.common += "\nfloat more_common() { return 1.0; }\n"
+    common = passes()
+    assert all(a[0] is not b[0] for a, b in zip(common, lib, strict=True))
+    n = len(built)
+    chain.on_reload()                       # the shared parts of the source are module text
+    passes()
+    assert len(built) == n + 2
+
+
 def test_a_compile_error_names_its_file_and_line_on_either_compiler():
     """Apple's compiler and Mesa's (the CI runner's) word an error
     differently; both come out as the file's own line."""

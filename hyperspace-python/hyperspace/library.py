@@ -133,7 +133,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import libraryspec, machinestore, metastore, undo
+from . import filewatch, libraryspec, machinestore, metastore, undo
 from . import patches as patchdoc
 from . import schema as schemawords
 from .graphmodel import LayoutMap
@@ -3742,6 +3742,13 @@ class Library:
                             pass
         return out
 
+    def _watched(self) -> filewatch.Entries:
+        """The files `_scan` stats, for `filewatch`."""
+        return tuple(e for root in self._roots() for e in (
+            *filewatch.folder(root, ".json", 1, 1),
+            *filewatch.folder(root / PATCHES, ".json", 1, 1, hidden=True),
+            *filewatch.folder(root / LOADABLE, ".json", 0, None, links=False)))
+
     def _sync(self, *paths: Path) -> None:
         """Our own writes are not edits: bring the mtime table up to date."""
         for p in paths:
@@ -3827,13 +3834,21 @@ class Library:
         """Re-apply whatever is loaded from a file that changed on disk, and
         follow a patch moved between folders by hand (`_hand_moves`). A
         loadable patch no file opened (`unsaved`: a new one, a client's blob)
-        is left alone whatever file shares its name."""
+        is left alone whatever file shares its name. Stats nothing while
+        `filewatch` says the tree has not moved."""
         now = time.monotonic() if now is None else now
         if now < self._next:
             return False
         self._next = now + self.period
         self.offer_meta(now)
+        at = filewatch.serial("library", self._watched)
+        if at is not None:
+            if at == self.__dict__.get("_looked"):
+                return False
+            # the kept walk may be older than what moved, and no later poll looks again
+            self.__dict__.get("_walks", {}).clear()
         seen = self._scan()
+        self._looked = at
         changed = {p for p in seen.keys() | self._mtimes.keys()
                    if seen.get(p) != self._mtimes.get(p)}
         was, self._mtimes = self._mtimes, seen

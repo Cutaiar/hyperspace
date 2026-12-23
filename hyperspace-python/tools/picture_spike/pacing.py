@@ -249,6 +249,7 @@ def summarise(log: dict, cell: dict) -> dict:
     for k in sorted(frame_seq):
         first_k.setdefault(frame_seq[k], k)
     seen = {q: k for q, k in first_k.items() if q in pub}
+    out["published"], out["seen_n"] = len(pub), len(seen)
     out["seen"] = round(len(seen) / len(pub), 4) if pub and cell["inset"] == "on" else None
     if pub and seen:
         lo, hi = min(pub.values()), max(pub.values())
@@ -269,11 +270,15 @@ def summarise(log: dict, cell: dict) -> dict:
             q = frame_seq.get(int(k))
             if q in pub:
                 on.setdefault(q, at)
+        out["on_screen_n"] = len(on)
         out["on_screen"] = round(len(on) / len(pub), 4)
         out["screen_ms"] = [_q([(at - pub[q]) / 1e6 for q, at in on.items()], p) for p in (0.5, 0.99)]
     starts = sorted(swap_ns.values())
     gaps = [(b - a) / 1e6 for a, b in pairwise(starts)]
     secs = (starts[-1] - starts[0]) / 1e9 if len(starts) > 1 else 0.0
+    if pub:
+        lo, hi = min(pub.values()), max(pub.values())
+        out["frames_in"] = sum(lo <= t <= hi for t in starts)   # the panel's frames while the engine published
     out["hz"] = round((len(starts) - 1) / secs, 1) if secs else None
     refresh = 1e3 / cell["hz"]
     vsynced = cell["pace"] in ("vsync", "late") or (cell["pace"] == "shown" and cell["inset"] == "off")

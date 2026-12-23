@@ -1774,7 +1774,8 @@ def _fade_key(panel) -> None:
 def _select(st: dict, view: graphmodel.View) -> None:
     """Inside the editor, the nodes drawn: a group Rename… asked for, or a
     frame node `select_node` / `select_id` asked for (OUTPUT's "open on
-    GRAPH"), selected and brought on screen."""
+    GRAPH"), selected and brought on screen. A selection `go_to` asked for
+    is a pick, as a click on the canvas is (`canvas_pick`): the pane shows it."""
     if st.pop("deselect", False):
         ed.clear_selection()
     tucked = graphmodel.folded_clusters(view)
@@ -1787,6 +1788,7 @@ def _select(st: dict, view: graphmodel.View) -> None:
     if g is not None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + (region_id(g.id) if g.open else g.id))))
+        st["canvas_pick"] = st.pop("select_pick", False) or st.get("canvas_pick", False)
         return
     nid = st.pop("select_node", None)
     got = view.node(nid) if nid else None
@@ -1797,18 +1799,21 @@ def _select(st: dict, view: graphmodel.View) -> None:
         st["open"].add(cluster.id)
         st["select_node"] = nid
         return
+    pick = st.pop("select_pick", False)
     if got is not None and not drawn_node(st, got):
         # a member of a folded group: the group is what is drawn, so it is selected
         g = graphmodel.folded(view).get(got.id)
         if g is not None:
             ed.clear_selection()
             ed.select_node(ed.NodeId(_id(st, "n:" + g.id)))
+            st["canvas_pick"] = pick or st.get("canvas_pick", False)
             if not st.get("fit"):               # (a go-to frames it itself: `frame_on`)
                 ed.navigate_to_selection(False)
         return
     if got is not None:
         ed.clear_selection()
         ed.select_node(ed.NodeId(_id(st, "n:" + got.id)))
+        st["canvas_pick"] = pick or st.get("canvas_pick", False)
         if not st.get("fit"):
             ed.navigate_to_selection(False)
 
@@ -3267,10 +3272,11 @@ def frame_on(panel, nid: str, instant: bool = False) -> bool:
 
 
 def go_to(panel, nid: str) -> bool:
-    """Select node or group `nid`, centre it (`frame_on`) and ring it for
-    `SPOT_S`. A node the canvas leaves off (idle, or outside the patch-only
-    view) is brought on first (`reveal_node`). False for an id the view
-    does not hold."""
+    """Select node or group `nid` as a click on it does, so the pane shows
+    it (`_select`), open the side pane if it is shut, centre the node
+    (`frame_on`) and ring it for `SPOT_S`. A node the canvas leaves off
+    (idle, or outside the patch-only view) is brought on first
+    (`reveal_node`). False for an id the view does not hold."""
     st, view = _state(panel), view_of(panel)
     if view is None:
         return False
@@ -3284,6 +3290,8 @@ def go_to(panel, nid: str) -> bool:
             reveal_node(st, nid)
             st["hide"] = hidden_ids(st, view)
         st["select_node"] = nid
+    st["select_pick"] = True
+    ui_nav.put(panel, "ui.side", True)
     frame_on(panel, nid)
     st["spot"] = {"id": nid, "t0": imgui.get_time()}
     return True

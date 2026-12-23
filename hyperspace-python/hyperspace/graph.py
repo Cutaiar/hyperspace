@@ -5673,7 +5673,7 @@ def _advance_fx(frame: Frame) -> None:
         return
     frame.data["fx#advanced"] = True
     if (frame.fx_on or _live_now(frame)) and not frame.stats["chain_runs"]:
-        frame.r.fx.state.advance_to(frame.t)
+        frame.r.fx.state.advance_to(frame.t, frame.r.fx._frame)
 
 
 # ---------------------------------------------------------------- composite
@@ -6497,7 +6497,7 @@ class Shown(Node):
         src = self.inputs["image"]
         live = frame.fx_on and getattr(self, "chained", False)
         if live:
-            frame.r.fx.state.advance_to(frame.t)
+            frame.r.fx.state.advance_to(frame.t, frame.r.fx._frame)
         if src is not None:
             src.paint(frame, dst)
         if live:

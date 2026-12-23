@@ -501,6 +501,50 @@ def _gpu_renderer(ctx):
     return r
 
 
+def test_the_shown_gpu_medians_are_made_now_and_then_and_at_once_for_other_nodes(monkeypatch):
+    """`PassTimer.shown` makes the medians again after `SHOWN_EVERY` frames
+    read back or when the nodes change; `medians` is always today's."""
+    from hyperspace.render import PassTimer
+
+    class Query:
+        elapsed = 1_000_000
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return None
+
+    class Context:
+        def query(self, **kw):
+            return Query()
+
+    made = []
+    real = PassTimer.medians
+    monkeypatch.setattr(PassTimer, "medians", lambda self: made.append(1) or real(self))
+    timer = PassTimer(Context())
+    assert timer.shown() == {}
+
+    def frames(n: int, *names: str) -> dict:
+        for _ in range(n):
+            for name in names:
+                with timer.time(name):
+                    pass
+            timer.end_frame(names)
+            said = timer.shown()
+        return said
+
+    first = frames(PassTimer.LAG + 1, "scene", "warp")
+    assert first == {"scene": 1.0, "warp": 1.0}
+    made.clear()
+    Query.elapsed = 5_000_000
+    assert frames(PassTimer.SHOWN_EVERY - 1, "scene", "warp") is first and not made
+    assert frames(1, "scene", "warp") == real(timer) != first and len(made) == 1
+    assert first == {"scene": 1.0, "warp": 1.0}
+    got = frames(PassTimer.LAG + 1, "warp", "scene", "acid")      # other nodes, another order
+    assert list(got) == ["warp", "scene", "acid"] and len(made) == 2
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("how", ["no_queries", "fails_mid_run", "asked"])
 def test_the_gpu_timer_failing_or_asked_never_changes_the_frame(ctx, how):
