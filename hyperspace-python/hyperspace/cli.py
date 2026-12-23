@@ -441,9 +441,10 @@ def do_sample(args: argparse.Namespace, base: Path) -> int:
     """``probe sample``: the main thread's self time, the engine's or with ``--panel`` a
     panel process's, as JSON."""
     from . import probe, probe_sample
-    pid, of = args.pid, None if args.pid is not None or args.from_file else "engine"
+    pid = args.pid
+    of = "panel" if args.panel is not None else None if args.pid is not None or args.from_file else "engine"
     try:
-        if args.panel is not None:
+        if args.panel is not None and not args.from_file:   # a saved report needs no engine
             eng = connect(base)
             try:
                 pid, of = probe.panel_pid(eng, args.panel), "panel"

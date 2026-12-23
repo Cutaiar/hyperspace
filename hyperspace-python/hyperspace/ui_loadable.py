@@ -64,7 +64,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_kit
+from . import ui, ui_block, ui_client, ui_kit
 from .libraryspec import LOADABLE, NO_PRESETS, PATCHES, LibraryError
 from .surface import Command
 from .surface.refusal import FAILED
@@ -424,55 +424,72 @@ def keys(panel) -> None:
         _send(panel, Command("save", LOADABLE), f"save {LOADABLE}", (LOADABLE,))
 
 
-# ---- duplicate, on GRAPH's patch card: one press, a new patch ----
+# ---- the save block, on GRAPH's patch card ----
+#
+# One pad and its rail, as the decks', the recorder's and the clock's blocks are
+# (`ui_block`). The pad is **save**: the loaded patch's name, the folder it is in,
+# and a press writes the deck over that patch's file. It is the one thing on the
+# card that lights up, while the deck has moved off its patch. Down its right, the
+# three ways to make a new file instead, quiet chips in the label face: **save as**
+# (a name typed on the pad), **save to** (a folder and a name, in the file dialog)
+# and **duplicate** (one press, a name grown from the loaded one). While a name is
+# typed the pad is the field and the rail is its two answers.
 
 DUPLICATE = "duplicate"
 DUPLICATE_ID = "graph.duplicate"  # the chip's id, for `tests/ui_driver.py`
 SAVE_PARAM = "preset.save_new"   # the one action: START held on a pad, a learned button, this chip
-SAVED_S = 4.0                    # how long the chip shows the new patch's name
-DUPLICATE_TIP = ("Save this deck as a new patch, in one press. It gets a fresh name grown from "
-                 "the loaded one (moo → moo 2), in the same folder, and takes the next empty "
-                 "pad. It never writes over a patch. Right-click to learn it to a desk or pad "
-                 "button. ▾ beside it: save over this patch, or save under a name you type "
-                 "or in a folder you pick.")
-MORE_ID = "graph.duplicate.more"  # the ▾ beside it
-MORE_DOT = "graph.duplicate.more.dot"        # …its edited dot, in `_state`'s rects
-MORE_TIP = ("Save over this patch, or as a new one under a name you type "
-            "or in a folder you pick")
+SAVED_S = 4.0                    # how long the pad says a save landed
+DUPLICATE_TIP = ("Duplicate: save this deck as a new patch, in one press. It gets a fresh name "
+                 "grown from the loaded one (moo → moo 2), in the same folder, and takes the "
+                 "next empty pad. It never writes over a patch. Right-click to learn it to a "
+                 "desk or pad button.")
 EDITED_TIP = "edited since the patch loaded — save writes it"
-MORE = "▾"
-SAVE_AS_ID = "graph.duplicate.save_as"       # …its two items
+SAVE_ID = "graph.save"           # the pad
+SAVE_AS_ID = "graph.duplicate.save_as"       # the rail's chips
 SAVE_AS = "save as"
 SAVE_TO_ID = "graph.duplicate.save_to"
 SAVE_TO = "save to"
-NAMING = "graph.duplicate"       # `_state`'s naming key while the patch card's field is open
-FIELD_W = 200.0                  # that field, on the patch card
-SAVE_AS_TIP = ("Type a name: the deck is saved as a new patch of that name in the loaded "
-               "patch's folder, and takes the next empty pad. A name already taken is "
+OK_ID = "graph.save.ok"          # the rail while a name is typed: its two answers
+CANCEL_ID = "graph.save.cancel"
+CANCEL = "cancel"
+NAMING = "graph.duplicate"       # `_state`'s naming key while the pad is the name field
+PAD_KEY = "card"                 # `_state`'s ``save`` key: the pad's words and whether it is lit
+SAVE_RAIL_W = 72.0               # the rail: wide enough for its longest word in the label face
+NAME_PX = 20.0                   # the patch's name on the pad
+PAD_TINT = 0.14                  # how much red the pad's ground takes while there is something to save
+HELD_TINT = 0.30                 # …and under a press
+PAD_DOT_R = 3.5                  # the dot beside SAVE while the deck has moved off its patch
+PAD_DOT_GAP = 5.0                # px between it and SAVE
+NO_PATCH = "no patch"
+NOT_WRITTEN = "not in the library yet"   # under the name of a patch with no file
+SAVE_AS_TIP = ("Save as: type a name. The deck is saved as a new patch of that name in the "
+               "loaded patch's folder, and takes the next empty pad. A name already taken is "
                "refused: nothing is written over.")
-SAVE_TO_TIP = ("Pick a folder and a name in the file dialog. It opens in the loaded patch's "
-               "folder, else the library's patches folder; the patch must stay inside that "
-               "folder (subfolders and new folders are fine) so open and the pads find it.")
+SAVE_TO_TIP = ("Save to: pick a folder and a name in the file dialog. It opens in the loaded "
+               "patch's folder, else the library's patches folder; the patch must stay inside "
+               "that folder (subfolders and new folders are fine) so open and the pads find it.")
 
 
-def duplicate_label(panel, now: float | None = None) -> str:
-    """The chip's words: "duplicate", or for `SAVED_S` after a save "saved <its name>",
-    less its folder and elided."""
+def saved_words(panel, now: float | None = None) -> str | None:
+    """ "saved <its name>", less its folder, for `SAVED_S` after a save lands;
+    None otherwise."""
     said = _state(panel).get("saved")
     now = imgui.get_time() if now is None else now
     if said is None or now - said[1] >= SAVED_S:
-        return DUPLICATE
-    return f"saved {elide(said[0].rsplit('/', 1)[-1])}"
+        return None
+    return f"saved {said[0].rsplit('/', 1)[-1]}"
 
 
 def _saved(panel, was: str | None):
     """A save's reply heard: the deck's loaded patch, read again, is kept for
-    the chip when the save made a new one."""
+    the pad when the save wrote a patch other than `was` (None: whichever it
+    wrote), and whether the deck has moved off its patch is asked again now."""
     def heard(reply) -> None:
         said = _loaded(panel, fresh=True)
         now = said["current"] if said is not None else None
         if reply.ok and now is not None and now != was:
             _state(panel)["saved"] = (now, imgui.get_time())
+        _state(panel)["dirty"].pop(LOADABLE, None)
     return heard
 
 
@@ -480,7 +497,7 @@ def duplicate(panel) -> bool:
     """`save_new` with no name on the panel's deck, the save `preset.save_new`
     presses (`MetaState.save_new`: the live state as a new loadable patch beside
     the loaded one, never over a file), carrying this panel's layout; once it
-    has landed, the new name is kept for the chip. False with nothing to save
+    has landed, the new name is kept for the pad. False with nothing to save
     (why a save made nothing is on the footer and under the bank)."""
     client = ui_client.of(panel)
     said = _loaded(panel)
@@ -494,8 +511,8 @@ def save_named(panel, name: str, folder: str | None = None, *,
                reopen: bool = False) -> str | None:
     """Save the panel's deck as a new patch called `name` (`save_new`:
     `MetaState.save_named`, never over a file); `name` is folder-qualified, or with
-    `folder` one leaf in it. Once it has landed the chip shows it, as `duplicate`
-    does; refused (why is on the footer), the patch card's field opens again on the
+    `folder` one leaf in it. Once it has landed the pad says so, as `duplicate`'s
+    does; refused (why is on the footer), the pad's field opens again on the
     name with `reopen`, to type another. The name sent, or None with nothing sent."""
     said = _loaded(panel)
     if said is None:
@@ -514,7 +531,7 @@ def save_named(panel, name: str, folder: str | None = None, *,
 
 
 def _name_in_folder(panel, typed: str) -> bool:
-    """The patch card's field committed: `typed` in the loaded patch's folder (the
+    """The pad's field committed: `typed` in the loaded patch's folder (the
     read's ``folder``). A ``/`` typed is part of the name, never a folder."""
     said = _loaded(panel)
     folder = said["folder"] if said is not None else ""
@@ -522,8 +539,8 @@ def _name_in_folder(panel, typed: str) -> bool:
 
 
 def begin_save_as(panel) -> None:
-    """**save as**: the patch card's name field opens, holding the name one press
-    would give (moo 2), selected, so typing replaces it."""
+    """**save as**: the pad becomes the name field, holding the name one press of
+    **duplicate** would give (moo 2), selected, so typing replaces it."""
     files = _files(panel)
     if files is None:
         return
@@ -536,44 +553,234 @@ def _files(panel) -> dict | None:
     return client.files(LOADABLE) if client is not None else None
 
 
-def duplicate_chip(panel, room: float | None = None) -> bool:
-    """**duplicate** on GRAPH's patch card, under **open** (ui_browse): one press saves
-    (`duplicate`), and the chip reads "saved <name>", lit, for `SAVED_S`. Its menu is
-    `preset.save_new`'s, so Learn puts the same press on a desk or pad button. The ▾
-    joined to its right opens **save as** (`begin_save_as`: a
-    name field takes the chip's place) and **save to** (ui_browse's dialog
-    in save mode). `room` is the width the card leaves the chip and its ▾: its
-    words and the name field are cut to it. True when the chip itself was pressed."""
-    sp = imgui.get_style().item_spacing.x
-    field = FIELD_W if room is None else min(FIELD_W, room - 2 * sp - ui.chip_w("ok", "×"))
-    if _name_field(panel, NAMING, lambda n: _name_in_folder(panel, n), width=field):
+def save_deck(panel) -> None:
+    """**save**: the deck written over the patch it was loaded from, the old file to
+    the trash. A patch **new** made and never written has no file to go over, so the
+    pad becomes the name field instead, as **save as** makes it. Nothing with no
+    patch loaded."""
+    said = _loaded(panel)
+    if said is None or said["current"] is None:
+        return
+    if said["unsaved"]:
+        _begin_naming(panel, NAMING, "")
+    else:
+        _send(panel, Command("save", LOADABLE), f"save {LOADABLE}", (LOADABLE,),
+              _saved(panel, None))
+
+
+def deck_edited(panel) -> bool:
+    """Has the panel's deck moved off the patch it was loaded from? False with
+    nothing loaded, or no library (a panel from a test without one). On the list's
+    poll cadence, as the patch card is drawn every frame."""
+    said = _loaded(panel)
+    if said is None or said["current"] is None:
         return False
-    words = duplicate_label(panel)
-    lit = words != DUPLICATE
-    if room is not None:
-        words = ui.fit_text(words, room - 1 - ui.chip_w(MORE) - 2 * ui.CHIP_PAD.x)
-    hit = ui.lit_chip(f"{words}##{DUPLICATE_ID}", lit)
+    return dirty(panel, LOADABLE, polled=True)
+
+
+def _face(role: str):
+    return ui._FONTS.get(role) or imgui.get_font()
+
+
+def _mix(a: imgui.ImVec4, b: imgui.ImVec4, t: float) -> imgui.ImVec4:
+    return imgui.ImVec4(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t,
+                        a.z + (b.z - a.z) * t, 1.0)
+
+
+def _fit(face, px: float, text: str, width: float) -> tuple[str, float]:
+    """`text` cut to `width` px in `face` at `px`, and the width it then takes."""
+    imgui.push_font(face, px)
+    cut = ui.fit_text(text, width)
+    w = imgui.calc_text_size(cut).x
+    imgui.pop_font()
+    return cut, w
+
+
+def _where(folder: str) -> str:
+    """A folder under the library's patches, as the pad says it."""
+    return " › ".join(folder.split("/")) if folder else "library"
+
+
+def save_block(panel, width: float) -> None:
+    """The patch card's save block from the cursor, `width` × `ui_block.BLOCK_H`:
+    the **save** pad and its rail, or while a name is typed the field and its
+    answers. Room alone with no library (a panel from a test without one)."""
+    said = _loaded(panel)
+    if said is None:
+        imgui.dummy(imgui.ImVec2(width, ui_block.BLOCK_H))
+        return
+    pad_w = width - ui_block.RAIL_GAP - SAVE_RAIL_W
+    imgui.begin_group()
+    if _state(panel)["naming"] == NAMING:
+        _name_pad(panel, said, pad_w)
+    else:
+        _save_pad(panel, said, pad_w)
+        imgui.same_line(0.0, ui_block.RAIL_GAP)
+        _save_rail(panel)
+    imgui.end_group()
+
+
+def _save_pad(panel, said: dict, w: float) -> None:
+    """**save** as the pad: SAVE in its corner, the loaded patch's name across its
+    middle and the folder it is in under that (`NOT_WRITTEN` for one with no file), a bar along its foot. Quiet while the
+    deck is as its patch holds it; while it has moved off (`deck_edited`) the ground
+    takes red, the border, the bar and a dot beside SAVE are red, and the other
+    corner says EDITED (NO FILE on a patch never written). For `SAVED_S` after a save lands the corner reads SAVED. Its rect
+    (`SAVE_ID`) and its corner's words and whether it was lit (``save[PAD_KEY]``)
+    are kept in `_state` for the tests."""
+    cur, h = said["current"], ui_block.BLOCK_H
+    edited = deck_edited(panel)
+    done = saved_words(panel)
+    pos = imgui.get_cursor_screen_pos()
+    imgui.begin_disabled(cur is None)
+    hit = imgui.invisible_button(f"{SAVE_WORD}##{SAVE_ID}", imgui.ImVec2(w, h))
+    imgui.end_disabled()
+    _rect(panel, SAVE_ID)
+    hot = imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled)
+    held = imgui.is_item_active()
+    dl = imgui.get_window_draw_list()
+    lo, hi = pos, imgui.ImVec2(pos.x + w, pos.y + h)
+    tint = HELD_TINT if held else PAD_TINT if edited else 0.0
+    dl.add_rect_filled(lo, hi, ui.u32(_mix(ui_block.SURFACE, ui.RED, tint)), ui_block.PAD_ROUND)
+    edge = ui.RED if edited else ui_block.HOT_EDGE if hot and cur is not None else ui.LINE
+    dl.add_rect(lo, hi, ui.u32(edge), ui_block.PAD_ROUND, 1.5)
+    micro = _face("micro")
+    inset = ui_block.PAD_INSET
+    x0, y0, inner = pos.x + inset.x, pos.y + inset.y, w - 2 * inset.x
+    # the corner: the verb, and at the right what state the deck is in
+    tx = x0
+    if edited:
+        dl.add_circle_filled(imgui.ImVec2(x0 + PAD_DOT_R, y0 + ui.FONT_MICRO / 2 + 1), PAD_DOT_R,
+                             ui.u32(ui.RED))
+        tx += 2 * PAD_DOT_R + PAD_DOT_GAP
+    verb = "SAVED" if done and not edited else SAVE_WORD.upper()
+    dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(tx, y0),
+                ui.u32(ui.TEXT if edited or done else ui.DIM), verb)
+    state = "NO FILE" if cur is not None and said["unsaved"] else "EDITED" if edited else ""
+    if state:
+        _cut, sw = _fit(micro, ui.FONT_MICRO, state, inner)
+        dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(x0 + inner - sw, y0),
+                    ui.u32(ui.RED if edited else ui.DIM), state)
+    # the middle: the patch's own name, and under it the folder it is in
+    face = _face("ui")
+    leaf = cur.rsplit("/", 1)[-1] if cur else NO_PATCH
+    name, nw = _fit(face, NAME_PX, leaf, inner)
+    ny = pos.y + (h - NAME_PX) / 2 - 2
+    dl.add_text(face, NAME_PX, imgui.ImVec2(pos.x + (w - nw) / 2, ny),
+                ui.u32(ui.TEXT if cur else ui.DIM), name)
+    if cur is not None:
+        where = NOT_WRITTEN if said["unsaved"] else _where(said["folder"])
+        place, pw = _fit(micro, ui.FONT_MICRO, where, inner)
+        dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(pos.x + (w - pw) / 2, ny + NAME_PX + 4),
+                    ui.u32(ui.DIM), place)
+    sy = pos.y + h - inset.y - ui_block.SEG_H
+    dl.add_rect_filled(imgui.ImVec2(x0, sy), imgui.ImVec2(x0 + inner, sy + ui_block.SEG_H),
+                       ui.u32(ui.RED if edited else ui.LINE), ui_block.SEG_H / 2)
+    _state(panel)["save"][PAD_KEY] = (verb, edited)
+    if hot:
+        tip = save_tip(said)
+        if cur is not None:
+            tip = f"{cur}\n\n{tip}"
+        if done and not edited:
+            tip = f"S{done[1:]}.\n\n{tip}"
+        ui.tooltip(tip + (f"\n\n{EDITED_TIP}" if edited else ""))
+    if hit:
+        save_deck(panel)
+
+
+def _rail_chip(words: str, key: str, size: imgui.ImVec2, lit: bool = False,
+               color: imgui.ImVec4 | None = None) -> bool:
+    """One of the rail's chips: its words in the label face."""
+    imgui.push_font(_face("micro"), ui.FONT_MICRO)
+    hit = ui.lit_chip(f"{words}##{key}", lit, color or ui.DIM, size)
+    imgui.pop_font()
+    return hit
+
+
+def _save_rail(panel) -> None:
+    """**save as**, **save to** and **duplicate** stacked down the pad's right, each
+    a third of its height: the ways to a new file, none of them over one. **save
+    to** is lit while its dialog is up. **duplicate**'s menu is `preset.save_new`'s,
+    so Learn puts the same press on a desk or pad button."""
+    from . import ui_browse  # (late: ui_browse calls back into this module)
+
+    pos = imgui.get_cursor_screen_pos()
+    gap = ui_block.RAIL_STEP_GAP
+    h = (ui_block.BLOCK_H - 2 * gap) / 3
+    size = imgui.ImVec2(SAVE_RAIL_W, h)
+    imgui.begin_group()
+    if _rail_chip(SAVE_AS, SAVE_AS_ID, size):
+        begin_save_as(panel)
+    if imgui.is_item_hovered():
+        ui.tooltip(SAVE_AS_TIP)
+    imgui.set_cursor_screen_pos(imgui.ImVec2(pos.x, pos.y + h + gap))
+    if _rail_chip(SAVE_TO, SAVE_TO_ID, size, ui_browse.is_saving(panel)):
+        ui_browse.open_save(panel)
+    if imgui.is_item_hovered():
+        ui.tooltip(SAVE_TO_TIP)
+    imgui.set_cursor_screen_pos(imgui.ImVec2(pos.x, pos.y + 2 * (h + gap)))
+    hit = _rail_chip(DUPLICATE, DUPLICATE_ID, size)
     client = ui_client.of(panel)
     p = client.view(SAVE_PARAM) if client is not None else None
     if p is not None:
-        saved = _state(panel).get("saved")
-        tip = f"Saved {saved[0]}.\n\n{DUPLICATE_TIP}" if lit and saved else DUPLICATE_TIP
-        panel._tip(p, tip)
+        panel._tip(p, DUPLICATE_TIP)
         panel._ctx(p, ".duplicate")
         panel._learn_frame(p)
     if hit:
         duplicate(panel)
-    _more(panel)
-    return hit
+    imgui.end_group()
 
 
-# ---- new and save, on GRAPH's patch card ----
+def _name_pad(panel, said: dict, w: float) -> None:
+    """The pad as a name field, and the rail as its two answers: **save** (lit:
+    Enter) and **cancel** (Esc), each half the pad's height. The pad says where the
+    name is saved. A name refused keeps the field open, to type another."""
+    st, h = _state(panel), ui_block.BLOCK_H
+    pos = imgui.get_cursor_screen_pos()
+    dl = imgui.get_window_draw_list()
+    lo, hi = pos, imgui.ImVec2(pos.x + w, pos.y + h)
+    dl.add_rect_filled(lo, hi, ui.u32(ui_block.SURFACE), ui_block.PAD_ROUND)
+    dl.add_rect(lo, hi, ui.u32(ui.RED), ui_block.PAD_ROUND, 1.5)
+    micro = _face("micro")
+    inset = ui_block.PAD_INSET
+    x0, y0, inner = pos.x + inset.x, pos.y + inset.y, w - 2 * inset.x
+    dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(x0, y0), ui.u32(ui.DIM), "SAVE AS")
+    fh = imgui.get_frame_height()
+    fy = pos.y + (h - fh) / 2 + 2
+    imgui.set_cursor_screen_pos(imgui.ImVec2(x0, fy))
+    imgui.set_next_item_width(inner)
+    if st.pop("focus", False):          # the field takes the keyboard once, on open
+        imgui.set_keyboard_focus_here()
+    entered, st["buf"] = ui.input_text_with_hint(
+        f"##name.{NAMING}", "patch name", st["buf"],
+        imgui.InputTextFlags_.enter_returns_true | imgui.InputTextFlags_.auto_select_all)
+    place, _pw = _fit(micro, ui.FONT_MICRO, f"in {_where(said['folder'])}", inner)
+    dl.add_text(micro, ui.FONT_MICRO, imgui.ImVec2(x0, fy + fh + 5), ui.u32(ui.DIM), place)
+    imgui.set_cursor_screen_pos(pos)
+    imgui.dummy(imgui.ImVec2(w, h))
+    imgui.same_line(0.0, ui_block.RAIL_GAP)
+    at = imgui.get_cursor_screen_pos()
+    gap = ui_block.RAIL_STEP_GAP
+    size = imgui.ImVec2(SAVE_RAIL_W, (h - gap) / 2)
+    imgui.begin_group()
+    ok = _rail_chip(SAVE_WORD, OK_ID, size, True) or entered
+    imgui.set_cursor_screen_pos(imgui.ImVec2(at.x, at.y + size.y + gap))
+    if _rail_chip(CANCEL, CANCEL_ID, size) or imgui.is_key_pressed(imgui.Key.escape):
+        st["naming"] = None
+        ok = False
+    imgui.end_group()
+    if ok:
+        name = st["buf"].strip()
+        if name and _name_in_folder(panel, name):
+            st["naming"] = None
+
+
+# ---- new, on GRAPH's patch card ----
 
 NEW = "new"
 NEW_ID = "graph.new"
 NEW_TIP = ("A new patch on this deck: default values, shape → scene → All outputs — a "
            "shape on every window. One undo step.")
-SAVE_ID = "graph.save"     # the ▾'s save item, for `tests/ui_driver.py`
 
 
 def new_w(panel) -> float:
@@ -601,70 +808,6 @@ def new_chip(panel) -> None:
     _rect(panel, NEW_ID)
     if imgui.is_item_hovered():
         ui.tooltip(NEW_TIP)
-
-
-def _save_item(panel) -> None:
-    """**save**, the ▾'s first item: the deck written over the patch it was loaded
-    from, the old file to the trash. Disabled with nothing loaded; a patch **new**
-    made and never written has no file to go over, so it opens the row's name field
-    instead, as **save as** does. Nothing with no library (a panel from a
-    test without one)."""
-    said = _loaded(panel)
-    if said is None:
-        return
-    cur = said["current"]
-    imgui.begin_disabled(cur is None)
-    picked = imgui.selectable(f"{SAVE_WORD}##{SAVE_ID}", False)[0]
-    imgui.end_disabled()
-    _rect(panel, SAVE_ID)
-    if imgui.is_item_hovered(imgui.HoveredFlags_.allow_when_disabled):
-        ui.tooltip(save_tip(said))
-    if not picked:
-        return
-    if said["unsaved"]:
-        _begin_naming(panel, NAMING, "")
-    else:
-        _send(panel, Command("save", LOADABLE), f"save {LOADABLE}", (LOADABLE,))
-
-
-def deck_edited(panel) -> bool:
-    """Has the panel's deck moved off the patch it was loaded from? False with
-    nothing loaded, or no library (a panel from a test without one). On the list's
-    poll cadence, as the patch card is drawn every frame."""
-    said = _loaded(panel)
-    if said is None or said["current"] is None:
-        return False
-    return dirty(panel, LOADABLE, polled=True)
-
-
-def _more(panel) -> None:
-    """The ▾ joined to **duplicate**: **save**, then its two save-as items. A red dot
-    on its top-right corner while the deck has moved off its patch (`deck_edited`) —
-    what the pane strip's dot says, for the row the hand is on, since **save** is
-    inside the menu and cannot light up for it."""
-    from . import ui_browse  # (late: ui_browse calls back into this module)
-
-    imgui.same_line(0, 1)
-    open_ = imgui.is_popup_open(MORE_ID)
-    if ui.lit_chip(f"{MORE}##{MORE_ID}", open_ or ui_browse.is_saving(panel)):
-        imgui.open_popup(MORE_ID)
-    edited = deck_edited(panel)
-    if imgui.is_item_hovered():
-        ui.tooltip(MORE_TIP + (f"\n\n{EDITED_TIP}" if edited else ""))
-    _state(panel)["rects"].pop(MORE_DOT, None)
-    if edited:
-        _state(panel)["rects"][MORE_DOT] = ui.corner_dot()
-    if imgui.begin_popup(MORE_ID):
-        _save_item(panel)
-        if imgui.selectable(f"{SAVE_AS}##{SAVE_AS_ID}", False)[0]:
-            begin_save_as(panel)
-        if imgui.is_item_hovered():
-            ui.tooltip(SAVE_AS_TIP)
-        if imgui.selectable(f"{SAVE_TO}##{SAVE_TO_ID}", False)[0]:
-            ui_browse.open_save(panel)
-        if imgui.is_item_hovered():
-            ui.tooltip(SAVE_TO_TIP)
-        imgui.end_popup()
 
 
 def _on_deck(said: dict) -> str:

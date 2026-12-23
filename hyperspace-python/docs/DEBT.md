@@ -798,9 +798,9 @@ fix deletes the entry and its pointers.
 
 ### stall-log-blind-below-two-seconds
 
-- **Where:** `hyperspace/watchdog.py` (`LIMIT`, the `USR1` registration), `hyperspace/app.py:main`
-- **What it does now:** the stall log records a whole-loop stall only after 2 s, so a 50–500 ms hitch leaves nothing; and on the show Mac `kill -USR1` wrote nothing to it in engine mode.
-- **The proper fix:** register `USR1` wherever the engine starts, and write each of the GPU layer's hitch rows (`gpu.Stages.hitches`, which `probe stages` reads from memory) over a lower threshold (250 ms) to the stall log as a `hitch` entry, with every thread's stack, from the watchdog's thread.
+- **Where:** `hyperspace/watchdog.py` (`LIMIT`), `hyperspace/app.py:main`
+- **What it does now:** the stall log records a whole-loop stall only after 2 s, so a 50–500 ms hitch leaves nothing.
+- **The proper fix:** write each of the GPU layer's hitch rows (`gpu.Stages.hitches`, which `probe stages` reads from memory) over a lower threshold (250 ms) to the stall log as a `hitch` entry, with every thread's stack, from the watchdog's thread.
 - **Cost while it stays:** a show's hitch leaves no trace unless someone was tracing.
 
 ### plain-launch-replaces-the-engine
@@ -837,3 +837,17 @@ fix deletes the entry and its pointers.
 - **What it does now:** the server answers a read its request's time did not reach, or one it skipped as too dear for the time left, as a ``busy`` refusal in the words `READ_BUSY`. The panel tells that apart from a read the engine reached and refused ``busy`` itself (a read asked faster than it allows) by comparing the words, since only a reached read takes its turn at the back of the next request.
 - **The proper fix:** give the server's own answer a form of its own on the wire (a refusal code such as ``unreached``, or a field beside ``r``), read by `answer_of` into a distinct value.
 - **Cost while it stays:** a change to `READ_BUSY`'s words that `remote.py` does not see makes the panel treat every unreached read as reached, so reads behind a dear one can starve again; `test_a_budget_that_reaches_one_read_a_request_refreshes_every_read_within_as_many_requests` fails if they do.
+
+### gil-held-dump-waits-in-its-side-file
+
+- **Where:** `hyperspace/watchdog.py` (`Watchdog._collect`, `_arm`, the SIGUSR1 registration)
+- **What it does now:** faulthandler's dumps (`kill -USR1`, the GIL-held timer) go to the process's side files (`stall.log.<pid>.usr1|timer.<moved>`), and the watchdog's thread moves them into `stall.log`. While the process holds the GIL, that thread cannot run. So a dump of a hang inside a C call stays in its side file until the process lets go, or until the next launch moves it. Until then, read it with `cat <home>/stall.log.<pid>.*`.
+- **The proper fix:** move the dumps without Python, for example with a small C helper thread (or a child process holding the side files' descriptors) that copies a side file into the log under the log's `flock` once it stops growing.
+- **Cost while it stays:** during a GIL-held hang, `stall.log` itself shows nothing new. The dump is whole, but in the side file beside the log.
+
+### panel-swap-hitches-unexplained
+
+- **Where:** `hyperspace/panelmain.py` (the swap, `glfw.swap_buffers`), `hyperspace/frametimes.py` (`PanelFrames`)
+- **What it does now:** on the show Mac, under a load average of 30–40, the panel process showed 115–200 ms frames with most of the time in `swap`. Nothing in the code says why: with the default pacing the swap interval is 0, so the swap should not wait on the display. Each hitch now carries, for the part that took it, `cpu_ms` and `preempted`, plus `frame_cpu_ms` and `load` (`probe panels`). These tell three causes apart. `cpu_ms` near the part's length means the driver was working. Little CPU means the loop thread was not running. A high `load` with many forced switches then means it waited for a CPU; a low `load` means it waited on the GPU or the window server. On macOS `preempted` counts the whole process's switches (`preempted_of`), so there it is the weaker sign and `load` the stronger. Nothing is changed until a calm Mac says which it is.
+- **The proper fix:** run the check on a calm Mac (load under 4, nothing else drawing): `hyperspace engine start --panel process`, the panel open on GRAPH with the inset shown for 60 s, then `hyperspace probe panels` three times, 20 s apart. No swap hitch over 50 ms means the hitches were load: close this entry. Swap hitches on a calm Mac with low `cpu_ms` are a wait on the window server: try `--pace vsync` against `paced` (`probe panels` again), and look at the GL context's swap behaviour while the window is occluded. Swap hitches with high `cpu_ms` are driver work: sample the panel during one with `hyperspace probe sample --panel`.
+- **Cost while it stays:** the panel may hitch for 100–200 ms under load, and nobody knows whether a calm show Mac does too.

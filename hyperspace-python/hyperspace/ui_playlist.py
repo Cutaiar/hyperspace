@@ -1,6 +1,6 @@
 """The playlist: choose one, play it, and write one. A playlist is the meta
 controller's, so it is not in the side pane: a
-**playlist** chip on GRAPH's patch card (open · new · duplicate ▾ · playlist;
+**playlist** chip on GRAPH's patch card (save and its rail; open · new · playlist;
 `ui_graph._patch_block`), lit while one plays, its hover saying where it has got to
 (`where`), opens these controls in a popup under it (`popup`), `WIDTH` wide.
 

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from hyperspace import ui_client, ui_routing, ui_tempo
 from hyperspace.surface import Refusal
+from hyperspace.surface.clients import PANEL, Client
 from hyperspace.surface.wire.remote import TIMEOUT
 
 
@@ -14,8 +15,11 @@ class _Refusing:
     """An engine that greets the panel and then refuses every read, as a
     first read that timed out is refused."""
 
+    def __init__(self) -> None:
+        self.clients = {"panel": Client("panel", PANEL)}     # the sessions, as a surface keeps them
+
     def hello(self, *a, **k):
-        return SimpleNamespace(id="panel")
+        return self.clients["panel"]
 
     def events(self, since, run=None):
         return {"seq": 0, "run": "r", "events": []}
@@ -28,13 +32,14 @@ def _client() -> ui_client.PanelClient:
     return ui_client.PanelClient(_Refusing(), None)
 
 
-def test_a_refused_clock_sequencer_routing_or_learn_read_is_none():
+def test_a_refused_clock_sequencer_routing_learn_or_questions_read_is_none():
     c = _client()
     assert c.tempo() is None
     assert c.sequencer() is None
     assert c.routing() is None
     assert c.routing(fresh=True) is None
     assert c.armed() is None
+    assert c.questions() == []
 
 
 def test_the_head_draws_no_clock_card_when_the_first_clock_read_is_refused():

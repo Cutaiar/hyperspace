@@ -272,6 +272,21 @@ def test_a_canvas_picture_is_asked_by_its_id_then_again_as_the_decks_may_move(se
     assert list(seam.pics.feeds) == ["hyperspace onair"]
 
 
+def test_a_new_sessions_engine_is_asked_every_picture_at_the_next_frame(seam, ctx):
+    seam.loop.out("hyperspace onair", ctx).publish(ctx.texture((64, 36), 4), 1.0)
+
+    def page():
+        seam.pics.ask("canvas", ["on_air"])
+
+    page()
+    _frames(seam, 2, pages=page)
+    assert len(seam.eng.asked) == 1                      # held: not asked again within its hold
+    again = Engine(seam.loop, seam.clock)
+    seam.pics.attach(again)
+    _frames(seam, 1, pages=page)
+    assert again.asked == [("canvas", "on_air", None)] and len(seam.eng.asked) == 1
+
+
 def test_a_picture_no_page_asks_for_is_let_go_and_never_asked_again(seam, ctx):
     tex = ctx.texture((64, 36), 4)
     seam.loop.out("hyperspace onair", ctx).publish(tex, 1.0)

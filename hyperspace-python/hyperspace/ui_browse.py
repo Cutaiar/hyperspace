@@ -1,5 +1,5 @@
 """Choosing a patch to load — a meta controller verb, so it lives on GRAPH's
-patch card (ui_graph._patch_block: **open** · new · duplicate ▾ · playlist), not in
+patch card (ui_graph._patch_block: the save block; **open** · new · playlist), not in
 the side pane.
 
 **open** brings up the Mac's own file dialog (portable_file_dialogs, as MEDIA's
@@ -24,7 +24,7 @@ by the name inside (``TUMBLE``): the pick is mapped back to the listed name
 words. A file moved or a folder renamed in the dialog (or in Finder) is
 followed by the library (`Library._hand_moves`).
 
-The same dialog saves too: **save to** under **duplicate**'s ▾ opens
+The same dialog saves too: **save to** on the patch card's save rail opens
 it in save mode (`open_save`) on the folder of the patch the panel's deck
 holds, else the patches' folder (on the owner's Mac, the library is in Google
 Drive, so that is ``My Drive/Hyperspace/loadable``). The folder picked is the
@@ -50,6 +50,7 @@ frame, and its answer must be taken whatever GRAPH shows.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -167,8 +168,8 @@ def reveal(panel, folder: str = "") -> None:
 
 def open_save(panel) -> None:
     """Open the dialog in save mode (see the module docstring): on the folder
-    of the patch the panel's deck holds, else the patches' folder; the name the
-    one-press save would give is typed in for you. One at a time, as `open_patches`."""
+    of the patch the panel's deck holds, else the patches' folder, with no
+    prefilled name. One at a time, as `open_patches`."""
     st = _state(panel)
     if is_open(panel):
         return
@@ -176,10 +177,10 @@ def open_save(panel) -> None:
     if said is None:
         return
     st["saving"] = True
-    leaf = said["save_name"].rsplit("/", 1)[-1]
+    folder = said["folder"]
+    target = os.path.join(folder, "") if folder else ""
     try:
-        st["native"] = ui_dialog.save_file(SAVE_TITLE, str(Path(said["folder"]) / f"{leaf}.json"),
-                                           FILTER)
+        st["native"] = ui_dialog.save_file(SAVE_TITLE, target, FILTER)
     except Exception as e:  # noqa: BLE001 — a dialog is best effort
         st["saving"] = False
         _warn(panel, f"save: no file dialog ({e})")

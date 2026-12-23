@@ -181,8 +181,12 @@ def panel_row(heard: dict[str, Any]) -> dict[str, Any]:
         return {**row, "said": [SILENT.format(s=age)], "last": nums}
     froze = [h for h in nums.get("hitches") or [] if h["ms"] > FROZE_MS and h["ago_s"] <= SPAN_S]
     if froze:
-        row["said"].append(f"froze: a frame of {froze[0]['ms']:.0f} ms, {froze[0]['ago_s']:.0f} s ago, "
-                           f"most of it in {froze[0]['part']}")
+        h = froze[0]
+        why = (f" (there, its thread's CPU {h['cpu_ms']:.0f} ms and {h['preempted']} forced switches"
+               f"{'' if h.get('preempted_of') == 'thread' else ' of the process'}; load {h['load']:.1f})"
+               if "cpu_ms" in h else "")
+        row["said"].append(f"froze: a frame of {h['ms']:.0f} ms, {h['ago_s']:.0f} s ago, "
+                           f"most of it in {h['part']}{why}")
     stalest = nums.get("stalest")
     if stalest and stalest["age_s"] > STALE_S:
         row["said"].append(f"stale: its read {stalest['read']} has had no fresh answer for "
@@ -197,7 +201,7 @@ def panel_pid(eng: Any, which: str = "") -> int:
     rows = [r for r in panels(eng)["panels"] if r["pid"]]
     if which:
         rows = [r for r in rows if r["panel"] == which]
-    elif len(rows) != 1:
+    else:
         try:
             mine = eng.ask({"op": "panel"})["panel"].get("pid")
         except Exception:  # noqa: BLE001 — an engine that supervises none

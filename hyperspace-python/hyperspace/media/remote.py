@@ -314,6 +314,14 @@ class Pictures:
         self._patterns: dict[str, Any] = {}
 
     def attach(self, share: Callable[..., Any]) -> None:
+        """`share` asks from now on: a new session's, so every picture is
+        asked of its engine at the next `frame`, none waiting out a hold
+        another engine gave."""
+        if self.share is not None and share is not self.share:
+            for w in self.wishes.values():
+                for a in w.pages:
+                    a.at = -math.inf
+            self._graph_at = -math.inf
         self.share = share
 
     @staticmethod

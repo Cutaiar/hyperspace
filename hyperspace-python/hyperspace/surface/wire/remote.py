@@ -68,12 +68,19 @@ A picture whose answer is numbers (``hue``) is read as any read is.
 
 **Losing the engine.** The engine sends every session a ``here`` each second
 (`server.PROBE_S`); `Connection.lost` is true once nothing has come for
-`LOST_S` (longer than a frame stalled by a load or a shader's build), or the
-socket refused a request. A request that waited in vain is answered
+`LOST_S` (longer than a frame stalled by a load or a shader's build), the
+socket refused a request, the engine's process has ended (looked at every
+`ALIVE_S`), or the engine no longer knows the session (`Connection.ended`). An engine killed and started again serves from the same
+endpoints, and ZeroMQ connects the old socket to the new engine by itself:
+that engine answers each request ``no-client``, which is no sign of life from
+the engine that held the session, so it ends the session instead. A request that waited in vain is answered
 ``timeout``, and a refresh unanswered for `ASK_S` is asked again. An unasked ``bye`` from the engine
 sets `Connection.told_bye`. The host then makes a new connection (`panelmain`).
+`Connection.connect` refuses at once, with no hello sent, while the discovery
+file names a process that has ended, so a host looking for its engine never
+waits out a hello no one will answer.
 
-Imports `zmq`, the package's `commands`, `clients`, `refusal` and the
+Imports `zmq`, `daemon.alive`, the package's `commands`, `clients`, `refusal` and the
 server's JSON (`encode`, `decode`)."""
 
 from __future__ import annotations
@@ -87,14 +94,16 @@ from typing import Any
 
 import zmq
 
+from ...daemon import alive
 from ...graphmodel import Held, View
 from ..clients import PANEL, Client
 from ..commands import PROTOCOL, Batch, Reply
-from ..refusal import BUSY, REFUSED, UNFIT, Refusal
+from ..refusal import BUSY, NO_CLIENT, REFUSED, UNFIT, Refusal
 from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, READ_BUSY, decode, encode
 
 ASK_S = 5.0            # how long a request the panel waits on may take
 LOST_S = 10.0          # nothing heard for this long (a ``here`` comes each second): the engine has gone
+ALIVE_S = 0.5          # how often `Connection.lost` looks whether the engine's process still runs
 EVENT_HWM = 10_000
 QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listened for
 LOG_MAX = 10_000       # events kept until the panel reads them
@@ -114,6 +123,7 @@ AT_ONCE = ("take_dropped", "files")   # reads that take what they answer, or rea
 ONCE: dict[str, Any] = {"take_copy": None}   # reads whose answer is handed out once, then this
 NUMBERS = ("hue",)               # picture kinds whose answer is numbers, read over the wire
 TIMEOUT = "timeout"
+ENDED_WORDS = "the engine that served here (pid {pid}) has ended"
 TIMEOUT_WORDS = "the engine did not answer {op} in time"
 NO_READ = "{name!r} is no read this engine answers over the wire"
 
@@ -168,6 +178,13 @@ def found(folder: str | Path | None = None) -> dict[str, Any]:
     return doc
 
 
+def _no_session(got: dict[str, Any]) -> bool:
+    """`got` is the server refusing a request because its connection holds no
+    session (`server.HELLO_FIRST`), not a refusal of what was asked."""
+    r = got.get("refusal")
+    return got.get("op") == "refusal" and isinstance(r, dict) and r.get("code") == NO_CLIENT
+
+
 class EngineGone(RuntimeError):
     """The engine refused the hello or did not answer it: `code` and `words`."""
 
@@ -201,6 +218,9 @@ class Connection:
         self.due: dict[int, float] = {}                # an ask waited on by a callback → when it times out
         self.refused: Refusal | None = None            # …the last such refusal, until taken
         self.told_bye = False
+        self.ended = False                             # the engine answered that it knows no such session
+        self.pid = doc.get("pid")                      # the engine's process, as its discovery file says
+        self._looked = time.monotonic()                # when `pid` was last looked at
         self.requests = 0                              # requests sent, each a round trip
         try:
             self.dealer = self._socket(zmq.DEALER)
@@ -235,6 +255,9 @@ class Connection:
             raise EngineGone("no-engine", f"no engine serves control from {folder or DIR}: {e}") from None
         if not isinstance(doc, dict) or not isinstance(doc.get("cmd"), str):
             raise EngineGone("no-engine", f"{Path(folder or DIR).expanduser() / DISCOVERY} names no endpoint")
+        pid = doc.get("pid")
+        if pid is not None and not alive(pid):
+            raise EngineGone("no-engine", ENDED_WORDS.format(pid=pid))
         try:
             return cls(doc, **kw)
         except zmq.ZMQError as e:
@@ -249,8 +272,22 @@ class Connection:
 
     @property
     def lost(self) -> bool:
-        """Nothing heard from the engine for `LOST_S`, or the socket refused a request."""
-        return self.failed or time.monotonic() - self.heard > LOST_S
+        """Nothing heard from the engine for `LOST_S`, the socket refused a
+        request, the engine's process has ended, or the engine said it knows
+        no such session (`ended`)."""
+        return self._gone() or time.monotonic() - self.heard > LOST_S
+
+    def _gone(self) -> bool:
+        """The socket refused a request, the engine's process has ended
+        (looked at every `ALIVE_S`), or the engine knows no such session."""
+        if self.failed or self.ended:
+            return True
+        now = time.monotonic()
+        if self.pid is not None and now - self._looked >= ALIVE_S:
+            self._looked = now
+            if not alive(self.pid):
+                self.ended = True
+        return self.ended
 
     # ---- requests ----
 
@@ -292,14 +329,16 @@ class Connection:
 
     def ask(self, msg: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
         """`msg` sent and its answer returned, reading whatever else arrives
-        meanwhile; on no answer in time, a refusal ``timeout`` (and `lost`)."""
+        meanwhile; on no answer in time, or once the socket refused it, the
+        engine's process ended or the engine said it knows no such session
+        (looked at every `ALIVE_S` of the wait), a refusal ``timeout``."""
         box: list[dict[str, Any]] = []
         self.send(msg, box.append)
         end = time.monotonic() + (self.timeout if timeout is None else timeout)
         ask = self.asked
         while not box:
             left = end - time.monotonic()
-            if left <= 0 or self.failed or self.stopping:
+            if left <= 0 or self._gone() or self.stopping:
                 self.waiting.pop(ask, None)
                 return {"op": "refusal", "refusal": Refusal(TIMEOUT, TIMEOUT_WORDS.format(
                     op=msg.get("op"))).to_json()}
@@ -321,9 +360,12 @@ class Connection:
                     break
                 except ValueError:
                     continue
-                self.heard = time.monotonic()
                 if not isinstance(got, dict):
                     continue
+                if _no_session(got):
+                    self.ended = True
+                else:
+                    self.heard = time.monotonic()
                 ask = got.get("ask")
                 then = None
                 if isinstance(ask, int):

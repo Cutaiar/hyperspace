@@ -1163,8 +1163,10 @@ class PanelClient:
         return [tuple(x) for x in got] if isinstance(got, list) else []
 
     def questions(self) -> list[dict[str, Any]]:
-        """The engine's open questions (`Surface.open_questions`), oldest first."""
-        return self.api.open_questions()
+        """The engine's open questions (`Surface.open_questions`), oldest
+        first; none while the read is refused."""
+        got = self.api.open_questions()
+        return got if isinstance(got, list) else []
 
     def saved_layout(self) -> dict[str, Any]:
         """What a save carries of this panel's layout, as its arguments: its

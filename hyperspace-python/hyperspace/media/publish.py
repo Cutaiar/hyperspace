@@ -46,6 +46,7 @@ import numpy as np
 
 from .. import machinestore
 from . import live, pool
+from . import syphon as syphon_in
 from .source import error
 
 NDI_RATE = Fraction(60, 1)    # the frame rate an NDI sender announces (the loop's)
@@ -138,10 +139,13 @@ class SyphonOut(_Out):
     def __init__(self, name: str, ctx, clock=time.monotonic):
         super().__init__(name, ctx, clock)
         self._srv = None
+        self._uuid = ""
         try:
             syphon = live.need("syphon")
             self._pool = live.need("objc").autorelease_pool
             self._srv = syphon.SyphonOpenGLServer(name)
+            self._uuid = _uuid_of(self._srv)
+            syphon_in.ours(self._uuid)        # its port is this process's: never swept
         except Exception as e:  # noqa: BLE001 — a publisher must not stop the launch
             self._failed(e)
 
@@ -163,8 +167,17 @@ class SyphonOut(_Out):
 
     def close(self) -> None:
         srv, self._srv = self._srv, None
+        syphon_in.ours(getattr(self, "_uuid", ""), publishing=False)
         if srv is not None:
             live._quiet(srv.stop)
+
+
+def _uuid_of(srv) -> str:
+    """The uuid Syphon lists server `srv` under ("" where it says none)."""
+    try:
+        return str(srv.server_description.uuid or "")
+    except Exception:  # noqa: BLE001 — a server that says no description: not kept from the sweeps
+        return ""
 
 
 def _ndi_sender(name: str, size: tuple[int, int]):
