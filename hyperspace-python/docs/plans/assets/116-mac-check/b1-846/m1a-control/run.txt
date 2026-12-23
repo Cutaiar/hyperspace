@@ -1,0 +1,18 @@
+loaded p235 on deck 1 · on air
+== process, load { 7.45 11.00 12.67 }
+recording output 1 for 60 s
+saved /private/tmp/hs116c/lib/recordings/hyperspace-hd-20261223-181404.mp4 (01:00)
+default:
+missing 0 frames in 0 gaps, repeated 900 in 318 runs
+--still 0.02:
+missing 0 frames in 0 gaps, repeated 95 in 80 runs
+the engine (pid 8306) has stopped
+loaded p235 on deck 1 · on air
+== here, load { 6.59 9.40 11.79 }
+recording output 1 for 60 s
+saved /private/tmp/hs116c/lib/recordings/hyperspace-hd-20261223-181614.mp4 (01:00)
+default:
+missing 0 frames in 0 gaps, repeated 1260 in 512 runs
+--still 0.02:
+missing 0 frames in 0 gaps, repeated 1 in 1 run
+the engine (pid 8441) has stopped

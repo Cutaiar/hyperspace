@@ -1,0 +1,50 @@
+{
+  "of": "engine",
+  "current_ms": 8.271,
+  "mean_ms": 8.752,
+  "p50_ms": 8.325,
+  "p99_ms": 14.747,
+  "max_ms": 39.666,
+  "count": 1143,
+  "over": {
+    "16.7": 4,
+    "20": 3,
+    "33.4": 1
+  },
+  "window_s": 10.003,
+  "loop_hz": 114.26,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 7990,
+      "heard_s": 0.4,
+      "said": [
+        "froze: a frame of 384 ms, 2 s ago, most of it in wire (there, its thread's CPU 5 ms and 0 forced switches of the process; load 6.5)"
+      ],
+      "frames": 167,
+      "current_ms": 9.366,
+      "mean_ms": 12.015,
+      "p50_ms": 8.963,
+      "p99_ms": 54.753,
+      "max_ms": 384.16,
+      "count": 167,
+      "over": {
+        "16.7": 4,
+        "20": 3,
+        "33.4": 3
+      },
+      "window_s": 2.006,
+      "loop_hz": 83.23,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 384.2,
+        "ago_s": 1.6,
+        "part": "wire"
+      }
+    }
+  ]
+}
