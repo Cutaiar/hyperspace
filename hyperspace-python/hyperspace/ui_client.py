@@ -1182,9 +1182,12 @@ class PanelClient:
         graph read carried has changed since it last said (a node put or
         forgotten, another load's map), it says so (``keep_layout``), so a
         save no client asks for, and the meta controller's own, writes it.
-        Over a map it has never told of it says nothing until it has an
-        entry of its own there: a panel that only looks never takes the
-        place of the layout another panel kept."""
+        What it last told is one (serial, layout) per map's owner, the
+        engine keeping one: an undo of a load, which puts the serial back,
+        has it tell its layout over that map again. Over a map it did not
+        last tell of it says nothing until it has an entry of its own there:
+        a panel that only looks never takes the place of the layout another
+        panel kept."""
         held = self.__dict__.get("_graph")
         view = held[0][1] if held else None
         lay = self.__dict__.get("layout")
@@ -1197,15 +1200,16 @@ class PanelClient:
         self._layout_key = key
         told = self.__dict__.setdefault("_layout_told", {})
         for m in maps:
-            mine, key = lay.mine(m), (m.token, m.serial)
-            if key in told and told[key] == mine:
+            mine = lay.mine(m)
+            now = (m.serial, mine)
+            last = told.get(m.token)
+            if last == now:
                 continue
-            if key not in told and not mine:        # another panel's kept layout stands
+            # none of its own over a map it did not last tell of: another
+            # panel's kept layout stands
+            if not mine and (last is None or last[0] != m.serial):
                 continue
-            told.pop(key, None)
-            told[key] = mine
-            while len(told) > KEPT_LAYOUTS:
-                del told[next(iter(told))]
+            told[m.token] = now
             cmd = Command("keep_layout", "", {"token": m.token, "serial": m.serial,
                                               "layout": mine})
             self.send_batch(Batch(self.me.id, (cmd,), "keep layout"))

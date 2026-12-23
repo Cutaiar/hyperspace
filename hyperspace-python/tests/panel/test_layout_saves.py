@@ -15,8 +15,8 @@ import pytest
 from support.ui_shell import frame, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401
 
-from hyperspace import graphmodel, ui_client, ui_graph, ui_loadable
-from hyperspace.library import LOADABLE, layout_map
+from hyperspace import graphmodel, ui_client, ui_graph, ui_loadable, undo
+from hyperspace.library import LOADABLE, Marks, layout_map
 from hyperspace.surface import Command
 
 PUT = (777, -333)
@@ -154,3 +154,30 @@ def test_a_panel_that_only_looks_leaves_another_panels_kept_layout_standing(rig)
     rig.lib.meta_state.save_slot(0)                  # ⇧F1, a key's: no client asked
     assert _file_layout(rig, rig.lib.meta_state.bank[0])[nid] == list(PUT)
     assert rig.lib.meta_state.to_meta()["layout"]["device:pad"] == [40, -60]
+
+
+def test_an_undone_load_brings_back_the_layout_the_panel_kept_over_the_patch_before(rig):
+    """A node moved on patch A, B loaded and a node moved there, the load
+    undone: GRAPH shows A as this panel moved it, and a save no client asks
+    for writes that, not A's file."""
+    u = undo.Undo(rig.reg, rig.router.table, marks=Marks(rig.lib))
+    undo.install(u)
+    try:
+        u.tick(1.0)
+        u.tick(2.0)
+        nid = _moved(rig)
+        _settled(rig)
+        undo.push("load boo", load=True)
+        rig.lib.load(LOADABLE, "moo")                # another load: the map's serial moves
+        for k in range(3):
+            frame(rig.panel, "graph")
+            u.tick(10.0 + k * (undo.SETTLE_S + 0.1))
+        ui_graph._put(rig.panel, _patch_node(rig), (11, 22))
+        _settled(rig)
+        assert u.undo()
+        _settled(rig)
+        assert ui_graph._layouts(rig.panel)[0][nid] == list(PUT)
+        rig.lib.meta_state.save_slot(0)
+        assert _file_layout(rig, rig.lib.meta_state.bank[0])[nid] == list(PUT)
+    finally:
+        undo.install(None)
