@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 from hyperspace import ui_client, ui_routing, ui_tempo
 from hyperspace.surface import Refusal
+from hyperspace.surface.clients import PANEL, Client
 from hyperspace.surface.wire.remote import TIMEOUT
 
 
@@ -14,8 +15,11 @@ class _Refusing:
     """An engine that greets the panel and then refuses every read, as a
     first read that timed out is refused."""
 
+    def __init__(self) -> None:
+        self.clients = {"panel": Client("panel", PANEL)}     # the sessions, as a surface keeps them
+
     def hello(self, *a, **k):
-        return SimpleNamespace(id="panel")
+        return self.clients["panel"]
 
     def events(self, since, run=None):
         return {"seq": 0, "run": "r", "events": []}
