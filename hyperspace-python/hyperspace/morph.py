@@ -81,8 +81,9 @@ class Swarm:
     `alpha` its weight (1 while it holds a row, easing to 0 once
     it has none); `aim` the row it chases; `held` whether that row is its
     own. `own[r]`: the particle holding row r of `form`. `ghost`: the
-    edges of the shape left last, as pairs of particles, at weight
-    `ghost_w`."""
+    edges of the shape left last (`ghost_form`), as pairs of particles, at
+    weight `ghost_w`, each the edge `ghost_edges` names of that shape, so
+    it keeps its own look as it fades."""
 
     form: int
     X: np.ndarray
@@ -98,6 +99,8 @@ class Swarm:
     OD: np.ndarray
     ghost: np.ndarray = field(default_factory=lambda: np.zeros((0, 2), np.int64))
     ghost_w: float = 0.0
+    ghost_form: int = -1
+    ghost_edges: np.ndarray = field(default_factory=lambda: np.zeros(0, np.int64))
 
     @classmethod
     def at_rest(cls, form: int, P: np.ndarray, w4: np.ndarray, pd: np.ndarray) -> Swarm:
@@ -118,8 +121,9 @@ class Swarm:
         nearest one, and a particle left over chases the nearest row and
         fades. `edges`: the shape being left's edges, as rows of it, which
         stay on their particles as the ghost."""
-        self.ghost = self.own[np.asarray(edges, dtype=np.int64).reshape(-1, 2)]
-        self.ghost_w = 1.0
+        E = np.asarray(edges, dtype=np.int64).reshape(-1, 2)
+        self.ghost, self.ghost_w = self.own[E], 1.0
+        self.ghost_form, self.ghost_edges = self.form, np.arange(len(E))
         T = np.asarray(P, dtype=np.float64)
         ip, ir = match(self.X, T)
         m = len(T)
@@ -169,7 +173,9 @@ class Swarm:
             new_id = np.cumsum(keep) - 1
             self.own = new_id[self.own]
             g = self.ghost
-            self.ghost = new_id[g[keep[g].all(axis=1)]] if len(g) else g
+            if len(g):
+                stays = keep[g].all(axis=1)
+                self.ghost, self.ghost_edges = new_id[g[stays]], self.ghost_edges[stays]
             for name in ("X", "W", "D", "O", "OW", "OD", "alpha", "aim", "held", "rate"):
                 setattr(self, name, getattr(self, name)[keep])
 

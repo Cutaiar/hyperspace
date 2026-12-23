@@ -38,7 +38,15 @@ from functools import cache
 import numpy as np
 
 from . import fractal
-from .geometry import camera_axes, face_triangles, face_uvs, geom, shape_model, turned_depth
+from .geometry import (
+    camera_axes,
+    face_triangles,
+    face_uvs,
+    geom,
+    is_3d,
+    shape_model,
+    turned_depth,
+)
 from .morph import Swarm
 from .world import aligned
 
@@ -321,23 +329,53 @@ def _form_weights(i: int) -> dict:
     return _weights(sf)
 
 
-def swarm_frame(sw: Swarm) -> ShapeFrame:
+@cache
+def _rows_3d(i: int) -> np.ndarray:
+    """Which of shape i's rows are a 3D part's (each layer's, a compound
+    shape's), which cue on their depth toward the camera, not on w."""
+    g = geom(i)
+    out = np.zeros(g["n"], bool)
+    for a, b, j, _ in g.get("layers") or [(0, g["n"], i, 1.0)]:
+        out[a:b] = bool(is_3d(j))
+    return out
+
+
+def swarm_frame(sw: Swarm, offset=None, eye=None) -> ShapeFrame:
     """The vertices morph's frame (`morph.Swarm`): one row a particle, at
     its place; shape `sw.form`'s edges and faces on the particles holding
     their rows, so its wireframe is whole and joined wherever they are; the
-    shape left's edges on theirs at the ghost's weight; each particle
-    weighted as the row it chases, × its own weight."""
+    shape left's edges on theirs, in their own look × the ghost's weight;
+    each particle weighted as the row it chases, × its own weight. Seen
+    through a turned camera (`eye`) or a turned offset, a particle chasing a
+    3D part's row cues on its depth toward that camera, as `Fixed.frame`'s
+    rows do (`geometry.turned_depth`)."""
     i = sw.form
     g, Wt = geom(i), _form_weights(i)
+    pd = sw.D
+    back = seen_from(eye)
+    if back is not None or offset is not None:
+        if back is None:
+            axis = np.asarray(offset, dtype=np.float64)[2, :3]
+        else:
+            axis = np.asarray(back, dtype=np.float64)
+            if offset is not None:
+                axis = np.asarray(offset, dtype=np.float64)[:3, :3].T @ axis
+        pd = np.where(_rows_3d(i)[sw.aim], sw.X @ axis, sw.D)
+    if sw.ghost_form >= 0 and len(sw.ghost):
+        Wg, ge = _form_weights(sw.ghost_form), sw.ghost_edges
+        ghost = (Wg["e_alpha"][ge] * sw.ghost_w, Wg["e_width"][ge], Wg["e_rgb"][ge],
+                 Wg["e_m"][ge])
+    else:
+        z = np.zeros(0)
+        ghost = (z, z, np.zeros((0, 3)), z)
     E_now = sw.own[np.asarray(g["E"], dtype=np.int64).reshape(-1, 2)]
     E = np.concatenate([E_now, sw.ghost]).astype(np.int32)
-    ng = len(sw.ghost)
     a = sw.aim
     st = {
-        "e_alpha": np.concatenate([Wt["e_alpha"], np.full(ng, sw.ghost_w)]),
-        "e_width": np.concatenate([Wt["e_width"], np.ones(ng)]),
-        "e_rgb": np.concatenate([Wt["e_rgb"], np.ones((ng, 3))]),
-        "e_m": np.concatenate([Wt["e_m"], np.full(ng, float(max(g["m"], 1)))]),
+        "e_alpha": np.concatenate([Wt["e_alpha"], ghost[0]]),
+        "e_width": np.concatenate([Wt["e_width"], ghost[1]]),
+        "e_rgb": np.concatenate([Wt["e_rgb"], ghost[2]]),
+        "e_m": np.concatenate([Wt["e_m"], ghost[3]]),
         "p_alpha": Wt["p_alpha"][a] * sw.alpha,
         "p_rgb": Wt["p_rgb"][a],
         "p_tinted": Wt["p_tinted"][a],
@@ -350,7 +388,7 @@ def swarm_frame(sw: Swarm) -> ShapeFrame:
         t = np.concatenate([sw.own[t[:, :3]], t[:, 3:]], axis=1).astype(np.int32)
         return t, face_uvs(i).reshape(-1, 3, 2), None
 
-    return ShapeFrame(gg, sw.X, sw.W, sw.D, dens_m=g["m"], _faces=faces)
+    return ShapeFrame(gg, sw.X, sw.W, pd, dens_m=g["m"], _faces=faces)
 
 
 def seen_from(eye) -> np.ndarray | None:
@@ -408,7 +446,7 @@ def frame(s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
     (`view.ShapeState.morph_progress`) `Morph`'s."""
     sw = getattr(s, "swarm", None)
     if sw is not None:
-        return swarm_frame(sw)
+        return swarm_frame(sw, offset, eye)
     p = s.morph_progress() if hasattr(s, "morph_progress") else None
     if p is not None:
         return Morph(s.morph_from, s.form, p).frame(s, w, h, offset, eye)

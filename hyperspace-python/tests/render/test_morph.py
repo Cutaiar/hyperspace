@@ -177,6 +177,27 @@ def test_a_vertices_morph_joins_the_new_shapes_edges_on_its_points():
     assert 0.0 < sf.style["e_alpha"][-1] < 1.0
 
 
+def test_the_shape_left_fades_in_its_own_look():
+    s = _switched(COMPOUND, CUBE, mode=VERTICES_MORPH, age=0.05)
+    sw = s.swarm
+    sf = shapeframe.frame(s, WD, HT)
+    m = len(G.geom(CUBE)["E"])
+    st = G.geom(COMPOUND)["style"]
+    ge = sw.ghost_edges
+    assert np.allclose(sf.style["e_rgb"][m:], st["e_rgb"][ge])
+    assert np.allclose(sf.style["e_width"][m:], st["e_width"][ge])
+    assert np.allclose(sf.style["e_alpha"][m:], st["e_alpha"][ge] * sw.ghost_w)
+
+
+def test_a_vertices_morph_cues_a_3d_shape_on_its_depth_toward_a_turned_offset():
+    import hyperspace.world as W
+
+    s = _switched(CUBE, OCTA, mode=VERTICES_MORPH, age=0.05)
+    off = W.Pose.turn3(W.qexp([0.2, -0.4, 0.3]), (0.3, -0.2, 0.5)).model3()
+    sf = shapeframe.frame(s, WD, HT, off)
+    assert np.allclose(sf.pd, s.swarm.X @ np.asarray(off)[2, :3])
+
+
 def test_a_vertices_morph_turned_mid_flight_carries_on_from_where_its_points_are():
     s = _switched(CUBE, OCTA, mode=VERTICES_MORPH, age=0.08)
     before = s.swarm.X.copy()
