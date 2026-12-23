@@ -66,7 +66,7 @@ RELEASE_S = 5.0    # a source nobody holds lets its connection go after this lon
 RETRY_S = 2.0      # a reader that failed is opened again after this long
 IDLE_S = 1 / 120   # a reader with nothing new is asked again after this long
 JOIN_S = 1.0       # app exit: how long a kind waits for its sources' threads, together
-WARM_S = 300.0     # the longest a child process importing a library is waited for (`warm`)
+WARM_S = 90.0      # the longest a child process importing a library is waited for (`warm`)
 WARMED = ("av", "AVFoundation", "cyndilib")   # what the launch warms (`prewarm`): the cameras' and NDI's
 
 
@@ -75,10 +75,11 @@ class Fault(Exception):
     front): a library not installed, the camera permission."""
 
 
-_warm_lock = threading.Lock()
-_warming: dict[str, threading.Lock] = {}   # a lock per library, held while its child imports it
-_warmed: set[str] = set()
-_children: set[subprocess.Popen] = set()   # the children importing now, ended with the app
+# kept across a hot reload of this module: a child still importing stays known
+_warm_lock: threading.Lock = globals().get("_warm_lock") or threading.Lock()
+_warming: dict[str, threading.Lock] = globals().get("_warming", {})   # a lock per library, held while its child imports it
+_warmed: set[str] = globals().get("_warmed", set())
+_children: set[subprocess.Popen] = globals().get("_children", set())   # the children importing now, ended with the app
 
 
 def installed(lib: str) -> bool:
@@ -132,10 +133,13 @@ def prewarm(libs=WARMED) -> threading.Thread:
     return t
 
 
-@atexit.register
-def _end_children() -> None:
-    for child in list(_children):
+def _end_children(children: set = _children) -> None:
+    for child in list(children):
         _quiet(child.kill)
+
+
+if "_ended_at_exit" not in globals():
+    _ended_at_exit = atexit.register(_end_children)
 
 
 def need(lib: str):

@@ -281,6 +281,9 @@ class NdiOut(_Out):
                     snd.write_video(flat)
                     self.status = "sending"
                     self._rate.tick()
+                except live.Fault as e:   # the library will not import: said, and no frame sent again
+                    self._fault = live._said(e)
+                    self._failed(e)
                 except Exception as e:  # noqa: BLE001 — said; the next frame tries again
                     self._failed(e)
                     if snd is not None:
