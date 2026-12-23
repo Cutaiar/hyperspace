@@ -805,9 +805,9 @@ fix deletes the entry and its pointers.
 
 ### stall-log-blind-below-two-seconds
 
-- **Where:** `hyperspace/watchdog.py` (`LIMIT`, the `USR1` registration), `hyperspace/app.py:main`
-- **What it does now:** the stall log records a whole-loop stall only after 2 s, so a 50–500 ms hitch leaves nothing; and on the show Mac `kill -USR1` wrote nothing to it in engine mode.
-- **The proper fix:** register `USR1` wherever the engine starts, and write each of the GPU layer's hitch rows (`gpu.Stages.hitches`, which `probe stages` reads from memory) over a lower threshold (250 ms) to the stall log as a `hitch` entry, with every thread's stack, from the watchdog's thread.
+- **Where:** `hyperspace/watchdog.py` (`LIMIT`), `hyperspace/app.py:main`
+- **What it does now:** the stall log records a whole-loop stall only after 2 s, so a 50–500 ms hitch leaves nothing.
+- **The proper fix:** write each of the GPU layer's hitch rows (`gpu.Stages.hitches`, which `probe stages` reads from memory) over a lower threshold (250 ms) to the stall log as a `hitch` entry, with every thread's stack, from the watchdog's thread.
 - **Cost while it stays:** a show's hitch leaves no trace unless someone was tracing.
 
 ### plain-launch-replaces-the-engine
