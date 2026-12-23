@@ -500,7 +500,8 @@ the config, and what this Mac remembers (the patches loaded or saved last,
 what a launch opens, the panel's settings, where the windows were); delete
 a key, or the file, to forget it — and `navigation.json`, `trash/`,
 `stall.log`, `weights/`, `media/` (this Mac's own files; shared media go in
-the library's `media/`) and `media-cache/`. Both Macs run the same build: a
+the library's `media/`), `media-cache/` and `shape-cache/` (both made again
+if deleted). Both Macs run the same build: a
 file a newer build wrote is refused by an older one.
 
 What a launch opens is each Mac's choice: SYSTEM → Setup & files → **a

@@ -39,6 +39,7 @@ def script(d, panel):
         lines = renderer._lines                     # what `Renderer.on_reload` makes again
         reloader.status, reloader.error = "", ""
         reloader._mtimes[name] = 0.0                # as if the module had just been saved
+        reloader._looked = None                     # ...and `filewatch` had said so
         for _ in range(4000):                       # (a frame; the poll's period is 0.5 s)
             if reloader.status.startswith("hot:") or reloader.error:
                 break
