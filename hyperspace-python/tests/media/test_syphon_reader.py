@@ -98,6 +98,7 @@ class _Mac:
         native = SimpleNamespace(sharedDirectory=lambda: SimpleNamespace(servers=servers))
         self.gone: set[str] = set()            # servers whose process was killed: their port is gone
         monkeypatch.setattr(syphon_mod, "_port_lookup", lambda: lambda uuid: uuid not in mac.gone)
+        monkeypatch.setattr(syphon_mod, "_own_apps", frozenset)
         monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(
             lookUpClass=lambda _name: native, autorelease_pool=contextlib.nullcontext))
 
@@ -179,8 +180,21 @@ def test_a_sweep_refuses_each_server_whose_port_went_with_its_process(mac):
     mac.announce("live", "onair", "engine")
     assert not d.sweep()
     mac.gone.add("killed")                       # killed: it never retires
+    assert not d.sweep()                         # one miss: a lookup that failed once is no death
     assert d.sweep() and [s.uuid for s in d.servers()] == ["live"]
     assert not d.sweep()
+
+
+def test_a_server_whose_port_comes_back_is_let_back_and_its_own_apps_never_looked_up(mac, monkeypatch):
+    monkeypatch.setattr(syphon_mod, "_own_apps", lambda: frozenset({"Hyperspace"}))
+    d = Directory()
+    mac.announce("blip", "out", "Resolume")
+    mac.announce("mine", "onair", "Hyperspace")
+    mac.gone |= {"blip", "mine"}
+    d.sweep()
+    assert d.sweep() and [s.uuid for s in d.servers()] == ["mine"]
+    mac.gone.discard("blip")
+    assert d.sweep() and [s.uuid for s in d.servers()] == ["blip", "mine"]
 
 
 def test_a_directory_with_no_way_to_look_a_port_up_never_sweeps(mac, monkeypatch):
@@ -293,6 +307,22 @@ def test_a_killed_apps_feed_leaves_the_kinds_list_within_a_second_with_no_client
     kind._scan()
     assert sorted(kind.media_sources()) == ["syphon:VDMX/onair"] and mac.clients == []
     kind.close()
+
+
+def test_a_kind_closed_while_its_first_scan_makes_the_directory_keeps_none(mac, monkeypatch):
+    kind = SyphonKind("syphon")
+    kind.open()
+    made = []
+    real = syphon_mod.Directory
+
+    def directory(*a, **kw):
+        kind.close()                              # the close lands while the scan imports
+        made.append(real(*a, **kw))
+        return made[-1]
+
+    monkeypatch.setattr(syphon_mod, "Directory", directory)
+    assert kind.discover() == {} and kind._dir is None
+    assert made[0]._stop is None and mac.told == []    # closed, and no sweeps started
 
 
 def test_a_named_source_reads_nothing_before_the_first_scan(mac):

@@ -34,7 +34,9 @@ one that refuses a client is never tried again (`Directory.refuse`). A killed
 server is also found without a client: Syphon's clients reach a server
 through a CFMessagePort named by its uuid, which goes with its process, so
 `Directory.sweep` looks that port up (``CFMessagePortCreateRemote``, no
-message sent) for each server listed and refuses one whose port is gone; a
+message sent) for each server listed, but this process's own app's, and
+refuses one whose port has been gone `MISSES` sweeps running (one that comes
+back is let back); a
 daemon thread (``syphon-alive``) sweeps every `ALIVE_S`, off the frame
 thread, and the kind scans again at its next poll when one went, so the feed
 leaves the list within about a second of its app. The next
@@ -54,7 +56,23 @@ from typing import Any
 from . import live
 from .frame import TEX_RECT, MediaFrame
 
-ALIVE_S = 0.5      # how often the listed servers' ports are looked up (`Directory.sweep`)
+ALIVE_S = 0.4      # how often the listed servers' ports are looked up (`Directory.sweep`)
+MISSES = 2         # sweeps running a server's port must be missing before it is refused
+
+
+def _own_apps() -> frozenset[str]:
+    """The names this process's own servers say as their app (Syphon's
+    ``app_name``), as AppKit and Foundation give them; none where neither can."""
+    names = set()
+    try:
+        names.add(str(live.need("AppKit").NSRunningApplication.currentApplication().localizedName()))
+    except Exception:  # noqa: BLE001, S110 — no AppKit: the next name, or none
+        pass
+    try:
+        names.add(str(live.need("Foundation").NSProcessInfo.processInfo().processName()))
+    except Exception:  # noqa: BLE001, S110 — no Foundation: none
+        pass
+    return frozenset(names)
 
 
 def _port_lookup() -> Callable[[str], bool] | None:
@@ -78,6 +96,8 @@ class Directory:
         syphon, objc = live.need("syphon"), live.need("objc")
         self._there = there if there is not None else _port_lookup()
         self._stop: threading.Event | None = None    # set: the sweeps (`watch`) end
+        self._missed: dict[str, int] = {}            # uuid → sweeps running its port was not there
+        self._swept: set[str] = set()                # the refused a sweep refused: let back if seen again
         self._describe = syphon.SyphonServerDescription.from_native
         self._pool = objc.autorelease_pool
         self._native = objc.lookUpClass("SyphonServerDirectory").sharedDirectory()
@@ -121,15 +141,34 @@ class Directory:
             self._moved = True
 
     def sweep(self) -> bool:
-        """Each server listed whose port is gone refused (see the module);
-        whether one was. Never on the frame thread: a lookup asks launchd."""
+        """Each server listed whose port has been gone `MISSES` sweeps running
+        refused, and one this refused whose port is there again let back
+        (see the module); whether the list changed. A server of this process's
+        own app is never looked up: its port is this process's. Never on the
+        frame thread: a lookup asks launchd."""
         there = self._there
         if there is None:
             return False
-        gone = [d.uuid for d in self.servers() if not there(d.uuid)]
-        for uuid in gone:
-            self.refuse(uuid)
-        return bool(gone)
+        changed = False
+        for uuid in list(self._swept):
+            if there(uuid):
+                with self._lock:
+                    self._swept.discard(uuid)
+                    self._refused.discard(uuid)
+                    self._moved = True
+                changed = True
+        mine = _own_apps()
+        for d in self.servers():
+            if d.app_name in mine or there(d.uuid):
+                self._missed.pop(d.uuid, None)
+                continue
+            self._missed[d.uuid] = self._missed.get(d.uuid, 0) + 1
+            if self._missed[d.uuid] >= MISSES:
+                del self._missed[d.uuid]
+                self._swept.add(d.uuid)
+                self.refuse(d.uuid)
+                changed = True
+        return changed
 
     def watch(self, went: Callable[[], None], every: float = ALIVE_S) -> None:
         """`sweep` every `every` s on a daemon thread, `went()` called when a
@@ -149,8 +188,9 @@ class Directory:
         threading.Thread(target=run, name="syphon-alive", daemon=True).start()
 
     def close(self) -> None:
-        if self._stop is not None:
-            self._stop.set()
+        stop = getattr(self, "_stop", None)       # (a directory made before a hot reload has none)
+        if stop is not None:
+            stop.set()
         live._quiet(self._observers.close)
 
 
@@ -280,10 +320,16 @@ class SyphonKind(live.LiveKind):
         self._named: set[str] = set()     # the sources `named` made, kept past the scans
 
     def discover(self) -> dict[str, object]:
-        if self._dir is None:
-            self._dir = Directory()
-            self._dir.watch(self._soon)
-        return {_sid(d): d for d in self._dir.servers()}
+        d = self._dir
+        if d is None:
+            d = Directory()
+            with self._lock:
+                if not self._on:          # closed while this scan was importing
+                    d.close()
+                    return {}
+                self._dir = d
+            d.watch(self._soon)
+        return {_sid(s): s for s in d.servers()}
 
     def _soon(self) -> None:
         """The sweep's thread: a server went, so the next `poll` scans. One assignment."""
@@ -316,6 +362,7 @@ class SyphonKind(live.LiveKind):
         return src
 
     def forget(self) -> None:
-        d, self._dir = self._dir, None
+        with self._lock:              # against a scan making the directory now (`discover`)
+            d, self._dir = self._dir, None
         if d is not None:
             d.close()
