@@ -18,14 +18,17 @@ has stood still, so a reader can tell a live number from its last copy.
 
 **What a hitch was.** A long part (``swap`` most of all) can be the GPU or
 the window server making the loop wait, the loop's own work, or the machine
-too loaded to run it. So each hitch also keeps ``cpu_ms``, the loop thread's
-CPU time over the frame, ``preempted``, the context switches the process was
-forced into over it (`resource`'s ``ru_nivcsw``), and ``load``, the
-one-minute load average when it ended: a long frame with ``cpu_ms`` near its
-length was work; one with little CPU and many ``preempted`` was waiting for
-a CPU (load); one with little CPU and few was waiting on something else
-(the swap's GPU or window server). Reading them costs a microsecond or two a
-frame.
+too loaded to run it. So each hitch also keeps, for the part that took it,
+``cpu_ms``, the loop thread's CPU time in that part, and ``preempted``, the
+context switches forced on the loop thread in it (`resource`'s
+``ru_nivcsw``; on macOS, which counts no thread's own, the whole process's,
+as ``preempted_of`` says); and ``frame_cpu_ms``, the thread's CPU over the
+whole frame, and ``load``, the one-minute load average when it ended. A
+long part with ``cpu_ms`` near its length was work; one with little CPU was
+the thread not running, and many ``preempted`` with a high ``load`` says it
+waited for a CPU, few that it waited on something else (the swap's GPU or
+window server). Switches are counted at each `at`, a call `timed` inside a
+part counted with it. Reading them costs a few microseconds a frame.
 
 A pure leaf: the standard library only."""
 
@@ -163,36 +166,50 @@ class PanelFrames:
         self._spent: dict[str, float] = {}
         self._began: float | None = None
         self._mark = clock()
-        self._cpu0, self._forced0 = cpu(), self.forced()   # the thread's CPU and forced switches at the frame's start
+        self._cpu_mark, self._forced_mark = cpu(), self.forced()   # the loop thread's CPU and switches when last charged
+        self._cpu: dict[str, float] = {}     # this frame's CPU seconds by part
+        self._switches: dict[str, int] = {}  # this frame's forced switches by `at` part
 
     # ---- the loop's side ----
 
     def _charge(self) -> float:
-        now = self.clock()
+        now, cpu = self.clock(), self.cpu()
         part = self._in[-1]
         self._spent[part] = self._spent.get(part, 0.0) + now - self._mark
-        self._mark = now
+        self._cpu[part] = self._cpu.get(part, 0.0) + cpu - self._cpu_mark
+        self._mark, self._cpu_mark = now, cpu
         return now
+
+    def _count_switches(self) -> None:
+        forced = self.forced()
+        part = self._in[0]
+        self._switches[part] = self._switches.get(part, 0) + forced - self._forced_mark
+        self._forced_mark = forced
 
     def frame(self) -> None:
         """A frame starts now, and the one before it ends."""
         now = self._charge()
-        cpu, forced = self.cpu(), self.forced()
+        self._count_switches()
         if self._began is not None:
             took = now - self._began
             self.times.add(took)
             self.split.append(self._spent)
             self.count += 1
             if took * 1000.0 > HITCH_MS:
-                self._hitch(now, took * 1000.0, {k: v * 1000.0 for k, v in self._spent.items()},
-                            {"cpu_ms": round(1000.0 * (cpu - self._cpu0), 1),
-                             "preempted": forced - self._forced0, "load": round(self.load(), 1)})
+                parts = {k: v * 1000.0 for k, v in self._spent.items()}
+                part = blamed(parts)
+                self._hitch(now, took * 1000.0, parts,
+                            {"cpu_ms": round(1000.0 * self._cpu.get(part, 0.0), 1),
+                             "preempted": self._switches.get(part, 0), "preempted_of": FORCED_OF,
+                             "frame_cpu_ms": round(1000.0 * sum(self._cpu.values()), 1),
+                             "load": round(self.load(), 1)})
         self._began, self._spent, self._in = now, {}, [OTHER]
-        self._cpu0, self._forced0 = cpu, forced
+        self._cpu, self._switches = {}, {}
 
     def at(self, part: str) -> None:
         """The loop is in `part` from now on."""
         self._charge()
+        self._count_switches()
         self._in[0] = part
 
     def timed(self, part: str, fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -227,7 +244,8 @@ class PanelFrames:
     def worst(self, n: int = HITCHES, within_s: float = HITCH_SPAN_S) -> list[dict[str, Any]]:
         """The `n` longest hitches of the last `within_s` seconds, longest
         first: ``ms``, ``ago_s``, the ``part`` that took it (`blamed`), its
-        ``parts``, and ``cpu_ms``, ``preempted`` and ``load`` (see the module)."""
+        ``parts``, and ``cpu_ms``, ``preempted``, ``preempted_of``,
+        ``frame_cpu_ms`` and ``load`` (see the module)."""
         now = self.clock()
         late = sorted((h for h in self.hitches if now - h[0] <= within_s), key=lambda h: h[1], reverse=True)
         return [{"ms": round(ms, 1), "ago_s": round(now - at, 1), "part": blamed(parts),
@@ -257,11 +275,19 @@ class PanelFrames:
         return {"frames": self.count, **numbers(ms), "parts": parts, "hitches": self.worst()}
 
 
+# whose forced switches `_forced` counts: the calling thread's where the
+# system says them (Linux), else the whole process's (macOS)
+_WHO = getattr(resource, "RUSAGE_THREAD", None) if resource is not None else None
+FORCED_OF = "thread" if _WHO is not None else "process"
+
+
 def _forced() -> int:
-    """The context switches this process was forced into so far (0 where none are counted)."""
+    """The context switches the calling thread (else this process, `FORCED_OF`)
+    was forced into so far; 0 where none are counted."""
     if resource is None:
         return 0
-    return int(resource.getrusage(resource.RUSAGE_SELF).ru_nivcsw)
+    who = _WHO if _WHO is not None else resource.RUSAGE_SELF
+    return int(resource.getrusage(who).ru_nivcsw)
 
 
 def _load() -> float:

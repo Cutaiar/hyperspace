@@ -107,12 +107,16 @@ def test_a_hitch_names_the_part_that_took_it_and_the_worst_come_first():
     assert worst[0]["parts"]["pictures"] == 1000.0 and worst[0]["ago_s"] == pytest.approx(0.9, abs=0.06)
 
 
-def test_a_hitch_says_whether_its_frame_worked_waited_for_a_cpu_or_waited_on_something_else():
+def test_a_hitch_says_whether_its_part_worked_waited_for_a_cpu_or_waited_on_something_else():
     clock, cpu, forced = _Clock(), [0.0], [0]
     rec = PanelFrames(clock, cpu=lambda: cpu[0], forced=lambda: forced[0], load=lambda: 35.25)
 
-    def frame(swap: float, used: float, switches: int) -> None:
+    def frame(swap: float, used: float, switches: int, draw_cpu: float = 0.0) -> None:
         rec.frame()
+        rec.at(frametimes.DRAW)
+        clock.t += 0.004 + draw_cpu
+        cpu[0] += draw_cpu
+        forced[0] += 7                              # the draw's: never the swap's
         rec.at(frametimes.SWAP)
         clock.t += swap
         cpu[0] += used
@@ -120,12 +124,13 @@ def test_a_hitch_says_whether_its_frame_worked_waited_for_a_cpu_or_waited_on_som
 
     frame(0.150, 0.140, 1)        # worked: its CPU near its length
     frame(0.120, 0.003, 60)       # preempted: a loaded machine
-    frame(0.200, 0.002, 0)        # waited on the GPU or the window server
+    frame(0.200, 0.002, 0, draw_cpu=0.090)   # waited on the GPU or the window server, after a long draw
     frame(0.004, 0.004, 0)
     rec.frame()
-    got = {h["ms"]: (h["part"], h["cpu_ms"], h["preempted"], h["load"]) for h in rec.worst()}
-    assert got == {150.0: ("swap", 140.0, 1, 35.2), 120.0: ("swap", 3.0, 60, 35.2),
-                   200.0: ("swap", 2.0, 0, 35.2)}
+    got = {h["ms"]: (h["part"], h["cpu_ms"], h["preempted"], h["frame_cpu_ms"], h["load"]) for h in rec.worst()}
+    assert got == {154.0: ("swap", 140.0, 1, 140.0, 35.2), 124.0: ("swap", 3.0, 60, 3.0, 35.2),
+                   294.0: ("swap", 2.0, 0, 92.0, 35.2)}
+    assert {h["preempted_of"] for h in rec.worst()} == {frametimes.FORCED_OF}
 
 
 def test_a_real_record_reads_its_threads_cpu_its_switches_and_the_load():

@@ -410,8 +410,9 @@ feed `engine@pressure` and slows itself by (`gpu.slowdown`,
 `media.remote.Pacing`). The show's own stages are measured, never cut. This is
 the engine's loop alone: a panel process's loop is measured in that process
 (`frametimes.PanelFrames`) and read with `hyperspace probe panels`; each of
-its hitches keeps the loop thread's CPU over the frame, the context switches
-the process was forced into and the load average, so a long `swap` can be
+its hitches keeps, for the part that took it, the loop thread's CPU and the
+context switches forced on it (the process's on macOS), the thread's CPU
+over the frame and the load average, so a long `swap` can be
 told apart as work, a machine too loaded to run the loop, or a wait on the
 GPU or the window server.
 
