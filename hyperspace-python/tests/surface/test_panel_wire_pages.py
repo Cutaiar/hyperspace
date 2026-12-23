@@ -74,7 +74,7 @@ def test_a_budget_that_reaches_one_read_a_request_refreshes_every_read_on_the_pa
     assert turns.most > 1
     assert turns.worst < turns.most, (turns.names, turns.most)
     api = wired_rig.panel.client.api
-    now = {r.name for r in api.kept.values() if r.frame == api.frames}
+    now = {r.name for r in api.kept.values() if r.frame == api.frames and r.name != "describe"}
     ages = api.ages()
     assert now and now <= set(ages)
     if page == "graph":

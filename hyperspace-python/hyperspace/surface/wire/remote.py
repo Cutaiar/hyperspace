@@ -26,7 +26,7 @@ first: each request moves at least its first read to the back, and with
 `n` reads asked each one is reached within `n` requests, whatever the others
 cost. A read refused ``busy`` keeps its place and is asked again only while
 the panel still asks it (within `LAPSE_FRAMES`). `ages` says how long each
-read in use has gone without a fresh answer.
+read the panel asks now has gone without a fresh answer.
 
 A read not asked for
 `FORGET_FRAMES` frames is let go, and one not asked for `LAPSE_FRAMES`
@@ -613,16 +613,18 @@ class RemoteSurface:
         self.graph_opened = want if self.held.take(answer) is not None else None
 
     def ages(self) -> dict[str, float]:
-        """Seconds since each read in use (asked within `LAPSE_FRAMES`) last
-        had a fresh answer from the engine, by read name, the oldest where a
-        name is asked with several arguments; GRAPH's view under ``graph``.
-        A read asked at once (`AT_ONCE`) is never kept and never listed."""
-        now = time.monotonic()
+        """Seconds since each read the panel asks now (in this frame or the
+        last) last had a fresh answer from the engine, by read name, the
+        oldest where a name is asked with several arguments; GRAPH's view
+        under ``graph``. Not listed: a read asked at once (`AT_ONCE`), which
+        is never kept; one the panel keeps itself (`KEPT_BY_CLIENT`), which is
+        not refreshed; one refused `unfit`, never asked again."""
+        now, since = time.monotonic(), self.frames - 1
         out: dict[str, float] = {}
         for r in self.kept.values():
-            if self._in_use(r) and not _unfit(r.answer):
+            if r.frame >= since and r.name not in KEPT_BY_CLIENT and not _unfit(r.answer):
                 out[r.name] = max(out.get(r.name, 0.0), now - r.fresh)
-        if self.graph_frame >= self.frames - LAPSE_FRAMES:
+        if self.graph_frame >= since:
             out["graph"] = now - self.graph_fresh
         return out
 

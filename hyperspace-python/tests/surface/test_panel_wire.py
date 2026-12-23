@@ -501,6 +501,16 @@ def test_a_read_the_page_no_longer_asks_is_not_refreshed_once_its_lapse_is_past(
     assert "status" not in over.api.ages() and "tempo" in over.api.ages()
 
 
+def test_ages_list_only_the_reads_asked_now_and_no_description(over):
+    _panel_frame(over)
+    over.api.status(over.pc.me)
+    over.api.describe(over.pc.me, [BRIGHT])
+    assert "status" in over.api.ages() and "describe" not in over.api.ages()
+    _panel_frame(over)
+    _panel_frame(over)                                  # status no longer asked
+    assert "status" not in over.api.ages() and "tempo" in over.api.ages()
+
+
 def test_ages_say_how_long_each_read_in_use_has_gone_without_a_fresh_answer(over, monkeypatch):
     _panel_frame(over)
     over.api.graph(over.pc.me, [])
