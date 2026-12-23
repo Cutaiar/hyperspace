@@ -103,7 +103,7 @@ def test_each_kind_of_shape_reads_back_as_it_is_built(tmp_path, fresh, i):
     store = S.read(path, S.KEY)
     fresh(store)
     same(want, parts(i))
-    # what is handed out is the caller's own: writing on it reaches no other reader
+    # each call's arrays and lists are the caller's own
     G.geom(i)["V"][:] = 7.0
     G.face_triangles(i)[:] = 0
     G.faces(i).clear()
