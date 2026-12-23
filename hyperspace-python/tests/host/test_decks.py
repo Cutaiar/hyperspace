@@ -187,6 +187,19 @@ def test_a_deck_beside_installs_and_writes_nothing(tmp_path, monkeypatch):
     assert files() == before
 
 
+def test_only_a_warm_deck_opens_the_shape_store_in_this_macs_home(tmp_path, monkeypatch):
+    homes: list = []
+    monkeypatch.setattr("hyperspace.shapestore.start", homes.append)
+    r = boot(tmp_path / "home")
+    beside = {"attach": False, "startup": False, "install": False, "on_air": False}
+    Deck.build(library=r.lib, control=r.control, audio=r.audio, table=lambda reg: Bindings(),
+               **beside)
+    assert homes == []
+    Deck.build(library=r.lib, control=r.control, audio=r.audio, table=lambda reg: Bindings(),
+               warm=True, **beside)
+    assert homes == [r.lib.machine]
+
+
 @pytest.mark.slow
 def test_each_deck_has_its_own_lanes_over_one_sources(tmp_path):
     rigs = {k: boot(tmp_path / k) for k in ("solo_a", "solo_b", "a")}
