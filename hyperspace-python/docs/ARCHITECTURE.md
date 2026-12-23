@@ -409,7 +409,12 @@ its budget, smoothed), which a panel in another process reads as the fast
 feed `engine@pressure` and slows itself by (`gpu.slowdown`,
 `media.remote.Pacing`). The show's own stages are measured, never cut. This is
 the engine's loop alone: a panel process's loop is measured in that process
-(`frametimes.PanelFrames`) and read with `hyperspace probe panels`.
+(`frametimes.PanelFrames`) and read with `hyperspace probe panels`; each of
+its hitches keeps, for the part that took it, the loop thread's CPU and the
+context switches forced on it (the process's on macOS), the thread's CPU
+over the frame and the load average, so a long `swap` can be
+told apart as work, a machine too loaded to run the loop, or a wait on the
+GPU or the window server.
 
 **The wall.** `tools/gpu_wall.py check` (held by
 `tests/contracts/test_gpu_wall.py`) reads every module outside the layer for
