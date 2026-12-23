@@ -255,10 +255,14 @@ def no_pass_timer() -> None:
 
 
 def load_when_up(name: str, said: list[str]) -> None:
-    """``hyperspace load NAME`` once an engine answers, within `LOAD_WAIT_S`."""
+    """``hyperspace load NAME --air`` once an engine answers, within `LOAD_WAIT_S`.
+
+    On air, so the frames recorded draw the patch: a plain load puts it on the
+    deck off air, which draws nothing.
+    """
     end = time.monotonic() + LOAD_WAIT_S
     while time.monotonic() < end:
-        p = subprocess.run([sys.executable, "-c", LOAD_CODE, "load", name],
+        p = subprocess.run([sys.executable, "-c", LOAD_CODE, "load", name, "--air"],
                            capture_output=True, text=True, check=False)
         if p.returncode != NO_ENGINE:
             said.append(f"load {name}: exit {p.returncode}: {(p.stdout + p.stderr).strip()[:200]}")
@@ -351,7 +355,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--warmup", type=float, default=20.0, help="seconds before recording (default 20)")
     p.add_argument("--from-start", action="store_true", help="record from the first frame: the warm-up")
     p.add_argument("--seconds", type=float, default=60.0, help="seconds recorded (default 60)")
-    p.add_argument("--load", metavar="PATCH", help="a loadable patch to load first, by its library name")
+    p.add_argument("--load", metavar="PATCH", help="a loadable patch to load on air first, by its library name")
     p.add_argument("--guard", action="store_true", help="time the frame thread's GL calls that wait")
     p.add_argument("--set", dest="sets", action="append", type=setting, default=[], metavar="MOD.NAME=VALUE",
                    help="a constant of hyperspace.MOD set before the app starts (repeatable)")
