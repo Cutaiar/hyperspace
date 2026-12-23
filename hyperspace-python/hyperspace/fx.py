@@ -1314,6 +1314,10 @@ def _fmt(p: ParamSpec) -> Callable[[float], str]:
         return lambda x: f"{x:.3g}×" if x >= 1e4 else f"{x:.2f}×"
     span = p.hi - p.lo
     digits = 3 if span <= 0.2 else 2 if span <= 20 else 1 if span <= 200 else 0
+    if p.log and float(f"{p.lo:.{digits}f}") == 0:
+        # a log range whose low end those decimals would print as zero (the
+        # Flow's Detail, from 1e-6) reads in significant figures
+        return fmt_amount
     return lambda x: f"{x:.{digits}f}"
 
 
