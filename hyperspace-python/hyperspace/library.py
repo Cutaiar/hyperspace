@@ -1781,7 +1781,6 @@ class Library:
         else:
             _missing.discard(self.home)
             self.home.mkdir(parents=True, exist_ok=True)
-            (self.home / LOADABLE).mkdir(parents=True, exist_ok=True)
         self.period = period
         self.reg = None            # (`reg`, below: the panel's deck's, once pointed)
         self.status = ""
