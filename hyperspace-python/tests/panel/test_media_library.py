@@ -368,3 +368,20 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
     assert len(decodes) <= len(seen)                 # one per row that was drawn, once
     assert max(handed) <= surface_media.UPLOADS and max(made) <= UI_UPLOADS
     assert st["listing"][1] is listing               # not rebuilt: the scan stood still
+
+
+def test_a_row_asks_for_its_thumbnail_every_frame_it_is_drawn_picture_or_none(rig, monkeypatch):
+    attach(rig, FakeFolder([entry(f"shared:{n}.mp4") for n in "abc"]))
+    open_picker(rig)
+    frame(rig.panel)
+    client = ui_client.of(rig.panel)
+    asked: list[list[str]] = []
+    picture, ask = client.picture, client.ask_pictures
+    held = {"glo": 1, "size": [16, 9], "uv0": [0, 0], "uv1": [1, 1]}
+    monkeypatch.setattr(client, "picture", lambda kind, pid, at=None: (
+        (held if pid != "shared:c.mp4" else None) if kind == "thumb" else picture(kind, pid, at)))
+    monkeypatch.setattr(client, "ask_pictures", lambda kind, ids, play=None: (
+        asked.append(sorted(ids)) if kind == "thumb" else ask(kind, ids, play)))
+    for _ in range(3):
+        frame(rig.panel)
+    assert asked == [["shared:a.mp4", "shared:b.mp4", "shared:c.mp4"]] * 3
