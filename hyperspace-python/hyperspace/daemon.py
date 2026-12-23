@@ -68,7 +68,9 @@ def log_path(base: Path | None = None) -> Path:
 
 def alive(pid: object) -> bool:
     """`pid` names a process that runs: one that has ended but is not yet reaped
-    (a zombie, whose parent has not waited for it) does not."""
+    (a zombie, whose parent has not waited for it) does not. On Linux a process
+    runs until its last thread has ended, so whatever it held (the engine's lock)
+    is free once this says it does not."""
     if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
         return False
     try:
@@ -81,7 +83,14 @@ def alive(pid: object) -> bool:
         stat = Path(f"/proc/{pid}/stat").read_text()
     except OSError:
         return True
-    return stat.rsplit(")", 1)[-1].split()[:1] != ["Z"]
+    if stat.rsplit(")", 1)[-1].split()[:1] != ["Z"]:
+        return True
+    # `stat` is the main thread's, which can be a zombie while other threads are
+    # still ending and the process's files are still open
+    try:
+        return len(os.listdir(f"/proc/{pid}/task")) > 1
+    except OSError:
+        return False
 
 
 def _made(base: Path) -> Path:
