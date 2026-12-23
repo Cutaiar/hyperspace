@@ -71,7 +71,7 @@ def _mods(*names: str) -> set[str]:
 PATCH_MODULES = _mods(
     "patches", "loadable", "nodemode", "graph", "schema", "framewords", "modgraph", "modifiers", "modbank",
     "lfo", "envelope", "adsr", "sequencer", "patterns", "fx", "mandel", "mandelnative", "ghost", "handmesh", "masks", "stack", "view",
-    "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "pickpics", "fractal", "fractal_gl", "ladder", "shapeframe", "shapestore", "glsl", "motion", "tapers", "render", "media_tex",
+    "field", "flight", "sandbox", "geometry", "catalog", "glyphs", "pickpics", "fractal", "fractal_gl", "ladder", "morph", "shapeframe", "shapestore", "glsl", "motion", "tapers", "render", "media_tex",
     "segment", "dream", "dreamhook", "flowhook", "accumhook", "media", "previews", "crops", "cropquads", "paramspec", "nodespec",
     "gpu", "gpu.fence", "gpu.late", "gpu.upload", "gpu.budget", "gpu.defer", "glguard",
     "modspec", "routespec")

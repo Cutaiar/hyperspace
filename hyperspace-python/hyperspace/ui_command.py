@@ -14,8 +14,9 @@ open it in that screen's place.
 **Three kinds of row**, each drawn its own way so a glance tells them apart:
 
 - a **node** of the canvas: a swatch in its title band's hue, its label,
-  what it is and the group it is in. Enter selects it, centres it in what
-  the side pane leaves of the canvas and rings it (`ui_graph.go_to`). A
+  what it is and the group it is in. Enter selects it as a click on it
+  does, the side pane opened on it, centres it in what the pane leaves
+  of the canvas and rings it (`ui_graph.go_to`). A
   node the canvas leaves off (idle, outside the patch-only view) says so
   and is brought on;
 - a **patch** of the library: its thumbnail, its name, its folder. Enter
