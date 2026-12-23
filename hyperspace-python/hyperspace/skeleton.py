@@ -39,8 +39,13 @@ right; the prediction carries identity through a turn, and a re-seed may
 swap them. Crossed arms and fast swings lose the fit; a lost fit relaxes,
 fades and re-seeds itself upright on the blob (`Skeleton.step`).
 
-Pure numpy, no state at module level: `Skeleton` is one person's tracker,
-`figure` and `figure_depth` make synthetic people with exact joints."""
+**Compiled where it can be.** `foreground`, `voxels`, `search_limbs`,
+`settle`, `_confidence` and `_weak_limbs` ask `bodynative` where it is
+built. The Python beside each ask says the same rule, is what the tests hold
+the library to and is what runs without it, so a rule is changed in both.
+
+No state at module level: `Skeleton` is one person's tracker, `figure` and
+`figure_depth` make synthetic people with exact joints."""
 
 from __future__ import annotations
 
@@ -50,6 +55,7 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
+from . import bodynative
 from .bodyspec import HEIGHT_DEFAULT, HEIGHT_MAX, HEIGHT_MIN, JOINTS, NJ, TUBES, J
 from .bodyspec import TERMS as TERM_WORDS
 
@@ -478,13 +484,18 @@ def foreground(points: np.ndarray, depth: np.ndarray, view: View,
     kept. Points flagged in `drop` (the floor) are no part's. A boolean
     (N,)."""
     pts = np.asarray(points, np.float64)
-    if len(pts) == 0:
-        return np.zeros(0, bool)
+    if len(pts) == 0 or depth.size == 0:
+        return np.zeros(len(pts), bool)
     dw = depth.shape[1]
     sx = dw / view.width
     k = max(1, round(view.step * sx))           # one grid pixel a cloud point
     d = depth[::k, ::k].astype(np.float64) * 0.001
     gh, gw = d.shape
+    # the picture's edges as bands a few pixels deep: the sensor reads
+    # nothing in a strip along its own right edge
+    m = max(2, round(EDGE_BAND * gw))
+    if bodynative.built():
+        return bodynative.foreground(_rules(), _eye(view), d, sx, k, m, pts, drop)
     u, w, _ = view.pixels(pts)
     col = np.clip(np.round(u * sx / k).astype(np.int64), 0, gw - 1)
     row = np.clip(np.round(w * sx / k).astype(np.int64), 0, gh - 1)
@@ -508,9 +519,6 @@ def foreground(points: np.ndarray, depth: np.ndarray, view: View,
     behind = (np.bincount(lab[ci][~near_i & big_j], minlength=n)
               + np.bincount(lab[cj][near_i & big_i], minlength=n)).astype(np.float64)
     share = (front + 1.0) / (front + behind + 1.0)
-    # the picture's edges as bands a few pixels deep: the sensor reads
-    # nothing in a strip along its own right edge
-    m = max(2, round(EDGE_BAND * gw))
     lr = np.where(valid, lab.reshape(gh, gw), -1)
     sides = (lr[:, :m], lr[:, -m:], lr[:m, :].T, lr[-m:, :].T)     # each (positions, depth)
     along = np.zeros(n)
@@ -575,6 +583,19 @@ class Reduced:
     cut_top: bool = False
 
 
+def voxels(points: np.ndarray, cell: float) -> tuple[np.ndarray, np.ndarray]:
+    """The mean of the points (N, 3) in each occupied cube of `cell` metres,
+    (k, 3), and how many there are, (k,): the cubes in order of x, then y,
+    then z."""
+    if bodynative.built():
+        return bodynative.voxels(points, cell)
+    uk, inv, cnt = np.unique(_keys(np.floor(points / cell).astype(np.int64)), return_inverse=True,
+                             return_counts=True)
+    sums = np.zeros((len(uk), 3))
+    np.add.at(sums, inv, points)
+    return sums / cnt[:, None], cnt.astype(np.float64)
+
+
 def _nothing(red: Reduced) -> Reduced:
     z = np.zeros((0, 3))
     return Reduced(z, np.zeros(0), z, red.up, red.floor, (0.0, 0.0))
@@ -588,12 +609,9 @@ def _near_body(red: Reduced, pose: np.ndarray, height: float, cell: float = CELL
     pts = pts[near]
     if len(pts) == 0:
         return _nothing(red)
-    uk, inv, cnt = np.unique(_keys(np.floor(pts / cell).astype(np.int64)), return_inverse=True,
-                             return_counts=True)
-    sums = np.zeros((len(uk), 3))
-    np.add.at(sums, inv, pts)
+    cents, cnt = voxels(pts, cell)
     hgt = pts @ red.up
-    return Reduced(sums / cnt[:, None], cnt.astype(np.float64), pts, red.up, red.floor,
+    return Reduced(cents, cnt, pts, red.up, red.floor,
                    (float(hgt.min()), float(hgt.max())), red.cut, red.cut_top)
 
 
@@ -619,15 +637,12 @@ def reduce(points: np.ndarray, up=(0.0, 1.0, 0.0), cell: float = CELL,
         if len(pts) == 0:
             z = np.zeros((0, 3))
             return Reduced(z, np.zeros(0), z, up, fl, (0.0, 0.0))
-        cells = np.floor(pts / cell).astype(np.int64)
-        uk, inv, cnt = np.unique(_keys(cells), return_inverse=True, return_counts=True)
-        sums = np.zeros((len(uk), 3))
-        np.add.at(sums, inv, pts)
+        cents, cnt = voxels(pts, cell)
         hgt = pts @ up
         rows = view.pixels(pts)[1]
         edge = CUT_ROWS * view.step
         cut = fl is None and float(rows.max()) >= view.height - edge
-        return Reduced(sums / cnt[:, None], cnt.astype(np.float64), pts, up, fl,
+        return Reduced(cents, cnt, pts, up, fl,
                        (float(hgt.min()), float(hgt.max())), cut, float(rows.min()) <= edge)
     if fl is not None:
         pts = pts[pts @ up > fl + FLOOR_CLEAR]
@@ -782,6 +797,7 @@ class TubesToData(Term):
     name = "coverage"
     sigma = 0.12
     slack = 0.015
+    gain = 1.5
 
     def residuals(self, p, s):
         c = s.centroids
@@ -800,7 +816,7 @@ class TubesToData(Term):
         e = np.maximum(d - s.sizes[ti] - self.slack, 0.0)
         e[_unseen(q, s)] = 0.0
         u = diff[ar, j] / np.maximum(d, 1e-9)[:, None]
-        wt = _cauchy(e, self.sigma) * math.sqrt(_DATA_N / m) * 1.5
+        wt = _cauchy(e, self.sigma) * math.sqrt(_DATA_N / m) * self.gain
         jac = _rows(m)
         on = e > 0
         _put(jac, ar[on], TUBE_A[ti][on], ((1 - tt) * wt)[on, None] * u[on])
@@ -898,12 +914,15 @@ class JointLimits(Term):
     `FOLD_MOST`, and the head stays within 60° of the spine."""
 
     name = "limits"
+    slack = 0.01             # in heights: a knee this far behind the line is straight
+    cone = 0.5               # the cosine of the head's most from the spine
+    gain = 3.0
 
     def residuals(self, p, s):
         _, up, fwd = body_axes(p, s.hand)
         rows: list[float] = []
         parts: list[tuple[int, int, np.ndarray]] = []
-        slack = 0.01 * s.height
+        slack = self.slack * s.height
         for hip, knee, ankle in (("l_hip", "l_knee", "l_ankle"), ("r_hip", "r_knee", "r_ankle")):
             h, k, a = J[hip], J[knee], J[ankle]
             off = (p[k] - (p[h] + p[a]) / 2) @ fwd + slack
@@ -924,7 +943,7 @@ class JointLimits(Term):
                 parts += [(i, a, -v * k), (i, b, u * k), (i, m, (v - u) * k)]
         hd, nk = J["head"], J["neck"]
         ln = LINK_LEN[_T["head"]] * s.height
-        cone = (p[hd] - p[nk]) @ up - 0.5 * ln
+        cone = (p[hd] - p[nk]) @ up - self.cone * ln
         if cone < 0:
             i = len(rows)
             rows.append(cone)
@@ -932,7 +951,7 @@ class JointLimits(Term):
         jac = _rows(len(rows))
         for i, j, vec in parts:
             jac[i, 3 * j:3 * j + 3] += vec
-        return np.asarray(rows, np.float64) * 3.0, jac * 3.0
+        return np.asarray(rows, np.float64) * self.gain, jac * self.gain
 
 
 class Collisions(Term):
@@ -940,13 +959,15 @@ class Collisions(Term):
     the torso and against each other)."""
 
     name = "collisions"
+    touch = 0.9              # of their radii's sum: nearer than this, two tubes collide
+    gain = 3.0
 
     def residuals(self, p, s):
         i1, i2 = COLLIDE[:, 0], COLLIDE[:, 1]
         a1, b1, a2, b2 = p[TUBE_A[i1]], p[TUBE_B[i1]], p[TUBE_A[i2]], p[TUBE_B[i2]]
         sp, tp, p1, p2 = _segment_pairs(a1, b1, a2, b2)
         d = np.linalg.norm(p1 - p2, axis=1)
-        want = (s.sizes[i1] + s.sizes[i2]) * 0.9
+        want = (s.sizes[i1] + s.sizes[i2]) * self.touch
         e = np.minimum(d - want, 0.0)
         u = (p1 - p2) / np.maximum(d, 1e-9)[:, None]
         m = len(e)
@@ -957,7 +978,7 @@ class Collisions(Term):
         _put(jac, ar[on], TUBE_B[i1][on], sp[on, None] * u[on])
         _put(jac, ar[on], TUBE_A[i2][on], -(1 - tp)[on, None] * u[on])
         _put(jac, ar[on], TUBE_B[i2][on], -tp[on, None] * u[on])
-        return e * 3.0, jac * 3.0
+        return e * self.gain, jac * self.gain
 
 
 class Prediction(Term):
@@ -1025,6 +1046,10 @@ def settle(p0: np.ndarray, s: Suggestions, weights: dict[str, float], iterations
     """The pose from `p0` after `iterations` damped Gauss–Newton steps over
     the weighted sum of `terms`, and each term's cost (½ Σ r², weighted) at
     the pose returned. A step moves no joint further than `max_step` metres."""
+    if terms is TERMS and _compiled(s):
+        by = [float(weights.get(n, 0.0)) for n in TERM_NAMES]
+        p, cost = bodynative.settle(_rules(), _scene(s), by, iterations, damping, max_step, p0)
+        return p, {n: c for n, w, c in zip(TERM_NAMES, by, cost, strict=True) if w > 0}
     p = np.array(p0, np.float64, copy=True)
     for _ in range(iterations):
         hh = np.zeros((3 * NJ, 3 * NJ))
@@ -1082,6 +1107,8 @@ SEARCH_INSIDE = 0.02     # metres inside a tube's surface a centroid is swallowe
 SEARCH_AIR = 0.07        # metres from any centroid a sample is in empty air
 SEARCH_STAY = 2.0        # centroids' worth a metre of moving a limb costs, between equals
 SEARCH_REST = 2.0        # …and a metre of its middle joint from where it hangs at rest
+SEARCH_EMPTY = 1.5       # centroids' worth a sample in empty air costs
+SEARCH_BENT = 1e-3       # …and the most a straight limb gains on a bent one
 
 
 def _gaps(c: np.ndarray, a: np.ndarray, b: np.ndarray, r) -> np.ndarray:
@@ -1114,6 +1141,8 @@ def search_limbs(p: np.ndarray, s: Suggestions, limbs=None) -> np.ndarray:
     c, w = s.centroids, s.counts
     if len(c) < MIN_CENTROIDS:
         return p
+    if _compiled(s):
+        return bodynative.search_limbs(_rules(), _scene(s), DIRECTIONS, limbs, p)
     p = np.array(p, np.float64, copy=True)
     rad = s.sizes
     gap = _gaps(c, p[TUBE_A[_CORE]], p[TUBE_B[_CORE]], rad[_CORE]).min(axis=1)
@@ -1124,7 +1153,7 @@ def search_limbs(p: np.ndarray, s: Suggestions, limbs=None) -> np.ndarray:
         gap = np.minimum(gap, _gaps(c, p[TUBE_A[tl]], p[TUBE_B[tl]], rad[tl]).min(axis=1))
     free = gap > SEARCH_NEAR
     basis = np.stack(body_axes(p, s.hand))
-    air_w = float(w.mean()) * 1.5
+    air_w = float(w.mean()) * SEARCH_EMPTY
     samples = TUBE_SAMPLES
     for k in limbs:
         root, mid, end, u, lo = LIMBS[k]
@@ -1160,7 +1189,7 @@ def search_limbs(p: np.ndarray, s: Suggestions, limbs=None) -> np.ndarray:
         # elbow or knee bent backwards is never preferred to straight
         bent = np.einsum("ij,ij->i", (e1 - e0) / l2,
                          np.repeat(DIRECTIONS[best], len(DIRECTIONS), axis=0))
-        score = score + 1e-3 * air_w * bent
+        score = score + SEARCH_BENT * air_w * bent
         # between equals, the one nearest where the limb was: two legs side by
         # side explain the same points crossed or uncrossed
         score = score - SEARCH_STAY * air_w * (np.linalg.norm(e1 - p[end], axis=1)
@@ -1171,6 +1200,51 @@ def search_limbs(p: np.ndarray, s: Suggestions, limbs=None) -> np.ndarray:
         taken = _gaps(c, p[[root, mid]], p[[mid, end]], rad[[u, lo]]).min(axis=1)
         free &= taken > SEARCH_NEAR
     return p
+
+
+# ---------------------------------------------------------------- the compiled half
+
+def _compiled(s: Suggestions) -> bool:
+    """Whether the library is built and takes this frame's picture."""
+    return bodynative.built() and (s.depth is None or s.depth.dtype == np.uint16)
+
+
+def _eye(view: View) -> bodynative.View:
+    return bodynative.View(view.focal, view.width, view.height, view.centre, view.mirror)
+
+
+def _scene(s: Suggestions) -> bodynative.Scene:
+    return bodynative.scene(s.centroids, s.counts, s.depth, None if s.view is None else _eye(s.view),
+                            s.sizes, s.predicted, s.previous, s.dt, s.height, s.hand)
+
+
+def _rules() -> bodynative.Rules:
+    """This module's constants as the library takes them, made once."""
+    global _RULES
+    if _RULES is None:
+        data, cover, free = CentroidsToTubes, TubesToData, FreeSpace
+        limits, hits = JointLimits, Collisions
+        _RULES = bodynative.rules(
+            jump=JUMP, jump_z2=JUMP_Z2, ramp=RAMP, ramp_z2=RAMP_Z2, area_min=AREA_MIN, front=FRONT,
+            room_rim=ROOM_RIM, search_near=SEARCH_NEAR, search_inside=SEARCH_INSIDE,
+            search_air=SEARCH_AIR, search_empty=SEARCH_EMPTY, search_stay=SEARCH_STAY,
+            search_rest=SEARCH_REST, search_bent=SEARCH_BENT, data_n=_DATA_N,
+            centroids_sigma=data.sigma, coverage_sigma=cover.sigma, coverage_slack=cover.slack,
+            coverage_gain=cover.gain, free_margin=free.margin, free_reach=free.reach,
+            free_sigma=free.sigma, fold_most=FOLD_MOST, limits_slack=limits.slack,
+            limits_cone=limits.cone, limits_gain=limits.gain, collisions_touch=hits.touch,
+            collisions_gain=hits.gain, match_far=MATCH_FAR, match_good=MATCH_GOOD,
+            match_span=MATCH_SPAN, match_near=MATCH_NEAR, limb_weak=LIMB_WEAK,
+            limb_stray=LIMB_STRAY, stray_gap=STRAY_GAP, tube_samples=TUBE_SAMPLES,
+            free_samples=free.samples, link_k=LINK_K, link_len=LINK_LEN, speed=SPEED, rest=REST,
+            tube_a=TUBE_A, tube_b=TUBE_B, link_a=LINK_A, link_b=LINK_B, collide=COLLIDE,
+            limbs=LIMBS, core=_CORE, rest_joints=RestPose.joints, pelvis=J["pelvis"],
+            neck=J["neck"], head=J["head"], head_tube=_T["head"], fringe=FRINGE,
+            search_keep=SEARCH_KEEP)
+    return _RULES
+
+
+_RULES: bodynative.Rules | None = None
 
 
 # ---------------------------------------------------------------- one person
@@ -1220,6 +1294,11 @@ FADE = 0.75              # a lost body's confidence per frame
 RESEED_FRAMES = 10       # seeking, a fresh seed this often; the frames between carry on
 LIMB_WEAK = 0.5          # a limb whose end joints' confidence falls below this is searched
 LIMB_STRAY = 0.02        # …or with this share of the body's points unexplained beside it
+STRAY_GAP = 0.06         # metres off every tube's surface a point is unexplained
+MATCH_FAR = 0.3          # metres: a centroid further off the surface counts as this far
+MATCH_GOOD = 0.015       # metres rms: a fit this close is certain…
+MATCH_SPAN = 0.06        # …and one this much further off is none
+MATCH_NEAR = 0.06        # metres off a tube's surface a centroid covers its sample
 
 
 def _confidence(p: np.ndarray, s: Suggestions) -> tuple[float, np.ndarray, float]:
@@ -1228,21 +1307,23 @@ def _confidence(p: np.ndarray, s: Suggestions) -> tuple[float, np.ndarray, float
     c = s.centroids
     if len(c) < MIN_CENTROIDS:
         return 0.0, np.zeros(NJ), float("inf")
+    if _compiled(s):
+        return bodynative.confidence(_rules(), _scene(s), p)
     a, b = p[TUBE_A], p[TUBE_B]
     t = _closest_on_segments(c, a, b)
     near = a[None] + t[..., None] * (b - a)[None]
     gap = np.abs(np.linalg.norm(c[:, None] - near, axis=2) - s.sizes[None]).min(axis=1)
     w = s.counts / s.counts.sum()
-    rms = float(np.sqrt(w @ np.minimum(gap, 0.3) ** 2))
+    rms = float(np.sqrt(w @ np.minimum(gap, MATCH_FAR) ** 2))
     tt = np.tile(TUBE_SAMPLES, NT)
     ti = np.repeat(np.arange(NT), len(TUBE_SAMPLES))
     q = p[TUBE_A[ti]] + tt[:, None] * (p[TUBE_B[ti]] - p[TUBE_A[ti]])
     d = np.sqrt(((q[:, None] - c[None]) ** 2).sum(axis=2).min(axis=1))
     seen = ~_unseen(q, s).reshape(NT, -1)
-    hits = (d < s.sizes[ti] + 0.06).reshape(NT, -1) & seen
+    hits = (d < s.sizes[ti] + MATCH_NEAR).reshape(NT, -1) & seen
     looked = seen.sum(axis=1)
     covered = hits.sum(axis=1) / np.maximum(looked, 1)
-    fit = max(0.0, min(1.0, 1.0 - (rms - 0.015) / 0.06))
+    fit = max(0.0, min(1.0, 1.0 - (rms - MATCH_GOOD) / MATCH_SPAN))
     overall = fit * float(np.mean(covered[looked > 0]) if looked.any() else 0.0) ** 0.5
     per = np.zeros(NJ)
     cnt = np.zeros(NJ)
@@ -1258,12 +1339,15 @@ def _weak_limbs(p: np.ndarray, s: Suggestions, per: np.ndarray) -> list[int]:
     (confidence below `LIMB_WEAK`) while the limb is in the picture — a limb
     below its edge has no points to find — or more than `LIMB_STRAY` of the
     body's points left unexplained nearest the limb's root."""
-    out = _unseen(p, s)     # DEBT: skeleton-joint-confidence
+    # DEBT: skeleton-joint-confidence
+    if _compiled(s):
+        return bodynative.weak_limbs(_rules(), _scene(s), p, per)
+    out = _unseen(p, s)
     weak = {i for i, (_, mid, end, _, _) in enumerate(LIMBS)
             if min(per[mid], per[end]) < LIMB_WEAK and not (out[mid] and out[end])}
     c, w = s.centroids, s.counts
     gap = _gaps(c, p[TUBE_A], p[TUBE_B], s.sizes).min(axis=1)
-    stray = gap > 0.06
+    stray = gap > STRAY_GAP
     if stray.any():
         roots = p[[lm[0] for lm in LIMBS]]
         near = np.argmin(np.linalg.norm(c[stray][:, None] - roots[None], axis=2), axis=1)
@@ -1388,6 +1472,7 @@ class Skeleton:
         the pose is placed: re-seeded upright on the blob every
         `RESEED_FRAMES`, else carried on from the last try."""
         t0 = time.perf_counter()
+        bodynative.say_why_not()
         if mirror is not None:
             self.mirror = bool(mirror)
         elif view is not None:
