@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -70,6 +71,40 @@ def test_a_crashed_engines_lock_file_holds_nothing(base):
     held = daemon.hold(base)
     assert isinstance(held, daemon.Held) and daemon.holder(base) == os.getpid()
     held.release()
+
+
+# the main thread alone ends, leaving the process's other thread running
+MAIN_THREAD_ENDS = """
+import ctypes, sys, threading, time
+from pathlib import Path
+from hyperspace import daemon
+held = daemon.hold(Path(sys.argv[1]))
+threading.Thread(target=time.sleep, args=(60,)).start()
+print("up", flush=True)
+ctypes.CDLL(None).pthread_exit(None)
+"""
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="reads /proc")
+def test_a_process_runs_until_its_last_thread_has_ended(base):
+    """A killed engine's main thread can be a zombie while its other threads,
+    still ending, hold the lock: `alive` says it runs until the lock is free."""
+    child = subprocess.Popen([sys.executable, "-c", MAIN_THREAD_ENDS, str(base)],
+                             stdout=subprocess.PIPE, text=True)
+    try:
+        assert child.stdout.readline() == "up\n"
+        stat = Path(f"/proc/{child.pid}/stat")
+        end = time.monotonic() + 10
+        while stat.read_text().rsplit(")", 1)[-1].split()[0] != "Z":
+            assert time.monotonic() < end, "the main thread did not end"
+            time.sleep(0.01)
+        assert daemon.holder(base) == child.pid
+        assert daemon.alive(child.pid)
+    finally:
+        child.kill()
+        child.wait()
+        child.stdout.close()
+    assert not daemon.alive(child.pid) and daemon.holder(base) is None
 
 
 def test_what_a_dead_engine_left_is_removed_and_another_engines_is_not(base):
