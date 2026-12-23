@@ -84,6 +84,7 @@ CLOCK_PX = 26.0            # the playhead's time on the picture
 PAD = 10.0                 # the words on the picture, from its edges
 KNOB_CELL = 78.0           # the rate's and the jog's knob, each in a column this wide
 SET_MIN = 120.0            # px: the least a select or a slider is drawn in beside something
+GAIN_MIN = 160.0           # px: the least the level has beside its switch: a track and its dB
 CELL_COLS = 4              # a channel node's bin: sixteen cells, four to a row
 HOLD = "media.{c}.hold"                # the hold button's id, what a driver clicks
 PICK_CANCEL = "media.pick.cancel"      # the picker's Cancel
@@ -1217,7 +1218,7 @@ def _sound(panel, c: str) -> None:
     if client is None or client.describe(f"channel.{c}.audio") is None:
         return
     panel._check(f"channel.{c}.audio", "sound")
-    ui.beside(SET_MIN)
+    ui.beside(GAIN_MIN)
     panel._slider(f"channel.{c}.gain")
 
 
