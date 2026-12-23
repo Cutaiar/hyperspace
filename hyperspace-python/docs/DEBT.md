@@ -798,10 +798,10 @@ fix deletes the entry and its pointers.
 
 ### stat-on-the-frame-thread
 
-- **Where:** `hyperspace/hotreload.py:HotReloader.poll` (seen on Linux under `tools/hitchtrace.py`), and callers not yet named on the Mac
-- **What it does now:** `os.stat` takes 2–5 % of the frame thread on the show Mac; the hot reloader's poll stats its watched files from the frame.
-- **The proper fix:** stat on a watcher thread (or with the OS's file events) and hand the frame a flag; name the Mac's other callers with `hyperspace probe sample`, whose main thread is now found (plan 113 §8.3).
-- **Cost while it stays:** a slow disk or a cloud-synced folder can stretch a frame by the length of a `stat`.
+- **Where:** `hyperspace/library.py:Library._walked`, `default_name`, `_files` (asked by the library's read, `surface/library.py`); `hyperspace/watchdog.py:Watchdog.counts` (asked by `surface/status.py:read`)
+- **What it does now:** with the panel drawn, or a client reading the library, each read of the library's list stats every folder of loadable patches, a few files beside them, and the stall log: about 13 `os.stat` calls a frame, on the frame thread. Each lets go of the interpreter lock, and waits up to 5 ms for it beside a busy Python thread. (The watched files are not among them: `filewatch` looks at those.) Which callers the show Mac still has is not measured.
+- **The proper fix:** keep the walk and `default_name`'s answer while `filewatch.serial("library", …)` stands still, once every write into the tree goes through `Library._sync`, so a write of the app's own is listed at once; read the log's size where it is written. Then `hyperspace probe sample` on the Mac for what is left.
+- **Cost while it stays:** a slow disk or a cloud-synced folder can stretch a frame by the length of a `stat` while the library's list is on screen.
 
 ### stall-log-blind-below-two-seconds
 

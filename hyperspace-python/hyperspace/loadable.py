@@ -1379,6 +1379,10 @@ class LoadedPatch:
         #    subscriber on a shared meta param is dropped with a note
         notes += table.set_macros(macros, reg)
         self.router.follow_macros(force=True)
+        # 5½. a load is a new look, not a change of shape: no shape morphs in,
+        #     from the form the file saved or the one a macro then chose
+        for st in self._shapes().values():
+            st.settle_morph()
         self.note = str(doc.get("note") or "")
         # 6. each patch group's strip clean against what landed, naming
         #    no module preset (the labels are retired)

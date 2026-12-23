@@ -181,7 +181,7 @@ MODULE_CLASS = {
     "graph": "graph", "fx": "graph", "view": "graph", "render": "graph", "nodemode": "graph",
     "stack": "graph", "field": "graph", "fractal": "graph", "mandel": "graph", "world": "graph",
     "geometry": "graph", "surfaces": "graph", "surfacelist": "graph", "masks": "graph",
-    "crops": "graph", "shapeframe": "graph", "placement": "graph", "framewords": "graph",
+    "crops": "graph", "shapeframe": "graph", "shapestore": "graph", "placement": "graph", "framewords": "graph",
     "dream": "graph", "ghost": "graph", "hot_slots": "graph",
     "library": "library/file", "loadable": "library/file", "patches": "library/file",
     "playlist": "library/file", "filework": "library/file", "config": "library/file",

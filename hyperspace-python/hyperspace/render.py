@@ -109,8 +109,8 @@ from typing import Any, Self, cast
 import moderngl
 import numpy as np
 
+from . import filewatch, fractal_gl, gpu, poi, shapeframe
 from . import fractal as _fractal
-from . import fractal_gl, gpu, poi, shapeframe
 from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     LAYOUT_GRID,
     LAYOUT_HEX,
@@ -134,7 +134,7 @@ from .geometry import (
     posed_model,
 )
 from .ghost import Ghost, GhostState
-from .glsl import QUAD_VS, common, common_mtime, gl_error
+from .glsl import COMMON_GLSL, QUAD_VS, common, common_mtime, gl_error
 from .glyphs import ShapeGlyphs
 from .graph import (
     CANVAS,
@@ -2467,6 +2467,10 @@ class Renderer:
         self._reload_check += 1
         if self._reload_check % 30:
             return
+        at = filewatch.serial("shaders", lambda: filewatch.files((PATTERNS_GLSL, COMMON_GLSL)))
+        if at is not None and at == getattr(self, "_shaders_looked", None):
+            return
+        self._shaders_looked = at
         try:
             mtime = self._shader_mtime()
         except OSError:
