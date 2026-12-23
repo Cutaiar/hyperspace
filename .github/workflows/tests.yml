@@ -109,15 +109,17 @@ jobs:
           retention-days: 30
 
   native:
-    # hs_mandel on the show Mac's instruction set: its vector code is written apart for
-    # ARM and x86-64, and the fast tier's runners are x86-64
-    name: compiled search on ARM
+    # our Rust libraries on the show Mac's instruction set: the fast tier's runners are
+    # x86-64, and hs_mandel's vector code is written apart for each
+    name: compiled code on ARM
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - name: Test
+      - name: Mandelbrot search
         run: cargo test --release --locked --manifest-path hyperspace-python/native/hs_mandel/Cargo.toml
+      - name: Body fit
+        run: cargo test --release --locked --manifest-path hyperspace-python/native/hs_body/Cargo.toml
 
   tests:
     # The check a ruleset on main can require, by this name: green only when
@@ -130,5 +132,5 @@ jobs:
     steps:
       - name: Every job passed
         run: |
-          echo "lint and types: ${{ needs.static.result }}, fast tier: ${{ needs.fast.result }}, compiled search: ${{ needs.native.result }}"
+          echo "lint and types: ${{ needs.static.result }}, fast tier: ${{ needs.fast.result }}, compiled code: ${{ needs.native.result }}"
           test "${{ needs.static.result }}" = success && test "${{ needs.fast.result }}" = success && test "${{ needs.native.result }}" = success

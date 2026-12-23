@@ -493,7 +493,7 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/skeleton.py:_confidence`, `_weak_limbs`
 - **What it does now:** a joint's confidence is the frame's overall fit times its tubes' coverage, so in a hard pose (arms reached towards the sensor, rms 4–5 cm) every joint sits near `LIMB_WEAK` and all four limbs are searched afresh every frame.
 - **The proper fix:** a joint's confidence from its own tubes' residuals and coverage only, so only the limb that is wrong is searched.
-- **Cost while it stays:** the settle takes about 55 ms a frame in such poses (about 20 ms otherwise), so the worker drops frames and fits about 18 a second while they last.
+- **Cost while it stays:** a frame in such poses takes the search, a second settle and a second match more: a few milliseconds compiled (`bodynative`). In Python, where the library is not built, about 55 ms, so the worker drops frames and fits about 18 a second while they last.
 
 ### skeleton-touching-furniture
 
