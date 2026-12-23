@@ -50,6 +50,7 @@ frame, and its answer must be taken whatever GRAPH shows.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -176,8 +177,10 @@ def open_save(panel) -> None:
     if said is None:
         return
     st["saving"] = True
+    folder = said["folder"]
+    target = os.path.join(folder, "") if folder else ""
     try:
-        st["native"] = ui_dialog.save_file(SAVE_TITLE, said["folder"], FILTER)
+        st["native"] = ui_dialog.save_file(SAVE_TITLE, target, FILTER)
     except Exception as e:  # noqa: BLE001 — a dialog is best effort
         st["saving"] = False
         _warn(panel, f"save: no file dialog ({e})")

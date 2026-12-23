@@ -122,8 +122,14 @@ def test_save_to_asks_the_engine_what_is_at_the_place_picked(rig, dialogs):
     ui_browse.open_save(rig.panel)
     ui_browse.draw(rig.panel)
     ui_client.frame(rig.panel)
-    assert d.asked[0][:3] == ("save", ui_browse.SAVE_TITLE, str(base / FOLDER))
+    assert d.asked[0][:3] == ("save", ui_browse.SAVE_TITLE, f"{base / FOLDER}/")
     assert lib.current(LOADABLE) == "new era/opener"
+
+
+def test_split_save_path_keeps_missing_folder_blank_when_trailing_sep(tmp_path):
+    missing = tmp_path / "fresh" / "loadable"
+    assert not missing.exists()
+    assert ui_dialog._split_save_path(f"{missing}/") == (str(missing), "")
 
 
 def test_mac_save_dialog_opens_expanded_sized_in_list_view_with_blank_name(tmp_path):

@@ -153,7 +153,7 @@ def _dialog(tmp_path, monkeypatch):
         ui_dialog.use(type("StandIn", (), {"save_file": staticmethod(Dialog)})())
         try:
             ui_browse.open_save(r.panel)
-            assert asked["at"] == str(lib.home / "loadable" / FOLDER)
+            assert asked["at"] == f"{lib.home / 'loadable' / FOLDER}/"
             assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
             ui_browse.draw(r.panel)
             assert not ui_browse.is_open(r.panel)
