@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from hyperspace.media import remote
+from hyperspace.media import syphon as syphon_mod
 from hyperspace.media.live import HOLD_S, RETRY_S
 from hyperspace.media.syphon import Directory, SyphonKind, SyphonSource
 
@@ -95,6 +96,8 @@ class _Mac:
             SyphonServerDescription=SimpleNamespace(from_native=lambda raw: raw),
             SyphonOpenGLClient=lambda desc, new_frame_handler: _Client(mac, desc, new_frame_handler)))
         native = SimpleNamespace(sharedDirectory=lambda: SimpleNamespace(servers=servers))
+        self.gone: set[str] = set()            # servers whose process was killed: their port is gone
+        monkeypatch.setattr(syphon_mod, "_port_lookup", lambda: lambda uuid: uuid not in mac.gone)
         monkeypatch.setitem(sys.modules, "objc", SimpleNamespace(
             lookUpClass=lambda _name: native, autorelease_pool=contextlib.nullcontext))
 
@@ -168,6 +171,24 @@ def test_of_two_servers_of_one_name_the_newest_is_found_and_a_refused_one_never(
     assert d.named("onair").uuid == "old"
     mac.retire("new")
     assert d.named("onair").uuid == "old" and not d._refused
+
+
+def test_a_sweep_refuses_each_server_whose_port_went_with_its_process(mac):
+    d = Directory()
+    mac.announce("killed", "out", "Resolume")
+    mac.announce("live", "onair", "engine")
+    assert not d.sweep()
+    mac.gone.add("killed")                       # killed: it never retires
+    assert d.sweep() and [s.uuid for s in d.servers()] == ["live"]
+    assert not d.sweep()
+
+
+def test_a_directory_with_no_way_to_look_a_port_up_never_sweeps(mac, monkeypatch):
+    monkeypatch.setattr(syphon_mod, "_port_lookup", lambda: None)
+    d = Directory()
+    mac.announce("u1")
+    mac.gone.add("u1")
+    assert not d.sweep() and [s.uuid for s in d.servers()] == ["u1"]
 
 
 def test_a_closed_directory_hears_nothing_more(mac):
@@ -253,6 +274,25 @@ def test_a_scanned_source_and_a_named_one_follow_their_server_between_scans(mac)
     assert scanned.lookup().uuid == "u2" and named.lookup().uuid == "u3"
     kind.close()
     assert mac.read == [] and mac.told == []
+
+
+def test_a_killed_apps_feed_leaves_the_kinds_list_within_a_second_with_no_client_tried(mac, monkeypatch):
+    monkeypatch.setattr(syphon_mod, "ALIVE_S", 0.05)
+    kind = SyphonKind("syphon")
+    kind.open()
+    mac.announce("u1", "out", "Resolume")
+    mac.announce("u2", "onair", "VDMX")
+    kind._scan()
+    assert sorted(kind.media_sources()) == ["syphon:Resolume/out", "syphon:VDMX/onair"]
+    kind._scanned = 0.0
+    mac.gone.add("u1")
+    end = time.monotonic() + 1.0
+    while time.monotonic() < end and kind._scanned is not None:
+        time.sleep(0.01)
+    assert kind._scanned is None                  # the next poll scans
+    kind._scan()
+    assert sorted(kind.media_sources()) == ["syphon:VDMX/onair"] and mac.clients == []
+    kind.close()
 
 
 def test_a_named_source_reads_nothing_before_the_first_scan(mac):
@@ -437,4 +477,42 @@ def test_a_killed_server_that_starts_again_is_read_again_with_what_it_drew(gl_wi
         mt.release()
         ctx.release()
         glfw.destroy_window(win)
+        glfw.terminate()
+
+
+@pytest.mark.live
+def test_a_killed_server_leaves_the_engines_feed_list_within_a_second(gl_window_ok):
+    pytest.importorskip("syphon")
+    import glfw
+
+    here = Path(__file__).resolve().parents[1]
+    p = subprocess.Popen([sys.executable, "-c", SERVER, "hs-gone", "1.0"], cwd=here.parent,
+                         env={**os.environ, "PYTHONPATH": f"{here.parent}:{here}"},
+                         stdout=subprocess.PIPE, text=True)
+    assert glfw.init()
+    kind = SyphonKind("syphon")
+    kind.open()
+    try:
+        assert p.stdout is not None and p.stdout.readline().strip() == "waiting"
+
+        def listed() -> bool:
+            glfw.poll_events()                  # the run loop the announcements arrive on
+            kind._scan()
+            return any(sid.endswith("/hs-gone") for sid in kind.media_sources())
+
+        end = time.monotonic() + 8.0
+        while time.monotonic() < end and not listed():
+            time.sleep(0.05)
+        assert listed()
+        p.kill()
+        p.wait()
+        killed = time.monotonic()
+        while time.monotonic() < killed + 5.0 and listed():
+            time.sleep(0.05)
+        assert not listed() and time.monotonic() - killed < 1.5
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+        kind.close()
         glfw.terminate()

@@ -30,7 +30,14 @@ texture `MediaFrame` (no pixels) and never touches the CPU.
 retired left the list as it went; one whose process was killed never retires
 and stays in the list, and the clients it had still say they are valid. So of
 the servers of one name the newest announced is read (`Directory.find`), and
-one that refuses a client is never tried again (`Directory.refuse`). The next
+one that refuses a client is never tried again (`Directory.refuse`). A killed
+server is also found without a client: Syphon's clients reach a server
+through a CFMessagePort named by its uuid, which goes with its process, so
+`Directory.sweep` looks that port up (``CFMessagePortCreateRemote``, no
+message sent) for each server listed and refuses one whose port is gone; a
+daemon thread (``syphon-alive``) sweeps every `ALIVE_S`, off the frame
+thread, and the kind scans again at its next poll when one went, so the feed
+leaves the list within about a second of its app. The next
 `gl_poll` sees the new uuid and makes a new client; the old server's last
 image is kept until the new one's first.
 
@@ -47,14 +54,30 @@ from typing import Any
 from . import live
 from .frame import TEX_RECT, MediaFrame
 
+ALIVE_S = 0.5      # how often the listed servers' ports are looked up (`Directory.sweep`)
+
+
+def _port_lookup() -> Callable[[str], bool] | None:
+    """Whether a server's port is there, by its uuid (see the module); None
+    where CoreFoundation cannot be imported."""
+    try:
+        cf = live.need("CoreFoundation")
+    except live.Fault:
+        return None
+    return lambda uuid: cf.CFMessagePortCreateRemote(None, uuid) is not None
+
 
 class Directory:
     """The Syphon servers on this Mac, read from any thread without waiting
     (see the module). Made where its library may be imported, off the frame
-    thread or at launch; `close` lets its observers go."""
+    thread or at launch; `there(uuid)`, whether a server's port is there
+    (default: CoreFoundation's lookup; none: no sweep); `close` lets its
+    observers and its sweeps go."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, there: Callable[[str], bool] | None = None) -> None:
         syphon, objc = live.need("syphon"), live.need("objc")
+        self._there = there if there is not None else _port_lookup()
+        self._stop: threading.Event | None = None    # set: the sweeps (`watch`) end
         self._describe = syphon.SyphonServerDescription.from_native
         self._pool = objc.autorelease_pool
         self._native = objc.lookUpClass("SyphonServerDirectory").sharedDirectory()
@@ -97,7 +120,37 @@ class Directory:
             self._refused.add(uuid)
             self._moved = True
 
+    def sweep(self) -> bool:
+        """Each server listed whose port is gone refused (see the module);
+        whether one was. Never on the frame thread: a lookup asks launchd."""
+        there = self._there
+        if there is None:
+            return False
+        gone = [d.uuid for d in self.servers() if not there(d.uuid)]
+        for uuid in gone:
+            self.refuse(uuid)
+        return bool(gone)
+
+    def watch(self, went: Callable[[], None], every: float = ALIVE_S) -> None:
+        """`sweep` every `every` s on a daemon thread, `went()` called when a
+        server went; until `close`."""
+        if self._there is None or self._stop is not None:
+            return
+        stop = self._stop = threading.Event()
+
+        def run() -> None:
+            while not stop.wait(every):
+                try:
+                    if self.sweep():
+                        went()
+                except Exception:  # noqa: BLE001, S112 — a lookup that fails is tried at the next sweep
+                    continue
+
+        threading.Thread(target=run, name="syphon-alive", daemon=True).start()
+
     def close(self) -> None:
+        if self._stop is not None:
+            self._stop.set()
         live._quiet(self._observers.close)
 
 
@@ -229,7 +282,12 @@ class SyphonKind(live.LiveKind):
     def discover(self) -> dict[str, object]:
         if self._dir is None:
             self._dir = Directory()
+            self._dir.watch(self._soon)
         return {_sid(d): d for d in self._dir.servers()}
+
+    def _soon(self) -> None:
+        """The sweep's thread: a server went, so the next `poll` scans. One assignment."""
+        self._scanned = None
 
     def source(self, sid: str) -> SyphonSource:
         return self._reader(sid, lambda d: _sid(d) == sid)

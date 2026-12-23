@@ -3051,7 +3051,12 @@ Syphon's servers are listed in `media.syphon.Directory`: Syphon changes its
 list on the main thread's run loop, which `glfw.poll_events()` spins, and any
 thread reads it without waiting; syphon-python's own `servers`, which spins
 the asking thread's run loop, is never read. A server's newest namesake is
-the one read, so one that comes back after a crash is found at once.
+the one read, so one that comes back after a crash is found at once. A
+server whose process was killed never retires; `Directory.sweep` looks up
+each listed server's CFMessagePort (named by its uuid, gone with its
+process) every `ALIVE_S` on the `syphon-alive` thread and refuses one that
+is gone, and the engine's `SyphonKind` scans again at its next poll, so the
+feed leaves the list within about a second.
 The panel never opens or reads a source: a channel's side pane draws the
 renderer's pictures (`Renderer.media_shown`) and thumbnails the renderer
 uploaded for it (`UiTextures`).
