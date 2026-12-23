@@ -64,7 +64,7 @@ from typing import Any
 
 import numpy as np
 
-from . import envelope, fractal, geometry, grip, lfo, poi, sequencer, tempo, totem
+from . import envelope, fractal, grip, lfo, poi, sequencer, shapestore, tempo, totem
 from . import undo as undos
 from .fx import FxState
 from .graph import effect_of, wire_node_kind
@@ -77,7 +77,7 @@ from .params import MetaRegistry, Registry, build_registry, part_of, store_kind
 from .players import THERE, UNPLUGGED, Duty, Players
 from .pointer import Pointer, deck_number
 from .routing import Bindings, Router, Sources
-from .view import SHAPE_KIND, InstancesState, PatternState, ShapeState, ViewState, shape_of
+from .view import SHAPE_KIND, InstancesState, PatternState, ShapeState, ViewState
 
 
 def _unseen(shape) -> None:
@@ -294,8 +294,8 @@ class Deck:
         `edit.*` triggers reach). All three default on, as `main` has them;
         a second deck built beside the first passes all three False.
         `on_air`: this deck is the meta controller's lead — its `apply` lands the meta controller's
-        params once a frame; a deck built beside it passes False. `warm`: build every shape's geometry
-        on a background thread once the startup loadable patch has landed."""
+        params once a frame; a deck built beside it passes False. `warm`: open this Mac's store of
+        every shape's geometry, or have it built (`shapestore.start`)."""
         if renderer is not None:
             if fx is not None:
                 raise ValueError("Deck.build: fx given with a renderer, whose own state "
@@ -403,10 +403,10 @@ class Deck:
         if startup and not library.meta_state.load_launch():
             loaded_patch.default()
         if warm:
-            # every shape's faces, triangles and UVs built now, off the frame, the
-            # startup loadable patch's shape first, so the first switch to a big one
-            # (rectified 600-cell, 600-cell, 120-cell, Clifford torus) does not stutter
-            geometry.warm_all(first=shape_of(s).form)
+            # every shape's faces, triangles and UVs ready made, so the first
+            # switch to a big one (rectified 600-cell, 600-cell, 120-cell,
+            # Clifford torus) does not stutter
+            shapestore.start(library.machine)
         # undo (undo.py), built after the startup loadable patch so a
         # launch starts with an empty stack: this deck's preset only, bases through the registry, table parts through the table, what
         # is loaded through the deck's marks, and a restore tells the router its
