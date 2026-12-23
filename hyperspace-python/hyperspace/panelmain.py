@@ -89,6 +89,7 @@ from . import (
     config,
     daemon,
     frametimes,
+    glfwreads,
     placement,
     replay,
     ui_client,
@@ -317,6 +318,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     fronting = Front().install()
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise"))
+    glfwreads.hold(glfw)
     home = library_home()
     win = _window(home)
     glfw.make_context_current(win)
