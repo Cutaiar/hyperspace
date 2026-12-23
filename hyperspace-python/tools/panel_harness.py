@@ -6,7 +6,7 @@ wire, stepped from inside its frame.
 It joins the engine already running (``hyperspace engine start``; ``--dir``
 for another's folder), beside any panel the engine supervises. What the
 script does lands on that engine as a person's would: a script that edits,
-edits the show.
+edits the show. ``--hidden`` opens the panel's window unshown.
 
 A script is a file with ``script(d, panel, h)``, a generator that yields
 once a frame: `d` is `ui_driver.Driver` (click, key, type by control id),
@@ -120,6 +120,9 @@ class Harness:
         self.held: set[int] = set()                  # keys the script holds down
         self.notes: list[dict[str, Any]] = []
         self._shot: str | None = None
+        self._look = False
+        self.seen: np.ndarray | None = None          # the window as `look` last saw it
+        self.scale = 1.0                             # …its pixels a window point
         self._watch: list[np.ndarray] | None = None
         self._over: list[str] = []                   # the controls a watch looks at; none: the window
         self.d: _Seeing | None = None
@@ -177,6 +180,17 @@ class Harness:
         self._shot = name
         yield
 
+    def look(self) -> Iterator[None]:
+        """The window as this frame draws it, in `seen` (H×W×3), for `region`."""
+        self._look = True
+        yield
+
+    def region(self, rect: tuple[float, float, float, float]) -> np.ndarray:
+        """What `seen` shows inside `rect` (x0, y0, x1, y1 in window points)."""
+        assert self.seen is not None
+        x0, y0, x1, y1 = (max(0, int(v * self.scale)) for v in rect)
+        return self.seen[y0:y1, x0:x1]
+
     def watch(self, name: str, frames: int = 180, over: list[str] | None = None) -> Iterator[None]:
         """Look at what of the controls `over` is in view (by id, as `Driver` finds
         them; None: the whole window) for `frames` and note what of them flickers
@@ -213,7 +227,7 @@ class Harness:
 
     def grab(self, window: Any) -> None:
         """Before a swap: the back buffer, if a shot or a watch wants it."""
-        if self._shot is None and self._watch is None:
+        if self._shot is None and self._watch is None and not self._look:
             return
         w, h = glfw.get_framebuffer_size(window)
         if w <= 0 or h <= 0:
@@ -226,9 +240,25 @@ class Harness:
             part = self._crop(px, window)
             if part is not None and (not self._watch or self._watch[0].shape == part[::SAMPLE, ::SAMPLE].shape):
                 self._watch.append(part[::SAMPLE, ::SAMPLE].copy())
+        if self._look:
+            self.seen, self._look = px.copy(), False
+            self.scale = w / max(glfw.get_window_size(window)[0], 1)
         if self._shot is not None:
             Image.fromarray(px).save(self.out / f"{self._shot}.png")
             self._shot = None
+
+
+def hide_windows() -> None:
+    """Every window made from now on is never shown and never takes the
+    keyboard: what is drawn is read back as it is from a shown one."""
+    create = glfw.create_window
+
+    def hidden(*a: Any, **k: Any) -> Any:
+        glfw.window_hint(glfw.VISIBLE, glfw.FALSE)
+        return create(*a, **k)
+
+    glfw.create_window = hidden
+    glfw.focus_window = lambda window: None
 
 
 def run(script: Any, out: Path, folder: Path, *, laptop: bool = True, settle: int = 30) -> int:
@@ -284,6 +314,8 @@ def run(script: Any, out: Path, folder: Path, *, laptop: bool = True, settle: in
 
 
 def load(path: Path) -> Any:
+    """`path`'s ``script``, what lies beside it importable."""
+    sys.path.insert(0, str(path.resolve().parent))
     spec = importlib.util.spec_from_file_location(path.stem, path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
@@ -299,7 +331,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--place", action="store_true",
                    help="open where this Mac's panel was left, and keep where it ends (default: "
                         "the primary screen, neither)")
+    p.add_argument("--hidden", action="store_true",
+                   help="show no window and take no focus")
     a = p.parse_args(argv)
+    if a.hidden:
+        hide_windows()
     return run(load(a.script), a.out, a.dir or daemon.folder(), laptop=not a.place)
 
 

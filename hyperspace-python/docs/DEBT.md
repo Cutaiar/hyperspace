@@ -258,6 +258,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** `app_driver.py` starts an engine with `--no-panel` and drives a panel process through `panelmain.PanelHost(keys=…)`, as `tests/support/driven_panel.py` does; scripts load patches through the panel's client; the engine writes output 1's frames where the tool asks; a verb takes a thumbnail, so `backfill_thumbnails.py` needs no panel; `control_shots.py` and the scripts that hand in a stand-in device set it up in the engine's process.
 - **Cost while it stays:** none of these tools shows the panel process's own behaviour (its pacing, its wire, its pictures), and none runs once the in-process panel is gone. `tools/panel_harness.py` drives a panel process beside them; its scripts take `(d, panel, h)`, and `app_driver.py`'s scripts do not run on it.
 
+### panel-suite-reaches-private-state
+
+- **Where:** `tools/panel_suite/kit.py:Ui._watch_canvas` (replaces `ui_graph._moved`, reads `ui_graph._state`), its scripts' reads of that state, `tools/panel_suite/engine.py:isolate` (rebinds `sounddevice`'s streams, the MIDI, HID and USB scans and `media.shared.Shared.__init__`'s default prefix)
+- **What it does now:** the functional suite finds nodes and pins where GRAPH's editor put them by wrapping a private function of the page, and cuts its engine off from the machine by patching the engine's modules.
+- **The proper fix:** the canvas publishes what it drew (node and pin rects) for a driver; the app takes a flag or a setting that opens no device and names its shared pictures per engine (see `shared-picture-names-per-mac`).
+- **Cost while it stays:** a rename in `ui_graph` or in a patched module breaks the suite, and a new way to a device or a sound stream is open to the suite's engine until it is added to `isolate`.
+
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`, its read of `panel.reg`

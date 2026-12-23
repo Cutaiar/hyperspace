@@ -81,6 +81,19 @@ reads that block, pictures that drop out.
 - A chord goes to the panel's key reader, past macOS. A file drop and a native
   dialog are not driven.
 
+## 5. The panel's functional suite: `tools/panel_suite/`
+
+```sh
+uv run python tools/panel_suite/run.py --out <scratch>/suite [--only graph] [--show]
+```
+
+It starts its own engine on a scratch home, library and runtime folder, with
+no device and no sound, drives a real panel through the scripts in
+`scripts/`, and writes `summary.txt`: what passed and what failed. Windows are
+not shown without `--show`. It loads the machine, so not during a
+measurement or a show. `--os` adds `macos/`, real input through macOS, which
+needs Accessibility and Screen Recording and someone at the Mac.
+
 ## Driving rules
 
 - **Find controls by id**, never by coordinates: the text after `##` —
