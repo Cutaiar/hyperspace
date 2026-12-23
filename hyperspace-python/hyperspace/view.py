@@ -999,6 +999,15 @@ class ShapeState(Placed, writes.Observed):
     # (`render.FaceTurns`), over `face_settle` seconds
     face_turn: int = 0
     face_settle: float = 0.15
+    # the morph: on, a change of `form` carries the old shape's points to the
+    # new one's over `morph_time` seconds (`shapeframe.Morph`); off, it snaps
+    morph: bool = False
+    morph_time: float = 0.4
+    # runtime: the form the morph leaves (None: no morph under way), how long
+    # it has run, seconds, and the form `integrate` last saw. Not saved
+    morph_from: int | None = field(default=None, repr=False, compare=False)
+    morph_age: float = field(default=0.0, repr=False, compare=False)
+    morph_seen: int | None = field(default=None, repr=False, compare=False)
     three_d: bool = False        # the 3D switch: only XY, XZ and YZ turn the spin
     playing: bool = True         # the spin's own play switch (`shape.1.rotate`)
     planes: list[bool] = field(default_factory=lambda: [False, False, True, True, False, False])
@@ -1120,7 +1129,9 @@ class ShapeState(Placed, writes.Observed):
         the exponential of dt × the plane rates at its fraction (a 3D part's,
         and every part's under the 3D switch, by the 3D planes alone), each
         plane's phase moved by its own (`_spin_rates`). `sources`: the tempo
-        clock and LFO bank a synced spin reads (`ViewState.follow`)."""
+        clock and LFO bank a synced spin reads (`ViewState.follow`). The
+        morph steps first, whether or not the spin plays (`step_morph`)."""
+        self.step_morph(dt)
         if not self.playing:
             self.lock = None
             return
@@ -1140,6 +1151,32 @@ class ShapeState(Placed, writes.Observed):
                 b[list(W_PLANES)] = 0.0
             if b.any():
                 self.spins[(f, flat)] = pair_turn(pair, plane_turn(f * b))
+
+    def step_morph(self, dt: float) -> None:
+        """The morph's frame: a `form` other than the one last seen starts a
+        morph from that one while `morph` is on and neither is a fractal
+        (a fractal is made for the frame and has no fixed points to carry); a running morph ages by `dt` and ends at
+        `morph_time`. A change mid-morph starts afresh from the form it was
+        heading to. The first form seen starts nothing, so a node made or a
+        patch loaded does not morph in."""
+        seen, self.morph_seen = self.morph_seen, self.form
+        if seen is not None and seen != self.form:
+            if self.morph and fractal.spec_of(seen) is None and fractal.spec_of(self.form) is None:
+                self.morph_from, self.morph_age = seen, 0.0
+                return
+            self.morph_from = None
+        if self.morph_from is None:
+            return
+        self.morph_age += dt
+        if not self.morph or self.morph_age >= self.morph_time:
+            self.morph_from = None
+
+    def morph_progress(self) -> float | None:
+        """How far the morph under way has run, 0 to 1, or None while
+        there is none."""
+        if self.morph_from is None:
+            return None
+        return min(self.morph_age / max(self.morph_time, 1e-6), 1.0)
 
     def set_phase(self, p: int, v: float) -> None:
         """Plane `p`'s phase to `v`: its offset moved by the difference (the

@@ -54,8 +54,8 @@ TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
 CLOCK = ("clock", "division", "lfo")    # `ui_clock`'s, over the spin's controls
 SPIN = (*CLOCK, "speed", *PLANE_KEYS, "rotate", "reset_w", *RATE_KEYS, *PHASE_KEYS)
 LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
-        "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_inputs",
-        "face_turn", "face_settle")
+        "lines_alpha", "faces_opacity", "screen_strokes", "morph", "morph_time", "face_map",
+        "face_inputs", "face_turn", "face_settle")
 FRACTAL = tuple(f"frac_{k}" for k in ("dive", "detail", "far", "near", "additive", "top"))
 # (title, the registry group whose preset strip heads it, its params' keys)
 SECTIONS: tuple[tuple[str, str | None, tuple[str, ...]], ...] = (
@@ -171,6 +171,7 @@ def look_spec(panel, name: str) -> list:
            [(f"{s}.points_alpha", fh), (f"{s}.lines_alpha", fh)]]
     out.append([(f"{s}.faces_opacity", fh), (f"{s}.screen_strokes", rh)]
                if value(panel, f"{s}.faces") else [(f"{s}.screen_strokes", rh)])
+    out.append([(f"{s}.morph", rh), (f"{s}.morph_time", fh)])
     out.append([(f"{s}.face_map", ui_fields.labelled_h(panel, f"{s}.face_map"))])
     out.append([(f"{s}.face_inputs", ui_fields.labelled_h(panel, f"{s}.face_inputs"))])
     out.append([(f"{s}.face_turn", ui_fields.labelled_h(panel, f"{s}.face_turn"))])
