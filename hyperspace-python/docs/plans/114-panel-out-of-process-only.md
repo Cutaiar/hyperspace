@@ -127,8 +127,13 @@ updated with them. Until PR 2 lands they pass `--panel here`.
 
 ## 4. The Mac check (M1): plan 112's R5–R7, updated
 
-Run from `hyperspace-python/` on `main` with PR 1 checked out (or after it
-merges, if the owner merges first), every GPU app quit, on power.
+Run from `hyperspace-python/` with PR 1 checked out on a `main` that holds
+#869 (the panel process's freeze and read-starvation fixes, and `probe
+panels`, `probe sample --panel` and SYSTEM's Panel card), every GPU app quit,
+on power. **Measure the panel, not only the engine**: the first run (on
+2026-12-22) froze the panel process for about 2 s at a time while `probe
+frames`, the engine's, passed. Every block below reads `hyperspace probe
+panels` beside `probe frames`.
 
 **M1a — the panel killed while recording (E9, E12)**
 
@@ -138,8 +143,10 @@ merges, if the owner merges first), every GPU app quit, on power.
     hyperspace load kinetic/kinetic-tunnel --air
     hyperspace record --format hd --for 60s &
     sleep 20; kill -9 <panel pid>                            # back within about 1 s
+    hyperspace probe panels                                  # the panel's frame times: no gap over 100 ms
     sleep 45
     .venv/bin/python tools/record_frames.py <file>           # 0 missing, 0 repeated
+    hyperspace probe panels                                  # the restarted panel's, likewise
 
 Then by hand in the panel, with a stopwatch on each page's first open (E12):
 GRAPH with the inset, thumbnails, the effect picker and a media bin; a
@@ -165,12 +172,18 @@ record 60 s (`record_frames.py`: 0 missing), watch SYSTEM's frame-time
 card for 5 minutes on the heaviest patch, quit (closing the panel's window closes
 the panel only; quit the engine with Ctrl-C in its terminal or
 `hyperspace engine stop`) and relaunch: the meta controller comes back.
-Then the same 5 minutes with `hyperspace --panel here`, and compare the two
-cards.
+Read `hyperspace probe frames` and `hyperspace probe panels` every 30 s
+through the 5 minutes, and keep SYSTEM's Panel card in view. Then the same 5
+minutes with the rollback, launched as `hyperspace --engine --panel here`
+(plain `--panel here` serves no control socket, so neither probe answers):
+its panel's time is the `panel` stage of `hyperspace probe stages`. Compare
+the two runs' cards and probes.
 
-**Pass:** M1a and M1b's lines as plan 112's E9 and E10; M1c no frame over
-16.7 ms with the panel process that the `--panel here` run does not also
-show. On a pass, PR 1 and PR 3 merge. On a fail, a finding in plan 112 §5
+**Pass:** M1a and M1b's lines as plan 112's E9 and E10, and the panel's own
+frames (`probe panels`) with no gap over 100 ms outside the kill; M1c no
+frame over 16.7 ms with the panel process that the rollback run does not
+also show, and the panel process's frame times within the rollback's
+`panel` stage plus a frame. On a pass, PR 1 and PR 3 merge. On a fail, a finding in plan 112 §5
 and a PR; `--panel here` stays.
 
 ## 5. Owner decisions
