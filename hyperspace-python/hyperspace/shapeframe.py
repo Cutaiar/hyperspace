@@ -8,11 +8,14 @@ what it is.
 - **A compound shape** is its layers, each at its own spin (the same call;
   its per-layer weights are its `style`).
 - **A morph** (`Morph`), while a shape node's `morph` carries one shape
-  to the next: a cloud of points sampled along the old shape's edges,
-  each eased to its partner on the new shape's, over the old shape's
-  wireframe fading out and the new one's fading in, all one frame whose
-  per-row weights are its `style` (as a compound shape's are). The cloud
-  is drawn as the shape's points, so it shows only while they are on.
+  to the next, by its `morph_mode`. *Points*: a cloud of points sampled
+  along the old shape's edges, each eased to its partner on the new
+  shape's, over the old wireframe fading out and the new one's fading in;
+  the cloud is drawn as the shape's points, so it shows only while they
+  are on. *Vertices*: the node's swarm (`morph.Swarm`, `swarm_frame`), one
+  particle a vertex, the new shape's wireframe joined on them from the
+  first frame and the old one's fading on theirs. Either is one frame whose per-row
+  weights are its `style` (as a compound shape's are).
 - **A fractal** (fractal.py) is made for the frame: `fractal.walk` picks the
   cells the eye can see. Sorted, the CPU makes their geometry
   (`fractal.geometry_of`) and the pass painter-sorts it as any shape's;
@@ -36,6 +39,7 @@ import numpy as np
 
 from . import fractal
 from .geometry import camera_axes, face_triangles, face_uvs, geom, shape_model, turned_depth
+from .morph import Swarm
 from .world import aligned
 
 
@@ -234,8 +238,8 @@ def _weights(f: ShapeFrame) -> dict:
 
 
 class Morph:
-    """Shape `src` carried to shape `dst`, `p` (0 to 1) of the way: the
-    cloud (`MORPH_POINTS` points, each eased from its place on `src` to its
+    """The points morph: shape `src` carried to shape `dst`, `p` (0 to 1)
+    of the way: the cloud (`MORPH_POINTS` points, each eased from its place on `src` to its
     partner on `dst` once its wait is over), then `dst`'s rows, then `src`'s,
     both turned by the node's spin as they would be drawn. `src`'s lines,
     points and faces fade out over the first 30 %, `dst`'s fade in over the
@@ -248,9 +252,14 @@ class Morph:
         self.src, self.dst, self.p = src, dst, float(p)
 
     def frame(self, s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
-        p = self.p
         fa = Fixed(self.src).frame(s, w, h, offset, eye)
         fb = Fixed(self.dst).frame(s, w, h, offset, eye)
+        return self._points(fa, fb)
+
+    def _points(self, fa: ShapeFrame, fb: ShapeFrame) -> ShapeFrame:
+        """The points morph: the cloud first, then `dst`'s rows, then
+        `src`'s, each at its own place."""
+        p = self.p
         sa, sb, wait = _pairing(self.src, self.dst)
         Pa, wa, da = _at(fa, sa)
         Pb, wb, db = _at(fb, sb)
@@ -258,14 +267,26 @@ class Morph:
         cloud = (Pa + (Pb - Pa) * k[:, None], wa + (wb - wa) * k, da + (db - da) * k)
         gone, come = 1.0 - _smooth(0.0, 0.3, p), _smooth(0.6, 1.0, p)
         lit = MORPH_WEIGHT * _smooth(0.0, 0.1, p) * (1.0 - come)
-        n, nb = MORPH_POINTS, len(fb.P)
+        P = np.concatenate([cloud[0], fb.P, fa.P])
+        w4 = np.concatenate([cloud[1], fb.w4, fa.w4])
+        pd = np.concatenate([cloud[2], fb.pd, fa.pd])
+        return self._composite(fa, fb, P, w4, pd, lit, gone, come)
+
+    def _composite(self, fa: ShapeFrame, fb: ShapeFrame, P, w4, pd, lit, gone: float,
+                   come: float) -> ShapeFrame:
+        """One frame of rows `P`, `w4`, `pd`: the cloud's (`lit` its weight;
+        None, no cloud), then `dst`'s at weight `come`, then `src`'s at
+        `gone`, with both shapes' edges and faces on their rows."""
+        p = self.p
+        n = 0 if lit is None else MORPH_POINTS
+        nb = len(fb.P)
         A, B = _weights(fa), _weights(fb)
         st = {
             "e_alpha": np.concatenate([B["e_alpha"] * come, A["e_alpha"] * gone]),
             "e_width": np.concatenate([B["e_width"], A["e_width"]]),
             "e_rgb": np.concatenate([B["e_rgb"], A["e_rgb"]]),
             "e_m": np.concatenate([B["e_m"], A["e_m"]]),
-            "p_alpha": np.concatenate([np.full(n, lit), B["p_alpha"] * come,
+            "p_alpha": np.concatenate([np.full(n, lit or 0.0), B["p_alpha"] * come,
                                        A["p_alpha"] * gone]),
             "p_rgb": np.concatenate([np.ones((n, 3)), B["p_rgb"], A["p_rgb"]]),
             "p_tinted": np.concatenate([np.zeros(n, bool), B["p_tinted"], A["p_tinted"]]),
@@ -273,7 +294,6 @@ class Morph:
         }
         E = np.concatenate([np.asarray(fb.g["E"]).reshape(-1, 2) + n,
                             np.asarray(fa.g["E"]).reshape(-1, 2) + n + nb]).astype(np.int32)
-        P = np.concatenate([cloud[0], fb.P, fa.P])
         g = {"V": P, "E": E, "n": len(P), "m": len(E), "style": st}
         nfb = len(B["f_alpha"])
 
@@ -289,9 +309,48 @@ class Morph:
         m = _smooth(0.0, 1.0, p)
         cue = (float(fa.pd.min()) * (1.0 - m) + float(fb.pd.min()) * m,
                float(fa.pd.max()) * (1.0 - m) + float(fb.pd.max()) * m)
-        return ShapeFrame(g, P, np.concatenate([cloud[1], fb.w4, fa.w4]),
-                          np.concatenate([cloud[2], fb.pd, fa.pd]), cue=cue, dens_m=fb.dens_m,
-                          _faces=faces)
+        return ShapeFrame(g, P, w4, pd, cue=cue, dens_m=fb.dens_m, _faces=faces)
+
+
+@cache
+def _form_weights(i: int) -> dict:
+    """Shape i's per-row weights as `_weights` gives them for its frame."""
+    g = geom(i)
+    sf = ShapeFrame(g, np.zeros((g["n"], 3)), np.ones(g["n"]), np.zeros(g["n"]),
+                    dens_m=g["m"], _faces=lambda: (face_triangles(i), None, None))
+    return _weights(sf)
+
+
+def swarm_frame(sw: Swarm) -> ShapeFrame:
+    """The vertices morph's frame (`morph.Swarm`): one row a particle, at
+    its place; shape `sw.form`'s edges and faces on the particles holding
+    their rows, so its wireframe is whole and joined wherever they are; the
+    shape left's edges on theirs at the ghost's weight; each particle
+    weighted as the row it chases, × its own weight."""
+    i = sw.form
+    g, Wt = geom(i), _form_weights(i)
+    E_now = sw.own[np.asarray(g["E"], dtype=np.int64).reshape(-1, 2)]
+    E = np.concatenate([E_now, sw.ghost]).astype(np.int32)
+    ng = len(sw.ghost)
+    a = sw.aim
+    st = {
+        "e_alpha": np.concatenate([Wt["e_alpha"], np.full(ng, sw.ghost_w)]),
+        "e_width": np.concatenate([Wt["e_width"], np.ones(ng)]),
+        "e_rgb": np.concatenate([Wt["e_rgb"], np.ones((ng, 3))]),
+        "e_m": np.concatenate([Wt["e_m"], np.full(ng, float(max(g["m"], 1)))]),
+        "p_alpha": Wt["p_alpha"][a] * sw.alpha,
+        "p_rgb": Wt["p_rgb"][a],
+        "p_tinted": Wt["p_tinted"][a],
+        "f_alpha": Wt["f_alpha"],
+    }
+    gg = {"V": sw.X, "E": E, "n": len(sw.X), "m": len(E), "style": st}
+
+    def faces():
+        t = face_triangles(i).astype(np.int64)
+        t = np.concatenate([sw.own[t[:, :3]], t[:, 3:]], axis=1).astype(np.int32)
+        return t, face_uvs(i).reshape(-1, 3, 2), None
+
+    return ShapeFrame(gg, sw.X, sw.W, sw.D, dens_m=g["m"], _faces=faces)
 
 
 def seen_from(eye) -> np.ndarray | None:
@@ -344,8 +403,12 @@ def frame(s, w: int, h: int, offset=None, eye=None) -> ShapeFrame:
     """The shape `s` (a `view.ShapeState`) shows this frame, seen through
     `eye` (a `view.CameraState`: the camera of the scene it is drawn for;
     None the default camera), which its painter sort, its depth cue and a
-    fractal's cull read — `provider(s.form).frame`, or while a morph is
-    under way (`view.ShapeState.morph_progress`) `Morph`'s."""
+    fractal's cull read — `provider(s.form).frame`; while a vertices morph
+    runs its swarm's (`swarm_frame`), while a points morph runs
+    (`view.ShapeState.morph_progress`) `Morph`'s."""
+    sw = getattr(s, "swarm", None)
+    if sw is not None:
+        return swarm_frame(sw)
     p = s.morph_progress() if hasattr(s, "morph_progress") else None
     if p is not None:
         return Morph(s.morph_from, s.form, p).frame(s, w, h, offset, eye)
