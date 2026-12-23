@@ -260,6 +260,33 @@ def test_a_dump_asked_for_while_the_app_starts_lands_before_the_loop_runs(tmp_pa
         wd.close()
 
 
+def test_a_log_on_a_file_system_with_no_locks_still_opens_and_writes_whole(tmp_path, monkeypatch):
+    from hyperspace import watchdog
+
+    def no_lock(fd, how):
+        raise OSError(45, "Operation not supported")
+
+    monkeypatch.setattr(watchdog.fcntl, "flock", no_lock)
+    wd = Watchdog(tmp_path / "stall.log")
+    assert wd.open() and "no lock" in wd.error
+    assert wd.log("warning", "entry 1-0 ===", "body 1-0 x")
+    wd.close()
+    assert len(_whole(wd.path.read_text())) == 1
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGUSR1"), reason="no SIGUSR1 on this platform")
+def test_sigusr1_with_no_side_file_dumps_to_stderr_and_never_ends_the_process(tmp_path):
+    code = ("import os, signal, time\nfrom hyperspace.watchdog import Watchdog\n"
+            f"wd = Watchdog({str(tmp_path / 'stall.log')!r})\n"
+            "wd._side_file = lambda source: None\n"
+            "wd.listen()\nos.kill(os.getpid(), signal.SIGUSR1)\ntime.sleep(0.2)\n"
+            "print('alive', flush=True)\nwd.close()\n")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                         cwd=str(Path(__file__).parents[2]), check=False)
+    assert out.returncode == 0 and out.stdout.strip() == "alive", out.stderr
+    assert "Current thread" in out.stderr
+
+
 @pytest.mark.slow
 def test_a_stall_that_holds_the_gil_is_caught_by_faulthandler(tmp_path):
     """The thread cannot run while a C call holds the GIL, so it re-arms

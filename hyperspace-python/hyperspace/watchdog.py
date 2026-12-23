@@ -83,6 +83,7 @@ import faulthandler
 import os
 import re
 import signal
+import sys
 import tempfile
 import threading
 import time
@@ -159,7 +160,10 @@ class Watchdog:
         except OSError as e:
             self.error = f"stall log: {e}"[:160]
             return False
-        self._sweep()
+        try:
+            self._sweep()
+        except OSError as e:
+            self.error = f"stall log: {e}"[:160]
         return True
 
     @contextlib.contextmanager
@@ -170,12 +174,17 @@ class Watchdog:
             raise ValueError("the stall log is not open")
         fd = f.fileno()
         with self._lock:
+            locked = False
             if fcntl is not None:
-                fcntl.flock(fd, fcntl.LOCK_EX)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                    locked = True
+                except OSError as e:     # a file system with no locks: this process's lock alone
+                    self.error = f"stall log: no lock: {e}"[:160]
             try:
                 yield fd
             finally:
-                if fcntl is not None:
+                if locked:
                     fcntl.flock(fd, fcntl.LOCK_UN)
 
     @staticmethod
@@ -281,7 +290,9 @@ class Watchdog:
         is kept on `error`."""
         if not self.open() or self._thread is not None:
             return self
-        if hasattr(signal, "SIGUSR1") and (side := self._side_file("usr1")) is not None:
+        if hasattr(signal, "SIGUSR1"):
+            # with no side file, a dump to stderr: the signal's own action would end the process
+            side = self._side_file("usr1") or sys.stderr
             try:
                 faulthandler.register(signal.SIGUSR1, file=side, all_threads=True)
             except (RuntimeError, ValueError, OSError) as e:   # not the main thread, no signals
