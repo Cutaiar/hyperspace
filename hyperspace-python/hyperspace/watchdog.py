@@ -165,7 +165,10 @@ class Watchdog:
     @contextlib.contextmanager
     def _locked(self):
         """The log to this thread alone: this process's lock, then its ``flock``."""
-        fd = self._file.fileno()
+        f = self._file
+        if f is None:
+            raise ValueError("the stall log is not open")
+        fd = f.fileno()
         with self._lock:
             if fcntl is not None:
                 fcntl.flock(fd, fcntl.LOCK_EX)

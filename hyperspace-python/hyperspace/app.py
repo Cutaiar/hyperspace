@@ -2560,8 +2560,8 @@ def main(argv: list[str] | None = None) -> None:
         config.laptop(cfg)
     home = library_home()                 # the folder config.load has just ensured
     # the stall log (watchdog.py), <home>/stall.log, open and kill -USR1 heard from
-    # here on, before the control server says the engine is up; its thread starts last
-    loaded = [lambda: None]               # what names the loaded patch, once there is one
+    # here on, before the control server says the engine is up; stalls looked for from `start`
+    loaded: list[Callable[[], str | None]] = [lambda: None]   # what names the loaded patch, once there is one
     watchdog = Watchdog(home / LOG_NAME, loadable=lambda: loaded[0]()).listen()
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
