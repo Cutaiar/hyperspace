@@ -207,12 +207,11 @@ class NdiOut(_Out):
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._fault = ""
-        if make_sender is None:
-            try:
-                live.need("cyndilib")           # imported here, once: never on the frame thread
-            except Exception as e:  # noqa: BLE001 — a publisher must not stop the launch
-                self._fault = live._said(e)
-                self._failed(e)
+        if make_sender is None and not live.installed("cyndilib"):
+            # imported by the sender's thread (`_ndi_sender`), never here on the frame thread
+            e = live.Fault("cyndilib not installed")
+            self._fault = live._said(e)
+            self._failed(e)
 
     # ---- the frame thread
 

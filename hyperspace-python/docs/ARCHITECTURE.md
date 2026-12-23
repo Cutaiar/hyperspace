@@ -3047,6 +3047,7 @@ copied only if the sender is idle). A source hands its newest frame over
 in a `Latest` (a reference swap: a writer never waits, a reader never sees
 a torn frame, older frames are dropped). A GPU source (`gl_poll`, Syphon)
 is polled only on the frame thread, where the render context is current.
+An adapter library's first import (`media.live.need`: `av`, `AVFoundation`, `cyndilib`, …) holds the GIL while its native code loads and its modules compile, tens of seconds on a Mac's first launch, stopping every thread; so off the main thread it is first imported in a child process (`live.warm`), and `app.main` warms the cameras' and NDI's libraries at launch on a thread of their own (`live.prewarm`); an NDI publisher made on the frame thread only looks the library up (`live.installed`), its sender's thread importing it. The engine says `first frame N s after launch` once, on stdout (its log).
 Syphon's servers are listed in `media.syphon.Directory`: Syphon changes its
 list on the main thread's run loop, which `glfw.poll_events()` spins, and any
 thread reads it without waiting; syphon-python's own `servers`, which spins

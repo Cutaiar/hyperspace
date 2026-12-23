@@ -463,6 +463,7 @@ def test_a_missing_publish_library_is_an_error_status(ctx, monkeypatch):
         raise live.Fault(f"{lib} not installed")
 
     monkeypatch.setattr(live, "need", need)
+    monkeypatch.setattr(live, "installed", lambda lib: False)
     s = publish.SyphonOut("RIG", ctx)
     n = publish.NdiOut("RIG", ctx)
     assert s.status == "error: syphon not installed" and n.status == "error: cyndilib not installed"
