@@ -178,8 +178,9 @@ def test_every_module_imports_alone():
 # what `[project.scripts]` runs with no verb: `hyperspace = "hyperspace.cli:run"`
 LAUNCH = [sys.executable, "-c", "from hyperspace.cli import run; run()"]
 # the launches the quit is held for: the default (this user's engine and its panel
-# process) and the panel drawn in the app's own process
-PANELS = {"process": [], "here": ["--panel", "here"]}
+# process) and the engine with the panel drawn in its own process; both serve
+# control, which is how the test hears that the frames run
+PANELS = {"process": [], "here": ["--engine", "--panel", "here"]}
 # the `dream` namespace of the home's machine.json: the dream off, as
 # tools/app_driver.py launches with
 DREAM = {"enabled": False}
@@ -188,26 +189,30 @@ QUIT_S = 20.0      # the signal to the exit: `close_all` shares a 2 s deadline
 SETTLE_S = 0.5     # frames drawn before the signal, so it lands mid-frame
 
 
+def _env(home: Path, engine: Path) -> dict[str, str]:
+    """The app's environment: a home and an engine folder of its own, and
+    `HYPERSPACE_FRAMES` high enough to be no exit of its own."""
+    return dict(os.environ, HYPERSPACE_HOME=str(home), HYPERSPACE_FRAMES="100000000",
+                HYPERSPACE_ENGINE=str(engine))
+
+
 def _launch(home: Path, flags: list[str], engine: Path) -> subprocess.Popen:
-    """The real app, headless-ish, in a home and an engine folder of its own,
-    running until something stops it (`HYPERSPACE_FRAMES` high enough to be no
-    exit of its own)."""
+    """The real app, headless-ish, running until something stops it."""
     home.mkdir(parents=True, exist_ok=True)
     machinestore.write(home, "dream", DREAM)
-    env = dict(os.environ, HYPERSPACE_HOME=str(home), HYPERSPACE_FRAMES="100000000",
-               HYPERSPACE_ENGINE=str(engine))
-    return subprocess.Popen([*LAUNCH, *flags], cwd=str(ROOT), env=env, text=True,
+    return subprocess.Popen([*LAUNCH, *flags], cwd=str(ROOT), env=_env(home, engine), text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
-def _in_the_loop(p: subprocess.Popen, home: Path) -> None:
-    """Wait until the app is drawing frames. `watchdog.start()` opens
-    `stall.log` as the last thing before the loop, so the file appearing is
-    startup done; `SETTLE_S` more and the signal lands inside a frame."""
-    log = home / "stall.log"
+def _in_the_loop(p: subprocess.Popen, home: Path, engine: Path) -> None:
+    """Wait until the app is drawing frames: the engine answers its control
+    clients from its frame loop alone, so `hyperspace engine status` answering
+    is the loop running; `SETTLE_S` more and the signal lands inside a frame."""
     until = time.monotonic() + UP_S
     while time.monotonic() < until:
-        if log.exists():
+        got = subprocess.run([*LAUNCH, "engine", "status"], cwd=str(ROOT), env=_env(home, engine),
+                             capture_output=True, text=True, check=False, timeout=30)
+        if got.returncode == 0:
             time.sleep(SETTLE_S)
             return
         if p.poll() is not None:
@@ -235,7 +240,7 @@ def test_ctrl_c_quits_the_real_app_without_a_traceback(quiet_on_a_mac, gl_window
     home = tmp_path / "home"
     engine = Path(tempfile.mkdtemp(prefix="hs-"))     # short: its sockets' paths have a limit
     p = _launch(home, PANELS[panel], engine)
-    _in_the_loop(p, home)
+    _in_the_loop(p, home, engine)
     started = _panels_of(engine, within=UP_S if panel == "process" else 0.0)
     assert bool(started) == (panel == "process"), f"panel processes: {started}"
 
