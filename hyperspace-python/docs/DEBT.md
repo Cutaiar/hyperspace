@@ -240,9 +240,9 @@ fix deletes the entry and its pointers.
 ### panel-first-reads-wait
 
 - **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`
-- **What it does now:** a panel in its own process answers a read it has asked before from its mirror at once, but the first ask of a read (a param's description and values, a section's reads), and the ask of one not asked for `LAPSE_FRAMES` (a listing, the trash or the edited dot read on a poll's cadence, whose kept answer is as old as its last ask), waits for its answer, a round trip of up to an engine frame each. Measured on Linux against an engine at 60 Hz: opening the SEQ page the first time asks 73 such reads (a description and its values asked together, `BESIDE`) and takes about 1.3 s, OUTPUT 23 and about 0.4 s, SYSTEM 7 and about 0.1 s; warm, a frame of any of them takes 1–3 ms and sends one request. A load or a gap does not wait: the last description is used, marked provisional, until the fresh one arrives.
-- **The proper fix:** a page's first reads asked together: a `ParamView` that draws while its description is on its way (a placeholder widget for a frame), or a page that names its ids before it draws, so a frame's first asks are one request.
-- **Cost while it stays:** the first visit to a page full of params stalls the panel's own window for up to a second or so (never the engine's frames); a visit within `FORGET_FRAMES` (about ten seconds) is free.
+- **What it does now:** a panel in its own process answers a read from its mirror at once, but the first ask of a read, and the ask of one not asked since its page was away (`LAPSE_FRAMES` and `LAPSE_S`), waits for its answer, a round trip of up to an engine frame. One wait takes others with it: a param's `describe` or `values` takes its family's (the ids that share its first dotted word), a lapsed read the rest of its page. A page still waits once for each read of its own (a listing, `sequencer`, `hands`) on its first visit, and more than once for a family the engine cannot answer within `READS_MS`.
+- **The proper fix:** a `ParamView` that draws while its description is on its way (a placeholder widget for a frame), or a page that names its reads before it draws, so a frame's first asks are one request.
+- **Cost while it stays:** opening a section full of params stalls the panel's own window for about a tenth of a second (never the engine's frames).
 
 ### two-panel-hosts
 

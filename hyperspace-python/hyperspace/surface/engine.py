@@ -878,6 +878,11 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the pickers")
         return picks.params(self, self.deck_of(by), rule, args)
 
+    def ids(self, by: Client) -> list[str]:
+        """The id of every param of `by`'s deck, sorted: what a panel in its
+        own process reads ahead by (`wire.remote`)."""
+        return sorted(p.id for p in self.deck_of(by).reg)
+
     def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
         """Shape `i` of the catalog, by the index a shape node's form holds
         (`read.shape`): its names, cells, dimension, family, symmetry,

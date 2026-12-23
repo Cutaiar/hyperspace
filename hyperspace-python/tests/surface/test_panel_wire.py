@@ -612,3 +612,87 @@ def test_ages_say_how_long_each_read_in_use_has_gone_without_a_fresh_answer(over
     r = next(r for r in over.api.kept.values() if r.name == "tempo")
     r.fresh -= 60.0
     assert over.api.ages()["tempo"] >= 60.0
+
+
+# ---- reading ahead ----
+
+def _round_trips(over, monkeypatch) -> list[int]:
+    """The reads each waited-for ``read`` request from here on names."""
+    asks: list[int] = []
+    ask = over.conn.ask
+
+    def counted(msg, *a, **k):
+        if msg.get("op") == "read":
+            asks.append(len(msg["reads"]))
+        return ask(msg, *a, **k)
+
+    monkeypatch.setattr(over.conn, "ask", counted)
+    return asks
+
+
+def _family(over, first: str) -> list[str]:
+    ids = [i for i in over.api.ids(over.pc.me) if i.startswith(first)]
+    assert len(ids) > 5
+    return ids
+
+
+def test_describing_a_family_of_params_waits_far_fewer_times_than_it_has_params(over, monkeypatch):
+    _panel_frame(over, read=())
+    ids = _family(over, "shape.1.")
+    asks = _round_trips(over, monkeypatch)
+    for pid in ids:
+        assert over.pc.describe(pid) is not None
+    assert len(asks) <= len(ids) // 3, asks
+
+
+def test_a_family_whose_page_was_away_is_read_afresh_in_few_waits(over, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(remote, "_clock", lambda: clock[0])
+    _panel_frame(over, read=())
+    ids = _family(over, "shape.1.")
+    for pid in ids:
+        over.api.values(over.pc.me, [pid])
+    with over.served.held() as r:
+        r.reg[BRIGHT].set(2.5)
+    for _ in range(remote.LAPSE_FRAMES + 2):
+        over.api.tick()
+    clock[0] += remote.LAPSE_S + 0.1
+    asks = _round_trips(over, monkeypatch)
+    got = {pid: over.api.values(over.pc.me, [pid]) for pid in ids}
+    assert got[BRIGHT][BRIGHT]["value"] == pytest.approx(2.5)
+    assert len(asks) <= len(ids) // 3, asks
+
+
+def test_a_value_read_ahead_and_left_unasked_is_read_again_however_soon(over, monkeypatch):
+    monkeypatch.setattr(remote, "_clock", lambda: 100.0)
+    _panel_frame(over, read=())
+    ids = _family(over, "shape.1.")
+    over.api.values(over.pc.me, [next(i for i in ids if i != BRIGHT)])     # BRIGHT comes along
+    with over.served.held() as r:
+        r.reg[BRIGHT].set(2.5)
+    for _ in range(remote.LAPSE_FRAMES + 2):
+        over.api.tick()
+    assert over.api.values(over.pc.me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+
+
+def test_a_page_returned_to_reads_what_it_asked_in_one_wait(over, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(remote, "_clock", lambda: clock[0])
+    _panel_frame(over, read=())
+    me = over.pc.me
+
+    def page():
+        over.api.players(me)
+        over.api.routing(me)
+        over.api.desk_lines(me)
+
+    page()                                                # polled once early…
+    for _ in range(60):
+        over.api.tick()
+    over.api.routing(me)                                  # …and the rest on the last frame
+    for _ in range(20 * 60):                              # twenty seconds away
+        over.api.tick()
+    clock[0] += 20.0
+    asks = _round_trips(over, monkeypatch)
+    page()
+    assert len(asks) == 1, asks
