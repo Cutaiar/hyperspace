@@ -24,9 +24,10 @@ def lfo_ids(panel, top: int) -> list[int]:
     return [n for n in range(1, top + 1) if panel._view_of(f"lfo.{n}.depth") is not None]
 
 
-def draw(panel, pre: str, speed: str,
+def draw(panel, pre: str, speed: str | None,
          drawn: Callable[[str], None] = lambda pid: None) -> None:
-    """Node `pre`'s clock row. `speed`: the id of the param that runs it free;
+    """Node `pre`'s clock row. `speed`: the id of the param that runs it free,
+    None for nothing beside the mode while free;
     `drawn` hears each control's id as it is drawn."""
     v = panel._view_of(f"{pre}.clock")
     if v is None:
@@ -42,13 +43,16 @@ def draw(panel, pre: str, speed: str,
     else:
         named(panel, v.id, "clock")
         panel._combo(v.id)
-        if mode in (CLOCK_FREE, CLOCK_TEMPO):
+        if own is None:
+            pass
+        elif mode in (CLOCK_FREE, CLOCK_TEMPO):
             panel._row(own, label=words, label_w=ui.HALF_LABEL_W)
         else:
             named(panel, own, words)
             _stock_picker(panel, own)
     drawn(v.id)
-    drawn(own)
+    if own is not None:
+        drawn(own)
     if mode == CLOCK_TEMPO and bpm is not None:
         _reading(f"{bpm:.0f} bpm")
     elif mode not in (CLOCK_FREE, CLOCK_TEMPO):
@@ -62,7 +66,7 @@ def draw(panel, pre: str, speed: str,
                      ui.CAUTION)
 
 
-def _row(panel, mode: str, own: str, words: str, knob: bool) -> None:
+def _row(panel, mode: str, own: str | None, words: str, knob: bool) -> None:
     """The dropdown `mode` in the left half, `own` in the right: a knob field
     or, not `knob`, the LFO picker under `words`."""
     T = ui_kit.mod("tokens")
@@ -75,7 +79,9 @@ def _row(panel, mode: str, own: str, words: str, knob: bool) -> None:
     top = y + (h - select_h) / 2
     with ui_kit.mod("uictx").chrome(k):
         ui_fields.labelled(panel, k, mode, (x, top, half, select_h), label="clock")
-        if knob:
+        if own is None:
+            pass
+        elif knob:
             ui_fields.knob_field(panel, k, own, (right, y, half, h), label=words)
         else:
             _picker(panel, k, own, (right, top, half, select_h), words)

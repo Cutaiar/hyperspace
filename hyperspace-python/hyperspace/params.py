@@ -88,6 +88,7 @@ from .geometry import EYE_DISTANCE, EYE_FOV, SHAPES
 from .lfo import declare_clock
 from .media import channels as media_channels
 from .media.transport import LOOPS as MEDIA_LOOPS
+from .modspec import CLOCK_FREE
 from .nodespec import FACE_SPREADS, INSTANCES_KEYS
 from .paramspec import (
     FACE_TURNS,
@@ -1862,8 +1863,8 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
     """An instancing node `name`'s params over its state `st`
     (`<name>.<key>`, what `field.field` reads): how many copies, their
     layout, Fit, the spacing, a lattice's perspective, the motion, its
-    amplitude and rate, and where the motion is in its turn (`phase`, the
-    rate integrated by the host: no base, never saved)."""
+    amplitude and rate, its clock (`lfo.declare_clock`), and where the motion
+    is in its turn (`phase`, integrated by the host: no base, never saved)."""
     g = INSTANCES_GROUP
     title = name.replace(".", " ").capitalize()
     label = lambda w: f"{title} {w.lower()}"
@@ -1903,6 +1904,7 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
     r.continuous(f"{name}.rate", label("Rate"), *_attr(st, "rate"), lo=0.0, hi=6.0,
                  fmt=lambda v: f"rate {v:.1f}", group=g, widget="knob",
                  tip="How fast the motion turns, in radians a second.")
+    declare_clock(r, name, title, lambda key: _attr(st, key), g)
     # where the motion is in its turn: moved by the host every frame, so no
     # base (no undo step, no dirty dot) and never saved, but a modulation
     # target — a lane adds a phase offset on top of the integrator
@@ -1923,10 +1925,10 @@ def _instances_params(r: Registry, name: str, st: InstancesState) -> None:
                  fmt=lambda v: f"ratio {v:.3f}", group=g,
                  tip="Each level's size against the one outside it.")
     r.continuous(f"{name}.dive", label("Dive"), *_attr(st, "dive"), lo=-4.0, hi=4.0,
-                 fmt=lambda v: f"dive {v:+.2f} levels/s", group=g, widget="knob",
-                 tip="How fast the view falls into the nest, in levels a second: each "
-                     "level grows into the place of the one outside it, without end. "
-                     "Negative climbs out.")
+                 fmt=lambda v: f"dive {v:+.2f}/{'s' if st.clock == CLOCK_FREE else 'cyc'}", group=g, widget="knob",
+                 tip="How fast the view falls into the nest: levels a second while the "
+                     "clock is free, levels a cycle while synced. Each level grows into "
+                     "the place of the one outside it, without end. Negative climbs out.")
     # where the dive is: integrated by the host like `phase`
     r.continuous(f"{name}.depth", label("Depth"), *_attr(st, "depth"), lo=0.0, hi=1.0,
                  wrap=True, widget="knob", fmt=lambda v: f"depth {v:.2f}", group=g,

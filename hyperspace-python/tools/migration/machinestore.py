@@ -16,6 +16,12 @@ becomes keys of one owner's namespace there, and is then removed:
 - ``publish.here.json``: its ``ndi`` (output number → NDI sender name),
   ``publish``'s ``ndi``.
 
+``config.toml`` is lifted beside them (`_config_spaces`) and **kept**, not
+removed: each of `config.SECTIONS` the file sets becomes that namespace's
+keys, so ``[library] path`` — the library root, without which nothing is
+listed — reaches the store the app reads. `machine.config_text` lifts the
+file's own text in place for a build older than the store.
+
 A key the store already holds wins over the old file's. A file that does not
 read as its form carries nothing and is still removed: the app read it as
 empty. Every old file is copied into the backup folder before the store is
@@ -37,9 +43,11 @@ from __future__ import annotations
 import json
 import shutil
 import time
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from hyperspace import config as hconfig
 from hyperspace import library as hlibrary
 from hyperspace import libraryspec, machinestore
 
@@ -51,6 +59,7 @@ WINDOWS_SCHEMA = "hyperspace.windows/1"
 WINDOW_KEYS = ("control", "render", "displays")
 UI_DROPPED = ("pane",)
 OLD_FILES = (LAST_INSTALL, LAST_SHOW, RECENT, LAUNCH, UI, WINDOWS, PUBLISH)
+CONFIG = hconfig.FILE.name      # config.toml: lifted, and left where it is (`_config_spaces`)
 BACKUP_PREFIX = "machine-backup-"
 
 
@@ -92,8 +101,70 @@ def last_install(home: Path) -> str:
     return ""
 
 
-def _lifted(home: Path) -> tuple[dict[str, dict], list[str]]:
-    """(what the old files say, by namespace; a note per file)."""
+def _said_only(said: object, got: object) -> object:
+    """`got`, the checked and resolved value, cut back to the keys `said` — the
+    file's own value — holds: a screen's keys the file leaves out are the
+    app's defaults, and writing today's into the store would freeze them."""
+    if isinstance(said, dict) and isinstance(got, dict):
+        return {k: _said_only(v, got[k]) for k, v in said.items() if k in got}
+    if isinstance(said, list) and isinstance(got, list) and len(said) == len(got):
+        return [_said_only(a, b) for a, b in zip(said, got)]
+    return got
+
+
+def _config_spaces(home: Path) -> tuple[dict[str, dict], list[str], list[str]]:
+    """``config.toml``'s sections as the store's namespaces (`config.SECTIONS`),
+    for a build that reads the store alone: only what the file itself sets
+    is carried — a section it does not hold has no keys here, so the
+    defaults stay the app's and not the store's — with the values
+    `config.read_toml` checked and resolved (``library.path`` made
+    absolute). ``library`` carries only `config.LIBRARY_KEYS`: its other
+    keys are this Mac's state, lifted by `_lifted` from the files that
+    held them. ``[[output.screens]]``, a list in TOML, becomes the store's
+    output-number → keys.
+
+    The file is **not** removed with the old files: `machine.config_text`
+    lifts its text in place, and only a build older than the store reads it.
+    """
+    path = home / CONFIG
+    if not path.is_file():
+        return {}, [], []
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError) as e:
+        return {}, [], [f"{path}: not read as TOML ({e}): its sections are not lifted"]
+    older = hconfig.older_form(raw)
+    if older:
+        # `machine.config_text` rewrites it in this same run, and only then does it
+        # read: the sections come over on the next, as its own text does
+        return {}, [(f"{CONFIG}: {older} — the earlier step lifts it: run the tool "
+                     "again to carry its sections into the store")], []
+    cfg = hconfig.read_toml(path)
+    if cfg.get("error"):
+        return {}, [], [f"{path}: {cfg['error']}: its sections are not lifted"]
+    out: dict[str, dict] = {}
+    notes: list[str] = []
+    for section in hconfig.SECTIONS:
+        said, got = raw.get(section), cfg.get(section)
+        if not isinstance(said, dict) or not isinstance(got, dict):
+            continue
+        keys = [k for k in said if k in got]
+        if section == "library":
+            keys = [k for k in keys if k in hconfig.LIBRARY_KEYS]
+        space = {k: _said_only(said[k], got[k]) for k in keys}
+        if section == "output" and isinstance(space.get("screens"), list):
+            space["screens"] = {str(n): v for n, v in enumerate(space["screens"], 1)}
+        if section == "library" and space.get("path") == "":
+            del space["path"]       # "" is no library, which no key says
+        if space:
+            out[section] = space
+            notes.append(f"{CONFIG} [{section}]: {', '.join(sorted(space))}")
+    return out, notes, []
+
+
+def _lifted(home: Path) -> tuple[dict[str, dict], list[str], list[str]]:
+    """(what the old files say, by namespace; a note per file; what could not be
+    read and so is not lifted, in words)."""
     library: dict = {}
     panel: dict = {}
     windows: dict = {}
@@ -143,8 +214,14 @@ def _lifted(home: Path) -> tuple[dict[str, dict], list[str]]:
             published = {"ndi": {str(k): v for k, v in ndi.items()
                                  if str(k).isdigit() and isinstance(v, str)}}
             notes.append(f"{PUBLISH}: each output's NDI sender as this Mac chose it")
-    return {machinestore.LIBRARY: library, machinestore.PANEL: panel,
-            machinestore.WINDOWS: windows, machinestore.PUBLISH: published}, notes
+    spaces = {machinestore.LIBRARY: library, machinestore.PANEL: panel,
+              machinestore.WINDOWS: windows, machinestore.PUBLISH: published}
+    # config.toml's sections under them: a key the one-purpose files kept
+    # (`library`'s `last_install` and the rest) is this Mac's state and wins
+    config_spaces, config_notes, troubles = _config_spaces(home)
+    for owner, space in config_spaces.items():
+        spaces[owner] = {**space, **spaces.get(owner, {})}
+    return spaces, notes + config_notes, troubles
 
 
 def plan(home: Path) -> tuple[Lift | None, list[str]]:
@@ -152,7 +229,8 @@ def plan(home: Path) -> tuple[Lift | None, list[str]]:
     store of another schema, or one that does not read, is left as it is and
     the old files with it."""
     files = [home / name for name in OLD_FILES if (home / name).is_file()]
-    if not files:
+    # config.toml is lifted too, and is not one of `files`: it stays where it is
+    if not files and not (home / CONFIG).is_file():
         return None, []
     store = home / machinestore.FILE
     doc: dict = {"schema": machinestore.SCHEMA}
@@ -162,14 +240,18 @@ def plan(home: Path) -> tuple[Lift | None, list[str]]:
             left = ", ".join(p.name for p in files)
             return None, [f"{store}: not {machinestore.SCHEMA}, so {left} not lifted into it"]
         doc = had
-    lifted, notes = _lifted(home)
+    lifted, notes, troubles = _lifted(home)
     for owner in machinestore.OWNERS:
         had = doc.get(owner)
         space = {**lifted.get(owner, {}), **(had if isinstance(had, dict) else {})}
         if space or owner in doc:
             doc[owner] = space
     text = json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
-    return Lift(home, files, text, notes), []
+    was = (store.read_text(encoding="utf-8") if store.exists()
+           else json.dumps({"schema": machinestore.SCHEMA}, indent=1, ensure_ascii=False) + "\n")
+    if not files and text == was:
+        return None, troubles   # config.toml alone, and the store already says what it says
+    return Lift(home, files, text, notes), troubles
 
 
 def said(lift: Lift | None) -> list[str]:
