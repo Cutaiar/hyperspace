@@ -1,5 +1,5 @@
 """Choosing a patch to load — a meta controller verb, so it lives on GRAPH's
-patch card (ui_graph._patch_block: **open** · new · duplicate ▾ · playlist), not in
+patch card (ui_graph._patch_block: the save block; **open** · new · playlist), not in
 the side pane.
 
 **open** brings up the Mac's own file dialog (portable_file_dialogs, as MEDIA's
@@ -24,7 +24,7 @@ by the name inside (``TUMBLE``): the pick is mapped back to the listed name
 words. A file moved or a folder renamed in the dialog (or in Finder) is
 followed by the library (`Library._hand_moves`).
 
-The same dialog saves too: **save to** under **duplicate**'s ▾ opens
+The same dialog saves too: **save to** on the patch card's save rail opens
 it in save mode (`open_save`) on the folder of the patch the panel's deck
 holds, else the patches' folder (on the owner's Mac, the library is in Google
 Drive, so that is ``My Drive/Hyperspace/loadable``). The folder picked is the
