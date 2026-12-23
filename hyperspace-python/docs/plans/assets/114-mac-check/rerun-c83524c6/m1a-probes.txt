@@ -1,0 +1,2321 @@
+=== t=5.018s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 72513,
+      "heard_s": 0.4,
+      "said": [],
+      "frames": 1404,
+      "current_ms": 16.448,
+      "mean_ms": 16.914,
+      "p50_ms": 16.58,
+      "p99_ms": 29.136,
+      "max_ms": 216.842,
+      "count": 592,
+      "over": {
+        "16.7": 255,
+        "20": 32,
+        "33.4": 4
+      },
+      "window_s": 10.013,
+      "loop_hz": 59.12,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.313,
+          "max_ms": 63.527
+        },
+        "events": {
+          "mean_ms": 0.078,
+          "max_ms": 0.454
+        },
+        "wire": {
+          "mean_ms": 0.637,
+          "max_ms": 142.441
+        },
+        "pictures": {
+          "mean_ms": 0.256,
+          "max_ms": 0.588
+        },
+        "draw": {
+          "mean_ms": 4.704,
+          "max_ms": 9.397
+        },
+        "render": {
+          "mean_ms": 0.178,
+          "max_ms": 0.698
+        },
+        "swap": {
+          "mean_ms": 0.743,
+          "max_ms": 6.454
+        },
+        "other": {
+          "mean_ms": 0.005,
+          "max_ms": 0.08
+        }
+      },
+      "hitches": [
+        {
+          "ms": 1080.7,
+          "ago_s": 23.2,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 51.7,
+            "draw": 18.7,
+            "wire": 1001.0,
+            "render": 2.5,
+            "swap": 6.8
+          },
+          "cpu_ms": 5.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 63.1,
+          "load": 8.8
+        },
+        {
+          "ms": 226.2,
+          "ago_s": 22.9,
+          "part": "wire",
+          "parts": {
+            "pace": 51.0,
+            "events": 0.8,
+            "draw": 5.6,
+            "wire": 168.0,
+            "pictures": 0.1,
+            "render": 0.3,
+            "swap": 0.3
+          },
+          "cpu_ms": 4.0,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 11.2,
+          "load": 8.8
+        },
+        {
+          "ms": 216.8,
+          "ago_s": 9.5,
+          "part": "wire",
+          "parts": {
+            "pace": 63.5,
+            "events": 0.1,
+            "draw": 9.4,
+            "wire": 142.4,
+            "pictures": 0.3,
+            "render": 0.7,
+            "swap": 0.3
+          },
+          "cpu_ms": 6.7,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 17.6,
+          "load": 8.8
+        },
+        {
+          "ms": 85.6,
+          "ago_s": 23.1,
+          "part": "wire",
+          "parts": {
+            "events": 1.4,
+            "draw": 2.8,
+            "wire": 78.1,
+            "pictures": 0.4,
+            "render": 2.1,
+            "swap": 0.8
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 51.6,
+          "ago_s": 4.0,
+          "part": "pace",
+          "parts": {
+            "pace": 42.2,
+            "events": 0.1,
+            "draw": 5.4,
+            "wire": 0.4,
+            "pictures": 0.4,
+            "render": 0.4,
+            "swap": 2.6
+          },
+          "cpu_ms": 0.1,
+          "preempted": 35,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.0,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 72513, up 25 s"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 16.131,
+  "mean_ms": 17.042,
+  "p50_ms": 16.667,
+  "p99_ms": 19.476,
+  "max_ms": 287.991,
+  "count": 587,
+  "over": {
+    "16.7": 236,
+    "20": 5,
+    "33.4": 2
+  },
+  "window_s": 10.004,
+  "loop_hz": 58.68,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 72513,
+      "heard_s": 0.5,
+      "said": [],
+      "frames": 1404,
+      "current_ms": 16.448,
+      "mean_ms": 16.914,
+      "p50_ms": 16.58,
+      "p99_ms": 29.136,
+      "max_ms": 216.842,
+      "count": 592,
+      "over": {
+        "16.7": 255,
+        "20": 32,
+        "33.4": 4
+      },
+      "window_s": 10.013,
+      "loop_hz": 59.12,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 1080.7,
+        "ago_s": 23.2,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=10.248s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 72513,
+      "heard_s": 0.6,
+      "said": [],
+      "frames": 1712,
+      "current_ms": 16.609,
+      "mean_ms": 16.438,
+      "p50_ms": 16.524,
+      "p99_ms": 21.317,
+      "max_ms": 51.553,
+      "count": 609,
+      "over": {
+        "16.7": 250,
+        "20": 20,
+        "33.4": 2
+      },
+      "window_s": 10.01,
+      "loop_hz": 60.84,
+      "parts": {
+        "pace": {
+          "mean_ms": 9.94,
+          "max_ms": 42.167
+        },
+        "events": {
+          "mean_ms": 0.078,
+          "max_ms": 0.289
+        },
+        "wire": {
+          "mean_ms": 0.354,
+          "max_ms": 0.712
+        },
+        "pictures": {
+          "mean_ms": 0.277,
+          "max_ms": 0.634
+        },
+        "draw": {
+          "mean_ms": 4.855,
+          "max_ms": 5.935
+        },
+        "render": {
+          "mean_ms": 0.18,
+          "max_ms": 0.442
+        },
+        "swap": {
+          "mean_ms": 0.749,
+          "max_ms": 5.924
+        },
+        "other": {
+          "mean_ms": 0.006,
+          "max_ms": 0.08
+        }
+      },
+      "hitches": [
+        {
+          "ms": 1080.7,
+          "ago_s": 28.3,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 51.7,
+            "draw": 18.7,
+            "wire": 1001.0,
+            "render": 2.5,
+            "swap": 6.8
+          },
+          "cpu_ms": 5.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 63.1,
+          "load": 8.8
+        },
+        {
+          "ms": 226.2,
+          "ago_s": 28.0,
+          "part": "wire",
+          "parts": {
+            "pace": 51.0,
+            "events": 0.8,
+            "draw": 5.6,
+            "wire": 168.0,
+            "pictures": 0.1,
+            "render": 0.3,
+            "swap": 0.3
+          },
+          "cpu_ms": 4.0,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 11.2,
+          "load": 8.8
+        },
+        {
+          "ms": 216.8,
+          "ago_s": 14.6,
+          "part": "wire",
+          "parts": {
+            "pace": 63.5,
+            "events": 0.1,
+            "draw": 9.4,
+            "wire": 142.4,
+            "pictures": 0.3,
+            "render": 0.7,
+            "swap": 0.3
+          },
+          "cpu_ms": 6.7,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 17.6,
+          "load": 8.8
+        },
+        {
+          "ms": 85.6,
+          "ago_s": 28.2,
+          "part": "wire",
+          "parts": {
+            "events": 1.4,
+            "draw": 2.8,
+            "wire": 78.1,
+            "pictures": 0.4,
+            "render": 2.1,
+            "swap": 0.8
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 51.6,
+          "ago_s": 9.1,
+          "part": "pace",
+          "parts": {
+            "pace": 42.2,
+            "events": 0.1,
+            "draw": 5.4,
+            "wire": 0.4,
+            "pictures": 0.4,
+            "render": 0.4,
+            "swap": 2.6
+          },
+          "cpu_ms": 0.1,
+          "preempted": 35,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.0,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 72513, up 30 s"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 18.048,
+  "mean_ms": 16.487,
+  "p50_ms": 16.66,
+  "p99_ms": 18.787,
+  "max_ms": 21.606,
+  "count": 607,
+  "over": {
+    "16.7": 278,
+    "20": 4,
+    "33.4": 0
+  },
+  "window_s": 10.007,
+  "loop_hz": 60.66,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 72513,
+      "heard_s": 0.8,
+      "said": [],
+      "frames": 1712,
+      "current_ms": 16.609,
+      "mean_ms": 16.438,
+      "p50_ms": 16.524,
+      "p99_ms": 21.317,
+      "max_ms": 51.553,
+      "count": 609,
+      "over": {
+        "16.7": 250,
+        "20": 20,
+        "33.4": 2
+      },
+      "window_s": 10.01,
+      "loop_hz": 60.84,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 1080.7,
+        "ago_s": 28.3,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=15.565s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 72513,
+      "heard_s": 0.9,
+      "said": [],
+      "frames": 2018,
+      "current_ms": 16.707,
+      "mean_ms": 16.421,
+      "p50_ms": 16.51,
+      "p99_ms": 20.479,
+      "max_ms": 23.517,
+      "count": 609,
+      "over": {
+        "16.7": 240,
+        "20": 11,
+        "33.4": 0
+      },
+      "window_s": 10.0,
+      "loop_hz": 60.9,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.169,
+          "max_ms": 16.915
+        },
+        "events": {
+          "mean_ms": 0.074,
+          "max_ms": 0.289
+        },
+        "wire": {
+          "mean_ms": 0.364,
+          "max_ms": 0.75
+        },
+        "pictures": {
+          "mean_ms": 0.277,
+          "max_ms": 0.673
+        },
+        "draw": {
+          "mean_ms": 4.821,
+          "max_ms": 5.688
+        },
+        "render": {
+          "mean_ms": 0.175,
+          "max_ms": 0.442
+        },
+        "swap": {
+          "mean_ms": 0.535,
+          "max_ms": 5.297
+        },
+        "other": {
+          "mean_ms": 0.005,
+          "max_ms": 0.015
+        }
+      },
+      "hitches": [
+        {
+          "ms": 1080.7,
+          "ago_s": 33.3,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 51.7,
+            "draw": 18.7,
+            "wire": 1001.0,
+            "render": 2.5,
+            "swap": 6.8
+          },
+          "cpu_ms": 5.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 63.1,
+          "load": 8.8
+        },
+        {
+          "ms": 226.2,
+          "ago_s": 33.0,
+          "part": "wire",
+          "parts": {
+            "pace": 51.0,
+            "events": 0.8,
+            "draw": 5.6,
+            "wire": 168.0,
+            "pictures": 0.1,
+            "render": 0.3,
+            "swap": 0.3
+          },
+          "cpu_ms": 4.0,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 11.2,
+          "load": 8.8
+        },
+        {
+          "ms": 216.8,
+          "ago_s": 19.6,
+          "part": "wire",
+          "parts": {
+            "pace": 63.5,
+            "events": 0.1,
+            "draw": 9.4,
+            "wire": 142.4,
+            "pictures": 0.3,
+            "render": 0.7,
+            "swap": 0.3
+          },
+          "cpu_ms": 6.7,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 17.6,
+          "load": 8.8
+        },
+        {
+          "ms": 85.6,
+          "ago_s": 33.2,
+          "part": "wire",
+          "parts": {
+            "events": 1.4,
+            "draw": 2.8,
+            "wire": 78.1,
+            "pictures": 0.4,
+            "render": 2.1,
+            "swap": 0.8
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 51.6,
+          "ago_s": 14.1,
+          "part": "pace",
+          "parts": {
+            "pace": 42.2,
+            "events": 0.1,
+            "draw": 5.4,
+            "wire": 0.4,
+            "pictures": 0.4,
+            "render": 0.4,
+            "swap": 2.6
+          },
+          "cpu_ms": 0.1,
+          "preempted": 35,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.0,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 72513, up 36 s"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 16.4,
+  "mean_ms": 16.667,
+  "p50_ms": 16.675,
+  "p99_ms": 18.45,
+  "max_ms": 20.973,
+  "count": 601,
+  "over": {
+    "16.7": 282,
+    "20": 1,
+    "33.4": 0
+  },
+  "window_s": 10.017,
+  "loop_hz": 60.0,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 72513,
+      "heard_s": 1.0,
+      "said": [],
+      "frames": 2018,
+      "current_ms": 16.707,
+      "mean_ms": 16.421,
+      "p50_ms": 16.51,
+      "p99_ms": 20.479,
+      "max_ms": 23.517,
+      "count": 609,
+      "over": {
+        "16.7": 240,
+        "20": 11,
+        "33.4": 0
+      },
+      "window_s": 10.0,
+      "loop_hz": 60.9,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 1080.7,
+        "ago_s": 33.3,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=18.838s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 72513,
+      "heard_s": 0.1,
+      "said": [],
+      "frames": 2264,
+      "current_ms": 15.781,
+      "mean_ms": 16.418,
+      "p50_ms": 16.506,
+      "p99_ms": 20.389,
+      "max_ms": 23.517,
+      "count": 610,
+      "over": {
+        "16.7": 243,
+        "20": 10,
+        "33.4": 0
+      },
+      "window_s": 10.015,
+      "loop_hz": 60.91,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.207,
+          "max_ms": 16.915
+        },
+        "events": {
+          "mean_ms": 0.071,
+          "max_ms": 0.235
+        },
+        "wire": {
+          "mean_ms": 0.362,
+          "max_ms": 0.75
+        },
+        "pictures": {
+          "mean_ms": 0.278,
+          "max_ms": 0.673
+        },
+        "draw": {
+          "mean_ms": 4.84,
+          "max_ms": 5.688
+        },
+        "render": {
+          "mean_ms": 0.172,
+          "max_ms": 0.432
+        },
+        "swap": {
+          "mean_ms": 0.482,
+          "max_ms": 4.941
+        },
+        "other": {
+          "mean_ms": 0.005,
+          "max_ms": 0.015
+        }
+      },
+      "hitches": [
+        {
+          "ms": 1080.7,
+          "ago_s": 37.3,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 51.7,
+            "draw": 18.7,
+            "wire": 1001.0,
+            "render": 2.5,
+            "swap": 6.8
+          },
+          "cpu_ms": 5.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 63.1,
+          "load": 8.8
+        },
+        {
+          "ms": 226.2,
+          "ago_s": 37.0,
+          "part": "wire",
+          "parts": {
+            "pace": 51.0,
+            "events": 0.8,
+            "draw": 5.6,
+            "wire": 168.0,
+            "pictures": 0.1,
+            "render": 0.3,
+            "swap": 0.3
+          },
+          "cpu_ms": 4.0,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 11.2,
+          "load": 8.8
+        },
+        {
+          "ms": 216.8,
+          "ago_s": 23.7,
+          "part": "wire",
+          "parts": {
+            "pace": 63.5,
+            "events": 0.1,
+            "draw": 9.4,
+            "wire": 142.4,
+            "pictures": 0.3,
+            "render": 0.7,
+            "swap": 0.3
+          },
+          "cpu_ms": 6.7,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 17.6,
+          "load": 8.8
+        },
+        {
+          "ms": 85.6,
+          "ago_s": 37.2,
+          "part": "wire",
+          "parts": {
+            "events": 1.4,
+            "draw": 2.8,
+            "wire": 78.1,
+            "pictures": 0.4,
+            "render": 2.1,
+            "swap": 0.8
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 51.6,
+          "ago_s": 18.2,
+          "part": "pace",
+          "parts": {
+            "pace": 42.2,
+            "events": 0.1,
+            "draw": 5.4,
+            "wire": 0.4,
+            "pictures": 0.4,
+            "render": 0.4,
+            "swap": 2.6
+          },
+          "cpu_ms": 0.1,
+          "preempted": 35,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.0,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 72513, up 39 s"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 16.47,
+  "mean_ms": 16.667,
+  "p50_ms": 16.674,
+  "p99_ms": 18.267,
+  "max_ms": 19.604,
+  "count": 600,
+  "over": {
+    "16.7": 283,
+    "20": 0,
+    "33.4": 0
+  },
+  "window_s": 10.0,
+  "loop_hz": 60.0,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 72513,
+      "heard_s": 0.3,
+      "said": [],
+      "frames": 2264,
+      "current_ms": 15.781,
+      "mean_ms": 16.418,
+      "p50_ms": 16.506,
+      "p99_ms": 20.389,
+      "max_ms": 23.517,
+      "count": 610,
+      "over": {
+        "16.7": 243,
+        "20": 10,
+        "33.4": 0
+      },
+      "window_s": 10.015,
+      "loop_hz": 60.91,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 1080.7,
+        "ago_s": 37.3,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=25.389s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.8,
+      "said": [
+        "froze: a frame of 821 ms, 3 s ago, most of it in wire (there, its thread's CPU 6 ms and 0 forced switches of the process; load 8.8)"
+      ],
+      "frames": 190,
+      "current_ms": 16.478,
+      "mean_ms": 21.101,
+      "p50_ms": 16.453,
+      "p99_ms": 82.321,
+      "max_ms": 820.936,
+      "count": 190,
+      "over": {
+        "16.7": 73,
+        "20": 9,
+        "33.4": 4
+      },
+      "window_s": 4.009,
+      "loop_hz": 47.39,
+      "parts": {
+        "pace": {
+          "mean_ms": 9.91,
+          "max_ms": 17.605
+        },
+        "events": {
+          "mean_ms": 0.453,
+          "max_ms": 52.711
+        },
+        "wire": {
+          "mean_ms": 5.052,
+          "max_ms": 737.049
+        },
+        "pictures": {
+          "mean_ms": 0.305,
+          "max_ms": 9.718
+        },
+        "draw": {
+          "mean_ms": 4.722,
+          "max_ms": 25.225
+        },
+        "render": {
+          "mean_ms": 0.197,
+          "max_ms": 2.654
+        },
+        "swap": {
+          "mean_ms": 0.458,
+          "max_ms": 12.439
+        },
+        "other": {
+          "mean_ms": 0.005,
+          "max_ms": 0.083
+        }
+      },
+      "hitches": [
+        {
+          "ms": 820.9,
+          "ago_s": 3.2,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 52.7,
+            "draw": 25.2,
+            "wire": 737.0,
+            "render": 2.7,
+            "swap": 3.2
+          },
+          "cpu_ms": 6.4,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 66.9,
+          "load": 8.8
+        },
+        {
+          "ms": 82.3,
+          "ago_s": 3.1,
+          "part": "wire",
+          "parts": {
+            "other": 0.1,
+            "events": 1.0,
+            "draw": 3.7,
+            "wire": 75.3,
+            "pictures": 0.4,
+            "render": 1.5,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.6,
+          "load": 8.8
+        },
+        {
+          "ms": 45.5,
+          "ago_s": 3.0,
+          "part": "wire",
+          "parts": {
+            "events": 1.1,
+            "draw": 4.9,
+            "wire": 26.7,
+            "pictures": 0.1,
+            "render": 0.2,
+            "swap": 12.4
+          },
+          "cpu_ms": 0.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 34.6,
+          "ago_s": 3.1,
+          "part": "wire",
+          "parts": {
+            "events": 0.9,
+            "draw": 4.9,
+            "wire": 28.0,
+            "pictures": 0.1,
+            "render": 0.4,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.6,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 31.9,
+          "ago_s": 3.0,
+          "part": "wire",
+          "parts": {
+            "events": 3.4,
+            "draw": 5.1,
+            "wire": 22.8,
+            "pictures": 0.1,
+            "render": 0.3,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.6,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 9.6,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 73018, up 5 s, started again 1 time (it last ended by SIGKILL)"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 14.96,
+  "mean_ms": 16.668,
+  "p50_ms": 16.675,
+  "p99_ms": 20.122,
+  "max_ms": 26.018,
+  "count": 601,
+  "over": {
+    "16.7": 266,
+    "20": 7,
+    "33.4": 0
+  },
+  "window_s": 10.017,
+  "loop_hz": 60.0,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.9,
+      "said": [
+        "froze: a frame of 821 ms, 3 s ago, most of it in wire (there, its thread's CPU 6 ms and 0 forced switches of the process; load 8.8)"
+      ],
+      "frames": 190,
+      "current_ms": 16.478,
+      "mean_ms": 21.101,
+      "p50_ms": 16.453,
+      "p99_ms": 82.321,
+      "max_ms": 820.936,
+      "count": 190,
+      "over": {
+        "16.7": 73,
+        "20": 9,
+        "33.4": 4
+      },
+      "window_s": 4.009,
+      "loop_hz": 47.39,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 820.9,
+        "ago_s": 3.2,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=30.166s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.5,
+      "said": [
+        "froze: a frame of 821 ms, 8 s ago, most of it in wire (there, its thread's CPU 6 ms and 0 forced switches of the process; load 8.8)"
+      ],
+      "frames": 494,
+      "current_ms": 15.636,
+      "mean_ms": 18.28,
+      "p50_ms": 16.457,
+      "p99_ms": 34.577,
+      "max_ms": 820.936,
+      "count": 494,
+      "over": {
+        "16.7": 196,
+        "20": 17,
+        "33.4": 5
+      },
+      "window_s": 9.03,
+      "loop_hz": 54.71,
+      "parts": {
+        "pace": {
+          "mean_ms": 9.949,
+          "max_ms": 17.605
+        },
+        "events": {
+          "mean_ms": 0.301,
+          "max_ms": 52.711
+        },
+        "wire": {
+          "mean_ms": 2.166,
+          "max_ms": 737.049
+        },
+        "pictures": {
+          "mean_ms": 0.29,
+          "max_ms": 9.718
+        },
+        "draw": {
+          "mean_ms": 4.836,
+          "max_ms": 25.225
+        },
+        "render": {
+          "mean_ms": 0.183,
+          "max_ms": 2.654
+        },
+        "swap": {
+          "mean_ms": 0.551,
+          "max_ms": 16.751
+        },
+        "other": {
+          "mean_ms": 0.004,
+          "max_ms": 0.083
+        }
+      },
+      "hitches": [
+        {
+          "ms": 820.9,
+          "ago_s": 8.2,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 52.7,
+            "draw": 25.2,
+            "wire": 737.0,
+            "render": 2.7,
+            "swap": 3.2
+          },
+          "cpu_ms": 6.4,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 66.9,
+          "load": 8.8
+        },
+        {
+          "ms": 82.3,
+          "ago_s": 8.1,
+          "part": "wire",
+          "parts": {
+            "other": 0.1,
+            "events": 1.0,
+            "draw": 3.7,
+            "wire": 75.3,
+            "pictures": 0.4,
+            "render": 1.5,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.6,
+          "load": 8.8
+        },
+        {
+          "ms": 45.5,
+          "ago_s": 8.0,
+          "part": "wire",
+          "parts": {
+            "events": 1.1,
+            "draw": 4.9,
+            "wire": 26.7,
+            "pictures": 0.1,
+            "render": 0.2,
+            "swap": 12.4
+          },
+          "cpu_ms": 0.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 35.5,
+          "ago_s": 2.4,
+          "part": "swap",
+          "parts": {
+            "pace": 9.7,
+            "events": 2.6,
+            "draw": 5.5,
+            "wire": 0.5,
+            "pictures": 0.3,
+            "render": 0.2,
+            "swap": 16.8
+          },
+          "cpu_ms": 0.3,
+          "preempted": 20,
+          "preempted_of": "process",
+          "frame_cpu_ms": 9.3,
+          "load": 8.8
+        },
+        {
+          "ms": 34.6,
+          "ago_s": 8.1,
+          "part": "wire",
+          "parts": {
+            "events": 0.9,
+            "draw": 4.9,
+            "wire": 28.0,
+            "pictures": 0.1,
+            "render": 0.4,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.6,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 73018, up 10 s, started again 1 time (it last ended by SIGKILL)"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 16.75,
+  "mean_ms": 16.666,
+  "p50_ms": 16.672,
+  "p99_ms": 20.122,
+  "max_ms": 22.949,
+  "count": 601,
+  "over": {
+    "16.7": 259,
+    "20": 7,
+    "33.4": 0
+  },
+  "window_s": 10.016,
+  "loop_hz": 60.0,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.6,
+      "said": [
+        "froze: a frame of 821 ms, 8 s ago, most of it in wire (there, its thread's CPU 6 ms and 0 forced switches of the process; load 8.8)"
+      ],
+      "frames": 494,
+      "current_ms": 15.636,
+      "mean_ms": 18.28,
+      "p50_ms": 16.457,
+      "p99_ms": 34.577,
+      "max_ms": 820.936,
+      "count": 494,
+      "over": {
+        "16.7": 196,
+        "20": 17,
+        "33.4": 5
+      },
+      "window_s": 9.03,
+      "loop_hz": 54.71,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 820.9,
+        "ago_s": 8.2,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=34.915s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.2,
+      "said": [],
+      "frames": 802,
+      "current_ms": 15.194,
+      "mean_ms": 16.45,
+      "p50_ms": 16.482,
+      "p99_ms": 20.269,
+      "max_ms": 35.54,
+      "count": 608,
+      "over": {
+        "16.7": 246,
+        "20": 10,
+        "33.4": 1
+      },
+      "window_s": 10.001,
+      "loop_hz": 60.79,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.079,
+          "max_ms": 14.259
+        },
+        "events": {
+          "mean_ms": 0.132,
+          "max_ms": 15.511
+        },
+        "wire": {
+          "mean_ms": 0.353,
+          "max_ms": 0.618
+        },
+        "pictures": {
+          "mean_ms": 0.28,
+          "max_ms": 0.697
+        },
+        "draw": {
+          "mean_ms": 4.904,
+          "max_ms": 5.569
+        },
+        "render": {
+          "mean_ms": 0.172,
+          "max_ms": 0.441
+        },
+        "swap": {
+          "mean_ms": 0.525,
+          "max_ms": 16.751
+        },
+        "other": {
+          "mean_ms": 0.004,
+          "max_ms": 0.023
+        }
+      },
+      "hitches": [
+        {
+          "ms": 820.9,
+          "ago_s": 13.3,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 52.7,
+            "draw": 25.2,
+            "wire": 737.0,
+            "render": 2.7,
+            "swap": 3.2
+          },
+          "cpu_ms": 6.4,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 66.9,
+          "load": 8.8
+        },
+        {
+          "ms": 82.3,
+          "ago_s": 13.2,
+          "part": "wire",
+          "parts": {
+            "other": 0.1,
+            "events": 1.0,
+            "draw": 3.7,
+            "wire": 75.3,
+            "pictures": 0.4,
+            "render": 1.5,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.6,
+          "load": 8.8
+        },
+        {
+          "ms": 45.5,
+          "ago_s": 13.1,
+          "part": "wire",
+          "parts": {
+            "events": 1.1,
+            "draw": 4.9,
+            "wire": 26.7,
+            "pictures": 0.1,
+            "render": 0.2,
+            "swap": 12.4
+          },
+          "cpu_ms": 0.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 35.5,
+          "ago_s": 7.4,
+          "part": "swap",
+          "parts": {
+            "pace": 9.7,
+            "events": 2.6,
+            "draw": 5.5,
+            "wire": 0.5,
+            "pictures": 0.3,
+            "render": 0.2,
+            "swap": 16.8
+          },
+          "cpu_ms": 0.3,
+          "preempted": 20,
+          "preempted_of": "process",
+          "frame_cpu_ms": 9.3,
+          "load": 8.8
+        },
+        {
+          "ms": 34.6,
+          "ago_s": 13.2,
+          "part": "wire",
+          "parts": {
+            "events": 0.9,
+            "draw": 4.9,
+            "wire": 28.0,
+            "pictures": 0.1,
+            "render": 0.4,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.6,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 73018, up 15 s, started again 1 time (it last ended by SIGKILL)"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 16.691,
+  "mean_ms": 16.667,
+  "p50_ms": 16.672,
+  "p99_ms": 19.091,
+  "max_ms": 22.007,
+  "count": 601,
+  "over": {
+    "16.7": 273,
+    "20": 5,
+    "33.4": 0
+  },
+  "window_s": 10.017,
+  "loop_hz": 60.0,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.4,
+      "said": [],
+      "frames": 802,
+      "current_ms": 15.194,
+      "mean_ms": 16.45,
+      "p50_ms": 16.482,
+      "p99_ms": 20.269,
+      "max_ms": 35.54,
+      "count": 608,
+      "over": {
+        "16.7": 246,
+        "20": 10,
+        "33.4": 1
+      },
+      "window_s": 10.001,
+      "loop_hz": 60.79,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 820.9,
+        "ago_s": 13.3,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=39.699s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 1.0,
+      "said": [],
+      "frames": 1047,
+      "current_ms": 16.496,
+      "mean_ms": 16.409,
+      "p50_ms": 16.499,
+      "p99_ms": 19.706,
+      "max_ms": 25.239,
+      "count": 610,
+      "over": {
+        "16.7": 247,
+        "20": 5,
+        "33.4": 0
+      },
+      "window_s": 10.01,
+      "loop_hz": 60.94,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.161,
+          "max_ms": 14.65
+        },
+        "events": {
+          "mean_ms": 0.078,
+          "max_ms": 0.251
+        },
+        "wire": {
+          "mean_ms": 0.352,
+          "max_ms": 0.7
+        },
+        "pictures": {
+          "mean_ms": 0.284,
+          "max_ms": 0.697
+        },
+        "draw": {
+          "mean_ms": 4.906,
+          "max_ms": 5.612
+        },
+        "render": {
+          "mean_ms": 0.173,
+          "max_ms": 0.46
+        },
+        "swap": {
+          "mean_ms": 0.451,
+          "max_ms": 5.875
+        },
+        "other": {
+          "mean_ms": 0.004,
+          "max_ms": 0.02
+        }
+      },
+      "hitches": [
+        {
+          "ms": 820.9,
+          "ago_s": 17.3,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 52.7,
+            "draw": 25.2,
+            "wire": 737.0,
+            "render": 2.7,
+            "swap": 3.2
+          },
+          "cpu_ms": 6.4,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 66.9,
+          "load": 8.8
+        },
+        {
+          "ms": 82.3,
+          "ago_s": 17.2,
+          "part": "wire",
+          "parts": {
+            "other": 0.1,
+            "events": 1.0,
+            "draw": 3.7,
+            "wire": 75.3,
+            "pictures": 0.4,
+            "render": 1.5,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.6,
+          "load": 8.8
+        },
+        {
+          "ms": 45.5,
+          "ago_s": 17.1,
+          "part": "wire",
+          "parts": {
+            "events": 1.1,
+            "draw": 4.9,
+            "wire": 26.7,
+            "pictures": 0.1,
+            "render": 0.2,
+            "swap": 12.4
+          },
+          "cpu_ms": 0.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 35.5,
+          "ago_s": 11.4,
+          "part": "swap",
+          "parts": {
+            "pace": 9.7,
+            "events": 2.6,
+            "draw": 5.5,
+            "wire": 0.5,
+            "pictures": 0.3,
+            "render": 0.2,
+            "swap": 16.8
+          },
+          "cpu_ms": 0.3,
+          "preempted": 20,
+          "preempted_of": "process",
+          "frame_cpu_ms": 9.3,
+          "load": 8.8
+        },
+        {
+          "ms": 34.6,
+          "ago_s": 17.2,
+          "part": "wire",
+          "parts": {
+            "events": 0.9,
+            "draw": 4.9,
+            "wire": 28.0,
+            "pictures": 0.1,
+            "render": 0.4,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.6,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 73018, up 20 s, started again 1 time (it last ended by SIGKILL)"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 16.326,
+  "mean_ms": 16.666,
+  "p50_ms": 16.674,
+  "p99_ms": 19.219,
+  "max_ms": 22.007,
+  "count": 601,
+  "over": {
+    "16.7": 285,
+    "20": 3,
+    "33.4": 0
+  },
+  "window_s": 10.016,
+  "loop_hz": 60.0,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.1,
+      "said": [],
+      "frames": 1108,
+      "current_ms": 15.436,
+      "mean_ms": 16.41,
+      "p50_ms": 16.502,
+      "p99_ms": 19.59,
+      "max_ms": 25.239,
+      "count": 610,
+      "over": {
+        "16.7": 243,
+        "20": 5,
+        "33.4": 0
+      },
+      "window_s": 10.01,
+      "loop_hz": 60.94,
+      "stalest": {
+        "read": "library",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 820.9,
+        "ago_s": 18.3,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=44.414s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.7,
+      "said": [],
+      "frames": 1353,
+      "current_ms": 16.017,
+      "mean_ms": 16.441,
+      "p50_ms": 16.504,
+      "p99_ms": 19.794,
+      "max_ms": 23.891,
+      "count": 609,
+      "over": {
+        "16.7": 239,
+        "20": 6,
+        "33.4": 0
+      },
+      "window_s": 10.013,
+      "loop_hz": 60.82,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.25,
+          "max_ms": 15.441
+        },
+        "events": {
+          "mean_ms": 0.073,
+          "max_ms": 0.251
+        },
+        "wire": {
+          "mean_ms": 0.352,
+          "max_ms": 0.795
+        },
+        "pictures": {
+          "mean_ms": 0.282,
+          "max_ms": 0.643
+        },
+        "draw": {
+          "mean_ms": 4.9,
+          "max_ms": 5.684
+        },
+        "render": {
+          "mean_ms": 0.174,
+          "max_ms": 0.46
+        },
+        "swap": {
+          "mean_ms": 0.406,
+          "max_ms": 5.326
+        },
+        "other": {
+          "mean_ms": 0.004,
+          "max_ms": 0.012
+        }
+      },
+      "hitches": [
+        {
+          "ms": 820.9,
+          "ago_s": 22.3,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 52.7,
+            "draw": 25.2,
+            "wire": 737.0,
+            "render": 2.7,
+            "swap": 3.2
+          },
+          "cpu_ms": 6.4,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 66.9,
+          "load": 8.8
+        },
+        {
+          "ms": 82.3,
+          "ago_s": 22.2,
+          "part": "wire",
+          "parts": {
+            "other": 0.1,
+            "events": 1.0,
+            "draw": 3.7,
+            "wire": 75.3,
+            "pictures": 0.4,
+            "render": 1.5,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.6,
+          "load": 8.8
+        },
+        {
+          "ms": 45.5,
+          "ago_s": 22.1,
+          "part": "wire",
+          "parts": {
+            "events": 1.1,
+            "draw": 4.9,
+            "wire": 26.7,
+            "pictures": 0.1,
+            "render": 0.2,
+            "swap": 12.4
+          },
+          "cpu_ms": 0.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 35.5,
+          "ago_s": 16.5,
+          "part": "swap",
+          "parts": {
+            "pace": 9.7,
+            "events": 2.6,
+            "draw": 5.5,
+            "wire": 0.5,
+            "pictures": 0.3,
+            "render": 0.2,
+            "swap": 16.8
+          },
+          "cpu_ms": 0.3,
+          "preempted": 20,
+          "preempted_of": "process",
+          "frame_cpu_ms": 9.3,
+          "load": 8.8
+        },
+        {
+          "ms": 34.6,
+          "ago_s": 22.2,
+          "part": "wire",
+          "parts": {
+            "events": 0.9,
+            "draw": 4.9,
+            "wire": 28.0,
+            "pictures": 0.1,
+            "render": 0.4,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.6,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "library",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 73018, up 24 s, started again 1 time (it last ended by SIGKILL)"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 16.477,
+  "mean_ms": 16.667,
+  "p50_ms": 16.675,
+  "p99_ms": 18.893,
+  "max_ms": 20.086,
+  "count": 600,
+  "over": {
+    "16.7": 280,
+    "20": 1,
+    "33.4": 0
+  },
+  "window_s": 10.0,
+  "loop_hz": 60.0,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.8,
+      "said": [],
+      "frames": 1353,
+      "current_ms": 16.017,
+      "mean_ms": 16.441,
+      "p50_ms": 16.504,
+      "p99_ms": 19.794,
+      "max_ms": 23.891,
+      "count": 609,
+      "over": {
+        "16.7": 239,
+        "20": 6,
+        "33.4": 0
+      },
+      "window_s": 10.013,
+      "loop_hz": 60.82,
+      "stalest": {
+        "read": "library",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 820.9,
+        "ago_s": 22.3,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=49.165s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.4,
+      "said": [],
+      "frames": 1658,
+      "current_ms": 15.797,
+      "mean_ms": 16.465,
+      "p50_ms": 16.489,
+      "p99_ms": 20.206,
+      "max_ms": 23.891,
+      "count": 608,
+      "over": {
+        "16.7": 230,
+        "20": 8,
+        "33.4": 0
+      },
+      "window_s": 10.011,
+      "loop_hz": 60.73,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.243,
+          "max_ms": 15.441
+        },
+        "events": {
+          "mean_ms": 0.072,
+          "max_ms": 0.261
+        },
+        "wire": {
+          "mean_ms": 0.356,
+          "max_ms": 0.795
+        },
+        "pictures": {
+          "mean_ms": 0.282,
+          "max_ms": 0.657
+        },
+        "draw": {
+          "mean_ms": 4.92,
+          "max_ms": 5.684
+        },
+        "render": {
+          "mean_ms": 0.173,
+          "max_ms": 0.435
+        },
+        "swap": {
+          "mean_ms": 0.413,
+          "max_ms": 5.326
+        },
+        "other": {
+          "mean_ms": 0.005,
+          "max_ms": 0.015
+        }
+      },
+      "hitches": [
+        {
+          "ms": 820.9,
+          "ago_s": 27.3,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 52.7,
+            "draw": 25.2,
+            "wire": 737.0,
+            "render": 2.7,
+            "swap": 3.2
+          },
+          "cpu_ms": 6.4,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 66.9,
+          "load": 8.8
+        },
+        {
+          "ms": 82.3,
+          "ago_s": 27.3,
+          "part": "wire",
+          "parts": {
+            "other": 0.1,
+            "events": 1.0,
+            "draw": 3.7,
+            "wire": 75.3,
+            "pictures": 0.4,
+            "render": 1.5,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.6,
+          "load": 8.8
+        },
+        {
+          "ms": 45.5,
+          "ago_s": 27.2,
+          "part": "wire",
+          "parts": {
+            "events": 1.1,
+            "draw": 4.9,
+            "wire": 26.7,
+            "pictures": 0.1,
+            "render": 0.2,
+            "swap": 12.4
+          },
+          "cpu_ms": 0.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 35.5,
+          "ago_s": 21.5,
+          "part": "swap",
+          "parts": {
+            "pace": 9.7,
+            "events": 2.6,
+            "draw": 5.5,
+            "wire": 0.5,
+            "pictures": 0.3,
+            "render": 0.2,
+            "swap": 16.8
+          },
+          "cpu_ms": 0.3,
+          "preempted": 20,
+          "preempted_of": "process",
+          "frame_cpu_ms": 9.3,
+          "load": 8.8
+        },
+        {
+          "ms": 34.6,
+          "ago_s": 27.2,
+          "part": "wire",
+          "parts": {
+            "events": 0.9,
+            "draw": 4.9,
+            "wire": 28.0,
+            "pictures": 0.1,
+            "render": 0.4,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.6,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "graph",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 73018, up 29 s, started again 1 time (it last ended by SIGKILL)"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 18.03,
+  "mean_ms": 16.67,
+  "p50_ms": 16.673,
+  "p99_ms": 18.691,
+  "max_ms": 20.605,
+  "count": 600,
+  "over": {
+    "16.7": 279,
+    "20": 1,
+    "33.4": 0
+  },
+  "window_s": 10.002,
+  "loop_hz": 59.99,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.5,
+      "said": [],
+      "frames": 1658,
+      "current_ms": 15.797,
+      "mean_ms": 16.465,
+      "p50_ms": 16.489,
+      "p99_ms": 20.206,
+      "max_ms": 23.891,
+      "count": 608,
+      "over": {
+        "16.7": 230,
+        "20": 8,
+        "33.4": 0
+      },
+      "window_s": 10.011,
+      "loop_hz": 60.73,
+      "stalest": {
+        "read": "graph",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 820.9,
+        "ago_s": 27.3,
+        "part": "wire"
+      }
+    }
+  ]
+}
+
+=== t=53.914s
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.1,
+      "said": [],
+      "frames": 1964,
+      "current_ms": 15.93,
+      "mean_ms": 16.458,
+      "p50_ms": 16.51,
+      "p99_ms": 19.938,
+      "max_ms": 23.004,
+      "count": 608,
+      "over": {
+        "16.7": 235,
+        "20": 6,
+        "33.4": 0
+      },
+      "window_s": 10.007,
+      "loop_hz": 60.76,
+      "parts": {
+        "pace": {
+          "mean_ms": 10.206,
+          "max_ms": 14.689
+        },
+        "events": {
+          "mean_ms": 0.072,
+          "max_ms": 0.795
+        },
+        "wire": {
+          "mean_ms": 0.358,
+          "max_ms": 0.713
+        },
+        "pictures": {
+          "mean_ms": 0.277,
+          "max_ms": 0.657
+        },
+        "draw": {
+          "mean_ms": 4.907,
+          "max_ms": 5.888
+        },
+        "render": {
+          "mean_ms": 0.173,
+          "max_ms": 0.435
+        },
+        "swap": {
+          "mean_ms": 0.461,
+          "max_ms": 6.216
+        },
+        "other": {
+          "mean_ms": 0.005,
+          "max_ms": 0.015
+        }
+      },
+      "hitches": [
+        {
+          "ms": 820.9,
+          "ago_s": 32.4,
+          "part": "wire",
+          "parts": {
+            "pace": 0.1,
+            "events": 52.7,
+            "draw": 25.2,
+            "wire": 737.0,
+            "render": 2.7,
+            "swap": 3.2
+          },
+          "cpu_ms": 6.4,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 66.9,
+          "load": 8.8
+        },
+        {
+          "ms": 82.3,
+          "ago_s": 32.3,
+          "part": "wire",
+          "parts": {
+            "other": 0.1,
+            "events": 1.0,
+            "draw": 3.7,
+            "wire": 75.3,
+            "pictures": 0.4,
+            "render": 1.5,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.9,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.6,
+          "load": 8.8
+        },
+        {
+          "ms": 45.5,
+          "ago_s": 32.2,
+          "part": "wire",
+          "parts": {
+            "events": 1.1,
+            "draw": 4.9,
+            "wire": 26.7,
+            "pictures": 0.1,
+            "render": 0.2,
+            "swap": 12.4
+          },
+          "cpu_ms": 0.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        },
+        {
+          "ms": 35.5,
+          "ago_s": 26.5,
+          "part": "swap",
+          "parts": {
+            "pace": 9.7,
+            "events": 2.6,
+            "draw": 5.5,
+            "wire": 0.5,
+            "pictures": 0.3,
+            "render": 0.2,
+            "swap": 16.8
+          },
+          "cpu_ms": 0.3,
+          "preempted": 20,
+          "preempted_of": "process",
+          "frame_cpu_ms": 9.3,
+          "load": 8.8
+        },
+        {
+          "ms": 34.6,
+          "ago_s": 32.3,
+          "part": "wire",
+          "parts": {
+            "events": 0.9,
+            "draw": 4.9,
+            "wire": 28.0,
+            "pictures": 0.1,
+            "render": 0.4,
+            "swap": 0.3
+          },
+          "cpu_ms": 0.6,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.1,
+          "load": 8.8
+        }
+      ],
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "its own process, pid 73018, up 34 s, started again 1 time (it last ended by SIGKILL)"
+}
+
+--- frames
+{
+  "of": "engine",
+  "current_ms": 16.739,
+  "mean_ms": 16.667,
+  "p50_ms": 16.672,
+  "p99_ms": 18.368,
+  "max_ms": 20.605,
+  "count": 601,
+  "over": {
+    "16.7": 278,
+    "20": 2,
+    "33.4": 0
+  },
+  "window_s": 10.017,
+  "loop_hz": 60.0,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.3",
+      "pid": 73018,
+      "heard_s": 0.3,
+      "said": [],
+      "frames": 1964,
+      "current_ms": 15.93,
+      "mean_ms": 16.458,
+      "p50_ms": 16.51,
+      "p99_ms": 19.938,
+      "max_ms": 23.004,
+      "count": 608,
+      "over": {
+        "16.7": 235,
+        "20": 6,
+        "33.4": 0
+      },
+      "window_s": 10.007,
+      "loop_hz": 60.76,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 820.9,
+        "ago_s": 32.4,
+        "part": "wire"
+      }
+    }
+  ]
+}
+

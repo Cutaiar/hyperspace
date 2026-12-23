@@ -1,0 +1,46 @@
+objc[76507]: Class GLFWHelper is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x109775150) and /Users/dallman/antigrav_repos/hyperspace/.claude/worktrees/panel-harness/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x109d4d260). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[76507]: Class GLFWApplicationDelegate is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x1097751a0) and /Users/dallman/antigrav_repos/hyperspace/.claude/worktrees/panel-harness/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x109d4d2b0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[76507]: Class GLFWWindowDelegate is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x1097751c8) and /Users/dallman/antigrav_repos/hyperspace/.claude/worktrees/panel-harness/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x109d4d2d8). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[76507]: Class GLFWContentView is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x109775218) and /Users/dallman/antigrav_repos/hyperspace/.claude/worktrees/panel-harness/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x109d4d328). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+objc[76507]: Class GLFWWindow is implemented in both /opt/homebrew/Cellar/glfw/3.5.1/lib/libglfw.3.5.dylib (0x109775290) and /Users/dallman/antigrav_repos/hyperspace/.claude/worktrees/panel-harness/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib (0x109d4d3a0). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+2026-12-23 13:21:40.030 Python[76507:281555628] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+harness: {"turn": 0}
+harness: {"section": "selection", "first_reads": 0, "longest_ms": 17.1, "settled_ms": 0.0}
+harness: {"section": "loadable", "first_reads": 5, "longest_ms": 85.5, "settled_ms": 85.6}
+harness: {"section": "seq", "first_reads": 72, "longest_ms": 743.5, "settled_ms": 862.4}
+harness: {"section": "hands", "first_reads": 82, "longest_ms": 933.8, "settled_ms": 1028.8}
+harness: {"section": "routing", "first_reads": 11, "longest_ms": 158.0, "settled_ms": 238.0}
+harness: {"section": "audio", "first_reads": 7, "longest_ms": 81.1, "settled_ms": 145.8}
+harness: {"section": "output", "first_reads": 8, "longest_ms": 111.3, "settled_ms": 187.2}
+harness: {"section": "system", "first_reads": 8, "longest_ms": 132.6, "settled_ms": 183.7}
+harness: {"section": "players", "first_reads": 1, "longest_ms": 66.9, "settled_ms": 32.4}
+harness: {"turn": 1}
+harness: {"section": "selection", "first_reads": 0, "longest_ms": 17.3, "settled_ms": 0.0}
+harness: {"section": "loadable", "first_reads": 4, "longest_ms": 129.5, "settled_ms": 129.5}
+harness: {"section": "seq", "first_reads": 71, "longest_ms": 764.0, "settled_ms": 830.4}
+harness: {"section": "hands", "first_reads": 78, "longest_ms": 860.8, "settled_ms": 930.2}
+harness: {"section": "routing", "first_reads": 11, "longest_ms": 195.2, "settled_ms": 343.0}
+harness: {"section": "audio", "first_reads": 6, "longest_ms": 80.6, "settled_ms": 145.6}
+harness: {"section": "output", "first_reads": 8, "longest_ms": 146.0, "settled_ms": 227.4}
+harness: {"section": "system", "first_reads": 8, "longest_ms": 129.2, "settled_ms": 210.0}
+harness: {"section": "players", "first_reads": 1, "longest_ms": 113.3, "settled_ms": 49.9}
+harness: {"turn": 2}
+harness: {"section": "selection", "first_reads": 0, "longest_ms": 17.5, "settled_ms": 0.0}
+harness: {"section": "loadable", "first_reads": 4, "longest_ms": 97.2, "settled_ms": 97.0}
+harness: {"section": "seq", "first_reads": 71, "longest_ms": 711.3, "settled_ms": 793.0}
+harness: {"section": "hands", "first_reads": 78, "longest_ms": 816.6, "settled_ms": 916.6}
+harness: {"section": "routing", "first_reads": 11, "longest_ms": 119.2, "settled_ms": 201.9}
+harness: {"section": "audio", "first_reads": 6, "longest_ms": 112.8, "settled_ms": 211.1}
+harness: {"section": "output", "first_reads": 8, "longest_ms": 145.2, "settled_ms": 242.7}
+harness: {"section": "system", "first_reads": 8, "longest_ms": 161.0, "settled_ms": 260.5}
+harness: {"section": "players", "first_reads": 1, "longest_ms": 81.5, "settled_ms": 64.4}
+harness: {"turn": 3}
+harness: {"section": "selection", "first_reads": 0, "longest_ms": 17.3, "settled_ms": 0.0}
+harness: {"section": "loadable", "first_reads": 4, "longest_ms": 114.1, "settled_ms": 114.1}
+harness: {"section": "seq", "first_reads": 71, "longest_ms": 794.7, "settled_ms": 891.4}
+harness: {"section": "hands", "first_reads": 78, "longest_ms": 944.3, "settled_ms": 1025.6}
+harness: {"section": "routing", "first_reads": 11, "longest_ms": 155.2, "settled_ms": 236.2}
+harness: {"section": "audio", "first_reads": 6, "longest_ms": 113.6, "settled_ms": 210.9}
+harness: {"section": "output", "first_reads": 8, "longest_ms": 130.3, "settled_ms": 196.0}
+harness: {"section": "system", "first_reads": 8, "longest_ms": 119.7, "settled_ms": 194.4}
+harness: {"section": "players", "first_reads": 1, "longest_ms": 62.2, "settled_ms": 32.5}

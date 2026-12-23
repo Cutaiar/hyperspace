@@ -1,0 +1,13 @@
+2026-12-23 13:14:55.368 Python[72492:281527110] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+*** Recognized (0x6f) family*** (30 cols X 22 rows)
+multitouch: 1 trackpad read under the gesture recognizer, aspect 0.615 — GRAPH pans and zooms together
+mandel: searching in Python, slower: hs_mandel is not built (run tools/build_mandel.sh)
+totem: on — YZ · XZ · XY
+dream: mps · alias copy path · fp32 · weights /Users/dallman/Hyperspace/weights
+panel: started, pid 72513
+2026-12-23 13:14:57.871 Python[72513:281527438] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+library: patch/kinetic/kinetic-tunnel: 7 unknown id(s): combine.1.speed, fade.1.speed, line.1.speed, rings.1.speed…
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 3 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
+panel: pid 72513 crashed (SIGKILL)
+panel: started again, pid 73018 (the last ended by SIGKILL)
+2026-12-23 13:15:38.153 Python[73018:281530398] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState

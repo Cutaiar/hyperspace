@@ -1,0 +1,15 @@
+from hyperspace import ui_pane
+
+
+def script(d, panel, h):
+    for turn in range(4):
+        h.note(turn=turn)
+        for key in ui_pane.KEYS:
+            yield from h.section(key)
+            yield from d.wait(30)
+        yield from h.chord("cmd+p")
+        yield from d.wait(10)
+        yield from d.type("a")
+        yield from d.wait(60)
+        yield from h.chord("esc")
+        yield from d.wait(20)
