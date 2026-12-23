@@ -26,7 +26,7 @@ PATH = Path(__file__).resolve().parent.parent / "native" / "hs_body" / "out" / _
 
 _F, _I, _N = C.c_double, C.c_int32, C.c_size_t
 JOINTS, TUBES, TERMS, LINKS, PAIRS, LIMBS = 15, 14, 9, 26, 27, 4     # the library's own sizes
-_Pose = _F * (3 * JOINTS)
+COORDS = 3 * JOINTS       # a pose, as the numbers it crosses as
 
 
 class Rules(C.Structure):
@@ -40,7 +40,7 @@ class Rules(C.Structure):
         "limits_cone", "limits_gain", "collisions_touch", "collisions_gain", "match_far",
         "match_good", "match_span", "match_near", "limb_weak", "limb_stray", "stray_gap")] + [
             ("tube_samples", _F * 4), ("free_samples", _F * 6), ("link_k", _F * LINKS),
-            ("link_len", _F * LINKS), ("speed", _F * JOINTS), ("rest", _Pose),
+            ("link_len", _F * LINKS), ("speed", _F * JOINTS), ("rest", _F * COORDS),
             ("tube_a", _I * TUBES), ("tube_b", _I * TUBES), ("link_a", _I * LINKS),
             ("link_b", _I * LINKS), ("collide", _I * (2 * PAIRS)), ("limbs", _I * (5 * LIMBS)),
             ("core", _I * 6), ("rest_joints", _I * 9)] + [
@@ -62,7 +62,7 @@ class Scene(C.Structure):
 
     _fields_ = [("centroids", C.c_void_p), ("counts", C.c_void_p), ("count", _N),
                 ("depth", C.c_void_p), ("depth_h", _N), ("depth_w", _N), ("view", C.POINTER(View)),
-                ("sizes", _F * TUBES), ("predicted", _Pose), ("previous", _Pose),
+                ("sizes", _F * TUBES), ("predicted", _F * COORDS), ("previous", _F * COORDS),
                 ("dt", _F), ("height", _F), ("hand", _F)]
 
 
@@ -85,11 +85,11 @@ def _load(path: Path) -> tuple[C.CDLL | None, str]:
     for name, args in (
             ("foreground", [to(Rules), to(View), to(Grid), at, at, _N, at]),
             ("voxels", [at, _N, _F, at, at]),
-            ("near_tubes", [to(Rules), at, _N, to(_Pose), to(_F * TUBES), _F, at]),
-            ("search_limbs", [to(Rules), to(Scene), at, _N, at, _N, to(_Pose)]),
-            ("settle", [to(Rules), to(Scene), to(_F * TERMS), _I, _F, _F, to(_Pose), to(_F * TERMS)]),
-            ("confidence", [to(Rules), to(Scene), to(_Pose), to(Match)]),
-            ("weak_limbs", [to(Rules), to(Scene), to(_Pose), to(_F * JOINTS)])):
+            ("near_tubes", [to(Rules), at, _N, to(_F * COORDS), to(_F * TUBES), _F, at]),
+            ("search_limbs", [to(Rules), to(Scene), at, _N, at, _N, to(_F * COORDS)]),
+            ("settle", [to(Rules), to(Scene), to(_F * TERMS), _I, _F, _F, to(_F * COORDS), to(_F * TERMS)]),
+            ("confidence", [to(Rules), to(Scene), to(_F * COORDS), to(Match)]),
+            ("weak_limbs", [to(Rules), to(Scene), to(_F * COORDS), to(_F * JOINTS)])):
         fn = getattr(lib, f"hb_{name}")
         fn.restype, fn.argtypes = C.c_int64, args
     return lib, ""
@@ -144,7 +144,7 @@ def _filled(kind, a):
 
 
 def _pose(p) -> C.Array:
-    return _filled(_Pose, p)
+    return _filled(_F * COORDS, p)
 
 
 def _joints(p: C.Array) -> np.ndarray:
