@@ -18,6 +18,7 @@ from support.ui_shell import (
     page_frame,
     rig,  # noqa: F401 — the headless panel fixture
 )
+from support.wire import inner
 from wiredframe import Shows, wiring
 
 from hyperspace import app, devices, frametimes, graphview, ui, ui_graph, ui_system
@@ -177,7 +178,7 @@ def test_a_panel_process_shows_its_own_frames_beside_the_engines_and_says_when_t
     ring = frametimes.FrameTimes()
     for _ in range(30):
         ring.add(0.0167)
-    rig.panel.client.api.frames = ring
+    inner(rig.panel.client.api).frames = ring
     frame(rig.panel, "system")
     assert "Frame time" in said and "Panel frame" not in said       # drawn by the engine: one loop, one card
 
