@@ -7,6 +7,7 @@ folder a whole file is moved into."""
 
 from __future__ import annotations
 
+import queue
 import threading
 import time
 from itertools import pairwise
@@ -467,3 +468,32 @@ def test_a_recording_whose_encoder_still_loads_starts_when_it_is_in_and_drops_no
     w = rec._finishing[0]
     w.thread.join(20)
     assert not w.error and rec.dropped == 0 and 28 <= w.frames <= 31
+
+
+def test_the_sound_heard_while_the_encoder_loads_is_no_part_of_the_clip():
+    class Capture:
+        def __init__(self):
+            self.blocks = []
+
+        def drain(self):
+            got, self.blocks = self.blocks, []
+            return np.concatenate(got) if got else np.empty((0, 1), np.float32), 48000.0
+
+    rec = Recorder()
+    cap = rec._capture = Capture()
+    jobs = queue.Queue()
+    rec._writer = SimpleNamespace(sound=True, ready=threading.Event(), preset=preset_of("hd"), jobs=jobs,
+                                  error="")
+    rec.on, rec.audio = True, "device:mic"
+    for _ in range(3):
+        cap.blocks.append(np.full((480, 1), 0.9, np.float32))     # a clap before the clip
+        rec.hear(None)
+    assert jobs.empty() and rec.status == record.STARTING
+    cap.blocks.append(np.full((480, 1), 0.9, np.float32))
+    rec._writer.ready.set()
+    rec.hear(None)                                                 # the clip starts: the backlog goes
+    assert jobs.empty() and rec.status == "recording"
+    cap.blocks.append(np.full((480, 1), 0.1, np.float32))
+    rec.hear(None)
+    (kind, got, _rate) = jobs.get_nowait()
+    assert kind == "a" and len(got) == 480 and float(got.max()) == pytest.approx(0.1)

@@ -898,6 +898,8 @@ class Recorder:
         if self.status == STARTING:
             self._pace, self._heard = Pace(w.preset.fps), None
             self._started, self.status = self.clock(), "recording"
+            if self._capture is not None:
+                self._capture.drain()        # the sound heard while it loaded: the clip starts now
         return True
 
     def _hand(self, k: int, slot: int) -> None:
@@ -919,7 +921,11 @@ class Recorder:
         frame, after the engine's `step`. An absent source is silence for
         the time since the last frame."""
         w = self._writer
-        if not self.on or w is None or not w.sound or not self._ready():
+        if not self.on or w is None or not w.sound:
+            return
+        if not self._ready():
+            if self._capture is not None:
+                self._capture.drain()        # what it heard before the clip starts is no part of it
             return
         now = self.clock()
         dt = 0.0 if self._heard is None else now - self._heard
