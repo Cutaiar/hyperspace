@@ -440,3 +440,39 @@ def test_a_panel_process_takes_in_a_saved_panel_module_and_says_a_save_that_does
     r.next = "swap"
     host.reload(r)
     assert host.panel.hot_error == "panel.draw: KeyError: 'x'"          # a page's own error stays
+
+
+def test_a_panel_process_re_classes_its_key_reader_rows_and_layout_and_builds_the_panel_as_reloaded(
+        tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from hyperspace import panelmain, ui, ui_client, ui_keys, ui_nav
+
+    host = panelmain.PanelHost(tmp_path)
+    host.reader = ui_keys.Reader(None, get_key=lambda w, k: 0)
+    layout = ui_client.Layout()
+    held = NS(layout=layout)
+    assert ui_client.PanelClient.targets(held) == [(held, "ui_client", "PanelClient"),
+                                                   (layout, "ui_client", "Layout")]
+    client = NS(targets=lambda: [("client", "ui_client", "PanelClient"), (layout, "ui_client", "Layout")])
+    nav = ui_nav.Table.load(None)
+    host.panel = NS(hot_error="")
+    host.panel.__dict__.update(client=client, nav=nav)
+    got = host.targets()
+    assert (host.reader, "ui_keys", "Reader") in got and (layout, "ui_client", "Layout") in got
+    assert (nav, "ui_nav", "Table") in got and all((r, "ui_nav", "Row") in got for r in nav.rows)
+
+    class Reloaded(ui.Panel):           # `ui` as a reload before the first connection leaves it
+        pass
+    monkeypatch.setattr(ui, "Panel", Reloaded)
+    built = []
+    monkeypatch.setattr(Reloaded, "__init__", lambda self, *a, **k: built.append(type(self)))
+    monkeypatch.setattr(panelmain.Connection, "connect", classmethod(lambda cls, *a, **k: NS(
+        id="panel", role="panel", welcome={}, reads=frozenset())))
+    monkeypatch.setattr(panelmain, "RemoteSurface", lambda conn, pics: NS(say_frames=lambda doc: None))
+    monkeypatch.setattr(panelmain, "RemoteDevice", lambda conn: NS())
+    monkeypatch.setattr(panelmain.ui_client, "PanelClient", lambda *a, **k: NS())
+    fresh = panelmain.PanelHost(tmp_path)
+    monkeypatch.setattr(fresh.times, "wrap", lambda *a, **k: None)
+    monkeypatch.setattr(fresh.times, "timed", lambda stage, fn: fn)
+    assert fresh.connect() and built == [Reloaded]

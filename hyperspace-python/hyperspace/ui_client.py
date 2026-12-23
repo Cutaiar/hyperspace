@@ -1163,8 +1163,10 @@ class PanelClient:
         self.said = reply.refusal.words if not reply.ok and reply.refusal is not None else ""
 
     def targets(self) -> list[tuple]:
-        """The hot reloader's swap target: this client."""
-        return [(self, "ui_client", "PanelClient")]
+        """The hot reloader's swap targets: this client and its GRAPH layout."""
+        layout = self.__dict__.get("layout")
+        return [(self, "ui_client", "PanelClient"),
+                *([(layout, "ui_client", "Layout")] if layout is not None else [])]
 
 
 class Asked:

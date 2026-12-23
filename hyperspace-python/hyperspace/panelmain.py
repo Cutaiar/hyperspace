@@ -100,6 +100,7 @@ from . import (
     glfwreads,
     placement,
     replay,
+    ui,
     ui_client,
     ui_keys,
     ui_media,
@@ -162,6 +163,7 @@ class PanelHost:
         self.folder, self.supervised = folder, supervised
         self.pictures = pictures
         self.keys, self.made = keys, made
+        self.reader: Any = None             # the window's key reader, when this process made it
         self.conn: Connection | None = None
         self.api: RemoteSurface | None = None
         self.panel: Panel | None = None
@@ -194,7 +196,7 @@ class PanelHost:
         self.connects += 1
         self.say_frames(now=True)           # who this panel is, before a first frame that may be long
         if self.panel is None:
-            self.panel = Panel(None, None, client=client)
+            self.panel = ui.Panel(None, None, client=client)     # the class as reloaded, if it was
             self.panel.__dict__["own_frames"] = self.times    # SYSTEM's panel card
             if self.made is not None:
                 self.made(self.panel)
@@ -227,9 +229,13 @@ class PanelHost:
             return []
         client = panel.__dict__.get("client")
         pad = panel.__dict__.get("_pad_nvg")
+        nav = panel.__dict__.get("nav")
         return [(panel, "ui", "Panel"),
                 *(client.targets() if client is not None else []),
-                *([(pad, "ui_pad_nvg", "Surface")] if pad is not None else [])]
+                *([(pad, "ui_pad_nvg", "Surface")] if pad is not None else []),
+                *([(self.reader, "ui_keys", "Reader")] if self.reader is not None else []),
+                *([(nav, "ui_nav", "Table"), *((r, "ui_nav", "Row") for r in nav.rows)]
+                  if nav is not None else [])]
 
     def reload(self, reloader: Any) -> None:
         """A panel module saved since the last look is taken in (`reloader.poll`):
@@ -369,7 +375,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     times = host.times
     times.wrap(host.pictures, frametimes.PICTURES, "frame", "read")
     if host.keys is None:
-        reader = ui_keys.Reader(win)
+        reader = host.reader = ui_keys.Reader(win)
         host.keys = lambda w, panel: ui_keys.frame(panel, reader, imgui.get_io())
     glfw.set_drop_callback(win, lambda w, paths: ui_media.on_drop(w, paths))  # pyright: ignore[reportArgumentType]
     ctx = imgui.create_context()
