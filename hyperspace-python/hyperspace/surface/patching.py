@@ -197,7 +197,8 @@ def keep_layout(surface: Any, deck: Any, cmd: Any) -> Callable[[], dict[str, Any
         lp = getattr(deck, "loaded_patch", None)
         owners = (lp, getattr(getattr(lp, "lib", None), "meta_state", None))
         owner = next((o for o in owners if o is not None and layout_token(o) == token), None)
-        kept = owner is not None and layout_map(owner).serial == serial
+        m = layout_map(owner)
+        kept = m is not None and m.serial == serial
         if kept:
             keep(owner, laid)
         return {"verb": "keep_layout", "id": "", "kept": kept}

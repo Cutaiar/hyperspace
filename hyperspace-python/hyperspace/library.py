@@ -341,9 +341,9 @@ class carried:
 
     def __init__(self, owner: Any, given: dict[str, Any]) -> None:
         m = layout_map(owner)
-        self.token, self.serial = m.token, m.serial
+        self.token, self.serial = (m.token, m.serial) if m is not None else (None, -1)
         self.given = {k: (None if v is None else list(v)) for k, v in given.items()}
-        self.over = {k: m.places.get(k) for k in given}
+        self.over = {k: m.places.get(k) if m is not None else None for k in given}
 
     def placed(self, m: LayoutMap) -> dict[str, list[float]] | None:
         if m.token != self.token or m.serial != self.serial:
@@ -395,6 +395,8 @@ def written_layout(owner: Any) -> dict[str, list[float]]:
     handed the map as a client reads it, `layout_map`), else the one a panel
     last told the engine (`keep`), else the engine's map."""
     m = layout_map(owner)
+    if m is None:
+        return {}
     for held in (_saving[0], owner.__dict__.get("kept_layout")):
         if held is _NONE:
             break

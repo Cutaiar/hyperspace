@@ -500,7 +500,7 @@ def _file_checked(lib: Any, cmd: Any) -> Landing | Refusal:
             return Refusal(BAD_VALUE, f"save_new takes folder as words, not {folder!r}")
         if folder is not None and name is None:
             return Refusal(BAD_VALUE, "save_new takes folder with a name to save under in it")
-        if folder is not None:
+        if folder is not None and name is not None:
             name = harmless(name.strip())
             name = f"{folder}/{name}" if folder else name
         laid = layout_arg(verb, args.get("layout", {}))
