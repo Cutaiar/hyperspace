@@ -219,7 +219,7 @@ class PanelClient:
     _desk: tuple[dict[str, Any] | None, ...]
     _picked: tuple[dict[str, Any] | None, ...]
     _pad: tuple[dict[str, Any] | None, ...]
-    _routing: tuple[dict[str, Any], ...]
+    _routing: tuple[dict[str, Any] | None, ...]
     _graph: tuple[tuple[frozenset[str], Any], ...]
     _status: tuple[dict[str, Any] | None, ...]
     _decks: tuple[dict[str, Any] | None, ...]
