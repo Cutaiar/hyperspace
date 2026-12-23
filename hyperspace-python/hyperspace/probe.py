@@ -197,7 +197,7 @@ def panel_pid(eng: Any, which: str = "") -> int:
     rows = [r for r in panels(eng)["panels"] if r["pid"]]
     if which:
         rows = [r for r in rows if r["panel"] == which]
-    elif len(rows) != 1:
+    else:
         try:
             mine = eng.ask({"op": "panel"})["panel"].get("pid")
         except Exception:  # noqa: BLE001 — an engine that supervises none

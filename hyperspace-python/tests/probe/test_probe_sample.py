@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hyperspace import cli, probe_sample, surface
+from hyperspace import cli, daemon, probe_sample, surface
 from hyperspace.surface import seen
 
 REPORT = """Analysis of sampling python3.14 (pid 4242) every 10 milliseconds
@@ -75,6 +75,15 @@ def test_the_command_line_reads_a_saved_report(tmp_path, capsys):
     assert cli.main(["probe", "sample", "--from-file", str(f), "--top", "3"]) == cli.OK
     doc = json.loads(capsys.readouterr().out)
     assert doc["pid"] is None and len(doc["buckets"]) == 3 and doc["buckets"][0]["pct"] > 0
+
+
+def test_a_saved_panel_report_is_read_with_no_engine_running(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv(daemon.ENV, str(tmp_path / "no-engine"))
+    f = tmp_path / "r.txt"
+    f.write_text(REPORT)
+    assert cli.main(["probe", "sample", "--panel", "--from-file", str(f), "--top", "3"]) == cli.OK
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["of"] == "panel" and doc["pid"] is None and len(doc["buckets"]) == 3
 
 
 def test_a_fresh_sample_runs_sample_on_the_pid_given(monkeypatch, capsys):

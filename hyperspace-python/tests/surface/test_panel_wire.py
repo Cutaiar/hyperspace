@@ -7,6 +7,8 @@ batches land through the engine's frame and their replies reach it."""
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import time
 from collections import deque
 from types import SimpleNamespace
@@ -263,6 +265,34 @@ def test_an_engine_that_stops_answering_is_lost(over, monkeypatch):
     monkeypatch.setattr(remote, "LOST_S", 0.0)
     time.sleep(0.01)
     assert over.conn.lost
+
+
+def test_an_engine_that_no_longer_knows_the_session_ends_it_and_its_refusals_are_no_sign_of_life(over):
+    with over.served.held():
+        io = over.served.control.io
+        io._forget(next(iter(io.sessions.values())))      # as an engine started in its place knows none
+    heard = over.conn.heard
+    got = over.conn.ask({"op": "ping"})
+    assert got["op"] == "refusal" and got["refusal"]["code"] == "no-client"
+    assert over.conn.ended and over.conn.lost and over.conn.heard == heard
+
+
+def test_an_engine_whose_process_has_ended_is_lost_and_never_waited_on(over, monkeypatch, tmp_path):
+    done = subprocess.Popen([sys.executable, "-c", ""])
+    done.wait()
+    monkeypatch.setattr(remote, "ALIVE_S", 0.0)
+    assert not over.conn.lost
+    over.conn.pid = done.pid
+    assert over.conn.lost and over.conn.ended
+    folder = tmp_path / "ctl"
+    folder.mkdir(mode=0o700)
+    (folder / wire_server.DISCOVERY).write_text(
+        f'{{"proto": "hyperspace.control/1", "token": "x", "pid": {done.pid}, "cmd": "ipc://{folder}/cmd.sock"}}')
+    t0 = time.monotonic()
+    with pytest.raises(EngineGone) as e:
+        Connection.connect(folder)
+    assert time.monotonic() - t0 < 1.0
+    assert e.value.code == "no-engine" and f"pid {done.pid}" in e.value.words
 
 
 def test_a_bye_the_engine_sends_unasked_is_heard(over):
