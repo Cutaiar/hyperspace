@@ -1,7 +1,8 @@
 """One arm, one load, one run, in a process of its own (`run.py` starts it):
 
 - ``engine``: today's app, `app.main`, its panel elsewhere (``--panel none``), a library
-  patch on air; its frame is what it swaps.
+  patch on air; its frame is what it swaps. The shapes' warm-up thread is left out;
+  ``engine-warm`` keeps it.
 - ``loop``: the least today's path can be: the app's own `Renderer` and `Pacer` round one
   shape and one effect, on Python's main thread.
 - ``hold`` and ``carry``: the same picture from the Rust thread, Python publishing at 60 Hz.
@@ -175,11 +176,15 @@ def engine(a: argparse.Namespace) -> dict:
         os.kill(os.getpid(), signal.SIGINT)
 
     # a home and a library of its own: nothing of the user's is read or written
-    home = Path(tempfile.mkdtemp(prefix="render-spike-"))
+    # (under /tmp: a socket's path has to be short)
+    home = Path(tempfile.mkdtemp(prefix="render-spike-", dir="/tmp"))
     os.environ["HYPERSPACE_HOME"] = str(home)
-    from hyperspace import app, machinestore
+    os.environ["HYPERSPACE_ENGINE"] = str(home / "control")
+    from hyperspace import app, geometry, machinestore
     from hyperspace.daemon import folder
 
+    if a.arm == "engine":
+        geometry.warm_all = lambda first=None: threading.Thread()
     for part in ("loadable", "patches"):
         shutil.copytree(ROOT / part, home / "library" / part)
     machinestore.write(home, machinestore.LIBRARY, {"path": str(home / "library")})
@@ -198,7 +203,7 @@ def engine(a: argparse.Namespace) -> dict:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    p.add_argument("arm", choices=("engine", "loop", "hold", "carry", "rt"))
+    p.add_argument("arm", choices=("engine", "engine-warm", "loop", "hold", "carry", "rt"))
     p.add_argument("load")
     p.add_argument("--seconds", type=float, default=10.0)
     p.add_argument("--size", type=int, nargs=2, default=(960, 540))
@@ -210,7 +215,7 @@ def main() -> None:
     a = p.parse_args()
     a.size = tuple(a.size)
     a.addr = f"ipc://{tempfile.gettempdir()}/render-spike-{os.getpid()}.sock" if a.client else ""
-    got = {"engine": engine, "loop": loop}.get(a.arm, native)(a)
+    got = {"engine": engine, "engine-warm": engine, "loop": loop}.get(a.arm, native)(a)
     a.out.write_text(json.dumps(got))
 
 

@@ -41,7 +41,7 @@ pub fn serve(addr: String, snap: Arc<Triple<Vec<u8>>>, stop: Arc<AtomicBool>, se
 
 fn read(ask: &Value, reads: &Value, blob: &[u8]) -> String {
     let (at, held): Snapshot = serde_json::from_slice(blob).unwrap_or_default();
-    let mut out = format!("{{\"op\":\"read\",\"ask\":{ask},\"at\":{at},\"reads\":[");
+    let mut out = format!("{{\"op\":\"read\",\"ask\":{ask},\"at\":{at},\"read\":[");
     for (i, one) in reads.as_array().into_iter().flatten().enumerate() {
         if i > 0 {
             out.push(',');

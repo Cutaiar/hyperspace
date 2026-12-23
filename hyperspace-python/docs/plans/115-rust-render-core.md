@@ -16,43 +16,61 @@ Marks: **[M]** measured, here or on the show Mac as said; **[I]** inferred;
 
 ## 1. The recommendation
 
-**Build the render thread in Rust. Do not rewrite the engine in Rust.**
+**An owned render thread in Rust is the right destination. "Entirely" is not, and it
+should not start yet.** Do three cheap things first; the numbers say they may give
+most of what you asked for.
 
-1. **A Rust thread inside the engine's process owns the GL context, the output
-   windows' swaps and the frame's clock.** Python stops drawing and starts
-   *describing*: it compiles the render graph into a **plan** (passes, shaders,
-   sizes, which value feeds which uniform) when the patch changes, and publishes
-   **values** 60 times a second. The Rust thread draws the newest plan with the
-   newest values and waits for neither.
-2. **A second Rust thread owns the sockets.** It answers what it can from a published
-   snapshot and queues what changes state for Python, in order. The wire protocol
-   does not change.
-3. **The moving parts of modulation follow the renderer**: first the spins and the
-   effects' clocks, then LFOs, envelopes, the sequencer and the routing pass. Without
-   this, frames stay smooth while the *picture* freezes whenever Python is late (§5).
-4. **Python keeps** the registry, patches, library, undo, devices, Learn, the
-   control API's verbs and the building of plans. None of that needs to meet a
-   16.7 ms deadline once the frame no longer waits for it.
-5. **OpenGL first, Metal later, behind the same plan.** The existing GLSL runs
-   unchanged (§3). Changing language and graphics API in one step would leave no way
-   to tell which one broke a picture.
+What the evidence says:
 
-**Is a full rewrite the best route to the goal? No.** About 26,000 lines of Python
-make, place or draw the picture, and only what runs *every frame* can make a frame
-late. A rewrite would also hold back every feature until the end, where a plan
-executor can ship one kind of node at a time.
+| | Frame interval beside one Python thread that never rests, p99 | Source |
+|---|---|---|
+| Today's loop | **665 ms** | spike [M] |
+| A render thread owned by Rust | **21 ms** | spike [M] |
+| Today's loop, the busy thread moved to another *process* | **22 ms** | spike [M] |
+| Today's loop, unchanged, on free-threaded Python 3.14 | **21 ms** | spike [M] |
 
-**What to do before any of it.** The cheap fixes come first, and they are not wasted
-work: land the open GIL work (shapes built off the engine #880, imports off the GIL
-#874, file watching off the frame thread, the native body fit). The spike says why:
-a worker's ordinary bursts cost today's loop little; what hurts is a thread that
-never rests or a call that keeps the GIL (§3). Those are few and can be named. If they
-are all removed and the show Mac's frames are then smooth, Stage 2 onward can wait.
+So the problem is as real as you think, and Rust cures it. Two far smaller changes
+cure *that symptom* as well. What only Rust cures is the frame thread's **own** Python:
+a rebuild, a save, garbage collection, and the 6–7 ms of Python in each frame of a
+heavy patch [M, earlier session].
+
+**The pick, in order**
+
+1. **Now: leave no busy Python thread in the engine's process.** In the running engine
+   here, the main thread held the GIL for 64 % of the samples, the shapes' warm-up for
+   34 %, and every other thread together for 1 % [M]. #880 removes the warm-up. #874
+   and the file-watching work take away the calls that hold it or queue for it. Then a check
+   that keeps it so (§11, Stage 0).
+2. **Now: one session on the show Mac** (§12), to learn who holds the GIL in a real
+   show and what is still late once the above has landed.
+3. **Soon: a trial of free-threaded Python** (§10). It is the cheapest road to "no
+   thread waits for another", and four libraries stand in its way.
+4. **Then the Rust render thread, if the gate says so.** The gate: after 1, frames on the
+   show Mac are still late, and the cause is Python on the frame thread, not the GPU.
+   You may also choose it without the gate, for the guarantee: it is the only option
+   where no future Python can make a frame late.
+
+**If it is built, build it like this**
+
+- **A Rust thread inside the engine's process owns the GL context, the output windows'
+  swaps and the frame's clock.** Python stops drawing and starts *describing*: it
+  compiles the render graph into a **plan** (passes, shaders, sizes, which value feeds
+  which uniform) when the patch changes, and publishes **values** 60 times a second.
+- **A second Rust thread owns the sockets.** It answers reads from a published snapshot
+  and queues commands for Python, in order. The wire protocol does not change.
+- **The moving parts of modulation follow the renderer.** Without that, frames stay
+  smooth while the *picture* freezes whenever Python is late (§5).
+- **Python keeps** the registry, patches, library, undo, devices, Learn, the control
+  API's verbs and the building of plans.
+- **OpenGL first, Metal later**, behind the same plan. The existing GLSL runs unchanged.
+
+**Why not a full rewrite.** About 26,000 lines of Python make, place or draw the
+picture, but only what runs *every frame* can make a frame late. A rewrite holds every
+feature back until the end; a plan executor ships one kind of node at a time.
 
 **What none of this fixes.** On the show Mac most hitches found so far are the frame
 thread waiting for the *GPU* (plan 113) [M]. A Rust thread making the same GL calls
-waits just as long. §6 says what does fix them, and Stage 0 measures whether they
-are gone before anything large is built.
+waits just as long. §6 says what does fix them.
 
 ## 2. The picture
 
@@ -102,21 +120,47 @@ machine, software GL, Xvfb: **trust the comparisons, not the milliseconds.**
 - **carry** is the Rust thread. Python publishes the state at 60 Hz, and the thread
   carries the spin and the effect's clock on from it.
 
-@@MAIN@@
+| Load beside the frame | loop: interval ms, p50 / p99 / worst | carry: interval ms, p50 / p99 / worst |
+|---|---|---|
+| none | 16.6 / 20.8 / 26.0 | 16.7 / 18.7 / 20.8 |
+| `worker` | 17.6 / 24.6 / 28.1 | 16.7 / 19.4 / 23.1 |
+| `hog` | **553.5 / 664.6 / 664.6** | **16.7 / 21.4 / 29.4** |
+| `hold` | 15.0 / **77.6** / 81.5 | 16.6 / 18.8 / 20.9 |
+| `stall` | 16.3 / **30.4** / 36.2 | 16.7 / 18.7 / 19.4 |
+
+(Three runs of 5 s each, about 900 frames a cell; `loop` beside `hog` showed only 25.)
 
 How to read the loads: `worker` is a Python thread doing 8 ms of work 30 times a
-second, as a camera's worker does. `hog` is one that never rests. `hold` keeps the GIL
+second: a made-up middle case. `hog` is one that never rests: the worst case, and
+not something seen in a show. `hold` keeps the GIL
 for 60 ms twice a second, as a native library's first import does. `stall` is 12 ms of
 Python on the frame's own thread twice a second, as a GRAPH rebuild is.
 
-@@FINDINGS@@
+What this says [M]:
+
+- **The Rust thread did not notice any Python load.** One frame of 4,508 ran longer than
+  one and a half periods, across all five loads.
+- **A hog is ruinous to today's loop, not merely costly.** Each time the frame calls
+  something that lets the GIL go, it waits up to 5 ms to get it back. 553 ms is about 110
+  such waits in one frame [I].
+- **A middling worker is not.** It cost the loop 1 ms at the median and 4 ms at p99.
+- **The same frame costs less.** 2.2 ms of CPU against 5.4. Some of that is work the
+  spike leaves out (the graph's walk, GPU timers).
 
 **The same picture [M].** Rust and today's `Renderer` were given the same state and
 their windows read back: on five shapes, no pixel differed by more than 1/255, and at
 most 0.023 % of pixels differed at all. The GLSL was the app's, byte for byte. The two
 are not *identical*, which matters for the goldens (D4).
 
-@@OTHER@@
+**Two costs of splitting the frame from Python** [M]:
+
+- **A knob reaches the screen about 9 ms later.** With no load, the params on screen were
+  24 ms old when shown, against 14 in today's loop, because two 60 Hz clocks now run side
+  by side. The fix is for the render thread to wake Python's tick at a set point in its
+  own frame, so values land just before they are drawn.
+- **A crowded machine still hurts.** With eight busy processes on four cores, the loop's
+  p99 was 78 ms and the Rust thread's 49; on a real-time schedule, 37. Owning a thread
+  frees it from the GIL, not from other programs.
 
 **What the spike does not show.** No Mac, no real GPU, no display's vsync, one shape and
 one effect, no media, no hands, no second output. Its Rust is about 700 lines that
@@ -172,7 +216,9 @@ If Python stops for a quarter of a second:
 | A performer's knob, pad or hand | felt late | felt late | felt late, unless that device's input is native |
 | What the audience sees | a hitch, as today | slow motion holds; pulses stick | nothing, unless someone was playing at that moment |
 
-@@MODULATION@@
+The spike shows both halves [M]. Beside `hold`, `carry` frames kept their time and their
+motion was 9 ms old at the median and 11 at p99. The *params* on those same frames were
+19 ms old at the median and 70 at p99: that is what an LFO's sweep would have done.
 
 Why it is feasible: at Stage 4, Python keeps *editing* the routing table and compiles
 it (`modgraph.order` already gives a dependency order) into a flat list of steps, and
@@ -306,7 +352,8 @@ same messages.
 | loader | utility | |
 | Python | default | |
 
-@@PRIORITY@@
+Measured on Linux only, on the crowded machine above: real-time took p99 from 49 to 37 ms.
+macOS schedules differently, so §12 asks again there.
 
 **Compatibility.** `hyperspace.control/1` stays: same sockets, JSON, tokens and
 sequence numbers. There is no reason strong enough to break it.
@@ -336,34 +383,51 @@ sequence numbers. There is no reason strong enough to break it.
 
 | | Gets | Does not get | Cost |
 |---|---|---|---|
-| **A. Fix the known GIL offenders** (the open PRs) | most of today's pain, soon | any guarantee: the next library that keeps the GIL brings it back | S, under way |
-| **B. Workers into processes** (body fit, Vision's Python half, people) | the hogs gone from the engine; crash isolation for them | the frame's own Python: rebuilds, saves, GC, 6–7 ms a frame | S–M each |
-| **C. Free-threaded Python 3.14** | no GIL to wait for | the frame thread still does its own Python, a little slower | blocked on four libraries; see below |
-| **D. A native core for the hot path** (this plan) | frames that cannot be made late by Python | GPU waits, by itself | L–XL in stages |
+| **A. Fix the known GIL offenders** (the open PRs) | today's in-process hog gone [M: the warm-up was the only one here] | a guarantee: the next library that keeps the GIL brings it back | S, under way |
+| **B. Busy workers in processes** (the body fit already is one) | the same cure as Rust for a hog [M] | calls that hold the GIL inside the engine; the frame's own Python | S–M each, and few are left |
+| **C. Free-threaded Python 3.14** | the same cure for hogs *and* held GILs, with today's code [M] | the frame's own Python; collections still stop every thread [I] | M to try, if four libraries can be replaced or built |
+| **D. A native core for the hot path** (this plan) | frames no Python can make late | GPU waits, by itself | L–XL in stages |
 | **E. The whole engine in Rust** | D, and one language | nothing further for the frame | XXL; no way back |
 
-@@FT@@
+**C deserves a real look.** The app's own `Renderer`, unchanged, on Python 3.14's
+free-threaded build with the GIL kept off (`PYTHON_GIL=0`) [M]:
 
-Libraries, read from PyPI on 2026-12-23 [M]: `moderngl`, `numpy`, `pyobjc`, `pyzmq`,
-`torch`, `mlx`, `av` and `pillow` publish free-threaded 3.14 wheels; `glfw`,
-`syphon-python` and `sounddevice` do not depend on the build. **`orjson`, `python-rtmidi`,
-`cyndilib` and `imgui-bundle` publish none** (the last matters only to the panel). And a
-wheel is not a promise: `moderngl` 5.13's turns the GIL back on when imported, having
-not declared itself safe [M].
+| Load | ordinary Python: p50 / p99 / worst, ms | free-threaded |
+|---|---|---|
+| none | 16.6 / 20.8 / 26.0 | 16.7 / 19.9 / 20.4 |
+| `worker` | 17.6 / 24.6 / 28.1 | 16.7 / 21.1 / 22.5 |
+| `hog` | 553.5 / 664.6 / 664.6 | **16.7 / 20.8 / 22.6** |
+| `hold` | 15.0 / 77.6 / 81.5 | **16.6 / 20.6 / 22.2** |
+| `stall` | 16.3 / 30.4 / 36.2 | 16.4 / 28.9 / 32.6 |
 
-**The choice: A now, B for whatever A leaves, D as the destination, C watched.** C is
-the only one that could make D unnecessary, and one trial a quarter is cheap.
+`stall` is not cured, as expected: that Python is the frame's own. What stands in the
+way:
+
+- **Libraries**, read from PyPI on 2026-12-23 [M]. `moderngl`, `numpy`, `pyobjc`,
+  `pyzmq`, `torch`, `mlx`, `av` and `pillow` publish free-threaded wheels; `glfw`,
+  `syphon-python` and `sounddevice` do not depend on the build. **`orjson`,
+  `python-rtmidi` and `cyndilib` publish none**, nor does `imgui-bundle`, which only the
+  panel needs now that it is its own process and can stay on ordinary Python.
+- **A wheel is not a promise.** `moderngl` 5.13's turns the GIL back on when imported,
+  as it has not declared itself safe [M]; the run above overrides that, at our risk.
+- **Our own code** has about thirty kinds of thread that lean on the GIL to make small
+  things atomic. Each needs reading. Failures would be rare and strange.
+
+**The choice: A now (B where something is left), C as a trial, D when the gate or you
+say so.** C and D do not exclude each other, and D needs no C.
 
 **What would change my mind**
 
-- *Against D:* after A lands, the show Mac holds its frames on the set's patches with
-  the Kinect and media running. Then D is insurance, and its price should be compared
-  with features.
-- *Against D:* Stage 0 shows the Rust thread hitching on the Mac as often as Python's
-  loop. Then the cause is the GPU or the window server, and Metal comes before Rust.
-- *For C:* the four libraries ship and `moderngl` declares itself safe.
-- *For the separate process:* the Python side crashes in shows. The panel's own
-  process has already removed one large cause.
+- *Towards D at once:* the Mac shows late frames whose stacks are Python on the frame
+  thread (rebuilds, the pass, `graph.py`), with no GL call and no wait for the GIL.
+- *Away from D:* with A landed, the show Mac holds its frames on the set's patches with
+  the Kinect and media running. Then D is insurance, to be priced against features.
+- *Away from D:* the spike's Rust thread hitches on the Mac as often as Python's loop.
+  Then the cause is the GPU or the window server, and Metal comes before Rust.
+- *For C over D:* the libraries ship, `moderngl` declares itself safe, and the frame's
+  own Python fits its budget.
+- *For the separate process:* the Python side crashes in shows. The panel's own process
+  has already removed one large cause.
 
 ## 11. The stages
 
@@ -372,12 +436,14 @@ few days of review and checking, M one to two weeks, L a month or so, XL more.
 
 | # | Ships | Size | Way back | Done when |
 |---|---|---|---|---|
-| **0** | Nothing in the app: the spike on the show Mac, and the GIL PRs landed | S | — | §12's table is filled in |
+| **0** | The GIL PRs; a check that names any thread but the main one holding the GIL for more than a few per cent; §12 on the show Mac; the free-threaded trial | S–M | — | the gate in §1 has an answer |
 | **1** | **The net thread.** Crate, build and CI wheel, the mailbox, sockets in Rust | M | `machine.json`: the control device's `server`: `python` | a warm panel read under 2 ms at p99 with a hog running; protocol tests pass on both servers |
 | **2** | **The render thread, for the patches it covers**: shapes, scenes, composites, plain effects, outputs, dim, fades, spins and clocks carried. A patch with any other node uses today's renderer | L | `--renderer python` | covered patches match the goldens (D4); 30 min on the show Mac with a hog and no frame over 25 ms |
 | **3** | **The rest of the nodes**, one PR a kind: media and Syphon in, faces and patterns, delays and stacks, masks, fractals, Mandelbrot, flow, accumulate, clouds, hands, publishing, recording | XL | per patch, as in 2 | every library patch runs native; then Python's renderer becomes the tests' oracle |
 | **4** | **The modulation pass**: LFOs, envelopes, sequencer, tempo, routes from fed lanes | L | a switch; Python's pass as the oracle | the two agree over every library patch; a 250 ms Python stop moves no pulse |
 | **5** | By need: Metal as a second backend; audio analysis; the core as a process | L each | OpenGL stays | the measurement that called for it |
+
+Stages 1 and 2 can go in either order. Stage 1 is worth having even if 2 is never built.
 
 **The trap in Stage 2** is a patch half native and half Python: two threads on one
 frame, which is worse than either. So coverage is decided **for a whole patch, when it
@@ -430,7 +496,12 @@ uv sync && tools/render_spike/build.sh
 # 3. what a client waits, today's engine against the net thread
 .venv/bin/python -m tools.render_spike.run --client --cells engine:idle engine:worker carry:idle carry:worker --json /tmp/spike-net.json
 # 4. the app itself, once the GIL PRs are in: what is still late, and why
-hyperspace engine stop; .venv/bin/python tools/hitchtrace.py --load flow/flow-obstacle --ms 25 --seconds 60
+ .venv/bin/python tools/hitchtrace.py --load flow/flow-obstacle --ms 25 --seconds 60
+
+# 5. in a real show set-up (Kinect, media, desk), the engine running: who holds the GIL?
+hyperspace engine status      # the engine's pid
+sudo uvx py-spy record --gil --threads -d 60 -r 200 -f raw -o /tmp/gil.txt --pid PID
+awk '{n=$NF; sub(/ [0-9]+$/,""); split($0,a,";"); t[a[1]]+=n; s+=n} END {for (k in t) printf "%5.1f%% %s\n", 100*t[k]/s, k}' /tmp/gil.txt | sort -rn
 ```
 
 Keep the spike's window in front (a covered window may not be paced), and set `--hz`
@@ -443,7 +514,9 @@ window stutters?
 | 1: both hitch | the wait is the GPU's or the window server's: Metal before Rust |
 | 1: both steady even under `hog` | the GIL costs less there than here; do A and B, and think again |
 | 2: `rt` clearly better than `carry` | the real-time policy goes into Stage 2 |
-| 4: dumps in GL calls, not in `take_gil` | plan 113's fixes come first |
+| 4: dumps in GL calls | plan 113's fixes come first; Rust would not help |
+| 4: dumps in Python on the main thread | the gate is met: Stage 2 |
+| 5: a thread but `MainThread` over about 5 % | that thread goes to a process, or its hot part to native code |
 
 Still unknown after that: a shared context's cost, resizing while the thread draws,
 Syphon published from a thread that is not the main one, and several displays at
@@ -463,12 +536,12 @@ different rates.
 ## 14. The owner's decisions
 
 **D1. How far to commit.**
-- A. Stage 0 only, then decide.
-- B. Stages 0–2, then decide.
+- A. Stage 0, then decide at the gate.
+- B. Stages 0–2 now, for the guarantee, whatever the gate says.
 - C. The full road now.
 
-Pick: **A**, with Stage 1 starting in parallel if clients matter to you as much as
-frames.
+Pick: **A**. If you want the guarantee for its own sake, B is sound: Stage 2 is a good
+place to stop.
 
 **D2. Where the renderer lives.** A thread in the engine (A), its own process (B), or
 Rust hosting Python (C). Pick: **A**, with an interface that allows B.

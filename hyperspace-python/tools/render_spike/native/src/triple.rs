@@ -48,3 +48,24 @@ impl<T: Clone> Triple<T> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Triple;
+
+    #[test]
+    fn the_reader_sees_only_whole_values_and_never_an_older_one() {
+        const LAST: u64 = 2_000_000;
+        let t = Triple::new([0u64; 8]);
+        std::thread::scope(|s| {
+            s.spawn(|| (1..=LAST).for_each(|n| t.write(|slot| *slot = [n; 8])));
+            let mut seen = 0;
+            while seen < LAST {
+                let v = *t.read();
+                assert!(v.iter().all(|x| *x == v[0]), "torn: {v:?}");
+                assert!(v[0] >= seen, "{} after {seen}", v[0]);
+                seen = v[0];
+            }
+        });
+    }
+}

@@ -47,7 +47,7 @@ def main() -> None:
         try:
             while (got := s.recv_json()).get("ask") != n:
                 pass
-            if "v" not in (got.get("reads") or [{}])[0]:
+            if "v" not in (got.get("read") or [{}])[0]:
                 raise SystemExit(f"not an answer: {got}")
             took.append((time.perf_counter() - t) * 1000.0)
         except zmq.Again:
