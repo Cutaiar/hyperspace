@@ -8,7 +8,10 @@ Top to bottom (`page`):
   never folded away (`loud`);
 - **performance**: the frame-time card (the mean and its jitter as large
   numbers, the last seconds as a trace against a dashed 60 fps line, its
-  spikes marked, the worst), three small cards (the rate, the GPU's share of
+  spikes marked, the worst), the engine's; in a panel process a second one
+  like it for the panel's own loop, read in this process (`panel_card`), so
+  it moves when the wire does not, and the engine's says when its numbers
+  are old; three small cards (the rate, the GPU's share of
   a frame, the stalls), the deck card (the deck on air's GPU cost per node as
   one stacked bar, what the deck off air costs, what its draws raised), and
   the panel's own cost under a closed fold;
@@ -46,7 +49,7 @@ from typing import Any
 from imgui_bundle import imgui
 
 from .dkit.tokens import RADII, SPACE
-from .frametimes import BUDGET_MS
+from .frametimes import BUDGET_MS, FROZE_MS, SPAN_S
 from .motion import Motion
 
 # type sizes, px: nothing a status card says is under TEXT_PX
@@ -81,6 +84,7 @@ SMALL_MIN_W = 84.0      # a small card is never narrower: under it the three are
 JITTER_WARN_MS = 2.0    # a jitter over this turns the frame-time card amber
 SPIKE_MS = 1.5 * BUDGET_MS   # a frame this long is a spike: marked on the trace…
 SPIKE_OVER_MEAN = 1.5        # …when it is this many times the mean frame too
+OLD_S = 2.0             # the engine's frame times, unchanged this long, are said to be old
 GPU_WARN = 0.9          # the GPU's share of a frame over this is amber
 # what a launch opens (`launch`): the panel's words for each of `libraryspec.LAUNCH_OPENS`
 LAUNCH_WORDS = ("the startup patch", "the latest patch", "the start screen")
@@ -351,14 +355,63 @@ def _number(dl: Any, x: float, y: float, w: float, title: str, value: str, unit:
     return h + TIGHT + nh
 
 
-def frame_card(st: dict) -> None:
-    """The mean frame time and its jitter, the trace, the worst."""
-    from . import ui
+def own_frames(panel) -> Any:
+    """The panel process's own frame record (`frametimes.PanelFrames`), which
+    its host handed the panel; None where the engine draws the panel."""
+    return getattr(panel, "__dict__", {}).get("own_frames")
+
+
+def old_words(own: Any, fr: dict | None) -> str:
+    """Why the engine's frame times `fr` are not to be trusted now, in a panel
+    process whose record is `own`: a running engine's change every frame, so
+    ones that have stood still for `OLD_S` are old. Empty when they are live,
+    or the panel is the engine's own."""
+    if own is None:
+        return ""
+    fr = fr or {}
+    s = own.engine.age((fr.get("mean_ms"), tuple((fr.get("ms") or ())[-3:])))
+    if s < OLD_S:
+        return ""
+    return f"old: nothing new from the engine for {s:.0f} s"
+
+
+def engine_card(panel, st: dict) -> None:
+    """The engine's frame times; in a panel process named as the engine's,
+    with a line when they are old (`old_words`)."""
+    own = own_frames(panel)
     fr = st.get("frames")
+    if own is None:
+        frame_card(fr)
+    else:
+        old = old_words(own, fr)
+        frame_card(fr, "Engine frame", "the engine's control loop", old, bool(old))
+
+
+def panel_card(panel) -> None:
+    """A panel process's own frame times, read in this process, and its worst
+    frame of the last seconds with the part that took it."""
+    own = own_frames(panel)
+    if own is None:
+        return
+    worst = own.worst(1, SPAN_S)
+    note, froze = "", False
+    if worst:
+        part = worst[0]["part"]
+        note = f"in the worst, {part} took {worst[0]['parts'].get(part, 0.0):.0f} ms"
+        froze = worst[0]["ms"] > FROZE_MS
+    frame_card(own.times.read(), "Panel frame", "this panel's own loop", note, froze)
+
+
+def frame_card(fr: dict | None, title: str = "Frame time", loop: str = "the control loop",
+               note: str = "", bad: bool = False) -> None:
+    """The mean frame time of `fr` (`FrameTimes.read`) and its jitter, the
+    trace, the worst, and `note` under them, the card amber when it is `bad`;
+    `loop` whose frames they are, for the hover."""
+    from . import ui
     dl, x, y, w = _block()
     inner = w - 2 * PAD
     if not fr or not fr.get("ms"):
-        words = "frame times: none measured yet"
+        words = f"{title.lower().removesuffix(' time')} times: {note or 'none measured yet'}"
         h = PAD + measure(words, "ui", TEXT_PX, inner).y + PAD
         card(dl, x, y, x + w, y + h, ui.CARD_EDGE)
         put(dl, x + PAD, y + PAD, words, "ui", TEXT_PX, ui.SOFT, inner)
@@ -373,11 +426,12 @@ def frame_card(st: dict) -> None:
     one_line = lw + GAP + rw <= inner
     left_h = measure(foot_l, "ui", TEXT_PX, inner).y
     foot_h = left_h if one_line else left_h + TIGHT + measure(foot_r, "num", TEXT_PX).y
-    h = PAD + num_h + GAP + TRACE_H + GAP + foot_h + PAD
-    card(dl, x, y, x + w, y + h, ui.CAUTION if jit else ui.CARD_EDGE)
+    note_h = TIGHT + measure(note, "ui", TEXT_PX, inner).y if note else 0.0
+    h = PAD + num_h + GAP + TRACE_H + GAP + foot_h + note_h + PAD
+    card(dl, x, y, x + w, y + h, ui.CAUTION if jit or bad else ui.CARD_EDGE)
     col_w = (inner - GAP) / 2
     yy = y + PAD
-    _number(dl, x + PAD, yy, col_w, "Frame time", f"{fr['mean_ms']:.1f}", "ms", ui.TEXT, BIG_PX)
+    _number(dl, x + PAD, yy, col_w, title, f"{fr['mean_ms']:.1f}", "ms", ui.TEXT, BIG_PX)
     _number(dl, x + PAD + col_w + GAP, yy, col_w, "Jitter ±1σ", f"{fr['sd_ms']:.1f}", "ms",
             ui.CAUTION_TEXT if jit else ui.TEXT, BIG_PX)
     yy += num_h + GAP
@@ -399,9 +453,12 @@ def frame_card(st: dict) -> None:
     put(dl, x + PAD, yy, foot_l, "ui", TEXT_PX, ui.SOFT, inner)
     ry = yy if one_line else yy + left_h + TIGHT
     put(dl, tx1 - rw, ry, foot_r, "num", TEXT_PX, ui.CAUTION_TEXT if worst_bad else ui.SOFT)
+    if note:
+        put(dl, x + PAD, yy + foot_h + TIGHT, note, "ui", TEXT_PX,
+            ui.CAUTION_TEXT if bad else ui.SOFT, inner)
     _advance(w, h)
     if imgui.is_item_hovered():
-        ui.tooltip(f"the control loop's whole frames over the last {fr['span_s']:.1f} s "
+        ui.tooltip(f"{loop}'s whole frames over the last {fr['span_s']:.1f} s "
                    f"({len(fr['ms'])} frames); a dot is a frame over {SPIKE_MS:.0f} ms and "
                    f"{SPIKE_OVER_MEAN:g}× the mean")
 
@@ -1174,7 +1231,8 @@ def page(panel, dt: float) -> None:
     st = _status(panel)
     loud(panel, st)
     heading("Performance")
-    frame_card(st)
+    engine_card(panel, st)
+    panel_card(panel)
     small_cards(st)
     deck_card(st)
     panel_cost(panel)

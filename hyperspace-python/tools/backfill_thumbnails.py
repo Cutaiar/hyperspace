@@ -127,7 +127,7 @@ def run(home: Path | None = None, folder: str | None = None, redo: bool = False,
 
     report: dict = {"library": "", "pending": 0, "made": [], "failed": [], "changed": []}
     st = {"n": 0, "action": None, "done": False}
-    draw = ui.Panel.draw
+    draw = ui.Panel.draw    # DEBT: tools-drive-in-process-panel
 
     def step(panel):
         st["n"] += 1

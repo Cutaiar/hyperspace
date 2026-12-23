@@ -2559,6 +2559,10 @@ def main(argv: list[str] | None = None) -> None:
     if args.laptop:
         config.laptop(cfg)
     home = library_home()                 # the folder config.load has just ensured
+    # the stall log (watchdog.py), <home>/stall.log, open and kill -USR1 heard from
+    # here on, before the control server says the engine is up; stalls looked for from `start`
+    loaded: list[Callable[[], str | None]] = [lambda: None]   # what names the loaded patch, once there is one
+    watchdog = Watchdog(home / LOG_NAME, loadable=lambda: loaded[0]()).listen()
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
     scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
@@ -3032,11 +3036,10 @@ def main(argv: list[str] | None = None) -> None:
             titled[0] = title
             glfw.set_window_title(ctrl_win, title)
 
-    # the stall log (watchdog.py), <home>/stall.log: a 2 s whole-loop stall,
-    # a raising render draw, or 2 s with no render frame presented while the
-    # panel runs, each with every thread's stack; kill -USR1 dumps on demand
-    watchdog = Watchdog(home / LOG_NAME,
-                        loadable=lambda: meta.on_air.loaded_patch.current)
+    # the stall log: a 2 s whole-loop stall, a raising render draw, or 2 s with
+    # no render frame presented while the panel runs, each with every thread's
+    # stack; kill -USR1 dumps on demand
+    loaded[0] = lambda: meta.on_air.loaded_patch.current
     # with two or more outputs the stall is "no output presented", and one
     # output dark while another presents is a warning naming it
     # (a further display counts: its window is a picture too). What's open now, each time:

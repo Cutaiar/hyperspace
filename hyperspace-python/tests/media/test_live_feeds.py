@@ -4,6 +4,7 @@ and loopbacks through the real libraries where they import."""
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import json
 import os
@@ -304,6 +305,8 @@ def test_a_channel_follows_its_device_remade_by_a_config_edit(monkeypatch):
 
 
 def test_a_missing_library_is_an_error_status_and_lists_nothing(monkeypatch):
+    with contextlib.suppress(ImportError):      # whole before it is hidden, whoever is importing it
+        import syphon  # noqa: F401
     for name, cls in (("cyndilib", NdiKind), ("syphon", SyphonKind),
                       ("AVFoundation", CameraKind)):
         monkeypatch.setitem(sys.modules, name, None)       # import raises ImportError
@@ -459,21 +462,22 @@ def test_a_real_syphon_server_is_read_without_upload(gl_window_ok):
     ctx.finish()
     srv = syphon.SyphonOpenGLServer("hs-t8-loop")
     k = SyphonKind("syphon", {})
+    scanned_on = set()
+    look = k.discover
+    k.discover = lambda: (scanned_on.add(threading.current_thread()), look())[1]
     k.open()
     try:
-        assert k._scanner is not None and k._scanner.name == "media-discover-syphon"
         src = None
         t0 = time.monotonic()
         while src is None and time.monotonic() - t0 < 6.0:
             srv.publish_frame_texture(tex.glo, size=(w, h))
             glfw.poll_events()            # the app's event poll: Syphon hears servers here
-            t = time.perf_counter()
             k.poll(0.016, time.monotonic())
-            assert time.perf_counter() - t < 0.010      # the scan is not on this thread
             src = next((s for sid, s in k.media_sources().items()
                         if sid.endswith("/hs-t8-loop")), None)
             time.sleep(0.016)
         assert src is not None, k.media_sources()
+        assert scanned_on and threading.main_thread() not in scanned_on
         assert src.sid.startswith("syphon:") and k.status.startswith("connected")
         src.open()
         f = None

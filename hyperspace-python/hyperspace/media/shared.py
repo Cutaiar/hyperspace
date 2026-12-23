@@ -27,7 +27,8 @@ through the CPU.
   free cell once its source has a picture for it, so a name with no picture
   never holds one, and keeps it while any client names it. Only the cells
   whose picture changed since the atlas's last publish are drawn again, a
-  draw each.
+  draw each, and an atlas with none is not published again: its server
+  keeps the picture, and a client holds it while the server is there.
 
   A source (`Cells`) is duck-typed: `want(how)` (the names asked this frame,
   each with how it is found), `get(name)` (its texture and the corners of
@@ -406,7 +407,7 @@ class Shared:
         every picture no client holds closed; then each node atlas held:
         its pictures asked of its source for the next frame, and, once
         `NODES_HZ` allows, the pictures changed since drawn into their cells
-        and the atlas published; and each whole picture held: asked of its
+        and, with any, the atlas published; and each whole picture held: asked of its
         source for the next frame, and published when it changed. Leaves
         the framebuffer, the viewport and blending as it found them. Never
         raises."""
@@ -454,7 +455,9 @@ class Shared:
             pic.fbo = ctx.framebuffer(color_attachments=[pic.tex])
             pic.fbo.clear(0.0, 0.0, 0.0, 1.0)
             pic.drawn.clear()
-        self._draw(ctx, pic, src)
+        drawn = self._draw(ctx, pic, src)
+        if pic.frames and not drawn and not pic.status.startswith("error"):
+            return
         pic.out.publish(pic.tex, now)
         pic.frames += 1
         pic.size = ATLAS
@@ -477,8 +480,9 @@ class Shared:
         pic.size = (int(tex.size[0]), int(tex.size[1]))
         pic.corners, pic.mark = (tuple(uv0), tuple(uv1)), mark
 
-    def _draw(self, ctx: Any, pic: Picture, src: Any) -> None:  # DEBT: shared-atlas-copies
-        """Each cell whose picture changed drawn again, an emptied one cleared."""
+    def _draw(self, ctx: Any, pic: Picture, src: Any) -> bool:  # DEBT: shared-atlas-copies
+        """Each cell whose picture changed drawn again, an emptied one
+        cleared; was there any?"""
         todo: list[tuple[int, str | None, Any]] = []
         held = set(pic.cells.values())
         for i in [i for i in pic.drawn if i not in held]:
@@ -497,7 +501,7 @@ class Shared:
             todo.append((i, name, got))
             pic.drawn[i] = mark
         if not todo:
-            return
+            return False
         prev, vp = ctx.fbo, ctx.viewport
         ctx.disable(moderngl.BLEND)
         try:
@@ -518,6 +522,7 @@ class Shared:
             if prev is not None:
                 prev.use()
             ctx.viewport = vp
+        return True
 
     def _copy(self, ctx: Any, fbo: Any, tex: Any, rect: tuple[int, int, int, int],
               corners: Any = ((0.0, 0.0), (1.0, 1.0))) -> None:

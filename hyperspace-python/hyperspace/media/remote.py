@@ -42,11 +42,13 @@ picture costs the engine nothing.
 **Reading** (`Feed`, one per server, `frame`). Once a panel frame, the
 render context current, each server's newest frame is read into a texture
 of this context through `media_tex.MediaTextures` (a Syphon frame's
-rectangle texture blitted into a 2D one). Every frame is read whether or not
-the server signalled a new one. `Seen` counts the share of the server's
+rectangle texture blitted into a 2D one), once per change of the server's
+surface: a panel frame that finds it unchanged copies nothing. The surface is
+looked at itself, not its signal, which may come a frame late. A picture that
+stops changing is held while its server is there. `Seen` counts the share of the server's
 frames this reader saw, from the signals between two reads.
 
-**Pace.** Two 60 Hz loops meeting through a new-frame signal miss frames:
+**Pace.** Two 60 Hz loops that meet miss frames:
 a reader that reads at the phase the engine publishes at sees whichever of
 two frames landed before it, and misses the other. `Pace` keeps the times
 of the newest signals and says when to read (`wait`): half a period after
@@ -114,6 +116,7 @@ PATTERN = (32, 18)        # the stand-in's test pattern, texels (scaled to the a
 PACED, VSYNC, LATE, SHOWN = "paced", "vsync", "late", "shown"
 PACINGS = (PACED, VSYNC, LATE, SHOWN)
 FLOOR_S = 1 / 240         # a frame's least time, whatever the swap waits for
+STRETCHED_S = FRAME_S     # the most of a frame that a pressed engine's slowdown multiplies
 
 NODE, EFFECT, THUMB, CANVAS, HUE = "node", "effect", "thumb", "canvas", "hue"
 SWATCH, PATCH, WIRE, CHANNEL, GLYPH = "swatch", "patch", "wire", "channel", "glyph"
@@ -288,12 +291,15 @@ class Pictures:
     pace)` makes a server's source; `textures` is this context's
     `media_tex.MediaTextures` (made on the first frame when None); `graph`
     a `GraphOut` or None; `glyphs(ctx)` makes the shape glyphs' atlas
-    (`glyphs.ShapeGlyphs`). `attach(share)` is the client's: `share(kind,
+    (`glyphs.ShapeGlyphs`); `done()` is called as the seam closes, its
+    readers closed. `attach(share)` is the client's: `share(kind,
     pid, ids, page)` asks the engine (`Surface.share_picture`)."""
 
     def __init__(self, open_feed: Callable[[str, Pace | None], Any], *, ctx: Any = None,
                  textures: Any = None, graph: GraphOut | None = None, pattern: bool = False,
-                 clock: Callable[[], float] = time.monotonic, glyphs: Callable[[Any], Any] | None = None):
+                 clock: Callable[[], float] = time.monotonic, glyphs: Callable[[Any], Any] | None = None,
+                 done: Callable[[], None] | None = None):
+        self.done = done
         self.open_feed, self.ctx, self.textures = open_feed, ctx, textures
         self.graph, self.pattern, self.clock = graph, pattern, clock
         self.share: Callable[..., Any] | None = None
@@ -308,6 +314,14 @@ class Pictures:
         self._patterns: dict[str, Any] = {}
 
     def attach(self, share: Callable[..., Any]) -> None:
+        """`share` asks from now on: a new session's, so every picture is
+        asked of its engine at the next `frame`, none waiting out a hold
+        another engine gave."""
+        if self.share is not None and share is not self.share:
+            for w in self.wishes.values():
+                for a in w.pages:
+                    a.at = -math.inf
+            self._graph_at = -math.inf
         self.share = share
 
     @staticmethod
@@ -611,6 +625,8 @@ class Pictures:
             self.picks = None
         if self.graph is not None:
             self.graph.close()
+        if self.done is not None:
+            live._quiet(self.done)
 
 
 def _whole_of(kind: str, pid: str) -> tuple[str, str, str]:
@@ -658,10 +674,14 @@ class Pacing:
     starts a frame (the interval set, `pics.late` set, the sleep slept),
     `after()` ends it: a frame takes `floor` at least, so a driver that
     does not honour the interval never runs the loop away, and longer while
-    the engine is pressed: `pressure` (the engine's, `ui_client.PanelClient.pressure`,
-    set by the panel's loop each frame) stretches the frame by
-    `gpu.slowdown` (a frame that took t takes t × the slowdown), so the
-    panel's own GPU work thins out while the engine's frame is full."""
+    the engine is pressed (`pressure`, `ui_client.PanelClient.pressure`, set
+    by the panel's loop each frame). The two processes share the GPU and the
+    panel cannot yield it, so it draws less often: a frame that took t takes
+    t × `gpu.slowdown`, which leaves the engine that much more of the time.
+    That is for the steady run of frames, so the time added is reckoned on
+    `STRETCHED_S` of a frame at most: one long frame (a page's first draw, a
+    load) is followed by no longer a sleep than any other, and the panel
+    never sleeps longer than three frames for the engine."""
 
     def __init__(self, mode: str, interval: Callable[[int], None], *, floor: float = FLOOR_S,
                  sleep: Callable[[float], None] = time.sleep,
@@ -691,7 +711,8 @@ class Pacing:
 
     def after(self) -> None:
         took = self.clock() - self.began
-        spare = max(self.floor, took * gpu.slowdown(self.pressure)) - took
+        more = min(took, STRETCHED_S) * (gpu.slowdown(self.pressure) - 1.0)
+        spare = max(self.floor - took, more)
         if spare > 0:
             self.sleep(spare)
 
@@ -826,38 +847,27 @@ class Loopback:
 
 
 class SyphonFeeds:
-    """Syphon servers read by name in this process (`open`): one server
-    directory, made on this (the main) thread, whose run loop the window
-    system's event poll spins, and a `media.syphon.SyphonSource` per server,
-    read every frame and heard by its `Pace`."""
-
-    LOOKUP_S = 0.5      # a server's description looked up again this often while found
+    """Syphon servers read by name in this process (`open`): one
+    `media.syphon.Directory`, made as the panel starts, and a
+    `media.syphon.SyphonSource` per server, heard by its `Pace`, which finds
+    its server in the directory every frame: a look that waits for nothing."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic):
-        syphon = live.need("syphon")
-        self.clock = clock
-        self.dir = syphon.SyphonServerDirectory()
-        self._found: dict[str, tuple[Any, float]] = {}
+        from .syphon import Directory
 
-    def by_name(self, server: str) -> Any:
-        got = self._found.get(server)
-        now = self.clock()
-        if got is not None and now - got[1] < self.LOOKUP_S:
-            return got[0]
-        desc = next((d for d in self.dir.servers if d.name == server), None)
-        self._found[server] = (desc, now)
-        return desc
+        self.clock = clock
+        self.dir = Directory()
 
     def open(self, server: str, pace: Pace | None = None) -> Any:
         from .syphon import SyphonSource
 
-        src = SyphonSource(f"syphon:{server}", lambda: self.by_name(server), clock=self.clock,
-                           every_frame=True, heard=pace.signal if pace is not None else None)
+        src = SyphonSource(f"syphon:{server}", lambda: self.dir.named(server), clock=self.clock, still=True,
+                           heard=pace.signal if pace is not None else None, refuse=self.dir.refuse)
         src._opened()
         return src
 
     def close(self) -> None:
-        live._quiet(self.dir.close)
+        self.dir.close()
 
 
 def engine_shared(clock: Callable[[], float] = time.monotonic) -> Any:
@@ -884,7 +894,7 @@ def for_this_mac(ctx: Any, *, tap: Any = None, clock: Callable[[], float] = time
 
         feeds = SyphonFeeds(clock)
         graph = GraphOut(tap, SyphonOut) if tap is not None else None
-        return Pictures(feeds.open, ctx=ctx, graph=graph, clock=clock)
+        return Pictures(feeds.open, ctx=ctx, graph=graph, clock=clock, done=feeds.close)
     loop = loop if loop is not None else Loopback(clock)    # DEBT: panel-pictures-off-macos
     graph = GraphOut(tap, loop.out) if tap is not None else None
     return Pictures(loop.source, ctx=ctx, graph=graph, pattern=True, clock=clock)

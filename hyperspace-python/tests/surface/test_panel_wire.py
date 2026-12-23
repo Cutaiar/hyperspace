@@ -7,12 +7,15 @@ batches land through the engine's frame and their replies reach it."""
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import time
 from collections import deque
 from types import SimpleNamespace
 
 import pytest
 from support.wire import Engine as Served
+from support.wire import Turns
 
 from hyperspace import surface, ui_client
 from hyperspace.surface import Batch, Command, Refusal, Reply
@@ -131,6 +134,27 @@ def test_reads_past_the_requests_time_are_answered_busy(served, conn, monkeypatc
     assert all(isinstance(g, Refusal) and g.code == "busy" for g in got[1:])
 
 
+def test_a_read_whose_last_cost_will_not_fit_the_time_left_is_skipped_unless_it_is_first(
+        served, conn, monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(wire_server, "_clock", lambda: clock[0])
+    api = type(served.api)
+
+    def costing(fn, ms):
+        def read(self, *a, **k):
+            clock[0] += ms / 1000.0
+            return fn(self, *a, **k)
+        return read
+    monkeypatch.setattr(api, "tempo", costing(api.tempo, 3 * wire_server.READS_MS))
+    monkeypatch.setattr(api, "decks", costing(api.decks, 0.5 * wire_server.READS_MS))
+    assert not isinstance(_read(conn, ["tempo", [], {}])[0], Refusal)     # first: always read
+    decks, tempo, epoch = _read(conn, ["decks", [], {}], ["tempo", [], {}], ["graph_epoch", [], {}])
+    assert isinstance(tempo, Refusal) and tempo.code == "busy"          # its last cost won't fit
+    assert not isinstance(decks, Refusal) and isinstance(epoch, int)    # the reads behind it still are
+    tempo, decks = _read(conn, ["tempo", [], {}], ["decks", [], {}])
+    assert not isinstance(tempo, Refusal) and isinstance(decks, Refusal)  # first; its time spent
+
+
 def test_the_reads_cost_the_frame_within_their_time(served, conn):
     reads = [["values", [[BRIGHT]], {}], ["tempo", [], {}], ["decks", [], {}], ["sequencer", [], {}],
              ["routing", [], {}], ["status", [], {}], ["alerts", [], {}], ["wants", [], {}]] * 8
@@ -241,6 +265,34 @@ def test_an_engine_that_stops_answering_is_lost(over, monkeypatch):
     monkeypatch.setattr(remote, "LOST_S", 0.0)
     time.sleep(0.01)
     assert over.conn.lost
+
+
+def test_an_engine_that_no_longer_knows_the_session_ends_it_and_its_refusals_are_no_sign_of_life(over):
+    with over.served.held():
+        io = over.served.control.io
+        io._forget(next(iter(io.sessions.values())))      # as an engine started in its place knows none
+    heard = over.conn.heard
+    got = over.conn.ask({"op": "ping"})
+    assert got["op"] == "refusal" and got["refusal"]["code"] == "no-client"
+    assert over.conn.ended and over.conn.lost and over.conn.heard == heard
+
+
+def test_an_engine_whose_process_has_ended_is_lost_and_never_waited_on(over, monkeypatch, tmp_path):
+    done = subprocess.Popen([sys.executable, "-c", ""])
+    done.wait()
+    monkeypatch.setattr(remote, "ALIVE_S", 0.0)
+    assert not over.conn.lost
+    over.conn.pid = done.pid
+    assert over.conn.lost and over.conn.ended
+    folder = tmp_path / "ctl"
+    folder.mkdir(mode=0o700)
+    (folder / wire_server.DISCOVERY).write_text(
+        f'{{"proto": "hyperspace.control/1", "token": "x", "pid": {done.pid}, "cmd": "ipc://{folder}/cmd.sock"}}')
+    t0 = time.monotonic()
+    with pytest.raises(EngineGone) as e:
+        Connection.connect(folder)
+    assert time.monotonic() - t0 < 1.0
+    assert e.value.code == "no-engine" and f"pid {done.pid}" in e.value.words
 
 
 def test_a_bye_the_engine_sends_unasked_is_heard(over):
@@ -394,3 +446,108 @@ def test_a_read_asked_on_a_polls_cadence_answers_the_engine_as_it_is_when_asked(
     for _ in range(remote.LAPSE_FRAMES + 1):             # a poll's frames, the read not asked
         over.api.tick()
     assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+
+
+# ---- every read gets its turn ----
+
+PAGE = (BRIGHT, "shape.1.speed", "kaleido.1.segments", "fade.1.level", "hueturn.1.turn")
+
+
+def _answered_frames(o, turns, frames, also=()) -> None:
+    """`frames` panel frames, each refresh answered before the next and counted."""
+    for _ in range(frames):
+        _panel_frame(o, read=PAGE)
+        for name in also:
+            getattr(o.api, name)(o.pc.me)
+        end = time.monotonic() + 5
+        while o.api.inflight is not None and time.monotonic() < end:
+            o.conn.pump(0.005)
+        turns.count()
+
+
+def test_a_budget_that_reaches_one_read_a_request_refreshes_every_read_within_as_many_requests(
+        over, monkeypatch):
+    monkeypatch.setattr(wire_server, "READS_MS", 0.0)
+    turns = Turns(over.api)
+    _answered_frames(over, turns, 5, also=("status", "lines", "alerts"))
+    turns.worst = 0
+    _answered_frames(over, turns, 40, also=("status", "lines", "alerts"))
+    assert turns.most >= 5
+    assert turns.worst < turns.most, (turns.names, turns.most)
+
+
+def test_a_read_dearer_than_the_whole_budget_blocks_no_other_and_is_never_added_to_one(
+        over, monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(wire_server, "_clock", lambda: clock[0])
+
+    def costing(fn, ms):
+        def read(self, *a, **k):
+            clock[0] += ms / 1000.0
+            return fn(self, *a, **k)
+        return read
+
+    api = type(over.served.api)
+    monkeypatch.setattr(api, "tempo", costing(api.tempo, 3 * wire_server.READS_MS))
+    monkeypatch.setattr(api, "decks", costing(api.decks, 0.6 * wire_server.READS_MS))
+    monkeypatch.setattr(api, "status", costing(api.status, 0.6 * wire_server.READS_MS))
+    io = over.served.control.io
+    costs: list[float] = []
+    read = io._read
+
+    def timed(*a):
+        before = io.read_cost
+        read(*a)
+        costs.append(io.read_cost - before)
+    with over.served.held():
+        io._read = timed
+    turns = Turns(over.api)
+    _answered_frames(over, turns, 5, also=("status",))
+    turns.worst, costs[:] = 0, []
+    _answered_frames(over, turns, 40, also=("status",))
+    assert turns.worst < turns.most, (turns.names, turns.most)
+    # its cost alone when it is first; skipped, the others read, when it is not
+    assert max(costs) <= 3 * wire_server.READS_MS + 1e-6, costs
+
+
+def test_a_description_is_not_asked_again_straight_after_its_first_answer(over):
+    over.api.tick()
+    over.api.describe(over.pc.me, [BRIGHT])
+    over.api.tick()
+    assert "describe" not in [r.name for r in over.api.inflight_reads]
+
+
+def test_a_read_the_page_no_longer_asks_is_not_refreshed_once_its_lapse_is_past(over, monkeypatch):
+    monkeypatch.setattr(wire_server, "READS_MS", 0.0)
+    _panel_frame(over, read=PAGE)
+    over.api.status(over.pc.me)
+    for _ in range(remote.LAPSE_FRAMES + 5):           # status no longer asked
+        _panel_frame(over, read=PAGE)
+        end = time.monotonic() + 5
+        while over.api.inflight is not None and time.monotonic() < end:
+            over.conn.pump(0.005)
+    over.api.tick()
+    assert "status" not in [r.name for r in over.api.inflight_reads]
+    assert "status" not in over.api.ages() and "tempo" in over.api.ages()
+
+
+def test_ages_list_only_the_reads_asked_now_and_no_description(over):
+    _panel_frame(over)
+    over.api.status(over.pc.me)
+    over.api.describe(over.pc.me, [BRIGHT])
+    assert "status" in over.api.ages() and "describe" not in over.api.ages()
+    _panel_frame(over)
+    _panel_frame(over)                                  # status no longer asked
+    assert "status" not in over.api.ages() and "tempo" in over.api.ages()
+
+
+def test_ages_say_how_long_each_read_in_use_has_gone_without_a_fresh_answer(over, monkeypatch):
+    _panel_frame(over)
+    over.api.graph(over.pc.me, [])
+    ages = over.api.ages()
+    assert {"tempo", "decks", "graph"} <= set(ages)
+    assert all(0.0 <= a < 5.0 for a in ages.values())
+    monkeypatch.setattr(wire_server, "READS_MS", 0.0)
+    r = next(r for r in over.api.kept.values() if r.name == "tempo")
+    r.fresh -= 60.0
+    assert over.api.ages()["tempo"] >= 60.0

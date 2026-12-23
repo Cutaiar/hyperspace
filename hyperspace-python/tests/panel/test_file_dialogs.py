@@ -17,8 +17,10 @@ from support.ui_shell import build_rig, page_frame
 from hyperspace import ui, ui_browse, ui_client, ui_dialog, ui_media
 from hyperspace.library import LOADABLE
 from hyperspace.surface import PANEL
+from hyperspace.surface.refusal import BUSY, Refusal
 
 FOLDER = "party"
+FRAMES = 30         # the frames a drop may take to be asked for, taken and landed
 
 
 class Dialogs:
@@ -118,11 +120,122 @@ def test_save_to_asks_the_engine_what_is_at_the_place_picked(rig, dialogs):
     assert said["there"] is True and said["at"] == f"{FOLDER}/moo"
     assert ui_client.of(rig.panel).files(LOADABLE, at="/elsewhere/x.json")["saves_as"] is None
 
-    dialogs(str(base / "new era" / "opener.json"))
+    d = dialogs(str(base / "new era" / "opener.json"))
     ui_browse.open_save(rig.panel)
     ui_browse.draw(rig.panel)
     ui_client.frame(rig.panel)
+    assert d.asked[0][:3] == ("save", ui_browse.SAVE_TITLE, f"{base / FOLDER}/")
     assert lib.current(LOADABLE) == "new era/opener"
+
+
+def test_split_save_path_keeps_missing_folder_blank_when_trailing_sep(tmp_path):
+    missing = tmp_path / "fresh" / "loadable"
+    assert not missing.exists()
+    assert ui_dialog._split_save_path(f"{missing}/") == (str(missing), "")
+
+
+def test_mac_save_dialog_opens_expanded_sized_in_list_view_with_blank_name(tmp_path):
+    """The macOS save panel configures expanded state, list view, large size,
+    no prefilled name when given a folder, and resolves ready()/result()."""
+    folder = tmp_path / "loadable"
+    folder.mkdir()
+
+    class FakeDefaults:
+        def __init__(self):
+            self.values = {}
+            self.synced = False
+
+        def setBool_forKey_(self, val, key):
+            self.values[key] = bool(val)
+
+        def setObject_forKey_(self, val, key):
+            self.values[key] = val
+
+        def setInteger_forKey_(self, val, key):
+            self.values[key] = int(val)
+
+        def synchronize(self):
+            self.synced = True
+
+    std, suite = FakeDefaults(), FakeDefaults()
+
+    class FakeURL:
+        def __init__(self, path):
+            self._path = path
+
+        def path(self):
+            return self._path
+
+    class FakePanel:
+        def __init__(self):
+            self.message = None
+            self.directory = None
+            self.name = None
+            self.can_create = None
+            self.file_types = None
+            self.handler = None
+            self._url = None
+
+        def setMessage_(self, msg):
+            self.message = msg
+
+        def setDirectoryURL_(self, url):
+            self.directory = url.path()
+
+        def setNameFieldStringValue_(self, name):
+            self.name = name
+
+        def setCanCreateDirectories_(self, flag):
+            self.can_create = flag
+
+        def setAllowedFileTypes_(self, exts):
+            self.file_types = list(exts)
+
+        def beginWithCompletionHandler_(self, fn):
+            self.handler = fn
+
+        def URL(self):
+            return self._url
+
+    panel = FakePanel()
+    vf_size = type("Size", (), {"width": 1600, "height": 1000})()
+    screen = type("Screen", (), {"visibleFrame": lambda self: type("R", (), {"size": vf_size})()})()
+    appkit = type("AppKit", (), {
+        "NSModalResponseOK": 1,
+        "NSScreen": type("NSScreen", (), {"mainScreen": staticmethod(lambda: screen)}),
+        "NSSavePanel": type("NSSavePanel", (), {"savePanel": staticmethod(lambda: panel)}),
+    })
+    ns_defaults = type("NSUserDefaults", (), {
+        "standardUserDefaults": staticmethod(lambda: std),
+        "alloc": staticmethod(lambda: type("Alloc", (), {"initWithSuiteName_": lambda self, n: suite})()),
+    })
+    ns_bundle = type("NSBundle", (), {
+        "mainBundle": staticmethod(lambda: type("B", (), {"bundleIdentifier": lambda self: None})()),
+    })
+    foundation = type("Foundation", (), {
+        "NSUserDefaults": ns_defaults,
+        "NSBundle": ns_bundle,
+        "NSURL": type("NSURL", (), {"fileURLWithPath_": staticmethod(FakeURL)}),
+    })
+
+    dlg = ui_dialog._MacSaveDialog(appkit, foundation, ui_browse.SAVE_TITLE, str(folder), ui_browse.FILTER)
+    assert not dlg.ready()
+    for d in (std, suite):
+        assert d.synced is True
+        assert d.values["NSNavPanelExpandedStateForSaveMode"] is True
+        assert d.values["NSNavPanelExpandedStateForSaveMode2"] is True
+        assert d.values["NSNavPanelExpandedSizeForSaveMode"] == "{1020, 648}"
+        assert d.values["NSNavPanelFileListModeForSaveMode2"] == 2
+        assert d.values["NSNavPanelFileLastListModeForSaveModeKey"] == 2
+    assert panel.message == ui_browse.SAVE_TITLE
+    assert panel.directory == str(folder)
+    assert panel.name == ""
+    assert panel.can_create is True
+    assert panel.file_types == ["json"]
+
+    panel._url = FakeURL(str(folder / "new-patch.json"))
+    panel.handler(1)
+    assert dlg.ready() and dlg.result() == str(folder / "new-patch.json")
 
 
 def test_a_file_dropped_on_an_output_window_goes_to_the_first_panels_intake(rig, tmp_path):
@@ -146,9 +259,12 @@ def test_a_file_dropped_on_an_output_window_goes_to_the_first_panels_intake(rig,
     said = [e for e in api.events(seq)["events"] if e["kind"] == "dropped"]
     assert len(said) == 1 and said[0]["to"] == to and "paths" not in said[0]   # whose, never what
     assert api.take_dropped(other) == [] and api.take_dropped(later) == [] and api.take_dropped(line) == []
-    ui_client.frame(rig.panel)                      # the event read
-    ui_media.poll_intake(rig.panel)                 # taken in, as a drop on its own window
-    ui_client.frame(rig.panel)                      # …and landed
+    for _ in range(FRAMES):                         # the event read, taken in as a drop on
+        ui_client.frame(rig.panel)                  # its own window, and landed: an ask the
+        ui_media.poll_intake(rig.panel)             # engine was too busy for is asked again
+        if folder.added:
+            break
+    ui_client.frame(rig.panel)
     assert state.channels["b"].bin[0] == f"file:{png}" and folder.added == [f"file:{png}"]
     assert ui_client.of(rig.panel).take_dropped() == []
 
@@ -165,3 +281,16 @@ def test_a_file_dropped_on_the_panel_window_is_its_own(rig, tmp_path):
     ui_media.poll_intake(rig.panel)
     ui_client.frame(rig.panel)
     assert state.channels["c"].bin[0] == f"file:{png}" and ui_media.DROPPED == []
+
+
+def test_a_drop_asked_for_while_the_engine_is_busy_is_asked_for_again(rig, tmp_path, monkeypatch):
+    png = tmp_path / "dropped.png"
+    png.write_bytes(b"")
+    client = ui_client.of(rig.panel)
+    rig.api.draws(client.me)
+    assert rig.api.dropped([str(png)]) == client.me.id
+    client.__dict__["dropped"] = True                # what the ``dropped`` event sets
+    monkeypatch.setitem(client.api.__dict__, "take_dropped", lambda by: Refusal(BUSY, "busy"))
+    assert client.take_dropped() == [] and client.__dict__.get("dropped")
+    monkeypatch.delitem(client.api.__dict__, "take_dropped")
+    assert client.take_dropped() == [str(png)] and not client.__dict__.get("dropped")

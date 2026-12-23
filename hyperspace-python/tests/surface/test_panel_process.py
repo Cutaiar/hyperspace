@@ -84,6 +84,46 @@ def test_the_panel_hosts_frame_reads_through_the_wire_and_lands_a_batch(served, 
     assert frames[-1].hot_error == "", frames[-1].hot_error
 
 
+def test_a_panel_process_whose_picture_stalls_its_frames_says_so_through_the_engine(
+        served, gl_window_ok):
+    """The stall is made in the pictures seam, where a page's read waits on
+    another process; the engine hears it from the panel's own report."""
+    stalls = []
+
+    class Pictures:
+        late = shown = False
+
+        def attach(self, share) -> None:
+            pass
+
+        def owns(self, kind) -> bool:
+            return False
+
+        def frame(self) -> None:
+            if host.frames in (40, 41):
+                stalls.append(True)
+                time.sleep(0.4)
+
+        def read(self, late: bool = True) -> None:
+            pass
+
+    heard = []
+
+    def keys(win, panel) -> None:
+        with served.held():
+            for s in served.control.io.sessions.values():
+                if s.frames is not None and s.frames not in heard:
+                    heard.append(s.frames)
+
+    host = panelmain.PanelHost(served.dir, pictures=Pictures(), keys=keys)
+    assert panelmain.main(["--dir", str(served.dir), "--frames", "200"], host=host) == 0
+    assert len(stalls) == 2
+    assert heard and heard[0]["frames"] == 0 and all(h["pid"] == os.getpid() for h in heard)
+    hitches = [h for h in heard[-1]["hitches"] if h["part"] == "pictures"]
+    assert len(hitches) == 2 and all(h["parts"]["pictures"] >= 390 for h in hitches)
+    assert {"pace", "wire", "draw", "render", "swap"} <= set(heard[-1]["parts"])
+
+
 def test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits(
         served, tmp_path, gl_window_ok, monkeypatch):
     monkeypatch.setattr(remote, "LOST_S", 1.0)

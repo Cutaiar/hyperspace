@@ -98,8 +98,7 @@ def run(a) -> dict:
         paces = {name: Pace() for name in descs}
         try:
             for name, desc in descs.items():
-                ins[name] = T.inp(a.option, desc, ctx, poll=gl.poll, every_frame=a.read != "signal",
-                                  pace=paces.get(name))
+                ins[name] = T.inp(a.option, desc, ctx, poll=gl.poll, pace=paces.get(name))
         except Exception as e:
             conn.send({"error": f"{type(e).__name__}: {e}"})
             raise

@@ -17,11 +17,23 @@ and every read asked in a panel frame is asked again together, in one
 ``read`` request, at the next `tick`. One request is in flight at a time: a
 frame whose `tick` finds the last still unanswered sends none, and its reads
 are asked with the next. So a panel frame costs at most about one round trip
-in steady state, and a value is a frame or two old. A read not asked for
+in steady state, and a value is a frame or two old.
+
+The engine answers a request's reads within its time (`server.READS_MS`),
+the first always, and the rest it cannot reach ``busy``. So a refresh
+names its reads by their turn, the one the engine reached longest ago
+first: each request moves at least its first read to the back, and with
+`n` reads asked each one is reached within `n` requests, whatever the others
+cost. A read refused ``busy`` keeps its place and is asked again only while
+the panel still asks it (within `LAPSE_FRAMES`). `ages` says how long each
+read the panel asks now has gone without a fresh answer.
+
+A read not asked for
 `FORGET_FRAMES` frames is let go, and one not asked for `LAPSE_FRAMES`
 (a read on a poll's cadence) is read afresh when it is asked again, its
 answer being as old as its last ask. What the panel keeps itself across frames
-(a description, `describe`) is let go too when an event may have changed it
+(a description, `describe`) is not asked again after its first answer, and
+is let go when an event may have changed it
 (`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
 A ``values`` read naming an id the feed begins to watch is let go, so the
 read the panel makes of it then, until the feed's first word, is of the
@@ -53,12 +65,19 @@ A picture whose answer is numbers (``hue``) is read as any read is.
 
 **Losing the engine.** The engine sends every session a ``here`` each second
 (`server.PROBE_S`); `Connection.lost` is true once nothing has come for
-`LOST_S` (longer than a frame stalled by a load or a shader's build), or the
-socket refused a request. A request that waited in vain is answered
+`LOST_S` (longer than a frame stalled by a load or a shader's build), the
+socket refused a request, the engine's process has ended (looked at every
+`ALIVE_S`), or the engine no longer knows the session (`Connection.ended`). An engine killed and started again serves from the same
+endpoints, and ZeroMQ connects the old socket to the new engine by itself:
+that engine answers each request ``no-client``, which is no sign of life from
+the engine that held the session, so it ends the session instead. A request that waited in vain is answered
 ``timeout``, and a refresh unanswered for `ASK_S` is asked again. An unasked ``bye`` from the engine
 sets `Connection.told_bye`. The host then makes a new connection (`panelmain`).
+`Connection.connect` refuses at once, with no hello sent, while the discovery
+file names a process that has ended, so a host looking for its engine never
+waits out a hello no one will answer.
 
-Imports `zmq`, the package's `commands`, `clients`, `refusal` and the
+Imports `zmq`, `daemon.alive`, the package's `commands`, `clients`, `refusal` and the
 server's JSON (`encode`, `decode`)."""
 
 from __future__ import annotations
@@ -72,14 +91,16 @@ from typing import Any
 
 import zmq
 
+from ...daemon import alive
 from ...graphmodel import Held, View
 from ..clients import PANEL, Client
 from ..commands import PROTOCOL, Batch, Reply
-from ..refusal import BUSY, REFUSED, UNFIT, Refusal
-from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, decode, encode
+from ..refusal import BUSY, NO_CLIENT, REFUSED, UNFIT, Refusal
+from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, READ_BUSY, decode, encode
 
 ASK_S = 5.0            # how long a request the panel waits on may take
 LOST_S = 10.0          # nothing heard for this long (a ``here`` comes each second): the engine has gone
+ALIVE_S = 0.5          # how often `Connection.lost` looks whether the engine's process still runs
 EVENT_HWM = 10_000
 QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listened for
 LOG_MAX = 10_000       # events kept until the panel reads them
@@ -96,6 +117,7 @@ AT_ONCE = ("take_dropped", "files")   # reads that take what they answer, or rea
 ONCE: dict[str, Any] = {"take_copy": None}   # reads whose answer is handed out once, then this
 NUMBERS = ("hue",)               # picture kinds whose answer is numbers, read over the wire
 TIMEOUT = "timeout"
+ENDED_WORDS = "the engine that served here (pid {pid}) has ended"
 TIMEOUT_WORDS = "the engine did not answer {op} in time"
 NO_READ = "{name!r} is no read this engine answers over the wire"
 
@@ -150,6 +172,13 @@ def found(folder: str | Path | None = None) -> dict[str, Any]:
     return doc
 
 
+def _no_session(got: dict[str, Any]) -> bool:
+    """`got` is the server refusing a request because its connection holds no
+    session (`server.HELLO_FIRST`), not a refusal of what was asked."""
+    r = got.get("refusal")
+    return got.get("op") == "refusal" and isinstance(r, dict) and r.get("code") == NO_CLIENT
+
+
 class EngineGone(RuntimeError):
     """The engine refused the hello or did not answer it: `code` and `words`."""
 
@@ -182,6 +211,9 @@ class Connection:
         self.due: dict[int, float] = {}                # an ask waited on by a callback → when it times out
         self.refused: Refusal | None = None            # …the last such refusal, until taken
         self.told_bye = False
+        self.ended = False                             # the engine answered that it knows no such session
+        self.pid = doc.get("pid")                      # the engine's process, as its discovery file says
+        self._looked = time.monotonic()                # when `pid` was last looked at
         self.requests = 0                              # requests sent, each a round trip
         try:
             self.dealer = self._socket(zmq.DEALER)
@@ -216,6 +248,9 @@ class Connection:
             raise EngineGone("no-engine", f"no engine serves control from {folder or DIR}: {e}") from None
         if not isinstance(doc, dict) or not isinstance(doc.get("cmd"), str):
             raise EngineGone("no-engine", f"{Path(folder or DIR).expanduser() / DISCOVERY} names no endpoint")
+        pid = doc.get("pid")
+        if pid is not None and not alive(pid):
+            raise EngineGone("no-engine", ENDED_WORDS.format(pid=pid))
         try:
             return cls(doc, **kw)
         except zmq.ZMQError as e:
@@ -230,8 +265,22 @@ class Connection:
 
     @property
     def lost(self) -> bool:
-        """Nothing heard from the engine for `LOST_S`, or the socket refused a request."""
-        return self.failed or time.monotonic() - self.heard > LOST_S
+        """Nothing heard from the engine for `LOST_S`, the socket refused a
+        request, the engine's process has ended, or the engine said it knows
+        no such session (`ended`)."""
+        return self._gone() or time.monotonic() - self.heard > LOST_S
+
+    def _gone(self) -> bool:
+        """The socket refused a request, the engine's process has ended
+        (looked at every `ALIVE_S`), or the engine knows no such session."""
+        if self.failed or self.ended:
+            return True
+        now = time.monotonic()
+        if self.pid is not None and now - self._looked >= ALIVE_S:
+            self._looked = now
+            if not alive(self.pid):
+                self.ended = True
+        return self.ended
 
     # ---- requests ----
 
@@ -273,18 +322,20 @@ class Connection:
 
     def ask(self, msg: dict[str, Any], timeout: float | None = None) -> dict[str, Any]:
         """`msg` sent and its answer returned, reading whatever else arrives
-        meanwhile; on no answer in time, a refusal ``timeout`` (and `lost`)."""
+        meanwhile; on no answer in time, or once the socket refused it, the
+        engine's process ended or the engine said it knows no such session
+        (looked at every `ALIVE_S` of the wait), a refusal ``timeout``."""
         box: list[dict[str, Any]] = []
         self.send(msg, box.append)
         end = time.monotonic() + (self.timeout if timeout is None else timeout)
         ask = self.asked
         while not box:
             left = end - time.monotonic()
-            if left <= 0 or self.failed:
+            if left <= 0 or self._gone():
                 self.waiting.pop(ask, None)
                 return {"op": "refusal", "refusal": Refusal(TIMEOUT, TIMEOUT_WORDS.format(
                     op=msg.get("op"))).to_json()}
-            self.pump(left)
+            self.pump(min(left, ALIVE_S))
         return box[0]
 
     def pump(self, wait: float = 0.0) -> None:
@@ -302,9 +353,12 @@ class Connection:
                     break
                 except ValueError:
                     continue
-                self.heard = time.monotonic()
                 if not isinstance(got, dict):
                     continue
+                if _no_session(got):
+                    self.ended = True
+                else:
+                    self.heard = time.monotonic()
                 ask = got.get("ask")
                 then = None
                 if isinstance(ask, int):
@@ -367,20 +421,28 @@ def _holds(answer: Any, args: list[Any]) -> bool:
     return isinstance(answer, dict) and all(i in answer for i in ids)
 
 
+def _unreached(answer: Any) -> bool:  # DEBT: wire-unreached-by-words
+    """Is `answer` the server saying its request's time ran out before this read?"""
+    return isinstance(answer, Refusal) and answer.code == BUSY and answer.words == READ_BUSY
+
+
 def _unfit(answer: Any) -> bool:
     """Is `answer` the engine saying the read cannot cross the wire? Never asked again."""
     return isinstance(answer, Refusal) and answer.code == UNFIT
 
 
 class _Read:
-    """A read as the panel last asked it: its request and its answer."""
+    """A read as the panel last asked it: its request and its answer, the
+    panel frame it was last asked in (`frame`), when the engine last reached
+    it (`turn`) and last answered it afresh (`fresh`), `time.monotonic`."""
 
-    __slots__ = ("answer", "asked", "frame", "name", "pending", "spec")
+    __slots__ = ("answer", "asked", "frame", "fresh", "name", "pending", "spec", "turn")
 
     def __init__(self, name: str, spec: list[Any], answer: Any, frame: int):
         self.name, self.spec, self.answer, self.frame = name, spec, answer, frame
         self.asked = True
         self.pending = False            # its answer is a stand-in until the refresh brings it
+        self.fresh = self.turn = time.monotonic()
 
 
 class RemoteSurface:
@@ -408,6 +470,8 @@ class RemoteSurface:
         self.graph_said: Refusal | None = None        # …or why the engine would not
         self.graph_want: list[str] | None = None      # the nodes opened a frame read the graph for
         self.graph_inflight = False                   # a graph read on its way
+        self.graph_frame = -1                         # the panel frame GRAPH's view was last asked in
+        self.graph_fresh = time.monotonic()           # …and when the engine last answered it
         self.shared: dict[str, Any] = {}              # a picture's ask → the engine's last answer
         self.watched: frozenset[str] = frozenset()    # the ids the fast feed watches
 
@@ -423,11 +487,12 @@ class RemoteSurface:
         if self.inflight is not None and time.monotonic() - self.sent_at > ASK_S:
             self.conn.waiting.pop(self.inflight, None)       # its answer lost: asked again
             for r in self.inflight_reads:
-                r.asked = True
+                r.asked = r.asked or self._in_use(r)
             self.inflight = None
         if self.inflight is None:
             most = int(self.conn.welcome.get("max_reads", MAX_READS))
-            asked = [r for r in self.kept.values() if r.asked and not _unfit(r.answer)][:most]
+            asked = sorted((r for r in self.kept.values() if r.asked and not _unfit(r.answer)),
+                           key=lambda r: r.turn)[:most]
             if asked:
                 for r in asked:
                     r.asked = False
@@ -447,21 +512,32 @@ class RemoteSurface:
             for key in [k for k, r in self.kept.items() if r.frame < old and not r.asked]:
                 del self.kept[key]
 
+    def _in_use(self, r: _Read) -> bool:
+        """Has the panel asked `r` within `LAPSE_FRAMES`? Past that, its next
+        ask reads it afresh, so it is no longer refreshed."""
+        return r.frame >= self.frames - LAPSE_FRAMES
+
     def _refreshed(self, reads: list[_Read], got: dict[str, Any], sent: int) -> None:
         self.inflight, self.inflight_reads = None, []
         answers = got.get("read")
         if not isinstance(answers, list) or len(answers) != len(reads):
             for r in reads:
-                r.asked = True
+                r.asked = r.asked or self._in_use(r)
             return
+        now = time.monotonic()
         for r, doc in zip(reads, answers, strict=True):
             a = answer_of(doc)
+            if _unreached(a):
+                r.asked = r.asked or self._in_use(r)    # asked again with the next, its turn kept
+                continue
+            r.turn = now
             if isinstance(a, Refusal) and a.code == BUSY:
-                r.asked = True                      # not reached: asked again with the next
+                r.asked = r.asked or self._in_use(r)    # the engine's own "not now"
                 continue
             if r.pending and r.name in KEPT_BY_CLIENT and sent <= self.stale_frame:
-                r.asked = True                      # read before what made it stale was heard
+                r.asked = r.asked or self._in_use(r)    # read before what made it stale was heard
                 continue
+            r.fresh = now
             if r.name in ONCE and a == ONCE[r.name] and r.answer != ONCE[r.name]:
                 continue                            # an answer not yet handed out stays
             r.answer, r.pending = a, False
@@ -534,7 +610,9 @@ class RemoteSurface:
             out = a if out is None else out
             if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
                 r = self.kept[encode(one).decode()] = _Read(one[0], one, a, self.frames)
-                r.asked = one is not spec or name not in ONCE   # refreshed at the next tick, before the next draw
+                # refreshed at the next tick, before the next draw; but what the
+                # panel keeps itself, or is handed out once, has just been answered
+                r.asked = one is not spec or (name not in ONCE and name not in KEPT_BY_CLIENT)
                 if one is spec and name in ONCE:
                     r.answer = ONCE[name]          # handed out now
         return out
@@ -544,6 +622,7 @@ class RemoteSurface:
         answer), from the view held here (see the module); a refusal in the
         engine's words."""
         want = sorted(str(i) for i in opened)
+        self.graph_frame = self.frames
         if "graph_json" not in self.conn.reads:
             return Refusal(UNFIT, NO_READ.format(name="graph_json"))
         if self.held.view is None or want != self.graph_opened:
@@ -565,7 +644,9 @@ class RemoteSurface:
         if isinstance(answer, Refusal):
             if answer.code not in (BUSY, TIMEOUT):
                 self.graph_said, self.graph_opened = answer, want
+                self.graph_fresh = time.monotonic()
             return
+        self.graph_fresh = time.monotonic()
         self.graph_said = None
         if answer is None:                     # no router: no view
             self.held = Held()
@@ -573,11 +654,33 @@ class RemoteSurface:
             return
         self.graph_opened = want if self.held.take(answer) is not None else None
 
+    def ages(self) -> dict[str, float]:
+        """Seconds since each read the panel asks now (in this frame or the
+        last) last had a fresh answer from the engine, by read name, the
+        oldest where a name is asked with several arguments; GRAPH's view
+        under ``graph``. Not listed: a read asked at once (`AT_ONCE`), which
+        is never kept; one the panel keeps itself (`KEPT_BY_CLIENT`), which is
+        not refreshed; one refused `unfit`, never asked again."""
+        now, since = time.monotonic(), self.frames - 1
+        out: dict[str, float] = {}
+        for r in self.kept.values():
+            if r.frame >= since and r.name not in KEPT_BY_CLIENT and not _unfit(r.answer):
+                out[r.name] = max(out.get(r.name, 0.0), now - r.fresh)
+        if self.graph_frame >= since:
+            out["graph"] = now - self.graph_fresh
+        return out
+
     def __getattr__(self, name: str) -> Any:
         conn = self.__dict__.get("conn")
         if name.startswith("_") or conn is None or name not in conn.reads:
             raise AttributeError(NO_READ.format(name=name))
         return lambda *args, **kwargs: self._read(name, args, kwargs)
+
+    def say_frames(self, frames: dict[str, Any]) -> None:
+        """This panel's report of its own loop, sent to an engine that keeps
+        one (the ``panel_frames`` op) and not waited for."""
+        if "panel_frames" in self.conn.welcome.get("ops", ()):
+            self.conn.tell({"op": "panel_frames", "frames": frames})
 
     # ---- the session, the events and the feed ----
 

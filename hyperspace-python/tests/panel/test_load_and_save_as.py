@@ -5,6 +5,7 @@ the deck back over its own file."""
 
 from __future__ import annotations
 
+import itertools
 from types import SimpleNamespace as NS
 
 import pytest
@@ -82,8 +83,8 @@ def _one_click(tmp_path, monkeypatch):
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
         assert ui_loadable.DUPLICATE_ID in d.rects                   # on open's card
-        load, save = d.rects["graph.load"], d.rects[ui_loadable.DUPLICATE_ID]
-        assert save[1] >= load[3] and save[0] - load[0] < ui_graph.PATCH_W   # the row under it
+        load, pad = d.rects["graph.load"], d.rects[ui_loadable.SAVE_ID]
+        assert load[1] >= pad[3] and load[0] - pad[0] < ui_graph.PATCH_W   # open, the row under
         r.reg["shape.1.bright"].set(0.37)
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
@@ -95,11 +96,11 @@ def _one_click(tmp_path, monkeypatch):
         new = made.pop()
         assert new.parent == lib.home / "loadable" / FOLDER          # the loaded one's folder
         assert lib.current(LOADABLE) == f"{FOLDER}/moo 2"
-        assert ui_loadable.duplicate_label(r.panel) == "saved moo 2"   # the name, for a moment
+        assert ui_loadable.saved_words(r.panel) == "saved moo 2"     # the name, for a moment
         d.run(d.wait(1))
-        assert d.rects.get("saved moo 2##" + ui_loadable.DUPLICATE_ID)
-        assert ui_loadable.duplicate_label(
-            r.panel, imgui.get_time() + ui_loadable.SAVED_S) == "duplicate"
+        assert ui_loadable._state(r.panel)["save"][ui_loadable.PAD_KEY] == ("SAVED", False)
+        assert ui_loadable.saved_words(
+            r.panel, imgui.get_time() + ui_loadable.SAVED_S) is None
         # loads back equal: move away, load it, every saved value as it was
         r.reg["shape.1.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/moo 2")
@@ -132,11 +133,9 @@ def _nothing_loaded(tmp_path, monkeypatch):
 
 
 def _dialog(tmp_path, monkeypatch):
-    """The Mac's dialog is asked, where the loaded patch is, with the
-    one-press name typed in; its answer saves there."""
-    from imgui_bundle import portable_file_dialogs as pfd
-
-    from hyperspace import ui_browse
+    """The Mac's dialog is asked on the loaded patch's folder with no prefilled
+    name; its answer saves there."""
+    from hyperspace import ui_browse, ui_dialog
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
@@ -152,14 +151,17 @@ def _dialog(tmp_path, monkeypatch):
             def result(self):
                 return str(lib.home / "loadable" / FOLDER / "picked.json")
 
-        monkeypatch.setattr(pfd, "save_file", Dialog)
-        ui_browse.open_save(r.panel)
-        assert asked["at"] == str(lib.home / "loadable" / FOLDER / "moo 2.json")
-        assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
-        ui_browse.draw(r.panel)
-        assert not ui_browse.is_open(r.panel)
-        ui_client.frame(r.panel)                    # the save lands in the next frame
-        assert lib.current(LOADABLE) == f"{FOLDER}/picked"
+        ui_dialog.use(type("StandIn", (), {"save_file": staticmethod(Dialog)})())
+        try:
+            ui_browse.open_save(r.panel)
+            assert asked["at"] == f"{lib.home / 'loadable' / FOLDER}/"
+            assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
+            ui_browse.draw(r.panel)
+            assert not ui_browse.is_open(r.panel)
+            ui_client.frame(r.panel)                    # the save lands in the next frame
+            assert lib.current(LOADABLE) == f"{FOLDER}/picked"
+        finally:
+            ui_dialog.use(None)
 
 
 DUPLICATE_CASES = {
@@ -178,16 +180,20 @@ def test_duplicate_writes_a_new_patch_beside_the_loaded_one(tmp_path, monkeypatc
 # ---- save as, save to ----
 
 
-def _more_arrow(tmp_path, monkeypatch):
+def _pad_and_rail(tmp_path, monkeypatch):
+    """Save is the pad; the ways to a new file are stacked down its right, smaller."""
     with build_rig(tmp_path) as r:
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        d.rect(ui_loadable.DUPLICATE_ID), d.rect(ui_loadable.MORE_ID)        # both drawn
-        assert ui_loadable.SAVE_ID not in d.rects and ui_loadable.SAVE_AS_ID not in d.rects
-        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1))
-        assert ui_loadable.SAVE_ID in d.rects                                # save, first
-        assert ui_loadable.SAVE_AS_ID in d.rects and ui_loadable.SAVE_TO_ID in d.rects
+        pad = d.rect(ui_loadable.SAVE_ID)
+        rail = [d.rect(k) for k in (ui_loadable.SAVE_AS_ID, ui_loadable.SAVE_TO_ID,
+                                    ui_loadable.DUPLICATE_ID)]
+        assert all(c[0] > pad[2] for c in rail)                  # right of the pad
+        assert all(a[3] <= b[1] for a, b in itertools.pairwise(rail))  # one under the other
+        assert rail[0][1] >= pad[1] - 1 and rail[-1][3] <= pad[3] + 1   # within its height
+        area = lambda c: (c[2] - c[0]) * (c[3] - c[1])
+        assert area(pad) > sum(area(c) for c in rail)            # the pad is the block's weight
 
 
 def _typed_name(tmp_path, monkeypatch):
@@ -196,8 +202,7 @@ def _typed_name(tmp_path, monkeypatch):
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
-        d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
-              d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
+        d.run(d.wait(2), d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
         assert _naming(r) == ui_loadable.NAMING
         assert lib.meta_state.next_save_name() == f"{FOLDER}/moo 2"
         assert ui_loadable._state(r.panel)["buf"] == "moo 2"     # one press's name, to type over
@@ -209,7 +214,7 @@ def _typed_name(tmp_path, monkeypatch):
         assert lib.path_of(LOADABLE, f"{FOLDER}/closing look").parent \
             == lib.home / "loadable" / FOLDER
         assert f"{FOLDER}/closing look" in lib.meta_state.bank               # it took a pad
-        assert ui_loadable.duplicate_label(r.panel) == "saved closing look"
+        assert ui_loadable.saved_words(r.panel) == "saved closing look"
         r.reg["shape.1.bright"].set(0.9)
         lib.load(LOADABLE, f"{FOLDER}/closing look")
         assert _values(r.reg) == want
@@ -337,7 +342,7 @@ def _location_replaces_a_link_not_its_target(tmp_path, monkeypatch):
 
 
 OVER_CASES = {
-    "the more arrow offers two ways to save": _more_arrow,
+    "save is the pad and the ways to a new file its rail": _pad_and_rail,
     "a typed name lands in the loaded folder": _typed_name,
     "a taken name is refused and the box stays open": _taken_name,
     "a location is named from the folder and file picked": _location_names,
@@ -497,7 +502,7 @@ def test_a_pick_that_is_no_patch_is_said_on_the_footer_and_a_patch_loads_next_fr
 
 
 def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
-    """The ▾'s first item, no new file: the deck goes over the patch it was loaded from."""
+    """The pad, no new file: the deck goes over the patch it was loaded from."""
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
@@ -508,8 +513,7 @@ def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
         want = _values(r.reg)
         files = set((lib.home / "loadable").rglob("*.json"))
 
-        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
-              d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
+        d.run(d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
 
         assert set((lib.home / "loadable").rglob("*.json")) == files
         assert lib.current(LOADABLE) == f"{FOLDER}/moo"
@@ -519,7 +523,7 @@ def _save_writes_over_the_loaded_patch(tmp_path, monkeypatch):
 
 
 def _save_of_an_unwritten_patch_asks_for_a_name(tmp_path, monkeypatch):
-    """A patch **new** made has no file: the ▾'s save opens the row's name field."""
+    """A patch **new** made has no file: the pad becomes the name field."""
     with build_rig(tmp_path) as r:
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
@@ -528,8 +532,7 @@ def _save_of_an_unwritten_patch_asks_for_a_name(tmp_path, monkeypatch):
         d.run(d.wait(2))
         assert _naming(r) is None
 
-        d.run(d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
-              d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
+        d.run(d.click(ui_loadable.SAVE_ID, frames=2), d.wait(2))
 
         assert _naming(r) == ui_loadable.NAMING
 
@@ -552,26 +555,54 @@ def _new_starts_a_blank_patch(tmp_path, monkeypatch):
 
 
 
-def _edited_dot_on_the_arrow(tmp_path, monkeypatch):
-    """Save is inside the menu, so the ▾ carries the dot the pane strip shows."""
+def _the_pad_lights_while_edited(tmp_path, monkeypatch):
+    """The pad is quiet on a deck as its patch holds it, lit once it has moved off,
+    and quiet again as soon as a save lands."""
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
         r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
         d.run(d.wait(2))
-        rects = ui_loadable._state(r.panel)["rects"]
-        assert ui_loadable.MORE_DOT not in rects          # saved: nothing to say
+        said = ui_loadable._state(r.panel)["save"]
+        assert said[ui_loadable.PAD_KEY] == ("SAVE", False)   # saved: nothing to say
 
         r.reg["shape.1.bright"].set(0.37)
-        d.run(d.wait(int(ui_loadable.LIST_POLL * 60) + 4))   # the dot is on the poll cadence
+        d.run(d.wait(int(ui_loadable.LIST_POLL * 60) + 4))   # edited is on the poll cadence
 
-        dot = rects[ui_loadable.MORE_DOT]
-        arrow = d.rect(ui_loadable.MORE_ID)
-        assert dot[0] >= arrow[0] and dot[2] <= arrow[2]  # on the ▾, not beside it
-        assert dot[1] >= arrow[1] and dot[3] <= arrow[3]
+        assert said[ui_loadable.PAD_KEY] == ("SAVE", True)
+
+        d.run(d.click(ui_loadable.SAVE_ID, frames=2))
+        for _ in range(30):                      # the save's reply, then the frame that draws it
+            if said[ui_loadable.PAD_KEY] == ("SAVED", False):
+                break
+            d.run(d.wait(1))
+
+        assert said[ui_loadable.PAD_KEY] == ("SAVED", False), (_naming(r), lib.warning, lib.error)
 
 
+def _the_name_fields_answers(tmp_path, monkeypatch):
+    """While a name is typed the rail is save and cancel: cancel writes nothing, save
+    writes the name typed."""
+    with build_rig(tmp_path) as r:
+        lib = r.panel.library
+        lib.loaded_patch.save_as(f"{FOLDER}/moo")
+        r.panel.meta = _stand_in_meta(r)
+        d = _graph(r, monkeypatch)
+        files = set((lib.home / "loadable").rglob("*.json"))
+        d.run(d.wait(2), d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
+        assert ui_loadable.SAVE_AS_ID not in d.rects          # the rail is the field's now
+
+        d.run(d.click(ui_loadable.CANCEL_ID, frames=2), d.wait(2))
+
+        assert _naming(r) is None
+        assert set((lib.home / "loadable").rglob("*.json")) == files
+
+        d.run(d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2),
+              d.click(ui_loadable.OK_ID, frames=2), d.wait(2))
+
+        assert _naming(r) is None
+        assert lib.current(LOADABLE) == f"{FOLDER}/moo 2"     # the name the field opened on
 
 
 def _deck_toggle(tmp_path, monkeypatch):
@@ -660,8 +691,7 @@ def _moving_deck_drops_a_name_being_typed(tmp_path, monkeypatch):
         lib.loaded_patch.save_as(f"{FOLDER}/moo")
         meta = r.panel.meta = _stand_in_meta(r)
         d = _graph(r, monkeypatch)
-        d.run(d.wait(2), d.click(ui_loadable.MORE_ID, frames=2), d.wait(1),
-              d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
+        d.run(d.wait(2), d.click(ui_loadable.SAVE_AS_ID, frames=2), d.wait(2))
         assert _naming(r) == ui_loadable.NAMING
         files = set((lib.home / "loadable").rglob("*.json"))
 
@@ -676,7 +706,8 @@ ROW_CASES = {
     "new starts a blank patch": _new_starts_a_blank_patch,
     "save writes over the loaded patch": _save_writes_over_the_loaded_patch,
     "save of an unwritten patch asks for a name": _save_of_an_unwritten_patch_asks_for_a_name,
-    "the arrow carries the edited dot": _edited_dot_on_the_arrow,
+    "the pad lights while the deck is edited": _the_pad_lights_while_edited,
+    "the name field's answers are save and cancel": _the_name_fields_answers,
     "the deck toggle shows both and moves the panel": _deck_toggle,
     "the deck keys move the panel": _the_deck_keys_move_the_panel,
     "tab puts the keyboard in no slider": _tab_puts_the_keyboard_in_no_slider,

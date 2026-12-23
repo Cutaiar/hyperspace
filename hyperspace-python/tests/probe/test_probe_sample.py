@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from hyperspace import cli, probe_sample, surface
+from hyperspace import cli, daemon, probe_sample, surface
 from hyperspace.surface import seen
 
 REPORT = """Analysis of sampling python3.14 (pid 4242) every 10 milliseconds
@@ -77,6 +77,15 @@ def test_the_command_line_reads_a_saved_report(tmp_path, capsys):
     assert doc["pid"] is None and len(doc["buckets"]) == 3 and doc["buckets"][0]["pct"] > 0
 
 
+def test_a_saved_panel_report_is_read_with_no_engine_running(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv(daemon.ENV, str(tmp_path / "no-engine"))
+    f = tmp_path / "r.txt"
+    f.write_text(REPORT)
+    assert cli.main(["probe", "sample", "--panel", "--from-file", str(f), "--top", "3"]) == cli.OK
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["of"] == "panel" and doc["pid"] is None and len(doc["buckets"]) == 3
+
+
 def test_a_fresh_sample_runs_sample_on_the_pid_given(monkeypatch, capsys):
     ran = []
     monkeypatch.setattr(probe_sample, "run_sample", lambda pid, s, ms: ran.append((pid, s, ms)) or REPORT)
@@ -126,3 +135,10 @@ def test_main_is_the_first_thread_when_none_is_on_the_main_queue():
     got = probe_sample.summarise(named)
     assert got["thread"].endswith("Hyperspace") and got["samples"] == 1000
     assert _by(got["buckets"], "waiting in glTexSubImage2D") == 300
+
+
+def test_a_wait_in_a_cocoa_run_loop_is_named_so():
+    looped = REPORT.replace("20 ImGui::Render  (in imgui_bundle.so)", "20 __CFRunLoopRun  (in CoreFoundation)"
+                            ).replace("+     ! 10 mach_msg2_trap", "+     !   10 mach_msg2_trap")
+    b = probe_sample.summarise(looped)["buckets"]
+    assert _by(b, "run loop") == 10 and _by(b, "mach_msg") == 0

@@ -24,6 +24,16 @@ in ``machine.json``) picks another of `media.remote.PACINGS`
 at the frame's start (``vsync``) or just before it renders (``late``), or
 the default only while the inset is shown (``shown``).
 
+**Its own frame times.** The engine's frame says nothing of this loop's, so
+the process keeps its own (`PanelHost.times`, a `frametimes.PanelFrames`):
+each frame, the part of it that took the time (the pacing's sleep, the
+events, the wire, the pictures, the pages, the render, the swap) and its
+hitches. SYSTEM draws them from here (the panel's ``own_frames``), so they move
+when the wire does not, and once a second they are said to the engine
+(`RemoteSurface.say_frames`) for ``hyperspace probe``, with the read longest
+without a fresh answer. A panel stuck inside a frame says nothing: how long
+ago it was heard is the probe's to say.
+
 **The engine's pictures** reach it through `media.remote.for_this_mac`, the
 client's pictures seam: output 1 and the atlases read over Syphon into this
 process's own context (a stand-in off macOS), and GRAPH's canvas published
@@ -36,9 +46,12 @@ in-process panel does: the window's place in ``machine.json``'s
 (`ui_pane`), the panel's own rows in ``navigation.json`` (`ui_nav`), all in
 the machine home (`library.home`).
 
-**The engine going.** When the engine stops answering (`Connection.lost`)
+**The engine going.** When the engine stops answering, or an engine
+started again in its place no longer knows the session (`Connection.lost`),
 the panel says so on its window and connects again once an engine serves
-from the folder, as a new session; ``--supervised`` (an engine that started
+from the folder, as a new session, its pages read afresh. While it has no
+session its loop waits on the window's events for `IDLE_S` a frame, so it
+costs next to nothing and still answers the mouse at once; ``--supervised`` (an engine that started
 this process) exits instead, as it does when the engine says ``bye``
 unasked, and when its stdin ends (the supervisor holds it). It says ``bye``
 and exits 0 (`CLOSED`) only when its window is closed (or ``--frames`` ran
@@ -52,7 +65,7 @@ A read the wire refuses is said in the engine's words where it would be drawn (G
 Imports the panel (`ui`, `ui_client`, `ui_keys`, `ui_media`, `ui_nav`), the
 wire's panel side (`surface.wire.remote`), the pictures' (`media.remote`,
 `outputs.CanvasTap`, `replay`) and the hosts' leaves (`controlwindow`,
-`placement`, `config`, `daemon`) and `ui_pane`'s settings; nothing of the engine's frame."""
+`placement`, `config`, `daemon`), `frametimes` and `ui_pane`'s settings; nothing of the engine's frame."""
 
 from __future__ import annotations
 
@@ -72,7 +85,18 @@ import glfw
 import moderngl
 from imgui_bundle import imgui
 
-from . import config, daemon, placement, replay, ui_client, ui_keys, ui_media, ui_nav, ui_pane
+from . import (
+    config,
+    daemon,
+    frametimes,
+    placement,
+    replay,
+    ui_client,
+    ui_keys,
+    ui_media,
+    ui_nav,
+    ui_pane,
+)
 from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .imgui_gl import ControlRenderer
 from .library import home as library_home
@@ -85,8 +109,10 @@ NAME = "panel"             # the name the panel says hello as
 ID_ENV = "HYPERSPACE_PANEL_ID"   # a supervisor's number for this panel, said in the title
 CLOSED, GONE = 0, 1         # the exit codes: the window closed (or --frames ran out); anything else
 RETRY_S = 0.5              # how often a panel that lost its engine looks for one
+IDLE_S = 0.1               # a frame's wait for the window's events while there is no session
 PACE_KEY = "pace"          # this Mac's pacing in machine.json's ``panel`` (`media.remote.PACINGS`)
 WAITING = "waiting for the engine at {where}: {why}"
+KEPT = frozenset({"describe"})   # reads the panel keeps itself, asked again only when they change: never stale
 LOST = "the engine stopped answering; looking for it again"
 
 
@@ -134,6 +160,7 @@ class PanelHost:
         self.frames = 0
         self.quitting = False
         self.connects = 0                   # sessions made, the first included
+        self.times = frametimes.PanelFrames()   # this loop's own frames (see the module)
 
     # ---- the session ----
 
@@ -141,20 +168,24 @@ class PanelHost:
         """A session with the engine, the panel built or handed its new client; False: none yet."""
         self.tried = time.monotonic()
         try:
-            conn = Connection.connect(self.folder, name=NAME)
+            conn = self.times.timed(frametimes.WIRE, Connection.connect)(self.folder, name=NAME)
         except EngineGone as e:
             self.said = WAITING.format(where=self.folder, why=e.words)
             return False
         except Exception as e:  # noqa: BLE001 — what the engine's files say is never the panel's end
             self.said = WAITING.format(where=self.folder, why=f"{type(e).__name__}: {e}")
             return False
+        self.times.wrap(conn, frametimes.WIRE, "ask", "pump")
         api = RemoteSurface(conn, NoPictures())
+        self.times.wrap(api, frametimes.WIRE, "tick")
         client = ui_client.PanelClient(api, RemoteDevice(conn), pictures=self.pictures,
                                        held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
         self.conn, self.api, self.said = conn, api, ""
         self.connects += 1
+        self.say_frames(now=True)           # who this panel is, before a first frame that may be long
         if self.panel is None:
             self.panel = Panel(None, None, client=client)
+            self.panel.__dict__["own_frames"] = self.times    # SYSTEM's panel card
             if self.made is not None:
                 self.made(self.panel)
         else:
@@ -169,12 +200,27 @@ class PanelHost:
             with contextlib.suppress(Exception):
                 conn.close()
         self.said = said
+        self.tried = time.monotonic()       # said for `RETRY_S` at least before the next try
 
     def close(self) -> None:
         conn, self.conn = self.conn, None
         if conn is not None:
             with contextlib.suppress(Exception):
                 conn.close()
+
+    def say_frames(self, now: bool = False) -> None:
+        """This loop's frames said to the engine when due, or `now`: its pid,
+        `frametimes.PanelFrames.report`, and ``stalest``, the read longest
+        without a fresh answer (None where the surface keeps no ages)."""
+        api, due = self.api, self.times.due()
+        if api is None or not (due or now):
+            return
+        ages: Any = getattr(api, "ages", None)
+        said: Any = ages() if callable(ages) else {}
+        old = {k: v for k, v in said.items() if k not in KEPT}
+        name = max(old, key=lambda k: old[k]) if old else None
+        api.say_frames({"pid": os.getpid(), **self.times.report(),
+                        "stalest": None if name is None else {"read": name, "age_s": round(old[name], 1)}})
 
     # ---- the frame ----
 
@@ -194,6 +240,7 @@ class PanelHost:
             self._waiting()
             return
         self.api.tick()
+        self.say_frames()
         panel.draw(dt, fps)
 
     def _waiting(self) -> None:
@@ -279,6 +326,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     pics = remote_pictures.for_this_mac(gl, tap=tap)
     if host.pictures is None:
         host.pictures = pics
+    times = host.times
+    times.wrap(host.pictures, frametimes.PICTURES, "frame", "read")
     if host.keys is None:
         reader = ui_keys.Reader(win)
         host.keys = lambda w, panel: ui_keys.frame(panel, reader, imgui.get_io())
@@ -306,7 +355,10 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             if glfw.window_should_close(win):
                 closed = True
                 break
+            times.frame()
+            times.at(frametimes.PACE)
             pacing.before(pics)
+            times.at(frametimes.EVENTS)
             glfw.poll_events()
             if fronting.take():
                 with contextlib.suppress(Exception):
@@ -317,6 +369,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             imgui.set_current_context(ctx)
             impl.process_inputs()
             imgui.new_frame()
+            times.at(frametimes.DRAW)
             try:
                 host.frame(win, min(took, 0.05), 1.0 / max(frame_s, 1e-6))
                 client = getattr(host.panel, "client", None)
@@ -324,17 +377,22 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                     pacing.pressure = client.pressure()     # the engine pressed: fewer frames here
             except Exception as e:  # noqa: BLE001 — a page that raises costs its frame, never the process
                 said = f"panel.draw: {type(e).__name__}: {e}"
-                if host.panel is not None:
+                if host.conn is not None and host.conn.lost:
+                    pass                                 # the engine went mid-frame: said at the next frame
+                elif host.panel is not None:
                     if host.panel.hot_error != said:     # said once on stderr, with where
                         traceback.print_exc(file=sys.stderr)
                     host.panel.hot_error = said
+            times.at(frametimes.RENDER)
             imgui.render()
             if pics.late:
                 pics.read()
             impl.render(imgui.get_draw_data())
             if host.panel is not None:
                 replay.grab(tap, impl, imgui.get_draw_data(), host.panel.canvas_px)
+            times.at(frametimes.SWAP)
             glfw.swap_buffers(win)
+            times.at(frametimes.PACE)
             host.frames += 1
             if args.frames and host.frames >= args.frames:
                 print(f"panel: {host.frames} frames, connected {host.connects}×, "
@@ -343,6 +401,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                 closed = True
                 break
             pacing.after()
+            if host.api is None:
+                glfw.wait_events_timeout(IDLE_S)
     except KeyboardInterrupt:
         pass
     finally:

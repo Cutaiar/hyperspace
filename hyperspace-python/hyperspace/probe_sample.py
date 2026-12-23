@@ -1,5 +1,5 @@
-"""``hyperspace probe sample``: where the engine's frame thread spends its time, from
-macOS's ``sample`` run on the engine's process and summarised as self time.
+"""``hyperspace probe sample``: where the engine's main thread, or a panel process's,
+spends its time, from macOS's ``sample`` run on the process and summarised as self time.
 
 `summarise(report)` reads a ``sample`` report's call graph: for the thread asked
 for (the main thread, where the control loop runs, by default) every stack's
@@ -8,6 +8,7 @@ bucket by what it was doing (`bucket`):
 
 - ``waiting in glXxx``: blocked in a wait, with an OpenGL entry point (a
   ``glTexSubImage2D``, a ``glFinish``) in the stack;
+- ``run loop``: blocked in a Cocoa run loop, waiting for a source or its timeout;
 - ``cond_wait``, ``mach_msg`` and ``wait (other)``: blocked in a wait with none;
 - ``os.stat``: in a ``stat`` call;
 - ``imgui``: in Dear ImGui's code;
@@ -131,6 +132,8 @@ def bucket(path: Path_) -> tuple[str, str]:
     if leaf in WAITS:
         if gl:
             return f"waiting in {gl}", "wait"
+        if any("CFRunLoopRun" in n for n in names):
+            return "run loop", "wait"
         if leaf.startswith("mach_msg"):
             return "mach_msg", "wait"
         if any(c in leaf for c in CONDS):

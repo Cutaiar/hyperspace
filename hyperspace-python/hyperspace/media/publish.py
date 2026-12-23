@@ -9,8 +9,11 @@ publisher: ``<kind> out <name> — <fps> fps, readback <ms> ms``.
 
 - **Syphon** (`SyphonOut`): the texture itself is handed to a Syphon
   server made once with the render context current; Syphon shares it
-  with the client app on the GPU — no readback, ~0.3 ms at 1080p
-  (m0-findings §1). It runs on the frame thread, which owns the context.
+  with the client app on the GPU — no readback. It runs on the frame
+  thread, which owns the context. Syphon copies the texture in a context
+  of its own that shares ours, which sees only what ours has flushed, so
+  the frame's drawing is flushed first (`glFlush`): without it a server
+  sends the picture as an earlier flush left it.
 - **NDI** (`NdiOut`): NDI takes host memory, so the picture is read back
   — asynchronously, through two pixel-pack buffers taken in turn: this
   frame's texture is read into one (a GPU command, no wait) and the
@@ -43,6 +46,7 @@ import numpy as np
 
 from .. import machinestore
 from . import live, pool
+from . import syphon as syphon_in
 from .source import error
 
 NDI_RATE = Fraction(60, 1)    # the frame rate an NDI sender announces (the loop's)
@@ -135,9 +139,13 @@ class SyphonOut(_Out):
     def __init__(self, name: str, ctx, clock=time.monotonic):
         super().__init__(name, ctx, clock)
         self._srv = None
+        self._uuid = ""
         try:
             syphon = live.need("syphon")
+            self._pool = live.need("objc").autorelease_pool
             self._srv = syphon.SyphonOpenGLServer(name)
+            self._uuid = _uuid_of(self._srv)
+            syphon_in.ours(self._uuid)        # its port is this process's: never swept
         except Exception as e:  # noqa: BLE001 — a publisher must not stop the launch
             self._failed(e)
 
@@ -146,7 +154,11 @@ class SyphonOut(_Out):
         if srv is None or tex is None:
             return
         try:
-            srv.publish_frame_texture(int(tex.glo), size=tuple(int(v) for v in tex.size))
+            from OpenGL import GL  # syphon-python's
+
+            GL.glFlush()
+            with self._pool():      # Syphon's messages to its clients: the frame thread's own pool is never drained
+                srv.publish_frame_texture(int(tex.glo), size=tuple(int(v) for v in tex.size))
         except Exception as e:  # noqa: BLE001 — said, and tried again next frame
             self._failed(e)
             return
@@ -155,8 +167,17 @@ class SyphonOut(_Out):
 
     def close(self) -> None:
         srv, self._srv = self._srv, None
+        syphon_in.ours(getattr(self, "_uuid", ""), publishing=False)
         if srv is not None:
             live._quiet(srv.stop)
+
+
+def _uuid_of(srv) -> str:
+    """The uuid Syphon lists server `srv` under ("" where it says none)."""
+    try:
+        return str(srv.server_description.uuid or "")
+    except Exception:  # noqa: BLE001 — a server that says no description: not kept from the sweeps
+        return ""
 
 
 def _ndi_sender(name: str, size: tuple[int, int]):
