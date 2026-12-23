@@ -17,11 +17,23 @@ and every read asked in a panel frame is asked again together, in one
 ``read`` request, at the next `tick`. One request is in flight at a time: a
 frame whose `tick` finds the last still unanswered sends none, and its reads
 are asked with the next. So a panel frame costs at most about one round trip
-in steady state, and a value is a frame or two old. A read not asked for
+in steady state, and a value is a frame or two old.
+
+The engine answers a request's reads within its time (`server.READS_MS`),
+the first always, and the rest it cannot reach ``busy``. So a refresh
+names its reads by their turn, the one the engine reached longest ago
+first: each request moves at least its first read to the back, and with
+`n` reads asked each one is reached within `n` requests, whatever the others
+cost. A read refused ``busy`` keeps its place and is asked again only while
+the panel still asks it (within `LAPSE_FRAMES`). `ages` says how long each
+read in use has gone without a fresh answer.
+
+A read not asked for
 `FORGET_FRAMES` frames is let go, and one not asked for `LAPSE_FRAMES`
 (a read on a poll's cadence) is read afresh when it is asked again, its
 answer being as old as its last ask. What the panel keeps itself across frames
-(a description, `describe`) is let go too when an event may have changed it
+(a description, `describe`) is not asked again after its first answer, and
+is let go when an event may have changed it
 (`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
 A ``values`` read naming an id the feed begins to watch is let go, so the
 read the panel makes of it then, until the feed's first word, is of the
@@ -367,7 +379,7 @@ def _holds(answer: Any, args: list[Any]) -> bool:
     return isinstance(answer, dict) and all(i in answer for i in ids)
 
 
-def _unreached(answer: Any) -> bool:
+def _unreached(answer: Any) -> bool:  # DEBT: wire-unreached-by-words
     """Is `answer` the server saying its request's time ran out before this read?"""
     return isinstance(answer, Refusal) and answer.code == BUSY and answer.words == READ_BUSY
 

@@ -830,3 +830,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** a term's safe range follows the lock's landmark, or the one the view is centred on. A view on neither (after a free pan, before the first move of a term) shows none and says so, as a search of the view for one in Python takes up to about 100 ms.
 - **The proper fix:** where the library is built, search the view as the lock does (`_seek`): it takes a few ms at most.
 - **Cost while it stays:** no range in such a view until Snap, Next or, with Lock on, the first move.
+
+### wire-unreached-by-words
+
+- **Where:** `hyperspace/surface/wire/remote.py:_unreached`; `hyperspace/surface/wire/server.py:Server._read`, `READ_BUSY`
+- **What it does now:** the server answers a read its request's time did not reach, or one it skipped as too dear for the time left, as a ``busy`` refusal in the words `READ_BUSY`. The panel tells that apart from a read the engine reached and refused ``busy`` itself (a read asked faster than it allows) by comparing the words, since only a reached read takes its turn at the back of the next request.
+- **The proper fix:** give the server's own answer a form of its own on the wire (a refusal code such as ``unreached``, or a field beside ``r``), read by `answer_of` into a distinct value.
+- **Cost while it stays:** a change to `READ_BUSY`'s words that `remote.py` does not see makes the panel treat every unreached read as reached, so reads behind a dear one can starve again; `test_a_budget_that_reaches_one_read_a_request_refreshes_every_read_within_as_many_requests` fails if they do.
