@@ -41,14 +41,23 @@ def slow(tmp_path, monkeypatch):
 
 def _longest_gap_while(job) -> float:
     """The longest this thread went between two 5 ms ticks while `job` ran on another."""
-    t = threading.Thread(target=job)
+    failed: list[BaseException] = []
+
+    def run() -> None:
+        try:
+            job()
+        except BaseException as e:  # noqa: BLE001 — handed to the test
+            failed.append(e)
+
+    t = threading.Thread(target=run)
+    last, worst = time.perf_counter(), 0.0          # before the start: the job may hold the GIL at once
     t.start()
-    last, worst = time.perf_counter(), 0.0
     while t.is_alive():
         time.sleep(0.005)
         now = time.perf_counter()
         worst, last = max(worst, now - last), now
     t.join()
+    assert not failed, failed
     return worst
 
 
