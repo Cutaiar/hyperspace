@@ -258,6 +258,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** one panel host, the panel's own process, once the owner chooses it as the default; `app.main` then draws no panel and the in-process road goes.
 - **Cost while it stays:** a change to how the panel's window or frame is set up (error recovery, fonts, a backend flag) is made twice; and the panel's own process opens its window where it was kept, else on the config's `output.control_monitor` (`panelmain._monitor`), never where the display rows put the controls (`displays.Wanted.control`), which are the engine's.
 
+### tools-drive-in-process-panel
+
+- **Where:** `tools/app_driver.py`, `tools/control_shots.py`, `tools/backfill_thumbnails.py`; the scripts `app_driver.py` runs (`tools/drive_*.py`, `tools/flight_video.py`)
+- **What it does now:** each replaces `ui.Panel.draw` inside `app.main` to step a script or take a picture, so it needs the panel drawn in the engine's process. Some also reach engine objects through that panel: scripts load patches with `panel.library.loaded_patch` and replace `panel.devices.get`; `control_shots.py` modulates the registry, feeds the analyzer's ring and adds routes to the router; `backfill_thumbnails.py` calls `Library.want_thumb`.
+- **The proper fix:** `app_driver.py` starts an engine with `--no-panel` and drives a panel process through `panelmain.PanelHost(keys=…)`, as `tests/support/driven_panel.py` does; scripts load patches through the panel's client; the engine writes output 1's frames where the tool asks; a verb takes a thumbnail, so `backfill_thumbnails.py` needs no panel; `control_shots.py` and the scripts that hand in a stand-in device set it up in the engine's process.
+- **Cost while it stays:** none of these tools shows the panel process's own behaviour (its pacing, its wire, its pictures), and none runs once the in-process panel is gone.
+
 ### panel-local-client
 
 - **Where:** `hyperspace/ui_client.py:_local`, its read of `panel.reg`
@@ -830,3 +837,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** a term's safe range follows the lock's landmark, or the one the view is centred on. A view on neither (after a free pan, before the first move of a term) shows none and says so, as a search of the view for one in Python takes up to about 100 ms.
 - **The proper fix:** where the library is built, search the view as the lock does (`_seek`): it takes a few ms at most.
 - **Cost while it stays:** no range in such a view until Snap, Next or, with Lock on, the first move.
+
+### wire-unreached-by-words
+
+- **Where:** `hyperspace/surface/wire/remote.py:_unreached`; `hyperspace/surface/wire/server.py:Server._read`, `READ_BUSY`
+- **What it does now:** the server answers a read its request's time did not reach, or one it skipped as too dear for the time left, as a ``busy`` refusal in the words `READ_BUSY`. The panel tells that apart from a read the engine reached and refused ``busy`` itself (a read asked faster than it allows) by comparing the words, since only a reached read takes its turn at the back of the next request.
+- **The proper fix:** give the server's own answer a form of its own on the wire (a refusal code such as ``unreached``, or a field beside ``r``), read by `answer_of` into a distinct value.
+- **Cost while it stays:** a change to `READ_BUSY`'s words that `remote.py` does not see makes the panel treat every unreached read as reached, so reads behind a dear one can starve again; `test_a_budget_that_reaches_one_read_a_request_refreshes_every_read_within_as_many_requests` fails if they do.

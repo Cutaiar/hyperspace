@@ -6,7 +6,6 @@ one JSON file and printed as tables.
     uv run python -m tools.picture_spike.run --options none,s3 --readers 1 --frames 120
     uv run python -m tools.picture_spike.run --timing finish --json picture-spike-finish.json
     uv run python -m tools.picture_spike.run --report picture-spike.json   # the tables again
-    uv run python -m tools.picture_spike.run --options s1 --read signal   # Syphon read on its signal
     uv run python -m tools.picture_spike.run --options s1 --read paced    # the panel process's reader
 
 Run from `hyperspace-python/`. Syphon (``s1``) and raw IOSurface (``s2``)
@@ -28,11 +27,10 @@ What each cell reports (`summarise`):
 - **latency**: from the moment a frame was sent to the first frame of the
   receiving process whose copy held it, by the frame's stamp, per picture and
   per reader, and the share of sent frames that were ever seen. A Syphon
-  reader reads the server's frame at every one of its frames (``--read
-  every``, the default) or only once Syphon signalled a new one (``--read
-  signal``; `media.syphon.SyphonSource`'s `every_frame`), or as a panel
-  process reads it (``--read paced``: every frame, the reader's loop paced
-  half a frame behind Syphon's signals, `media.remote.Pace`);
+  reader looks at the server's surface at every one of its frames, in a
+  loop at a fixed 60 Hz (``--read every``, the default) or as a panel
+  process does (``--read paced``: the loop paced half a frame behind
+  Syphon's signals, `media.remote.Pace`), and copies it when it changed;
 - **panel side**: each reader's frame-thread CPU ms and its passes' GPU ms.
 
 The deltas compare a cell with ``none`` at the same number of readers (what
@@ -73,8 +71,7 @@ def parse(argv=None):
     ap.add_argument("--timing", choices=C.TIMINGS, default="query",
                     help="query: GPU time queries; finish: wall time between GPU finishes")
     ap.add_argument("--read", choices=T.READS, default="every",
-                    help="a Syphon reader reads at every frame, on Syphon's new-frame signal, "
-                         "or paced to the signals as a panel process does")
+                    help="a reader's loop: at a fixed 60 Hz, or paced to the signals as a panel process's is")
     ap.add_argument("--json", type=Path, default=DEFAULT_JSON, help="where the summary goes")
     ap.add_argument("--report", type=Path, help="print the tables of this JSON and stop")
     return ap.parse_args(argv)

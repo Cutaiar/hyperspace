@@ -20,7 +20,11 @@ is ZeroMQ"), and a fourth for what clients feed:
   the panel's `read`, the owner's `quit`, and a ``panel`` session's `panel`: how the
   panel process the engine supervises is (`panelwatch.Watch.read`), with
   ``"do": "restart"`` started again first (`Watch.restart`), refused in words
-  when the engine supervises none (`Surface.panels`). A ``picture``
+  when the engine supervises none (`Surface.panels`). `panel_frames` with
+  ``frames`` is a panel process's report of its own loop
+  (`frametimes.PanelFrames.report`), kept with its session and not answered;
+  without, it is answered with every other panel session's last one and how
+  long ago it came. A ``picture``
   (``kind``, ``id``, and for a node atlas ``ids``) is answered with where
   the client reads it from the GPU (`Surface.share_picture`), never a
   texture of this process; asked again before its ``hold`` runs out, it
@@ -108,8 +112,13 @@ A name not in `READS` is refused in words, as is an answer JSON has no
 form for (an object with no ``to_json``). A read request holds at most
 `MAX_READS` reads, and its reading stops once it has spent `READS_MS`:
 the reads not reached are answered ``busy``, and the panel keeps what it
-had and asks again. So the reads cost the frame at most about `READS_MS`
-a panel request; a panel sends one a frame (`remote.RemoteSurface`).
+had and asks again. The first read is always answered. The server keeps
+each read's last cost (`_cost_key`), and a later read whose last cost is
+more than the time left is answered ``busy`` without being read, the reads
+behind it still tried. So a request costs the frame about the larger of
+`READS_MS` and its first read, never the two added; a panel sends one a
+frame, its oldest reads first (`remote.RemoteSurface`), so a read dearer
+than `READS_MS` waits for its turn at the front and stops no other.
 
 **The owner.** With ``owner = true`` the server makes a second token at each
 open and writes it, with the pid and the command endpoint, to `owner.json`
@@ -207,10 +216,11 @@ INGEST_MS = 1.0            # the ingest's time a frame; one message is always re
 INGEST_HWM = 16            # ingest messages queued from one client before it waits
 KEY_LEN = 32               # an ingest key's length, in bytes (hex)
 OPS = ("hello", "snapshot", "describe", "subscribe", "picture", "batch", "keys", "ping", "bye",
-       "read", "quit", "panel")
-PANEL_OPS = ("read", "keys", "panel")  # the ops a panel's session alone may send
+       "read", "quit", "panel", "panel_frames")
+PANEL_OPS = ("read", "keys", "panel", "panel_frames")  # the ops a panel's session alone may send
 MAX_READS = 512            # the reads one ``read`` request names
 READS_MS = 4.0             # a read request's time; the reads not reached are answered ``busy``
+MAX_COSTS = 4096           # the reads whose last cost is remembered (`_cost_key`) before all are forgotten
 # the `Surface` reads a panel may name in a ``read``: the ones `ui_client.PanelClient` calls.
 # Each is asked of the session's client but those in `UNASKED`, which take none (a
 # selection names its client by id).
@@ -248,6 +258,7 @@ READ_UNFIT = "{name}'s answer cannot cross the wire: JSON has no form for {what}
 READ_BUSY = "the frame's reading time ran out before this read; ask again"
 PANEL_ROLE = "a {role} client may not ask after the panel"
 PANEL_NONE = "this engine supervises no panel process"
+PANEL_FRAMES = "a panel's frames are one object, not {what}"
 PANEL_DO = "a panel op does nothing or \"restart\", not {do!r}"
 
 
@@ -257,8 +268,9 @@ class Session:
     `client`, its feed topic, its feed's ids as last read (`feed`), sent
     whole, whether it said hello with the owner's token, its ingest `key`
     (empty: its role may not ingest), the `prefix` its lanes are named
-    under, whether its subscriber has joined the topic (`joined`) and
-    whether it has been sent `feed` since it joined (`told`)."""
+    under, whether its subscriber has joined the topic (`joined`),
+    whether it has been sent `feed` since it joined (`told`), and a panel
+    process's last report of its own frames (`frames`) and when it came."""
 
     ident: bytes
     client: Any
@@ -269,6 +281,8 @@ class Session:
     prefix: str = ""
     joined: bool = False
     told: bool = False
+    frames: dict[str, Any] | None = None
+    frames_at: float = 0.0
 
 
 def _number(x: Any) -> float | None:
@@ -448,6 +462,16 @@ def unfit(x: Any, at: str = "") -> str | None:
     if isinstance(x, View):
         return None
     return f"{at or 'the value'}: {type(x).__name__}"
+
+
+def _cost_key(one: Any) -> tuple[str, str | None]:
+    """What a read's cost is remembered by: its name, and its first argument
+    when that is a word (a group, a kind), which is what makes
+    ``library("loadable")`` dearer than ``library("patches")``."""
+    if not isinstance(one, list) or not one or not isinstance(one[0], str):
+        return ("", None)
+    args = one[1] if len(one) > 1 and isinstance(one[1], list) else []
+    return (one[0], args[0] if args and isinstance(args[0], str) else None)
 
 
 class Server:
@@ -729,6 +753,8 @@ class Server:
             self._read(s, ask, msg.get("reads"), surface)
         elif op == "panel":
             self._panel(s, ask, msg.get("do"), surface)
+        elif op == "panel_frames":
+            self._panel_frames(s, ask, msg.get("frames"))
         else:
             self._refuse(ident, ask, Refusal(BAD_COMMAND, f"no op {op!r}: the ops are {', '.join(OPS)}"))
 
@@ -814,14 +840,24 @@ class Server:
         if not isinstance(reads, list) or len(reads) > MAX_READS:
             self._refuse(s.ident, ask, Refusal(BAD_COMMAND, READ_FORM.format(most=MAX_READS)))
             return
+        costs = self.__dict__.setdefault("read_costs", {})   # (a server from before a reload)
+        if len(costs) > MAX_COSTS:
+            costs.clear()
         t0 = _clock()
         out: list[dict[str, Any]] = []
+        busy = {"r": Refusal(BUSY, READ_BUSY).to_json()}
         for n, one in enumerate(reads):
-            if n and (_clock() - t0) * 1000.0 >= READS_MS:
-                busy = {"r": Refusal(BUSY, READ_BUSY).to_json()}
+            spent = (_clock() - t0) * 1000.0
+            if n and spent >= READS_MS:
                 out.extend(busy for _ in range(len(reads) - n))
                 break
+            key = _cost_key(one)
+            if n and costs.get(key, 0.0) > READS_MS - spent:
+                out.append(busy)            # it would not fit: a read behind it may
+                continue
+            t1 = _clock()
             out.append(self._one_read(s.client, one, surface))
+            costs[key] = (_clock() - t1) * 1000.0
         self.read_cost += (_clock() - t0) * 1000.0
         self.reads_answered += len(reads)
         self.send(s.ident, {"op": "read", "ask": ask, "read": out})
@@ -880,6 +916,23 @@ class Server:
             self._refuse(s.ident, ask, Refusal(REFUSED, why))
             return
         self._answer(s.ident, ask, "panel", watch.read())
+
+    def _panel_frames(self, s: Session, ask: Any, frames: Any) -> None:
+        """A panel's report of its own frames kept, or with none given every
+        other panel session's: ``client``, ``said`` (its last report, None
+        for none) and ``heard_s``, its age."""
+        if s.client.role != PANEL:
+            self._refuse(s.ident, ask, Refusal(ROLE, PANEL_ROLE.format(role=s.client.role)))
+        elif frames is None:
+            now = time.monotonic()
+            self._answer(s.ident, ask, "panel_frames", [
+                {"client": o.client.id, "said": o.frames,
+                 "heard_s": None if o.frames is None else now - o.frames_at}
+                for o in self.sessions.values() if o is not s and o.client.role == PANEL])
+        elif isinstance(frames, dict):
+            s.frames, s.frames_at = frames, time.monotonic()
+        else:
+            self._refuse(s.ident, ask, Refusal(BAD_COMMAND, PANEL_FRAMES.format(what=type(frames).__name__)))
 
     def _replier(self, ident: bytes, ask: Any) -> Callable[[Reply], None]:
         return lambda reply: self.send(ident, {"op": "reply", "ask": ask, "reply": reply.to_json()})

@@ -1,5 +1,5 @@
 """A panel process's pictures (`media.remote`): the reader that sees output
-1's frames over a new-frame signal, paced half a frame behind it; the seam
+1's frames, paced half a frame behind its new-frame signals; the seam
 a panel's client hands its texture pictures to, asking the engine while a
 page shows them and letting go when none does; the engine's atlases of node
 thumbnails, effect tiles and media thumbnails; and the GRAPH canvas going
@@ -84,11 +84,17 @@ class FakeClient:
     def __init__(self, server: FakeServer, clock: Clock, handler):
         self.server, self.clock, self.handler = server, clock, handler
         self.told = 0
+        self.read_at: int | None = None
+        self.is_valid = True
         server.client = self
 
     @property
+    def has_new_frame(self):
+        return self.server.newest(self.clock()) != self.read_at
+
+    @property
     def new_frame_image(self):
-        k = self.server.newest(self.clock())
+        k = self.read_at = self.server.newest(self.clock())
         return None if k is None else FakeImage(k)
 
     def stop(self):
@@ -104,15 +110,14 @@ def _syphon(monkeypatch, server: FakeServer, clock: Clock) -> None:
 def _read(server: FakeServer, clock: Clock, *, how: str, phase: float = 0.0, jitter: float = 0.001,
           work: float = 0.004, seconds: float = 20.0, seed: int = 1) -> tuple[float, float | None]:
     """The reader of `server` for `seconds`: ``fixed``, a 60 Hz loop at
-    `phase` within ±`jitter`, reading every frame; ``signal``, the same loop
-    reading on the signal; ``paced``, the panel process's loop, sleeping
+    `phase` within ±`jitter`; ``paced``, the panel process's loop, sleeping
     `Pace.wait` and then working `work` (and up to `jitter` more). The
     share of the server's frames it read (by the frames' names) after the
     first second, and the share `Seen` counted from the signals."""
     rnd = random.Random(seed)
     pace = R.Pace()
     src = SyphonSource("syphon:engine/hyperspace onair", lambda: SimpleNamespace(uuid="u"), clock=clock,
-                       every_frame=how != "signal", heard=pace.signal if how == "paced" else None)
+                       heard=pace.signal if how == "paced" else None)
     src._opened()
     seen_counter, got = R.Seen(), set()
     warm, end = 1.0, 1.0 + seconds
@@ -153,7 +158,7 @@ def test_a_paced_reader_sees_at_least_95_percent_of_a_jittered_60_hz_server(monk
     assert counted is not None and counted >= 0.95
 
 
-def test_a_reader_whose_loop_meets_the_servers_misses_frames_paced_or_not_it_reads_every_one(monkeypatch):
+def test_a_reader_whose_loop_meets_the_servers_misses_frames_and_paced_it_does_not(monkeypatch):
     clock = Clock()
     server = FakeServer(phase=0.008, jitter=0.003, seed=3)
     _syphon(monkeypatch, server, clock)
@@ -573,8 +578,6 @@ def test_a_named_syphon_source_is_one_per_server_and_outlives_the_scans():
     kind._on = True
     kind.poll(0.0, 0.0)
     assert kind._sources["syphon:hyperspace panel graph"] is src
-    kind._handles = {"syphon:Python/hyperspace panel graph": SimpleNamespace(name="hyperspace panel graph")}
-    assert kind.by_name("hyperspace panel graph").name == "hyperspace panel graph"
     src.open()
     assert src.running
 
@@ -652,6 +655,18 @@ def test_a_pressed_engine_stretches_the_panels_frames_by_the_slowdown():
     clock.t += 0.0166
     pacing.after()
     assert slept == [pytest.approx(0.0166 * (gpu.slowdown(5.0) - 1.0))]
+
+
+@pytest.mark.parametrize("took", [0.1, 3.0])
+def test_a_long_frame_while_the_engine_is_pressed_is_not_followed_by_a_long_sleep(took):
+    from hyperspace import gpu
+
+    pacing, _set_to, slept, clock = _pacing(R.VSYNC)
+    pacing.pressure = 5.0
+    pacing.before(Pics())
+    clock.t += took
+    pacing.after()
+    assert slept == [pytest.approx(PERIOD * (gpu.slowdown(5.0) - 1.0))]
 
 
 def test_a_pacing_is_one_of_the_named_and_an_unknown_word_is_the_default():

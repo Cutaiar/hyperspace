@@ -17,8 +17,10 @@ from support.ui_shell import build_rig, page_frame
 from hyperspace import ui, ui_browse, ui_client, ui_dialog, ui_media
 from hyperspace.library import LOADABLE
 from hyperspace.surface import PANEL
+from hyperspace.surface.refusal import BUSY, Refusal
 
 FOLDER = "party"
+FRAMES = 30         # the frames a drop may take to be asked for, taken and landed
 
 
 class Dialogs:
@@ -146,9 +148,12 @@ def test_a_file_dropped_on_an_output_window_goes_to_the_first_panels_intake(rig,
     said = [e for e in api.events(seq)["events"] if e["kind"] == "dropped"]
     assert len(said) == 1 and said[0]["to"] == to and "paths" not in said[0]   # whose, never what
     assert api.take_dropped(other) == [] and api.take_dropped(later) == [] and api.take_dropped(line) == []
-    ui_client.frame(rig.panel)                      # the event read
-    ui_media.poll_intake(rig.panel)                 # taken in, as a drop on its own window
-    ui_client.frame(rig.panel)                      # …and landed
+    for _ in range(FRAMES):                         # the event read, taken in as a drop on
+        ui_client.frame(rig.panel)                  # its own window, and landed: an ask the
+        ui_media.poll_intake(rig.panel)             # engine was too busy for is asked again
+        if folder.added:
+            break
+    ui_client.frame(rig.panel)
     assert state.channels["b"].bin[0] == f"file:{png}" and folder.added == [f"file:{png}"]
     assert ui_client.of(rig.panel).take_dropped() == []
 
@@ -165,3 +170,16 @@ def test_a_file_dropped_on_the_panel_window_is_its_own(rig, tmp_path):
     ui_media.poll_intake(rig.panel)
     ui_client.frame(rig.panel)
     assert state.channels["c"].bin[0] == f"file:{png}" and ui_media.DROPPED == []
+
+
+def test_a_drop_asked_for_while_the_engine_is_busy_is_asked_for_again(rig, tmp_path, monkeypatch):
+    png = tmp_path / "dropped.png"
+    png.write_bytes(b"")
+    client = ui_client.of(rig.panel)
+    rig.api.draws(client.me)
+    assert rig.api.dropped([str(png)]) == client.me.id
+    client.__dict__["dropped"] = True                # what the ``dropped`` event sets
+    monkeypatch.setitem(client.api.__dict__, "take_dropped", lambda by: Refusal(BUSY, "busy"))
+    assert client.take_dropped() == [] and client.__dict__.get("dropped")
+    monkeypatch.delitem(client.api.__dict__, "take_dropped")
+    assert client.take_dropped() == [str(png)] and not client.__dict__.get("dropped")

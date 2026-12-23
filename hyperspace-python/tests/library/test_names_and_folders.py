@@ -75,3 +75,21 @@ def test_module_patches_list_rename_and_delete_through_the_trash(lib):
     assert {t.name for t in lib.trash()} == {"Blue Wash", "Deep Wash"}
     assert not lib.delete(PATCHES, "Deep Wash")                 # gone: nothing to delete
     assert lib.delete(PATCHES, "acid wash") and lib.list(PATCHES) == []
+
+
+def test_the_default_loadable_patch_is_kept_with_the_walk_and_goes_when_it_does(tmp_path, monkeypatch):
+    rig = make_shared(tmp_path)
+    lib = rig.lib
+    rig.loaded_patch.save_as("party/one")
+    assert lib.default_name(LOADABLE) is None
+    indexed = []
+    index = Library._index
+    monkeypatch.setattr(Library, "_index", lambda self, *a, **k: indexed.append(1) or index(self, *a, **k))
+    for _ in range(20):
+        assert lib.default_name(LOADABLE) is None
+    assert not indexed                                   # a frame's ask indexes no patch
+    rig.loaded_patch.save_as("default")                  # the library's own write
+    assert lib.default_name(LOADABLE) == "default"
+    path = lib.path_of(LOADABLE, "default")
+    path.unlink()                                        # by hand: the folder's mtime moves
+    assert lib.default_name(LOADABLE) is None

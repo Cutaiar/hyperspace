@@ -6,6 +6,7 @@ panel, then loopbacks through the real libraries where they import."""
 
 from __future__ import annotations
 
+import contextlib
 import threading
 import time
 from types import SimpleNamespace
@@ -400,6 +401,30 @@ def test_a_failure_is_the_publishers_error_said_once(ctx, capsys):
     out.close()
 
 
+def test_syphon_is_handed_a_texture_whose_drawing_is_flushed_inside_a_pool(ctx, monkeypatch):
+    """Syphon copies the texture in a context of its own, which sees what
+    this one flushed; what it autoreleases goes with each publish."""
+    from OpenGL import GL
+
+    from hyperspace.media import live
+
+    done = []
+
+    @contextlib.contextmanager
+    def pool():
+        done.append("pool")
+        yield
+        done.append("drained")
+
+    server = SimpleNamespace(publish_frame_texture=lambda glo, size: done.append("publish"), stop=lambda: None)
+    monkeypatch.setattr(live, "need", lambda lib: SimpleNamespace(
+        SyphonOpenGLServer=lambda name: server, autorelease_pool=pool))
+    monkeypatch.setattr(GL, "glFlush", lambda: done.append("flush"))
+    out = publish.SyphonOut("RIG", ctx)
+    out.publish(SimpleNamespace(glo=1, size=(64, 36)), 0.0)
+    assert done == ["flush", "pool", "publish", "drained"]
+
+
 @pytest.mark.slow
 def test_fps_falls_to_zero_after_a_second_of_nothing(ctx, monkeypatch):
     from hyperspace.media import live
@@ -414,7 +439,8 @@ def test_fps_falls_to_zero_after_a_second_of_nothing(ctx, monkeypatch):
         def stop(self):
             pass
 
-    monkeypatch.setattr(live, "need", lambda lib: SimpleNamespace(SyphonOpenGLServer=Server))
+    monkeypatch.setattr(live, "need", lambda lib: SimpleNamespace(
+        SyphonOpenGLServer=Server, autorelease_pool=contextlib.nullcontext))
     now = [100.0]
     out = publish.SyphonOut("RIG", ctx, clock=lambda: now[0])
     tex = SimpleNamespace(glo=1, size=(64, 36))

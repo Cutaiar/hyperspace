@@ -1,7 +1,7 @@
 """The picture spike's harness: the stamp a picture carries, shared memory
 through the app's NDI readback, the driver's matrix and its numbers, and one
-shared-memory cell end to end in real processes. Syphon and raw IOSurface
-need macOS and are not run here."""
+shared-memory cell end to end in real processes, and one over Syphon on
+macOS. Raw IOSurface is not run here."""
 
 from __future__ import annotations
 
@@ -316,7 +316,8 @@ def test_a_pacing_cell_runs_end_to_end_with_shared_memory_and_a_simulated_displa
     from tools.picture_spike import pacing as P
 
     out = tmp_path / "pp.json"
-    assert P.main(["--paces", "paced,late", "--seconds", "1", "--work", "1", "--json", str(out)]) == 0
+    assert P.main(["--paces", "paced,late", "--seconds", "1", "--work", "1", "--option", "s3",
+                   "--display", "sim", "--json", str(out)]) == 0
     import json
 
     cells = json.loads(out.read_text())["cells"]
@@ -324,3 +325,20 @@ def test_a_pacing_cell_runs_end_to_end_with_shared_memory_and_a_simulated_displa
     for c in cells:
         assert not c.get("error"), c
         assert c["seen"] > 0.5 and c["hz"] > 40 and c["on_screen"] > 0.5
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not C.MACOS, reason="Syphon needs macOS")
+def test_a_panel_over_syphon_reads_the_frames_the_engine_drew_not_ones_it_drew_before(gl_window_ok, tmp_path):
+    """By the stamp drawn into each frame: a signal comes for a frame whose
+    drawing never left the engine's context just the same."""
+    import json
+
+    from tools.picture_spike import pacing as P
+
+    out = tmp_path / "pp.json"
+    assert P.main(["--paces", "paced", "--seconds", "2", "--work", "1", "--option", "s1",
+                   "--display", "sim", "--json", str(out)]) == 0
+    (cell,) = json.loads(out.read_text())["cells"]
+    assert not cell.get("error"), cell
+    assert cell["seen"] > 0.8, cell
