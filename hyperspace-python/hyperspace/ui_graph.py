@@ -1600,21 +1600,24 @@ def settle(panel) -> None:
     if st is None or client is None:
         return
     epoch = client.graph_epoch()
-    if epoch == st.get("spec_seen"):
-        return
+    if epoch < 0 or epoch == st.get("spec_seen"):
+        return                          # (below 0: not heard yet)
+    held = still_held(panel, nid) if nid is not None else True
+    if held is None:
+        return                          # not heard yet: this epoch is looked at again next frame
     st["spec_seen"] = epoch
-    if nid is not None and not still_held(panel, nid):
+    if not held:
         panel.graph_selected = None
         panel.graph_selected_at = imgui.get_frame_count()
         _published(panel, None)
 
 
-def still_held(panel, nid: str) -> bool:
+def still_held(panel, nid: str) -> bool | None:
     """Does the loadable patch as it now stands hold canvas node `nid`
     (`ui_client.PanelClient.holds`): a frame node (`render:…`) its graph
     names, a modifier (`mod.N`, `modifiers.next_id`) the table holds; any
     other node — a device's, a lane's, a group's — is not the loadable
-    patch's and stays. True with no client."""
+    patch's and stays. True with no client; None while not heard yet."""
     client = ui_client.of(panel)
     return client is None or client.holds(nid)
 
@@ -7685,11 +7688,12 @@ def remove_node(panel, nid: str) -> ui_client.Asked:
     return _node_said(panel, st, Command("drop", nid)).then(heard)
 
 
-def voice_refusal(panel, n) -> str | None:
+def voice_refusal(panel, n, *, act: bool = False) -> str | None:
     """Why a bank voice's node may not be deleted (a lane envelope), in the
-    engine's words (`PanelClient.node_menu`'s ``kept``), or None."""
+    engine's words (`PanelClient.node_menu`'s ``kept``), or None; `act`: as
+    Delete is pressed, the answer waited for if not heard yet."""
     client = ui_client.of(panel)
-    menu = client.node_menu(n.id) if client is not None and n is not None else None
+    menu = client.node_menu(n.id, act=act) if client is not None and n is not None else None
     return (menu or {}).get("kept")
 
 
@@ -7932,6 +7936,8 @@ def onto_refusals(panel) -> dict[str, str]:
         return held[1]
     client = ui_client.of(panel)
     got = client.onto_refusals() if client is not None else {}
+    if got is None:
+        return {}                       # not heard yet: nothing kept, asked again next frame
     st["onto_why"] = (key, got)
     return got
 
@@ -8596,7 +8602,7 @@ def remove_devices(panel, *nids: str) -> ui_client.Asked:
     if client is None:
         _note(st, NO_REMOVE)
         return ui_client.Asked.now(NO_REMOVE)
-    if not any((client.node_menu(nid) or {}).get("removable") for nid in nids):
+    if not any((client.node_menu(nid, act=True) or {}).get("removable") for nid in nids):
         return ui_client.Asked.now(None)
     nodes = list(dict.fromkeys(nids))
     heard: list = []
@@ -8638,7 +8644,7 @@ def _device_node_cut(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode
     canvas until the sheet is answered (`remove_devices`); any other device is the meta
     controller's, as `_fixture_node_cut` says."""
     client = ui_client.of(panel)
-    if client is None or not (client.node_menu(n.id) or {}).get("removable"):
+    if client is None or not (client.node_menu(n.id, act=True) or {}).get("removable"):
         _fixture_node_cut(panel, st, view, n)
         return
     ed.reject_deleted_item()
@@ -8649,7 +8655,7 @@ def _voice_node_cut(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode)
     """Delete pressed on an LFO or an envelope node: it goes
     through its bank, without its cables (a route on its lane stays,
     dormant); a lane envelope is kept, said."""
-    why = voice_refusal(panel, n)
+    why = voice_refusal(panel, n, act=True)
     if why is not None:
         ed.reject_deleted_item()
         _note(st, why)

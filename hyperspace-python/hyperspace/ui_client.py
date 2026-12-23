@@ -462,10 +462,14 @@ class PanelClient:
         wrote = self.pending.get(pid)
         return got if wrote is None or got is None else {**got, **wrote}
 
-    def base(self, pid: str) -> Any:
+    def base(self, pid: str, *, act: bool = False) -> Any:
         """`pid`'s base in its own units, as the mirror holds it (None: no
-        such param, or not heard yet)."""
+        such param, or not heard yet); `act`: an act decides by it, which
+        waits for a base not heard yet (`_acted`)."""
         e = self.entry(pid)
+        if e is None and act and self.remote:
+            got = self._acted("values", [pid])
+            e = got.get(pid) if isinstance(got, dict) else None
         return None if e is None else e["value"]
 
     def _read(self, name: str, *args: Any, now: bool = False, **kwargs: Any) -> Any:
@@ -477,12 +481,13 @@ class PanelClient:
             return self.api.read_now(name, self.me, *args, **kwargs)
         return getattr(self.api, name)(self.me, *args, **kwargs)
 
-    def _acted(self, name: str, *args: Any) -> Any:
-        """The engine's read `name` that a click or a key press decides by: the
-        mirror's answer, or, where a panel in its own process has none yet,
-        asked at once (`_read`'s `now`), so the act waits for it rather than
-        come to nothing."""
-        got = getattr(self.api, name)(self.me, *args)
+    def _acted(self, name: str, *args: Any, by: bool = True) -> Any:
+        """The engine's read `name` that an act decides by (a click, a key
+        press, a drop, a Delete): the mirror's answer, or, where a panel in
+        its own process has none yet, asked at once (`_read`'s `now`), so the
+        act waits for it rather than take "not yet" for an answer. `by`
+        False: a read that takes no client (`server.UNASKED`)."""
+        got = getattr(self.api, name)(self.me, *args) if by else getattr(self.api, name)(*args)
         return self._read(name, *args, now=True) if not_yet(got) else got
 
     def library(self, group: str, *, dirty: bool = True, now: bool = False) -> dict[str, Any] | None:
@@ -635,9 +640,12 @@ class PanelClient:
             self._wants = (got if isinstance(got, dict) else {"chip": None, "lines": [], "windows": []},)
         return self._wants[0]
 
-    def holds(self, nid: str) -> bool:
-        """Does the loadable patch hold canvas node `nid` (`Surface.holds`), read at once."""
-        return self.api.holds(self.me, nid) is True
+    def holds(self, nid: str) -> bool | None:
+        """Does the loadable patch hold canvas node `nid` (`Surface.holds`),
+        read at once? None: not heard yet by a panel in its own process,
+        which is no answer either way."""
+        got = self.api.holds(self.me, nid)
+        return None if not_yet(got) else got is True
 
     def node_lines(self, nid: str) -> list[str]:
         """The lines canvas node `nid` shows under its title, collapsed
@@ -696,11 +704,26 @@ class PanelClient:
         got = read.get(pid) if isinstance(read, dict) else None
         return None if got is None else got.get("target", pid)
 
-    def view(self, pid: str) -> ParamView | None:
+    def view(self, pid: str, *, act: bool = False) -> ParamView | None:
         """`pid` as a control reads it (`ParamView`): its description and what
         the mirror holds of it; a placeholder (`ParamView.placeholder`) while
-        either is on its way to a panel in its own process. None: the deck
-        has no such param."""
+        either is on its way to a panel in its own process, but with `act`
+        (an act copies or decides by it, `_acted`), which waits for both.
+        None: the deck has no such param."""
+        got = self._view(pid)
+        if not act or got is None or not got.placeholder:
+            return got
+        rec = self._acted("describe", [pid])
+        rec = rec.get(pid) if isinstance(rec, dict) else None
+        if rec is None:
+            return None
+        if rec["kind"] == "trigger":
+            return ParamView(rec, None, armed=self.armed() == pid)
+        e = self._acted("values", [pid])
+        e = e.get(pid) if isinstance(e, dict) else None
+        return ParamView(rec, e) if e is not None else None
+
+    def _view(self, pid: str) -> ParamView | None:
         rec = self.describe(pid)
         if rec is None:
             return None
@@ -937,10 +960,11 @@ class PanelClient:
             self.graph_refused = got.words if isinstance(got, Refusal) and not not_yet(got) else ""
         return self._graph[0][1]
 
-    def node_menu(self, nid: str) -> dict[str, Any] | None:
+    def node_menu(self, nid: str, *, act: bool = False) -> dict[str, Any] | None:
         """What node `nid`'s menu offers (`Surface.node_menu`), read at once;
-        None when refused."""
-        got = self.api.node_menu(self.me, nid)
+        `act`: an act decides by it (`_acted`). None when refused, or while
+        a menu drawn has not heard it yet."""
+        got = self._acted("node_menu", nid) if act else self.api.node_menu(self.me, nid)
         return got if isinstance(got, dict) else None
 
     def modulators(self, pid: str | None = None) -> dict[str, Any] | None:
@@ -956,15 +980,19 @@ class PanelClient:
         got = self.api.lfo(self.me, nid, samples)
         return got if isinstance(got, dict) else None
 
-    def onto_refusals(self) -> dict[str, str]:
+    def onto_refusals(self) -> dict[str, str] | None:
         """Why no node may go onto each picture cable of the graph, by cable
-        id (`Surface.onto_refusals`), read at once; none when refused."""
+        id (`Surface.onto_refusals`), read at once; none when refused. None:
+        not heard yet by a panel in its own process."""
         got = self.api.onto_refusals(self.me)
+        if not_yet(got):
+            return None
         return got if isinstance(got, dict) else {}
 
     def inlets(self, kind: str) -> list[str]:
-        """The inlets a node of `kind` takes a cable's picture into (`Surface.inlets`)."""
-        got = self.api.inlets(kind)
+        """The inlets a node of `kind` takes a cable's picture into
+        (`Surface.inlets`), asked as a node is put on a cable (`_acted`)."""
+        got = self._acted("inlets", kind, by=False)
         return list(got) if isinstance(got, (list, tuple)) else []
 
     def group(self, gid: str) -> dict[str, Any] | None:
@@ -1240,8 +1268,9 @@ class PanelClient:
 
     def land_choices(self, fixed: str, node: str) -> list[tuple[str, str, str, str | None]]:
         """The pins of `node` a drag from pin `fixed` could land on, each
-        with why it would be refused (`Surface.land_choices`)."""
-        got = self.api.land_choices(self.me, fixed, node)
+        with why it would be refused (`Surface.land_choices`), asked as the
+        drag lets go or its new node comes (`_acted`)."""
+        got = self._acted("land_choices", fixed, node)
         return [tuple(x) for x in got] if isinstance(got, list) else []
 
     def questions(self) -> list[dict[str, Any]]:

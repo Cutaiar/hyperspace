@@ -16,13 +16,15 @@ from support.ui_shell import (
     INSTANCES_BODY,
     PATTERN_BODY,
     SHAPE_BODY,
+    SHAPE_NODE,
     build_rig,
     frame,
+    shape_frame,
     with_instances,
 )
-from support.wire import WIRE_ENV, wire_clients
+from support.wire import WIRE_ENV, inner, wire_clients
 
-from hyperspace import ui, ui_client, ui_pane
+from hyperspace import ui, ui_client, ui_graph, ui_pane
 from hyperspace.surface.wire import remote
 
 FRAMES = 6          # frames each view is drawn: its first open, and its answers coming in
@@ -48,29 +50,21 @@ def wired(monkeypatch):
 @pytest.fixture()
 def waits(monkeypatch):
     """Every wait for the engine's answer the panel's side makes, by the view
-    drawn then: (view, what was asked). A wait `read_now` asks is not one."""
+    drawn then: (view, what was asked). The views are only drawn, never
+    acted on, so not even a read asked at once (`read_now`) may wait."""
     seen: list[tuple[str, str]] = []
-    now = {"view": "", "asked": 0}
+    now = {"view": ""}
     ask = remote.Connection.ask
-    read_now = remote.RemoteSurface.read_now
 
     def counted(self, msg, timeout=None):
-        if not now["asked"] and msg.get("op") not in ("hello", "bye"):
+        if msg.get("op") not in ("hello", "bye"):
             what = msg.get("op")
             if what == "read":
                 what = ",".join(sorted({r[0] for r in msg.get("reads", ())}))
             seen.append((now["view"], what))
         return ask(self, msg, timeout)
 
-    def asked(self, *a, **k):
-        now["asked"] += 1
-        try:
-            return read_now(self, *a, **k)
-        finally:
-            now["asked"] -= 1
-
     monkeypatch.setattr(remote.Connection, "ask", counted)
-    monkeypatch.setattr(remote.RemoteSurface, "read_now", asked)
     return seen, now
 
 
@@ -101,3 +95,70 @@ def test_a_placeholder_control_is_drawn_empty_and_writes_nothing():
     panel._set(v, {"norm": 0.5}, drag="k")
     panel._press(v)
     assert sent == []
+
+
+# ---- an act decides by the engine's answer, never by "not yet" ----
+
+LANE = "out:lane@analyzer:1"
+
+
+@pytest.fixture()
+def cold(tmp_path, wired):
+    """A rig whose panel has drawn GRAPH once, over the real transport: the
+    reads an act makes below are cold in its mirror."""
+    with build_rig(tmp_path) as r:
+        frame(r.panel, "graph")
+        yield r
+
+
+def _engine(r):
+    """The `Surface` behind the panel's client, and the panel's session there."""
+    client = ui_client.of(r.panel)
+    api = inner(client.api)
+    return api, api.clients[client.me.id]
+
+
+def test_a_cable_let_go_on_a_stub_offers_the_engines_ports_not_an_empty_list(cold):
+    api, me = _engine(cold)
+    want = [tuple(c) for c in api.land_choices(me, LANE, "render:shape.1")]
+    assert want
+    st = ui_graph._state(cold.panel)
+    got = ui_graph.open_land(cold.panel, st, st["view"], LANE, "render:shape.1")
+    assert got == want and st["land"]["choices"] == want
+
+
+def test_delete_on_a_device_node_asks_its_menu_before_it_decides(cold, monkeypatch):
+    api, _me = _engine(cold)
+    nid = "device:mic"
+    real = api.node_menu
+    api.node_menu = lambda by, n: {**real(by, n), "removable": True} if n == nid else real(by, n)
+    took: list[str] = []
+    monkeypatch.setattr(ui_graph, "remove_devices", lambda panel, n: took.append(f"remove {n}"))
+    monkeypatch.setattr(ui_graph, "_fixture_node_cut", lambda *a: took.append("fixture"))
+    monkeypatch.setattr(ui_graph.ed, "reject_deleted_item", lambda: True)
+    st = ui_graph._state(cold.panel)
+    ui_graph._device_node_cut(cold.panel, st, st["view"], SimpleNamespace(id=nid, kind="device"))
+    assert took == [f"remove {nid}"]
+
+
+def test_a_voice_nodes_delete_asks_why_it_is_kept_before_it_decides(cold):
+    api, me = _engine(cold)
+    n = SimpleNamespace(id="env.1")
+    assert api.node_menu(me, "env.1")["kept"]
+    assert ui_graph.voice_refusal(cold.panel, n, act=True) == api.node_menu(me, "env.1")["kept"]
+
+
+def test_a_graph_edit_keeps_the_selection_until_the_engine_says_whether_it_is_held(cold):
+    panel = cold.panel
+    shape_frame(panel)
+    assert panel.graph_selected == SHAPE_NODE
+    client = ui_client.of(panel)
+    st = ui_graph._state(panel)
+    st["spec_seen"] = None                          # the epoch moved: settle looks again
+    client.api.kept.clear()                         # …and the mirror holds nothing of it
+    ui_graph.settle(panel)
+    assert panel.graph_selected == SHAPE_NODE and st["spec_seen"] is None   # not heard: nothing decided
+    for _ in range(4):
+        client.frame()
+        ui_graph.settle(panel)
+    assert panel.graph_selected == SHAPE_NODE and st["spec_seen"] == client.graph_epoch()

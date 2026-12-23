@@ -898,7 +898,7 @@ def _mirror(client, a) -> None:
 
 def _copy(client, src: str, dst: str) -> Command | None:
     """A `set` of `dst` to `src`'s base, by the word its kind takes."""
-    v = client.view(src)
+    v = client.view(src, act=True)
     if v is None or v.base is None or client.describe(dst) is None:
         return None
     if v.kind is Kind.TOGGLE:
