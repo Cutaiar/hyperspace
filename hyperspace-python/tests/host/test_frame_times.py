@@ -136,8 +136,8 @@ def test_a_hitch_says_whether_its_part_worked_waited_for_a_cpu_or_waited_on_some
 def test_a_real_record_reads_its_threads_cpu_its_switches_and_the_load():
     rec = PanelFrames()
     rec.frame()
-    end = time.perf_counter() + 0.06
-    while time.perf_counter() < end:
+    end = time.thread_time() + 0.06                 # this thread's own CPU, however busy the machine
+    while time.thread_time() < end:
         pass
     rec.frame()
     h = rec.worst(1)[0]
