@@ -196,9 +196,12 @@ class HotReloader:
         # refuse to reload anything unless every changed file parses
         for name, f in changed:
             try:
-                compile(f.read_text(), str(f), "exec")
+                compile(f.read_bytes(), str(f), "exec")     # bytes: the file's own coding holds
             except SyntaxError as e:
                 self.error = f"{self._rel(f)}:{e.lineno}: {e.msg}"[:160]
+                return False
+            except (OSError, ValueError) as e:            # unreadable, or text its coding cannot read
+                self.error = f"{self._rel(f)}: {type(e).__name__}: {e}"[:160]
                 return False
 
         first = min(self.modules.index(name) for name, _ in changed)
