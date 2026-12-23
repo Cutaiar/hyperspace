@@ -46,9 +46,12 @@ in-process panel does: the window's place in ``machine.json``'s
 (`ui_pane`), the panel's own rows in ``navigation.json`` (`ui_nav`), all in
 the machine home (`library.home`).
 
-**The engine going.** When the engine stops answering (`Connection.lost`)
+**The engine going.** When the engine stops answering, or an engine
+started again in its place no longer knows the session (`Connection.lost`),
 the panel says so on its window and connects again once an engine serves
-from the folder, as a new session; ``--supervised`` (an engine that started
+from the folder, as a new session, its pages read afresh. While it has no
+session its loop waits on the window's events for `IDLE_S` a frame, so it
+costs next to nothing and still answers the mouse at once; ``--supervised`` (an engine that started
 this process) exits instead, as it does when the engine says ``bye``
 unasked, and when its stdin ends (the supervisor holds it). It says ``bye``
 and exits 0 (`CLOSED`) only when its window is closed (or ``--frames`` ran
@@ -106,6 +109,7 @@ NAME = "panel"             # the name the panel says hello as
 ID_ENV = "HYPERSPACE_PANEL_ID"   # a supervisor's number for this panel, said in the title
 CLOSED, GONE = 0, 1         # the exit codes: the window closed (or --frames ran out); anything else
 RETRY_S = 0.5              # how often a panel that lost its engine looks for one
+IDLE_S = 0.1               # a frame's wait for the window's events while there is no session
 PACE_KEY = "pace"          # this Mac's pacing in machine.json's ``panel`` (`media.remote.PACINGS`)
 WAITING = "waiting for the engine at {where}: {why}"
 KEPT = frozenset({"describe"})   # reads the panel keeps itself, asked again only when they change: never stale
@@ -196,6 +200,7 @@ class PanelHost:
             with contextlib.suppress(Exception):
                 conn.close()
         self.said = said
+        self.tried = time.monotonic()       # said for `RETRY_S` at least before the next try
 
     def close(self) -> None:
         conn, self.conn = self.conn, None
@@ -394,6 +399,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                 closed = True
                 break
             pacing.after()
+            if host.api is None:
+                glfw.wait_events_timeout(IDLE_S)
     except KeyboardInterrupt:
         pass
     finally:
