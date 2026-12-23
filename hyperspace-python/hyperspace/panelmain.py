@@ -377,7 +377,9 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
                     pacing.pressure = client.pressure()     # the engine pressed: fewer frames here
             except Exception as e:  # noqa: BLE001 — a page that raises costs its frame, never the process
                 said = f"panel.draw: {type(e).__name__}: {e}"
-                if host.panel is not None:
+                if host.conn is not None and host.conn.lost:
+                    pass                                 # the engine went mid-frame: said at the next frame
+                elif host.panel is not None:
                     if host.panel.hot_error != said:     # said once on stderr, with where
                         traceback.print_exc(file=sys.stderr)
                     host.panel.hot_error = said

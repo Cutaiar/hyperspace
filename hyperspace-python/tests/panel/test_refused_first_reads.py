@@ -32,13 +32,14 @@ def _client() -> ui_client.PanelClient:
     return ui_client.PanelClient(_Refusing(), None)
 
 
-def test_a_refused_clock_sequencer_routing_or_learn_read_is_none():
+def test_a_refused_clock_sequencer_routing_learn_or_questions_read_is_none():
     c = _client()
     assert c.tempo() is None
     assert c.sequencer() is None
     assert c.routing() is None
     assert c.routing(fresh=True) is None
     assert c.armed() is None
+    assert c.questions() == []
 
 
 def test_the_head_draws_no_clock_card_when_the_first_clock_read_is_refused():
