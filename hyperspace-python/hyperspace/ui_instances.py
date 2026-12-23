@@ -5,8 +5,9 @@ under the name line).
 Its one section, `copies` (`SECTIONS`), the instances group's preset strip
 in its header: what the copies are of (the geometry wired into it), the
 count and Fit, and with more than one the layout and the motion, the
-motion's amplitude and rate while it moves, the spacing, a lattice's
-perspective while it is a lattice, and where the motion is in its turn;
+motion's amplitude and phase while it moves, the spacing and a lattice's
+perspective while it is a lattice; the nest; then, while anything can move,
+the clock (`ui_clock`) with the rate as its speed;
 then any other param the node has under a header of its own, so the panel
 shows every one of the node's params.
 
@@ -19,7 +20,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import field, ui, ui_client, ui_fields, ui_kit
+from . import field, ui, ui_client, ui_clock, ui_fields, ui_kit
 from .nodespec import INSTANCES_KEYS, INSTANCES_KIND
 from .paramspec import Kind
 
@@ -56,9 +57,20 @@ def of_line(into: str | None) -> str:
             else "copies of nothing: wire a shape or a point cloud into its geometry")
 
 
+def moving(panel, node: str) -> bool:
+    """Do the copies have a motion?"""
+    return value(panel, f"{node}.count") > 1 and bool(int(value(panel, f"{node}.motion")))
+
+
+def clocked(panel, node: str) -> bool:
+    """Is there anything for the clock to move: a motion, or a nest to dive?"""
+    return moving(panel, node) or (value(panel, f"{node}.count") >= 1
+                                   and value(panel, f"{node}.levels") > 1)
+
+
 def spec(panel, node: str) -> list:
     """The copies' form, as `ui_fields.rows` takes it: their rows past the
-    count only with more than one, the motion's amplitude and rate only
+    count only with more than one, the motion's amplitude and phase only
     while they move, a lattice's perspective only for a lattice, the nest's
     ratio and dive only with more than one level."""
     fh = ui_fields.slider_h()
@@ -69,8 +81,7 @@ def spec(panel, node: str) -> list:
         out.append([(p, ui_fields.labelled_h(panel, p))
                     for p in (pid("layout"), pid("motion")) if has(panel, p)])
         if int(value(panel, pid("motion"))):
-            out.append([(pid("amplitude"), fh), (pid("rate"), fh)])
-            out.append([(pid("phase"), fh)])
+            out.append([(pid("amplitude"), fh), (pid("phase"), fh)])
         if int(value(panel, pid("layout"))) in field.LAYOUTS_3D:
             out.append([(pid("spacing"), fh), (pid("perspective"), fh)])
         else:
@@ -117,6 +128,9 @@ def _draw(panel, node: str, pids, into: str | None) -> None:
         else:
             for pid in cells(form):
                 _stock(panel, pid)
+        if clocked(panel, node):
+            free_speed = f"{node}.rate" if moving(panel, node) else None
+            ui_clock.draw(panel, node, speed=free_speed)
     named = {pid for t in ids(node).values() for pid in t}
     rest = [pid for pid in pids if pid not in named and has(panel, pid)]
     if rest:
@@ -131,7 +145,7 @@ def _cell(panel, k, node: str, key: str, rect) -> None:
         x, y, w, h = rect
         sh = ui.FIELD_ROW_H
         ui_fields.switch(panel, k, key, (x, y + h - sh - (ui.FIELD_SLIDER_H - sh) / 2, w, sh))
-    elif key in (f"{node}.amplitude", f"{node}.rate", f"{node}.dive", f"{node}.depth"):
+    elif key in (f"{node}.amplitude", f"{node}.phase", f"{node}.dive", f"{node}.depth"):
         ui_fields.knob_field(panel, k, key, rect)
     else:
         ui_fields.labelled(panel, k, key, rect)

@@ -121,6 +121,7 @@ from imgui_bundle import imgui
 
 from .paramspec import RAW_STEPS, Kind, Widget
 from .surface import PANEL, Batch, ClientsDevice, Command, Refusal, Reply, Surface
+from .surface.streams import PRESSURE
 
 # the events after which a description read before may be out of date
 STALE = ("graph", "params", "patch", "gap")
@@ -218,7 +219,7 @@ class PanelClient:
     _desk: tuple[dict[str, Any] | None, ...]
     _picked: tuple[dict[str, Any] | None, ...]
     _pad: tuple[dict[str, Any] | None, ...]
-    _routing: tuple[dict[str, Any], ...]
+    _routing: tuple[dict[str, Any] | None, ...]
     _graph: tuple[tuple[frozenset[str], Any], ...]
     _status: tuple[dict[str, Any] | None, ...]
     _decks: tuple[dict[str, Any] | None, ...]
@@ -363,11 +364,16 @@ class PanelClient:
     def take_dropped(self) -> list[str]:
         """The paths of the files dropped on an output window that the engine
         kept for this panel (`Surface.take_dropped`), asked only once an event
-        said there are some, for the panel's own intake (`ui_media`)."""
-        if not self.__dict__.pop("dropped", False):
+        said there are some, for the panel's own intake (`ui_media`). An ask
+        not answered (busy, timed out) is asked again at the next frame: the
+        engine keeps the paths until they are taken."""
+        if not self.__dict__.get("dropped", False):
             return []
         got = self.api.take_dropped(self.me)
-        return [str(p) for p in got] if isinstance(got, list) else []
+        if not isinstance(got, list):
+            return []
+        self.__dict__.pop("dropped", None)
+        return [str(p) for p in got]
 
     def keys(self, keys: dict[str, Any]) -> Refusal | None:
         """The panel window's keys this frame (`surface.keys`, a ``keys``
@@ -383,6 +389,16 @@ class PanelClient:
         return got
 
     # ---- reading ----
+
+    def pressure(self) -> float:
+        """How pressed the engine's frame is (`surface.streams.PRESSURE`: its
+        work over its budget, smoothed); 0 when the engine does not say."""
+        got = self.entry(PRESSURE) or {}
+        try:
+            v = float(got.get("pressure") or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+        return v if math.isfinite(v) else 0.0
 
     def entry(self, pid: str) -> dict[str, Any] | None:
         """What the mirror holds of `pid` (its norm, value, effective norm,
@@ -733,9 +749,11 @@ class PanelClient:
         return got if isinstance(got, list) else None
 
     def armed(self) -> str | None:
-        """The id a Learn is armed on (`Surface.learning`), read once a frame."""
+        """The id a Learn is armed on (`Surface.learning`), read once a frame;
+        None: none armed, or refused."""
         if not self._armed:
-            self._armed = (self.api.learning(self.me),)
+            got = self.api.learning(self.me)
+            self._armed = (got if isinstance(got, str) else None,)
         return self._armed[0]
 
     def learn_state(self) -> dict[str, Any] | None:
@@ -754,17 +772,19 @@ class PanelClient:
     def tempo(self) -> dict[str, Any] | None:
         """The clock as it stands (`Surface.tempo`: its tempo, where the beat
         is in the bar, the tap burst, the Link), read once a frame. None: the
-        deck has no clock."""
+        deck has no clock, or the read was refused."""
         if not self._clock:
-            self._clock = (self.api.tempo(self.me),)
+            got = self.api.tempo(self.me)
+            self._clock = (got if isinstance(got, dict) else None,)
         return self._clock[0]
 
     def sequencer(self) -> dict[str, Any] | None:
         """The step sequencer and its envelopes as they stand (`Surface.sequencer`:
         the grid, the playhead, the bank and each envelope's knobs and level),
-        read once a frame. None: the deck has no sequencer."""
+        read once a frame. None: the deck has no sequencer, or the read was refused."""
         if not self._seq:
-            self._seq = (self.api.sequencer(self.me),)
+            got = self.api.sequencer(self.me)
+            self._seq = (got if isinstance(got, dict) else None,)
         return self._seq[0]
 
     def desk(self) -> dict[str, Any] | None:
@@ -806,11 +826,13 @@ class PanelClient:
         at once; none when refused."""
         got = self.api.params(self.me, rule, **args)
         return got if isinstance(got, list) else []
-    def routing(self, fresh: bool = False) -> dict[str, Any]:
+    def routing(self, fresh: bool = False) -> dict[str, Any] | None:
         """The deck's routes, macros, modifiers and sinks as ROUTING draws
-        them (`Surface.routing`), read once a frame, or again when `fresh`."""
+        them (`Surface.routing`), read once a frame, or again when `fresh`;
+        None: the read was refused."""
         if fresh or not self.__dict__.get("_routing"):   # (the read,) once read this frame
-            self._routing = (self.api.routing(self.me),)
+            got = self.api.routing(self.me)
+            self._routing = (got if isinstance(got, dict) else None,)
         return self._routing[0]
 
     def graph(self, opened: frozenset[str] = frozenset()) -> Any:

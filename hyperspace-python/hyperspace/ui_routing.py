@@ -210,9 +210,9 @@ NO_LINES = {"layer": "preset", "picked": None, "away": "", "desk": [], "dark": [
 def table_read(panel) -> dict:
     """The deck's routes, macros, modifiers and sinks as this page draws
     them (`PanelClient.routing`, `Surface.routing`), read once a frame;
-    empty with no client."""
+    empty with no client, or when the read was refused."""
     c = ui_client.of(panel)
-    return c.routing() if c is not None else EMPTY
+    return (c.routing() if c is not None else None) or EMPTY
 
 
 def _route_of(panel, key: tuple[str, str, str, bool]) -> dict | None:
@@ -229,7 +229,8 @@ def _first(panel, find):
     got = find(table_read(panel))
     if got is None:
         c = ui_client.of(panel)
-        got = find(c.routing(fresh=True)) if c is not None else None
+        fresh = c.routing(fresh=True) if c is not None else None
+        got = find(fresh) if fresh is not None else None
     return got
 
 

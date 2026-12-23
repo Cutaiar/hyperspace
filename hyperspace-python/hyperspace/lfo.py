@@ -89,8 +89,15 @@ import random
 from dataclasses import dataclass, field
 from typing import ClassVar
 
-from .modbank import MAX, Bank  # noqa: F401 — lfo.MAX: the cap, 16
-from .modspec import LFO_GROUP, LFO_REST, LFO_SYNCS
+from .modbank import MAX, Bank
+from .modspec import (
+    CLOCK_DIVISIONS,
+    CLOCK_MODES,
+    CLOCK_TEMPO,
+    LFO_GROUP,
+    LFO_REST,
+    LFO_SYNCS,
+)
 from .writes import Observed, cell
 
 SHAPES = ["sine", "tri", "saw", "square", "random"]
@@ -125,6 +132,64 @@ def wave(shape: int, x: float) -> float:
     return 0.0
 
 
+def cycles_per_beat(division: str, clock=None) -> float:
+    """The cycles a beat of `division` (a key of `BARS` or `DIVISIONS`), a bar
+    one in `clock`'s meter."""
+    if division in BARS:
+        return 1.0 / (BARS[division] * getattr(clock, "beats_per_bar", BEATS_PER_BAR))
+    return DIVISIONS[division]
+
+
+def synced_cycles(mode: int, division: int, lfo_id: int, tempo,
+                  lfos) -> tuple[float, tuple] | None:
+    """The cycles gone on the source a node's clock is synced to, and what names
+    that source: another key means it was newly chosen, restarted or
+    triggered. None where there is no such source (an LFO removed)."""
+    if mode == CLOCK_TEMPO:
+        words = CLOCK_DIVISIONS[division]
+        return (tempo.beat() * cycles_per_beat(words, tempo),
+                (mode, words, tempo.epoch, tempo.beats_per_bar))
+    lf = lfos.voice(lfo_id) if lfos is not None else None
+    if lf is None:
+        return None
+    return lf.cycles, (mode, lfo_id, tempo.epoch, lf.sync, lf.restarts)
+
+
+def cycles_gone(lock: tuple | None, mode: int, division: int, lfo_id: int,
+                sources: tuple) -> tuple[float, tuple | None]:
+    """The cycles a synced node's source (`sources`: the tempo clock and the
+    LFO bank) went since `lock` was read, and the lock to keep for the next
+    read. 0 on a source newly chosen, restarted or triggered, and where there
+    is none."""
+    got = synced_cycles(mode, division, lfo_id, *sources)
+    if got is None:
+        return 0.0, None
+    cycles, key = got
+    gone = cycles - lock[1] if lock is not None and lock[0] == key else 0.0
+    return gone, (key, cycles)
+
+
+def declare_clock(reg, pre: str, label: str, bind, group: str) -> None:
+    """The params every synced node clock has, ``<pre>.clock`` / ``.division`` /
+    ``.lfo``; `bind(key)` gives a key's (get, set). The last two are kept as
+    ints, whatever a knob or a route writes."""
+    def whole(key):
+        get, put = bind(key)
+        return get, lambda v: put(round(v))
+    reg.enum(f"{pre}.clock", f"{label} clock", *bind("clock"), CLOCK_MODES, group=group,
+             tip="What moves it: free runs at its speed; tempo takes one cycle per "
+                 "division of the tempo; lfo one cycle per cycle of an LFO.")
+    reg.continuous(f"{pre}.division", f"{label} division", *whole("division"),
+                   lo=0, hi=len(CLOCK_DIVISIONS) - 1, integer=True,
+                   fmt=lambda x: CLOCK_DIVISIONS[int(x)], group=group, widget="knob",
+                   tip="How long one cycle takes while the clock is on tempo: longer to "
+                       "the left, shorter to the right.")
+    reg.continuous(f"{pre}.lfo", f"{label} lfo", *whole("lfo"), lo=1, hi=MAX, integer=True,
+                   fmt=lambda x: f"LFO {int(x)}", group=group, modulatable=False,
+                   tip="The LFO whose cycle it follows while its clock is on lfo. A "
+                       "removed LFO holds it still.")
+
+
 @dataclass
 class LFO(Observed):
     """One oscillator: its settings (the params) and its running state."""
@@ -140,10 +205,12 @@ class LFO(Observed):
     hold: float = field(default=0.0, repr=False)    # random: the held value
     cycle: int | None = field(default=None, repr=False)  # the cycle `hold` was drawn in
     x: float = field(default=0.0, repr=False)       # this frame's phase
+    cycles: float = field(default=0.0, repr=False)  # cycles gone, `x` its fraction
     out: float = field(default=REST, repr=False)    # this frame's u
     last_sync: int | None = field(default=None, repr=False)  # the mode last stepped in
     last_ratio: float | None = field(default=None, repr=False)  # the cycles per beat last stepped at
     pending: bool = field(default=False, repr=False)  # a reset held for the next step
+    restarts: int = field(default=0, repr=False)    # how often `restart` has run
     fresh: bool = field(default=False, repr=False)    # restarted: the next step begins the cycle
     at: float | None = field(default=None, repr=False)  # the t this LFO last stepped at
 
@@ -153,13 +220,7 @@ class LFO(Observed):
 
     def ratio(self, clock=None) -> float:
         """Cycles per beat in a division, a bar one in `clock`'s meter; 0 in Hz mode."""
-        if not self.synced:
-            return 0.0
-        words = SYNCS[self.sync]
-        if words in BARS:
-            n = getattr(clock, "beats_per_bar", BEATS_PER_BAR)
-            return 1.0 / (BARS[words] * n)
-        return DIVISIONS[words]
+        return cycles_per_beat(SYNCS[self.sync], clock) if self.synced else 0.0
 
     def wave_at(self, x: float) -> float:
         return self.hold if self.shape == RANDOM else wave(self.shape, x)
@@ -197,6 +258,7 @@ class LFO(Observed):
             self.acc += self.rate * dt
             cycles = self.acc
         cycles += self.phase
+        self.cycles = cycles
         self.x = cycles % 1.0
         if self.shape == RANDOM:
             k = math.floor(cycles)
@@ -216,6 +278,7 @@ class LFO(Observed):
             self.acc = 0.0
         self.fresh = True
         self.cycle = None                 # random: a fresh draw
+        self.restarts += 1
 
 
 class LFOs(Bank):

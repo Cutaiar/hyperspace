@@ -12,7 +12,7 @@ engine (`daemon`); with none, or with the app's own flags, it is the app
     hyperspace record --format hd --for 30s   # output 1 to a file, waiting until it is saved
     hyperspace publish syphon on              # output 1 as a Syphon server (ndi likewise)
     hyperspace undo [--stack meta]            # one step back on the panel's deck (redo likewise)
-    hyperspace probe frames|passes|state|stages|activity|sample   # what the screen shows, as JSON (`probe`)
+    hyperspace probe frames|panels|passes|state|stages|activity|sample   # what the screen shows, as JSON (`probe`)
     hyperspace panel                          # the control window, as a process of its own:
                                               # the engine's supervised one started again, if it has one
 
@@ -125,7 +125,9 @@ def connect(base: Path | None = None, timeout: float = ASK_S) -> Any:
     w = wire()
     pid = daemon.holder(base)
     if pid is None:
-        raise Unreachable("no engine runs: `hyperspace engine start` starts one")
+        raise Unreachable("no engine runs: `hyperspace engine start` starts one (an app started without "
+                          "--engine cannot be reached from here: `hyperspace --engine --panel here` "
+                          "can, its panel drawn in its own process)")
     found = daemon.owner(base)
     if found is None or found.get("pid") != pid:
         raise Unreachable(f"the engine (pid {pid}) serves no control yet: it may be starting; "
@@ -412,12 +414,14 @@ def do_step(eng: Any, back: bool, stack: str) -> int:
 
 
 def do_probe(eng: Any, args: argparse.Namespace) -> int:
-    """``probe frames|passes|state|stages|activity``: the JSON on stdout, the probe's words
+    """``probe frames|panels|passes|state|stages|activity``: the JSON on stdout, the probe's words
     on stderr when it could not be answered."""
     from . import probe
     try:
         if args.what == "frames":
             doc = probe.frames(eng, args.seconds)
+        elif args.what == "panels":
+            doc = probe.panels(eng)
         elif args.what == "passes":
             doc = probe.passes(eng, args.top)
         elif args.what == "state":
@@ -434,11 +438,23 @@ def do_probe(eng: Any, args: argparse.Namespace) -> int:
 
 
 def do_sample(args: argparse.Namespace, base: Path) -> int:
-    """``probe sample``: the engine's frame thread's self time, as JSON."""
-    from . import probe_sample
+    """``probe sample``: the main thread's self time, the engine's or with ``--panel`` a
+    panel process's, as JSON."""
+    from . import probe, probe_sample
+    pid, of = args.pid, None if args.pid is not None or args.from_file else "engine"
     try:
-        doc = probe_sample.probe(args.pid, args.seconds, args.interval_ms, args.thread, args.top,
-                                 args.from_file, base)
+        if args.panel is not None:
+            eng = connect(base)
+            try:
+                pid, of = probe.panel_pid(eng, args.panel), "panel"
+            finally:
+                with contextlib.suppress(Exception):
+                    eng.close()
+        doc = {"of": of, **probe_sample.probe(pid, args.seconds, args.interval_ms, args.thread, args.top,
+                                              args.from_file, base)}
+    except (probe.ProbeError, Unreachable) as e:
+        _err(str(e))
+        return getattr(e, "code", REFUSED)
     except (OSError, ValueError) as e:
         _err(str(e))
         return NO_ENGINE if "no engine" in str(e) else REFUSED
@@ -596,13 +612,20 @@ def parser() -> argparse.ArgumentParser:
                                         "as the footer's undo says it)")
         u.add_argument("--stack", choices=("deck", "meta"), default="deck",
                        help="the deck's stack or the meta controller's (default deck)")
-    pr = verbs.add_parser("probe", help="read what the screen shows as JSON: frame times, GPU "
-                                        "cost per node, the state, where the frame thread waits")
+    pr = verbs.add_parser("probe", help="read what the screen shows as JSON: the engine's frame "
+                                        "times and each panel's, GPU cost per node, the state, where "
+                                        "a main thread waits",
+                         epilog="An app started without --engine cannot be probed. With `hyperspace --engine "
+                                "--panel here` the panel is drawn in the engine's process: its time is the "
+                                "`panel` stage of `probe stages`. A panel process of its own is a row of "
+                                "`probe panels`.")
     pv = pr.add_subparsers(dest="what", required=True)
-    pf = pv.add_parser("frames", help="frame time now and over the last seconds: mean, p50, p99, "
+    pf = pv.add_parser("frames", help="the engine's frame time, and each panel process's under `panels`: now and over the last seconds: mean, p50, p99, "
                                       "max, frames over 16.7 / 20 / 33.4 ms, the loop's Hz")
     pf.add_argument("--seconds", type=float, default=10.0, metavar="S",
                     help="the window, at most the 10 s the ring keeps (default 10)")
+    pv.add_parser("panels", help="each panel process's own frames: its frame times, the parts of a frame, its "
+                                 "worst hitches and what took them, its stalest read, how long ago it was heard")
     pp = pv.add_parser("passes", help="GPU ms of each render node, dearest first, as SYSTEM lists them")
     pp.add_argument("--top", type=int, default=10, metavar="N", help="nodes a deck (default 10)")
     pv.add_parser("state", help="each deck's patch, the devices, the desk's last presses, undo "
@@ -612,9 +635,13 @@ def parser() -> argparse.ArgumentParser:
     pa = pv.add_parser("activity", help="wait, then say which params' bases moved and which "
                                         "desk controls were pressed in that time")
     pa.add_argument("--seconds", type=float, default=5.0, metavar="S", help="how long to watch (default 5)")
-    ps = pv.add_parser("sample", help="where the engine's main thread spends its time: macOS's "
-                                      "`sample`, summarised as self time in buckets")
-    ps.add_argument("--pid", type=int, help="the process (default: this user's engine)")
+    ps = pv.add_parser("sample", help="where the engine's main thread, or a panel process's, spends its "
+                                      "time: macOS's `sample`, summarised as self time in buckets")
+    who = ps.add_mutually_exclusive_group()
+    who.add_argument("--pid", type=int, help="the process (default: this user's engine)")
+    who.add_argument("--panel", nargs="?", const="", metavar="ID",
+                     help="the panel's process: the one the engine supervises, or the one whose id "
+                          "`probe panels` lists")
     ps.add_argument("--seconds", type=float, default=3.0, metavar="S",
                     help="how long to sample, whole seconds (default 3)")
     ps.add_argument("--interval-ms", type=int, default=10, metavar="MS", help="between samples (default 10)")

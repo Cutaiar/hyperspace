@@ -144,7 +144,7 @@ def run(script, out: Path, every: int = 2, home: Path | None = None, settle: int
                               "mouse": list(d.mouse)})
         swap(window)
 
-    ui.Panel.draw = first_draw
+    ui.Panel.draw = first_draw    # DEBT: tools-drive-in-process-panel
     glfw.swap_buffers = captured
     glfw.destroy_window = destroyed
     sys.argv = [*sys.argv[:1], "--panel", "here"]   # app.main's flags: the panel drawn where it is patched

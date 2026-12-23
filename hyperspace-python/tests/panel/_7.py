@@ -279,7 +279,7 @@ def params_for(deck, n=30, skip=()) -> list[str]:
     used = {b.target for b in deck.table.bindings}
     jobs = ("camera.", "rot.", "ui.", "totem.", "poi.", "output.", "tempo.", "desk.", "edit.")
     out = [p.id for p in deck.reg if p.modulatable and not p.alias and p.id not in used
-           and p.id not in skip and not p.id.startswith(jobs)]
+           and p.id not in skip and not p.id.startswith(jobs) and not p.integer]
     out = nodemode.fillable(deck.reg, out, routed=True)
     assert len(out) >= n
     return out[:n]

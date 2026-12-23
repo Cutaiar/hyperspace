@@ -310,8 +310,9 @@ class Deck:
         library = library.base           # (a deck's own view, `Deck.beside`: the one library)
         on_deck = library.on_deck()      # this deck's bank and loadable patches
         s = ViewState()
+        fx = fx if fx is not None else FxState()
         reg = build_registry(s, control, audio, on_deck.meta_state,
-                             fx=fx if fx is not None else FxState(),
+                             fx=fx,
                              media=media, restart=restart, meta_reg=meta_reg)
         beside = meta_reg is not None and not on_air    # a deck beside the first (`beside`)
         if on_air and reg.meta_reg is not None:
@@ -334,6 +335,8 @@ class Deck:
         if not beside:                         # the meta controller's, declared by the first deck
             tempo.register(reg, clock)
         lfo.register(reg, lfos, clock)
+        fx.follow(clock, lfos)          # an effect's clock may be synced to either,
+        s.follow(clock, lfos)           # as may a shape's spin and a pattern's
         # the envelope bank (the five lane envelopes, plus extras) and
         # the step sequencer that fires them — registered beside the LFOs and
         # before attach, so "default" holds their knobs and an empty pattern

@@ -3061,7 +3061,7 @@ def main(argv: list[str] | None = None) -> None:
     frame_times = FrameTimes()              # its frame-time card: the loop's last frames
     api.frames = frame_times
     gpu_layer = gpu.Gpu()                   # each frame's stages, the hitch log, deferred GPU work
-    api.gpu = gpu_layer                     # `probe stages`
+    api.gpu = gpu_layer                     # `probe stages`, and the panels' pressure feed
     api.render_watch = render_watch         # the red banner (`alerts`) and its dismiss
 
     def dream_check(on: Deck, name: str | None) -> None:

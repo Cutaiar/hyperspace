@@ -1,5 +1,5 @@
-"""``hyperspace probe sample``: where the engine's frame thread spends its time, from
-macOS's ``sample`` run on the engine's process and summarised as self time.
+"""``hyperspace probe sample``: where the engine's main thread, or a panel process's,
+spends its time, from macOS's ``sample`` run on the process and summarised as self time.
 
 `summarise(report)` reads a ``sample`` report's call graph: for the thread asked
 for (the main thread, where the control loop runs, by default) every stack's
@@ -8,6 +8,7 @@ bucket by what it was doing (`bucket`):
 
 - ``waiting in glXxx``: blocked in a wait, with an OpenGL entry point (a
   ``glTexSubImage2D``, a ``glFinish``) in the stack;
+- ``run loop``: blocked in a Cocoa run loop, waiting for a source or its timeout;
 - ``cond_wait``, ``mach_msg`` and ``wait (other)``: blocked in a wait with none;
 - ``os.stat``: in a ``stat`` call;
 - ``imgui``: in Dear ImGui's code;
@@ -131,6 +132,8 @@ def bucket(path: Path_) -> tuple[str, str]:
     if leaf in WAITS:
         if gl:
             return f"waiting in {gl}", "wait"
+        if any("CFRunLoopRun" in n for n in names):
+            return "run loop", "wait"
         if leaf.startswith("mach_msg"):
             return "mach_msg", "wait"
         if any(c in leaf for c in CONDS):
@@ -147,11 +150,16 @@ def bucket(path: Path_) -> tuple[str, str]:
 
 def summarise(report: str, thread: str = "main", top: int = TOP) -> dict[str, Any]:
     """The self time of one thread of `report` in buckets (see the module). `thread`
-    is ``main``, or a substring of a thread's header line. Raises ValueError with no
-    such thread."""
+    is ``main``, or a substring of a thread's header line. ``main`` is the thread
+    on `MAIN`'s queue, else the report's first thread: ``sample`` lists the main
+    thread first, and a process that names its main thread (the engine's is
+    ``Hyperspace``) heads it with that name in place of the queue. Raises
+    ValueError with no such thread."""
     ts = threads(report)
     want = MAIN if thread == "main" else thread
     pick = [t for t in ts if want in t["name"]]
+    if not pick and thread == "main" and ts:
+        pick = ts[:1]
     if not pick:
         raise ValueError(f"no thread of the report has {want!r} in its name; it has "
                          f"{', '.join(t['name'][:40] for t in ts[:5]) or 'none'}")

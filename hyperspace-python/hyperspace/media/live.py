@@ -8,12 +8,9 @@ its kind and publishes them as sources, `media_sources()`: source id →
 and the app's media resolver answers `live(sid)` from. It feeds the
 Router nothing (`feeds` stays ``()``: that is the Router's tuple of fed
 schemes, not this) and makes no rows. Finding feeds can block — an NDI
-finder, Syphon's directory spinning a run loop for a second, AVFoundation
-listing cameras — so `poll` never does it: every `SCAN_S` it hands the
+finder, AVFoundation listing cameras, a library's first import — so `poll` never does it: every `SCAN_S` it hands the
 scan to the media pool, and the frame thread only reads the dict the last
-scan published (one reference swap, as `source.Latest`). A kind whose scan
-needs a thread of its own (Syphon's run loop belongs to the thread that
-spins it) says `own_thread` and scans on ``media-discover-<role>``.
+scan published (one reference swap, as `source.Latest`).
 
 A `LiveSource` is shared: every channel that puts the id on reads the one
 object, so `open` and `close` count holders rather than connect and
@@ -290,7 +287,6 @@ class LiveKind(devices.Base):
     or ``error: …``; `last` names the feed found most recently."""
 
     lib = ""
-    own_thread = False    # scan on a thread of its own, not the pool
 
     def __init__(self, role: str, entry: dict | None = None, ctx: devices.Context | None = None,
                  *, io=None, clock=time.monotonic):
@@ -305,8 +301,6 @@ class LiveKind(devices.Base):
         self._on = False
         self._scanned: float | None = None
         self._job = None
-        self._scanner: threading.Thread | None = None
-        self._scan_stop = threading.Event()
 
     # -- what a subclass gives -------------------------------------------------
 
@@ -328,15 +322,9 @@ class LiveKind(devices.Base):
     # -- the device --------------------------------------------------------------
 
     def open(self) -> None:
-        """Nothing that can block: the first scan is the next `poll`'s job
-        (or the scanner thread's)."""
+        """Nothing that can block: the first scan is the next `poll`'s job."""
         self._on, self.io = True, self
         self._fault = ""
-        if self.own_thread and self._scanner is None:
-            self._scan_stop = stop = threading.Event()
-            self._scanner = threading.Thread(target=self._scan_loop, args=(stop,),
-                                             name=f"media-discover-{self.role}", daemon=True)
-            self._scanner.start()
 
     @property
     def status(self) -> str:
@@ -364,7 +352,7 @@ class LiveKind(devices.Base):
         waits."""
         if not self._on:
             return
-        if not self.own_thread and (self._job is None or self._job.done()) and (
+        if (self._job is None or self._job.done()) and (
                 self._scanned is None or now - self._scanned >= SCAN_S):
             self._scanned = now
             self._job = pool.submit(self._scan)
@@ -386,29 +374,22 @@ class LiveKind(devices.Base):
 
     def close(self) -> None:
         """Every source shut, their threads joined within `JOIN_S`
-        together; the scanner stopped; the library's objects let go."""
+        together; the library's objects let go."""
         self._on, self.io = False, None
-        self._scan_stop.set()
-        scanner, self._scanner = self._scanner, None
         with self._lock:
             srcs = list(self._sources.values())
             self._sources, self._feeds, self._handles = {}, {}, {}
         end = time.monotonic() + pool.left(JOIN_S)   # within the app's exit (A-m1)
         for s in srcs:
             _quiet(lambda s=s: s.shut(max(end - time.monotonic(), 0.0)))
-        if scanner is not None:
-            scanner.join(max(end - time.monotonic(), 0.0))
         _quiet(self.forget)
 
     # -- off the frame thread ------------------------------------------------------
 
-    def _scan_loop(self, stop: threading.Event) -> None:
-        while not stop.is_set():
-            self._scan()
-            stop.wait(SCAN_S)
-
     def _scan(self) -> None:
         """One look for feeds; its failure is the kind's status."""
+        if not self._on:
+            return
         try:
             found = dict(self.discover())
         except Exception as e:  # noqa: BLE001 — said on the SYSTEM page, tried again

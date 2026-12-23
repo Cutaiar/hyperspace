@@ -573,7 +573,8 @@ def effect_report(ctx, state: fx.FxState, r: Registry, name: str,
     spec = state.specs[name]
     v = state.values[name]
     rest = dict(v)
-    keys = keys or ["speed", *[p.key for p in spec.params if not p.choices]]
+    keys = keys or [*(["speed"] if spec.timed else []),
+                    *[p.key for p in spec.params if not p.choices]]
     chain = fx.FxChain(ctx, state)
     aux = ctx.texture((uv_flow.W, uv_flow.H), 4, dtype="f2")
     out = {}
@@ -642,7 +643,7 @@ def reg():
 
 
 def test_speed_and_amount_params_are_on_their_tapers(reg):
-    """Every flagged amount param sits on its amount taper, every effect's
+    """Every flagged amount param sits on its amount taper, every timed effect's
     `speed` is on `T_SPEED`, and `mix` and the shape params keep their
     ranges."""
     state = FxState()
@@ -654,7 +655,7 @@ def test_speed_and_amount_params_are_on_their_tapers(reg):
         assert par.taper is fx.amount_taper(p.hi), pid
         assert (par.lo, par.steps) == (0.0, 200) and par.taper.map(par.steps) == par.hi, pid
     speeds = {p.id for p in reg if p.taper is fx.T_SPEED}
-    assert speeds == {f"{n}.speed" for n in state.specs}
+    assert speeds == {f"{n}.speed" for n, spec in state.specs.items() if spec.timed}
     for pid in speeds:
         p = reg[pid]
         assert (p.lo, p.hi, p.steps) == (-8.0, 8.0, 400)
@@ -687,3 +688,16 @@ def test_a_seven_bit_knob_reaches_a_twentieth_of_the_speed_and_the_amount(reg):
     assert amount.base == 0.0 and amount.text() == "0"
     assert fx.fmt_speed(0.05) == "+0.050×" and fx.fmt_speed(-0.25) == "-0.25×"
     assert fx.fmt_amount(0.0016) == "0.0016" and fx.fmt_amount(16) == "16"
+
+
+@pytest.mark.parametrize("pid", ["flow.1.detail", "cells.1.scale"])
+def test_a_log_params_readout_tells_its_low_values_apart(reg, pid):
+    """A log range reaching down past its readout's decimals never prints a
+    value as zero, and each quarter of the travel reads differently."""
+    p = reg[pid]
+    shown = []
+    for u in (0.0, 0.25, 0.5, 0.75, 1.0):
+        p.set_norm(u)
+        assert float(p.text()) == pytest.approx(p.base, rel=0.006)
+        shown.append(p.text())
+    assert len(set(shown)) == len(shown), shown

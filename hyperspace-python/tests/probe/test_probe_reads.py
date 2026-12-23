@@ -5,13 +5,15 @@ functions; an engine that lacks the ``probe`` read is asked by ``status``."""
 from __future__ import annotations
 
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
 from support.wire import Engine as Rig
 
 from hyperspace import cli, probe
-from hyperspace.frametimes import FrameTimes
+from hyperspace.frametimes import PICTURES, FrameTimes, PanelFrames
+from hyperspace.surface.wire import remote
 from hyperspace.surface.wire import server as wire_server
 from hyperspace.surface.wire.client import Engine
 
@@ -103,6 +105,117 @@ def test_a_name_that_is_no_part_is_refused_in_words(eng):
         probe.asked(eng, [["probe", [], {"parts": ["nope"]}]])
 
 
+# ---- the panels ----
+
+@pytest.fixture()
+def panel(served, monkeypatch):
+    """A panel process's session, and its frames said as its host says them."""
+    conn = remote.Connection.connect(served.dir, name="panel")
+    yield remote.RemoteSurface(conn)
+    conn.close()
+
+
+def _frames(*looks: float) -> PanelFrames:
+    """A record of panel frames, each 16 ms and a picture looked up in so many s."""
+    t = [0.0]
+    rec = PanelFrames(lambda: t[0])
+
+    def look(s: float) -> None:
+        t[0] += s
+
+    for s in looks:
+        rec.frame()
+        t[0] += 0.016
+        rec.timed(PICTURES, look)(s)
+    rec.frame()
+    return rec
+
+
+def _said(eng, panel, doc: dict) -> dict:
+    """`doc` said by the panel, and its row once the engine has heard it."""
+    panel.say_frames(doc)
+    end = time.monotonic() + 10
+    while time.monotonic() < end:
+        rows = [r for r in probe.panels(eng)["panels"] if r["pid"] == doc["pid"]]
+        if rows:
+            return rows[0]
+        time.sleep(0.01)
+    raise AssertionError("the engine never heard the panel")
+
+
+def test_a_frame_that_stalls_a_panel_is_said_with_the_part_that_took_it_while_the_engine_is_well(eng, panel):
+    row = _said(eng, panel, {"pid": 7, **_frames(*[0.0] * 30, 1.0, *[0.0] * 10).report()})
+    assert row["of"] == "panel" and row["panel"] == panel.me.id
+    assert row["count"] == 41 and row["max_ms"] == 1016.0 and row["parts"]["pictures"]["max_ms"] == 1000.0
+    assert row["said"] == ["froze: a frame of 1016 ms, 0 s ago, most of it in pictures"]
+    got = probe.frames(eng, 10.0)
+    assert got["of"] == "engine" and got["max_ms"] == 40.0          # the engine's own numbers, as ever
+    assert got["panels"][0]["worst_hitch"] == {"ms": 1016.0, "ago_s": 0.2, "part": "pictures"}
+    assert "parts" not in got["panels"][0]
+
+
+def test_a_panel_that_stops_reporting_is_said_silent_and_its_last_numbers_are_kept_apart(
+        served, eng, panel):
+    _said(eng, panel, {"pid": 7, **_frames(*[0.0] * 30).report()})
+    with served.held():
+        for s in served.control.io.sessions.values():
+            s.frames_at -= 12.0
+    row = probe.panels(eng)["panels"][0]
+    assert row["heard_s"] >= 12.0 and "nothing heard for 12 s" in row["said"][0]
+    assert "mean_ms" not in row and row["last"]["mean_ms"] == 16.0
+    assert "mean_ms" not in probe.frames(eng, 10.0)["panels"][0]
+
+
+def test_a_panels_stalest_read_is_said_once_it_is_old(eng, panel):
+    doc = {"pid": 7, **_frames(0.0, 0.0).report()}
+    assert _said(eng, panel, {**doc, "stalest": {"read": "status", "age_s": 0.4}})["said"] == []
+    row = _said(eng, panel, {**doc, "pid": 8, "stalest": {"read": "status", "age_s": 31.0}})
+    assert row["said"] == ["stale: its read status has had no fresh answer for 31 s"]
+
+
+def test_a_panel_that_never_said_its_frames_is_listed_and_the_command_lines_own_sessions_are_not(
+        served, eng, panel):
+    with Engine(_owner(served), name="cli", role="panel", read=False):
+        rows = probe.panels(eng)["panels"]
+    assert [(r["panel"], r["pid"], r["said"]) for r in rows] == [(panel.me.id, None, [probe.NEVER])]
+
+
+def test_with_no_panel_process_the_probe_says_there_is_none(eng):
+    got = probe.panels(eng)
+    assert got["panels"] == [] and got["note"] == probe.NO_PANEL
+
+
+def test_a_panel_drawn_by_the_engine_is_said_to_be_the_engines(served, eng):
+    from hyperspace import panelwatch
+    served.panels = served.api.panels = panelwatch.Watch(panelwatch.HERE)
+    got = probe.panels(eng)
+    assert got["note"] == probe.IN_ENGINE and got["process"] == panelwatch.HERE_WORDS
+
+
+def test_an_engine_that_keeps_no_panels_frames_says_it_is_older_and_is_told_none(served, monkeypatch):
+    monkeypatch.setattr(wire_server, "OPS", tuple(o for o in wire_server.OPS if o != "panel_frames"))
+    with Engine(_owner(served), name="cli", role="panel", read=False) as old:
+        assert probe.panels(old)["note"] == probe.OLDER
+    conn = remote.Connection.connect(served.dir, name="panel")
+    sent = conn.requests
+    remote.RemoteSurface(conn).say_frames({"pid": 7})
+    assert conn.requests == sent
+    conn.close()
+
+
+def test_a_panels_pid_is_the_only_ones_the_named_ones_or_refused_in_words(served, eng, panel):
+    _said(eng, panel, {"pid": 7})
+    assert probe.panel_pid(eng) == 7
+    conn = remote.Connection.connect(served.dir, name="panel")
+    _said(eng, remote.RemoteSurface(conn), {"pid": 8})
+    assert probe.panel_pid(eng, conn.id) == 8
+    with pytest.raises(probe.ProbeError, match="several panels run"):
+        probe.panel_pid(eng)
+    with pytest.raises(probe.ProbeError, match="no panel 'nope'"):
+        probe.panel_pid(eng, "nope")
+    conn.close()
+
+
 def test_a_performer_may_not_read_the_probe(served):
     with Engine.connect(served.dir, name="telephone", read=False) as e:
         assert "probe" not in e.welcome.get("reads", [])
@@ -131,6 +244,21 @@ def test_the_command_line_prints_json_and_exits_zero(by_cli, capsys):
     assert json.loads(capsys.readouterr().out)["count"] == 100
     assert cli.main(["probe", "passes", "--top", "1"]) == cli.OK
     assert [n["name"] for n in json.loads(capsys.readouterr().out)["decks"][0]["nodes"]] == ["scene"]
+
+
+def test_sample_takes_the_panels_process_when_asked_and_says_whose_it_is(
+        by_cli, eng, panel, monkeypatch, capsys):
+    from hyperspace import probe_sample
+    ran = []
+    report = "Call graph:\n    10 Thread_1: Main Thread   DispatchQueue_<multiple>\n    + 10 poll  (in libc) + 1\n"
+    monkeypatch.setattr(probe_sample, "run_sample", lambda pid, s, ms: ran.append(pid) or report)
+    monkeypatch.setattr(probe_sample, "engine_pid", lambda base=None: 99)
+    _said(eng, panel, {"pid": 7})
+    assert cli.main(["probe", "sample", "--panel"]) == cli.OK
+    doc = json.loads(capsys.readouterr().out)
+    assert ran == [7] and doc["of"] == "panel" and doc["pid"] == 7 and "Main Thread" in doc["thread"]
+    assert cli.main(["probe", "sample"]) == cli.OK
+    assert ran == [7, 99] and json.loads(capsys.readouterr().out)["of"] == "engine"
 
 
 def test_undo_and_redo_land_on_the_panels_stack(served, eng, by_cli, capsys):

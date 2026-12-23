@@ -41,7 +41,7 @@ from typing import Any
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_fields, ui_kit
+from . import ui, ui_client, ui_clock, ui_fields, ui_kit
 from .paramspec import HANDOFF_TURN, PAN_FLIP, PLANE_NAMES, Kind
 
 # each section's params by their keys, under the node's id
@@ -51,7 +51,8 @@ RATE_KEYS = tuple(f"rate.{name}" for name in PLANE_NAMES)
 PHASE_KEYS = tuple(f"phase.{name}" for name in PLANE_NAMES)
 TRANSFORM = ("position.x", "position.y", "position.z", "scale", "orientation.x",
              "orientation.y", "orientation.z", "reset")
-SPIN = (*PLANE_KEYS, "rotate", "reset_w", "speed", *RATE_KEYS, *PHASE_KEYS)
+CLOCK = ("clock", "division", "lfo")    # `ui_clock`'s, over the spin's controls
+SPIN = (*CLOCK, "speed", *PLANE_KEYS, "rotate", "reset_w", *RATE_KEYS, *PHASE_KEYS)
 LOOK = ("bright", "depth4", "points", "lines", "faces", "three_d", "points_alpha",
         "lines_alpha", "faces_opacity", "screen_strokes", "face_map", "face_inputs",
         "face_turn", "face_settle")
@@ -151,11 +152,10 @@ def transform_spec(name: str) -> list:
 
 
 def spin_spec(name: str) -> list:
-    fh, rh = ui_fields.slider_h(), ui.FIELD_ROW_H
+    rh = ui.FIELD_ROW_H
     kh = ui_fields.knob_field_h()
     s = name
-    out = [[(PLANES_CELL, rh)], [(f"{s}.rotate", rh), (f"{s}.reset_w", rh)],
-           [(f"{s}.speed", fh)], [None]]
+    out = [[(PLANES_CELL, rh)], [(f"{s}.rotate", rh), (f"{s}.reset_w", rh)], [None]]
     for got in (ids(s, RATE_KEYS), ids(s, PHASE_KEYS)):
         out += [[(got[i], kh), (got[i + 1], kh)] for i in range(0, len(got), 2)]
     return out
@@ -227,6 +227,8 @@ def draw(panel, name: str, pids, dive=None) -> None:
             hero(panel, name, sh)
             panel._shape_combo(f"{name}.{FORM}")
             continue
+        if title == "spin":
+            ui_clock.draw(panel, name, speed=f"{name}.speed")
         if title == "fractal":
             for i, s in enumerate(fractal_lines(panel, name, dive, sh)):
                 (imgui.text if i == 0 else imgui.text_disabled)(s)

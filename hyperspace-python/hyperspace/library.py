@@ -2100,7 +2100,8 @@ class Library:
         library writes (`_sync`) or WALK_TTL passes (a coarse or cloud
         filesystem's mtime may not move) — as `_doc` keeps a parse: the
         panel asks for the list every frame. Beside it, built on first ask,
-        the files by `fold` (`byfold`, `path_of`'s miss)."""
+        the files by `fold` (`byfold`, `path_of`'s miss) and `default_name`'s
+        answer (`default`)."""
         walks = self.__dict__.setdefault("_walks", {})   # (a Library from before a reload)
         hit = walks.get(d)
         now = _now()
@@ -2518,10 +2519,24 @@ class Library:
     # ---- defaults & values ----
 
     def default_name(self, group: str) -> str | None:
+        """`DEFAULT_NAME` when the group has a patch by that name, else None.
+        The panel asks it a frame: the loadable patches' answer is kept with
+        their folder walk (`_walked`) and goes when the walk does, since
+        resolving a name indexes every loadable patch."""
         if group in NO_PRESETS:
             return None
+        hit = None
+        if group == LOADABLE:
+            for root in self._roots():
+                if (root / LOADABLE).is_dir():
+                    hit = self._walked(root / LOADABLE)
+            if hit is not None and "default" in hit:
+                return hit["default"]
         name = DEFAULT_NAME
-        return name if self.path_of(group, name) is not None else None
+        out = name if self.path_of(group, name) is not None else None
+        if hit is not None:
+            hit["default"] = out
+        return out
 
     def defaults(self, group: str) -> dict[str, Any]:
         """What reset(group) produces: the default loadable patch (its layout's

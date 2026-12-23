@@ -2,14 +2,13 @@
 Syphon, as Telephone or the plugin would: macOS only, with the app running
 and serving the control API (`surface.wire.server`).
 
-    uv run python -m tools.picture_spike.watch [--seconds 20] [--read every|signal|paced] [--nodes shape.1 ...]
+    uv run python -m tools.picture_spike.watch [--seconds 20] [--read every|paced] [--nodes shape.1 ...]
     uv run python -m tools.picture_spike.watch --pace vsync --work 6   # a panel process's pacing
 
 It connects over the control API (`surface.wire.client`), asks for output
 1's picture (and, with ``--nodes``, the node atlas), asks again every second
 so it stays published, finds each server the answer names in Syphon's
-directory, and reads it at 60 Hz with the app's own `SyphonSource` (at every
-frame, or on Syphon's new-frame signal) and `MediaTextures`. It prints, for
+directory, and reads it at 60 Hz with the app's own `SyphonSource` and `MediaTextures`. It prints, for
 each picture over the run:
 
 - **published**: the frames the engine published (the answers' ``frame``);
@@ -35,7 +34,7 @@ to the swap's end (p50 / p99), and each screen's refresh as `NSScreen` says
 (`tools.picture_spike.pacing.screens`: a range of refresh is a display that
 can follow its content).
 
-Every frame the reader reads is taken as it is, so a picture published
+The reader takes what the surface holds as it looks, so a picture published
 twice between two reader frames is never seen once; the share of the
 engine's frames that reached the reader is measured, with a stamp in every
 frame, by the spike (`run --options s1 --read every`)."""
@@ -62,7 +61,7 @@ def _ms(xs):
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--seconds", type=float, default=20.0)
-    ap.add_argument("--read", choices=("every", "signal", "paced"), default="every")
+    ap.add_argument("--read", choices=("every", "paced"), default="every")
     ap.add_argument("--nodes", nargs="*", default=[], help="node names for the atlas")
     ap.add_argument("--control", default=None, help="the control folder (default the engine's)")
     ap.add_argument("--pace", default=None, help="a panel process's pacing: paced, vsync, late, shown")
@@ -103,8 +102,8 @@ def main(argv=None) -> int:
         counted = {name: Seen() for name in first}
         for name, ans in first.items():
             found = find_syphon(ans["server"], gl.poll)
-            src = SyphonSource(f"syphon:watch/{ans['server']}", lambda f=found: f,
-                               every_frame=a.read != "signal", heard=paces[name].signal)
+            src = SyphonSource(f"syphon:watch/{ans['server']}", lambda f=found: f, still=True,
+                               heard=paces[name].signal)
             src._opened()
             srcs[name] = src
         start = ask()
