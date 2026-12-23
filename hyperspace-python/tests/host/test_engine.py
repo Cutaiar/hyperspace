@@ -175,6 +175,53 @@ def test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole(rig):
     assert sorted(p.name for p in home.glob("stall.log*")) == ["stall.log"]
 
 
+@pytest.mark.timeout(2 * UP_S + 6 * ASK_S)
+def test_a_panel_whose_engine_is_killed_waits_idle_and_finds_the_engine_started_again(rig):
+    hs, base, home = rig
+    first = _started(hs("engine", "start", "--no-window", "--wait", str(UP_S), timeout=UP_S + 10), base)
+    env = dict(os.environ, HYPERSPACE_HOME=str(home), **{daemon.ENV: str(base)})
+    env.pop("HYPERSPACE_FRAMES", None)
+    panel = subprocess.Popen([*CLI, "panel"], cwd=str(ROOT), env=env, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, text=True)
+    try:
+        before = _within(lambda: _panel_sessions(hs), UP_S)
+        os.kill(first, signal.SIGKILL)
+        assert _gone(first)
+        time.sleep(2.0)                                         # it has seen the engine go
+        cpu = _cpu_s(panel.pid)
+        time.sleep(IDLE_S)
+        if cpu is not None:                                     # waiting is no busy loop
+            assert _cpu_s(panel.pid) - cpu < 0.25 * IDLE_S, "the waiting panel spins"
+        assert panel.poll() is None
+        second = _started(hs("engine", "start", "--no-window", "--wait", str(UP_S), timeout=UP_S + 10),
+                          base)
+        assert second != first
+        again = _within(lambda: _panel_sessions(hs), ASK_S)    # a new session with the new engine
+        assert again and panel.poll() is None, before
+        assert hs("engine", "stop").returncode == cli.OK and _gone(second)
+        time.sleep(1.0)
+        assert panel.poll() is None                             # unsupervised: it waits for the next
+        panel.terminate()
+        assert panel.wait(timeout=ASK_S) == 1
+    finally:
+        if panel.poll() is None:
+            panel.kill()
+        _out, err = panel.communicate()
+    assert "Traceback" not in err, err
+
+
+IDLE_S = 3.0       # how long a panel with no engine is watched for its CPU
+
+
+def _cpu_s(pid: int) -> float | None:
+    """`pid`'s CPU time so far in seconds, where /proc says it; else None."""
+    try:
+        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    except OSError:
+        return None
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
 def _panel_sessions(hs) -> set[str]:
     """The panel sessions the engine lists but its own (``panel``)."""
     st = hs("engine", "status")
