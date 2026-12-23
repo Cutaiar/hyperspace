@@ -399,3 +399,44 @@ def test_engine_start_hands_the_panels_place_to_the_engine(monkeypatch, tmp_path
     monkeypatch.setattr(cli.daemon, "holder", lambda base: None)
     cli.start(tmp_path, no_window=True, wait=1.0, panel=panelwatch.NONE)
     assert started[0][-3:] == ["--no-window", "--panel", "none"]
+
+
+class _Reloader:
+    """A hot reloader's face (`hotreload.HotReloader`): what `poll` swaps or fails with."""
+
+    def __init__(self):
+        self.error, self.status, self.next = "", "", None
+
+    def poll(self):
+        swapped, self.next = self.next, None
+        if swapped == "fail":
+            self.error = "hyperspace/ui.py:3: invalid syntax"
+            return False
+        if swapped == "swap":
+            self.error, self.status = "", "reloaded ui"
+            return True
+        return False
+
+
+def test_a_panel_process_takes_in_a_saved_panel_module_and_says_a_save_that_does_not_take(tmp_path):
+    from types import SimpleNamespace as NS
+
+    from hyperspace import panelmain
+
+    host = panelmain.PanelHost(tmp_path)
+    assert host.targets() == []                                         # nothing built yet
+    client = NS(targets=lambda: [("client", "ui_client", "PanelClient")])
+    host.panel = NS(hot_error="", client=client)
+    host.panel.__dict__["client"] = client
+    assert host.targets() == [(host.panel, "ui", "Panel"), ("client", "ui_client", "PanelClient")]
+    r = _Reloader()
+    r.next = "fail"
+    host.reload(r)
+    assert host.panel.hot_error == r.error                              # on the banner
+    r.next = "swap"
+    host.reload(r)
+    assert host.panel.hot_error == ""                                   # a good save clears it
+    host.panel.hot_error = "panel.draw: KeyError: 'x'"
+    r.next = "swap"
+    host.reload(r)
+    assert host.panel.hot_error == "panel.draw: KeyError: 'x'"          # a page's own error stays

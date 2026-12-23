@@ -59,13 +59,21 @@ out); any other end (SIGINT, SIGTERM, the engine gone or saying ``bye``, its
 stdin ended) exits 1 (`GONE`), which a supervisor reads as a panel to start
 again.
 
+**Hot reload.** The panel's modules (`hotreload.MODULES`) are watched in
+this process as the engine watches them in its own: a save is taken in at
+the next frame, the panel and its client re-classed in place
+(`PanelHost.targets`), and a save that does not take is said on stderr and
+on the panel's banner (`PanelHost.reload`). This module is the cold core,
+as `app` is the engine's: a change to it needs the panel restarted
+(``hyperspace panel restart``).
+
 A read the wire refuses is said in the engine's words where it would be drawn (GRAPH's canvas,
 `PanelClient.graph_refused`; a Kinect's pane, `ui_graph.KINECT_ELSEWHERE`).
 
 Imports the panel (`ui`, `ui_client`, `ui_keys`, `ui_media`, `ui_nav`), the
 wire's panel side (`surface.wire.remote`), the pictures' (`media.remote`,
 `outputs.CanvasTap`, `replay`) and the hosts' leaves (`controlwindow`,
-`placement`, `config`, `daemon`), `frametimes` and `ui_pane`'s settings; nothing of the engine's frame."""
+`placement`, `config`, `daemon`), `frametimes`, `hotreload` and `ui_pane`'s settings; nothing of the engine's frame."""
 
 from __future__ import annotations
 
@@ -98,6 +106,7 @@ from . import (
     ui_pane,
 )
 from .controlwindow import CONTROL_SIZE, TITLE, Front
+from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
 from .library import home as library_home
 from .media import remote as remote_pictures
@@ -207,6 +216,34 @@ class PanelHost:
         if conn is not None:
             with contextlib.suppress(Exception):
                 conn.close()
+
+    def targets(self) -> list[tuple]:
+        """The live objects a hot reload re-classes in this process
+        (`hotreload.HotReloader`): the panel, its client and what the
+        client holds, and the on-screen pad's canvas once drawn."""
+        panel = self.panel
+        if panel is None:
+            return []
+        client = panel.__dict__.get("client")
+        return [(panel, "ui", "Panel"),
+                *(client.targets() if client is not None else []),
+                *([(panel._pad_nvg, "ui_pad_nvg", "Surface")] if "_pad_nvg" in panel.__dict__ else [])]
+
+    def reload(self, reloader: Any) -> None:
+        """A panel module saved since the last look is taken in (`reloader.poll`):
+        said once on stderr, and a failed reload on the panel's banner until a
+        good one replaces it."""
+        was = reloader.error
+        swapped = reloader.poll()
+        panel = self.panel
+        if reloader.error and reloader.error != was:
+            print(f"hot reload: {reloader.error}", file=sys.stderr, flush=True)
+            if panel is not None:
+                panel.hot_error = reloader.error
+        elif swapped:
+            print(f"hot reload: {reloader.status}", file=sys.stderr, flush=True)
+            if panel is not None and panel.hot_error == was and was:
+                panel.hot_error = ""
 
     def say_frames(self, now: bool = False) -> None:
         """This loop's frames said to the engine when due, or `now`: its pid,
@@ -346,6 +383,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
 
     host.made = made
     host.connect()
+    reloader = HotReloader(targets=host.targets)     # the panel's modules saved: taken in live
     last = start = time.perf_counter()
     cpu0 = time.thread_time()
     frame_s = 0.0
@@ -368,6 +406,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
             frame_s = took if frame_s <= 0.0 else frame_s * 0.95 + took * 0.05
             imgui.set_current_context(ctx)
             impl.process_inputs()
+            host.reload(reloader)
             imgui.new_frame()
             times.at(frametimes.DRAW)
             try:
