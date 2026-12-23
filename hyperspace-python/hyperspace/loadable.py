@@ -1320,9 +1320,6 @@ class LoadedPatch:
                     shapes[sid].set_spin(*turn)
                     # (a load's spin holds no commit)
                     reg.forget_commits(tuple(f"{sid}.phase.{p}" for p in PLANES))
-            # 3. a load is a new look, not a change of shape: no shape morphs in
-            for st in shapes.values():
-                st.settle_morph()
         except BaseException:
             if table.modifiers_doc(reg) != held_mods:     # the modifiers as they were
                 table.set_modifiers(held_mods, reg)
@@ -1382,6 +1379,10 @@ class LoadedPatch:
         #    subscriber on a shared meta param is dropped with a note
         notes += table.set_macros(macros, reg)
         self.router.follow_macros(force=True)
+        # 5½. a load is a new look, not a change of shape: no shape morphs in,
+        #     from the form the file saved or the one a macro then chose
+        for st in self._shapes().values():
+            st.settle_morph()
         self.note = str(doc.get("note") or "")
         # 6. each patch group's strip clean against what landed, naming
         #    no module preset (the labels are retired)
