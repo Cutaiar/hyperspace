@@ -1,7 +1,11 @@
 # M1 at c83524c6
 
-Show Mac, on power, one output. Load 8 to 32 through the run, from macOS daemons
-(fseventsd held a core) and the machine's management and security agents.
+Show Mac, on power, one output. Load 8 to 32 through the run. **The Mac was not
+quiet:** a coding agent was running test engines and panels on it at the same
+time, beside macOS daemons (fseventsd held a core) and the management and
+security agents. The passing numbers were met under that load. The failing
+section times may be somewhat inflated by it; the blocking reads behind them are
+in the code.
 
 **Verdict: M1a fails. M1b and M1c were not run.**
 
