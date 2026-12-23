@@ -484,6 +484,20 @@ def test_a_read_whose_page_was_away_answers_the_engine_as_it_is_when_asked(over,
     assert over.api.values(over.pc.me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
 
 
+def test_a_read_asked_now_answers_the_engine_as_it_is_and_the_mirror_keeps_that(
+        over, monkeypatch):
+    monkeypatch.setattr(remote, "_clock", lambda: 100.0)
+    _changed_behind_a_read(over)
+    for _ in range(remote.LAPSE_FRAMES + 1):              # lapsed by frames, not by time
+        over.api.tick()
+    me, misses = over.pc.me, over.api.misses
+    assert over.api.read_now("values", me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+    assert over.api.misses == misses
+    with pytest.raises(AttributeError):
+        over.api.read_now("no_such_read", me)
+
+
 def test_a_panel_that_is_going_gives_up_a_wait_at_once_and_asks_no_bye(served, conn):
     conn.ask({"op": "read", "reads": [["deck_id", [], {}]]})            # answered while the engine runs
     with served.held():                                                 # the engine stops answering
