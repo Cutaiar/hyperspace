@@ -50,3 +50,9 @@ M1b's second panel was not reached.
 
 AC power, High Power mode, load 18–27, `fseventsd` at 100% CPU and 34 GB, not restarted. `machine.json`
 after the run equals its state before (`record.preset` put back to `reel`).
+
+## Since this run
+
+#846 moved to 94521842, which was not measured. c1eb60ad and 4fb1229d change the quit test to wait for the
+engine's panel process, and CI is green on every check there, so the `sweeps` line above is closed. 941dec92
+(a form's fields read at once when it opens) also changes what the panel reads.
