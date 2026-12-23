@@ -184,7 +184,7 @@ class Watchdog:
             try:
                 yield fd
             finally:
-                if locked:
+                if locked and fcntl is not None:
                     fcntl.flock(fd, fcntl.LOCK_UN)
 
     @staticmethod
