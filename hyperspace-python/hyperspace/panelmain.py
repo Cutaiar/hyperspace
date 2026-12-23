@@ -225,9 +225,10 @@ class PanelHost:
         if panel is None:
             return []
         client = panel.__dict__.get("client")
+        pad = panel.__dict__.get("_pad_nvg")
         return [(panel, "ui", "Panel"),
                 *(client.targets() if client is not None else []),
-                *([(panel._pad_nvg, "ui_pad_nvg", "Surface")] if "_pad_nvg" in panel.__dict__ else [])]
+                *([(pad, "ui_pad_nvg", "Surface")] if pad is not None else [])]
 
     def reload(self, reloader: Any) -> None:
         """A panel module saved since the last look is taken in (`reloader.poll`):
