@@ -66,7 +66,9 @@ in each into the log once it has stopped growing for a look (`_collect`), and
 renames the side file to say how much it moved (``….<moved>``), so a process
 killed before it moved a dump leaves it to the next process that opens the
 log, which moves the rest and removes the file. A dump is a few kilobytes
-written in a few milliseconds; a look is `PERIOD`.
+written in a few milliseconds; a look is `PERIOD`. A dump taken while the
+process holds the GIL waits in its side file until the process lets go, or
+until the next launch moves it (DEBT: gil-held-dump-waits-in-its-side-file).
 
 It must never stop the show: every failure — the file will not open, the
 platform has no SIGUSR1, a write fails — is kept on `error` and the show
@@ -132,6 +134,7 @@ class Watchdog:
         self._dumped_for: float | None = None   # the `last` a dump already answered
         self._file = None            # the log, opened to append, written only by `_append`
         self._lock = threading.Lock()   # the thread and the main thread both write
+        self._watching = False        # `start` ran: the loop's stalls are looked for
         self._side: dict[str, list] = {}   # usr1 / timer → [its file, its path, bytes moved, size last look]
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -159,22 +162,31 @@ class Watchdog:
         self._sweep()
         return True
 
-    def _append(self, data: bytes) -> None:
-        """`data` at the log's end in one write, no other writer between (see the module)."""
-        f = self._file
-        if f is None or not data:
-            return
-        fd = f.fileno()
+    @contextlib.contextmanager
+    def _locked(self):
+        """The log to this thread alone: this process's lock, then its ``flock``."""
+        fd = self._file.fileno()
         with self._lock:
             if fcntl is not None:
                 fcntl.flock(fd, fcntl.LOCK_EX)
             try:
-                view = memoryview(data)
-                while view:
-                    view = view[os.write(fd, view):]
+                yield fd
             finally:
                 if fcntl is not None:
                     fcntl.flock(fd, fcntl.LOCK_UN)
+
+    @staticmethod
+    def _write(fd: int, data: bytes) -> None:
+        view = memoryview(data)
+        while view:
+            view = view[os.write(fd, view):]
+
+    def _append(self, data: bytes) -> None:
+        """`data` at the log's end in one write, no other writer between (see the module)."""
+        if self._file is None or not data:
+            return
+        with self._locked() as fd:
+            self._write(fd, data)
 
     def log(self, kind: str, headline: str, body: str = "") -> bool:
         """One entry: the header (kind, wall time, loadable patch, `headline`), then
@@ -238,51 +250,59 @@ class Watchdog:
             got[1], got[2] = path, moved
 
     def _sweep(self) -> None:
-        """The side files of processes that have ended, what they had not moved moved, then removed."""
-        for path in self.path.parent.glob(f"{self.path.name}.*.*.*"):
-            m = SIDE.search(path.name)
-            if m is None or path.name != f"{self.path.name}{m[0]}" or _runs(int(m[1])):
-                continue
-            try:
-                with open(path, "rb") as r:
-                    r.seek(int(m[3]))
-                    self._append(r.read())
-                path.unlink()
-            except OSError as e:
-                self.error = f"stall log: {e}"[:160]
+        """The side files of processes that have ended, what they had not
+        moved moved, then removed; under the log's lock throughout, so two
+        processes opening the log together move each once."""
+        with self._locked() as fd:
+            for path in self.path.parent.glob(f"{self.path.name}.*.*.*"):
+                m = SIDE.search(path.name)
+                if m is None or path.name != f"{self.path.name}{m[0]}" or _runs(int(m[1])):
+                    continue
+                try:
+                    with open(path, "rb") as r:
+                        r.seek(int(m[3]))
+                        self._write(fd, r.read())
+                    path.unlink()
+                except FileNotFoundError:
+                    continue
+                except OSError as e:
+                    self.error = f"stall log: {e}"[:160]
 
     # ---- the thread ----
 
     def listen(self) -> Watchdog:
         """Open the log and register SIGUSR1, so a dump can be asked for
         while the app is still starting (its default would end the process);
-        what it dumps is moved into the log once the thread runs (`start`).
-        A failure is kept on `error`."""
-        if not self.open() or "usr1" in self._side:
+        and start the thread, which moves what it dumps into the log from now
+        on, and looks for stalls once `start` says the loop runs. A failure
+        is kept on `error`."""
+        if not self.open() or self._thread is not None:
             return self
         if hasattr(signal, "SIGUSR1") and (side := self._side_file("usr1")) is not None:
             try:
                 faulthandler.register(signal.SIGUSR1, file=side, all_threads=True)
             except (RuntimeError, ValueError, OSError) as e:   # not the main thread, no signals
                 self.error = f"stall log: SIGUSR1: {e}"[:160]
+        self._thread = threading.Thread(target=self._run, name="stall-watchdog", daemon=True)
+        self._thread.start()
         return self
 
     def start(self) -> Watchdog:
-        """`listen`, then start the thread; a failure is kept on `error` and
-        the show goes on."""
+        """`listen`, then the loop's stalls looked for from now; a failure is
+        kept on `error` and the show goes on."""
         if self.listen()._file is None:
             return self
         self.last = self.clock()
-        self._thread = threading.Thread(target=self._run, name="stall-watchdog", daemon=True)
-        self._thread.start()
+        self._watching = True
         return self
 
     def _run(self) -> None:
         while not self._stop.wait(self.period):
             try:
                 self._collect()
-                self._arm()
-                self.check()
+                if self._watching:
+                    self._arm()
+                    self.check()
             except Exception as e:  # noqa: BLE001 — the watchdog must never stop the show
                 self.error = f"stall log: {type(e).__name__}: {e}"[:160]
 

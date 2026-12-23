@@ -230,6 +230,36 @@ def test_a_dump_a_killed_process_left_unmoved_is_moved_by_the_next_and_its_file_
     assert sorted(p.name for p in tmp_path.iterdir()) == ["stall.log", f"stall.log.{os.getpid()}.usr1.0"]
 
 
+def test_two_processes_opening_the_log_together_move_a_killed_ones_dump_once(tmp_path):
+    done = subprocess.Popen([sys.executable, "-c", ""])
+    done.wait()
+    log = tmp_path / "stall.log"
+    left = "Timeout (0:00:02)!\nThread 0x0002 (most recent call first):\n  File \"b.py\", line 2 in left\n"
+    (tmp_path / f"stall.log.{done.pid}.timer.0").write_text(left)
+    dogs = [Watchdog(log) for _ in range(4)]
+    threads = [threading.Thread(target=d.open) for d in dogs]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    for d in dogs:
+        d.close()
+    assert log.read_text() == left and all(d.error == "" for d in dogs)
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGUSR1"), reason="no SIGUSR1 on this platform")
+def test_a_dump_asked_for_while_the_app_starts_lands_before_the_loop_runs(tmp_path):
+    wd = Watchdog(tmp_path / "stall.log", period=0.02).listen()
+    try:
+        os.kill(os.getpid(), signal.SIGUSR1)
+        end = time.monotonic() + 2.0
+        while "Current thread" not in wd.path.read_text() and time.monotonic() < end:
+            time.sleep(0.02)
+        assert "Current thread" in wd.path.read_text() and wd.stalls == 0
+    finally:
+        wd.close()
+
+
 @pytest.mark.slow
 def test_a_stall_that_holds_the_gil_is_caught_by_faulthandler(tmp_path):
     """The thread cannot run while a C call holds the GIL, so it re-arms

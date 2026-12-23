@@ -844,3 +844,11 @@ fix deletes the entry and its pointers.
 - **What it does now:** the server answers a read its request's time did not reach, or one it skipped as too dear for the time left, as a ``busy`` refusal in the words `READ_BUSY`. The panel tells that apart from a read the engine reached and refused ``busy`` itself (a read asked faster than it allows) by comparing the words, since only a reached read takes its turn at the back of the next request.
 - **The proper fix:** give the server's own answer a form of its own on the wire (a refusal code such as ``unreached``, or a field beside ``r``), read by `answer_of` into a distinct value.
 - **Cost while it stays:** a change to `READ_BUSY`'s words that `remote.py` does not see makes the panel treat every unreached read as reached, so reads behind a dear one can starve again; `test_a_budget_that_reaches_one_read_a_request_refreshes_every_read_within_as_many_requests` fails if they do.
+
+### gil-held-dump-waits-in-its-side-file
+
+- **Where:** `hyperspace/watchdog.py` (`Watchdog._collect`, `_arm`, the SIGUSR1 registration)
+- **What it does now:** faulthandler's dumps (`kill -USR1`, the GIL-held timer) go to the process's side files (`stall.log.<pid>.usr1|timer.<moved>`), and the watchdog's thread moves them into `stall.log`. While the process holds the GIL, that thread cannot run. So a dump of a hang inside a C call stays in its side file until the process lets go, or until the next launch moves it. Until then, read it with `cat <home>/stall.log.<pid>.*`.
+- **The proper fix:** move the dumps without Python, for example with a small C helper thread (or a child process holding the side files' descriptors) that copies a side file into the log under the log's `flock` once it stops growing.
+- **Cost while it stays:** during a GIL-held hang, `stall.log` itself shows nothing new. The dump is whole, but in the side file beside the log.
+
