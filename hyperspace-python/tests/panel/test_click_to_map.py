@@ -385,6 +385,7 @@ def _the_footer_shows_the_pick_on_every_page(rig, monkeypatch):
     frame(panel)
     _desk_click(panel, d3)
     assert panel.open
+    frame(panel)                                    # the pick lands; the footer reads it a frame later in a panel process
     (said,) = footer()
     assert d3.glyph in said[0] and f"({ui_desk.PICK_S:.0f} s)" in said[0]
 
