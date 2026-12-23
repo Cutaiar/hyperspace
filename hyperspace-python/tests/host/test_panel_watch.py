@@ -407,3 +407,23 @@ def test_engine_start_hands_the_panels_place_to_the_engine(monkeypatch, tmp_path
     monkeypatch.setattr(cli.daemon, "holder", lambda base: None)
     cli.start(tmp_path, no_window=True, wait=1.0, panel=panelwatch.NONE)
     assert started[0][-3:] == ["--no-window", "--panel", "none"]
+
+
+def test_a_stop_of_the_panel_fits_inside_the_engines_hard_deadline_on_its_quit():
+    from hyperspace import app
+
+    assert panelwatch.BYE_S + panelwatch.TERM_S < app.QUIT_HARD_S
+
+
+def test_a_laptop_engine_starts_its_panel_with_laptop_and_the_panel_leaves_the_kept_place(tmp_path):
+    from hyperspace import panelmain, placement
+
+    assert panelwatch.command_for("/x/control", laptop=True)[-1] == "--laptop"
+    assert "--laptop" not in panelwatch.command_for("/x/control")
+    scr = [placement.Screen("Built-in", 0, 0, 1728, 1117, (0, 38, 1728, 1079))]
+    kept = (900, 300, 700, 600)
+    placement.save(tmp_path, kept, [], scr)
+    assert panelmain.placed(tmp_path, scr)[0] == kept                    # a show's launch uses it
+    laptop, _ = panelmain.placed(tmp_path, scr, laptop=True)
+    assert laptop != kept                                                # a laptop run does not
+    assert panelmain._args(["--laptop"]).laptop and not panelmain._args([]).laptop

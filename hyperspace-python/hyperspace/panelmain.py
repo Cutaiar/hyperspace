@@ -97,6 +97,9 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="the engine's folder (default: $HYPERSPACE_ENGINE, else ~/.hyperspace/control)")
     p.add_argument("--supervised", action="store_true",
                    help="started by the engine: exit when it goes, rather than wait for another")
+    p.add_argument("--laptop", action="store_true",
+                   help="one screen, as the engine's --laptop: the controls on the primary screen, "
+                        "this Mac's remembered place for them neither used nor overwritten")
     p.add_argument("--frames", type=int, default=0, metavar="N",
                    help="exit after N frames (0: run until the window closes), and say its rate, "
                         "its CPU a frame and the share of each picture's frames it saw")
@@ -217,16 +220,24 @@ def _monitor(scr: list) -> int:
     return placement.index(oc.get("control_monitor", -1), len(scr))
 
 
-def _window(home: Path) -> Any:
-    """The control window, where this Mac's store says it was (else on the
-    screen the config gives it), with a GL context of its own."""
+def placed(home: Path, scr: list, *, laptop: bool = False) -> tuple[tuple[int, int, int, int], str]:
+    """Where the control window opens, and a note if any: where this Mac's
+    store says it was, else on the screen the config gives it; with `laptop`,
+    on the primary screen, the store not read."""
+    if laptop:
+        return placement.place("control", CONTROL_SIZE, scr, -1, None)
+    return placement.place("control", CONTROL_SIZE, scr, _monitor(scr) if scr else -1,
+                           placement.load(home).get("control"))
+
+
+def _window(home: Path, laptop: bool = False) -> Any:
+    """The control window where `placed` says, with a GL context of its own."""
     glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
     glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 3)
     glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
     glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, True)
     scr = placement.screens(glfw)
-    rect, note = placement.place("control", CONTROL_SIZE, scr, _monitor(scr) if scr else -1,
-                                 placement.load(home).get("control"))
+    rect, note = placed(home, scr, laptop=laptop)
     if note:
         print(note, file=sys.stderr)
     title = f"{TITLE} — controls" + (f" {os.environ[ID_ENV]}" if os.environ.get(ID_ENV) else "")
@@ -263,6 +274,9 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
 
     def asked(*_a: Any) -> None:
         stop["asked"] = True
+        conn = host.conn
+        if conn is not None:            # a read it waits on now gives up rather than hold the quit
+            conn.stopping = True
         # before the loop there is nothing of the panel's to keep, and its setup
         # (a hello to an engine that is quitting) may wait seconds: it goes now
         if not stop["looping"] and threading.current_thread() is threading.main_thread():
@@ -281,7 +295,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise"))
     home = library_home()
-    win = _window(home)
+    win = _window(home, args.laptop)
     glfw.make_context_current(win)
     pacing = remote_pictures.Pacing(pace_of(args, home), glfw.swap_interval)
     gl = moderngl.create_context()
@@ -354,8 +368,9 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     except KeyboardInterrupt:
         pass
     finally:
-        with contextlib.suppress(Exception):
-            _save_place(home, win)
+        if not args.laptop:             # a laptop run leaves the remembered place as it was
+            with contextlib.suppress(Exception):
+                _save_place(home, win)
         host.close()
         if host.panel is not None:
             with contextlib.suppress(Exception):

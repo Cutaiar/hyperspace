@@ -394,3 +394,14 @@ def test_a_read_asked_on_a_polls_cadence_answers_the_engine_as_it_is_when_asked(
     for _ in range(remote.LAPSE_FRAMES + 1):             # a poll's frames, the read not asked
         over.api.tick()
     assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+
+
+def test_a_panel_that_is_going_gives_up_a_wait_at_once_and_asks_no_bye(served, conn):
+    conn.ask({"op": "read", "reads": [["deck_id", [], {}]]})            # answered while the engine runs
+    with served.held():                                                 # the engine stops answering
+        conn.stopping = True
+        t0 = time.monotonic()
+        got = conn.ask({"op": "read", "reads": [["deck_id", [], {}]]})
+        assert got["op"] == "refusal" and got["refusal"]["code"] == remote.TIMEOUT
+        conn.close()                                                    # no bye waited on
+        assert time.monotonic() - t0 < 2 * remote.STOP_LOOK_S + 0.2

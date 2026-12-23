@@ -2906,7 +2906,7 @@ def main(argv: list[str] | None = None) -> None:
     # the panel's process, when it has one: started once the frames run, watched
     # off the frame, said on the event feed and SYSTEM (`panelwatch`)
     served = getattr(device_reg.first("control"), "io", None)
-    panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder)
+    panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder, laptop=args.laptop)
                                   if served is not None else [])
     api.panels = panel_watch
     # the live objects that get re-classed on a hot reload; re-evaluated

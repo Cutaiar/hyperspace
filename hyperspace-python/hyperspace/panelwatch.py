@@ -70,8 +70,10 @@ ID_ENV = "HYPERSPACE_PANEL_ID"
 LOOK_S = 0.05              # how often the thread looks at the process
 BACKOFF_S = (0.5, 1.0, 2.0, 4.0, 8.0)   # the wait before a start after the 1st, 2nd … crash lately
 CAP, CAP_S = 5, 60.0       # this many crashes within this many seconds: not started again
-BYE_S = 3.0                # how long a stop waits for the panel to go once its pipe is closed
-TERM_S = 2.0               # …and once it is sent SIGTERM, before SIGKILL
+# a stop's waits, the pipe's and SIGTERM's together well inside the engine's
+# hard deadline on its quit (`app.QUIT_HARD_S`), which the stop runs within
+BYE_S = 2.0                # how long a stop waits for the panel to go once its pipe is closed
+TERM_S = 1.5               # …and once it is sent SIGTERM, before SIGKILL
 KILL_S = 2.0               # …and once it is sent SIGKILL
 
 # the event feed's ``panel`` event's states
@@ -101,10 +103,13 @@ def flags(p: Any) -> None:
                    help="no panel at all: --panel none")
 
 
-def command_for(folder: Path | str) -> list[str]:
+def command_for(folder: Path | str, *, laptop: bool = False) -> list[str]:
     """How the engine starts its panel: this interpreter, the panel's entry,
-    the engine's control folder and ``--supervised``."""
-    return [sys.executable, "-m", ENTRY, "--dir", str(folder), "--supervised"]
+    the engine's control folder and ``--supervised``; ``--laptop`` when the
+    engine runs so, so the panel neither uses nor overwrites this Mac's
+    remembered place for the controls either."""
+    return [sys.executable, "-m", ENTRY, "--dir", str(folder), "--supervised",
+            *(["--laptop"] if laptop else [])]
 
 
 def exit_words(code: int) -> str:

@@ -83,6 +83,7 @@ LOST_S = 10.0          # nothing heard for this long (a ``here`` comes each seco
 EVENT_HWM = 10_000
 QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listened for
 LOG_MAX = 10_000       # events kept until the panel reads them
+STOP_LOOK_S = 0.05     # how often a wait for an answer looks whether the panel is going
 FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
 LAPSE_FRAMES = 30      # …and one not asked for this many is read afresh when asked again
 # the events after which a description the panel keeps may be out of date
@@ -165,6 +166,7 @@ class Connection:
     feed topic. `pump` reads what has arrived; nothing here starts a thread."""
 
     answering = 0           # replies being handed to their callbacks now (a pump inside one counts)
+    stopping = False        # the panel is going: a wait gives up at once and no bye is asked
 
     def __init__(self, doc: dict[str, Any], *, name: str = "panel", timeout: float = ASK_S,
                  build: str | None = None):
@@ -280,11 +282,11 @@ class Connection:
         ask = self.asked
         while not box:
             left = end - time.monotonic()
-            if left <= 0 or self.failed:
+            if left <= 0 or self.failed or self.stopping:
                 self.waiting.pop(ask, None)
                 return {"op": "refusal", "refusal": Refusal(TIMEOUT, TIMEOUT_WORDS.format(
                     op=msg.get("op"))).to_json()}
-            self.pump(left)
+            self.pump(min(left, STOP_LOOK_S))
         return box[0]
 
     def pump(self, wait: float = 0.0) -> None:
@@ -341,9 +343,10 @@ class Connection:
                     self.feed.update(said)
 
     def close(self) -> None:
-        """Say bye and close the sockets."""
+        """Say bye and close the sockets; no bye when the panel is going
+        (`stopping`), since an engine that is quitting answers none."""
         try:
-            if not self.failed and not self.dealer.closed:
+            if not self.failed and not self.stopping and not self.dealer.closed:
                 self.ask({"op": "bye"}, timeout=0.5)
         finally:
             self.ctx.destroy(linger=0)
