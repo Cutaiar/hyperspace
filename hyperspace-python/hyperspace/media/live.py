@@ -80,6 +80,7 @@ _warm_lock: threading.Lock = globals().get("_warm_lock") or threading.Lock()
 _warming: dict[str, threading.Lock] = globals().get("_warming", {})   # a lock per library, held while its child imports it
 _warmed: set[str] = globals().get("_warmed", set())
 _children: set[subprocess.Popen] = globals().get("_children", set())   # the children importing now, ended with the app
+_ending: threading.Event = globals().get("_ending") or threading.Event()   # set: no child is started any more
 
 
 def installed(lib: str) -> bool:
@@ -100,7 +101,7 @@ def warm(lib: str) -> None:
     with _warm_lock:
         mine = _warming.setdefault(lib, threading.Lock())
     with mine:
-        if lib in _warmed or lib in sys.modules:
+        if lib in _warmed or lib in sys.modules or _ending.is_set():
             return
         try:
             child = subprocess.Popen([sys.executable, "-P", "-c", f"import {lib}"],
@@ -133,13 +134,18 @@ def prewarm(libs=WARMED) -> threading.Thread:
     return t
 
 
-def _end_children(children: set = _children) -> None:
-    for child in list(children):
+def end_warms() -> None:
+    """Every child still warming a library killed and reaped, and none
+    started from now: the app's exit and its restart (``execv``, which runs
+    no exit hook) call it."""
+    _ending.set()
+    for child in list(_children):
         _quiet(child.kill)
+        _quiet(lambda child=child: child.wait(1.0))
 
 
 if "_ended_at_exit" not in globals():
-    _ended_at_exit = atexit.register(_end_children)
+    _ended_at_exit = atexit.register(end_warms)
 
 
 def need(lib: str):

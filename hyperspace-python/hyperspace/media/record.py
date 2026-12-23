@@ -112,6 +112,7 @@ MAX_FILL_S = 2.0          # a gap longer than this is left a gap, not filled wit
 CHOICE_KEYS = ("preset", "audio")    # this Mac's choice: keys of the store's `record`
 DONE_KEPT = 8             # the names of the files finished last, kept for a client to find its own
 MADE_IN = "recording"     # the home's folder a file is made in
+STARTING = "starting: the encoder loads"   # a recording's status until its writer can take frames
 SHARED = "recordings"     # the library's folder of recordings
 # BT.709 (AVCOL_PRI/TRC/SPC_BT709) and limited range (AVCOL_RANGE_MPEG), as libav numbers them
 BT709, LIMITED = 1, 1
@@ -466,6 +467,7 @@ class _Writer:
         self.frames = 0          # frames written, copies included
         self.filled = 0          # of them, copies of the frame before (a gap)
         self.done = False
+        self.ready = threading.Event()   # set: the encoder's library is in, or the writer failed
         self.thread = threading.Thread(target=self._run, name="media-record", daemon=True)
         self.thread.start()
 
@@ -482,7 +484,8 @@ class _Writer:
         last: Any = None
         last_slot, a_pts, a_key, early = -1, 0, None, []
         try:
-            av = live.need("av")
+            av = live.need("av")             # the first may wait on its warm (`live.warm`)
+            self.ready.set()
             while True:
                 job = self.jobs.get()
                 if job[0] == "end":
@@ -535,6 +538,7 @@ class _Writer:
         except Exception as e:  # noqa: BLE001 — said by the recorder
             self.error = self.error or live._said(e)
         finally:
+            self.ready.set()
             if out is not None:
                 try:
                     out.close()
@@ -865,6 +869,8 @@ class Recorder:
         w = self._writer
         if w is not None and w.error:
             return
+        if not self._ready():
+            return
         slot = self._pace.slot(self.clock())
         if slot is None:
             return
@@ -878,6 +884,21 @@ class Recorder:
         self._rate.tick()
         ms = (time.perf_counter() - t0) * 1000.0
         self.readback_ms = ms if self.readback_ms == 0.0 else self.readback_ms * 0.9 + ms * 0.1
+
+    def _ready(self) -> bool:
+        """Is the writer's encoder in? Until it is the recording is `STARTING`,
+        taking no frame and no sound; the clip, its clock and its pace start
+        the frame it is (the encoder's first import can wait on its warm)."""
+        w = self._writer
+        if w is None:
+            return False
+        if not w.ready.is_set():
+            self.status = STARTING
+            return False
+        if self.status == STARTING:
+            self._pace, self._heard = Pace(w.preset.fps), None
+            self._started, self.status = self.clock(), "recording"
+        return True
 
     def _hand(self, k: int, slot: int) -> None:
         """Pixel-pack buffer `k` (read at an earlier frame) to the writer, in a
@@ -898,7 +919,7 @@ class Recorder:
         frame, after the engine's `step`. An absent source is silence for
         the time since the last frame."""
         w = self._writer
-        if not self.on or w is None or not w.sound:
+        if not self.on or w is None or not w.sound or not self._ready():
             return
         now = self.clock()
         dt = 0.0 if self._heard is None else now - self._heard

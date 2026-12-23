@@ -106,3 +106,22 @@ def test_an_ndi_publisher_made_on_the_frame_thread_imports_nothing_there(monkeyp
     assert imported == [] and not out._fault
     monkeypatch.setattr(live, "installed", lambda lib: False)
     assert publish.NdiOut("RIG", ctx=None).status == "error: cyndilib not installed"
+
+
+def test_the_end_kills_a_child_still_warming_and_starts_none_after(slow, monkeypatch, tmp_path):
+    monkeypatch.setattr(live, "_ending", threading.Event())
+    (tmp_path / "hs_forever.py").write_text("import time\ntime.sleep(60)\n")
+    t = threading.Thread(target=live.warm, args=("hs_forever",))
+    t.start()
+    end = time.monotonic() + 10
+    while not live._children and time.monotonic() < end:
+        time.sleep(0.01)
+    (child,) = live._children
+    live.end_warms()
+    t.join(5)
+    assert child.poll() is not None and not t.is_alive()
+    started = []
+    monkeypatch.setattr(live.subprocess, "Popen", lambda *a, **kw: started.append(a))
+    live.warm(slow)
+    assert started == []
+    live._warmed.discard("hs_forever")

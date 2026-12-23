@@ -524,6 +524,7 @@ def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
     _quiet(impl.shutdown)
     _destroy_windows(windows)        # every window before terminate: the exit crash
     _quiet(glfw.terminate)
+    _quiet(media_live.end_warms)     # a child still warming a library would outlive the image
     os.execv(sys.executable, _command_line())
 
 
