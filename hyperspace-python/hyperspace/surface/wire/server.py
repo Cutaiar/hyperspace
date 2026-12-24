@@ -48,6 +48,10 @@ is ZeroMQ"), and a fourth for what clients feed:
   already holds: a conflating SUB's pipe keeps only its newest message, so
   a leave and a rejoin can reach the server as the rejoin alone, and a
   reconnect's subscription can arrive before its old connection's goes.
+  XPUB_NODROP refuses a message a full pipe (a subscriber that has stopped
+  reading) would drop unsaid: the feed says a value once, as it changes, so
+  the session is told its feed whole again, as last read, each frame until
+  its pipe takes it.
 - **PULL** for **ingest**: a performer's input as fast as its source moves
   it (a DAW's host lanes at 60–120 Hz, an XY pad under a finger), never a
   command. It writes no base: each value goes to a lane of
@@ -269,8 +273,9 @@ class Session:
     whole, whether it said hello with the owner's token, its ingest `key`
     (empty: its role may not ingest), the `prefix` its lanes are named
     under, whether its subscriber has joined the topic (`joined`),
-    whether it has been sent `feed` since it joined (`told`), and a panel
-    process's last report of its own frames (`frames`) and when it came."""
+    whether it has been sent `feed` as it is now since it joined (`told`),
+    and a panel process's last report of its own frames (`frames`) and when
+    it came."""
 
     ident: bytes
     client: Any
@@ -513,7 +518,7 @@ class Server:
         self.router = self._socket(zmq.ROUTER, ROUTER_MANDATORY=1, MAXMSGSIZE=MAX_BYTES,
                                    HEARTBEAT_IVL=HEARTBEAT_MS[0], HEARTBEAT_TIMEOUT=HEARTBEAT_MS[1])
         self.events = self._socket(zmq.PUB, SNDHWM=EVENT_HWM)
-        self.feeds = self._socket(zmq.XPUB, SNDHWM=FEED_HWM, XPUB_VERBOSE=1)
+        self.feeds = self._socket(zmq.XPUB, SNDHWM=FEED_HWM, XPUB_VERBOSE=1, XPUB_NODROP=1)
         self.pull = self._socket(zmq.PULL, RCVHWM=INGEST_HWM, MAXMSGSIZE=MAX_REQUEST)
         self.addr: dict[str, str] = {}
         try:
@@ -624,9 +629,17 @@ class Server:
             got = surface.take_feed(s.client)
             if got:
                 s.feed.update(got)
-            if s.joined and s.feed and (got or not s.told):
-                self._pub(self.feeds, s.topic + encode({"ids": s.feed}))
-                s.told = True
+                s.told = False
+            if s.joined and s.feed and not s.told:
+                s.told = self._feed(s)
+
+    def _feed(self, s: Session) -> bool:
+        """`s`'s feed sent whole; False when its subscriber's pipe is full."""
+        try:
+            self.feeds.send(s.topic + encode({"ids": s.feed}), self.zmq.NOBLOCK)
+        except self.zmq.Again:
+            return False
+        return True
 
     def _joins(self) -> None:
         """The feed subscriptions that arrived, at most `MAX_MESSAGES`: a
