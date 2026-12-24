@@ -15,18 +15,27 @@
 namespace hs
 {
 /** What the host has said, written from whatever thread the host uses (the
-    audio thread among them) and read by the link's: `moves` counts the changes. */
+    audio thread among them) and read by the link's: `live` in real time, which
+    is what the engine hears and the project saves, `moves` counting its
+    changes; `rendered` in an offline render, which only the host reads back. */
 struct HostValue
 {
-    std::atomic<float> value { 0.0f };
+    std::atomic<float> live { 0.0f }, rendered { 0.0f };
     std::atomic<uint32_t> moves { 0 };
 
-    /** Take `v`; a value that is no change is no move. */
-    void hostSet (float v)
+    /** Take `v`; a value that is no change is no move, nor is one of an offline render. */
+    void hostSet (float v, bool offline)
     {
-        if (juce::approximatelyEqual (value.exchange (v), v))
-            return;
-        moves.fetch_add (1);
+        rendered.store (v);
+        if (! offline && ! juce::approximatelyEqual (live.exchange (v), v))
+            moves.fetch_add (1);
+    }
+
+    /** `v` stands, by no move of the host's. */
+    void rest (float v)
+    {
+        live.store (v);
+        rendered.store (v);
     }
 };
 
@@ -34,6 +43,7 @@ struct HostValues
 {
     std::array<HostValue, kSlots> slots;
     HostValue patch; // 0: none; (place + 1) / kPatches
+    std::atomic<bool> offline { false }; // the host renders faster or slower than real time
 };
 
 inline int placeOfValue (float v) { return juce::roundToInt (v * (float) kPatches) - 1; }
@@ -92,8 +102,9 @@ struct View
     `HostValues`.
 
     One plugin drives an engine at a time. In one process the first to connect
-    holds it and the rest wait; between processes the engine ends the older
-    session when the same instance says hello again, and `takeOver` asks for it. */
+    holds it and the rest wait; between processes the engine refuses a hello that
+    waits while another has the session, and `takeOver` says one that does not.
+    A plugin that waited loads its project's patch when its turn comes. */
 class EngineLink : private juce::Thread
 {
 public:
@@ -154,7 +165,8 @@ private:
     void welcomed (const juce::var&);
     void lost();
     void ask (const juce::String& op, std::initializer_list<std::pair<const char*, juce::var>> fields, Reply);
-    void batch (const juce::String& label, juce::Array<juce::var> commands, Reply);
+    /** `lanes`, where given, are the slots' as they stand when the commands land. */
+    void batch (const juce::String& label, juce::Array<juce::var> commands, Reply, const juce::var& lanes = {});
     void onEvent (const juce::var&);
     void onSnapshot (const juce::var&);
     void onDescribe (const juce::var&);
@@ -165,13 +177,14 @@ private:
     void requestLoad (int place);
     void pumpLoad();
     void askPatchText (std::function<void()> then = {});
-    void onPatchText (const juce::String& name, const juce::String& text, int placeAsked);
+    void onPatchText (const juce::String& name, const juce::String& text, int placeAsked, int load);
     void place();
     void detach();
     uint32_t& drivenNow();
     int targetPlace() const;
 
     void feedLanes (double now);
+    juce::var lanesNow (uint32_t mask, double now);
     const ParamInfo* info (const juce::String& id) const;
     static double seconds() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
 
@@ -188,9 +201,10 @@ private:
     View::Link link = View::Link::waiting;
     juce::String words, token;
     juce::String client; // what the engine calls this session
-    double retryAt = 0, helloAt = -1e9, pingAt = 0;
-    int helloAgain = 0; // hellos this session may say again after losing its place to another
-    bool superseded = false, ready = false;
+    double retryAt = 0, pingAt = 0;
+    bool ready = false;
+    bool taking = false;  // the person asked for the session, whoever has it
+    bool restore = false; // another plugin had the engine: what it left loaded is not this project's
 
     int asked = 0;
     struct Waiting { Reply reply; double deadline; };
@@ -198,11 +212,13 @@ private:
 
     juce::String deck, runId, lastRun;
     juce::int64 seq = -1;
-    bool snapDue = false, descDue = false, textDue = false, reloaded = false;
+    bool snapDue = false, descDue = false, textDue = false;
     bool snapAsked = false, descAsked = false, textAsked = false;
     double snapAt = -1e9, descAt = -1e9, textAt = -1e9;
 
     juce::String patchName, liveText;
+    int liveLoad = 0; // the engine's number for the load `liveText` came from
+    int loadAt = 0;   // … and for the one the project's copy is of: another number is another load
     bool dirty = false;
     SlotMap slots;
     std::shared_ptr<const Catalog> catalog;
@@ -221,6 +237,7 @@ private:
     std::array<uint32_t, kSlots> slotMoves {};
     uint32_t patchMoves = 0;
     uint32_t fed = 0; // the lanes this session has made
+    std::array<float, kSlots> slotSaid {}; // each slot as the host last had it in real time
     std::array<float, kSlots> fedValue {};
     uint32_t fedMask = 0;
     double fedAt = -1e9;

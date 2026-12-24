@@ -113,6 +113,11 @@ class Client:
             return None
         return Refusal(ROLE, LANE_WORDS.format(role=self.role, prefix=prefix, source=source))
 
+    def owns(self, source: Any) -> bool:
+        """Is `source` a lane this ``plugin`` feeds: it may move a param from
+        one of its own to another with nobody to ask."""
+        return self.role == PLUGIN and self.own_lane(source) is None
+
     def can_write(self, p: Param) -> bool:
         """Has this client a command that writes `p`: the allowlist lets it,
         `p` is no text unless the client is a panel (a ``set`` by ``text`` is

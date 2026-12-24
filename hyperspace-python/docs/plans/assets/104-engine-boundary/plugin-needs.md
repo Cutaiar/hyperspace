@@ -67,7 +67,7 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
 
 ```json
 {"op": "hello", "ask": 1, "proto": "hyperspace.control/1", "token": "5f5d…",
- "name": "daw", "role": "plugin", "instance": "main", "refuse_questions": true}
+ "name": "daw", "role": "plugin", "instance": "main", "wait": true, "refuse_questions": true}
 ```
 
 ```json
@@ -84,6 +84,9 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
   the host's lanes, below). Hyperspace's own plugin always says `main`, so a
   patch saved with its slots mapped finds them from any project; the same
   instance saying hello again ends its older session, so one drives at a time. A bad one is refused (`bad-value`).
+- `wait: true`: this hello ends nobody's session. While a live session has the
+  instance it is refused (`held`): say so, and ask again now and then. Leave
+  it out only when the person asked for this plugin to take over.
 - `refuse_questions: true`: where a command would ask the person a question
   (a Replace/Keep), it is refused instead. The plugin has no sheet to ask
   with.
@@ -186,13 +189,17 @@ most once a second; keep the last one in memory for `getStateInformation`):
  "results": [{"verb": "patch_out", "id": "", "schema": "hyperspace.loadable/28",
               "name": "kinetic/kinetic-tunnel",
               "patch": "{\n \"schema\": \"hyperspace.loadable/28\",\n \"name\": …}",
-              "dirty": false, "unsaved": false, "deck": "the deck"}]}}
+              "dirty": false, "unsaved": false, "deck": "the deck", "loads": 4}]}}
 ```
 
 - `patch` is text: exactly what a save of the patch writes to its file.
   Store it as it is (it is valid JSON, but the plugin never needs to parse
   it). Store `schema` beside it if the host's state has room.
 - It writes nothing and is no undo step.
+- `load` is a number naming the load the patch on the deck came from;
+  `patch_in`'s result says it too. The same number is the patch you last
+  read, edited or saved since; another is another load, which may be the
+  library's file of the same name. An undo across a load puts its number back.
 - A patch over 60 KB as a request carries it is refused `bad-value`
   ("patch_out: the patch is N KB as a request carries it; a blob is 60 KB at
   most…"): it could not come back in. Say the words and keep the last blob that fitted.
@@ -294,6 +301,10 @@ itself is never saved.
   may follow another instance next run. A lane is
   made by its first value, holds its last until the session ends, and feeds
   every deck. An older `at` never replaces a newer one.
+- **With a patch.** Send the lanes the patch you hand in should start with as
+  `lanes` on the `patch_in` request itself, beside `batch`, in the same form:
+  they are read before the patch lands. The ingest socket is another socket,
+  and nothing orders the two.
 - **The clock.** macOS has monotonic clocks that do and do not count the
   Mac's sleep, so the engine's (Python's `time.monotonic()`) and the
   plugin's may not agree. Compare the welcome's `clock` with your own at
@@ -306,6 +317,6 @@ itself is never saved.
   in this phase.
 - **The "Open the panel" button** (plan 104 §3.12, D): needs the panel as its
   own process (Phase 3).
-- **Several instances:** each plugin instance is its own client (`daw`,
-  `daw.2`, …) on the deck the panel was on when it said hello; the plugin
-  cannot move its deck. Which instance drives is the plugin's to decide.
+- **Several plugins:** Hyperspace's own say one instance, so one is connected
+  at a time, on the deck the panel was on when it said hello; the plugin
+  cannot move its deck.

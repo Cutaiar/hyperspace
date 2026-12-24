@@ -23,14 +23,14 @@ bool HostParameter::rename (const juce::String& now)
 
 void HostParameter::place (float v)
 {
-    held.value.store (v); // first, so `setValue` finds it there and counts no move
+    held.rest (v); // first, so `setValue` finds it there and counts no move
     beginChangeGesture();
     setValueNotifyingHost (v);
     endChangeGesture();
 }
 
-SlotParameter::SlotParameter (HostValue& v, int slot)
-    : HostParameter (v, "slot" + juce::String (slot + 1).paddedLeft ('0', 2), "Slot " + juce::String (slot + 1)) {}
+SlotParameter::SlotParameter (HostValue& v, const std::atomic<bool>& offlineNow, int slot)
+    : HostParameter (v, offlineNow, "slot" + juce::String (slot + 1).paddedLeft ('0', 2), "Slot " + juce::String (slot + 1)) {}
 
 juce::String SlotParameter::getText (float v, int most) const
 {
@@ -84,9 +84,9 @@ Processor::Processor()
                           .withInput ("Input", juce::AudioChannelSet::stereo())
                           .withOutput ("Output", juce::AudioChannelSet::stereo()))
 {
-    addParameter (patchParam = new PatchParameter (values.patch));
+    addParameter (patchParam = new PatchParameter (values.patch, values.offline));
     for (int i = 0; i < kSlots; ++i)
-        addParameter (slotParams[(size_t) i] = new SlotParameter (values.slots[(size_t) i], i));
+        addParameter (slotParams[(size_t) i] = new SlotParameter (values.slots[(size_t) i], values.offline, i));
     engine = std::make_unique<EngineLink> (values, static_cast<EngineLink::Listener&> (*this));
 }
 
@@ -108,6 +108,12 @@ juce::AudioProcessorEditor* Processor::createEditor()
     return new Editor (*this);
 }
 
+void Processor::setNonRealtime (bool now) noexcept
+{
+    values.offline.store (now);
+    AudioProcessor::setNonRealtime (now);
+}
+
 void Processor::choosePatch (int place)
 {
     const float v = valueOfPlace (place);
@@ -125,11 +131,11 @@ void Processor::getStateInformation (juce::MemoryBlock& out)
     const juce::var state (o);
     juce::Array<juce::var> slots;
     for (auto& s : values.slots)
-        slots.add (s.value.load());
+        slots.add (s.live.load());
     o->setProperty ("version", kStateVersion);
     o->setProperty ("set", engine->patchSet().toVar());
     o->setProperty ("slots", slots);
-    o->setProperty ("patch", values.patch.value.load());
+    o->setProperty ("patch", values.patch.live.load());
     const auto text = juce::JSON::toString (state, true).toStdString();
     out.replaceAll (text.data(), text.size());
 }
@@ -141,8 +147,8 @@ void Processor::setStateInformation (const void* data, int size)
         return;
     if (auto* slots = state["slots"].getArray())
         for (int i = 0; i < juce::jmin (kSlots, slots->size()); ++i)
-            values.slots[(size_t) i].value.store (juce::jlimit (0.0f, 1.0f, (float) (*slots)[i]));
-    values.patch.value.store (juce::jlimit (0.0f, 1.0f, (float) state["patch"]));
+            values.slots[(size_t) i].rest (juce::jlimit (0.0f, 1.0f, (float) (*slots)[i]));
+    values.patch.rest (juce::jlimit (0.0f, 1.0f, (float) state["patch"]));
     engine->openProject (PatchSet::fromVar (state["set"]));
     namesChanged();
 }

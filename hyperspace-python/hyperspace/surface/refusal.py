@@ -38,6 +38,7 @@ ANSWERED = "answered"          # an answer to a question another client answered
 WOULD_ASK = "would-ask"        # a command that would ask a question, from a client refused rather than asked
 WRONG_PROTOCOL = "protocol"    # a hello in a protocol or version this engine does not speak
 BAD_TOKEN = "token"            # a hello whose token is not the engine's
+HELD = "held"                  # a hello that waits, while a live session has its instance
 REFUSED = "refused"            # an engine refusal with no code of its own (a graph verb's words)
 NO_CLOCK = "no-clock"          # the deck has no clock (a Link asked of a deck without one)
 NO_LEARN = "no-learn"          # the deck has no learn, or no desk control is picked to map
@@ -47,7 +48,7 @@ UNFIT = "unfit"                # a read whose answer JSON has no form for: it ca
 
 CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE, COST, ALIAS, ROLE,
          BAD_COMMAND, NO_CLIENT, FAILED, BUSY, NOT_YOURS, NOTHING, NO_NODE, NO_GESTURE, NO_LEARN,
-         NO_QUESTION, ANSWERED, WOULD_ASK, WRONG_PROTOCOL, BAD_TOKEN, REFUSED, NO_PLAYERS,
+         NO_QUESTION, ANSWERED, WOULD_ASK, WRONG_PROTOCOL, BAD_TOKEN, HELD, REFUSED, NO_PLAYERS,
          NO_DEVICES, NO_CLOCK, UNFIT)
 
 # a read a panel's mirror has asked and not yet heard (`wire.remote`): the

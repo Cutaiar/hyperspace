@@ -25,6 +25,9 @@ sys.path[:0] = [str(APP), str(APP / "tests")]
 
 from support.wire import Engine as Hyperspace
 
+from hyperspace.learn import centred_target
+from hyperspace.params import part_of
+
 RIG = os.environ.get("HSVST_RIG")
 pytestmark = pytest.mark.skipif(not RIG, reason="HSVST_RIG names no built rig")
 
@@ -329,6 +332,196 @@ def test_a_patch_loaded_again_from_the_library_leaves_the_projects_copy_alone(en
     assert routes(engine) == {"1": BRIGHT}
 
 
+def near_routes(e, want: dict[str, str], wait: float = 5.0) -> None:
+    end = time.monotonic() + wait
+    while routes(e) != want and time.monotonic() < end:
+        time.sleep(0.02)
+    assert routes(e) == want
+
+
+def saved(p: Plugin, f: Path) -> list[dict | None]:
+    p.do("save", f)
+    return json.loads(f.read_text())["set"]["patches"]
+
+
+def two_patches(e, p: Plugin) -> None:
+    """The project's patches 0 (slot 1 on Brightness) and 1, 1 loaded."""
+    p.live()
+    mapped(p, 1, BRIGHT)
+    panel_loads(e, OTHER)
+    p.until(lambda v: v["patch"] == f"kinetic/{OTHER}" and v["current"] == -1)
+    p.do("add")
+    p.until(lambda v: v["current"] == 1)
+
+
+def test_a_patch_with_no_slots_keeps_its_edits_when_the_library_loads_it_again(engine, plugins, tmp_path):
+    p = plugins(engine.dir)
+    p.live()
+    p.do("add")
+    p.until(lambda v: v["current"] == 0)
+    with engine.held() as r:
+        r.reg[BRIGHT].set(3.0)
+    time.sleep(2.0)
+    kept = saved(p, tmp_path / "a")
+    assert '"shape.1.bright": 3.0' in kept[0]["patch"]
+    with engine.held() as r:
+        r.loaded_patch.load("kinetic/kinetic-tunnel")
+    p.until(lambda v: v["current"] == -1)
+    assert saved(p, tmp_path / "b") == kept
+    with engine.held() as r:
+        assert r.undo.undo()                                  # the load taken back: the project's copy again
+    p.until(lambda v: v["current"] == 0)
+
+
+def test_an_undo_back_to_the_librarys_patch_leaves_the_projects_copy_alone(engine, plugins, tmp_path):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.until(lambda v: v["current"] == 0)
+    with engine.held() as r:
+        r.loaded_patch.load("kinetic/kinetic-tunnel")
+    p.until(lambda v: v["current"] == -1)
+    kept = saved(p, tmp_path / "a")
+    p.do("choose", 0)
+    p.until(lambda v: v["current"] == 0 and v["loading"] < 0)
+    near_routes(engine, {"1": BRIGHT})
+    with engine.held() as r:
+        assert r.undo.undo()
+    p.until(lambda v: v["current"] == -1)
+    assert saved(p, tmp_path / "b") == kept
+
+
+def test_a_save_on_the_panel_leaves_the_project_on_its_patch(engine, plugins, tmp_path):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    with engine.held() as r:
+        r.reg[SPEED].set(0.25)
+        r.loaded_patch.save_as("kinetic/kinetic-tunnel")
+    time.sleep(2.0)
+    assert p.do("view")["current"] == 0
+    assert '"shape.1.speed": 0.25' in saved(p, tmp_path / "a")[0]["patch"]
+
+
+def test_a_param_the_engine_refuses_leaves_the_slot_on_what_it_had(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("set", 1, 1.0)
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+    with engine.held() as r:
+        taken = next(b.target for b in r.table.routes() if not b.source.startswith("control:"))
+    p.do("map", 1, taken)
+    v = p.until(lambda v: v["words"])
+    time.sleep(0.5)
+    assert routes(engine) == {"1": BRIGHT} and v["slots"][0]["driven"]
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+
+
+def test_a_param_moves_from_one_slot_to_another_and_one_undo_puts_it_back(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    mapped(p, 2, SPEED)
+    mapped(p, 2, BRIGHT)
+    assert routes(engine) == {"2": BRIGHT}
+    with engine.held() as r:
+        assert r.undo.undo()
+        assert {b.target for b in r.table.routes() if b.source.startswith("control:")} == {BRIGHT, SPEED}
+
+
+def test_a_slot_learned_on_a_param_centred_on_zero_is_its_whole_fader(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    p.do("set", 5, 0.4)
+    time.sleep(0.2)
+    with engine.held() as r:
+        taken = {b.target for b in r.table.routes()}
+        yaw = next(x.id for x in r.reg if x.modulatable and centred_target(x) and not x.alias
+                   and part_of(x) == "patch" and x.id not in taken)
+        r.learn.arm(yaw)
+    time.sleep(0.1)
+    p.do("set", 5, 0.9)
+    p.until(lambda v: v["current"] == 0)
+    assert routes(engine) == {"5": yaw}
+    for norm in (0.0, 1.0):
+        p.do("set", 5, norm)
+        near(engine, yaw, at(engine, yaw, norm))
+
+
+def test_the_list_of_params_catches_up_after_quick_loads(engine, plugins):
+    p = plugins(engine.dir)
+    full = p.live()["params"]
+    time.sleep(2.2)
+    panel_loads(engine, OTHER)
+    p.until(lambda v: v["params"] not in (0, full))
+    with engine.held() as r:                                 # sooner than the engine describes again
+        r.loaded_patch.load("kinetic/kinetic-tunnel")
+    p.until(lambda v: v["params"] == full)
+
+
+def test_an_offline_render_moves_nothing(engine, plugins):
+    p = plugins(engine.dir)
+    two_patches(engine, p)
+    p.do("patch", 0)
+    p.until(lambda v: v["current"] == 0 and v["loading"] < 0)
+    p.do("set", 1, 1.0)
+    top = at(engine, BRIGHT, 1.0)
+    near(engine, BRIGHT, top)
+    p.do("offline", "on")
+    p.do("set", 1, 0.0)
+    p.do("patch", 1)
+    time.sleep(0.6)
+    assert p.do("view")["current"] == 0 and value(engine, BRIGHT) == pytest.approx(top, rel=1e-2)
+    p.do("offline", "off")
+    time.sleep(0.6)
+    assert p.do("view")["current"] == 0 and value(engine, BRIGHT) == pytest.approx(top, rel=1e-2)
+    p.do("patch", 0)
+    p.do("set", 1, 0.5)
+    near(engine, BRIGHT, at(engine, BRIGHT, 0.5))
+
+
+def test_a_project_saved_after_a_bounce_holds_what_was_there_before_it(engine, plugins, tmp_path):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("set", 1, 1.0)
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+    p.do("save", tmp_path / "before")
+    p.do("offline", "on")
+    p.do("set", 1, 0.0)
+    p.do("patch", 5)
+    p.do("save", tmp_path / "during")
+    p.do("offline", "off")
+    p.do("save", tmp_path / "after")
+    was, during, after = (json.loads((tmp_path / f).read_text()) for f in ("before", "during", "after"))
+    assert was["slots"][0] == 1.0
+    assert (was["slots"], was["patch"]) == (during["slots"], during["patch"]) == (after["slots"], after["patch"])
+
+
+def test_a_project_opened_beside_another_changes_nothing_until_it_takes_over(engine, plugins, tmp_path):
+    a = plugins(engine.dir)
+    two_patches(engine, a)
+    a.do("save", tmp_path / "project")
+    b = plugins(engine.dir)
+    b.do("open", tmp_path / "project")
+    b.do("patch", 0)
+    b.until(lambda v: v["link"] == "idle", wait=15)
+    time.sleep(2.5)
+    v = a.do("view")
+    assert (v["link"], v["patch"], v["current"]) == ("live", f"kinetic/{OTHER}", 1)
+    b.do("takeover")
+    b.until(lambda v: v["link"] == "live" and v["current"] >= 0 and v["loading"] < 0, wait=15)
+    b.do("patch", 0)
+    b.until(lambda v: v["current"] == 0 and v["loading"] < 0)
+    a.until(lambda v: v["link"] == "idle", wait=15)
+    a.do("takeover")                                         # and its own patch is back with it
+    v = a.until(lambda v: v["link"] == "live" and v["current"] == 1 and v["loading"] < 0, wait=15)
+    assert v["patch"] == f"kinetic/{OTHER}"
+    a.close()                                                # nobody has it: the one that waits does
+    b.until(lambda v: v["link"] == "live" and v["current"] == 0 and v["loading"] < 0, wait=15)
+
+
 def test_taking_a_patch_out_leaves_the_others_where_the_automation_names_them(engine, plugins):
     p = plugins(engine.dir)
     p.live()
@@ -346,7 +539,6 @@ def test_taking_a_patch_out_leaves_the_others_where_the_automation_names_them(en
 def test_the_second_plugin_waits_until_it_is_told_to_take_over(engine, plugins):
     a = plugins(engine.dir)
     a.live()
-    time.sleep(5.2)                                          # past the time a lost session is a stolen one
     b = plugins(engine.dir)
     b.until(lambda v: v["link"] == "idle", wait=15)
     time.sleep(1.5)
