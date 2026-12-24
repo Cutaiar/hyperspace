@@ -163,7 +163,11 @@ def folders(panel) -> list[str]:
     if hit is None or now - hit[0] >= ui_loadable.LIST_POLL:
         client = ui_client.of(panel)
         got = client.folders() if client is not None else None
-        st["folders"] = hit = (now, got if got is not None else (hit[1] if hit else []))
+        if got is None:
+            if hit is None:
+                return []                       # its first answer on its way: asked again next frame
+            got = hit[1]
+        st["folders"] = hit = (now, got)
     return hit[1]
 
 
@@ -667,8 +671,11 @@ def start(panel) -> None:
         return
     st = _state(panel)
     names = st.get("start")
-    if names is None:                   # the launch's first frame: asked once
-        names = st["start"] = (client.recent() or [])[:START_SHOWN]
+    if names is None:                   # the launch's first frame: asked once it is answered
+        got = client.recent()
+        if got is None:
+            return                      # its answer on its way to a panel in its own process
+        names = st["start"] = got[:START_SHOWN]
         if names:
             imgui.open_popup(START)
     if not names:

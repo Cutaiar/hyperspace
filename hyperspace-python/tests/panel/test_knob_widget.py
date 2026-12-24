@@ -12,6 +12,7 @@ from contextlib import contextmanager
 import pytest
 from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
+from support.wire import heard
 from ui_driver import Driver
 
 from hyperspace import lfo, ui, ui_client, ui_fields, ui_graph, undo
@@ -304,6 +305,8 @@ def test_the_dispatchers_choose_and_the_one_frame_rows_stay_sliders(tmp_path, mo
                                                          real_slider(panel, k, pid, *a, **kw))[1])
     with build_rig(tmp_path) as r:
         panel = r.panel
+        client = ui_client.of(panel)
+        heard(client, lambda: (client.view(DEPTH), client.view(SLIDING)))   # as a frame drawn before
         assert ui_fields.height(panel, DEPTH) == ui_fields.labelled_h(panel, DEPTH) \
             == ui_fields.knob_field_h()
         assert ui_fields.height(panel, SLIDING) == ui_fields.slider_h()

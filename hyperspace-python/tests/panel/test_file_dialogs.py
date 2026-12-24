@@ -89,7 +89,11 @@ def test_add_file_opens_the_dialog_here_and_the_engine_books_the_path(rig, tmp_p
     d = dialogs([picked])
     st = ui_media._state(rig.panel)
     st["dialog"] = rig.panel.open_file_dialog("Add media", ui_media.MEDIA_FILTER)
-    ui_media._poll_jobs(rig.panel, st)
+    for _ in range(FRAMES):                         # its answer taken once the folder is heard
+        ui_media._poll_jobs(rig.panel, st)
+        ui_client.frame(rig.panel)
+        if st["dialog"] is None:
+            break
     ui_client.frame(rig.panel)
     assert d.asked == [("open", "Add media", "", tuple(ui_media.MEDIA_FILTER))]
     assert folder.added == [f"file:{picked}"]       # the engine's books, not the panel's
@@ -278,7 +282,11 @@ def test_a_file_dropped_on_the_panel_window_is_its_own(rig, tmp_path):
     png = tmp_path / "mine.png"
     Image.new("RGB", (4, 4)).save(png)
     ui_media.on_drop("panel window", [png])
-    ui_media.poll_intake(rig.panel)
+    for _ in range(FRAMES):                         # taken in once the channels and folder are heard
+        ui_media.poll_intake(rig.panel)
+        if not ui_media.DROPPED:
+            break
+        ui_client.frame(rig.panel)
     ui_client.frame(rig.panel)
     assert state.channels["c"].bin[0] == f"file:{png}" and ui_media.DROPPED == []
 
@@ -293,4 +301,10 @@ def test_a_drop_asked_for_while_the_engine_is_busy_is_asked_for_again(rig, tmp_p
     monkeypatch.setitem(client.api.__dict__, "take_dropped", lambda by: Refusal(BUSY, "busy"))
     assert client.take_dropped() == [] and client.__dict__.get("dropped")
     monkeypatch.delitem(client.api.__dict__, "take_dropped")
-    assert client.take_dropped() == [str(png)] and not client.__dict__.get("dropped")
+    got = client.take_dropped()
+    for _ in range(FRAMES):                          # a panel in its own process hears it frames on
+        if got:
+            break
+        client.frame()
+        got = client.take_dropped()
+    assert got == [str(png)] and not client.__dict__.get("dropped")

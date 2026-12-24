@@ -2,8 +2,8 @@
 engine (`daemon`); with none, or with the app's own flags, it is the app
 (`app.run`), as it always was.
 
-    hyperspace engine start [--no-window]     # this user's engine, in the background
-    hyperspace engine start --no-panel        # …with no panel (--panel process: one of its own)
+    hyperspace engine start                   # this user's engine, in the background, with its panel process
+    hyperspace engine start --no-panel        # …with no panel (--no-window: no window, and no panel)
     hyperspace engine status                  # whether one runs: its pid, endpoint, clients, panel
     hyperspace engine stop                    # asked to quit; a signal only if it won't
     hyperspace panel restart                  # the engine's panel process, started again
@@ -62,6 +62,7 @@ ASK_S = 10.0                # how long a request waits for its answer
 QUIT_S = 30.0               # how long `engine stop` waits for a quit it asked for
 SIGNAL_S = 10.0             # …and for a quit a signal asked for
 RECORD_START_S = 10.0       # how long `record` waits for the recorder to start
+WARM_S = 90.0               # …and, beside that, for its encoder's first load (`media.live.WARM_S`)
 RECORD_SAVE_S = 120.0       # …and for its file to be finished
 PANEL_S = 15.0              # how long `panel restart` waits for the panel to run again
 PANEL_LOOK_S = 0.2          # …asking this often
@@ -516,9 +517,9 @@ def do_record(eng: Any, preset: str | None, sound: str | None, length: float | N
     def stop() -> bool:
         return _batch(eng, [w.command("set", RECORD_ON, on=False)], "record").ok
 
-    try:
-        began = _recorder_event(eng, lambda e: bool(e.get("on") or e.get("error")),
-                               RECORD_START_S)
+    try:   # on and taking frames: a recording whose encoder still loads says `starting` first
+        began = _recorder_event(eng, lambda e: bool((e.get("on") and not e.get("starting")) or e.get("error")),
+                               RECORD_START_S + WARM_S)
     except KeyboardInterrupt:
         stop()
         _err("stopped before the recorder started")

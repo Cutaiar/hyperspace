@@ -297,53 +297,67 @@ def installs(root: Path) -> list[Path]:
 # A map's owner (a loaded patch, the meta controller) holds `layout`, the file's positions
 # and the ones the engine suggests for a node a client adds, and
 # `layout_serial`, which a load moves: every panel then takes the map as it is.
-# A panel's own positions are the panel's (`ui_client.Layout`); a save writes
-# the layout of the client saving (`saving`: GRAPH's save as patch carries it
-# in its batch, `carried`), else the host's panel's
-# (`host_saver`), else the engine's map.
+# A panel's own positions are the panel's (`ui_client.Layout`). A save writes
+# the layout of the client saving, which its batch carries (`carried`, under
+# `saving`); a save no client asks for (the desk's, a key's, a press of a
+# save trigger, the meta controller's own) writes the positions the panel
+# that last changed its layout told the engine (`keep`, the verb
+# ``keep_layout``); with neither, the engine's map.
 
-# [the host's panel's layout, the panel saving now]: anything with `placed(map)`
-_savers: list[Any] = globals().get("_savers", [None, None])
-
-
-def host_saver(layout: Any) -> None:
-    """`layout` is the host's panel's: a save no panel asked for (the desk's,
-    a key's, the bank's autosave) writes it. DEBT: layout-saver-by-host"""
-    _savers[0] = layout
+# [the layout the client saving now carries]: anything with `placed(map)`
+_saving: list[Any] = globals().get("_saving", [None])
 
 
 class saving:
-    """``with saving(layout):`` a save from the panel whose layout this is
-    writes it; ``saving(None)``: a client with no layout, so the engine's map."""
+    """``with saving(layout):`` a save from the client whose layout this is
+    writes it; ``saving(None)``: a client with no layout, so the engine's
+    maps. `layout.placed(map)` is the map as the client has it, or None for
+    a map the client carries nothing of (another owner's: that one writes
+    what it would with no client saving)."""
 
     def __init__(self, layout: Any) -> None:
         self.layout, self.was = layout, None
 
     def __enter__(self) -> None:
-        self.was, _savers[1] = _savers[1], (self.layout if self.layout is not None else _NONE)
+        self.was, _saving[0] = _saving[0], (self.layout if self.layout is not None else _NONE)
 
     def __exit__(self, *exc: object) -> None:
-        _savers[1] = self.was
+        _saving[0] = self.was
 
 
-_NONE = object()           # `saving(None)`: no panel's layout, even the host's
+_NONE = object()           # `saving(None)`: no client's layout, nor the one kept
 
 
 class carried:
-    """A layout a client's batch carries for `owner`'s map, for ``with
-    saving(carried(owner, given)):``: `given` maps node ids to [x, y], or to
-    None for a node the client has no position for; every other node keeps
-    the map's, and any other owner its own map."""
+    """A client's own positions over `owner`'s map, for ``with
+    saving(carried(owner, given)):`` and for what the engine keeps
+    (`keep`): `given` maps node ids to [x, y], or to None for a node the
+    client has forgotten (the tidy lays it out). They stand over the map as
+    it is now, by its serial and each node's place in it: every other node
+    keeps the map's, and a node the engine places anew since (a spawn
+    making the id again) takes the engine's place, as a panel's own
+    layout does (`ui_client.Layout`). Over another owner's map, or the map
+    after another load, it places nothing (`placed` is None)."""
 
     def __init__(self, owner: Any, given: dict[str, Any]) -> None:
-        self.token, self.given = layout_token(owner), dict(given)
+        m = layout_map(owner)
+        self.token, self.serial = (m.token, m.serial) if m is not None else (None, -1)
+        self.given = {k: (None if v is None else list(v)) for k, v in given.items()}
+        self.over = {k: m.places.get(k) if m is not None else None for k in given}
 
-    def placed(self, m: LayoutMap) -> dict[str, list[float]]:
-        if m.token != self.token:
-            return {k: list(v) for k, v in m.places.items()}
-        out = {k: list(v) for k, v in m.places.items() if k not in self.given}
-        out.update({k: list(v) for k, v in self.given.items() if v is not None})
+    def placed(self, m: LayoutMap) -> dict[str, list[float]] | None:
+        if m.token != self.token or m.serial != self.serial:
+            return None
+        own = {k: v for k, v in self.given.items() if m.places.get(k) == self.over[k]}
+        out = {k: list(v) for k, v in m.places.items() if k not in own}
+        out.update({k: list(v) for k, v in own.items() if v is not None})
         return out
+
+
+def keep(owner: Any, given: dict[str, Any]) -> None:
+    """`given` (`carried`'s) is the layout a panel last told the engine it
+    has over `owner`'s map: what a save no client asks for writes."""
+    owner.__dict__["kept_layout"] = carried(owner, given)
 
 
 # the last token handed to a layout map's owner: one owner's for as long as it lives
@@ -377,13 +391,19 @@ def layout_map(owner: Any) -> LayoutMap | None:
 
 
 def written_layout(owner: Any) -> dict[str, list[float]]:
-    """`owner`'s layout as a save writes it: the saving panel's (`saving`,
-    handed the map as a client reads it, `layout_map`), else the host's
-    panel's, else the engine's map."""
-    saver = _savers[1] if _savers[1] is not None else _savers[0]
-    if saver is not None and saver is not _NONE:
-        return saver.placed(layout_map(owner))
-    return {k: list(v) for k, v in (getattr(owner, "layout", None) or {}).items()}
+    """`owner`'s layout as a save writes it: the saving client's (`saving`,
+    handed the map as a client reads it, `layout_map`), else the one a panel
+    last told the engine (`keep`), else the engine's map."""
+    m = layout_map(owner)
+    if m is None:
+        return {}
+    for held in (_saving[0], owner.__dict__.get("kept_layout")):
+        if held is _NONE:
+            break
+        got = held.placed(m) if held is not None else None
+        if got is not None:
+            return got
+    return {k: list(v) for k, v in m.places.items()}
 
 
 # the last layout serial handed out, by any map: a serial is never handed out twice,

@@ -230,7 +230,7 @@ READS = frozenset({
     "describe", "desk", "desk_control", "desk_lines", "desk_offer", "displays", "dive",
     "dream_rate", "editable", "effect", "effect_ends", "effect_errors", "effects", "events",
     "feel", "files", "folders", "gates", "graph", "graph_epoch", "graph_json", "group", "hands",
-    "holds", "inlets", "interface", "key_chords", "key_fires", "land_choices", "lane_planes",
+    "holds", "ids", "inlets", "interface", "key_chords", "key_fires", "land_choices", "lane_planes",
     "learn_state", "learning", "lfo", "library", "lines", "listing", "matching",
     "media_channels", "media_feeds", "media_files", "media_outputs", "media_sound",
     "modulators", "movers", "node_lines", "node_menu", "node_mode", "onto_refusals",

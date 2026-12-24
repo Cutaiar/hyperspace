@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from hyperspace.fx import FxState
 from support.analyzer import engine
+from support.wire import settled
 
 
 class PageRig:
@@ -114,6 +115,9 @@ class PageRig:
             monkeypatch.setattr(ui_fx, "_dim", dim)
 
     def frame(self) -> None:
+        settled(self.panel, self._frame)
+
+    def _frame(self) -> None:
         imgui = self.imgui
         self.rects.clear()
         self.texts.clear()

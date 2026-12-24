@@ -455,7 +455,7 @@ def neutral_all(panel, name: str) -> None:
     if c is None:
         return
     moved = [pid for pid in ids(name, MOD_KEYS)
-             if (v := c.base(pid)) is not None and abs(v - NEUTRAL) > 1e-9]
+             if (v := c.base(pid, act=True)) is not None and abs(v - NEUTRAL) > 1e-9]
     if moved:
         c.send(*(Command("set", pid, {"value": NEUTRAL}) for pid in moved), label=NEUTRAL_STEP)
 

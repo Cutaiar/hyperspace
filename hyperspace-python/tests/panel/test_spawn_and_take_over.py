@@ -11,9 +11,10 @@ from support.graph_groups import rig, save_as_patch, spawned, state, watch, wire
 from support.patches import example
 from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import heard
 
 from hyperspace import graph as G
-from hyperspace import graphview, ui_graph
+from hyperspace import graphview, ui_client, ui_graph
 from hyperspace.fx import FxState
 
 GID = "group.1"
@@ -298,7 +299,7 @@ def test_the_take_over_chip_reads_its_plan_by_value_and_a_press_is_one_step(rig)
     entry["ports"] = [{**OUT, "was": "output.1.image"}]
     u = watch(rig)
     frame(rig.panel, "graph")
-    plan = ui_graph.take_over_plan(rig.panel, entry["id"])
+    plan = heard(ui_client.of(rig.panel), lambda: ui_graph.take_over_plan(rig.panel, entry["id"]))
     assert plan["cuts"] == [["acid.1.slot.1", "output.1.image"]]
     assert ui_graph.take_over_lines(plan, 1e6) == plan["lines"]
     steps = len(u.stack)

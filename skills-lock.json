@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "design-lab": {
+      "commit": "913a7ab2ac7e0f48eab77c93f2f5376150864b02",
+      "computedHash": "e7361154d290d1ed92620c38d8572608e8539a6c547d958d47b697739408833d",
+      "skillPath": "design-and-refine/skills/design-lab/SKILL.md",
+      "source": "0xdesign/design-plugin",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

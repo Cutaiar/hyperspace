@@ -46,9 +46,11 @@ def test_a_client_built_over_a_surface_reaches_it_over_the_sockets(wired):
     assert session.role == surface.PANEL and session.pointer is api.meta.panel_pointer
 
 
-def test_a_first_read_is_answered_at_once_and_a_write_lands_at_the_clients_frame(wired):
+def test_a_first_read_is_not_yet_then_heard_at_the_clients_next_frame_and_a_write_lands_at_its_frame(wired):
     r, _api, client, _opened = wired
-    assert client.base(BRIGHT) == pytest.approx(r.reg[BRIGHT].base)     # served while it waited
+    assert client.base(BRIGHT) is None                                   # never waited for
+    client.frame()
+    assert client.base(BRIGHT) == pytest.approx(r.reg[BRIGHT].base)
     heard = []
     client.send(Command("set", BRIGHT, {"value": 2.0}), label="brighter", heard=heard.append)
     assert r.reg[BRIGHT].base != pytest.approx(2.0)                      # not before the slot

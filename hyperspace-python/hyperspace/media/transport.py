@@ -19,12 +19,12 @@ from __future__ import annotations
 import math
 
 from .. import motion
+from .spec import POS_LATCH
 
 LOOPS = ("loop", "pingpong", "once")
 
 JOG_GAIN = 8.0     # clip-seconds per second at full jog
 JOG_HZ = 2.0       # how fast the push springs in and coasts out
-_LATCH_EPS = 1e-6
 SCRUB_TAPE = JOG_GAIN   # a `pos` move faster than this (× the clip) is a jump, not a drag
 
 
@@ -61,7 +61,7 @@ class Transport:
             self.scrubbing = False
             self.velocity = 0.0
             return 0.0
-        if abs(pos - self.last_pos) > _LATCH_EPS:
+        if abs(pos - self.last_pos) > POS_LATCH:
             self.last_pos = pos
             self.scrubbing = True
             was, self.playhead = self.playhead, max(0.0, min(pos, 1.0)) * d
