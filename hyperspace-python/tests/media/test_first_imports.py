@@ -58,6 +58,8 @@ def _longest_gap_while(job) -> float:
         now = time.perf_counter()
         worst, last = max(worst, now - last), now
     t.join()
+    # (a job that held the GIL to its end left the loop no turn to see it)
+    worst = max(worst, time.perf_counter() - last)
     assert not failed, failed
     return worst
 
