@@ -378,7 +378,7 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
         per_frame_asks.append(len(asked) - before)
         assert len(kept["decoding"]) <= surface_media.DECODES
         assert len(kept["thumbs"]) <= surface_media.THUMBS_KEPT
-    visible = ui_media.LIST_ROWS + 2                 # the clipper's partial rows
+    visible = ui_media.PICK_ROWS + 2                 # the clipper's partial rows
     assert max(len(d) for d in rows) <= visible
     assert max(per_frame_asks) <= visible
     seen = {sid for d in rows for sid in d}

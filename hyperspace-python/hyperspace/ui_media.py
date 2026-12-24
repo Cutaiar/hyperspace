@@ -4,20 +4,26 @@ library it picks its sources from.
 A selected channel's pane (`body`), top to bottom:
 
   picture      the live picture at the pane's width, its border the
-               status's colour, the playhead under it; a source this Mac
-               lacks said in the warning colour.
-  bin          sixteen cells, four to a row (the slot on the channel lit
-               red). An empty cell's click opens the library as a picker
-               for it (`_source_popup`); a full one's click cues it
-               (`channel.<c>.slot`); a right-click its menu: another
-               source…, copy to shared, empty.
-  channel A    the transport and fit — rate · jog, position · loop,
-               slot · fit — as the panel's own widgets, black is clear,
-               the sound, what is on it, its status and its time.
+               status's colour; on it the channel's letter and the slot
+               (the slot red) and the playhead's time, large enough to read
+               across a room; a source this Mac lacks said in the warning
+               colour.
+  hold · pos   the hold button (the rate to 0, and back to the rate it
+               had: no param of its own) and the position track, which
+               shows the playhead and scrubs on a drag (`channel.<c>.pos`).
+  name         the source's file name, and where it lives.
+  bin          sixteen thumbnails, four to a row, each numbered (the slot
+               on the channel framed red). An empty cell's click opens the
+               library in the pane as a picker for it (`_picker`); a full
+               one's click cues it (`channel.<c>.slot`); a right-click its
+               menu: another source…, copy to shared, empty.
+  controls     the rate and the jog as knobs, loop, fit and slot beside
+               them, black is clear, the sound. While a cell is picked
+               for, the picker stands here and these are one line.
 
 The library (`_library`): Shared · This Mac · Live, Add file…; a search
 box; the list — a thumbnail, the name, the status (fetching, missing,
-error) — of the shared folder, this Mac's own folder with the files added
+error) or the cell that holds it — of the shared folder, this Mac's own folder with the files added
 by hand, or the device registry's live feeds, Find NDI under the Live
 list. A row clicked goes into the cell the picker is for.
 
@@ -27,8 +33,8 @@ NDI (`ndi_send_row`), SYSTEM says the mixer's line (`mixer_line`), and a
 file dropped on a window or pasted goes into the channel last selected
 (`intake`).
 
-Read across a room in the dark: the panel's own widgets, a bin cell lit
-solid red, a missing source in the warning colour. No desk binding is
+Read across a room in the dark: the slot and the time on the picture, the
+bin's cell on the channel framed red, a missing source in the warning colour. No desk binding is
 made here (the desk is the operator's); Learn on any param reaches it.
 
 This module reaches the engine through the panel's client alone
@@ -59,8 +65,18 @@ from dataclasses import dataclass
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client
-from .media.spec import BIN, EMPTY, FETCHING, MISSING, OFF_PAGE, READY, STILL_EXT, VIDEO_EXT
+from . import ui, ui_client, ui_fields, ui_kit
+from .media.spec import (
+    BIN,
+    EMPTY,
+    FETCHING,
+    MISSING,
+    OFF_PAGE,
+    POS_LATCH,
+    READY,
+    STILL_EXT,
+    VIDEO_EXT,
+)
 from .media.spec import LIVE_HOLD_S as HOLD_S
 from .surface import Command
 
@@ -68,19 +84,25 @@ STATE = "_media_page"      # the panel's attribute: survives a reload of this mo
 TABS = ("Shared", "This Mac", "Live")
 ROW_H = 34.0               # a library row: its thumbnail's height and padding
 LIST_ROWS = 4              # library rows shown before the list scrolls (in its own child)
+PICK_ROWS = 6              # …and in a cell's picker, which has the pane's lower half
 THUMB_W = 54.0             # a library thumbnail's box (16:9)
-CELL_H = 16.0              # a bin cell
-CELL_GAP = 2.0
-BAR_H = 4.0                # the playhead bar under a channel's picture
-GAIN_W = 110.0             # the channel's sound level on the source's line
+CELL_GAP = 4.0
+CELL_ROUND = 5.0
+BAR_H = 4.0                # the position track under a channel's picture
+THUMB_R = 6.0              # …and its thumb's radius
+CLOCK_PX = 26.0            # the playhead's time on the picture
+PAD = 10.0                 # the words on the picture, from its edges
+KNOB_CELL = 78.0           # the rate's and the jog's knob, each in a column this wide
+SET_MIN = 120.0            # px: the least a select or a slider is drawn in beside something
+GAIN_MIN = 160.0           # px: the least the level has beside its switch: a track and its dB
 CELL_COLS = 4              # a channel node's bin: sixteen cells, four to a row
-PICKER_W = 420.0           # the source picker's popup
-SOURCE_POPUP = "##media.source.{c}"    # a channel's source picker, by its letter
+HOLD = "media.{c}.hold"                # the hold button's id, what a driver clicks
+PICK_CANCEL = "media.pick.cancel"      # the picker's Cancel
 CELL_MENU = "##media.cell.{c}"         # a full cell's menu
 MEDIA_FILTER = ["Media", " ".join(f"*{e}" for e in sorted(STILL_EXT | VIDEO_EXT))]
 DEAD = imgui.ImVec4(0.10, 0.10, 0.11, 1.0)       # a picture box with nothing in it
-FULL = imgui.ImVec4(0.42, 0.42, 0.45, 1.0)       # a bin cell holding a source
-JOG_HINT = "Learn the cue knob to channel.{c}.jog"
+SHADE = imgui.ImVec4(0.0, 0.0, 0.0, 0.9)         # under the words on the picture
+BADGE = imgui.ImVec4(0.0, 0.0, 0.0, 0.7)         # under a cell's number
 NO_SHARED = "no shared folder: set library.path in machine.json"
 
 
@@ -96,13 +118,25 @@ class Item:
     mtime: float = 0.0
 
 
+def _fresh() -> dict:
+    return {"tab": 0, "search": "", "pick": None, "sel": "a", "rects": {}, "said": "",
+            "dialog": None, "copy": None, "files": (None, []), "listing": (None, []),
+            "pending": set(), "target": None, "held": {}, "placed": {}}
+
+
+_KEYS = frozenset(_fresh())
+
+
 def _state(panel) -> dict:
+    """The pane's state on `panel`. A state kept across a hot reload is given
+    every key this code reads that it lacks."""
     st = getattr(panel, STATE, None)
     if st is None:
-        st = {"tab": 0, "search": "", "pick": None, "sel": "a", "rects": {}, "said": "",
-              "dialog": None, "copy": None, "files": (None, []), "listing": (None, []),
-              "pending": set()}
+        st = _fresh()
         setattr(panel, STATE, st)
+    elif not _KEYS <= st.keys():
+        for k, v in _fresh().items():
+            st.setdefault(k, v)
     return st
 
 
@@ -189,13 +223,13 @@ def _library(panel, st: dict, rows_shown: int = LIST_ROWS, cell: str = "") -> No
     (`"A 3"`) draws it as the picker for that cell — a row clicked goes
     there, so there is no Copy to shared (a cell's menu has it)."""
     files = folder(panel)
-    # the last thing done (an add, a copy, an assign) in the title's note
-    note = (f"click one: it goes in {cell}" if cell
-            else st["said"] or "pick, then click a cell")
-    panel._section("library", note=_fit_note("library", note))
+    # the last thing done (an add, a copy, an assign) in the title's note; a
+    # picker has its own title (`_picker`)
+    if not cell:
+        panel._section("library", note=_fit_note("library", st["said"] or "pick, then click a cell"))
     for k, label in enumerate(TABS):
         if k:
-            imgui.same_line()
+            ui.beside(ui.chip_w(label))
         if ui.lit_chip(f"{label}##media.tab", st["tab"] == k):
             st["tab"] = k
     add = "Add file…"
@@ -245,7 +279,9 @@ def _rows(panel, st: dict, rows_shown: int) -> None:
     wants: list[str] = []
     if imgui.begin_child("##media.list", imgui.ImVec2(0, rows_shown * ROW_H + 4)):
         if not rows:
+            imgui.push_text_wrap_pos(0.0)
             imgui.text_disabled(_empty_words(panel, st["tab"]))
+            imgui.pop_text_wrap_pos()
         # only the rows in view are drawn — and only they ask for thumbnails
         clip = imgui.ListClipper()
         clip.begin(len(rows), ROW_H - 4 + imgui.get_style().item_spacing.y)
@@ -424,17 +460,19 @@ def _row(panel, st: dict, it: Item, wants: list[str]) -> None:
     box = (imgui.ImVec2(a.x + 2, a.y + 1), imgui.ImVec2(a.x + 2 + THUMB_W, a.y + 1 + th))
     _thumb(panel, it, dl, *box, wants)
     word = "" if it.status in (READY, "", "connected") else it.status.split(":")[0]
+    word = word or st["placed"].get(it.sid, "")
     ww = ui._micro_width(word) if word else 0.0
     x = box[1].x + 10
     room = b.x - x - ww - 12
     imgui.push_font(ui._FONTS["ui"], ui.FONT_BASE)
     ty = a.y + (ROW_H - 4 - ui.FONT_BASE) / 2
     dl.add_text(imgui.ImVec2(x, ty), ui.u32(ui.TEXT if it.status in (READY, "connected", "")
-                                            else ui.DIM), ui.fit_text(it.name, room))
+                                            else ui.DIM), ui.fit_text(os.path.basename(it.name) or it.name, room))
     imgui.pop_font()
     if word:
         imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
-        bad = it.status not in (FETCHING, OFF_PAGE)     # expected words, not faults
+        # expected words, and the cell that holds it, are not faults
+        bad = it.status not in (FETCHING, OFF_PAGE, READY, "", "connected")
         dl.add_text(imgui.ImVec2(b.x - ww - 6, a.y + (ROW_H - 4 - ui.FONT_MICRO) / 2),
                     ui.u32(ui.WARN if bad else ui.FAINT), word)
         imgui.pop_font()
@@ -777,59 +815,19 @@ def assign(panel, c: str, i: int, sid: str | None, cue: bool = False) -> None:
         st["said"] = client.said
 
 
-# ---- a channel's transport ----
-
-def _selected(panel, st: dict, chans: dict) -> None:
-    if not chans:
-        return
-    client = ui_client.of(panel)
-    c = _sel(st, chans)
-    ch = chans[c]
-    status = ch["status"]
-    # the hint is the title's note: the desk is not bound here, so no
-    # binding is made — Learn the cue knob (a relative encoder) to the jog
-    title = f"channel {c.upper()} · {status.split(':')[0]}"
-    panel._section(title, note=_fit_note(title, JOG_HINT.format(c=c)))
-    if imgui.begin_table(f"##media.{c}", 2, imgui.TableFlags_.sizing_stretch_same):
-        for left, right in (("rate", "jog"), ("pos", "loop"), ("slot", "fit")):
-            imgui.table_next_column()
-            panel.half(f"channel.{c}.{left}", "position" if left == "pos" else left)
-            imgui.table_next_column()
-            panel.half(f"channel.{c}.{right}", right)
-        imgui.end_table()
-    _key(panel, c, ch)
-    sid = ch["bin"][ch["slot"]]
-    head = ch["playhead"]
-    clock = f"{_mmss(head[0])} / {_mmss(head[1])}" if head is not None else ""
-    if client is not None and client.describe(f"channel.{c}.audio") is not None:
-        # the channel's sound on the source's own line: the page has no row to spare
-        panel._check(f"channel.{c}.audio", "audio")
-        imgui.same_line()
-        panel._slider(f"channel.{c}.gain", GAIN_W)
-        # the name beside them where it has room to read, else under them
-        ui.beside(ui.NAME_ROOM + (ui._readout_width(clock) + 8 if clock else 0))
-    w = imgui.get_content_region_avail().x - (ui._readout_width(clock) + 8 if clock else 0)
-    imgui.align_text_to_frame_padding()
-    imgui.text_colored(ui.TEXT if sid else ui.FAINT,
-                       ui.fit_text(sid if sid else f"slot {ch['slot'] + 1} is empty", w))
-    if sid and imgui.is_item_hovered():
-        ui.tooltip(sid)
-    if clock:
-        imgui.same_line(imgui.get_content_region_avail().x + imgui.get_cursor_pos_x()
-                        - ui._readout_width(clock))
-        ui._readout(clock, ui.DIM)
-
-
 # ---------------------------------------------------------------- a channel node
 
 def body(panel, c: str) -> None:
     """Channel `c`'s node's side pane on GRAPH, its whole editor: the
-    picture with its status and playhead, the bin as sixteen cells — an
-    empty one's click opens the library as a picker for that cell (one pick
-    puts it there), a full one's click cues it, a right-click its menu
-    (another source, copy to shared, empty) — then its transport, sound and
-    black is clear. The renderer reads this channel alone for the picture
-    (`ask_pictures`)."""
+    picture with the slot and the playhead's time said on it, the hold
+    button and the position track, the source's name, the bin as sixteen
+    thumbnails — an empty one's click opens the library in the pane as a
+    picker for that cell (one pick puts it there), a full one's click cues
+    it, a right-click its menu (another source, copy to shared, empty) —
+    then the rate and the jog as knobs beside loop, fit and slot, black is
+    clear and the sound. While a cell is being picked for, the picker
+    stands where those controls were and they are one line. The renderer
+    reads this channel alone for the picture (`ask_pictures`)."""
     st = _state(panel)
     st["rects"] = {}
     _poll_jobs(panel, st)
@@ -839,39 +837,88 @@ def body(panel, c: str) -> None:
         imgui.text_disabled(f"channel {c.upper()} is not this patch's")
         return
     st["sel"] = c
+    ch = chans[c]
     client.ask_pictures("channel", [c])
     w = imgui.get_content_region_avail().x
-    _picture(panel, chans[c], c, w)
-    _cells(panel, st, chans[c], c, w)
-    _selected(panel, st, chans)
-    _source_popup(panel, st, c)
-    _cell_menu(panel, st, chans[c], c)
+    _picture(panel, ch, c, w)
+    _transport_line(panel, st, ch, c)
+    _name_line(ch)
+    _cells(panel, st, ch, c, w)
+    target = picking(st, c)
+    now = imgui.get_frame_count()
+    if target is not None and now - st.get("pick_frame", now) > 1:
+        _pick_done(st)                  # its pane went away (another selection, the node deleted)
+        target = None
+    if target is not None:
+        st["pick_frame"] = now
+        _picker(panel, st, ch, c, target)
+        _folded(panel, c)
+        _reveal(st)
+    else:
+        _ride(panel, c)
+        _key(panel, c, ch)
+        _sound(panel, c)
+    _cell_menu(panel, st, ch, c)
     if st["said"]:
         imgui.push_text_wrap_pos(0.0)
         imgui.text_disabled(st["said"])
         imgui.pop_text_wrap_pos()
 
 
+def _words(dl, x: float, y: float, s: str, font: str, size: float, col) -> float:
+    """`s` in one of the panel's faces at `size`, its top left at (x, y); its width."""
+    imgui.push_font(ui._FONTS[font], size)
+    dl.add_text(imgui.ImVec2(round(x), round(y)), ui.u32(col), s)
+    tw = imgui.calc_text_size(s).x
+    imgui.pop_font()
+    return tw
+
+
+def _width(s: str, font: str, size: float) -> float:
+    imgui.push_font(ui._FONTS[font], size)
+    tw = imgui.calc_text_size(s).x
+    imgui.pop_font()
+    return tw
+
+
 def _picture(panel, ch: dict, c: str, w: float) -> None:
     """Channel `c`'s picture at the pane's width, 16:9, its border the
-    status's colour, the playhead under it; a source this Mac lacks said."""
+    status's colour. On it, read across a room: the channel's letter and
+    the slot on it (the slot in red) at the bottom left, the playhead's
+    time over the clip's length at the bottom right, and the status at the
+    top right while it is not `ready`. A source this Mac lacks is said under it."""
     client = ui_client.of(panel)
     dl = imgui.get_window_draw_list()
     p0 = imgui.get_cursor_screen_pos()
-    p1 = imgui.ImVec2(p0.x + w, p0.y + w * 9 / 16)
+    h = w * 9 / 16
+    p1 = imgui.ImVec2(p0.x + w, p0.y + h)
     dl.add_rect_filled(p0, p1, ui.u32(DEAD), 3.0)
     shown = client.picture("channel", c) if client is not None else None
     if shown is not None:
         _image(dl, shown, p0, p1)
-    dl.add_rect(p0, p1, ui.u32(_status_colour(ch["status"])), 3.0, 1.5)
-    y = p1.y + 3
+    clear, shade = ui.u32(imgui.ImVec4(0, 0, 0, 0)), ui.u32(SHADE)
+    dl.add_rect_filled_multi_color(imgui.ImVec2(p0.x, p0.y + h * 0.45), p1,
+                                   clear, clear, shade, shade)
+    status = ch["status"].split(":")[0]
+    if status != READY:
+        sw = ui._micro_width(status)
+        _words(dl, p1.x - PAD - sw, p0.y + PAD, status, "micro", ui.FONT_MICRO,
+               _status_colour(ch["status"]) if status != EMPTY else ui.DIM)
+    big = min(ui.FONT_BIG, h * 0.34)
+    by = p1.y - PAD - big * 0.92
+    bx = p0.x + PAD
+    bx += _words(dl, bx, by, c.upper(), "ui", big, ui.TEXT)
+    _words(dl, bx, by, str(ch["slot"] + 1), "ui", big, ui.RED)
     head = ch["playhead"]
-    dl.add_rect_filled(imgui.ImVec2(p0.x, y), imgui.ImVec2(p1.x, y + BAR_H), ui.u32(ui.LINE))
-    if head is not None and head[1] > 0:
-        u = min(max(head[0] / head[1], 0.0), 1.0)
-        dl.add_rect_filled(imgui.ImVec2(p0.x, y), imgui.ImVec2(p0.x + w * u, y + BAR_H),
-                           ui.u32(ui.RED))
-    imgui.dummy(imgui.ImVec2(w, p1.y - p0.y + BAR_H + 6))
+    if head is not None:
+        of = f"of {_mmss(head[1])}"
+        now = _mmss(head[0])
+        oy = p1.y - PAD - ui.FONT_MICRO
+        _words(dl, p1.x - PAD - ui._micro_width(of), oy, of, "micro", ui.FONT_MICRO, ui.DIM)
+        _words(dl, p1.x - PAD - _width(now, "num", CLOCK_PX), oy - CLOCK_PX - 2, now, "num",
+               CLOCK_PX, ui.TEXT)
+    dl.add_rect(p0, p1, ui.u32(_status_colour(ch["status"])), 3.0, 1.5)
+    imgui.dummy(imgui.ImVec2(w, h))
     sid = ch["bin"][ch["slot"]]
     if sid is not None and sid in ch["missing"]:
         imgui.push_text_wrap_pos(0.0)
@@ -879,23 +926,174 @@ def _picture(panel, ch: dict, c: str, w: float) -> None:
         imgui.pop_text_wrap_pos()
 
 
+# ---- hold and position: the line under the picture ----
+
+def held(panel, c: str) -> bool:
+    """Is channel `c` held: its rate's base at 0 (the frame it is on stays,
+    unless a source riding the rate moves it: `ridden`)."""
+    return panel._view(f"channel.{c}.rate").base == 0
+
+
+def ridden(panel, c: str) -> float:
+    """The rate a source riding channel `c`'s rate moves it at while its base
+    holds it at 0; 0.0 when it is not held, or nothing moves it."""
+    p = panel._view(f"channel.{c}.rate")
+    if p.base != 0 or not p.modulated:
+        return 0.0
+    return float(p.value or 0.0)
+
+
+def _rate_key(panel, c: str) -> tuple:
+    """Whose rate a held one is: channel `c` of the patch loaded on the deck
+    the panel is on (every deck has its channel a; a load makes another
+    patch's, whatever rate it brings)."""
+    from . import ui_graph  # (the deck and the load GRAPH reads; imported late: a cycle)
+    return (*ui_graph._hand_of(panel), c)
+
+
+def hold(panel, c: str) -> None:
+    """Hold channel `c`, or play it on: its rate to 0, the rate it had kept
+    by the pane, and back to that rate (×1 when the pane never held it) —
+    a write of `channel.<c>.rate` like the knob's, one undo step. The rate
+    held at stays kept while the channel runs at it, so an undo of the play
+    holds it again and the next play goes back to it."""
+    st = _state(panel)
+    p = panel._view(f"channel.{c}.rate")
+    key = _rate_key(panel, c)
+    if p.base != 0:
+        st["held"][key] = float(p.base)
+        panel._set(p, {"value": 0.0}, label=f"hold {c.upper()}")
+    else:
+        panel._set(p, {"value": st["held"].get(key, 1.0)}, label=f"play {c.upper()}")
+
+
+def _transport_line(panel, st: dict, ch: dict, c: str) -> None:
+    """Under the picture, one frame tall: the hold button, the position
+    track — it shows the playhead and a drag on it scrubs
+    (`channel.<c>.pos`, with the param's menu, Learn frame and tooltip) —
+    and where the playhead is along the clip, 0 … 1."""
+    stopped = held(panel, c)
+    rate = panel._view(f"channel.{c}.rate").base
+    if not stopped and st["held"]:
+        key = _rate_key(panel, c)
+        if st["held"].get(key, rate) != rate:
+            del st["held"][key]         # the rate moved by another hand: nothing to go back to
+    moving = ridden(panel, c) if stopped else 0.0
+    if ui.icon_chip(f"{'play' if stopped else 'hold'}##{HOLD.format(c=c)}",
+                    "play" if stopped else "pause", lit=stopped and not moving):
+        hold(panel, c)
+    if imgui.is_item_hovered():
+        if moving:
+            ui.tooltip(f"Held at 0, but a route on its rate moves it at ×{moving:.2f}.\n"
+                       "Play on at the rate it had")
+        else:
+            ui.tooltip("Play on at the rate it had" if stopped else
+                       "Hold this frame: the rate to 0. Again plays on at the rate it had.")
+    imgui.same_line()
+    pid = f"channel.{c}.pos"
+    p = panel._view(pid)
+    fh = imgui.get_frame_height()
+    sample = "0.000"
+    gap = imgui.get_style().item_spacing.x
+    tw = max(imgui.get_content_region_avail().x - ui._readout_width(sample) - gap, 24.0)
+    a = imgui.get_cursor_screen_pos()
+    imgui.invisible_button(f"##{pid}", imgui.ImVec2(tw, fh))
+    st["rects"][("pos", c)] = (a.x, a.y, a.x + tw, a.y + fh)
+    x0, x1 = a.x + THUMB_R, a.x + tw - THUMB_R
+    head = ch["playhead"]
+    at = min(max(head[0] / head[1], 0.0), 1.0) if head is not None and head[1] > 0 else float(p.base)
+    if imgui.is_item_active():
+        at = min(max((imgui.get_mouse_pos().x - x0) / max(x1 - x0, 1.0), 0.0), 1.0)
+        if imgui.is_item_activated() and abs(at - float(p.base)) <= POS_LATCH:
+            # a press where the last one was: a step off it, so the channel seeks
+            # DEBT: channel-seek-same-position
+            off = 2 * POS_LATCH
+            panel._set(p, {"value": at + off if at + off <= 1.0 else at - off}, drag=pid)
+        elif at != p.base:
+            panel._set(p, {"value": at}, drag=pid)
+    hot = imgui.is_item_hovered() or imgui.is_item_active()
+    panel._tip(p)
+    panel._ctx(p)
+    panel._learn_frame(p)
+    dl = imgui.get_window_draw_list()
+    cy = a.y + fh / 2
+    dl.add_rect_filled(imgui.ImVec2(x0, cy - BAR_H / 2), imgui.ImVec2(x1, cy + BAR_H / 2),
+                       ui.u32(ui.LINE), BAR_H / 2)
+    tx = x0 + (x1 - x0) * at
+    dl.add_rect_filled(imgui.ImVec2(x0, cy - BAR_H / 2), imgui.ImVec2(tx, cy + BAR_H / 2),
+                       ui.u32(ui.RED), BAR_H / 2)
+    dl.add_circle_filled(imgui.ImVec2(tx, cy), THUMB_R + (1 if hot else 0), ui.u32(ui.TEXT))
+    imgui.same_line()
+    imgui.align_text_to_frame_padding()
+    ui._readout(f"{at:.3f}", ui.DIM)
+
+
+def where(sid: str) -> str:
+    """Where a source id lives, in the pane's words: ``shared / loops``,
+    ``this Mac``, or a live feed's kind."""
+    scheme, _, rest = sid.partition(":")
+    if scheme == "shared":
+        group = os.path.dirname(rest)
+        return f"shared / {group}" if group else "shared"
+    if scheme in ("local", "file"):
+        return "this Mac"
+    return scheme
+
+
+def _name_line(ch: dict) -> None:
+    """The source on the channel by its file name, and where it lives at
+    the line's end; its whole id in the hover."""
+    sid = ch["bin"][ch["slot"]]
+    if sid is None:
+        imgui.text_colored(ui.FAINT, f"slot {ch['slot'] + 1} is empty")
+        return
+    place = where(sid)
+    pw = ui._micro_width(place)
+    room = imgui.get_content_region_avail().x - pw - 8
+    a = imgui.get_cursor_screen_pos()
+    imgui.text_colored(ui.TEXT, ui.fit_text(os.path.basename(_name(sid)) or _name(sid), room))
+    if imgui.is_item_hovered():
+        ui.tooltip(sid)
+    _words(imgui.get_window_draw_list(),
+           a.x + imgui.get_content_region_avail().x - pw,
+           a.y + (imgui.get_text_line_height() - ui.FONT_MICRO) / 2, place, "micro",
+           ui.FONT_MICRO, ui.DIM)
+
+
+# ---- the bin ----
+
+def _live(sid: str) -> bool:
+    """Is `sid` a live feed's id (no file: no thumbnail is made for it)?"""
+    return sid.partition(":")[0] not in ("shared", "local", "file")
+
+
 def _cells(panel, st: dict, ch: dict, c: str, w: float) -> None:
-    """Channel `c`'s bin, four cells to a row in reading order: the slot on
-    the channel solid red, a held source grey, a missing one outlined in the
-    warning colour. An empty cell's click opens the source picker for it, a
-    full one's cues it; a right-click opens the cell's menu."""
+    """Channel `c`'s bin under its line (how many cells are full), four
+    thumbnails to a row in reading order, each with its number: the slot on
+    the channel framed red, its number on red; a missing source framed in
+    the warning colour; the cell being picked for framed white. An empty
+    cell's click opens the picker for it (again: closes it), a full one's
+    cues it; a right-click opens the cell's menu."""
     client = ui_client.of(panel)
     on = ch["slot"]
     gone = set(ch["missing"])
-    cell_w = (w - CELL_GAP * (CELL_COLS - 1)) / CELL_COLS
-    top = imgui.get_cursor_screen_pos()
+    target = picking(st, c)
     dl = imgui.get_window_draw_list()
+    a0 = imgui.get_cursor_screen_pos()
+    count = f"{sum(s is not None for s in ch['bin'])} of {BIN}"
+    _words(dl, a0.x, a0.y, "BIN", "micro", ui.FONT_MICRO, ui.DIM)
+    _words(dl, a0.x + w - ui._micro_width(count), a0.y, count, "micro", ui.FONT_MICRO, ui.FAINT)
+    imgui.dummy(imgui.ImVec2(w, ui.FONT_MICRO + 2))
+    cell_w = (w - CELL_GAP * (CELL_COLS - 1)) / CELL_COLS
+    cell_h = round(cell_w * 9 / 16)
+    top = imgui.get_cursor_screen_pos()
+    wants: list[str] = []
     for i in range(BIN):
         cx = top.x + (i % CELL_COLS) * (cell_w + CELL_GAP)
-        cy = top.y + (i // CELL_COLS) * (CELL_H + CELL_GAP)
+        cy = top.y + (i // CELL_COLS) * (cell_h + CELL_GAP)
         imgui.set_cursor_screen_pos(imgui.ImVec2(cx, cy))
         hit = imgui.invisible_button(
-            f"##cell.{c}.{i}", imgui.ImVec2(cell_w, CELL_H),
+            f"##cell.{c}.{i}", imgui.ImVec2(cell_w, cell_h),
             imgui.ButtonFlags_.mouse_button_left | imgui.ButtonFlags_.mouse_button_right)
         a, b = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         st["rects"][("cell", c, i)] = (a.x, a.y, b.x, b.y)
@@ -905,7 +1103,10 @@ def _cells(panel, st: dict, ch: dict, c: str, w: float) -> None:
                 st["menu"] = i
                 imgui.open_popup(CELL_MENU.format(c=c))
         elif hit and sid is None:
-            _pick_for(st, c, i)
+            if target == i:
+                _pick_done(st)
+            else:
+                _pick_for(st, c, i)
         elif hit and client is not None and (cue := _cue(client, c, i)):
             client.send(*cue, label=f"cue {c.upper()} {i + 1}")
         if imgui.is_item_hovered():
@@ -916,45 +1117,185 @@ def _cells(panel, st: dict, ch: dict, c: str, w: float) -> None:
             if sid:
                 words.append("right-click: another source, copy to shared, empty")
             ui.tooltip("\n".join(words))
-        if i == on and sid:
-            dl.add_rect_filled(a, b, ui.u32(ui.RED), 3.0)
-        elif sid:
-            dl.add_rect_filled(a, b, ui.u32(FULL), 3.0)
+        num = str(i + 1)
+        if sid is None:
+            if target == i:
+                dl.add_rect_filled(a, b, ui.u32(ui.LINE), CELL_ROUND)
+            nw = ui._micro_width(num)
+            _words(dl, (a.x + b.x - nw) / 2, (a.y + b.y - ui.FONT_MICRO) / 2, num, "micro",
+                   ui.FONT_MICRO, ui.TEXT if target == i else ui.FAINT)
+        else:
+            tex = None
+            if client is not None and not _live(sid):
+                wants.append(sid)       # asked while shown: an unasked picture is let go
+                tex = client.picture("thumb", sid)
+            if tex is not None:
+                _image_cover(dl, tex, a, b, CELL_ROUND)
+            else:
+                # no thumbnail (a live feed, or one not made yet): its name
+                dl.add_rect_filled(a, b, ui.u32(DEAD), CELL_ROUND)
+                imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
+                name = ui.fit_text(os.path.basename(_name(sid)) or _name(sid), cell_w - 8)
+                imgui.pop_font()
+                _words(dl, a.x + 4, b.y - ui.FONT_MICRO - 4, name, "micro", ui.FONT_MICRO, ui.DIM)
+            nw = ui._micro_width(num)
+            dl.add_rect_filled(imgui.ImVec2(a.x + 2, a.y + 2),
+                               imgui.ImVec2(a.x + nw + 10, a.y + ui.FONT_MICRO + 6),
+                               ui.u32(ui.RED if i == on else BADGE), 3.0)
+            _words(dl, a.x + 6, a.y + 4, num, "micro", ui.FONT_MICRO, ui.TEXT)
         if sid in gone:
-            dl.add_rect(a, b, ui.u32(ui.WARN), 3.0, 2.0)
-        elif i == on and not sid:
-            dl.add_rect(a, b, ui.u32(ui.RED), 3.0, 2.0)
-        elif not sid:
-            dl.add_rect(a, b, ui.u32(ui.LINE), 3.0, 1.0)
+            dl.add_rect(a, b, ui.u32(ui.WARN), CELL_ROUND, 2.0)
+        elif i == on:
+            dl.add_rect(a, b, ui.u32(ui.RED), CELL_ROUND, 2.0)
+        elif target == i:
+            dl.add_rect(a, b, ui.u32(ui.TEXT), CELL_ROUND, 2.0)
+        elif sid is None:
+            dl.add_rect(a, b, ui.u32(ui.LINE), CELL_ROUND, 1.0)
+    if wants and client is not None:
+        client.ask_pictures("thumb", wants)
     rows = BIN // CELL_COLS
-    imgui.set_cursor_screen_pos(imgui.ImVec2(top.x, top.y + rows * (CELL_H + CELL_GAP)))
+    imgui.set_cursor_screen_pos(imgui.ImVec2(top.x, top.y + rows * (cell_h + CELL_GAP)))
     imgui.dummy(imgui.ImVec2(w, 4))
+
+
+# ---- the picker: the library in the pane, for one cell ----
+
+def picking(st: dict, c: str) -> int | None:
+    """The cell of channel `c` the picker is open for, or None."""
+    target = st.get("target")
+    return target[1] if target is not None and target[0] == c else None
 
 
 def _pick_for(st: dict, c: str, i: int) -> None:
     """The source picker opened for channel `c`'s cell `i`."""
     st["target"], st["pick"] = (c, i), None
-    imgui.open_popup(SOURCE_POPUP.format(c=c))
+    st["pick_frame"] = imgui.get_frame_count()
 
 
-def _source_popup(panel, st: dict, c: str) -> None:
-    """The library as a picker for one cell (`st["target"]`): its tabs,
-    search, Add file… and Find NDI; a row picked goes into the cell, cued,
-    one undo step, and the picker closes."""
-    imgui.set_next_window_size(imgui.ImVec2(PICKER_W, 0))
-    if not imgui.begin_popup(SOURCE_POPUP.format(c=c)):
+def _pick_done(st: dict) -> None:
+    """The picker closed, nothing picked."""
+    st["target"], st["pick"], st["shown"] = None, None, (None, 0)
+
+
+def close_picker(panel) -> bool:
+    """Close the picker, the cell left empty. True when one was open: Esc is
+    the picker's before it is the selection's (`ui_graph`)."""
+    st = _state(panel)
+    shown = imgui.get_frame_count() - st.get("pick_frame", 0) <= 1
+    if st["target"] is None or not shown:
+        return False
+    _pick_done(st)
+    return True
+
+
+def _picker(panel, st: dict, ch: dict, c: str, i: int) -> None:
+    """The library as a picker for channel `c`'s cell `i`, framed, where
+    the channel's controls stand: its title names the cell, Cancel closes it
+    (and Esc: `close_picker`); then the tabs, search, Add file… and Find NDI. A row says the
+    cell that already holds it. A row picked goes into the cell, cued, one
+    undo step, and the picker closes."""
+    cell = f"{c.upper()} {i + 1}"
+    st["placed"] = {sid: f"in {c.upper()}{k + 1}" for k, sid in enumerate(ch["bin"])
+                    if sid is not None}
+    flags = imgui.ChildFlags_.borders | imgui.ChildFlags_.auto_resize_y
+    if imgui.begin_child(f"##media.picker.{c}", imgui.ImVec2(0, 0), flags):
+        imgui.align_text_to_frame_padding()
+        imgui.text_colored(ui.TEXT, f"Source for {cell}")
+        cancel = f"Cancel##{PICK_CANCEL}"
+        imgui.same_line(imgui.get_content_region_avail().x + imgui.get_cursor_pos_x()
+                        - ui.chip_w(cancel))
+        closed = ui.chip(cancel)
+        if imgui.is_item_hovered():
+            ui.tooltip("Close the picker, the cell left empty (Esc)")
+        _library(panel, st, PICK_ROWS, cell=cell)
+        imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
+        imgui.text_colored(ui.FAINT, ui.fit_text(f"click one: it goes in {cell}, cued",
+                                                 imgui.get_content_region_avail().x))
+        imgui.pop_font()
+        if st["pick"]:
+            assign(panel, c, i, st["pick"], cue=True)
+            closed = True
+        if closed:
+            _pick_done(st)
+    imgui.end_child()
+    st["placed"] = {}
+
+
+def _reveal(st: dict) -> None:
+    """A picker opened under the pane's fold is brought up into it, with the
+    line under it, on its second frame: the picker sizes itself, and its
+    height is known by then."""
+    seen, frames = st.get("shown", (None, 0))
+    if st["target"] is not None and (seen != st["target"] or frames < 2):
+        frames = 1 if seen != st["target"] else frames + 1
+        if frames == 2:
+            imgui.set_scroll_here_y(1.0)
+        st["shown"] = (st["target"], frames)
+
+
+def _folded(panel, c: str) -> None:
+    """The channel's controls as one line while the picker has their room:
+    the rate, the loop and the fit, read from their params."""
+    words = " · ".join(panel._view(f"channel.{c}.{k}").text() for k in ("rate", "loop", "fit"))
+    panel._section("controls", note=_fit_note("controls", words))
+
+
+# ---- the controls: rate and jog, loop, fit and slot, the sound ----
+
+def _ride(panel, c: str) -> None:
+    """What a hand rides, and what is set once: the rate and the jog as
+    knobs, their words under them, and beside them loop, fit and slot at
+    their whole names. Off the kit, which draws the knobs, the six params
+    two to a row as the panel's own widgets."""
+    pre = f"channel.{c}."
+    if not ui_kit.ready():
+        if imgui.begin_table(f"##media.{c}", 2, imgui.TableFlags_.sizing_stretch_same):
+            for left, right in (("rate", "jog"), ("pos", "loop"), ("slot", "fit")):
+                imgui.table_next_column()
+                panel.half(pre + left, "position" if left == "pos" else left)
+                imgui.table_next_column()
+                panel.half(pre + right, right)
+            imgui.end_table()
         return
-    target = st.get("target")
-    if target is None or target[0] != c:
-        imgui.close_current_popup()
-        imgui.end_popup()
+    k = ui_kit.begin(panel)
+    kh = ui_fields.knob_upright_h()
+    imgui.dummy(imgui.ImVec2(0, 2))
+    beside = imgui.get_content_region_avail().x >= 2 * KNOB_CELL + SET_MIN
+    if not imgui.begin_table(f"##media.{c}.ride", 3 if beside else 2):
         return
-    _library(panel, st, cell=f"{c.upper()} {target[1] + 1}")
-    if st["pick"]:
-        assign(panel, c, target[1], st["pick"], cue=True)
-        st["pick"], st["target"] = None, None
-        imgui.close_current_popup()
-    imgui.end_popup()
+    fixed, stretch = imgui.TableColumnFlags_.width_fixed, imgui.TableColumnFlags_.width_stretch
+    imgui.table_setup_column("rate", fixed if beside else stretch, KNOB_CELL)
+    imgui.table_setup_column("jog", fixed if beside else stretch, KNOB_CELL)
+    if beside:
+        imgui.table_setup_column("set", stretch)
+    for key in ("rate", "jog"):
+        imgui.table_next_column()
+        x, y, w, _ = ui_kit.block(kh)
+        with ui_kit.mod("uictx").chrome(k):
+            ui_fields.knob_upright(panel, k, pre + key, (x, y, w, kh), label=key)
+        ui_kit.end_block((x, y, w, kh))
+    if beside:
+        imgui.table_next_column()
+        sp = imgui.get_style().item_spacing.y
+        imgui.dummy(imgui.ImVec2(0, max((kh - 3 * imgui.get_frame_height() - 4 * sp) / 2, 0.0)))
+    else:
+        imgui.end_table()               # a narrow pane: the three under the knobs
+    panel._combo(pre + "loop")
+    panel._combo(pre + "fit")
+    panel._slider(pre + "slot")
+    if beside:
+        imgui.end_table()
+
+
+def _sound(panel, c: str) -> None:
+    """The clip's own sound: its switch and, on its line where there is
+    room, its level."""
+    client = ui_client.of(panel)
+    if client is None or client.describe(f"channel.{c}.audio") is None:
+        return
+    panel._check(f"channel.{c}.audio", "sound")
+    ui.beside(GAIN_MIN)
+    panel._slider(f"channel.{c}.gain")
 
 
 def _cell_menu(panel, st: dict, ch: dict, c: str) -> None:
@@ -1017,7 +1358,7 @@ def _key(panel, c: str, ch: dict) -> None:
     to a row, then keep colour and invert."""
     client = ui_client.of(panel)
     on = bool(ch["keyed"])
-    changed, want = imgui.checkbox(f"black is clear##{KEY_SWITCH.format(c=c)}", on)
+    changed, want = ui.checkbox(f"black is clear##{KEY_SWITCH.format(c=c)}", on)
     if imgui.is_item_hovered():
         ui.tooltip("This channel's dark parts become transparent wherever it is wired, "
                    "so what is under it shows through (GRAPH: the node's menu, the same).")
