@@ -21,8 +21,9 @@ IN = 2.0 ** (1 / 22)        # a level every 22 frames
 
 def frames(e, segments):
     """Each of `segments` (frames, zoom, pan, say) flown in turn, the stick held:
-    every engine frame zooms and pans the shape and logs where it is. One call,
-    so no frame between two segments goes unlogged."""
+    every engine frame zooms and pans the shape and logs where it is in the
+    picture of that frame. One call, so no frame between two segments goes
+    unlogged."""
     reg, view = e.host.reg, e.host.view
     log = e.state.__dict__.setdefault("log", [])
     for n, zoom, pan, say in segments:
@@ -33,9 +34,10 @@ def frames(e, segments):
                 reg["shape.1.position.x"].nudge(pan[0])
             if pan[1]:
                 reg["shape.1.position.y"].nudge(pan[1])
-            log.append({"frame": e.n, "zoom": float(shape_of(view).zoom),
+            frame = e.n
+            yield               # the frame renders, which may re-root the dive: read after it
+            log.append({"frame": frame, "zoom": float(shape_of(view).zoom),
                         "depth": len(shape_of(view).dive.path), "say": say})
-            yield
 
 
 def has(e, pid):

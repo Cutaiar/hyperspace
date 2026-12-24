@@ -70,10 +70,10 @@ def fly(e, names, field, camid):
         for key, v in ctl.items():
             _set(reg, f"{camid}.fly.{key}", v)
 
-    def log():
+    def log(frame):
         c = view.nodes.get(camid)
         if c is None:                      # before the camera node is built
-            tele.append({"frame": e.n, "cut": True})
+            tele.append({"frame": frame, "cut": True})
             return
         f = c.flight
         if c.fly:
@@ -81,7 +81,7 @@ def fly(e, names, field, camid):
         else:
             p, dist, sp = [0.0, 0.0, 0.0], 0.0, 0.0
         ctl = c.controls
-        tele.append({"frame": e.n, "p": p, "dist": dist, "speed": sp, "band": 0.0,
+        tele.append({"frame": frame, "p": p, "dist": dist, "speed": sp, "band": 0.0,
                      "ctl": {"roll": ctl.roll, "pitch": ctl.pitch, "yaw": ctl.yaw,
                              "throttle": ctl.throttle, "brake": ctl.brake,
                              "recall": bool(ctl.recall)},
@@ -92,8 +92,9 @@ def fly(e, names, field, camid):
         for i in range(max(2, int(frames * SCALE))):
             if pilot is not None:
                 pilot(i / 20.0)
-            log()
-            yield
+            frame = e.n
+            yield               # the frame flies and renders: the row is of its picture
+            log(frame)
 
     yield from run(10, "", cut=True)
     _place(reg, names, field)
