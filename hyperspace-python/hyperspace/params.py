@@ -118,6 +118,9 @@ from .view import (
     HANDS_KIND,
     INST_PERIOD,
     INSTANCES_KIND,
+    INTERSECT_DEPTH,
+    INTERSECT_TILT,
+    INTERSECT_ZOOM,
     KEY_KNOBS,
     KEY_MEASURES,
     KEY_RAMPS,
@@ -146,6 +149,7 @@ from .view import (
     DelayState,
     HandMaskState,
     InstancesState,
+    IntersectState,
     KeyState,
     MatteState,
     PatternState,
@@ -185,7 +189,7 @@ F_KEYS = 8
 # pattern are the look's, like the LFOs' (the pattern is the
 # loadable patch's, `seq.run` and the playhead are not persisted at all)
 # `switch`, `composite`, `delay`, `resize`, `matte`, `cut`, `handmask`,
-# `bodymask`, `segment`, `cloud` and `key`: each node's own params
+# `bodymask`, `intersect`, `segment`, `cloud` and `key`: each node's own params
 # (`<node id>.<key>`; a keyed node's black is clear `<node id>.key.<knob>`),
 # the loadable patch's, declared while its graph holds the node
 # (`declare_nodes`, `NODE_PARAMS`); `fx`: each effect node's, `<node id>.<key>`
@@ -211,7 +215,8 @@ F_KEYS = 8
 PATCH_GROUPS = ("view", "rot", "transform", "camera", "instances", "pattern", "fx", "channel",
                       "composite", "switch", "resize", "matte", "cut", "segment", "key", "delay",
                       "hands.node", "guide",
-                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask", "mod")
+                      "cloud", "lfo", "env", "seq", "macro", "pad", "grip", "handmask", "bodymask",
+                      "intersect", "mod")
 # `grip` (the hand rig): a patch's own, each deck's. The on-air deck's acts on the one world
 # `world`: `world.reset`, over the one `world.World` both decks draw from
 SHARED_META_GROUPS = ("tempo", "hands", "band", "audio", "output",
@@ -2534,6 +2539,49 @@ def _bodymask_param(r: Registry, name: str, st: BodyMaskState, pid: str,
                      group=BODYMASK_GROUP, tip=tip)
 
 
+# ---- the intersections' values ----
+INTERSECT_GROUP = "intersect"
+_INTERSECT_KEYS = ("slice", "tilt", "turn", "zoom", "depth", "invert")
+
+
+_INTERSECT_TIPS = {
+    "slice": "Where {name}'s plane cuts the shape: −1 and 1 just touch it at either end, "
+             "0 is through its middle.",
+    "tilt": "Degrees {name}'s plane is tipped about the picture's horizontal from facing you.",
+    "turn": "Degrees {name}'s plane is turned about the picture's vertical from facing you.",
+    "zoom": "How large {name} shows the cut: 1 fits the shape's reach to the picture's height.",
+    "depth": "How many times {name} carves a fractal shape before it cuts it (a Menger "
+             "sponge, a Sierpinski tetrahedron …); any other shape is cut as it is.",
+    "invert": "{name} passes outside the cut instead of inside it.",
+}
+
+
+def _intersect_param(r: Registry, name: str, st: IntersectState, pid: str,
+                     key: str) -> None:
+    """An intersection's param `key` (`slice` −1 … 1, `tilt` ±`INTERSECT_TILT`°,
+    `turn` ±180° round, `zoom` over `INTERSECT_ZOOM` on a log taper, `depth`
+    over `INTERSECT_DEPTH`, whole, and `invert`)."""
+    label = f"{name} {key}"
+    tip = _INTERSECT_TIPS[key].format(name=name)
+    got = _attr(st, key)
+    if key == "invert":
+        r.toggle(pid, label, *got, group=INTERSECT_GROUP, tip=tip)
+    elif key == "slice":
+        r.continuous(pid, label, *got, lo=-1.0, hi=1.0, group=INTERSECT_GROUP, tip=tip)
+    elif key == "tilt":
+        r.continuous(pid, label, *got, lo=-INTERSECT_TILT, hi=INTERSECT_TILT,
+                     fmt=lambda v: f"{v:.0f}°", group=INTERSECT_GROUP, tip=tip)
+    elif key == "turn":
+        r.continuous(pid, label, *got, lo=-180.0, hi=180.0, wrap=True,
+                     fmt=lambda v: f"{v:.0f}°", group=INTERSECT_GROUP, tip=tip)
+    elif key == "zoom":
+        r.continuous(pid, label, *got, lo=INTERSECT_ZOOM[0], hi=INTERSECT_ZOOM[1], log=True,
+                     group=INTERSECT_GROUP, tip=tip)
+    else:
+        r.continuous(pid, label, *got, lo=INTERSECT_DEPTH[0], hi=INTERSECT_DEPTH[1],
+                     integer=True, fmt=lambda v: f"{int(v)}", group=INTERSECT_GROUP, tip=tip)
+
+
 # ---- black is clear, on any picture node ----
 KEY_FEATHER = MATTE_FEATHER         # the most px a key's feather blurs by (masks.MAX_FEATHER)
 # `<node>.key.<k>`: the knobs of a node the loadable patch's graph keys
@@ -2737,6 +2785,7 @@ NODE_PARAMS: dict[str, NodeParams] = {
     CUT_GROUP: NodeParams(CutState, _CUT_KEYS, _cut_param),
     HANDMASK_GROUP: NodeParams(HandMaskState, _HANDMASK_KEYS, _handmask_param),
     BODYMASK_GROUP: NodeParams(BodyMaskState, _BODYMASK_KEYS, _bodymask_param),
+    INTERSECT_GROUP: NodeParams(IntersectState, _INTERSECT_KEYS, _intersect_param),
     SEGMENT_GROUP: NodeParams(SegmentState, _SEGMENT_KEYS, _segment_param),
     KEY_GROUP: NodeParams(KeyState, _KEY_KEYS, _key_param, sid=key_state_id),
     CLOUD_GROUP: NodeParams(CloudState, _CLOUD_KEYS, params=_cloud_params),
