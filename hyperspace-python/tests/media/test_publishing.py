@@ -368,6 +368,33 @@ def test_ndi_out_never_blocks_the_frame(ctx):
 
 
 @pytest.mark.slow
+def test_an_ndi_library_that_will_not_import_on_the_sender_stops_the_publisher(ctx):
+    from hyperspace.media import live
+
+    made = []
+
+    def make(name, size):
+        made.append(size)
+        raise live.Fault("cyndilib not installed")
+
+    tex = ctx.texture((64, 36), 4)
+    out = publish.NdiOut("RIG", ctx, make_sender=make)
+    try:
+        deadline = time.monotonic() + 2.0
+        while not out._fault and time.monotonic() < deadline:
+            out.publish(tex, 0.0)
+            time.sleep(0.01)
+        assert out.status == "error: cyndilib not installed" and len(made) == 1
+        for _ in range(10):
+            out.publish(tex, 0.0)
+        time.sleep(0.1)
+        assert len(made) == 1                     # nothing read back or asked of the sender again
+    finally:
+        out.close()
+        tex.release()
+
+
+@pytest.mark.slow
 def test_a_failure_is_the_publishers_error_said_once(ctx, capsys):
     """A failure on the frame thread — NdiOut's own read back, or the
     renderer's copy for it — is the publisher's status, its SYSTEM line
@@ -463,6 +490,7 @@ def test_a_missing_publish_library_is_an_error_status(ctx, monkeypatch):
         raise live.Fault(f"{lib} not installed")
 
     monkeypatch.setattr(live, "need", need)
+    monkeypatch.setattr(live, "installed", lambda lib: False)
     s = publish.SyphonOut("RIG", ctx)
     n = publish.NdiOut("RIG", ctx)
     assert s.status == "error: syphon not installed" and n.status == "error: cyndilib not installed"

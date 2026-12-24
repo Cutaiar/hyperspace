@@ -82,6 +82,7 @@ import setproctitle
 from imgui_bundle import imgui
 
 from . import (
+    LAUNCHED,
     config,
     daemon,
     detected,
@@ -134,6 +135,7 @@ from .learn import Learn
 from .library import LAUNCH_SCREEN, NO_LIBRARY, Library
 from .library import home as library_home
 from .library import host_saver as library_saver
+from .media import live as media_live
 from .media import pool as media_pool
 from .media import proxy as media_proxy
 from .media import publish, record
@@ -524,6 +526,7 @@ def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
     _quiet(impl.shutdown)
     _destroy_windows(windows)        # every window before terminate: the exit crash
     _quiet(glfw.terminate)
+    _quiet(media_live.end_warms)     # a child still warming a library would outlive the image
     os.execv(sys.executable, _command_line())
 
 
@@ -1381,6 +1384,7 @@ def _open_devices(cfg: dict, ctx: devices.Context, store: detected.DeviceSet,
 
 # torch is an ordinary dependency: `uv sync`
 # installs it. A missing torch means the virtualenv was not synced.
+FIRST_FRAME = "first frame {s:.1f} s after launch"   # said once, to stdout (the engine's log)
 DREAM_SETUP = "run `uv sync`, then launch with `uv run hyperspace`"
 
 
@@ -2570,6 +2574,7 @@ def main(argv: list[str] | None = None) -> None:
     # here on, before the control server says the engine is up; stalls looked for from `start`
     loaded: list[Callable[[], str | None]] = [lambda: None]   # what names the loaded patch, once there is one
     watchdog = Watchdog(home / LOG_NAME, loadable=lambda: loaded[0]()).listen()
+    media_live.prewarm()                  # the cameras' and NDI's libraries, in a child: off this GIL
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
     scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
@@ -3167,6 +3172,7 @@ def main(argv: list[str] | None = None) -> None:
         quitting.at = time.perf_counter()
 
     last = time.perf_counter()
+    first_frame = True
     fps, frame_s = 0.0, 0.0     # the panel's rate: frames a second over the mean frame, unclamped
     # the loop ends when a person closes a window (the smoke run closes output 1), or when
     # a Ctrl-C asked (`_install_quit_signals`). A window whose display went is
@@ -3241,6 +3247,9 @@ def main(argv: list[str] | None = None) -> None:
             gpu_layer.mark("swap")
             gpu_layer.end_frame()      # the frame's row and the hitch log; fences count it
             watchdog.pet(now)          # a frame completed: one float write
+            if first_frame:
+                first_frame = False
+                print(FIRST_FRAME.format(s=time.perf_counter() - LAUNCHED), flush=True)
 
     except KeyboardInterrupt:
         # something replaced our handler after the line above and the signal
