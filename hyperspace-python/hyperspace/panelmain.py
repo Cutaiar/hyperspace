@@ -68,7 +68,7 @@ as `app` is the engine's: a change to it needs the panel restarted
 (``hyperspace panel restart``).
 
 A read the wire refuses is said in the engine's words where it would be drawn (GRAPH's canvas,
-`PanelClient.graph_refused`; a Kinect's pane, `ui_graph.KINECT_ELSEWHERE`).
+`PanelClient.graph_refused`).
 
 Imports the panel (`ui`, `ui_client`, `ui_keys`, `ui_media`, `ui_nav`), the
 wire's panel side (`surface.wire.remote`), the pictures' (`media.remote`,

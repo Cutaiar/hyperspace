@@ -1,4 +1,5 @@
-"""A Kinect's verbs and its crop: ``request`` and ``place`` reach the device the
+"""A Kinect's verbs, reads and crop: `kinect` and `kinect_ask` read it and keep its
+trackers running, ``fit`` and ``people`` set them; ``request`` and ``place`` reach the device the
 role names through the device registry, checked in the device's words and asked
 nothing when refused or dry, and are no undo step; ``crop`` lands a cloud
 node's crop quads through the edit layer as one undo step, asked dry first;
@@ -11,8 +12,9 @@ from types import SimpleNamespace
 import pytest
 from support.undo import DT, SETTLE, boot, labels
 
-from hyperspace import cropquads, devices, graphview, kinect, surface, undo
+from hyperspace import bodytrack, cropquads, devices, graphview, kinect, peopletrack, surface, undo
 from hyperspace.surface import Batch, ClientsDevice, Command
+from hyperspace.surface.wire import server as wire_server
 
 ROLE = "room"
 SQUARE = {"centre": [0.0, 0.0, 2.0], "size": [1.0, 1.0]}
@@ -190,3 +192,96 @@ def test_a_crop_is_asked_dry_first_and_refused_in_the_edit_layers_words(rig):
     assert isinstance(Command.from_json({"verb": "crop", "id": cloud, "quads": "none"}),
                       surface.Refusal)
     assert rig.loaded_patch.graph.doc == before
+
+
+# ---- the read, the fit and the people
+
+def _trackers(dev):
+    """`dev` with a body and a people tracker that have run nothing (no thread)."""
+    dev.tracker = bodytrack.BodyTracker(ROLE, start=False)
+    dev.people_tracker = peopletrack.PeopleTracker(ROLE, backend=lambda: "unused", start=False)
+    return dev
+
+
+def _sensor(rig):
+    rig.dev.telemetry = kinect.Telemetry(live=True)
+    rig.dev.status, rig.dev.watched = "connected", 0
+    rig.dev.watch = lambda: setattr(rig.dev, "watched", rig.dev.watched + 1)
+    return _trackers(rig.dev)
+
+
+def test_the_read_is_the_panels_alone_has_the_device_measure_and_crosses_the_wire(rig):
+    dev = _sensor(rig)
+    got = rig.api.kinect(rig.panel, ROLE)
+    assert dev.watched == 1 and got["status"] == "connected" and got["telemetry"]["live"]
+    assert got["options"]["far"] == dev.options.far and got["driven"] == []
+    assert got["fit"]["body"] is None and got["fit"]["wanted"] is False
+    assert got["people"]["people"] == [] and got["people"]["most"] == dev.people_tracker.settings.max_people
+    assert wire_server.unfit(got) is None
+    assert rig.api.kinect(rig.panel, "nope") is None
+    del dev.people_tracker
+    assert rig.api.kinect(rig.panel, ROLE)["people"] is None
+    other = rig.api.hello("telephone")
+    assert isinstance(rig.api.kinect(other, ROLE), surface.Refusal)
+    assert isinstance(rig.api.kinect_ask(other, ROLE, "body"), surface.Refusal)
+
+
+def test_asking_for_the_body_or_the_people_runs_that_tracker_only(rig):
+    dev = _sensor(rig)
+    assert rig.api.kinect_ask(rig.panel, ROLE, "body") is True
+    assert dev.tracker.wanted and not dev.people_tracker.wanted
+    assert rig.api.kinect_ask(rig.panel, ROLE, "people") is True and dev.people_tracker.wanted
+    assert rig.api.kinect_ask(rig.panel, ROLE, "faces") is False
+    assert rig.api.kinect_ask(rig.panel, "nope", "body") is False
+
+
+def test_fit_and_people_set_the_trackers_and_are_no_undo_step(rig):
+    dev = _sensor(rig)
+    was = labels(rig)
+    for cmd in (Command("fit", ROLE, {"weights": {"rest": 0.0}, "iterations": 9, "height": 1.8,
+                                      "reseed": True}),
+                Command("people", ROLE, {"most": 3, "cut": False, "cut_far": 2.5, "forget": True})):
+        got = _send(rig, rig.panel, cmd)
+        assert got.ok, got.refusal
+    fit, s = dev.tracker.fit, dev.people_tracker.settings
+    assert (fit.weights["rest"], fit.iterations, fit.height, dev.tracker._forget) == (0.0, 9, 1.8, True)
+    assert (s.max_people, s.cut, s.cut_far, dev.people_tracker._forget) == (3, False, 2.5, True)
+    assert _send(rig, rig.panel, Command("fit", ROLE, {"height": None})).ok
+    assert _send(rig, rig.panel, Command("people", ROLE, {"cut_far": None})).ok
+    assert fit.height is None and s.cut_far is None
+    _frame(rig, SETTLE)
+    assert labels(rig) == was
+
+
+@pytest.mark.parametrize("verb,args,code", [
+    ("fit", {"weights": {"nope": 1.0}}, "bad-value"),
+    ("fit", {"weights": {"rest": -1.0}}, "bad-value"),
+    ("fit", {"iterations": 0}, "bad-value"),
+    ("fit", {"height": 0.2}, "bad-value"),
+    ("fit", {"reseed": False}, "bad-value"),
+    ("fit", {}, "bad-command"),
+    ("people", {"most": 0}, "bad-value"),
+    ("people", {"cut": 1}, "bad-value"),
+    ("people", {"cut_far": 99.0}, "bad-value"),
+    ("people", {"forget": "yes"}, "bad-value"),
+    ("people", {}, "bad-command"),
+])
+def test_a_tracker_setting_that_is_refused_changes_nothing(rig, verb, args, code):
+    dev = _sensor(rig)
+    was = (dict(dev.tracker.fit.weights), dev.tracker.fit.iterations, dev.people_tracker.settings.max_people)
+    got = _send(rig, rig.panel, Command(verb, ROLE, args))
+    assert not got.ok and got.refusal.code == code, got.refusal
+    assert was == (dev.tracker.fit.weights, dev.tracker.fit.iterations,
+                   dev.people_tracker.settings.max_people)
+
+
+def test_a_kinect_without_a_tracker_refuses_its_verb_and_a_performer_has_neither(rig):
+    for verb, args, words in (("fit", {"iterations": 3}, "fits no body"),
+                              ("people", {"most": 2}, "finds no people")):
+        got = _send(rig, rig.panel, Command(verb, ROLE, args))
+        assert not got.ok and got.refusal.code == "refused" and words in got.refusal.words
+    _sensor(rig)
+    performer = rig.api.hello("telephone")
+    for cmd in (Command("fit", ROLE, {"iterations": 3}), Command("people", ROLE, {"most": 2})):
+        got = _send(rig, performer, cmd)
+        assert not got.ok and got.refusal.code == "role"

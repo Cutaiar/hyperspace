@@ -17,6 +17,7 @@ NJ = len(JOINTS)
 HEIGHT_MIN, HEIGHT_MAX = 0.9, 2.3      # metres: a blob outside is not taken as a person
 HEIGHT_DEFAULT = 1.75
 WEIGHT_MAX = 1000.0                    # a term's weight, at most (0 is off)
+ITERATIONS_MAX = 30                    # the settle's steps a frame, at most
 
 # (name, joint a, joint b, radius in heights): the capsules the body is made of
 TUBES = (
