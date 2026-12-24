@@ -767,7 +767,8 @@ def _boundary_faces(g: dict) -> list[list[int]]:
     a compound's part): planar cycles that pass the support test."""
     h = {"V": np.asarray(g["V"], dtype=np.float64),
          "E": np.asarray(g["E"], dtype=np.int32), "n": len(g["V"])}
-    return [c for c in _planar_cycles(h) if _is_boundary_face(h["V"], c)]
+    cyc = _planar_cycles(h)
+    return [c for c, ok in zip(cyc, _boundary_mask(h["V"], cyc)) if ok]
 
 
 def _merge(parts) -> dict:
@@ -2009,107 +2010,158 @@ _face_cache: dict[int, list[list[int]]] = {}
 
 def _planar_cycles(g: dict, plane_tol: float = 1e-5, max_len: int = 64) -> list[list[int]]:
     """Every closed cycle of edges lying in one 2-plane (walk from each edge
-    path a→b→c, stepping to the unique in-plane neighbour until closure).
+    path a→b→c, stepping to the first neighbour of the current vertex, in
+    edge order, that is in the plane and is not the vertex just left, until
+    the walk is back at a), in the order of their first corners (a, b, c),
+    a ascending, b and c each in its vertex's edge order.
 
     A walk is fixed by its plane, so every corner (x, y, z) of a cycle
     already found, in either direction, would only walk that cycle again:
-    those starts are skipped. Each step tests all of the current vertex's
-    neighbours against the plane in one numpy call. Both only save time —
-    the cycles, their order and their starting corners are unchanged."""
-    V, E, n = g["V"], g["E"], g["n"]
-    adj: list[list[int]] = [[] for _ in range(n)]
-    for a, b in E:
-        adj[int(a)].append(int(b))
-        adj[int(b)].append(int(a))
-    nbr = [V[np.asarray(ns, dtype=np.intp)] for ns in adj]
+    those starts are skipped. Every walk is fixed by its start alone, so
+    they all step together in one numpy pass a step (`_walks`), and the
+    skipping is done after, over the walks that closed."""
+    V = np.asarray(g["V"], dtype=np.float64)
+    E = np.asarray(g["E"], dtype=np.int64).reshape(-1, 2)
+    n = int(g["n"])
+    if not len(E) or not n:
+        return []
+    # each vertex's neighbours in edge order, a row padded with -1
+    ends = np.concatenate([E, E[:, ::-1]])
+    seq = np.concatenate([np.arange(len(E)), np.arange(len(E))])
+    by = np.lexsort((seq, ends[:, 0]))
+    src, dst = ends[by, 0], ends[by, 1]
+    deg = np.bincount(src, minlength=n)
+    nb = np.full((n, max(int(deg.max()), 1)), -1, np.int64)
+    nb[src, np.arange(len(src)) - np.repeat(np.cumsum(deg) - deg, deg)] = dst
+    # every start (a, b, c), c a neighbour of b other than a
+    sb = nb[dst]
+    keep = (sb >= 0) & (sb != src[:, None])
+    starts = np.stack([np.broadcast_to(src[:, None], sb.shape)[keep],
+                       np.broadcast_to(dst[:, None], sb.shape)[keep], sb[keep]], axis=1)
 
     found: set[frozenset] = set()
-    walked: set[tuple[int, int, int]] = set()
+    walked: set[int] = set()
     faces: list[list[int]] = []
-    for a in range(n):
-        for b in adj[a]:
-            for c in adj[b]:
-                if c == a or (a, b, c) in walked:
-                    continue
-                e1 = V[b] - V[a]
-                e1 = e1 / np.linalg.norm(e1)
-                w = V[c] - V[b]
-                w2 = w - (w @ e1) * e1
-                nw = np.linalg.norm(w2)
-                if nw < plane_tol:
-                    continue  # collinear
-                e2 = w2 / nw
-                origin = V[a]
-
-                cyc = [a, b, c]
-                ok = True
-                while True:
-                    prev, cur = cyc[-2], cyc[-1]
-                    D = nbr[cur] - origin
-                    R = D - np.outer(D @ e1, e1) - np.outer(D @ e2, e2)
-                    inplane = np.sqrt((R * R).sum(axis=1)) < plane_tol
-                    nxt = None
-                    for k, cand in enumerate(adj[cur]):
-                        if cand != prev and inplane[k]:
-                            nxt = cand
-                            break
-                    if nxt is None or len(cyc) > max_len:
-                        ok = False
-                        break
-                    if nxt == a:
-                        break
-                    if nxt in cyc:
-                        ok = False
-                        break
-                    cyc.append(nxt)
-                if ok and len(cyc) >= 3:
-                    key = frozenset(cyc)
-                    if key not in found:
-                        found.add(key)
-                        faces.append(cyc)
-                    m = len(cyc)
-                    for k in range(m):
-                        x, y, z = cyc[k], cyc[(k + 1) % m], cyc[(k + 2) % m]
-                        walked.add((x, y, z))
-                        walked.add((z, y, x))
+    key3 = (starts[:, 0] * n + starts[:, 1]) * n + starts[:, 2]
+    step = 1024
+    for r in range(0, len(starts), step):
+        k = key3[r:r + step]
+        todo = np.fromiter((int(x) not in walked for x in k), bool, len(k))
+        S, kt = starts[r:r + step][todo], k[todo]
+        for t, cyc in _walks(V, nb, S, plane_tol, max_len):
+            if int(kt[t]) in walked:
+                continue
+            fs = frozenset(cyc)
+            if fs not in found:
+                found.add(fs)
+                faces.append(cyc)
+            m = len(cyc)
+            for j in range(m):
+                x, y, z = cyc[j], cyc[(j + 1) % m], cyc[(j + 2) % m]
+                walked.add((x * n + y) * n + z)
+                walked.add((z * n + y) * n + x)
     return faces
 
 
-# the fixed random pair _is_boundary_face completes a face's plane with: the
+def _walks(V: np.ndarray, nb: np.ndarray, S: np.ndarray, plane_tol: float,
+           max_len: int) -> list[tuple[int, list[int]]]:
+    """The walks of `_planar_cycles` from starts `S` (T × 3, rows a, b, c),
+    all a step at a time: (t, cycle) for each start t whose walk closes,
+    in the order of `S`. A start whose first two edges are collinear has
+    no plane and no walk; a walk fails at a vertex with no next step, on
+    meeting itself anywhere but at a, or once it is past `max_len`
+    corners."""
+    T = len(S)
+    a = S[:, 0]
+    e1 = V[S[:, 1]] - V[a]
+    e1 = e1 / np.sqrt((e1 * e1).sum(axis=1))[:, None]
+    w = V[S[:, 2]] - V[S[:, 1]]
+    w2 = w - (w * e1).sum(axis=1)[:, None] * e1
+    nw = np.sqrt((w2 * w2).sum(axis=1))
+    live = np.flatnonzero(nw >= plane_tol)
+    e2 = np.zeros_like(e1)
+    e2[live] = w2[live] / nw[live, None]
+    cyc = np.full((T, max_len + 2), -1, np.int64)
+    cyc[:, :3] = S
+    L = np.full(T, 3, np.int64)
+    closed = np.zeros(T, bool)
+    act = live
+    while len(act):
+        La = L[act]
+        prev, cur = cyc[act, La - 2], cyc[act, La - 1]
+        cand = nb[cur]
+        D = V[cand] - V[a[act]][:, None, :]
+        u1, u2 = e1[act][:, None, :], e2[act][:, None, :]
+        R = D - (D * u1).sum(axis=2)[:, :, None] * u1 - (D * u2).sum(axis=2)[:, :, None] * u2
+        ok = (cand >= 0) & (cand != prev[:, None]) & (np.sqrt((R * R).sum(axis=2)) < plane_tol)
+        has = ok.any(axis=1)
+        nxt = cand[np.arange(len(act)), ok.argmax(axis=1)]
+        go = has & (La <= max_len)
+        home = go & (nxt == a[act])
+        closed[act[home]] = True
+        go &= ~home
+        seen = ((cyc[act] == nxt[:, None]) & (np.arange(cyc.shape[1]) < La[:, None])).any(axis=1)
+        go &= ~seen
+        act = act[go]
+        cyc[act, L[act]] = nxt[go]
+        L[act] += 1
+    return [(int(t), cyc[t, :L[t]].tolist()) for t in np.flatnonzero(closed)]
+
+
+# the fixed random pair _boundary_mask completes a face's plane with: the
 # same draw on every call, so drawn once
 _COMPLEMENT_SEED = default_rng(1).standard_normal((4, 2))
 
 
-def _is_boundary_face(V: np.ndarray, cyc: list[int], tol: float = 1e-7) -> bool:
-    """Support test: a planar cycle is a true 2-face iff all other vertices,
-    projected into the plane's 2D orthogonal complement, fit in an open
-    half-plane (max angular gap > π). Rejects central cycles — equatorial
-    squares of the 16-cell, central hexagons of the 24-cell — which are real
-    planar edge cycles the 1-skeleton alone cannot tell from faces."""
-    idx = np.asarray(cyc)
+def _boundary_mask(V: np.ndarray, cycles: list[list[int]], tol: float = 1e-7) -> np.ndarray:
+    """Support test, per planar cycle: a cycle is a true 2-face iff all
+    other vertices, projected into the plane's 2D orthogonal complement,
+    fit in an open half-plane (max angular gap > π). Rejects central
+    cycles — equatorial squares of the 16-cell, central hexagons of the
+    24-cell — which are real planar edge cycles the 1-skeleton alone cannot
+    tell from faces. Cycles of one length are tested together, a block at
+    a time."""
+    V = np.asarray(V, dtype=np.float64)
+    n = len(V)
+    out = np.zeros(len(cycles), bool)
+    by_len: dict[int, list[int]] = {}
+    for k, c in enumerate(cycles):
+        by_len.setdefault(len(c), []).append(k)
+    step = max(1, (1 << 18) // max(n, 1))
+    for ks in by_len.values():
+        rows = np.asarray(ks)
+        idx = np.asarray([cycles[k] for k in ks], dtype=np.int64)
+        for r in range(0, len(idx), step):
+            out[rows[r:r + step]] = _support(V, idx[r:r + step], tol)
+    return out
+
+
+def _support(V: np.ndarray, idx: np.ndarray, tol: float) -> np.ndarray:
+    """`_boundary_mask` for cycles `idx` (h × L), all of one length."""
+    h, n = len(idx), len(V)
     P = V[idx]
-    centre = P.mean(axis=0)
-    e1 = P[1] - P[0]
-    e1 = e1 / np.linalg.norm(e1)
-    w = P[2] - P[1]
-    w = w - (w @ e1) * e1
-    e2 = w / np.linalg.norm(w)
-    A = np.stack([e1, e2]).T
-    q_basis, _ = np.linalg.qr(
-        np.hstack([A, _COMPLEMENT_SEED])
-    )
-    o1, o2 = q_basis[:, 2], q_basis[:, 3]
-    mask = np.ones(len(V), bool)
-    mask[idx] = False
-    D = V[mask] - centre
-    q = np.stack([D @ o1, D @ o2], axis=1)
-    r = np.linalg.norm(q, axis=1)
-    q = q[r > tol]
-    if len(q) == 0:
-        return True
-    ang = np.sort(np.arctan2(q[:, 1], q[:, 0]))
-    gaps = np.diff(np.concatenate([ang, [ang[0] + 2 * np.pi]]))
-    return bool(gaps.max() > np.pi + 1e-9)
+    centre = P.mean(axis=1)
+    e1 = P[:, 1] - P[:, 0]
+    e1 = e1 / np.linalg.norm(e1, axis=1)[:, None]
+    w = P[:, 2] - P[:, 1]
+    w = w - (w * e1).sum(axis=1)[:, None] * e1
+    e2 = w / np.linalg.norm(w, axis=1)[:, None]
+    M = np.concatenate([e1[:, :, None], e2[:, :, None],
+                        np.broadcast_to(_COMPLEMENT_SEED, (h, 4, 2))], axis=2)
+    o = np.linalg.qr(M)[0][:, :, 2:]
+    q = (V[None, :, :] - centre[:, None, :]) @ o
+    r = np.sqrt(q[:, :, 0] ** 2 + q[:, :, 1] ** 2)
+    valid = r > tol
+    valid[np.arange(h)[:, None], idx] = False
+    # a vertex left out sorts last, past every angle (each within ±π)
+    ang = np.sort(np.where(valid, np.arctan2(q[:, :, 1], q[:, :, 0]), 4 * np.pi), axis=1)
+    c = valid.sum(axis=1)
+    gaps = np.diff(ang, axis=1)
+    inner = np.where(np.arange(n - 1) < (c - 1)[:, None], gaps, -np.inf)
+    widest = inner.max(axis=1) if n > 1 else np.full(h, -np.inf)
+    last = ang[np.arange(h), np.maximum(c - 1, 0)]
+    wrap = ang[:, 0] + 2 * np.pi - last
+    return (c == 0) | (np.maximum(widest, wrap) > np.pi + 1e-9)
 
 
 def faces(i: int) -> list[list[int]]:
@@ -2127,8 +2179,8 @@ def faces(i: int) -> list[list[int]]:
             elif kept is not None:
                 _face_cache[i] = kept.faces(i)
             else:
-                _face_cache[i] = [c for c in _planar_cycles(g)
-                                  if _is_boundary_face(g["V"], c)]
+                cyc = _planar_cycles(g)
+                _face_cache[i] = [c for c, ok in zip(cyc, _boundary_mask(g["V"], cyc)) if ok]
         return _face_cache[i]
 
 
@@ -2215,6 +2267,47 @@ def _tri_cycle(cyc: list[int], V: np.ndarray) -> list[tuple[int, int, int]]:
     return [(cyc[a], cyc[b], cyc[c]) for a, b, c in _ear_clip(xy)]
 
 
+def _convex_planar(V: np.ndarray, F: list[list[int]]) -> np.ndarray:
+    """Per face cycle of `F`, whether `_tri_cycle` would fan it from its
+    first corner as it stands: a triangle, or a convex polygon `_face_xy`
+    keeps on the basis through its first two corners (planar, for one of
+    more than four corners). Faces of one length are tested together;
+    False leaves the face to `_tri_cycle`."""
+    out = np.zeros(len(F), bool)
+    by_len: dict[int, list[int]] = {}
+    for k, c in enumerate(F):
+        by_len.setdefault(len(c), []).append(k)
+    for L, ks in by_len.items():
+        rows = np.asarray(ks)
+        if L == 3:
+            out[rows] = True
+            continue
+        if L < 3:
+            continue
+        P = V[np.asarray([F[k] for k in ks], dtype=np.int64)]
+        c = P.mean(axis=1)
+        e1 = P[:, 0] - c
+        e1 = e1 / np.linalg.norm(e1, axis=1)[:, None]
+        w = P[:, 1] - c
+        w = w - (w * e1).sum(axis=1)[:, None] * e1
+        e2 = w / np.linalg.norm(w, axis=1)[:, None]
+        D = P - c[:, None, :]
+        x = (D * e1[:, None, :]).sum(axis=2)
+        y = (D * e2[:, None, :]).sum(axis=2)
+        flat = np.ones(len(ks), bool)
+        if L > 4:
+            off = D - x[:, :, None] * e1[:, None, :] - y[:, :, None] * e2[:, None, :]
+            flat = (np.abs(off).max(axis=(1, 2))
+                    <= 1e-6 * np.abs(D).max(axis=(1, 2)))
+        xr, yr = np.roll(x, -1, axis=1), np.roll(y, -1, axis=1)
+        area = (x * yr - xr * y).sum(axis=1)
+        y = np.where((area < 0)[:, None], -y, y)
+        yr = np.roll(y, -1, axis=1)
+        turn = (xr - x) * (np.roll(y, -2, axis=1) - y) - (yr - y) * (np.roll(x, -2, axis=1) - x)
+        out[rows] = flat & (turn > -1e-9).all(axis=1)
+    return out
+
+
 _tri_cache: dict[int, np.ndarray] = {}
 
 
@@ -2229,11 +2322,15 @@ def face_triangles(i: int) -> np.ndarray:
         if i not in _tri_cache and kept is not None:
             _tri_cache[i] = kept.triangles(i)
         elif i not in _tri_cache:
-            V = geom(i)["V"]
+            V = np.asarray(geom(i)["V"], dtype=np.float64)
+            F = faces(i)
+            fan = _convex_planar(V, F)
             tris = []
-            for fi, cyc in enumerate(faces(i)):
-                for a, b, c in _tri_cycle(cyc, V):
-                    tris.append((a, b, c, fi))
+            for fi, cyc in enumerate(F):
+                if fan[fi]:
+                    tris.extend((cyc[0], cyc[k], cyc[k + 1], fi) for k in range(1, len(cyc) - 1))
+                else:
+                    tris.extend((a, b, c, fi) for a, b, c in _tri_cycle(cyc, V))
             _tri_cache[i] = np.asarray(tris, dtype=np.int32).reshape(-1, 4)
         return _tri_cache[i]
 

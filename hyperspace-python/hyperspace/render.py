@@ -4776,9 +4776,10 @@ class Renderer:
                 fa = (0.010 + 0.055 * tt * tt) * sh.bright * (0.35 + 0.65 * fdens)
                 to = tris[torder]
                 weight = np.ones(len(tris))
-                if st is not None:
-                    fa = fa * st["f_alpha"][to[:, 3]]
-                    weight = weight * st["f_alpha"][to[:, 3]]
+                fw = None if st is None else st.get("f_alpha")
+                if fw is not None:
+                    fa = fa * fw[to[:, 3]]
+                    weight = weight * fw[to[:, 3]]
                 if tri_alpha is not None:
                     # each triangle's own weight (a fractal's solid: out as
                     # it splits, in the fog)
