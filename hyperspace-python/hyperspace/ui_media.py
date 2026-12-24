@@ -924,10 +924,11 @@ def ridden(panel, c: str) -> float:
 
 
 def _rate_key(panel, c: str) -> tuple:
-    """Whose rate a held one is: channel `c` of the deck the panel is on
-    (every deck has its channel a)."""
-    client = ui_client.of(panel)
-    return (client.deck_number() if client is not None else None, c)
+    """Whose rate a held one is: channel `c` of the patch loaded on the deck
+    the panel is on (every deck has its channel a; a load makes another
+    patch's, whatever rate it brings)."""
+    from . import ui_graph  # (the deck and the load GRAPH reads; imported late: a cycle)
+    return (*ui_graph._hand_of(panel), c)
 
 
 def hold(panel, c: str) -> None:

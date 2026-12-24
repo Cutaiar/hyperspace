@@ -338,3 +338,19 @@ def test_the_pickers_empty_line_wraps_inside_a_narrow_pane(side, monkeypatch):
     st["side_w"] = 380.0
     d.run(d.click("cell.b.5"), d.wait(4))
     assert ends and all(right <= edge + 0.5 for right, edge in ends)
+
+
+def test_a_patch_loaded_paused_plays_on_at_one_not_the_last_patchs_rate(side):
+    r, d = side
+    rate = r.reg["channel.b.rate"]
+    rate.set(0.0)
+    doc = r.lib.loaded_patch.document("paused")
+    rate.set(-2.0)
+    d.run(d.wait(2), d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    d.run(d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    assert rate.value == -2.0
+    assert r.lib.loaded_patch.load_doc(doc) == []
+    d.run(d.wait(3))
+    assert rate.value == 0.0
+    d.run(d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    assert rate.value == 1.0
