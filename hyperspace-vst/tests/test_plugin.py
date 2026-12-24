@@ -157,7 +157,7 @@ def test_a_slot_the_daw_moves_is_the_params_fader_and_its_base_is_the_patchs(eng
     p.do("set", 1, 1.0)
     near(engine, BRIGHT, top)
     assert base(engine, BRIGHT) == pytest.approx(was)
-    p.do("drive", 1, "off")
+    p.do("letgo", 1)
     near(engine, BRIGHT, was)
 
 
@@ -571,3 +571,72 @@ def test_an_engine_that_goes_and_comes_back_gets_the_projects_patch_again(tmp_pa
     finally:
         again.close()
         shutil.rmtree(folder, ignore_errors=True)
+
+
+# ---- the window ----
+
+NAME, CONTROL = (40, -26), (40, 40)                          # places on a slot, from its corner
+
+
+def test_a_right_click_on_a_slot_or_the_patches_opens_the_hosts_menu_for_that_parameter(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("hostmenu", "on")
+    name = p.slot(1)["name"]
+    p.do("click", "slot1", *CONTROL, "right")
+    p.do("click", "slot1", *NAME, "right")
+    p.do("click", "slot2", *CONTROL, "right")
+    p.do("click", "patches", 40, 10, "right")
+    p.do("click", "patches", 40, -5, "right")
+    assert p.do("menus") == [name, name, "Slot 2", "Patch", "Patch"]
+    assert routes(engine) == {"1": BRIGHT}
+
+
+@pytest.mark.parametrize("kind", ["off", "empty"])
+def test_a_right_click_chooses_what_the_slot_moves_where_the_host_has_no_menu(engine, plugins, kind):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("hostmenu", kind)
+    p.do("click", "slot1", *CONTROL, "right")
+    p.do("click", "params", 40, 5)                           # its first row: nothing
+    p.until(lambda v: not v["slots"])
+    assert p.do("menus") == [] and routes(engine) == {}
+
+
+def test_a_click_on_a_slots_name_changes_clears_or_lets_go_of_it_and_one_on_its_control_does_not(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("click", "slot1", *CONTROL)
+    p.do("click", "params", 40, 5)                           # no list is open: nothing is clicked
+    time.sleep(0.3)
+    assert routes(engine) == {"1": BRIGHT}
+    own = base(engine, BRIGHT)
+    p.do("set", 1, 1.0)
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+    p.do("click", "slot1", *NAME)
+    p.do("click", "params", 40, 24 + 5)                      # the second row: the patch's own value
+    near(engine, BRIGHT, own)
+    assert not p.slot(1)["driven"] and routes(engine) == {"1": BRIGHT}
+    p.do("click", "slot1", *NAME)
+    p.do("click", "params", 40, 24 + 5)                      # held no longer: the first param is there
+    p.until(lambda v: v["slots"] and v["slots"][0]["id"] not in ("", BRIGHT))
+    p.do("click", "slot1", *NAME)
+    p.do("click", "params", 40, 5)
+    p.until(lambda v: not v["slots"])
+    assert routes(engine) == {}
+
+
+def test_a_patch_is_taken_out_by_a_second_click_on_its_cross(engine, plugins):
+    p = plugins(engine.dir)
+    two_patches(engine, p)
+    p.do("click", "patches", -10, 10)
+    assert [n for n, _ in p.do("view")["places"]] == [0, 1]
+    p.do("click", "patches", -10, 26 + 10)                   # the other one's: asked anew
+    assert [n for n, _ in p.do("view")["places"]] == [0, 1]
+    p.do("click", "patches", -10, 26 + 10)
+    p.until(lambda v: [n for n, _ in v["places"]] == [0])
+    p.do("click", "patches", 40, 10)                         # a click on the name still loads it
+    p.until(lambda v: v["current"] == 0 and v["loading"] < 0)

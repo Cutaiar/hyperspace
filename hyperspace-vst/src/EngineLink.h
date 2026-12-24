@@ -131,7 +131,8 @@ public:
     void map (int slot, const juce::String& id);
     void unmap (int slot);
     /** Whether the host moves slot `slot`'s param in this patch: off puts it back on its base. */
-    void setDriven (int slot, bool);
+    /** The patch's own value stands until the host moves the slot again. */
+    void letGo (int slot);
     /** The loaded patch into the set, or over the patch of its name there. */
     void addPatch();
     void removePatch (int place);

@@ -13,7 +13,7 @@ static juce::Font font (float size, bool bold = false)
     return juce::Font (juce::FontOptions (size, bold ? juce::Font::bold : juce::Font::plain));
 }
 
-static constexpr int kColumns = 8, kHead = 48, kFoot = 26, kSide = 196;
+static constexpr int kColumns = 8, kHead = 48, kFoot = 26, kSide = 196, kCross = 22, kTakeOut = 62;
 
 // ---- a slot ----
 
@@ -27,26 +27,43 @@ void SlotCell::show (const View::Slot& s, bool isLive)
     if (s.ids.isEmpty())
         tip = "Click to choose what this slot moves";
     else if (! s.present)
-        tip = s.ids[0] + " is not in this patch";
+        tip = s.ids[0] + " is not in this patch\nClick the name to change or clear it";
     else
-        tip = s.ids.joinIntoString (", ") + (s.driven ? "\nThe DAW is moving it in this patch" : "\nAt the patch's own value until the DAW moves it");
+        tip = s.ids.joinIntoString (", ") + "\nClick the name to change or clear it" + (s.driven ? "\nThe DAW is moving it in this patch" : "\nAt the patch's own value until the DAW moves it");
     setTooltip (tip);
     repaint();
 }
 
 float SlotCell::shown() const { return now.driven || now.ids.isEmpty() ? processor.slot (slot).getValue() : now.norm; }
 
+SlotCell::Parts SlotCell::parts() const
+{
+    Parts p;
+    p.frame = getLocalBounds().toFloat().reduced (3.0f);
+    p.control = p.frame.reduced (5.0f, 4.0f);
+    p.number = p.control.removeFromTop (12.0f);
+    if (! now.ids.isEmpty())
+    {
+        p.value = p.control.removeFromBottom (13.0f);
+        p.name = p.control.removeFromBottom (25.0f);
+    }
+    return p;
+}
+
+bool SlotCell::picksAt (juce::Point<int> at) const
+{
+    return getLocalBounds().contains (at) && (now.ids.isEmpty() || ! parts().control.contains (at.toFloat()));
+}
+
 void SlotCell::paint (juce::Graphics& g)
 {
-    auto area = getLocalBounds().toFloat().reduced (3.0f);
+    const auto [area, top, inside, name, value] = parts();
     const bool empty = now.ids.isEmpty(), on = live && now.present;
     g.setColour (empty ? colour::ground : colour::raised);
     g.fillRoundedRectangle (area, 5.0f);
     g.setColour (now.driven && ! empty ? colour::accent.withAlpha (0.55f) : colour::line);
     g.drawRoundedRectangle (area.reduced (0.5f), 5.0f, 1.0f);
 
-    auto inside = area.reduced (5.0f, 4.0f);
-    auto top = inside.removeFromTop (12.0f);
     g.setColour (colour::dim);
     g.setFont (font (10.0f));
     g.drawText (juce::String (slot + 1), top, juce::Justification::centredLeft);
@@ -59,8 +76,6 @@ void SlotCell::paint (juce::Graphics& g)
     }
     g.drawText (now.group, top.withTrimmedLeft (16.0f), juce::Justification::centredRight, true);
 
-    auto value = inside.removeFromBottom (13.0f);
-    auto name = inside.removeFromBottom (25.0f);
     g.setColour (on ? colour::words : colour::dim);
     g.setFont (font (11.5f));
     g.drawFittedText (now.label, name.toNearestInt(), juce::Justification::centred, 2, 0.9f);
@@ -109,37 +124,25 @@ void SlotCell::paint (juce::Graphics& g)
     g.drawLine ({ knob.getCentre(), tip }, 2.0f);
 }
 
-void SlotCell::menu()
+void SlotCell::mouseMove (const juce::MouseEvent& e)
 {
-    juce::PopupMenu m;
-    const bool mapped = ! now.ids.isEmpty();
-    m.addItem (1, mapped ? "Change..." : "Choose what it moves...", live);
-    m.addItem (2, "Clear", live && mapped);
-    m.addSeparator();
-    m.addItem (3, "Let go: the patch's own value", mapped && now.driven);
-    m.addItem (4, "Take hold at the DAW's value", mapped && ! now.driven);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = SafePointer (this)] (int picked) {
-        if (safe == nullptr)
-            return;
-        auto& link = safe->processor.link();
-        if (picked == 1 && safe->onPick)
-            safe->onPick (safe->slot);
-        else if (picked == 2)
-            link.unmap (safe->slot);
-        else if (picked == 3 || picked == 4)
-            link.setDriven (safe->slot, picked == 4);
-    });
+    setMouseCursor (live && picksAt (e.getPosition()) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
 void SlotCell::mouseDown (const juce::MouseEvent& e)
 {
+    picking = false;
     if (e.mods.isPopupMenu())
     {
-        menu();
+        if (! (hostMenu && hostMenu (processor.slot (slot))) && onPick)
+            onPick (slot);
         return;
     }
+    picking = picksAt (e.getPosition());
     if (now.kind == "toggle" || now.kind == "trigger")
     {
+        if (picking)
+            return;
         auto& p = processor.slot (slot);
         dragging = true;
         p.beginChangeGesture();
@@ -175,7 +178,7 @@ void SlotCell::mouseUp (const juce::MouseEvent& e)
         processor.slot (slot).endChangeGesture();
         dragging = false;
     }
-    else if (now.ids.isEmpty() && ! e.mods.isPopupMenu() && onPick)
+    else if (std::exchange (picking, false) && picksAt (e.getPosition()) && onPick)
         onPick (slot);
 }
 
@@ -190,6 +193,7 @@ Picker::Picker (Processor& p) : processor (p), list ({}, this)
     search.setColour (juce::TextEditor::textColourId, colour::words);
     search.addListener (this);
     list.setRowHeight (24);
+    list.setComponentID ("params");
     list.setColour (juce::ListBox::backgroundColourId, colour::raised);
     addAndMakeVisible (search);
     addAndMakeVisible (list);
@@ -201,6 +205,8 @@ void Picker::open (int i, const View& v)
     slot = i;
     catalog = v.catalog;
     owners = v.owners;
+    used = ! v.slots[(size_t) i].ids.isEmpty();
+    driven = v.slots[(size_t) i].driven;
     slotOf.clear();
     for (int k = 0; k < kSlots; ++k)
         for (auto& id : v.slots[(size_t) k].ids)
@@ -218,6 +224,13 @@ void Picker::close() { setVisible (false); }
 void Picker::filter()
 {
     hits.clear();
+    acts.clear();
+    if (used && search.isEmpty())
+    {
+        acts.push_back (Act::clear);
+        if (driven)
+            acts.push_back (Act::letGo);
+    }
     const auto wanted = juce::StringArray::fromTokens (search.getText(), " ", {});
     if (catalog != nullptr)
         for (size_t i = 0; i < catalog->size(); ++i)
@@ -231,15 +244,23 @@ void Picker::filter()
                 hits.push_back (i);
         }
     list.updateContent();
-    list.selectRow (0);
+    if (acts.empty())
+        list.selectRow (0);
+    else
+        list.deselectAllRows(); // Return clears nothing that was not chosen
     list.repaint();
 }
 
 void Picker::choose (int row)
 {
-    if (! juce::isPositiveAndBelow (row, (int) hits.size()))
+    if (! juce::isPositiveAndBelow (row, getNumRows()))
         return;
-    processor.link().map (slot, (*catalog)[hits[(size_t) row]].id);
+    if (const auto n = (int) acts.size(); row >= n)
+        processor.link().map (slot, (*catalog)[hits[(size_t) (row - n)]].id);
+    else if (acts[(size_t) row] == Act::clear)
+        processor.link().unmap (slot);
+    else
+        processor.link().letGo (slot);
     close();
 }
 
@@ -275,12 +296,26 @@ void Picker::mouseDown (const juce::MouseEvent& e)
 
 void Picker::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
 {
-    if (! juce::isPositiveAndBelow (row, (int) hits.size()))
+    if (! juce::isPositiveAndBelow (row, getNumRows()))
         return;
-    auto& p = (*catalog)[hits[(size_t) row]];
     if (selected)
         g.fillAll (colour::line);
     auto area = juce::Rectangle<int> (w, h).reduced (8, 0);
+    const int n = (int) acts.size();
+    if (row < n)
+    {
+        g.setColour (colour::accent);
+        g.setFont (font (13.0f));
+        g.drawText (acts[(size_t) row] == Act::clear ? "Nothing (clear this slot)" : "Use the patch's own value",
+                    area, juce::Justification::centredLeft, true);
+        if (row == n - 1)
+        {
+            g.setColour (colour::dim);
+            g.drawHorizontalLine (h - 1, 0.0f, (float) w);
+        }
+        return;
+    }
+    auto& p = (*catalog)[hits[(size_t) (row - n)]];
     const auto owner = owners.find (p.id);
     const auto taken = slotOf.find (p.id);
     juce::String right = p.id;
@@ -302,7 +337,31 @@ SetList::SetList (Processor& p) : processor (p), list ({}, this)
 {
     list.setRowHeight (26);
     list.setColour (juce::ListBox::backgroundColourId, colour::ground);
+    list.setComponentID ("patches");
+    list.addMouseListener (this, true);
     addAndMakeVisible (list);
+}
+
+void SetList::hover (int place)
+{
+    if (hovered == place)
+        return;
+    hovered = place;
+    asked = -1;
+    list.repaint();
+}
+
+void SetList::mouseMove (const juce::MouseEvent& e)
+{
+    const auto at = e.getEventRelativeTo (&list).getPosition();
+    const int row = list.getRowContainingPosition (at.x, at.y);
+    hover (juce::isPositiveAndBelow (row, (int) places.size()) ? places[(size_t) row].place : -1);
+}
+
+void SetList::mouseExit (const juce::MouseEvent&)
+{
+    if (! list.isMouseOver (true))
+        hover (-1);
 }
 
 void SetList::show (const View& v)
@@ -331,6 +390,18 @@ void SetList::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool)
     g.setColour (colour::dim);
     g.drawText (juce::String (p.place + 1), area.removeFromLeft (20), juce::Justification::centredLeft);
     g.setFont (font (13.0f));
+    if (p.place == asked)
+    {
+        g.setColour (colour::bad);
+        g.drawText ("Take out", area.removeFromRight (kTakeOut - 10), juce::Justification::centredRight);
+    }
+    else if (p.place == hovered)
+    {
+        const auto cross = area.removeFromRight (kCross - 10).toFloat().withSizeKeepingCentre (8.0f, 8.0f);
+        g.setColour (colour::dim);
+        g.drawLine ({ cross.getTopLeft(), cross.getBottomRight() }, 1.5f);
+        g.drawLine ({ cross.getBottomLeft(), cross.getTopRight() }, 1.5f);
+    }
     g.setColour (here ? colour::accent : colour::words);
     g.drawText (p.name.fromLastOccurrenceOf ("/", false, false), area, juce::Justification::centredLeft, true);
 }
@@ -339,18 +410,30 @@ void SetList::listBoxItemClicked (int row, const juce::MouseEvent& e)
 {
     if (! juce::isPositiveAndBelow (row, (int) places.size()))
         return;
-    const auto p = places[(size_t) row];
-    if (! e.mods.isPopupMenu())
+    if (e.mods.isPopupMenu())
     {
-        processor.choosePatch (p.place);
+        backgroundClicked (e);
         return;
     }
-    juce::PopupMenu m;
-    m.addItem (1, "Take out of the set");
-    m.showMenuAsync (juce::PopupMenu::Options(), [safe = SafePointer (this), place = p.place] (int picked) {
-        if (safe != nullptr && picked == 1)
-            safe->processor.link().removePatch (place);
-    });
+    const int place = places[(size_t) row].place, right = list.getVisibleRowWidth() - e.x;
+    if (place == asked && right < kTakeOut)
+    {
+        asked = -1;
+        processor.link().removePatch (place);
+    }
+    else if (place != asked && right < kCross)
+    {
+        hovered = asked = place;
+        list.repaint();
+    }
+    else
+        processor.choosePatch (place);
+}
+
+void SetList::backgroundClicked (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu() && hostMenu)
+        hostMenu (processor.patch());
 }
 
 // ---- the window ----
@@ -358,11 +441,15 @@ void SetList::listBoxItemClicked (int row, const juce::MouseEvent& e)
 Editor::Editor (Processor& p) : AudioProcessorEditor (p), processor (p), setList (p), picker (p)
 {
     setLookAndFeel (nullptr);
+    const HostMenu menu = [this] (const juce::AudioProcessorParameter& param) { return openHostMenu (param); };
+    setList.hostMenu = menu;
     addAndMakeVisible (setList);
     for (int i = 0; i < kSlots; ++i)
     {
         cells.push_back (std::make_unique<SlotCell> (p, i));
         cells.back()->onPick = [this] (int slot) { pick (slot); };
+        cells.back()->hostMenu = menu;
+        cells.back()->setComponentID ("slot" + juce::String (i + 1));
         addAndMakeVisible (*cells.back());
     }
     for (auto* b : { &add, &takeOver })
@@ -380,6 +467,19 @@ Editor::Editor (Processor& p) : AudioProcessorEditor (p), processor (p), setList
     setSize (920, 560);
     refresh();
     startTimerHz (30);
+}
+
+bool Editor::openHostMenu (const juce::AudioProcessorParameter& param)
+{
+    auto* host = getHostContext();
+    if (host == nullptr)
+        return false;
+    const std::shared_ptr<juce::HostProvidedContextMenu> menu = host->getContextMenuForParameter (&param);
+    if (menu == nullptr || menu->getEquivalentPopupMenu().getNumItems() == 0)
+        return false;
+    hostsMenu = menu;
+    menu->showNativeMenu (getMouseXYRelative()); // last: the host may close this window before it returns
+    return true;
 }
 
 void Editor::pick (int slot)
@@ -449,7 +549,7 @@ void Editor::paint (juce::Graphics& g)
     juce::String said = view.words;
     if (said.isEmpty())
         said = view.link == View::Link::connecting ? "Connecting to Hyperspace"
-                                                   : "Drag a slot, or automate it from the DAW. Right-click for more. "
+                                                   : "Drag a slot, click its name to change it, or right-click it for the DAW's menu. "
                                                      "A slot moves its param in a patch only once the DAW has moved it there.";
     else
         g.setColour (colour::ring);

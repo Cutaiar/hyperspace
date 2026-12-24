@@ -46,6 +46,74 @@ static juce::var viewJson (hs::Processor& p)
     return out;
 }
 
+/** The plugin's window, opened by the first `click`, in a host whose menu for a
+    parameter has one item, or none (`hostmenu`: on, empty, off). */
+struct Window : juce::AudioProcessorEditorHostContext
+{
+    struct Menu : juce::HostProvidedContextMenu
+    {
+        Menu (Window& w, juce::String param) : window (w), name (std::move (param)) {}
+        juce::PopupMenu getEquivalentPopupMenu() const override
+        {
+            juce::PopupMenu m;
+            if (window.kind == "on")
+                m.addItem (1, "Link to controller");
+            return m;
+        }
+        void showNativeMenu (juce::Point<int>) const override { window.opened.add (name); }
+        Window& window;
+        juce::String name;
+    };
+
+    std::unique_ptr<juce::HostProvidedContextMenu> getContextMenuForParameter (const juce::AudioProcessorParameter* q) const override
+    {
+        if (kind == "off")
+            return {};
+        return std::make_unique<Menu> (const_cast<Window&> (*this), q->getName (64));
+    }
+
+    static juce::Component* find (juce::Component& in, const juce::String& id)
+    {
+        if (in.getComponentID() == id)
+            return &in;
+        for (auto* c : in.getChildren())
+            if (auto* got = find (*c, id))
+                return got;
+        return nullptr;
+    }
+
+    /** A click in the part named `id`, `x` and `y` from its top left (from its right and bottom when negative). */
+    void click (hs::Processor& p, const juce::String& id, int x, int y, bool right)
+    {
+        if (editor == nullptr)
+        {
+            editor.reset (p.createEditor());
+            editor->setHostContext (this);
+            editor->setVisible (true);
+        }
+        dynamic_cast<hs::Editor&> (*editor).refresh();
+        auto* part = find (*editor, id);
+        if (part == nullptr || ! part->isVisible())
+            return;
+        const juce::Point<int> at (x < 0 ? part->getWidth() + x : x, y < 0 ? part->getHeight() + y : y);
+        auto* c = part->getComponentAt (at);
+        if (c == nullptr)
+            return;
+        const auto pos = c->getLocalPoint (part, at).toFloat();
+        const auto now = juce::Time::getCurrentTime();
+        const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), pos,
+                                  right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier,
+                                  juce::MouseInputSource::defaultPressure, 0, 0, 0, 0, c, c, now, pos, now, 1, false);
+        c->mouseDown (e);
+        c->mouseUp (e);
+    }
+
+    juce::String kind = "off";
+    juce::StringArray opened;
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
+};
+static std::unique_ptr<Window> window;
+
 static juce::var run (hs::Processor& p, const juce::StringArray& a)
 {
     const auto verb = a[0];
@@ -62,8 +130,8 @@ static juce::var run (hs::Processor& p, const juce::StringArray& a)
         p.link().map (slot, a[2]);
     else if (verb == "unmap")
         p.link().unmap (slot);
-    else if (verb == "drive")
-        p.link().setDriven (slot, a[2] == "on");
+    else if (verb == "letgo")
+        p.link().letGo (slot);
     else if (verb == "add")
         p.link().addPatch();
     else if (verb == "remove")
@@ -82,9 +150,17 @@ static juce::var run (hs::Processor& p, const juce::StringArray& a)
         juce::File (a[1]).loadFileAsData (m);
         p.setStateInformation (m.getData(), (int) m.getSize());
     }
+    else if (verb == "hostmenu")
+        window->kind = a[1];
+    else if (verb == "click")
+        window->click (p, a[1], a[2].getIntValue(), a[3].getIntValue(), a[4] == "right");
+    else if (verb == "menus") // the parameters the host was asked to open its menu for
+        return window->opened;
     else if (verb == "shot")
     {
-        const std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+        // the window `click` opened, as it stands, or else a fresh one
+        const std::unique_ptr<juce::AudioProcessorEditor> fresh (window->editor == nullptr ? p.createEditor() : nullptr);
+        auto* e = fresh != nullptr ? fresh.get() : window->editor.get();
         if (a.size() > 2)
             dynamic_cast<hs::Editor&> (*e).pick (a[2].getIntValue() - 1);
         const auto image = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f);
@@ -101,6 +177,7 @@ int main()
     const juce::ScopedJuceInitialiser_GUI gui;
     const std::unique_ptr<juce::AudioProcessor> made (createPluginFilter());
     auto& p = dynamic_cast<hs::Processor&> (*made);
+    window = std::make_unique<Window>();
     p.prepareToPlay (48000.0, 512);
     std::thread reader ([&p] {
         std::string line;
@@ -113,5 +190,6 @@ int main()
     });
     juce::MessageManager::getInstance()->runDispatchLoop();
     reader.join();
+    window.reset();
     return 0;
 }
