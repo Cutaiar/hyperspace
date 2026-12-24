@@ -1,8 +1,7 @@
-"""A handful of panel tests run again with direct calls into the control
-API, as the app's in-process panel makes them. CI runs the rest of
-tests/panel/ encoded, each call through the wire's JSON
-(tests/conftest.py's `encoded_panel`); these keep the direct path
-exercised there: a write from a knob, ⌘Z under the mouse on and off the
+"""A handful of panel tests run with direct calls into the control API, as
+the app's in-process panel makes them. CI runs the rest of tests/panel/ over
+the real transport (tests/conftest.py's `wired_panel`); these keep the direct
+path exercised there: a write from a knob, ⌘Z under the mouse on and off the
 players board, the patch strip's dirty dot and live edits, and the deck
 pointer moving every read."""
 
@@ -23,7 +22,7 @@ test_moving_the_panels_deck_pointer_moves_everything_it_reads = (
     test_decks.test_moving_the_panels_deck_pointer_moves_everything_it_reads)
 
 
-def test_this_files_panel_clients_call_the_api_directly(encoded_panel):
+def test_this_files_panel_clients_call_the_api_directly(wired_panel):
     from hyperspace import ui_client
 
     assert ui_client.PanelClient.__init__.__module__ == "hyperspace.ui_client"

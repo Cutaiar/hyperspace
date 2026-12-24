@@ -73,40 +73,28 @@ def _frames(reg, p, offset: float, n: int, move) -> None:
 
 # ---- the keys
 
-def test_keys_fire_on_the_edge_from_either_window_with_their_modifiers_unless_imgui_is_typing(fake):
+def test_keys_fire_on_the_edge_from_any_render_window_with_their_modifiers(fake):
     g = app.glfw
-    keys = app.Keys("render", "ctrl")
+    keys = app.Keys("render", ["out2"])
     assert not keys.pressed(g.KEY_B)
     fake.keys.add(("render", g.KEY_B))
     assert keys.pressed(g.KEY_B)
     assert not keys.pressed(g.KEY_B) and keys.down(g.KEY_B)   # held, not re-fired
     fake.keys.clear()
     assert not keys.pressed(g.KEY_B)
-    # the control window counts too — but not while imgui owns the keyboard
-    fake.keys.add(("ctrl", g.KEY_B))
-    keys.typing = True
-    assert not keys.pressed(g.KEY_B)
-    keys.typing = False
-    assert not keys.pressed(g.KEY_B)            # the field's press is no edge once it lets go
-    fake.keys.clear()
-    assert not keys.pressed(g.KEY_B)
-    fake.keys.add(("ctrl", g.KEY_B))
+    fake.keys.add(("out2", g.KEY_B))                          # a later output's window counts too
     assert keys.pressed(g.KEY_B)
-    # Tab is read while a text field is typed into, though not in a menu's search
-    fake.keys.add(("ctrl", g.KEY_TAB))
-    keys.typing = keys.menu = True
-    assert not keys.pressed(g.KEY_TAB)
+    # the control window's keys are its panel's to say (`ui_keys`), never read here
     fake.keys.clear()
-    keys.menu = False
-    assert not keys.pressed(g.KEY_TAB)
-    fake.keys.add(("ctrl", g.KEY_TAB))
-    assert keys.pressed(g.KEY_TAB)
+    keys = app.Keys("render")
+    fake.keys.add(("ctrl", g.KEY_B))
+    assert not keys.pressed(g.KEY_B) and not keys.down(g.KEY_B)
 
-    # the modifiers the table spells, read from either window
+    # the modifiers the table spells, read from any render window
     fake.keys.clear()
-    keys = app.Keys("render", "ctrl")
+    keys = app.Keys("render", ["out2"])
     assert not keys.shift() and not keys.super() and not keys.control()
-    fake.keys.add(("ctrl", g.KEY_RIGHT_SHIFT))
+    fake.keys.add(("out2", g.KEY_RIGHT_SHIFT))
     fake.keys.add(("render", g.KEY_LEFT_SUPER))
     assert keys.shift() and keys.super() and not keys.control()
     fake.keys.add(("render", g.KEY_RIGHT_CONTROL))
@@ -121,7 +109,7 @@ def test_a_keys_hold_time_reads_the_frames_clock(fake):
     """held() is measured on the `now` the loop hands it, not a clock of
     its own: the same instant every other frame reader sees."""
     g = app.glfw
-    keys = app.Keys("render", "ctrl")
+    keys = app.Keys("render")
     assert keys.held(g.KEY_UP, 10.0) == 0.0
     fake.keys.add(("render", g.KEY_UP))
     assert keys.held(g.KEY_UP, 10.0) == 0.0          # the press frame
@@ -162,33 +150,21 @@ def test_no_bare_key_quits_and_cmd_r_restarts_and_claims_rs_edge():
     assert not h.keys.pressed(g.KEY_R)                           # claimed before the table
     log.clear()
     h = _host(log)
-    h.panel.restart_requested = True
+    h.stage.restart()                                           # app.restart, the panel's button
     app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-    assert log[-1] == "restart" and h.panel.restart_requested is False
+    assert log[-1] == "restart" and h.stage.restart_requested is False
 
 
-def test_cmd_brackets_walk_the_pages_visited():
-    """⌘[ / ⌘] walk `ui.PageHistory` as a browser's back and forward do:
-    a visit made after going back drops the forward run."""
+def test_the_panels_chords_in_a_render_window_are_claimed_from_the_table():
+    """⌘V and ⌘[ / ⌘] are the panel's chords: pressed with ⌘ in a render
+    window their edges are taken before the table's rows, so brightness (the
+    bare [ ]) never hears them; bare, they are the table's."""
     g = app.glfw
-    log: list[str] = []
-    h = _host(log)
-    for page in (4, 8):                     # the rail: view → camera → routing
-        h.panel.page = page
-        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-
-    def press(key: int) -> int:
-        h.keys.super = lambda: True
-        h.keys.pressed = lambda k: k == key
-        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-        return h.panel.page
-    assert press(g.KEY_LEFT_BRACKET) == 4
-    assert press(g.KEY_LEFT_BRACKET) == 1
-    assert press(g.KEY_LEFT_BRACKET) == 1           # the oldest: nothing further back
-    assert press(g.KEY_RIGHT_BRACKET) == 4
-    h.panel.page = 2                                # a new visit…
-    assert press(g.KEY_RIGHT_BRACKET) == 2          # …and routing is no longer forward
-    assert press(g.KEY_LEFT_BRACKET) == 4
+    for key in (g.KEY_V, g.KEY_LEFT_BRACKET, g.KEY_RIGHT_BRACKET):
+        for sup in (True, False):
+            h = _host([], pressed={key}, super_=sup)
+            app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+            assert h.keys.pressed(key) is not sup, (key, sup)
 
 
 @pytest.mark.parametrize("performer", [True, False], ids=["performer", "no-performer"])
