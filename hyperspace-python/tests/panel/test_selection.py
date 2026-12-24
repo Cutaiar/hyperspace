@@ -13,7 +13,6 @@ from support.graph_edit import panel_edit
 from support.pad_learn import ScriptedPad
 from support.ui_pane import _st
 from support.ui_shell import answered, build_rig, frame
-from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.wire import settled
 
 from hyperspace import (
@@ -490,14 +489,16 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     assert calls == []
 
 
-def test_every_attribute_app_frame_reads_is_a_real_panels(shell_rig):  # noqa: F811
-    """`app.frame` reads the panel through `h.panel.<name>`; a name only a stub has must fail
-    here, against the real Panel the app builds."""
+def test_app_frame_reads_the_stage_and_no_panel_object():
+    """`app.frame` reads no panel: what it takes from the panel reaches it
+    over the panel's client (its keys, ``app.restart``), and what it reads of
+    the engine's stage is a name `app.Stage` has, which a stub alone would not
+    prove."""
     tree = ast.parse(inspect.getsource(app.frame))
-    names = {n.attr for n in ast.walk(tree)
+    reads = {(n.value.attr, n.attr) for n in ast.walk(tree)
              if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Attribute)
-             and n.value.attr == "panel" and isinstance(n.value.value, ast.Name)
-             and n.value.value.id == "h"}
-    assert names
-    missing = sorted(n for n in names if not hasattr(shell_rig.panel, n))
-    assert not missing, f"app.frame reads h.panel.{missing} that Panel never sets"
+             and isinstance(n.value.value, ast.Name) and n.value.value.id == "h"}
+    assert not {a for o, a in reads if o == "panel"} and "panel" not in app.Host.__dataclass_fields__
+    staged = {a for o, a in reads if o == "stage"}
+    assert staged
+    assert not staged - set(app.Stage.__dataclass_fields__)

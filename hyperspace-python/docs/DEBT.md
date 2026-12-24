@@ -170,8 +170,8 @@ fix deletes the entry and its pointers.
 ### engine-builds-panel-object
 
 - **Where:** `hyperspace/app.py:main` (`panel_setup`, `draw_panel`, `_no_panel`, the loop's imgui frame; `--panel process`, `--panel none`, `--no-window`)
-- **What it does now:** an engine with no control window drawn here (`--panel process`, `--panel none`, `--no-window`) does not draw the panel (an empty imgui frame, never rendered to the window, no swap, `Host.draw_panel` a no-op), but still builds `ui.Panel`, its in-process `PanelClient` session, the imgui context and the hidden control window: the engine's own objects hang off the panel (the displays' rows, the outputs, the recorder, GRAPH's preview and monitor, the canvas tap, the playlist) and `app.frame` reads it (the panel's key rows, ⌘[ / ⌘], a paste, `restart_requested`).
-- **The proper fix:** those objects on an engine-side holder that the surface reads, what `frame` reads of the panel object moved to the engine or to the panel client, and no `ui.Panel`, control window or imgui built at all with no panel drawn here.
+- **What it does now:** an engine with no control window drawn here (`--panel process`, `--panel none`, `--no-window`) does not draw the panel (an empty imgui frame, never rendered to the window, no swap, `Host.draw_panel` a no-op), but still builds `ui.Panel`, its in-process `PanelClient` session, the imgui context and the hidden control window. The engine's own objects are on `app.Stage` and `app.frame` reads no panel object; the panel is still what `Deck.build`'s hooks and the loop's hot-reload targets are written around.
+- **The proper fix:** no `ui.Panel`, client session, control window or imgui built at all with no panel drawn here.
 - **Cost while it stays:** memory and startup time for a panel no one sees; its idle session takes the client id `panel`, so a panel process is `panel.2` and `hyperspace engine status` lists the engine's own panel session though nothing draws it; the hidden control window is on macOS's window list
 
 ### cli-publish-unconfirmed
@@ -296,16 +296,16 @@ fix deletes the entry and its pointers.
 ### panel-keys-read-in-step-2
 
 - **Where:** `hyperspace/surface/wire/server.py:Server._handle` (its ``keys`` op), `hyperspace/app.py:Keys.begin`
-- **What it does now:** a panel in another process sends its window's keys as a ``keys`` message; the server reads it with every other request, in the scene-setter slot (`ControlDevice.poll`, step 2), and keeps it on the session; `Keys.begin` reads it at the next frame's step 1. So a key pressed in a panel window reaches the key rows up to one engine frame later than the same key in the app's own control window, which `Keys` polls at step 1.
+- **What it does now:** a panel in another process sends its window's keys as a ``keys`` message; the server reads it with every other request, in the scene-setter slot (`ControlDevice.poll`, step 2), and keeps it on the session; `Keys.begin` reads it at the next frame's step 1. So a key pressed in a panel window reaches the key rows up to one engine frame later than the same key in the panel drawn in the app's own process, whose keys the host says ahead of the frame.
 - **The proper fix:** read the ``keys`` messages that have arrived ahead of step 1 (a read of the command socket before the key rows, taking only ``keys`` and leaving the rest for step 2), or a socket of their own read there.
 - **Cost while it stays:** a panel process's key rows fire about a frame (16 ms at 60 Hz) later than the in-process panel's.
 
 ### output-window-keys-miss-panel-rows
 
-- **Where:** `hyperspace/ui_keys.py:frame`, `hyperspace/app.py:frame` (its `ui_keys.claim(h.panel, keys)` with no panel)
-- **What it does now:** a panel in another process hears only its own window's keys: its own rows (H the panel, the number row, ``-`` and ``=``, Tab the other deck, ⌘K), its page history (⌘[ / ⌘]) and ⌘V hear nothing pressed in an output window, which in the app's own process they do, since `app.Keys` reads every window. The engine still claims ⌘V and ⌘[ / ⌘] pressed in an output window, so brightness never hears them; they do nothing.
+- **Where:** `hyperspace/ui_keys.py:frame`, `hyperspace/app.py:frame` (its claim of `surface.keys.PANEL_CHORDS`)
+- **What it does now:** a panel, in another process or in the app's own, hears only its own window's keys: its own rows (H the panel, the number row, ``-`` and ``=``, Tab the other deck, ⌘K), its page history (⌘[ / ⌘]) and ⌘V hear nothing pressed in an output window. The engine still claims ⌘V and ⌘[ / ⌘] pressed in an output window, so brightness never hears them; they do nothing.
 - **The proper fix:** the engine says the presses made in its output windows as events (key, modifiers), and the panel hears them through its client as it hears the desk's presses (`PanelClient.take_presses`), its rows and chords settled as they are for its own window's.
-- **Cost while it stays:** with the panel in its own process, a person with an output window focused must click the panel's window before its keys work.
+- **Cost while it stays:** a person with an output window focused must click the panel's window before its keys work.
 
 ### panel-paste-writes-the-media-folder
 

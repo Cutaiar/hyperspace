@@ -15,8 +15,8 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 from PIL import Image
-from support import wire
 from support.undo import boot
+from support.wire import over_wire  # noqa: F401
 
 from hyperspace import surface, ui_client
 from hyperspace.library import thumb_path
@@ -117,6 +117,9 @@ class Preview:
         self.wanted += 1
 
 
+pytestmark = pytest.mark.usefixtures("over_wire")
+
+
 def _rig(tmp_path, ctx, panels: int = 1):
     r = boot(tmp_path / "home")
     r.ctx = ctx
@@ -129,13 +132,14 @@ def _rig(tmp_path, ctx, panels: int = 1):
     r.api.preview = Preview(ctx)
     r.loop = R.Loopback(r.clock)
     r.api.shared = S.Shared(r.loop.out, kind=R.LoopOut.kind, clock=r.clock)
+    r.shared = []
+    real = r.api.share_picture
+    r.api.share_picture = lambda *a, **k: r.shared.append(a[1]) or real(*a, **k)
     r.panels = []
     for _ in range(panels):
         pics = R.Pictures(r.loop.source, ctx=ctx, clock=r.clock)
-        traffic = wire.Traffic()
-        pc = ui_client.PanelClient(wire.Encoded(r.api, traffic), wire.EncodedDevice(r.cd, traffic),
-                                   pictures=pics)
-        r.panels.append(NS(pc=pc, pics=pics, traffic=traffic))
+        pc = ui_client.PanelClient(r.api, r.cd, pictures=pics)
+        r.panels.append(NS(pc=pc, pics=pics))
     return r
 
 
@@ -148,6 +152,8 @@ def _frames(r, n, pages=None):
             if pages is not None:
                 pages(p.pc)
             p.pc.frame()
+        for p in r.panels:
+            p.pc.device.poll(DT, r.clock.t)     # what it has just sent, delivered and read
         r.api.shared.frame(r.ctx)
         patchpics.wait(r.api)
 
@@ -190,7 +196,7 @@ def test_each_kind_is_drawn_in_a_panel_process_with_something_in_it(tmp_path, ct
     _frames(r, 30, page)
     p = r.panels[0]
     assert got is not None, f"{kind}: nothing drawn"
-    assert "share_picture" in p.traffic.by
+    assert r.shared
     seen = _texels(p.pics, got)
     assert seen.size and seen[..., :3].max() > 0
 
@@ -208,6 +214,7 @@ def test_the_backdrop_is_output_1s_picture_while_the_deck_is_on_air_and_its_canv
         r.clock.t += DT
         page(r.panels[0].pc)
         r.panels[0].pc.frame()
+        r.panels[0].pc.device.poll(DT, r.clock.t)
         pic = r.api.shared.onair(ctx, lambda c: None)
         if pic is not None:
             pic.publish(out1, r.clock.t)
@@ -232,7 +239,7 @@ def test_a_glyph_is_drawn_by_the_panel_itself_and_asks_the_engine_nothing(tmp_pa
         _frames(r, 1, page)
         time.sleep(0.01)
     p = r.panels[0]
-    assert got is not None and "share_picture" not in p.traffic.by
+    assert got is not None and not r.shared
     assert r.api.shared.asked == {} and r.loop.servers == {}
     assert _texels(p.pics, got)[..., 3].max() > 0           # white, the glyph its alpha
 
