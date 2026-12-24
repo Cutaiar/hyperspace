@@ -15,6 +15,7 @@ absolute paths, so also after the checkout moves."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import plistlib
 import shutil
@@ -165,18 +166,29 @@ def build(kind: str) -> Path:
     return bundle
 
 
+def remove() -> None:
+    """Remove the two bundles, every Python version's, and the folders that
+    leaves empty. Whatever else is under ``apps`` stays."""
+    apps = macapp.apps_dir().parent
+    for name in macapp.NAMES.values():
+        for found in apps.glob(f"*/{name}.app"):
+            shutil.rmtree(found)
+    for folder in [*apps.glob("*"), apps]:
+        with contextlib.suppress(OSError):      # not empty, or not there
+            folder.rmdir()
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--remove", action="store_true", help="remove the bundles instead")
     args = p.parse_args(argv)
-    apps = macapp.apps_dir().parent          # every version's
-    shutil.rmtree(apps, ignore_errors=True)
-    if args.remove:
-        print(f"removed {apps}")
-        return 0
     if sys.prefix == sys.base_prefix:
         raise SystemExit("run it in the project's environment: uv run python tools/make_apps.py")
+    remove()
+    if args.remove:
+        print("removed the app bundles")
+        return 0
     for kind in macapp.NAMES:
         print(build(kind))
     return 0
