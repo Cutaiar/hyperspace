@@ -1,0 +1,710 @@
+bringing up nodes...
+bringing up nodes...
+
+..........ss.........................................sssss.....s........ [  0%]
+.......ss..........s...........ss.s...........s....s..s.........s......s [  1%]
+.....s..s....s......s.s....s..s...........s..s.....s....s...s......s.... [  2%]
+.s....s..s.....................ss......s....s..s......s..s....s.....s... [  2%]
+s..s.s.....ss.s.ss.s..s..s.....ss.s.s..ss...s....s...s....s..s.....sss.. [  3%]
+..s....s..sss.......sss.....s..s...s.s....s...s.......sss...s........sss [  4%]
+s......s.....sss..s..............ss..s.......sss...........s.....s.s.... [  4%]
+..s...s.......s...s....s...ss....s...............ssssssss............... [  5%]
+......ss...s........s...s.......ss..s.....ss...ss.........ss............ [  6%]
+........................................................................ [  7%]
+.........F.............................................................. [  7%]
+........................................................................ [  8%]
+...................................s.................................... [  9%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+........................................................................ [ 24%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 29%]
+........................................................................ [ 30%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 36%]
+........................................................................ [ 37%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 39%]
+....F................................................................... [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 42%]
+........................................................................ [ 42%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+..............................................................F......... [ 47%]
+........................................................................ [ 47%]
+........................................................................ [ 48%]
+........................................................................ [ 49%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 54%]
+........................................................................ [ 54%]
+........................................................................ [ 55%]
+...........F......................F..................................... [ 56%]
+........................F............................................... [ 57%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+..........sss.s.s...s...s...s.........sss.....sssssssssssssssss..sss...s [ 59%]
+..s.ss.s..s........s.....s..F......................s.sssssss............ [ 60%]
+........................................................................ [ 61%]
+........................................................................ [ 62%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+...................................................................s.... [ 64%]
+.....s.......s.........................................................s [ 65%]
+sss.ssssssssssssssss..s...sssss.....sssssssss..s..sss.s.ss......s....... [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 67%]
+...................................................ssss...s........s..s. [ 68%]
+s.s.ss......s.s...s...ss...s......s.s.s....s.s.......ssss....s...s..s.s. [ 69%]
+s..s.s....s..s...s..s...s..s.ss...s.s..s..s.ss.....ss.....s.....sssssss. [ 69%]
+......s................................................................. [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 72%]
+........................................................................ [ 73%]
+........................................................................ [ 74%]
+........................................................F............... [ 74%]
+.....F.......................................F.......................... [ 75%]
+........................................F............................... [ 76%]
+..............................F......................................... [ 77%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 79%]
+........................................................................ [ 79%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+.................................................s...................... [ 82%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 84%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+..........................................F............F................ [ 89%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 92%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 97%]
+........................................................................ [ 97%]
+.............sssssssssssssssssssss...................................... [ 98%]
+........................................................................ [ 99%]
+................................................[gw4] node down: Not properly terminated
+F..........................                                              [100%]
+=================================== FAILURES ===================================
+________ test_a_process_that_will_not_start_is_said_and_the_app_goes_on ________
+[gw13] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1168778c0>
+capfd = <_pytest.capture.CaptureFixture object at 0x117ab2fd0>
+
+    def test_a_process_that_will_not_start_is_said_and_the_app_goes_on(monkeypatch, capfd):
+        monkeypatch.setattr(filewatch, "_watch", None)
+        monkeypatch.setattr(filewatch.sys, "executable", "/no/such/python")
+        w = filewatch.start(PERIOD)
+        until(lambda: not w.up)
+>       assert "did not start" in capfd.readouterr().err
+E       AssertionError: assert 'did not start' in ''
+E        +  where '' = CaptureResult(out='', err='').err
+E        +    where CaptureResult(out='', err='') = readouterr()
+E        +      where readouterr = <_pytest.capture.CaptureFixture object at 0x117ab2fd0>.readouterr
+
+tests/host/test_file_watch.py:258: AssertionError
+______ test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole _______
+[gw12] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+rig = (<function rig.<locals>.hs at 0x121c907d0>, PosixPath('<tmp>'), PosixPath('<tmp>'))
+
+    @pytest.mark.slow
+    @pytest.mark.timeout(UP_S + 4 * ASK_S)
+    def test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole(rig):
+        hs, base, home = rig
+        pid = _started(hs("engine", "start", "--no-window", "--wait", str(UP_S), timeout=UP_S + 10), base)
+        log = home / "stall.log"
+        for n in (1, 2):                                  # the second while the engine moves the first
+            os.kill(pid, signal.SIGUSR1)
+            end = time.monotonic() + ASK_S
+            while time.monotonic() < end and log.read_text().count("Current thread") < n:
+                time.sleep(0.05)
+        text = log.read_text()
+        assert text.count("Current thread") == 2 and daemon.alive(pid), text[-2000:]
+>       assert all(ln.startswith(("Current thread", "Thread 0x", "  File ", "  <", "<")) or not ln
+                   for ln in text.splitlines()), text[-2000:]
+E       AssertionError: e "/opt/homebrew/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/threading.py", line 670 in wait
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/watchdog.py", line 314 in _run
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/threading.py", line 1024 in run
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/threading.py", line 1082 in _bootstrap_inner
+E           File "/opt/homebrew/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/threading.py", line 1044 in _bootstrap
+E         
+E         Current thread 0x00000001f6636180 [Hyperspace] (most recent call first):
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/zmq/sugar/socket.py", line 813 in recv_multipart
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/surface/wire/server.py", line 583 in serve
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/surface/wire/server.py", line 1058 in poll
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/devices.py", line 2738 in <lambda>
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/devices.py", line 2635 in _guard
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/devices.py", line 2738 in poll
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/app.py", line 2236 in frame
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/app.py", line 3229 in main
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/app.py", line 3288 in run
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/cli.py", line 706 in run
+E           File "~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/hyperspace", line 10 in <module>
+E         
+E       assert False
+E        +  where False = all(<generator object test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole.<locals>.<genexpr> at 0x11bc5b4c0>)
+
+tests/host/test_engine.py:172: AssertionError
+____ test_a_frames_reads_of_keys_mouse_and_windows_never_let_go_of_the_lock ____
+[gw13] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+window = <ctypes.LP__GLFWwindow object at 0x1185a3650>
+lib = <CDLL '~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/imgui_bundle/libglfw.3.dylib', handle 7fb81310 at 0x10cbb0190>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x11d7e4b40>
+
+    @pytest.mark.live
+    def test_a_frames_reads_of_keys_mouse_and_windows_never_let_go_of_the_lock(window, lib, monkeypatch):
+        glfw = app.glfw
+        glfwreads.hold(glfw)
+        called: list[str] = []
+    
+        class Heard:
+            def __getattr__(self, name):
+                fn = getattr(lib, name)
+                called.append(name)
+                return fn
+    
+        from imgui_bundle import imgui
+    
+        from hyperspace.imgui_gl import ControlRenderer
+    
+        ctx = imgui.create_context()
+        try:
+            monkeypatch.setattr(glfw, "_glfw", Heard())
+            keys = app.Keys(window, window, more=(window,))
+            keys.begin()
+            for k in (glfw.KEY_R, glfw.KEY_F1, glfw.KEY_UP):
+                assert not keys.pressed(k) and not keys.shift() and keys.held(k, 1.0) == 0.0
+            backend = GlfwBackend(glfw)
+            out = Output(window, backend, allowed=True)
+            out.apply()
+            called.clear()
+            out.apply()
+            assert backend.window_state(window)["framebuffer"][0] > 0
+            ControlRenderer.process_inputs(SimpleNamespace(window=window, io=imgui.get_io(), _gui_time=None))
+            for k in (glfw.KEY_R, glfw.KEY_F1, glfw.KEY_UP):
+                keys.pressed(k)
+            assert {"glfwGetKey", "glfwGetWindowSize", "glfwGetFramebufferSize"} <= set(called)
+>           assert [n for n in called if isinstance(getattr(lib, n), ctypes._CFuncPtr)
+                    and not glfwreads.held(getattr(lib, n))] == []
+E                   AssertionError: assert ['glfwGetCocoaWindow'] == []
+E                     
+E                     Left contains one more item: 'glfwGetCocoaWindow'
+E                     Use -v to get more diff
+
+tests/host/test_glfw_reads.py:123: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[segment-motion|present] _
+[gw10] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+tool_ctx = <moderngl.Context object at 0x118e78550>
+job_id = 'segment-motion|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['segment-mot...|scene+hands'] == ['segment-mot...through', ...]
+E         
+E         At index 0 diff: 'segment-motion|present|none' != 'segment-motion|present|hands'
+E         Right contains 6 more items, first extra item: 'segment-motion|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[through-one-output|present] _
+[gw10] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+tool_ctx = <moderngl.Context object at 0x118e78550>
+job_id = 'through-one-output|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['through-one...|scene+hands'] == ['through-one...through', ...]
+E         
+E         At index 0 diff: 'through-one-output|present|none' != 'through-one-output|present|hands'
+E         Right contains 6 more items, first extra item: 'through-one-output|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-faces|present] _
+[gw10] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+tool_ctx = <moderngl.Context object at 0x118e78550>
+job_id = 'resize-faces|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['resize-face...|scene+hands'] == ['resize-face...through', ...]
+E         
+E         At index 0 diff: 'resize-faces|present|none' != 'resize-faces|present|hands'
+E         Right contains 6 more items, first extra item: 'resize-faces|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_a_panel_killed_mid_stream_leaves_the_frames_and_the_engine_whole_and_comes_back _
+[gw13] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+running = (<support.wire.Engine object at 0x11ce38a50>, <hyperspace.panelwatch.Watch object at 0x107217a10>)
+
+    @pytest.mark.timeout(3 * WAIT_S)
+    def test_a_panel_killed_mid_stream_leaves_the_frames_and_the_engine_whole_and_comes_back(running):
+        eng, watch = running
+        watch.start()
+        first = _until(lambda: _panel_landed(eng, set()))
+        with eng.held():
+            assert (first, "drag") in eng.api.__dict__.get("gestures", {})      # its gesture is open
+            sessions = {s.client.id: s.ident for s in eng.control.io.sessions.values()}
+        _until(lambda: _keys_of(eng).get(first))
+        assert first in sessions
+        pid = watch.read()["pid"]
+        with eng.held():
+            k = len(eng.stamps)
+        os.kill(pid, signal.SIGKILL)
+    
+        # the watch says the crash and starts another, which says hello and lands
+        second = _until(lambda: _panel_landed(eng, {first}))
+        got = watch.read()
+        assert got["state"] == panelwatch.RUNNING and got["pid"] != pid and got["restarts"] == 1
+        # its session ended with nothing of it held
+        _until(lambda: first not in eng.api.clients)
+        with eng.held():
+            api = eng.api
+            assert not [key for key in api.__dict__.get("gestures", {}) if key[0] == first]
+            assert not [w for w in eng.clients.waiting if w[0].id == first]
+            assert sessions[first] not in eng.control.io.sessions
+            assert (second, "drag") in api.__dict__.get("gestures", {})
+        _until(lambda: _keys_of(eng).get(second))
+        held = _keys_of(eng)
+        assert first not in held and held[second] == frozenset({HELD})     # the dead panel's B let go
+        with eng.held():
+            states = [e["state"] for e in api.watched.log if e.get("kind") == "panel"]
+            killed = next(e for e in api.watched.log if e.get("kind") == "panel" and e["state"] == "exited")
+            stamps = eng.stamps[k - 1:]
+        assert states == ["started", "exited", "restarted"], states
+        assert killed["pid"] == pid and killed["signal"] == "SIGKILL"
+        # and the frames never stopped
+        gaps = [b - a for a, b in itertools.pairwise(stamps)]
+>       assert len(gaps) > 50 and max(gaps) < GAP_S, f"worst gap {max(gaps) * 1000:.1f} ms"
+E       AssertionError: worst gap 87.5 ms
+E       assert (43 > 50)
+E        +  where 43 = len([0.02090791699993133, 0.014821875000052387, 0.018083124999975553, 0.01393750000079308, 0.008746166999117122, 0.005498875000739645, ...])
+
+tests/host/test_panel_killed.py:115: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[hands-glass-only|present] _
+[gw0] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+tool_ctx = <moderngl.Context object at 0x11cab9a50>
+job_id = 'hands-glass-only|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['hands-glass...|scene+hands'] == ['hands-glass...through', ...]
+E         
+E         At index 0 diff: 'hands-glass-only|present|none' != 'hands-glass-only|present|hands'
+E         Right contains 6 more items, first extra item: 'hands-glass-only|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[channel-out-only|present] _
+[gw0] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+tool_ctx = <moderngl.Context object at 0x11cab9a50>
+job_id = 'channel-out-only|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['channel-out...|scene+hands'] == ['channel-out...through', ...]
+E         
+E         At index 0 diff: 'channel-out-only|present|none' != 'channel-out-only|present|hands'
+E         Right contains 6 more items, first extra item: 'channel-out-only|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-crop|present] _
+[gw0] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+tool_ctx = <moderngl.Context object at 0x11cab9a50>
+job_id = 'resize-crop|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['resize-crop...|scene+hands'] == ['resize-crop...through', ...]
+E         
+E         At index 0 diff: 'resize-crop|present|none' != 'resize-crop|present|hands'
+E         Right contains 6 more items, first extra item: 'resize-crop|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[mask-as-picture|present] _
+[gw0] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+tool_ctx = <moderngl.Context object at 0x11cab9a50>
+job_id = 'mask-as-picture|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['mask-as-pic...|scene+hands'] == ['mask-as-pic...through', ...]
+E         
+E         At index 0 diff: 'mask-as-picture|present|none' != 'mask-as-picture|present|hands'
+E         Right contains 6 more items, first extra item: 'mask-as-picture|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[cut-out|present] _
+[gw0] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+tool_ctx = <moderngl.Context object at 0x11cab9a50>, job_id = 'cut-out|present'
+tmp_path = PosixPath('<tmp>')
+
+    @pytest.mark.slow
+    @pytest.mark.parametrize("job_id", _job_ids())
+    def test_every_fixture_patch_draws_its_golden_frame_byte_for_byte(tool_ctx, job_id, tmp_path):
+        """A frame drawn twice through `render_offscreen` is the same picture,
+        on any renderer. Then each fixture in each state, one job per test, on
+        the goldens' renderer: every full-resolution frame's SHA-256 is its
+        golden's, and the job drew exactly its golden entries."""
+        exact = tool_ctx
+        exact.__enter__()
+        s = faces_view(mode=1, nodes={SHAPE: ShapeState.at(form=3, ang=list(VIEW["ang"]), faces=True)})
+        once = render_offscreen(s, 320, 200, ctx=exact)
+        assert once.max() > 0
+        assert np.array_equal(once, render_offscreen(s, 320, 200, ctx=exact))
+        doc = _on_the_gate(exact)
+        tool = _tool()
+        job = next(j for j in tool.jobs() if j.id == job_id)
+        want = {f"{e['preset']}|{e['hands']}|{e['state']}": e for e in doc["goldens"]
+                if f"{e['preset']}|{e['hands']}" == job_id}
+        shots, said = tool.run_job(job, keep=tool.moved_only(doc))
+        assert [s.key for s in shots if s.key not in want] == [], "frames with no golden"
+>       assert sorted(s.key for s in shots) == sorted(want), "goldens not drawn"
+E       AssertionError: goldens not drawn
+E       assert ['cut-out|pre...|scene+hands'] == ['cut-out|pre...through', ...]
+E         
+E         At index 0 diff: 'cut-out|present|none' != 'cut-out|present|hands'
+E         Right contains 6 more items, first extra item: 'cut-out|present|none'
+E         Use -v to get more diff
+
+tests/render/test_golden_frames.py:112: AssertionError
+_ test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits __
+[gw10] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+served = <support.wire.Engine object at 0x117e82900>
+tmp_path = PosixPath('<tmp>')
+gl_window_ok = None
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1190a2dd0>
+
+    def test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits(
+            served, tmp_path, gl_window_ok, monkeypatch):
+        monkeypatch.setattr(remote, "LOST_S", 1.0)
+        gone = []
+    
+        def keys(win, panel):
+            if host.frames == 5 and not gone:
+                gone.append(True)
+                served.close()                 # the engine stops: no more answers, its files removed
+    
+        host = panelmain.PanelHost(served.dir, supervised=True, keys=keys)
+        assert panelmain.main(["--dir", str(served.dir), "--frames", "100000"], host=host) == panelmain.GONE
+>       assert gone and host.quitting and host.frames < 100000
+E       assert ([])
+
+tests/surface/test_panel_process.py:139: AssertionError
+_______________________ test_no_new_complaint_in_the_app _______________________
+[gw2] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+
+    @pytest.mark.slow
+    @pytest.mark.timeout(300)
+    def test_no_new_complaint_in_the_app():
+        """The rule itself. 12-22 s of one worker on the Mac, under the fast tier's other workers."""
+        sync = ratchet.sync_of()
+        if sync == "mixed":
+            pytest.skip("a mixed sync can't be judged: see the tool's sync_of")
+        try:
+            report = ratchet.run_pyright()
+        except ratchet.Unjudged as e:
+            if os.environ.get("CI"):        # CI is where the rule holds: never skip it away there
+                raise
+            pytest.skip(f"pyright can't run here: {e}")
+        pin, baseline = ratchet.read(ratchet.BASELINE)
+        assert report.version == pin, "the pin and the baseline disagree: see the tool's docstring"
+        grown, gone = ratchet.compare(ratchet.limits(baseline, sync), report.counts())
+>       assert not grown, "new type complaints:\n" + "\n".join(ratchet.describe_new(grown, report))
+E       AssertionError: new type complaints:
+E         hyperspace/pinch.py: reportAttributeAccessIssue: 3, baseline 2
+E           hyperspace/pinch.py:74: "NSEvent" is unknown import symbol
+E           hyperspace/pinch.py:74: "NSEventMaskMagnify" is unknown import symbol
+E           hyperspace/pinch.py:74: "NSEventMaskScrollWheel" is unknown import symbol
+E       assert not [('hyperspace/pinch.py', 'reportAttributeAccessIssue', 2, 3)]
+
+tests/contracts/test_type_ratchet.py:148: AssertionError
+_______________________ tests/render/test_shape_store.py _______________________
+[gw4] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
+worker 'gw4' crashed while running 'tests/render/test_shape_store.py::test_every_shape_reads_back_as_it_is_built'
+=============================== warnings summary ===============================
+tests/host/test_file_watch.py::test_a_process_that_will_not_start_is_said_and_the_app_goes_on
+  ~/antigrav_repos/hyperspace/hyperspace-python/.venv/lib/python3.14/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread file-watch
+  
+  Traceback (most recent call last):
+    File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/filewatch.py", line 205, in _run
+      proc: Any = subprocess.Popen(
+                  ~~~~~~~~~~~~~~~~^
+          [sys.executable, "-I", "-S", os.path.abspath(__file__), str(os.getpid()), str(self.period)],
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+          stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/opt/homebrew/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 1039, in __init__
+      self._execute_child(args, executable, preexec_fn, close_fds,
+      ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                          pass_fds, cwd, env,
+                          ^^^^^^^^^^^^^^^^^^^
+      ...<5 lines>...
+                          gid, gids, uid, umask,
+                          ^^^^^^^^^^^^^^^^^^^^^^
+                          start_new_session, process_group)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/opt/homebrew/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/subprocess.py", line 1990, in _execute_child
+      raise child_exception_type(errno_num, err_msg, err_filename)
+  FileNotFoundError: [Errno 2] No such file or directory: '/no/such/python'
+  
+  During handling of the above exception, another exception occurred:
+  
+  Traceback (most recent call last):
+    File "/opt/homebrew/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "/opt/homebrew/Cellar/python@3.14/3.14.4/Frameworks/Python.framework/Versions/3.14/lib/python3.14/threading.py", line 1024, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/filewatch.py", line 210, in _run
+      self._lost(f"did not start ({e})")
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+    File "~/antigrav_repos/hyperspace/hyperspace-python/hyperspace/filewatch.py", line 244, in _lost
+      print(f"file watch: its process {why}; the frame looks for edits itself", file=sys.stderr, flush=True)
+      ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  OSError: [Errno 9] Bad file descriptor
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/host/test_file_watch.py::test_a_process_that_will_not_start_is_said_and_the_app_goes_on
+FAILED tests/host/test_engine.py::test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole
+FAILED tests/host/test_glfw_reads.py::test_a_frames_reads_of_keys_mouse_and_windows_never_let_go_of_the_lock
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[segment-motion|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[through-one-output|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-faces|present]
+FAILED tests/host/test_panel_killed.py::test_a_panel_killed_mid_stream_leaves_the_frames_and_the_engine_whole_and_comes_back
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[hands-glass-only|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[channel-out-only|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-crop|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[mask-as-picture|present]
+FAILED tests/render/test_golden_frames.py::test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[cut-out|present]
+FAILED tests/surface/test_panel_process.py::test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits
+FAILED tests/contracts/test_type_ratchet.py::test_no_new_complaint_in_the_app
+FAILED tests/render/test_shape_store.py::test_every_shape_reads_back_as_it_is_built
+15 failed, 9759 passed, 309 skipped, 1 warning in 215.49s (0:03:35)

@@ -1,0 +1,54 @@
+harness: {"turn": 1}
+harness: {"section": "selection", "first_reads": 0, "longest_ms": 18.2, "settled_ms": 0.0}
+harness: {"turn": 1}
+harness: {"section": "loadable", "first_reads": 5, "longest_ms": 106.2, "settled_ms": 106.1}
+harness: {"turn": 1}
+harness: {"section": "seq", "first_reads": 6, "longest_ms": 72.0, "settled_ms": 120.9}
+harness: {"turn": 1}
+harness: {"section": "hands", "first_reads": 8, "longest_ms": 100.4, "settled_ms": 151.1}
+harness: {"turn": 1}
+harness: {"section": "routing", "first_reads": 4, "longest_ms": 63.5, "settled_ms": 110.7}
+harness: {"turn": 1}
+harness: {"section": "audio", "first_reads": 3, "longest_ms": 49.9, "settled_ms": 82.7}
+harness: {"turn": 1}
+harness: {"section": "output", "first_reads": 7, "longest_ms": 83.5, "settled_ms": 161.7}
+harness: {"turn": 1}
+harness: {"section": "system", "first_reads": 5, "longest_ms": 80.5, "settled_ms": 130.5}
+harness: {"turn": 1}
+harness: {"section": "players", "first_reads": 1, "longest_ms": 35.6, "settled_ms": 35.6}
+harness: {"turn": 2}
+harness: {"section": "selection", "first_reads": 0, "longest_ms": 18.3, "settled_ms": 0.0}
+harness: {"turn": 2}
+harness: {"section": "loadable", "first_reads": 3, "longest_ms": 78.5, "settled_ms": 78.4}
+harness: {"turn": 2}
+harness: {"section": "seq", "first_reads": 4, "longest_ms": 66.5, "settled_ms": 132.6}
+harness: {"turn": 2}
+harness: {"section": "hands", "first_reads": 5, "longest_ms": 83.6, "settled_ms": 143.5}
+harness: {"turn": 2}
+harness: {"section": "routing", "first_reads": 2, "longest_ms": 50.1, "settled_ms": 82.1}
+harness: {"turn": 2}
+harness: {"section": "audio", "first_reads": 3, "longest_ms": 67.9, "settled_ms": 115.9}
+harness: {"turn": 2}
+harness: {"section": "output", "first_reads": 5, "longest_ms": 69.6, "settled_ms": 117.7}
+harness: {"turn": 2}
+harness: {"section": "system", "first_reads": 2, "longest_ms": 66.9, "settled_ms": 98.9}
+harness: {"turn": 2}
+harness: {"section": "players", "first_reads": 1, "longest_ms": 33.6, "settled_ms": 33.6}
+harness: {"turn": 3}
+harness: {"section": "selection", "first_reads": 0, "longest_ms": 18.3, "settled_ms": 0.0}
+harness: {"turn": 3}
+harness: {"section": "loadable", "first_reads": 4, "longest_ms": 100.6, "settled_ms": 100.6}
+harness: {"turn": 3}
+harness: {"section": "seq", "first_reads": 4, "longest_ms": 66.5, "settled_ms": 132.2}
+harness: {"turn": 3}
+harness: {"section": "hands", "first_reads": 5, "longest_ms": 59.8, "settled_ms": 119.1}
+harness: {"turn": 3}
+harness: {"section": "routing", "first_reads": 2, "longest_ms": 56.6, "settled_ms": 90.2}
+harness: {"turn": 3}
+harness: {"section": "audio", "first_reads": 3, "longest_ms": 67.3, "settled_ms": 117.1}
+harness: {"turn": 3}
+harness: {"section": "output", "first_reads": 5, "longest_ms": 77.3, "settled_ms": 138.1}
+harness: {"turn": 3}
+harness: {"section": "system", "first_reads": 2, "longest_ms": 39.1, "settled_ms": 71.7}
+harness: {"turn": 3}
+harness: {"section": "players", "first_reads": 1, "longest_ms": 50.8, "settled_ms": 33.1}
