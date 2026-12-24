@@ -1,17 +1,17 @@
 """The panel's keys: the chords it claims before any key row reads them, and
-its window's keys read and sent to the engine when it runs in a process of
-its own.
+its window's keys read and sent to the engine.
 
-**The chords** (`claim`), the same in both modes: ⌘V pastes the clipboard's
+**The chords** (`claim`), on the panel window's keys: ⌘V pastes the clipboard's
 picture (`ui_media.paste`), ⌘[ / ⌘] go back and forward through the side
 pane's views (`ui.PageHistory`), each claiming its key's edge first, so the
 table's bare ``[`` and ``]`` (brightness) and a row on V never hear them; and
 the files dropped on the panel window or handed it from an output window
-go in (`ui_media.poll_intake`). In the app's own process the loop calls it
-on `app.Keys`, every window's keys together; with no panel there it still
-claims the chords, so ⌘[ in an output window is never brightness.
+go in (`ui_media.poll_intake`). The engine claims the same chords pressed in
+a render window (`surface.keys.PANEL_CHORDS`, `app.frame`), so ⌘[ there is
+never brightness.
 
-**In a panel process** (`Reader`, `frame`): once a panel frame, after
+**A panel's window** (`Reader`, `frame`), in a process of its own or drawn
+in the app's: once a panel frame, after
 imgui's ``new_frame``, the window's keys are read by polling GLFW with
 sticky keys on, so a key pressed and let go between two frames reads as
 down once and is still a press; a press is an edge of what the window holds
@@ -49,13 +49,12 @@ CODES = tuple(sorted({v for k, v in vars(glfw).items()
 
 def claim(panel: Any, keys: Any) -> None:
     """The panel's chords for one frame, each claiming its key's edge on
-    `keys` (`app.Keys`, a `Reader`) before any key row reads it (see the
-    module). `panel` None: the chords are claimed and do nothing."""
+    `keys` (a `Reader`) before the panel's own rows read it and before the
+    ``keys`` message is made (see the module)."""
     sup = keys.super()
-    if sup and keys.pressed(glfw.KEY_V) and panel is not None:
+    if sup and keys.pressed(glfw.KEY_V):
         ui_media.paste(panel)
-    if panel is not None:
-        ui_media.poll_intake(panel)
+    ui_media.poll_intake(panel)
     hist = getattr(panel, "history", None)      # (a panel from before a hot reload)
     if hist is not None:
         hist.note(view_of(panel))               # however the view changed since
@@ -145,7 +144,7 @@ class Reader:
 
 
 def frame(panel: Any, reader: Reader, io: Any) -> None:  # DEBT: output-window-keys-miss-panel-rows
-    """Once a panel frame in a panel process, after imgui's ``new_frame``
+    """Once a panel frame, after imgui's ``new_frame``
     (`io` its io, whose ``want_capture_keyboard`` holds this frame's value
     only then): the window's keys read, the panel's chords claimed, the rest
     sent to the engine, then the panel's own key rows; the palette's chord

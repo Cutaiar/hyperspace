@@ -23,8 +23,8 @@ holds no row on it: the panel keeps its own rows and acts on them itself.
   not read is refused in words and left as it is, and the factory's stand
   in. The panel never writes it; `tools/migrate_library.py` writes the
   differences (`differences`) the panel rows of an old binding table make.
-- **Keys** (`keys`): the panel's key rows, each frame, from the edges the
-  loop reads (`app.frame`). A chord is settled over the panel's rows and the
+- **Keys** (`keys`): the panel's key rows, each frame, from the edges of its
+  window's keys (`ui_keys.Reader`). A chord is settled over the panel's rows and the
   engine's on the same key together, as one table would: ``key:B`` and
   ``key:SHIFT+B`` never hear each other's press, whichever table holds each.
 - **Desk and pad** (`frame`): a desk note or a pad button pressed reaches
@@ -453,10 +453,9 @@ def key_chords(panel: Any) -> list[tuple[str, frozenset[str]]]:
 
 
 def keys(panel: Any, edges: Any, beside: Iterable[tuple[str, frozenset[str]]] = ()) -> None:
-    """The panel's key rows for one frame. `edges` is the loop's keys
-    (`app.Keys`, asked through one frame's edges so the engine's rows and
-    these see the same press): pressed(glfw key), shift() / super() /
-    control(). `beside`: the engine's key rows as (key name, modifiers).
+    """The panel's key rows for one frame. `edges` is the panel window's keys
+    (`ui_keys.Reader`): pressed(glfw key), an edge asked once, and shift() /
+    super() / control(). `beside`: the engine's key rows as (key name, modifiers).
     On a pressed key a row fires when its modifiers equal the held
     modifiers some row on the key, of either table, names."""
     by_name = _by_key(panel)

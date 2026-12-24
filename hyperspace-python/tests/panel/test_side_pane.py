@@ -235,7 +235,7 @@ def test_every_view_is_reachable_by_the_mouse(pane, key):  # noqa: F811
 
 
 def test_cmd_brackets_walk_back_and_forth_through_every_view_shown(pane):  # noqa: F811
-    """⌘[ / ⌘] (`ui.PageHistory`, noted each frame by app.frame as
+    """⌘[ / ⌘] (`ui.PageHistory`, noted each frame by `ui_keys.claim` as
     `ui.view_of`, stepped by `ui.go_view`) through views brought up every
     way — a chip, a menu row, a node's open on …, its ← chip — and through
     the nodes the selection view showed, each one selected again."""
