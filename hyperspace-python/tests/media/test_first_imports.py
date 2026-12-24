@@ -34,6 +34,7 @@ def slow(tmp_path, monkeypatch):
     (tmp_path / f"{name}.py").write_text(SLOW)
     monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setattr(live, "_ending", threading.Event())   # an app's exit in this process sets it for good
     yield name
     sys.modules.pop(name, None)
     live._warmed.discard(name)
@@ -109,7 +110,6 @@ def test_an_ndi_publisher_made_on_the_frame_thread_imports_nothing_there(monkeyp
 
 
 def test_the_end_kills_a_child_still_warming_and_starts_none_after(slow, monkeypatch, tmp_path):
-    monkeypatch.setattr(live, "_ending", threading.Event())
     (tmp_path / "hs_forever.py").write_text("import time\ntime.sleep(60)\n")
     t = threading.Thread(target=live.warm, args=("hs_forever",))
     t.start()
