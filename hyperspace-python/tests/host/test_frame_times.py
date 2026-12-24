@@ -191,3 +191,27 @@ def test_a_value_that_stands_still_ages_and_one_that_moves_is_new():
     assert c.age((1, 2)) == 0.0
     clock.t += 3.0
     assert c.age((1, 2)) == 3.0 and c.age((1, 3)) == 0.0
+
+
+def test_a_timed_method_is_the_one_its_object_has_after_a_reload():
+    """A wrapped method is looked up on the object's class at each call, so a
+    re-classed object runs the new class's; a function set on the object itself
+    stays as it is."""
+    from hyperspace import frametimes
+
+    class Old:
+        def pump(self):
+            return "old"
+
+    class New:
+        def pump(self):
+            return "new"
+
+    times = frametimes.PanelFrames()
+    obj, own = Old(), Old()
+    own.pump = lambda: "own"
+    times.wrap(obj, frametimes.WIRE, "pump")
+    times.wrap(own, frametimes.WIRE, "pump")
+    assert (obj.pump(), own.pump()) == ("old", "own")
+    obj.__class__ = New
+    assert (obj.pump(), own.pump()) == ("new", "own")

@@ -17,43 +17,45 @@ import math
 import sys
 from pathlib import Path
 
-from support.graph_edit import panel_edit
-
-from hyperspace import machinestore, ui_client
+from hyperspace import machinestore
+from hyperspace.surface import Command
 
 ROLE = "rec"
 
 
-def script(d, panel):
-    client = ui_client.of(panel)
-    deck = client.api.deck_of(client.me)
-    reg = deck.reg
-    yield from d.wait(30)
-    e = panel_edit(panel)
-    for step in (lambda: e.add_node("cloud"), lambda: e.set_cloud_device("cloud", ROLE),
-                 lambda: e.wire("rout:cloud", "rin:scene/geometry"),
-                 lambda: e.add_node("bodymask"),
-                 lambda: e.wire("rout:cloud", "rin:bodymask/cloud"),
-                 lambda: e.add_node("cut"),
-                 lambda: e.wire("rout:scene", "rin:cut/image"),
-                 lambda: e.wire("rout:bodymask", "rin:cut/mask"),
-                 lambda: e.wire("rout:cut", "rin:output.all/image")):
-        print("edit:", step())
-        yield from d.wait(4)
-    reg["shape.1.scale"].set_value(0.8)
-    reg["cloud.scale"].set_value(0.35)
-    reg["cloud.size"].set_value(1.5)
-    yield from d.wait(150)
+def report(e, node):
+    """What body mask `node` says, and the body its cloud device holds, in words."""
+    deck = e.host.meta.decks[0]
     g = getattr(deck.renderer, "_graph", None)
-    node = next((n for n in getattr(g, "order", ()) if n.KIND == "bodymask"), None)
-    print("bodymask says:", getattr(node, "said", None))
-    rig = getattr(panel, "devices", None) or getattr(deck.renderer, "cloud_source", None)
-    b = rig.body(ROLE) if rig is not None else None
-    print("body:", None if b is None else (b.state, round(b.confidence, 2), b.frame))
+    built = next((n for n in getattr(g, "order", ()) if n.KIND == "bodymask"), None)
+    lines = [f"bodymask says: {getattr(built, 'said', None)}"]
+    rig = e.host.devices
+    b = rig.body(ROLE)
+    lines.append(f"body: {None if b is None else (b.state, round(b.confidence, 2), b.frame)}")
     if b is not None:
         tr = rig.get(ROLE).tracker
-        print(f"   residual {b.residual:.3f} m · {b.centroids} centroids · height {b.height:.2f} m"
-              f" · {b.settle_ms:.0f} ms · {tr.rate:.1f} fits/s · {tr.drops} dropped · {tr.error}")
+        lines.append(f"   residual {b.residual:.3f} m · {b.centroids} centroids · height {b.height:.2f} m"
+                     f" · {b.settle_ms:.0f} ms · {tr.rate:.1f} fits/s · {tr.drops} dropped · {tr.error}")
+    return lines
+
+
+def script(d, panel, h):
+    yield from d.wait(30)
+    cloud = yield from h.add("cloud")
+    yield from h.send(Command("cloud_device", cloud, {"device": ROLE}))
+    yield from h.wire(f"rout:{cloud}", "rin:scene/geometry")
+    mask = yield from h.add("bodymask")
+    yield from h.wire(f"rout:{cloud}", f"rin:{mask}/cloud")
+    cut = yield from h.add("cut")
+    yield from h.wire("rout:scene", f"rin:{cut}/image")
+    yield from h.wire(f"rout:{mask}", f"rin:{cut}/mask")
+    yield from h.wire(f"rout:{cut}", "rin:output.all/image")
+    yield from h.set("shape.1.scale", 0.8)
+    yield from h.set(f"{cloud}.scale", 0.35)
+    yield from h.set(f"{cloud}.size", 1.5)
+    yield from d.wait(150)
+    for line in (yield from h.engine("report", mask)):
+        print(line)
 
 
 def _write(home: Path) -> None:

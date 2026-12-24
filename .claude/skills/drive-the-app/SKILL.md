@@ -54,13 +54,29 @@ d.run(d.enter("view.instances", 12))
 uv run python tools/app_driver.py tools/drive_instances.py --out <scratch>/run
 ```
 
-The real app, a script of the same `Driver` actions stepped once a frame by
-the app's own loop; every 2nd frame of each window lands in
-`<out>/<window>/NNNNN.png`, with `frames.json` (frame, window, mouse — imgui
-draws no cursor, so overlay one from it). `tools/drive_instances.py` is the
-worked example.
+An engine (`--engine --no-panel`, a runtime folder of its own) and a panel
+process, the two as they run for a person. A script `script(d, panel, h)` of
+the same `Driver` actions is stepped once a panel frame; every 2nd frame of
+each window lands in `<out>/<window>/NNNNN.png` (the panel's `controls`, the
+engine's output windows, each numbered by its own process), with `frames.json`
+(frame, window, mouse — imgui draws no cursor, so overlay one from it) and
+`report.json`. `tools/drive_instances.py` is the worked example.
 
-## 4. A panel process: `tools/panel_harness.py`
+- **Edit as a panel does**: `yield from h.set(pid, value)`, `h.add(kind)`,
+  `h.wire`, `h.unwire`, `h.load(name)`, `h.send(Command(...))`.
+- **What only the engine can do** (a stand-in device, a pilot that writes
+  every frame, a check of engine state) is a function `fn(e, ...)` of the same
+  script file: `got = yield from h.engine("fn", ...)` runs it in the engine's
+  process after a frame (`e.host` is `app.Host`, `e.state` lasts the run), and
+  a generator is stepped once a frame. `h.start` does not wait for it.
+  `tools/drive_node_mode.py` and `drive_flight.py` show it.
+- `uv run python tools/control_shots.py [--mod | --bands | --hands] --out <dir>`
+  pictures each page of the panel.
+- Off macOS there is no Syphon: the panel draws a checkerboard where it shows
+  the engine's pictures (backdrop, thumbnails, inset). The engine's window
+  frames are the real picture.
+
+## 4. A panel on an engine that runs: `tools/panel_harness.py`
 
 ```sh
 uv run hyperspace engine start
@@ -68,13 +84,12 @@ uv run python tools/panel_harness.py tools/drive_panel_pages.py --out <scratch>/
 uv run hyperspace engine stop
 ```
 
-The panel as it runs on its own (its window, wire and pacing), stepped by a
-script `script(d, panel, h)`: `d` the driver above, `h` the harness's
-`section`, `select`, `chord`, `shot` and `watch` (what flickers), with timings
-in `report.json`. Use it for what `app_driver.py` cannot show: first opens,
-reads that block, pictures that drop out.
+The same harness and `script(d, panel, h)`, joining the engine that runs,
+beside its own panel: `h`'s `section`, `select`, `chord`, `shot` and `watch`
+(what flickers), with timings in `report.json`. Use it for first opens, reads
+that block and pictures that drop out on a running show's engine.
 
-- It joins the engine that runs, with this user's library. Look, don't edit,
+- It joins that engine, with this user's library. Look, don't edit,
   unless the engine is one you started on a home of your own
   (`HYPERSPACE_HOME`, `HYPERSPACE_ENGINE`).
 - A real window on the primary screen: ask before opening one on a Mac in use.
@@ -90,7 +105,7 @@ reads that block, pictures that drop out.
   drawn: read it, it names the right one.
 - **There are no pages**: GRAPH is always drawn and the rest are
   sections of its side pane, shown one at a time.
-  `panel.reg["ui.page"].set(PAGE_KEYS.index("seq"))` shows one (GRAPH's
+  `panel.go_page(PAGE_KEYS.index("seq"))` shows one (GRAPH's
   slot is the selection); a node's panel is the selection, so
   `panel.select_graph_node("render:shape.1")` shows the shape's (its
   transform, spin, look, fractal and copies). Do that a frame or two
@@ -120,11 +135,12 @@ reads that block, pictures that drop out.
 - To give a run a device the buses don't report, write it into the home
   before the run, with the app closed: a recorded point cloud is an entry
   of `meta.clouds` in `<home>/machine.json` (`tools/drive_body.py --home
-  <home>` writes one); a stand-in controller is patched over
-  `panel.devices.get` in the script (`tools/drive_players.py`).
+  <home>` writes one); a stand-in controller is set up in the engine's
+  process by one of the script's engine functions
+  (`tools/drive_players.py`, `drive_node_mode_pad.py`).
 - A loadable patch brings its own placement: set `shape.1.scale`, `yaw`,
   `pitch`, `position.x` / `.y` in the script before judging framing.
-- Load a loadable patch with `panel.library.loaded_patch.load(name)`.
+- Load a loadable patch with `yield from h.load(name)`.
 
 ## A video
 

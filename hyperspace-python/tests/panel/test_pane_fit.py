@@ -349,7 +349,7 @@ class KinectPane:
 
     def __init__(self, r, monkeypatch, dev, width, height=1800):
         self.r, self.dev, self.size = r, dev, (width, height)
-        r.panel.devices = devices.DeviceRegistry(devices=[dev])
+        r.api.devices = r.panel.devices = devices.DeviceRegistry(devices=[dev])
         imgui.get_io().display_size = imgui.ImVec2(width + 40, height + 40)
         self.d = Driver(step=self.frame)
         self.d.record(monkeypatch.setattr)
@@ -363,6 +363,7 @@ class KinectPane:
         st = ui_graph._state(r.panel)
         node = graphview.VNode(f"device:{self.dev.role}", "device", self.dev.role,
                                ref=graphview.node_ref(self.dev))
+        ui_client.frame(r.panel)            # first, as `Panel._draw` runs it
         imgui.new_frame()
         imgui.set_next_window_pos(imgui.ImVec2(10, 10))
         imgui.set_next_window_size(imgui.ImVec2(*self.size))
@@ -411,12 +412,8 @@ LONG_TEXT = {
 WIDTHS = [pytest.param(ui_graph.SIDE_MIN, id="SIDE_MIN"), pytest.param(ui_graph.SIDE_W, id="SIDE_W")]
 
 
-IN_PROCESS = ("dead Kinect",)      # the Kinect's pane reads its device in place
-
-
 @pytest.mark.parametrize("width", WIDTHS)
-@pytest.mark.parametrize("case", [pytest.param(k, marks=pytest.mark.in_process if k in IN_PROCESS else ())
-                                  for k in sorted(LONG_TEXT)])
+@pytest.mark.parametrize("case", sorted(LONG_TEXT))
 def test_long_text_stays_inside_the_pane(tmp_path, monkeypatch, case, width):
     LONG_TEXT[case](tmp_path, monkeypatch, width)
 
@@ -689,7 +686,7 @@ def _players_section(tmp_path, monkeypatch, side):
 
 
 FIT_CASES = [
-    *(pytest.param(run, (w,), id=f"{name} at {label}", marks=pytest.mark.in_process)
+    *(pytest.param(run, (w,), id=f"{name} at {label}")
       for name, run in (("kinect controls", _kinect_controls), ("radar", _kinect_radar))
       for label, w in (("SIDE_MIN", ui_graph.SIDE_MIN), ("SIDE_W", ui_graph.SIDE_W))),
     *(pytest.param(_players_layout, (w,), id=f"players layout at {w:g}")

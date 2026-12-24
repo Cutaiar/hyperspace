@@ -13,9 +13,6 @@ from ui_driver import Driver
 from hyperspace import crops, devices, graphview, kinect, ui, ui_client, ui_graph, ui_kinect, undo
 from hyperspace import graph as rgraph
 
-# the pane reads its device in place, which a panel over the wire cannot
-pytestmark = pytest.mark.in_process  # DEBT: kinect-pane-device-object
-
 # a window of its own: "side" is tests/panel/test_selection.py's, and a layout saved under it (imgui.ini) reaches that test
 PANE_WINDOW = "kinect.pane.test"
 
@@ -485,3 +482,67 @@ def test_the_body_fit_is_a_closed_fold_at_the_end_that_moves_nothing_when_opened
     tr._asked = float("-inf")                                   # forget the asks so far
     d.run(d.click("kinect.body.fold"), d.park(), d.wait(2))
     assert "kinect.body.on" not in d.rects and tr.wanted       # closed, still asked
+
+
+def _with_quad(rig, quad) -> str:
+    """A cloud naming the stand-in Kinect, cropped by `quad`: the cloud's name."""
+    e = panel_edit(rig.panel)
+    assert graphview.render_add(e, "cloud") is None
+    assert graphview.set_cloud_device(panel_edit(rig.panel), e.added, Dev.role) is None
+    assert graphview.set_cloud_crop(panel_edit(rig.panel), e.added, (quad,)) is None
+    return e.added
+
+
+def test_a_crop_drag_keeps_what_another_hand_set_on_the_quad_meanwhile(rig, monkeypatch):
+    """A slider let go lands its own field over the quad as it stands then,
+    not over the quad as it was when the drag began."""
+    cloud = _with_quad(rig, crops.CropQuad((0.0, 0.0, 2.0), 1.0, 1.0))
+    p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
+    d = p.d
+    x0, y0, x1, y1 = d.rect("kinect.crop.width")
+    y = (y0 + y1) / 2
+    d.run(d.move("kinect.crop.width"), d.press(True), d.move((x0 + (x1 - x0) * 0.7, y)))
+    other = crops.CropQuad((0.0, 0.0, 2.0), 1.0, 3.0)
+    assert graphview.set_cloud_crop(panel_edit(rig.panel), cloud, (other,)) is None
+    d.run(d.wait(3), d.press(False), d.wait(3))
+    (q,) = _patch_crop(rig)
+    assert q.height == 3.0 and q.width != 1.0
+
+
+def test_an_added_quad_stays_the_one_edited_while_the_old_list_is_still_read(rig, monkeypatch):
+    """A panel in its own process may draw the list from before an add for a
+    frame or two: the added quad is still the one picked once it is read."""
+    _with_quad(rig, crops.CropQuad((0.0, 0.0, 2.0), 1.0, 1.0))
+    p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
+    d = p.d
+    real = ui_client.PanelClient.cloud_crop
+    old = real(ui_client.of(rig.panel), Dev.role)
+    held = [True]
+    monkeypatch.setattr(ui_client.PanelClient, "cloud_crop",
+                        lambda self, role: old if held[0] else real(self, role))
+    d.run(d.click("kinect.crop.add"), d.park(), d.wait(2))
+    held[0] = False
+    d.run(d.wait(3), d.click("kinect.crop.on"), d.park(), d.wait(3))
+    assert [q.on for q in _patch_crop(rig)] == [True, False]
+
+
+def test_the_crop_says_nothing_of_clouds_until_the_engine_has_answered(rig, monkeypatch):
+    said = _said_words(monkeypatch)
+    monkeypatch.setattr(ui_client.PanelClient, "cloud_crop", lambda self, role: {})
+    p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
+    assert ui_kinect.CROP_NO_CLOUD.format(role=Dev.role) not in said
+    assert "kinect.crop.add" not in p.d.rects
+
+
+def test_the_pane_draws_over_the_view_state_a_hot_reload_left_it(rig, monkeypatch):
+    """The pane's view state outlives a reload of its module, with whatever
+    keys it was made with."""
+    _with_quad(rig, crops.CropQuad((0.0, 0.0, 2.0), 1.0, 1.0))
+    ui_kinect._state(rig.panel, Dev.role).clear()
+    ui_kinect._state(rig.panel, Dev.role).update(
+        tilt=None, ir=None, exposure=None, held=set(), body=False, crop=0,
+        crop_drag=(crops.CropQuad((0.0, 0.0, 2.0), 2.0, 1.0),))
+    p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
+    p.d.run(p.d.enter("kinect.crop.height", 2), p.d.wait(2))
+    (q,) = _patch_crop(rig)
+    assert q.height == 2.0 and q.width == 1.0

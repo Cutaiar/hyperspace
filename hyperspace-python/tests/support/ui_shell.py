@@ -590,7 +590,8 @@ def _output_page(rig, monkeypatch, page="output", body=False) -> tuple[list[str]
 def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
          ) -> tuple[list[str], list[str]]:
     """One frame of `page` with the context menu of `pid` open: (the lines
-    of text it draws, its clickable items). A submenu is listed as
+    of text it draws, its clickable items), those of the last frame drawn
+    where the page is drawn again for a read on its way (`settled`). A submenu is listed as
     "Unbind ▸" and its items as "Unbind/both"; every submenu is opened.
     `click` names the one item that reports a click. Nothing here has a
     mouse: the popup's `begin` is answered for it, so its contents draw
@@ -605,8 +606,13 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
     items: list[str] = []
     st = {"open": False, "path": []}
     real = {n: getattr(imgui, n) for n in (
-        "begin_popup_context_item", "end_popup", "menu_item_simple", "begin_menu", "end_menu",
-        "text", "text_disabled", "text_colored")}
+        "new_frame", "begin_popup_context_item", "end_popup", "menu_item_simple", "begin_menu",
+        "end_menu", "text", "text_disabled", "text_colored")}
+
+    def new_frame():
+        lines.clear()
+        items.clear()
+        real["new_frame"]()
 
     def begin_ctx(str_id=None, *a, **k):
         if str_id == f"##ctx.{pid}" and not st["open"]:
@@ -648,6 +654,7 @@ def menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
         return draw
 
     with monkeypatch.context() as m:
+        m.setattr(imgui, "new_frame", new_frame)
         m.setattr(imgui, "begin_popup_context_item", begin_ctx)
         m.setattr(imgui, "end_popup", end_popup)
         m.setattr(imgui, "menu_item_simple", item)

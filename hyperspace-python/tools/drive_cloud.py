@@ -8,29 +8,32 @@ Needs a home whose meta controller holds the fixture as a recorded cloud, role `
 
     uv run python tools/app_driver.py tools/drive_cloud.py --out <scratch>/run --home <home>"""
 
-from support.graph_edit import panel_edit
-from support.ui_shell import deck_of
+from hyperspace.surface import Command
 
 
-def script(d, panel):
-    reg = deck_of(panel).reg
+def clouds_drawn(e):
+    return getattr(e.host.meta.decks[0].renderer, "stats", {}).get("clouds")
+
+
+def script(d, panel, h):
     yield from d.wait(30)
-    e = panel_edit(panel)
-    print("add:", e.add_node("cloud"), e.added)
-    print("device:", e.set_cloud_device("cloud", "scan"))
-    print("wire:", e.wire("rout:cloud", "rin:scene/geometry"))
+    node = yield from h.add("cloud")
+    print("add:", node)
+    yield from h.send(Command("cloud_device", node, {"device": "scan"}))
+    yield from h.wire(f"rout:{node}", "rin:scene/geometry")
     yield from d.wait(20)
-    reg["shape.1.scale"].set_value(0.6)
-    reg["cloud.scale"].set_value(0.12)
-    reg["cloud.size"].set_value(2.0)
-    reg["cloud.1.orientation.y"].set_value(0.6)
+    yield from h.set("shape.1.scale", 0.6)
+    yield from h.set(f"{node}.scale", 0.12)
+    yield from h.set(f"{node}.size", 2.0)
+    yield from h.set(f"{node}.orientation.y", 0.6)
     yield from d.wait(40)
-    print("add:", e.add_node("instances"), e.added)     # its copies: an instancing node
-    print("unwire:", e.unwire("rout:cloud", "rin:scene/geometry"))
-    print("wire:", e.wire("rout:cloud", f"rin:{e.added}/geometry"))
-    print("wire:", e.wire(f"rout:{e.added}", "rin:scene/geometry"))
+    copies = yield from h.add("instances")          # its copies: an instancing node
+    print("add:", copies)
+    yield from h.unwire(f"rout:{node}", "rin:scene/geometry")
+    yield from h.wire(f"rout:{node}", f"rin:{copies}/geometry")
+    yield from h.wire(f"rout:{copies}", "rin:scene/geometry")
     yield from d.wait(20)
-    reg[f"{e.added}.count"].set_value(4)
-    reg[f"{e.added}.spacing"].set_value(2.0)
+    yield from h.set(f"{copies}.count", 4)
+    yield from h.set(f"{copies}.spacing", 2.0)
     yield from d.wait(60)
-    print("clouds drawn:", getattr(getattr(panel, "renderer", None), "stats", {}).get("clouds"))
+    print("clouds drawn:", (yield from h.engine("clouds_drawn")))

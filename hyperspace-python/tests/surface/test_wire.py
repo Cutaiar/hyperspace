@@ -460,6 +460,42 @@ def test_a_feed_that_lands_before_the_subscribe_answer_is_kept(rig, eng):
     assert list(feed) == ["shape.1.speed"]
 
 
+def test_a_subscriber_that_stopped_reading_is_told_the_last_values_once_it_reads_again(rig, eng):
+    """Its pipe full, the feed is held, not dropped unsaid: a value that then
+    stays as it is would never be said again."""
+    eng.feed_sock.setsockopt(zmq.UNSUBSCRIBE, eng.topic)
+    _joined(rig, eng, False)
+    with rig.held() as r:
+        ids = [p.id for p in r.reg]
+    eng.subscribe(ids)
+    ctx = zmq.Context()
+    try:
+        sub = ctx.socket(zmq.SUB)                       # not conflating, so unread messages back up
+        sub.setsockopt(zmq.RCVHWM, 1)
+        sub.connect(eng.welcome["feed"])
+        sub.setsockopt(zmq.SUBSCRIBE, eng.topic)
+        _joined(rig, eng, True)
+        with rig.held() as r:
+            p, sent = r.reg["shape.1.bright"], 0
+            rig.frame()
+            size = len(wire_server.encode({"ids": _session(rig, eng).feed}))
+            while sent < 8 * wire_server.MAX_BYTES:     # more than the sockets between them hold
+                p.set(1.0 + (sent // size) % 2 * 0.5)
+                rig.frame()
+                sent += size
+            p.set(2.0)
+            rig.frame()
+            rig.frame()                                 # published the frame after it is read
+        last, end = None, time.monotonic() + 10
+        while last != pytest.approx(2.0):
+            assert time.monotonic() < end, f"the last value heard is {last}"
+            if sub.poll(100):
+                last = json.loads(sub.recv()[len(eng.topic):])["ids"]["shape.1.bright"]["value"]
+        assert not rig.errors
+    finally:
+        ctx.destroy(linger=0)
+
+
 # ---- what a client costs the frame ----
 
 

@@ -105,7 +105,6 @@ API = ("surface",)
 # entry that names it, how many sites it has). Nothing else reaches the engine.
 EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
     ("ui_client", "_local"): ("panel-local-client", 1),
-    ("ui_graph", "_kinect_of"): ("kinect-pane-device-object", 1),
 }
 # Engine leaves of pure functions and constants: every site into one is static. Each is
 # held to the standard library, `PURE_LIBS` and the other leaves here
@@ -197,7 +196,7 @@ MODULE_CLASS = {
     "learn": "learn",
     "outputs": "picture/texture", "previews": "picture/texture", "media_tex": "picture/texture",
     "replay": "picture/texture", "media": "picture/texture", "overlay": "picture/texture",
-    "glsl": "picture/texture", "fractal_gl": "picture/texture",
+    "glsl": "picture/texture", "fractal_gl": "picture/texture", "copystamps": "picture/texture",
     "audio": "stats/meters/lanes", "analysis": "stats/meters/lanes",
     "analyzer": "stats/meters/lanes", "analyzer_pool": "stats/meters/lanes",
     "bands": "stats/meters/lanes", "watchdog": "stats/meters/lanes",

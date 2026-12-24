@@ -470,6 +470,26 @@ def test_a_panel_process_takes_in_a_saved_panel_module_and_says_a_save_that_does
     assert host.panel.hot_error == "panel.draw: KeyError: 'x'"          # a page's own error stays
 
 
+def test_a_panel_process_re_classes_its_session_and_its_side_of_the_wire(tmp_path):
+    """The session's `Client` is told from a read's arguments by its class, so it
+    is swapped with the wire's classes."""
+    from types import SimpleNamespace as NS
+
+    from hyperspace import panelmain
+    from hyperspace.surface.clients import Client
+
+    host = panelmain.PanelHost(tmp_path)
+    me, conn, api, device = Client("panel", "panel"), NS(), NS(), NS()
+    host.conn, host.api = conn, api
+    client = NS(targets=list, me=me, device=device)
+    host.panel = NS(hot_error="")
+    host.panel.__dict__["client"] = client
+    got = host.targets()
+    assert (me, "surface.clients", "Client") in got
+    for held in (conn, api, device):
+        assert (held, "surface.wire.remote", "SimpleNamespace") in got
+
+
 def test_a_panel_process_re_classes_its_key_reader_rows_and_layout_and_builds_the_panel_as_reloaded(
         tmp_path, monkeypatch):
     from types import SimpleNamespace as NS
@@ -495,10 +515,10 @@ def test_a_panel_process_re_classes_its_key_reader_rows_and_layout_and_builds_th
     monkeypatch.setattr(ui, "Panel", Reloaded)
     built = []
     monkeypatch.setattr(Reloaded, "__init__", lambda self, *a, **k: built.append(type(self)))
-    monkeypatch.setattr(panelmain.Connection, "connect", classmethod(lambda cls, *a, **k: NS(
+    monkeypatch.setattr(panelmain.remote.Connection, "connect", classmethod(lambda cls, *a, **k: NS(
         id="panel", role="panel", welcome={}, reads=frozenset())))
-    monkeypatch.setattr(panelmain, "RemoteSurface", lambda conn, pics: NS(say_frames=lambda doc: None))
-    monkeypatch.setattr(panelmain, "RemoteDevice", lambda conn: NS())
+    monkeypatch.setattr(panelmain.remote, "RemoteSurface", lambda conn, pics: NS(say_frames=lambda doc: None))
+    monkeypatch.setattr(panelmain.remote, "RemoteDevice", lambda conn: NS())
     monkeypatch.setattr(panelmain.ui_client, "PanelClient", lambda *a, **k: NS())
     fresh = panelmain.PanelHost(tmp_path)
     monkeypatch.setattr(fresh.times, "wrap", lambda *a, **k: None)
