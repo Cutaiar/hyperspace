@@ -290,6 +290,7 @@ class PanelHost:
         self.api.tick()
         self.say_frames()
         panel.draw(dt, fps)
+        self.api.flush()                # the frame's first asks, answered by the next frame
 
     def _waiting(self) -> None:
         io = imgui.get_io()

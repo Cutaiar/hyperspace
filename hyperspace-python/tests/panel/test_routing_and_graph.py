@@ -9,6 +9,7 @@ import pytest
 from support.paired_axes import ScriptedPad, clear_pad_rows
 from support.paired_axes import rig as pad_rig  # noqa: F401
 from support.ui_shell import answered, deck_of, frame, landed, rig  # noqa: F401
+from support.wire import heard
 
 from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import TAKE_OVER, Learn
@@ -180,7 +181,7 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     router = Router(reg, Bindings([]))
     deck_of(panel).router = router
     panel.audio.publish(router.sources)        # the analyzer's lanes and their names
-    before = ui_routing._sources(panel)
+    before = heard(ui_client.of(panel), lambda: ui_routing._sources(panel))
     assert before and all(s.startswith("lane@analyzer:") for s, _ in before)
     lfos.publish(router)
     router.labels["hand"] = ["L x", "R x"]
@@ -203,7 +204,7 @@ def test_routing_offers_every_source_and_only_patch_params_as_bases(rig):  # noq
     assert ("ext:5", "ext 5") in offered and not any(s == "ext:6" for s, _ in offered)
     frame(panel)
 
-    offered = [reg[q["id"]] for q in ui_routing.base_targets(panel)]
+    offered = [reg[q["id"]] for q in heard(ui_client.of(panel), lambda: ui_routing.base_targets(panel))]
     ids = {q.id for q in offered}
     assert "shape.1.bright" in ids and "shape.1.lines_alpha" in ids
     assert not ids & {"tempo.bpm", "band.analyzer.gain", "band.analyzer.0.trim", "band.sel.trim",
@@ -230,13 +231,14 @@ def test_a_routes_source_moved_onto_a_pair_asks_only_when_taken(shell, taken):
             table.remove(x)
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5))
     ui_client.of(panel).frame()
-    got = answered(panel, ui_routing._move_source(panel, ui_routing._route_of(panel, graphmodel.row_key(b)), UP_DOWN))
+    r = heard(ui_client.of(panel), lambda: ui_routing._route_of(panel, graphmodel.row_key(b)))
+    got = answered(panel, ui_routing._move_source(panel, r, UP_DOWN))
     if not taken:
         assert b.source == UP_DOWN and not ui_routing.asked(got)
-        assert ui_routing.route_asked(panel) is None
+        assert heard(ui_client.of(panel), lambda: ui_routing.route_asked(panel)) is None
         return
     assert b.source == "lfo:0"
-    asked = ui_routing.route_asked(panel)
+    asked = heard(ui_client.of(panel), lambda: ui_routing.route_asked(panel))
     assert asked is not None and asked["id"] == got["question"] and asked["type"] == "pair"
     assert answered(panel, ui_routing.answer_question(panel, asked, TAKE_OVER)).ok
     assert b.source == UP_DOWN and table.owner(TARGET) is b

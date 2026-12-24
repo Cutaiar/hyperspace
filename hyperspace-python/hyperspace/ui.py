@@ -1437,6 +1437,8 @@ class Panel:
         stands for, each a view or a param's id."""
         said = self._learn_said()
         v, r = self._view_of(a), self._view_of(p)
+        if v is not None and r is not None and (v.placeholder or r.placeholder):
+            return                              # not heard yet: nothing to offer
         if said is None or v is None or r is None:
             m.note("no learn")
         elif v.learning:
@@ -1681,7 +1683,7 @@ class Panel:
         `choice`, `on` or `text`). `drag`: this frame's write of that held control,
         one undo step however long it is held; else a click, a step of its own."""
         c = ui_client.of(self)
-        if c is None:
+        if c is None or v.placeholder:
             return
         cmd = Command("set", v.id, args)
         if drag:
@@ -1708,7 +1710,7 @@ class Panel:
     def _press(self, v: ParamView) -> None:
         """A button's press: a trigger fired, a toggle flipped."""
         c = ui_client.of(self)
-        if c is None:
+        if c is None or v.placeholder:
             return
         if v.kind is Kind.TRIGGER:
             c.send(Command("press", v.id), label=v.label)
@@ -2752,7 +2754,9 @@ class Panel:
         "dim black"), through the client's view of ``output.dim``; "" at full."""
         c = ui_client.of(self)
         v = c.view("output.dim") if c is not None else None
-        return f"dim {v.eff_text()}" if v is not None and v.value is not None and v.value < 1.0 else ""
+        if v is None or v.placeholder or v.value is None:
+            return ""                   # none, or not heard yet
+        return f"dim {v.eff_text()}" if v.value < 1.0 else ""
 
     def _footer(self, fps: float) -> None:
         # flush left, in a slot as wide as three digits: what follows on

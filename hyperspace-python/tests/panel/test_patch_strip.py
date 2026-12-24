@@ -12,6 +12,7 @@ import pytest
 from imgui_bundle import imgui
 from support.loadable import put
 from support.ui_shell import _click, _output_page, build_rig, frame, page_frame
+from support.wire import heard
 
 from hyperspace import loadable, ui, ui_client, ui_loadable
 from hyperspace.library import LOADABLE, PATCHES
@@ -82,7 +83,8 @@ def test_the_footer_names_the_loaded_patch(tmp_path, monkeypatch):
         panel, lib, reg = r.panel, r.lib, r.reg
         lib.loaded_patch.save_as("shown")
         _page(panel)
-        assert [(t, d) for t, d, _ in panel._footer_names()] == [("shown", False)]
+        names = heard(ui_client.of(panel), panel._footer_names)
+        assert [(t, d) for t, d, _ in names] == [("shown", False)]
         reg["shape.1.bright"].set(reg["shape.1.bright"].value * 0.5 + 0.1)
         _poll(panel)
         assert [(t, d) for t, d, _ in panel._footer_names()] == [("shown ●", True)]

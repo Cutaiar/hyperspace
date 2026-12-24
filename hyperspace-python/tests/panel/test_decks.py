@@ -16,7 +16,7 @@ from support.ui_shell import (  # noqa: F401 — the headless panel fixture
     rig,
 )
 from support.undo import boot
-from support.wire import inner
+from support.wire import inner, settled
 
 from hyperspace import (
     devices,
@@ -46,20 +46,26 @@ def _header_words(panel, monkeypatch) -> tuple[list[str], list[str]]:
     """`ui_desk._header` drawn, wide, over the desk as the client reads it now: what it says,
     and what it says in the micro face."""
     client = ui_client.of(panel)
-    client.frame()
-    desk = client.desk()
-    said, micro = [], []
+    said: list[str] = []
+    micro: list[str] = []
     real, real_micro = imgui.text_colored, ui._micro
     monkeypatch.setattr(imgui, "text_colored", lambda c, s: (said.append(s), real(c, s))[1])
     monkeypatch.setattr(ui, "_micro", lambda s, *a: (micro.append(s), real_micro(s, *a))[1])
-    imgui.new_frame()
-    imgui.set_next_window_size(imgui.ImVec2(1600, 80))
-    imgui.begin("probe")
-    try:
-        ui_desk._header(panel, desk)
-    finally:
-        imgui.end()
-        imgui.end_frame()
+
+    def draw() -> None:                 # what the last frame drawn says, once its reads are in
+        said.clear()
+        micro.clear()
+        client.frame()
+        desk = client.desk()
+        imgui.new_frame()
+        imgui.set_next_window_size(imgui.ImVec2(1600, 80))
+        imgui.begin("probe")
+        try:
+            ui_desk._header(panel, desk)
+        finally:
+            imgui.end()
+            imgui.end_frame()
+    settled(panel, draw)
     return said, micro
 
 

@@ -6,10 +6,11 @@ from __future__ import annotations
 
 import pytest
 from imgui_bundle import imgui
-from support.ui_shell import build_rig
+from support.ui_shell import build_rig, frame
+from support.wire import heard
 from ui_driver import Driver
 
-from hyperspace import ui_graph, ui_kit, ui_menu
+from hyperspace import ui_client, ui_graph, ui_kit, ui_menu
 from hyperspace.dkit import menu as M
 from hyperspace.ui_menu import ITEM, NOTE, SUB
 
@@ -67,12 +68,14 @@ def test_a_search_only_row_is_in_the_search_and_not_in_the_menu():
 
 def test_the_graph_add_menu_searches_and_reaches_every_effect_file(tmp_path):
     with build_rig(tmp_path) as r:
-        imgui.new_frame()
-        r.panel.draw(1 / 60, 60.0)
-        imgui.end_frame()
+        frame(r.panel)
         view = ui_graph.view_of(r.panel)
-        m = ui_menu.Menu("t.add")
-        ui_graph.picker(r.panel, view, (0.0, 0.0), m)
+
+        def opened() -> ui_menu.Menu:
+            m = ui_menu.Menu("t.add")
+            ui_graph.picker(r.panel, view, (0.0, 0.0), m)
+            return m
+        m = heard(ui_client.of(r.panel), opened)     # the menu as it opens, once what it reads is in
         assert m.hint == ui_graph.ADD_SEARCH
         # the effect files are rows of the search alone: the menu offers the
         # tile picker where their submenu used to be

@@ -5,6 +5,7 @@ from ui_driver import Driver
 
 from hyperspace import ui_graph, ui_pane
 from support.ui_shell import frame
+from support.wire import settled
 
 WIDE = (1600, 900)      # a page wider than ui_graph.WIDE: the pane beside the canvas
 
@@ -50,7 +51,7 @@ def _tall_driver(r, monkeypatch, size=(1600, 2400)):
         imgui.new_frame()
         r.panel.draw(1 / 60, 60.0)
         imgui.end_frame()
-    d = Driver(step=tall)
+    d = Driver(step=lambda: settled(r.panel, tall))
     if monkeypatch is not None:
         d.record(monkeypatch.setattr)
     return d

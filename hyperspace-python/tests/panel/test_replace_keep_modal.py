@@ -13,6 +13,7 @@ from support.paired_axes import rig as axes_rig  # noqa: F401
 from support.routing import legacy6_routes
 from support.ui_shell import SHAPE_BODY, answered, deck_of, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import heard
 
 from hyperspace import devices, graphmodel, graphview, routing, ui_client, ui_graph, ui_routing
 from hyperspace.learn import (
@@ -216,7 +217,10 @@ def _the_replace_prompt(rig, tmp_path, monkeypatch):
     # the tooltip names the performer the same way
     reg["shape.1.bright"].modulate(0.1)
     reg.apply()
-    assert panel._performer(panel._view("shape.1.bright")) == "performed by L height positions"
+    panel._performer(panel._view("shape.1.bright"))   # hovered: asked on this frame and the next
+    frame(panel)
+    assert heard(ui_client.of(panel), lambda: panel._performer(panel._view("shape.1.bright"))) == (
+        "performed by L height positions")
     # nothing pending: answering is a no-op
     answered(panel, ui_routing.answer(panel, True))
     assert table.owner("shape.1.bright") is got
@@ -379,9 +383,9 @@ def test_each_answer_to_the_pair_question_does_what_it_says(case, request):
 def _a_switched_off_route(rig, shell):
     panel, table = shell.panel, shell.table
     b = table.add(Binding("lfo:0", TARGET, "push", 0.5, enabled=False))
-    assert not ui_routing.asked(answered(panel, ui_routing._move_source(panel, ui_routing._route_of(panel, graphmodel.row_key(b)),
-                                                        UP_DOWN)))
-    assert ui_routing.route_asked(panel) is None
+    r = heard(ui_client.of(panel), lambda: ui_routing._route_of(panel, graphmodel.row_key(b)))
+    assert not ui_routing.asked(answered(panel, ui_routing._move_source(panel, r, UP_DOWN)))
+    assert heard(ui_client.of(panel), lambda: ui_routing.route_asked(panel)) is None
     assert b.source == UP_DOWN and not b.enabled
     assert any(x.source == "hat:N" for x in table.bindings)
 
@@ -608,6 +612,7 @@ def test_a_questions_sheet_stays_drawn_until_its_answer_lands_and_a_second_click
     client = ui_client.of(shell.panel)
     shell.table.add(Binding("hand:0", TARGET, "push", 0.25))
     assert "question" in _route(shell, "lfo:0").results[0]
+    frame(shell.panel)                      # the page's reads of the question come in
     client.lands = False                    # the slot is polled when the test says
     frame(shell.panel)
     st = ui_routing._state(shell.panel)

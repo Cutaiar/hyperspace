@@ -559,7 +559,7 @@ def click(panel, c: apc40spec.Control) -> None:
        changed), its filter cleared; and a hidden panel comes back (the
        desk shrinks to its column and the pick is still framed)."""
     cl = ui_client.of(panel)
-    got = cl.desk_control(c.source) if cl is not None else None
+    got = cl.desk_control(c.source, clicked=True) if cl is not None else None
     if got is None or not got["desk"]:
         return
     if got["page"] or got["fine"]:

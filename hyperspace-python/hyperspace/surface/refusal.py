@@ -50,6 +50,11 @@ CODES = (NO_PARAM, KIND, BAD_VALUE, NO_CHOICE, MOVED, STALE_EPOCH, META, OUTSIDE
          NO_QUESTION, ANSWERED, WOULD_ASK, WRONG_PROTOCOL, BAD_TOKEN, REFUSED, NO_PLAYERS,
          NO_DEVICES, NO_CLOCK, UNFIT)
 
+# a read a panel's mirror has asked and not yet heard (`wire.remote`): the
+# panel's own word for "nothing to draw yet", never an engine's refusal
+NOT_YET = "not-yet"
+NOT_YET_WORDS = "the engine has not answered this read yet"
+
 STALE_WORDS = "the graph changed since you read it; read again"
 
 

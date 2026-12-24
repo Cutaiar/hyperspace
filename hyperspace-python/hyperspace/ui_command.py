@@ -178,7 +178,7 @@ def _open(panel, scope: str) -> None:
     st = _state(panel)
     client = ui_client.of(panel)
     st.update(open=True, text="", scope=ALL, query="", focus=2, opened_at=imgui.get_time(),
-              recent=client.recent() if client is not None else None, rows=None, put=None,
+              recent=client.recent(opened=True) if client is not None else None, rows=None, put=None,
               shut=False)
     _scope(st, scope)
     imgui.open_popup(POPUP)

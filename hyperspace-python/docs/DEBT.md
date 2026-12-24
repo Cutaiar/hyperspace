@@ -237,12 +237,12 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the meta controller's pushes take a label from their caller, and the control API passes `<client>: <label>`, keeping the words the board's ⌘Z line says.
 - **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
 
-### panel-first-reads-wait
+### panel-first-open-placeholders
 
-- **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`
-- **What it does now:** a panel in its own process answers a read from its mirror at once, but the first ask of a read, and the ask of one not asked since its page was away (`LAPSE_FRAMES` and `LAPSE_S`), waits for its answer, a round trip of up to an engine frame. One wait takes others with it: a param's `describe` or `values` takes its family's (the ids that share its first dotted word), a lapsed read the rest of its page. A page still waits once for each read of its own (a listing, `sequencer`, `hands`) on its first visit, and more than once for a family the engine cannot answer within `READS_MS`.
-- **The proper fix:** a `ParamView` that draws while its description is on its way (a placeholder widget for a frame), or a page that names its reads before it draws, so a frame's first asks are one request.
-- **Cost while it stays:** opening a section full of params stalls the panel's own window for about a tenth of a second (never the engine's frames).
+- **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`, `hyperspace/ui_client.py:placeholder`
+- **What it does now:** a panel in its own process never waits for a read while it draws: a read its mirror lacks answers "not yet" and is asked with the frame's other first asks once the frame is drawn. So a section's first open, and a page come back to after `LAPSE_S`, draws its reads as nothing until their answers come, a frame later: a param as an unlabelled, empty continuous control (whatever its kind), a listing empty, a reading's block not drawn. A read a page asks only once another's answer is in (a description's family after the HANDS reading, a folder's listing after the library's) waits a frame more, so a section fills in over as many frames as its reads are deep (up to four in the cloud's wire tests: GRAPH and HANDS).
+- **The proper fix:** read a section's reads ahead before it opens (on hover over its chip, or the sections' descriptions as the panel connects), so the first frame it draws already holds them.
+- **Cost while it stays:** a section's first open fills in over a few frames (16–80 ms), its controls drawn empty, and in the wrong shape for an enum or a toggle, until their descriptions come. The panel's frame never stalls for it.
 
 ### two-panel-hosts
 
