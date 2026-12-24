@@ -13,7 +13,7 @@ static constexpr double kPingS = 1.0;
 static constexpr double kSnapshotS = 0.3; // the engine refuses a client's snapshots any closer
 static constexpr double kTextS = 1.0;     // how often an edited patch's text is read back
 static constexpr double kFedAgainS = 0.25; // a lane unfed for a second is marked stale on the panel
-static constexpr double kStoleS = 5.0;    // a session lost sooner than this was taken by another plugin
+static constexpr double kHeldS = 2.0;     // how often a plugin that waits its turn asks again
 static constexpr int kPollMs = 4;
 
 static std::atomic<EngineLink*> holder { nullptr }; // the link that drives, of this process's
@@ -215,9 +215,9 @@ void EngineLink::tick()
         {
             if (link != View::Link::idle || io != nullptr)
                 disconnect (View::Link::idle, kIdleHere, 0);
+            restore = true;
             return;
         }
-        superseded = false;
         retryAt = 0;
     }
 
@@ -267,14 +267,17 @@ void EngineLink::tick()
             descAt = now;
             ask ("describe", {}, [this] (const juce::var& a, const juce::String& refusal, const juce::String&) {
                 descAsked = false;
-                if (refusal.isEmpty())
+                if (refusal.isNotEmpty())
+                    descDue = true; // asked too soon after the last: again shortly
+                else
                     onDescribe (a["describe"]);
             });
         }
         if (textDue && ! textAsked && ! placing && now - textAt >= kTextS)
             askPatchText();
     }
-    feedLanes (now);
+    if (deck.isNotEmpty()) // until then what is loaded may be another project's
+        feedLanes (now);
 }
 
 // ---- the session ----
@@ -292,14 +295,9 @@ void EngineLink::connect (double now)
             words = kWaitingWords;
             changed();
         }
-        superseded = false;
         return;
     }
-    const auto said = found["token"].toString();
-    if (superseded && said == token)
-        return; // another project's plugin has this engine
-    superseded = false;
-    token = said;
+    token = found["token"].toString();
 
     io = std::make_unique<Sockets>();
     io->requests = io->open (ZMQ_DEALER, found["cmd"].toString());
@@ -308,13 +306,21 @@ void EngineLink::connect (double now)
         disconnect (View::Link::waiting, "Hyperspace's control socket would not open", kRetryS);
         return;
     }
-    link = View::Link::connecting;
-    changed();
+    if (link != View::Link::idle)
+    {
+        link = View::Link::connecting;
+        changed();
+    }
     ask ("hello",
          { { "proto", kProtocol }, { "token", token }, { "name", kClientName }, { "role", "plugin" },
-           { "instance", kInstance }, { "refuse_questions", true } },
-         [this] (const juce::var& a, const juce::String& refusal, const juce::String&) {
-             if (refusal.isNotEmpty())
+           { "instance", kInstance }, { "wait", ! taking }, { "refuse_questions", true } },
+         [this] (const juce::var& a, const juce::String& refusal, const juce::String& code) {
+             if (code == "held")
+             {
+                 restore = true;
+                 disconnect (View::Link::idle, kIdleElsewhere, kHeldS);
+             }
+             else if (refusal.isNotEmpty())
                  disconnect (View::Link::waiting, refusal, kRetryS);
              else
                  welcomed (a);
@@ -360,8 +366,9 @@ void EngineLink::welcomed (const juce::var& w)
     }
     zmq_setsockopt (io->events, ZMQ_SUBSCRIBE, "E", 1);
     zmq_setsockopt (io->feed, ZMQ_SUBSCRIBE, io->topic.data(), io->topic.size());
-    helloAt = pingAt = seconds();
+    pingAt = seconds();
     ready = true;
+    taking = false;
     words.clear();
     snapDue = descDue = true;
     textDue = false;
@@ -372,17 +379,10 @@ void EngineLink::welcomed (const juce::var& w)
 
 void EngineLink::lost()
 {
-    // The engine ends a session whose instance says hello again, and one whose
-    // connection dropped (a Mac that slept). Saying hello once more tells them
-    // apart: a session lost again at once was another plugin's to have.
-    if (seconds() - helloAt >= kStoleS || helloAgain > 0)
-    {
-        helloAgain = juce::jmax (0, helloAgain - 1);
-        disconnect (View::Link::waiting, {}, 0);
-        return;
-    }
-    superseded = true;
-    disconnect (View::Link::idle, kIdleElsewhere, kRetryS);
+    // The engine ends a session another plugin took over, and one whose
+    // connection dropped (a Mac that slept). The next hello tells them apart:
+    // it waits, so it is refused while another has the session.
+    disconnect (View::Link::waiting, {}, 0);
 }
 
 void EngineLink::ask (const juce::String& op, std::initializer_list<std::pair<const char*, juce::var>> fields, Reply reply)
@@ -394,17 +394,20 @@ void EngineLink::ask (const juce::String& op, std::initializer_list<std::pair<co
     Sockets::send (io->requests, text (msg));
 }
 
-void EngineLink::batch (const juce::String& label, juce::Array<juce::var> commands, Reply reply)
+void EngineLink::batch (const juce::String& label, juce::Array<juce::var> commands, Reply reply, const juce::var& lanes)
 {
-    ask ("batch",
-         { { "batch", object ({ { "client", client }, { "label", label }, { "commands", commands } }) } },
-         [reply = std::move (reply)] (const juce::var& a, const juce::String& refusal, const juce::String& code) {
+    const auto whole = object ({ { "client", client }, { "label", label }, { "commands", commands } });
+    auto answered = [reply = std::move (reply)] (const juce::var& a, const juce::String& refusal, const juce::String& code) {
              const auto r = a["reply"];
              if (refusal.isNotEmpty() || (bool) r["ok"])
                  reply (r, refusal, code);
              else
                  reply (r, r["refusal"]["words"].toString(), r["refusal"]["code"].toString());
-         });
+         };
+    if (lanes.isObject())
+        ask ("batch", { { "batch", whole }, { "lanes", lanes } }, std::move (answered));
+    else
+        ask ("batch", { { "batch", whole } }, std::move (answered));
 }
 
 void EngineLink::onEvent (const juce::var& e)
@@ -430,7 +433,7 @@ void EngineLink::onEvent (const juce::var& e)
         changed();
     }
     else if (kind == "patch")
-        snapDue = descDue = textDue = reloaded = true;
+        snapDue = descDue = textDue = true;
     else if (kind == "table")
         snapDue = textDue = true;
     else if (kind == "graph" || kind == "params")
@@ -477,14 +480,14 @@ void EngineLink::onSnapshot (const juce::var& s)
         link = View::Link::live;
         const bool other = runId != lastRun;
         lastRun = runId;
-        if ((projectOpened || other) && set.has (set.last))
-        {
+        const bool ours = ! (projectOpened || other || restore);
+        projectOpened = restore = false;
+        if (! ours)
             current = -1;
+        if (! ours && set.has (set.last))
             requestLoad (set.last);
-        }
         else
             textDue = true;
-        projectOpened = false;
     }
     else if (current < 0 && ! placing && loading < 0 && patchName == nameWas && countMapped (slots) > mappedWas)
         place(); // a slot learned on the panel: the patch it is in belongs to the project
@@ -564,6 +567,7 @@ void EngineLink::takeHostMoves()
         if (const auto n = host.slots[(size_t) i].moves.load(); n != slotMoves[(size_t) i])
         {
             slotMoves[(size_t) i] = n;
+            slotSaid[(size_t) i] = host.slots[(size_t) i].value.load();
             auto& driven = drivenNow();
             if ((driven & (1u << i)) == 0)
             {
@@ -577,82 +581,77 @@ void EngineLink::takeHostMoves()
                 place();
             changed();
         }
+        else if (const float v = host.slots[(size_t) i].value.load(); ! host.slots[(size_t) i].bounced.load())
+            slotSaid[(size_t) i] = v;
 }
 
-void EngineLink::feedLanes (double now)
+juce::var EngineLink::lanesNow (uint32_t mask, double now)
 {
-    // Every message carries every lane, since the socket keeps only the newest.
     // A slot the host has not moved in this patch is let go, so the patch's own
-    // value stands; one never fed has no lane to let go.
-    const uint32_t mask = drivenNow();
-    bool moved = mask != fedMask;
-    for (int i = 0; i < kSlots && ! moved; ++i)
-        moved = (mask & (1u << i)) != 0
-                && ! juce::exactlyEqual (fedValue[(size_t) i], host.slots[(size_t) i].value.load());
-    if (! moved && now - fedAt < kFedAgainS)
-        return;
+    // value stands; one never fed has no lane to let go. Each says when it was
+    // read, so of two messages on two sockets the newer stands.
     fedMask = mask;
     fedAt = now;
     fed |= mask;
-    if (fed == 0)
-        return;
     auto* lanes = new juce::DynamicObject();
     const juce::var held (lanes);
     for (int i = 0; i < kSlots; ++i)
         if ((fed & (1u << i)) != 0)
         {
-            fedValue[(size_t) i] = host.slots[(size_t) i].value.load();
-            lanes->setProperty (juce::String (i + 1), (mask & (1u << i)) != 0 ? juce::var (fedValue[(size_t) i]) : juce::var());
+            fedValue[(size_t) i] = slotSaid[(size_t) i];
+            lanes->setProperty (juce::String (i + 1),
+                                juce::Array<juce::var> { (mask & (1u << i)) != 0 ? juce::var (fedValue[(size_t) i]) : juce::var(), now });
         }
-    Sockets::send (io->lanes, io->key + text (object ({ { "lanes", held } })));
+    return held;
+}
+
+void EngineLink::feedLanes (double now)
+{
+    // Every message carries every lane, since the socket keeps only the newest.
+    const uint32_t mask = drivenNow();
+    bool moved = mask != fedMask;
+    for (int i = 0; i < kSlots && ! moved; ++i)
+        moved = (mask & (1u << i)) != 0
+                && ! juce::exactlyEqual (fedValue[(size_t) i], slotSaid[(size_t) i]);
+    if (! moved && now - fedAt < kFedAgainS)
+        return;
+    if ((fed | mask) != 0)
+        Sockets::send (io->lanes, io->key + text (object ({ { "lanes", lanesNow (mask, now) } })));
 }
 
 void EngineLink::map (int slot, const juce::String& id)
 {
     post ([this, slot, id] {
-        if (! ready || loading >= 0 || ! juce::isPositiveAndBelow (slot, kSlots))
+        if (! ready || deck.isEmpty() || loading >= 0 || ! juce::isPositiveAndBelow (slot, kSlots))
             return;
+        if (slots[(size_t) slot] == juce::StringArray (id))
+            return;
+        // One batch, so a param the engine refuses leaves the slot on what it
+        // had. `position` at depth 1: the slot is the param's fader, end to end.
         juce::Array<juce::var> out;
-        const auto takeOut = [&] (int from, const juce::String& pid) {
-            out.add (object ({ { "verb", "unroute" }, { "id", pid }, { "source", laneOf (from) } }));
-        };
         for (auto& was : slots[(size_t) slot])
-            takeOut (slot, was);
-        for (int i = 0; i < kSlots; ++i)
-            if (i != slot && slots[(size_t) i].contains (id))
-                takeOut (i, id);
-
-        auto route = [this, slot, id] {
-            // `position` at depth 1: the slot is the param's fader, end to end
-            batch ("map slot " + juce::String (slot + 1),
-                   { object ({ { "verb", "route" }, { "id", id }, { "source", laneOf (slot) }, { "op", "position" }, { "depth", 1.0 } }) },
-                   [this, slot, id] (const juce::var&, const juce::String& refusal, const juce::String&) {
-                       words = refusal;
-                       changed();
-                       snapDue = textDue = true;
-                       if (refusal.isNotEmpty())
-                           return;
-                       slots[(size_t) slot] = { id };
-                       drivenNow() &= ~(1u << slot);
-                       const auto it = norms.find (id);
-                       const float norm = it != norms.end() ? it->second : 0.0f;
-                       told.push_back ([this, slot, norm] { listener.slotMapped (slot, norm); });
-                       if (current < 0)
-                           place();
-                       else
-                           textAt = -1e9; // read the patch's text back now
-                   });
-        };
-        // a param has one performer, checked before a batch lands: what it had goes first
-        if (out.isEmpty())
-            route();
-        else
-            batch ("unmap", out, [this, route] (const juce::var&, const juce::String& refusal, const juce::String&) {
-                if (refusal.isEmpty())
-                    route();
-                words = refusal;
-                changed();
-            });
+            out.add (object ({ { "verb", "unroute" }, { "id", was }, { "source", laneOf (slot) } }));
+        out.add (object ({ { "verb", "route" }, { "id", id }, { "source", laneOf (slot) }, { "op", "position" }, { "depth", 1.0 } }));
+        batch ("map slot " + juce::String (slot + 1), out,
+               [this, slot, id] (const juce::var&, const juce::String& refusal, const juce::String&) {
+                   words = refusal;
+                   changed();
+                   snapDue = textDue = true;
+                   if (refusal.isNotEmpty())
+                       return;
+                   for (auto& s : slots) // a param has one performer: a slot that had it has it no more
+                       s.removeString (id);
+                   slots[(size_t) slot] = { id };
+                   drivenNow() &= ~(1u << slot);
+                   const auto it = norms.find (id);
+                   const float norm = it != norms.end() ? it->second : 0.0f;
+                   told.push_back ([this, slot, norm] { listener.slotMapped (slot, norm); });
+                   if (current < 0)
+                       place();
+                   else
+                       textAt = -1e9; // read the patch's text back now
+               },
+               lanesNow (drivenNow() & ~(1u << slot), seconds())); // let go: the value is the old param's
     });
 }
 
@@ -686,6 +685,11 @@ void EngineLink::setDriven (int slot, bool on)
             return;
         const uint32_t bit = 1u << slot;
         auto& driven = drivenNow();
+        if (on)
+        {
+            host.slots[(size_t) slot].bounced.store (false);
+            slotSaid[(size_t) slot] = host.slots[(size_t) slot].value.load();
+        }
         driven = on ? driven | bit : driven & ~bit;
         told.push_back ([this] { listener.stateChanged(); });
         changed();
@@ -731,17 +735,15 @@ void EngineLink::pumpLoad()
                current = at;
                patchName = set.places[(size_t) at]->name;
                slots = slotsOfPatch (set.places[(size_t) at]->text);
-               reloaded = false;
+               loadsAt = r["results"][0]["loads"];
                if (auto* missing = r["results"][0]["missing"].getArray(); missing != nullptr && ! missing->isEmpty())
                    words = patchName + ": " + juce::String (missing->size()) + " of its params are not in this build";
                told.push_back ([this] {
                    listener.namesChanged();
                    listener.stateChanged();
                });
-           });
-    // sent beside the load, so both land in one frame and no slot moves the new
-    // patch by the value it had in the old
-    feedLanes (seconds());
+           },
+           lanesNow (drivenNow(), seconds())); // no slot moves the new patch by the value it had in the old
 }
 
 void EngineLink::askPatchText (std::function<void()> then)
@@ -758,42 +760,49 @@ void EngineLink::askPatchText (std::function<void()> then)
                    changed();
                }
                else
-                   onPatchText (r["results"][0]["name"].toString(), r["results"][0]["patch"].toString(), at);
+                   onPatchText (r["results"][0]["name"].toString(), r["results"][0]["patch"].toString(), at,
+                                r["results"][0]["loads"]);
                if (then)
                    then();
            });
 }
 
-void EngineLink::onPatchText (const juce::String& name, const juce::String& said, int at)
+void EngineLink::onPatchText (const juce::String& name, const juce::String& doc, int at, int loads)
 {
     if (at == current)
-        liveText = said;
-    const bool afresh = std::exchange (reloaded, false);
+    {
+        liveText = doc;
+        liveLoads = loads;
+    }
     if (at >= 0)
     {
         if (! set.has (at))
             return;
         auto& p = *set.places[(size_t) at];
-        // another patch loaded on the panel, or this one again from the library
-        // without its slots: the project's own copy is left as it was
-        if (name != p.name || (afresh && anyMapped (slotsOfPatch (p.text)) && ! anyMapped (slotsOfPatch (said))))
+        if (name == p.name && (loads == loadsAt || p.text == doc))
         {
             if (at == current)
-                detach();
+                loadsAt = loads;
+            if (p.text != doc)
+            {
+                p.text = doc;
+                told.push_back ([this] { listener.stateChanged(); });
+            }
+            return;
         }
-        else if (p.text != said)
-        {
-            p.text = said;
-            told.push_back ([this] { listener.stateChanged(); });
-        }
-        return;
+        // another patch loaded on the panel, or this one again from the library:
+        // the project's own copy is left as it was
+        if (at != current)
+            return;
+        detach();
     }
     if (current >= 0)
         return;
     const int same = set.find (name);
-    if (same >= 0 && set.places[(size_t) same]->text == said)
+    if (same >= 0 && set.places[(size_t) same]->text == doc)
     {
         current = set.last = same;
+        loadsAt = loads;
         changed();
     }
 }
@@ -835,6 +844,7 @@ void EngineLink::place()
             set.places[(size_t) at] = Patch { name, liveText, was | looseDriven };
             looseDriven = 0;
             current = set.last = at;
+            loadsAt = liveLoads;
             snapDue = true;
             changed();
             told.push_back ([this, at] {
@@ -892,9 +902,10 @@ void EngineLink::takeOver()
 {
     holder.store (this);
     post ([this] {
-        superseded = false;
-        helloAgain = 2;
-        retryAt = 0;
+        if (link == View::Link::live)
+            return;
+        disconnect (link, words, 0); // a hello that waits may be on its way
+        taking = restore = true;
     });
 }
 
@@ -915,7 +926,10 @@ void EngineLink::openProject (PatchSet opened)
     // what the host restores is where things were, not a move
     patchMoves = host.patch.moves.load();
     for (int i = 0; i < kSlots; ++i)
+    {
         slotMoves[(size_t) i] = host.slots[(size_t) i].moves.load();
+        slotSaid[(size_t) i] = host.slots[(size_t) i].value.load();
+    }
     projectOpened = true;
     if (ready && deck.isNotEmpty())
     {

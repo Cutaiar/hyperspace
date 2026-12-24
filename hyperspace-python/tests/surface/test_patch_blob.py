@@ -94,6 +94,25 @@ def test_patch_out_writes_nothing_and_is_no_undo_step(rig):
     assert len(rig.undo.stack) == steps
 
 
+def test_the_count_of_loads_tells_a_patch_loaded_again_from_one_edited_saved_or_undone(rig):
+    c = _plugin(rig)
+    was = _out(rig, c)["loads"]
+    rig.reg[PID].set_norm(0.9)
+    _frame(rig, SETTLE)
+    rig.loaded_patch.save_as("kept")
+    assert rig.undo.undo()
+    _frame(rig)
+    assert _out(rig, c)["loads"] == was
+    rig.loaded_patch.load("kept")
+    again = _out(rig, c)
+    assert again["loads"] == was + 1
+    assert _in(rig, c, again["patch"], air=True).results[0]["loads"] == was + 2
+    assert _out(rig, c)["loads"] == was + 2
+    assert rig.undo.undo()
+    _frame(rig)
+    assert _out(rig, c)["loads"] == was + 2
+
+
 def test_patch_out_says_the_patch_is_dirty_once_it_moved(rig):
     rig.reg[PID].set_norm(0.9)
     got = _out(rig, _plugin(rig))

@@ -1224,7 +1224,8 @@ class Learn:
         return target is not None and target.modulatable
 
     def learn_source(self, source: str, when: str | None = None, *,
-                     centred: bool = False, depth: float | None = None) -> None:
+                     centred: bool = False, depth: float | None = None,
+                     fader: bool = False) -> None:
         """An adapter completes the learn with one of its own sources
         (hands/core.py: ``hand:right.pitch``, by name): a route through
         the Router like every route, with no pickup and no device
@@ -1232,7 +1233,8 @@ class Learn:
         fader, by `_row`'s table. `centred` says the source rests in the
         middle of its travel (a hand's roll; not its height) and `depth`
         is the depth a push lands with (the hands pass
-        `hands.learn_depth`; None: `PUSH_DEPTH`). `when` gates the row on
+        `hands.learn_depth`; None: `PUSH_DEPTH`). `fader` says the source is a
+        fader of its own (a DAW's slot): `position` at 1 whatever the target. `when` gates the row on
         a second source (a pinch held while learning), so the row only
         acts while that reads on.
 
@@ -1276,7 +1278,8 @@ class Learn:
             self.refuse(f"{p.label} can't follow a hand (not modulatable) "
                         "— not learned; Learn desk puts it on a button")
             return
-        b = self._row(source, p, when, centred=centred, depth=depth)
+        b = (Binding(source, p.id, "position", 1.0, when=when, motion=DEFAULT_ROUTE_FEEL) if fader
+             else self._row(source, p, when, centred=centred, depth=depth))
         cur = self.table.owner(p.id)
         if cur is not None and self.same_source(cur.source, source):
             undo.push(f"learn {p.id}")               # one undo step (undo.py)

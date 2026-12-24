@@ -12,11 +12,11 @@ namespace hs
 class HostParameter : public juce::AudioProcessorParameterWithID
 {
 public:
-    HostParameter (HostValue& v, const juce::String& id, const juce::String& plain)
-        : juce::AudioProcessorParameterWithID (juce::ParameterID { id, 1 }, plain), held (v), said (plain) {}
+    HostParameter (HostValue& v, const std::atomic<bool>& offlineNow, const juce::String& id, const juce::String& plain)
+        : juce::AudioProcessorParameterWithID (juce::ParameterID { id, 1 }, plain), held (v), offline (offlineNow), said (plain) {}
 
     float getValue() const override { return held.value.load(); }
-    void setValue (float v) override { held.hostSet (juce::jlimit (0.0f, 1.0f, v)); }
+    void setValue (float v) override { held.hostSet (juce::jlimit (0.0f, 1.0f, v), offline.load()); }
     float getDefaultValue() const override { return 0.0f; }
 
     juce::String getName (int most) const override;
@@ -28,6 +28,7 @@ public:
 
 protected:
     HostValue& held;
+    const std::atomic<bool>& offline;
 
 private:
     mutable juce::SpinLock lock;
@@ -37,7 +38,7 @@ private:
 class SlotParameter final : public HostParameter
 {
 public:
-    SlotParameter (HostValue& v, int slot);
+    SlotParameter (HostValue& v, const std::atomic<bool>& offlineNow, int slot);
     juce::String getText (float v, int most) const override;
     float getValueForText (const juce::String&) const override;
     /** The names of a choice's values; empty for a number. */
@@ -51,7 +52,7 @@ private:
 class PatchParameter final : public HostParameter
 {
 public:
-    explicit PatchParameter (HostValue& v) : HostParameter (v, "patch", "Patch") {}
+    PatchParameter (HostValue& v, const std::atomic<bool>& offlineNow) : HostParameter (v, offlineNow, "patch", "Patch") {}
     int getNumSteps() const override { return kPatches + 1; }
     bool isDiscrete() const override { return true; }
     juce::String getText (float v, int most) const override;
@@ -77,6 +78,8 @@ public:
 
     void prepareToPlay (double, int) override { engine->start(); }
     void releaseResources() override {}
+    /** An offline render moves nothing: Hyperspace is live, and the render is not. */
+    void setNonRealtime (bool) noexcept override;
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override {} // the sound passes through
     void processBlock (juce::AudioBuffer<double>&, juce::MidiBuffer&) override {}

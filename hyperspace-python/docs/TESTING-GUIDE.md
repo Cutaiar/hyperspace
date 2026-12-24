@@ -7542,6 +7542,14 @@ the copy, with Hyperspace running and a loadable patch on.
    DAW keeps playing, the plugin says it is waiting, and it takes up again
    by itself.
 
+#### H4. Two projects, and a bounce
+
+1. With one project live, open another that has the plugin in a second DAW.
+   *Expect:* nothing changes in the picture, and the new plugin says another
+   project's is connected. Press **Use this one**: its own patch loads.
+2. Export the project offline, with automation on a slot and on **Patch**.
+   *Expect:* the picture does not move while it renders.
+
 ## What a person has to judge
 
 These are opinions, not pass or fail. Each has a sensible default; say

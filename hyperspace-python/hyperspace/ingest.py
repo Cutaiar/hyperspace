@@ -23,7 +23,9 @@ every row on it stops acting and its param is back on its base, until the
 lane's next value.
 
 A Learn armed while lanes move (`learn`) takes a lane a value moved
-`LEARN_TRAVEL` from where it was when that arm began.
+`LEARN_TRAVEL` from where it was when that arm began. An owner whose lanes
+are faders (`fader`: a DAW plugin's slots) learns each as the param's fader,
+end to end, on a target centred on zero too.
 
 Imports `devices` (`Port`) and `devicecatalog` (the scheme's name), nothing else of the app."""
 
@@ -71,6 +73,12 @@ class Lanes:
         self.owned: dict[Hashable, dict[str, str]] = {}     # owner → its lane's name → the lane
         self.armed: tuple[Any, dict[str, float]] | None = None
 
+    faders: frozenset[Hashable] = frozenset()     # the owners whose lanes are faders
+
+    def fader(self, owner: Hashable) -> None:
+        """`owner`'s lanes are faders, for a Learn that takes one."""
+        self.faders = self.faders | {owner}
+
     def begin(self) -> None:
         """A frame's values start: nothing has moved."""
         self.moved = set()
@@ -106,6 +114,7 @@ class Lanes:
     def drop(self, owner: Hashable) -> None:
         """`owner`'s lanes gone, the others kept in their order (and what
         moved since `begin` among them)."""
+        self.faders = self.faders - {owner}
         mine = self.owned.pop(owner, None)
         if not mine:
             return
@@ -168,5 +177,6 @@ class Lanes:
             if math.isnan(was.get(full, 0.0)):
                 was[full] = v
             if abs(v - was.setdefault(full, v)) >= LEARN_TRAVEL and learn.accepts(source):
-                learn.learn_source(source)
+                learn.learn_source(source, fader=any(full in self.owned.get(o, {}).values()
+                                                     for o in self.faders))
                 return

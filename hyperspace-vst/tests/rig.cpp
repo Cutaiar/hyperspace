@@ -54,6 +54,8 @@ static juce::var run (hs::Processor& p, const juce::StringArray& a)
         p.slot (slot).setValueNotifyingHost (a[2].getFloatValue());
     else if (verb == "patch")
         p.patch().setValueNotifyingHost (hs::valueOfPlace (a[1].getIntValue()));
+    else if (verb == "offline")
+        p.setNonRealtime (a[1] == "on");
     else if (verb == "map")
         p.link().map (slot, a[2]);
     else if (verb == "unmap")

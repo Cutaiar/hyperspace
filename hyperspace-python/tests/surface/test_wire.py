@@ -25,7 +25,9 @@ import zmq
 from support.wire import Engine as Rig
 
 from hyperspace import surface
+from hyperspace.learn import centred_target
 from hyperspace.media import shared
+from hyperspace.params import part_of
 from hyperspace.surface import PROTOCOL, Batch, Command, Refusal, Reply
 from hyperspace.surface import device as client_device
 from hyperspace.surface.wire import client as wire_client
@@ -1283,6 +1285,81 @@ def test_a_learn_passes_over_a_lane_let_go_and_measures_it_from_its_next_value(r
     with rig.held() as r:
         assert r.learn.learning is None
         assert [b.target for b in r.table.routes() if b.source == "control:daw.x"] == ["shape.1.bright"]
+
+
+def test_a_hello_that_waits_is_refused_while_its_instance_is_held_and_ends_nobody(rig):
+    def hello(**said):
+        return Engine.connect(rig.dir, name="daw", role="plugin", instance="main", **said)
+
+    first = hello(wait=True)
+    with pytest.raises(EngineError) as held:
+        hello(wait=True)
+    assert held.value.code == "held"
+    assert first.set("shape.1.speed", value=0.25).ok       # its session stands
+    first.close()
+    second = hello(wait=True)                              # free again
+    second.ctx.destroy(linger=0)                           # gone with no goodbye
+    time.sleep(0.05)
+    third = hello(wait=True)
+    with hello() as taker:                                 # one that does not wait takes it over
+        assert taker.set("shape.1.speed", value=0.5).ok
+        with pytest.raises(EngineError) as gone:
+            third.set("shape.1.speed", value=0.25)
+        assert gone.value.code == "no-client"
+    third.ctx.destroy(linger=0)
+
+
+def test_the_lanes_a_batch_carries_are_read_before_it_lands_and_outlast_an_older_message(rig):
+    pid = "shape.1.bright"
+    with _host(rig) as daw:
+        assert _route(daw, 1, pid, op="position", depth=1.0).ok
+        blob = daw.patch_out().results[0]["patch"]
+        daw.ingest("1", 1.0, at=1.0)
+        time.sleep(0.1)
+        with rig.held():
+            daw.ingest("1", 1.0, at=2.0)                   # waiting beside the request, and older
+            _arrived(rig)
+            ask = {"op": "batch", "ask": 9000, "lanes": {"1": [None, 3.0]},
+                   "batch": {"client": daw.id, "label": "", "commands": [
+                       command("patch_in", "", patch=blob, air=True)]}}
+            daw.dealer.send(wire_server.encode(ask))
+            time.sleep(0.05)
+        rig.frames(3)
+        with rig.held() as r:
+            lanes = rig.control.io.lanes
+            assert math.isnan(lanes.values[lanes.names["daw-main.1"]])
+            assert r.table.owner(pid).source == "control:daw-main.1"
+    assert not rig.errors
+
+
+def test_a_plugin_moves_a_param_between_its_own_lanes_unasked(rig):
+    pid = "shape.1.bright"
+    with _host(rig) as daw:
+        assert _route(daw, 1, pid, op="position").ok
+        assert _route(daw, 2, pid, op="position").ok
+        with rig.held() as r:
+            assert [b.source for b in r.table.routes_to(pid)] == ["control:daw-main.2"]
+
+
+def test_a_plugins_lane_learned_on_a_param_centred_on_zero_is_its_fader_and_a_performers_a_push(rig, eng):
+    with rig.held() as r:
+        taken = {b.target for b in r.table.routes()}
+        free = [p.id for p in r.reg if p.modulatable and centred_target(p) and not p.alias
+                and part_of(p) == "patch" and p.id not in taken][:2]
+    with _host(rig) as daw:
+        for client, lane, pid, op in ((daw, "daw-main.1", free[0], "position"),
+                                      (eng, "telephone.1", free[1], "push")):
+            client.ingest("1", 0.1)
+            time.sleep(0.05)
+            rig.frames(3)
+            with rig.held() as r:
+                r.learn.arm(pid)
+            rig.frames(2)
+            client.ingest("1", 0.9)
+            time.sleep(0.05)
+            rig.frames(3)
+            with rig.held() as r:
+                assert [(b.source, b.op) for b in r.table.routes_to(pid)] == [(f"control:{lane}", op)]
 
 
 def test_a_learn_armed_again_reads_where_the_lanes_are_afresh(rig, daw):

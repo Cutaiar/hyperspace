@@ -886,6 +886,9 @@ class LoadedPatch:
     # on the class: a `LoadedPatch` from before a hot reload has them
     landing: tuple = (None, None, None)
     bus: BusCuts = BusCuts()
+    # how many times a document has landed whole on this deck (`Library._apply_doc`):
+    # a load of the patch already here counts, an edit, a save or an undo does not
+    loads: int = 0
 
     def __init__(self, lib, reg, router):
         self.reg, self.router = reg, router
