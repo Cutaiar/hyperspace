@@ -58,6 +58,26 @@ stands) or to take hold at the DAW's value. Hold Shift while dragging for small 
 - Automation of a flat line that never moves is not seen as a move: use **Take
   hold**, or give the clip a first point at another value.
 
+## Building
+
+CMake 3.22 and a C++20 compiler (Xcode's on a Mac). JUCE and libzmq are fetched
+at pinned commits. `HYPERSPACE_INSTALL` copies the result into your plugin
+folders, and `HYPERSPACE_RIG=OFF` leaves out the program the tests drive. From
+the repository's root:
+
+```bash
+cmake -S hyperspace-vst -B build/vst -DCMAKE_BUILD_TYPE=Release -DHYPERSPACE_INSTALL=ON -DHYPERSPACE_RIG=OFF
+```
+
+```bash
+cmake --build build/vst --config Release --parallel
+```
+
+Then have the DAW rescan its plugins.
+
+JUCE is used under the AGPLv3; giving the plugin to anyone else means meeting
+that licence or buying JUCE's.
+
 ## Installing a built one
 
 Each run of the `vst` workflow on GitHub has a `hyperspace-vst-macos` artifact.
@@ -75,23 +95,6 @@ xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Hyperspace.vst3
 
 Then have the DAW rescan its plugins.
 
-## Building
-
-CMake 3.22 and a C++20 compiler (Xcode's on a Mac). JUCE and libzmq are fetched
-at pinned commits. `HYPERSPACE_INSTALL` copies the result into your plugin
-folders:
-
-```bash
-cmake -S hyperspace-vst -B build/vst -DCMAKE_BUILD_TYPE=Release -DHYPERSPACE_INSTALL=ON
-```
-
-```bash
-cmake --build build/vst --config Release --parallel
-```
-
-JUCE is used under the AGPLv3; giving the plugin to anyone else means meeting
-that licence or buying JUCE's.
-
 ## How it is put together
 
 | File | What it is |
@@ -107,7 +110,7 @@ The audio thread only stores numbers in atomics. The protocol is in
 [`plugin-needs.md`](../hyperspace-python/docs/plans/assets/104-engine-boundary/plugin-needs.md);
 `HYPERSPACE_CONTROL` names another folder to look for the engine in.
 
-To run the tests, from `hyperspace-python/`:
+To run the tests, build with `-DHYPERSPACE_RIG=ON`, then from `hyperspace-python/`:
 
 ```bash
 HSVST_RIG=../build/vst/hsvst_rig_artefacts/Release/hsvst_rig uv run pytest ../hyperspace-vst/tests -c pyproject.toml
