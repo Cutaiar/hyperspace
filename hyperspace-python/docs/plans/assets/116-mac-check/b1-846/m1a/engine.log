@@ -1,8 +1,8 @@
-2026-12-23 18:10:22.321 Python[7937:63944] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+2026-12-23 18:10:22.321 Python[7937:63944] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
 mandel: searching in Python, slower: hs_mandel is not built (run tools/build_mandel.sh)
 panel: started, pid 7943
-2026-12-23 18:10:23.959 Python[7943:64197] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+2026-12-23 18:10:23.959 Python[7943:64197] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
 UNSUPPORTED (log once): POSSIBLE ISSUE: unit 3 GLD_TEXTURE_INDEX_2D is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
 panel: pid 7943 crashed (SIGKILL)
 panel: started again, pid 7990 (the last ended by SIGKILL)
-2026-12-23 18:10:58.199 Python[7990:65347] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+2026-12-23 18:10:58.199 Python[7990:65347] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>

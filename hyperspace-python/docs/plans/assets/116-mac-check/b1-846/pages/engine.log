@@ -1,8 +1,8 @@
-2026-12-23 18:24:43.739 Python[9481:94351] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+2026-12-23 18:24:43.739 Python[9481:94351] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
 *** Recognized (0x6f) family*** (30 cols X 22 rows)
 multitouch: 1 trackpad read under the gesture recognizer, aspect 0.615 — GRAPH pans and zooms together
 mandel: searching in Python, slower: hs_mandel is not built (run tools/build_mandel.sh)
 totem: on — YZ · XZ · XY
 dream: mps · alias copy path · fp32 · weights ~/Hyperspace/weights
 panel: started, pid 9489
-2026-12-23 18:24:46.318 Python[9489:94633] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+2026-12-23 18:24:46.318 Python[9489:94633] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>

@@ -1,0 +1,159 @@
+{
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 17910,
+      "heard_s": 0.6,
+      "said": [],
+      "frames": 2915,
+      "current_ms": 14.886,
+      "mean_ms": 16.572,
+      "p50_ms": 16.66,
+      "p99_ms": 19.88,
+      "max_ms": 22.392,
+      "count": 604,
+      "over": {
+        "16.7": 282,
+        "20": 5,
+        "33.4": 0
+      },
+      "window_s": 10.01,
+      "loop_hz": 60.34,
+      "parts": {
+        "pace": {
+          "mean_ms": 9.088,
+          "max_ms": 14.904
+        },
+        "events": {
+          "mean_ms": 0.101,
+          "max_ms": 1.919
+        },
+        "wire": {
+          "mean_ms": 0.439,
+          "max_ms": 1.263
+        },
+        "pictures": {
+          "mean_ms": 0.261,
+          "max_ms": 0.69
+        },
+        "draw": {
+          "mean_ms": 6.002,
+          "max_ms": 7.461
+        },
+        "render": {
+          "mean_ms": 0.159,
+          "max_ms": 0.539
+        },
+        "swap": {
+          "mean_ms": 0.518,
+          "max_ms": 4.847
+        },
+        "other": {
+          "mean_ms": 0.005,
+          "max_ms": 0.017
+        }
+      },
+      "hitches": [
+        {
+          "ms": 246.1,
+          "ago_s": 44.7,
+          "part": "draw",
+          "parts": {
+            "pace": 64.2,
+            "events": 0.1,
+            "draw": 179.9,
+            "wire": 0.7,
+            "pictures": 0.6,
+            "render": 0.2,
+            "swap": 0.5
+          },
+          "cpu_ms": 7.5,
+          "preempted": 96,
+          "preempted_of": "process",
+          "frame_cpu_ms": 9.4,
+          "load": 3.0
+        },
+        {
+          "ms": 56.7,
+          "ago_s": 48.4,
+          "part": "events",
+          "parts": {
+            "events": 49.2,
+            "draw": 3.5,
+            "wire": 0.2,
+            "render": 1.7,
+            "swap": 2.1
+          },
+          "cpu_ms": 29.1,
+          "preempted": 202,
+          "preempted_of": "process",
+          "frame_cpu_ms": 35.8,
+          "load": 3.2
+        },
+        {
+          "ms": 32.2,
+          "ago_s": 44.7,
+          "part": "draw",
+          "parts": {
+            "pace": 16.1,
+            "events": 1.9,
+            "draw": 8.4,
+            "wire": 4.3,
+            "pictures": 0.4,
+            "render": 0.6,
+            "swap": 0.3
+          },
+          "cpu_ms": 8.4,
+          "preempted": 49,
+          "preempted_of": "process",
+          "frame_cpu_ms": 15.8,
+          "load": 3.0
+        },
+        {
+          "ms": 28.0,
+          "ago_s": 47.1,
+          "part": "wire",
+          "parts": {
+            "pace": 11.1,
+            "events": 0.1,
+            "draw": 5.0,
+            "wire": 9.7,
+            "pictures": 0.4,
+            "render": 0.4,
+            "swap": 1.2
+          },
+          "cpu_ms": 9.5,
+          "preempted": 0,
+          "preempted_of": "process",
+          "frame_cpu_ms": 15.7,
+          "load": 3.2
+        },
+        {
+          "ms": 25.8,
+          "ago_s": 14.6,
+          "part": "draw",
+          "parts": {
+            "pace": 17.9,
+            "events": 0.2,
+            "draw": 6.4,
+            "wire": 0.6,
+            "pictures": 0.3,
+            "render": 0.2,
+            "swap": 0.3
+          },
+          "cpu_ms": 6.4,
+          "preempted": 24,
+          "preempted_of": "process",
+          "frame_cpu_ms": 7.8,
+          "load": 2.8
+        }
+      ],
+      "stalest": {
+        "read": "media_channels",
+        "age_s": 0.0
+      }
+    }
+  ],
+  "process": "none: this engine runs with no panel (--no-panel)"
+}

@@ -164,7 +164,7 @@ tests/host/test_file_watch.py:258: AssertionError
 ______ test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole _______
 [gw12] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
 
-rig = (<function rig.<locals>.hs at 0x121c907d0>, PosixPath('/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/hs-ujeyty_i/e'), PosixPath('/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/hs-ujeyty_i/h'))
+rig = (<function rig.<locals>.hs at 0x121c907d0>, PosixPath('<tmp>'), PosixPath('<tmp>'))
 
     @pytest.mark.slow
     @pytest.mark.timeout(UP_S + 4 * ASK_S)
@@ -257,7 +257,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[segment-motion|p
 
 tool_ctx = <moderngl.Context object at 0x118e78550>
 job_id = 'segment-motion|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw10/test_every_fixture_patch_draws0')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -293,7 +293,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[through-one-outp
 
 tool_ctx = <moderngl.Context object at 0x118e78550>
 job_id = 'through-one-output|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw10/test_every_fixture_patch_draws1')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -329,7 +329,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-faces|pre
 
 tool_ctx = <moderngl.Context object at 0x118e78550>
 job_id = 'resize-faces|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw10/test_every_fixture_patch_draws2')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -414,7 +414,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[hands-glass-only
 
 tool_ctx = <moderngl.Context object at 0x11cab9a50>
 job_id = 'hands-glass-only|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw0/test_every_fixture_patch_draws0')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -450,7 +450,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[channel-out-only
 
 tool_ctx = <moderngl.Context object at 0x11cab9a50>
 job_id = 'channel-out-only|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw0/test_every_fixture_patch_draws1')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -486,7 +486,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-crop|pres
 
 tool_ctx = <moderngl.Context object at 0x11cab9a50>
 job_id = 'resize-crop|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw0/test_every_fixture_patch_draws2')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -522,7 +522,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[mask-as-picture|
 
 tool_ctx = <moderngl.Context object at 0x11cab9a50>
 job_id = 'mask-as-picture|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw0/test_every_fixture_patch_draws3')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -557,7 +557,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[cut-out|present]
 [gw0] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
 
 tool_ctx = <moderngl.Context object at 0x11cab9a50>, job_id = 'cut-out|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw0/test_every_fixture_patch_draws4')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -592,7 +592,7 @@ _ test_a_panel_whose_engine_goes_waits_and_says_so_and_a_supervised_one_exits __
 [gw10] darwin -- Python 3.14.4 ~/antigrav_repos/hyperspace/hyperspace-python/.venv/bin/python
 
 served = <support.wire.Engine object at 0x117e82900>
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-0/popen-gw10/test_a_panel_whose_engine_goes0')
+tmp_path = PosixPath('<tmp>')
 gl_window_ok = None
 monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1190a2dd0>
 

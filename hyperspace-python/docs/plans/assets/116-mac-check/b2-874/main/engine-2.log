@@ -1,2 +1,2 @@
-2026-12-23 19:22:12.865 Python[14805:184805] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+2026-12-23 19:22:12.865 Python[14805:184805] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
 mandel: searching in Python, slower: hs_mandel is not built (run tools/build_mandel.sh)

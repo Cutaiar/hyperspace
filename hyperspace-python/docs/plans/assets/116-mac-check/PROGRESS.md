@@ -1,6 +1,6 @@
 # Plan 116 progress
 
-**At:** B1, B2, B4 (tests), B5 done. Next: B7 (#900). Left: plan 115 step 4 on #874 and B4's window check, both need an unlocked screen.
+**At:** finished. Not run: B3, B6 (trimmed), B4's window check, plan 115 §12 step 5 (needs `sudo`).
 
 ## Devices missing for this run
 Kinect, external camera, desk, hands (Ultraleap). NDI is software only. The MacBook's

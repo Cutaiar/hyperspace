@@ -14,4 +14,5 @@ Recording on #874, camera `connected` and NDI out, 10 s: 0 frames missing, 0 exa
 
 An earlier take read the camera `lost` 6 s after launch and was discarded.
 
-Plan 115 §12 step 4 on this branch: not run yet (needs an unlocked screen).
+Plan 115 §12 step 4 on this branch (`step4/`): camera connected, 60 s, **no late frames** (6194 frames,
+p99 13.0 ms, worst 22.9, none over 25).

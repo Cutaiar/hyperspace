@@ -48,12 +48,12 @@ E                     Use -v to get more diff
 
 tests/host/test_glfw_reads.py:123: AssertionError
 ---------------------------- Captured stderr setup -----------------------------
-2026-12-23 19:11:43.590 Python[13981:173876] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+2026-12-23 19:11:43.590 Python[13981:173876] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to <tmp>
 _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[segment-motion|present] _
 
 tool_ctx = <moderngl.Context object at 0x11f27a900>
 job_id = 'segment-motion|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-4/test_every_fixture_patch_draws0')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -91,7 +91,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[through-one-outp
 
 tool_ctx = <moderngl.Context object at 0x11f27a900>
 job_id = 'through-one-output|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-4/test_every_fixture_patch_draws1')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -126,7 +126,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-faces|pre
 
 tool_ctx = <moderngl.Context object at 0x11f27a900>
 job_id = 'resize-faces|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-4/test_every_fixture_patch_draws2')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -161,7 +161,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[hands-glass-only
 
 tool_ctx = <moderngl.Context object at 0x11f27a900>
 job_id = 'hands-glass-only|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-4/test_every_fixture_patch_draws3')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -196,7 +196,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[channel-out-only
 
 tool_ctx = <moderngl.Context object at 0x11f27a900>
 job_id = 'channel-out-only|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-4/test_every_fixture_patch_draws4')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -231,7 +231,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[resize-crop|pres
 
 tool_ctx = <moderngl.Context object at 0x11f27a900>
 job_id = 'resize-crop|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-4/test_every_fixture_patch_draws5')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -266,7 +266,7 @@ _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[mask-as-picture|
 
 tool_ctx = <moderngl.Context object at 0x11f27a900>
 job_id = 'mask-as-picture|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-4/test_every_fixture_patch_draws6')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())
@@ -300,7 +300,7 @@ tests/render/test_golden_frames.py:112: AssertionError
 _ test_every_fixture_patch_draws_its_golden_frame_byte_for_byte[cut-out|present] _
 
 tool_ctx = <moderngl.Context object at 0x11f27a900>, job_id = 'cut-out|present'
-tmp_path = PosixPath('/private/var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/pytest-of-user/pytest-4/test_every_fixture_patch_draws7')
+tmp_path = PosixPath('<tmp>')
 
     @pytest.mark.slow
     @pytest.mark.parametrize("job_id", _job_ids())

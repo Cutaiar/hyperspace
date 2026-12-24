@@ -100,3 +100,6 @@ Not covered: an output window paced by the 120 Hz screen.
 The panel is usable and leaves the engine's rendering unblocked. Known and not blocking: recording
 copies about 95 frames a minute (engine 115 Hz for 120), a sub-second freeze at panel start, and
 PRESETS' later visits at about 100 ms.
+
+Correction to check 6: the script's node selections mostly missed (a doubled `render:` prefix), so
+"constant use" was section switching and canvas drags, with few node panes.
