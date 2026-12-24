@@ -107,6 +107,7 @@ from . import (
     ui_keys,
     ui_media,
     ui_pane,
+    ui_patch_browser,
 )
 from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .hotreload import HotReloader
@@ -225,7 +226,7 @@ class PanelHost:
         panel.dream_error = got["dream_error"]
         if got["start_screen"] and self.started != self.connects:
             self.started = self.connects
-            panel.start_screen = True
+            ui_patch_browser.show_start(panel)
 
     def drop(self, said: str) -> None:
         """The session let go (the engine went): said on the window."""

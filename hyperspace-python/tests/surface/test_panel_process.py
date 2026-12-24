@@ -14,9 +14,10 @@ import time
 import pytest
 from support.wire import Engine as Served
 
-from hyperspace import machinestore, panelmain, surface, ui_client
+from hyperspace import machinestore, panelmain, surface, ui_client, ui_patch_browser
 from hyperspace.surface import Command
 from hyperspace.surface.wire import remote
+from hyperspace.surface.wire import server as wire_server
 
 pytestmark = pytest.mark.slow
 
@@ -233,3 +234,36 @@ def test_the_launch_is_read_by_a_panel_alone(served):
         performer = api.hello("pad")
         assert api.launch(performer).code == "role"
         api.bye(performer.id)
+
+
+def test_a_panel_on_an_engine_without_the_launch_read_goes_without_it(served, monkeypatch):
+    monkeypatch.setattr(wire_server, "READS", wire_server.READS - {"launch"})
+    host = panelmain.PanelHost(served.dir)
+    try:
+        assert host.connect()
+        host.api.tick()
+        host.take_launch()                      # nothing to hear, and no error
+        assert not host.panel.start_screen and host.panel.config_notes == []
+    finally:
+        host.close()
+
+
+def test_a_replacement_engines_start_screen_opens_with_its_own_cards(served):
+    with served.held():
+        served.api.launch_facts = {"start_screen": True}
+    host = panelmain.PanelHost(served.dir)
+    try:
+        assert host.connect()
+        _launched(host, served)
+        kept = ui_patch_browser._state(host.panel)
+        kept["start"], kept["start_sel"] = ["an/old-patch"], 3     # as the first screen left them
+        host.panel.start_screen = False
+        host.drop("the engine stopped")
+        served.frames(5)                        # what that session had sent is read
+        with served.held():
+            served.api.launch_first = ""        # as a new engine's: nobody has asked it yet
+        assert host.connect()
+        _launched(host, served)
+        assert host.panel.start_screen and "start" not in kept and "start_sel" not in kept
+    finally:
+        host.close()

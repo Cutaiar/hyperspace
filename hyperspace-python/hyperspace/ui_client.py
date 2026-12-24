@@ -643,7 +643,8 @@ class PanelClient:
 
     def launch(self) -> dict[str, Any] | None:
         """What the engine's launch found (`Surface.launch`); None: not said yet."""
-        got = self.api.launch(self.me)
+        read = getattr(self.api, "launch", None)        # an older engine names no such read
+        got = read(self.me) if read is not None else None
         return got if isinstance(got, dict) else None
 
     def decks(self) -> dict[str, Any] | None:
