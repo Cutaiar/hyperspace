@@ -8,7 +8,7 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import app, ui_browse, ui_command, ui_graph, ui_nav, ui_patch_browser
+from hyperspace import app, ui_browse, ui_command, ui_graph, ui_nav, ui_pane, ui_patch_browser
 from hyperspace.ui_command import ALL, COMMAND, NODE, PATCH, Entry
 
 SHAPE = "render:shape.1"
@@ -158,6 +158,18 @@ def test_enter_on_a_node_selects_it_frames_it_and_closes(palette):
     assert st["spot"]["id"] == SHAPE                    # ringed
     d.run(d.wait(4))
     assert r.panel.graph_selected == SHAPE
+
+
+def test_enter_on_a_node_opens_a_shut_side_pane_on_the_selection(palette):
+    r, d = palette
+    ui_pane.show(r.panel, "audio")
+    ui_nav.put(r.panel, "ui.side", False)
+    d.run(d.wait(2))
+    ui_nav.fire(r.panel, "ui.command")
+    d.run(d.wait(2), d.type("shape"), d.wait(2), d.key(imgui.Key.enter), d.wait(4))
+    assert r.panel.graph_selected == SHAPE
+    assert ui_nav.value(r.panel, "ui.side") is True
+    assert ui_pane.showing(r.panel) == ui_pane.SELECTION
 
 
 def test_enter_on_a_patch_loads_it_off_air(palette, monkeypatch):

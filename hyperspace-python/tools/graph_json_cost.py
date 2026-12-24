@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 import shutil
 import statistics
 import sys
@@ -136,6 +137,12 @@ def _timed(fn: Any, *args: Any, clock: Any = time.perf_counter) -> tuple[float, 
     return (clock() - t0) * 1000.0, got
 
 
+def _encode_in_python(doc: Any) -> int:
+    """`doc` encoded by the standard library's encoder written in Python,
+    which `iterencode` walks a value at a time; how many pieces it made."""
+    return sum(1 for _ in json.JSONEncoder().iterencode(doc))
+
+
 def shape_change(r: SimpleNamespace, opened: list[str], send: Any = None,
                  clock: Any = time.perf_counter) -> dict[str, float]:
     """One shape change on engine `r` (`engine`): a route added if it is not
@@ -144,8 +151,9 @@ def shape_change(r: SimpleNamespace, opened: list[str], send: Any = None,
     as `Surface.graph_json` and the server pay them; ``send`` 0 without a
     `wire`. Also ``kb``, the whole view's size, and ``take``, the client's
     reading of it (``decode``, then ``take``), and ``stdlib``, the same answer encoded by the standard
-    library's `json` (`wire.server.encode_json`), the yardstick the budget
-    test measures the stages by. `clock` times each stage: the wall's by default;
+    library's `json` (`wire.server.encode_json`), and ``python``, the same
+    answer encoded by that library's encoder in Python: the yardsticks the
+    budget test measures the stages by, the C stages and the Python ones. `clock` times each stage: the wall's by default;
     `time.thread_time`, the thread's own CPU time, leaves out the time
     another process held the CPU."""
     if r.route in r.table.bindings:
@@ -168,6 +176,7 @@ def shape_change(r: SimpleNamespace, opened: list[str], send: Any = None,
     out["send"] = _timed(send, data)[0] if send is not None else 0.0
     out["kb"] = len(data) / 1024.0
     out["decode"], got = _timed(wire_server.decode, data)
+    out["python"] = _timed(_encode_in_python, got, clock=clock)[0]
     out["take"] = _timed(graphmodel.Held().take, got["read"][0]["v"])[0]
     return out
 

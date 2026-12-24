@@ -1059,3 +1059,24 @@ def test_a_save_of_the_control_api_keeps_a_panel_session_reading_and_landing(tmp
         served.close()
         for o, cls in live:
             o.__class__ = cls
+
+
+def _write_bytes(root, name, data: bytes):
+    f = root / f"{name}.py"
+    f.write_bytes(data)
+    _clock[0] += 2
+    os.utime(f, (_clock[0], _clock[0]))
+
+
+def test_a_save_in_its_own_coding_reloads_and_one_its_coding_cannot_read_is_said_not_raised(pkg):
+    mod_a = importlib.import_module("hotpkg.mod_a")
+    t = mod_a.Thing()
+    r = _reloader(lambda: [(t, "mod_a", "Thing")])
+    latin = ("# -*- coding: latin-1 -*-\n" + textwrap.dedent(A_V2) + "\nNAME = 'caf\xe9'\n").encode("latin-1")
+    _write_bytes(pkg, "mod_a", latin)
+    assert r.poll(now=1.0), r.error                    # its cookie read, not utf-8
+    assert t.speak() == "new" and importlib.import_module("hotpkg.mod_a").NAME == "caf\xe9"
+
+    _write_bytes(pkg, "mod_a", b"X = '\xff'\n")         # no cookie, and not utf-8
+    assert not r.poll(now=2.0)                          # nothing raised out of the poll
+    assert "mod_a" in r.error and t.speak() == "new"   # said; the last good one runs on

@@ -70,7 +70,7 @@ LFO_PORTS = (*LFO_KNOBS, "trigger")
 # the ports an envelope's params feed: its knobs in the order
 # envelope.py declares them, then `fire` and `gate` (envelope.Envelopes.KNOBS)
 ENV_KNOBS = ("mode", "attack", "hold", "decay", "sustain", "release", "curve", "sync",
-             "retrig", "amount", "velocity", "fire", "gate")
+             "retrig", "amount", "velocity", "attack_curve", "decay_curve", "release_curve", "fire", "gate")
 PORTS = tuple(dict.fromkeys(("mod", "when", "depth", "base", "in", *LFO_PORTS, *ENV_KNOBS)))
 # the ports that never order the pass (see the module docstring)
 UNORDERED = frozenset({"base"})

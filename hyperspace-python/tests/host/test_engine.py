@@ -89,6 +89,8 @@ def test_an_engine_starts_takes_the_verbs_and_stops_leaving_nothing(rig):
     assert st.returncode == cli.OK, st.stderr
     assert f"pid {pid}" in st.stdout and found["cmd"] in st.stdout
     assert "  panel (panel) on deck 1" in st.stdout          # the engine's own panel, unseen
+    said = re.search(r"^first frame (\d+\.\d) s after launch$", daemon.log_path(base).read_text(), re.MULTILINE)
+    assert said and float(said[1]) < UP_S                     # said once its first frame ran
 
     got = hs("load", "kinetic/kinetic-tunnel")                  # as a pad loads it: off air
     assert got.returncode == cli.OK, got.stderr

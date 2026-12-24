@@ -399,3 +399,80 @@ def test_engine_start_hands_the_panels_place_to_the_engine(monkeypatch, tmp_path
     monkeypatch.setattr(cli.daemon, "holder", lambda base: None)
     cli.start(tmp_path, no_window=True, wait=1.0, panel=panelwatch.NONE)
     assert started[0][-3:] == ["--no-window", "--panel", "none"]
+
+
+class _Reloader:
+    """A hot reloader's face (`hotreload.HotReloader`): what `poll` swaps or fails with."""
+
+    def __init__(self):
+        self.error, self.status, self.next = "", "", None
+
+    def poll(self):
+        swapped, self.next = self.next, None
+        if swapped == "fail":
+            self.error = "hyperspace/ui.py:3: invalid syntax"
+            return False
+        if swapped == "swap":
+            self.error, self.status = "", "reloaded ui"
+            return True
+        return False
+
+
+def test_a_panel_process_takes_in_a_saved_panel_module_and_says_a_save_that_does_not_take(tmp_path):
+    from types import SimpleNamespace as NS
+
+    from hyperspace import panelmain
+
+    host = panelmain.PanelHost(tmp_path)
+    assert host.targets() == []                                         # nothing built yet
+    client = NS(targets=lambda: [("client", "ui_client", "PanelClient")])
+    host.panel = NS(hot_error="", client=client)
+    host.panel.__dict__["client"] = client
+    assert host.targets() == [(host.panel, "ui", "Panel"), ("client", "ui_client", "PanelClient")]
+    r = _Reloader()
+    r.next = "fail"
+    host.reload(r)
+    assert host.panel.hot_error == r.error                              # on the banner
+    r.next = "swap"
+    host.reload(r)
+    assert host.panel.hot_error == ""                                   # a good save clears it
+    host.panel.hot_error = "panel.draw: KeyError: 'x'"
+    r.next = "swap"
+    host.reload(r)
+    assert host.panel.hot_error == "panel.draw: KeyError: 'x'"          # a page's own error stays
+
+
+def test_a_panel_process_re_classes_its_key_reader_rows_and_layout_and_builds_the_panel_as_reloaded(
+        tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from hyperspace import panelmain, ui, ui_client, ui_keys, ui_nav
+
+    host = panelmain.PanelHost(tmp_path)
+    host.reader = ui_keys.Reader(None, get_key=lambda w, k: 0)
+    layout = ui_client.Layout()
+    held = NS(layout=layout)
+    assert ui_client.PanelClient.targets(held) == [(held, "ui_client", "PanelClient"),
+                                                   (layout, "ui_client", "Layout")]
+    client = NS(targets=lambda: [("client", "ui_client", "PanelClient"), (layout, "ui_client", "Layout")])
+    nav = ui_nav.Table.load(None)
+    host.panel = NS(hot_error="")
+    host.panel.__dict__.update(client=client, nav=nav)
+    got = host.targets()
+    assert (host.reader, "ui_keys", "Reader") in got and (layout, "ui_client", "Layout") in got
+    assert (nav, "ui_nav", "Table") in got and all((r, "ui_nav", "Row") in got for r in nav.rows)
+
+    class Reloaded(ui.Panel):           # `ui` as a reload before the first connection leaves it
+        pass
+    monkeypatch.setattr(ui, "Panel", Reloaded)
+    built = []
+    monkeypatch.setattr(Reloaded, "__init__", lambda self, *a, **k: built.append(type(self)))
+    monkeypatch.setattr(panelmain.Connection, "connect", classmethod(lambda cls, *a, **k: NS(
+        id="panel", role="panel", welcome={}, reads=frozenset())))
+    monkeypatch.setattr(panelmain, "RemoteSurface", lambda conn, pics: NS(say_frames=lambda doc: None))
+    monkeypatch.setattr(panelmain, "RemoteDevice", lambda conn: NS())
+    monkeypatch.setattr(panelmain.ui_client, "PanelClient", lambda *a, **k: NS())
+    fresh = panelmain.PanelHost(tmp_path)
+    monkeypatch.setattr(fresh.times, "wrap", lambda *a, **k: None)
+    monkeypatch.setattr(fresh.times, "timed", lambda stage, fn: fn)
+    assert fresh.connect() and built == [Reloaded]

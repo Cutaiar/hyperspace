@@ -156,12 +156,17 @@ drawn as what shows: its spikes, the core buried; the snub
 icosidodecadodecahedron with its faces whole) or a compound brings its own. A curve (the toys
 with F 0) draws no points: its samples are not corners.
 
-**The warm-up.** `geometry.warm_all`, started in `app.main` after the
-startup loadable patch, builds every shape's `geom`, `faces`, `face_triangles`
-and `face_uvs` on a daemon thread, the startup shape first, so the first
-switch to a big shape does not stutter. Each shape has its own lock: a
-frame that reaches a shape the warmer is on waits for it, one that wants
-another builds it itself.
+**The shape store.** Building every shape's `geom`, `faces`,
+`face_triangles` and `face_uvs` is about 7 s of Python, which on any thread
+of the engine's process would keep the GIL from the frame thread. So
+`shapestore.py` keeps them in `<home>/shape-cache/shapes.bin`.
+`Deck.build(warm=True)`, as `app.main` calls it, opens the file
+(`shapestore.start`: about 10 ms, before the first frame), and `geometry`'s
+caches take each shape from it when the shape is first asked for (0.04 ms
+for a typical one, 1 to 4 ms for the largest). A file that is missing,
+damaged or not this code's (`shapestore.KEY`) is built again by a process of
+its own at the lowest priority, which ends if the engine does; until it
+lands, a shape a frame needs is built on the spot, under that shape's lock.
 
 **Families and the Shape menu.** Every shape has a `Shape.family`, and
 `catalog.TREE` orders them into the menu's sections: **4D** (regular
@@ -1280,6 +1285,7 @@ the library root and `Library.machine` the home.
 | `weights/` | The dream's pretrained network weights, downloaded on first use. | binary |
 | `media/` | This Mac's media files, ids `local:<relative path>` (the shared ones are `<library>/media/`). Subfolders are groups. | any picture or video |
 | `media-cache/thumbs/`, `media-cache/proxies/` | 160 px thumbnails and the MJPEG scrub proxies of clips ≤ 600 s, keyed by id + size + mtime. Never in the shared folder; safe to delete (made again). | PNG, MJPEG |
+| `shape-cache/shapes.bin` | Every shape's built geometry (`shapestore.py`, §1), about 6 MB, under a key of the code that builds it. Safe to delete (built again, off the engine). | its own (`shapestore.FORMAT`) |
 | `ndi/ndi-config.v1.json` | Written only when the `ndi` device's settings list `extra_ips`; NDI reads it through `NDI_CONFIG_DIR`. | NDI's JSON |
 
 An older build's files — `config.toml`, `bindings.json`, `hands.json`,

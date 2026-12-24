@@ -109,8 +109,8 @@ from typing import Any, Self, cast
 import moderngl
 import numpy as np
 
+from . import filewatch, fractal_gl, gpu, poi, shapeframe
 from . import fractal as _fractal
-from . import fractal_gl, gpu, poi, shapeframe
 from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     LAYOUT_GRID,
     LAYOUT_HEX,
@@ -134,7 +134,7 @@ from .geometry import (
     posed_model,
 )
 from .ghost import Ghost, GhostState
-from .glsl import QUAD_VS, common, common_mtime, gl_error
+from .glsl import COMMON_GLSL, QUAD_VS, common, common_mtime, gl_error
 from .glyphs import ShapeGlyphs
 from .graph import (
     CANVAS,
@@ -1518,6 +1518,7 @@ class PassTimer:
 
     LAG = 3          # frames between a query's end and its read
     WINDOW = 60      # frames in the rolling median
+    SHOWN_EVERY = 15    # frames read back between two makings of what `shown` says
 
     def __init__(self, ctx: moderngl.Context):
         self.ctx = ctx
@@ -1528,6 +1529,8 @@ class PassTimer:
         # frames ended, not yet read: (the frame's node names, its queries)
         self._pending: list[tuple[list[str], list[tuple[str, object]]]] = []
         self._ms: dict[str, list[float]] = {}
+        self._read = 0                                      # frames read back
+        self._shown: tuple[int, dict[str, float]] = (0, {})     # `_read` when made, the medians
         # Every name that asks this frame, while GRAPH's **gpu cost**
         # chip is lit (`Renderer._draw_frame` sets it); None, nothing noted
         self.watch: set[str] | None = None
@@ -1607,11 +1610,22 @@ class PassTimer:
                 window.append(ms)
                 del window[:-self.WINDOW]
             self._ms = ms_by             # that frame's nodes, in its order
+            self._read += 1
 
     def medians(self) -> dict[str, float]:
         """Node → median ms over the window, in the graph's order; empty
         until the first frame has been read back, and with no timer."""
         return {name: float(np.median(w)) for name, w in self._ms.items() if w}
+
+    def shown(self) -> dict[str, float]:
+        """`medians` for a page to show every frame: made again once
+        `SHOWN_EVERY` more frames are read back, and at once when the nodes
+        or their order change. A dict given out is never changed after."""
+        at, said = self._shown
+        if self._read - at >= self.SHOWN_EVERY or list(said) != list(self._ms):
+            said = self.medians()
+            self._shown = (self._read, said)
+        return said
 
 
 def gpu_made(graph: Graph, frame: Frame, asked) -> dict:
@@ -2467,6 +2481,10 @@ class Renderer:
         self._reload_check += 1
         if self._reload_check % 30:
             return
+        at = filewatch.serial("shaders", lambda: filewatch.files((PATTERNS_GLSL, COMMON_GLSL)))
+        if at is not None and at == getattr(self, "_shaders_looked", None):
+            return
+        self._shaders_looked = at
         try:
             mtime = self._shader_mtime()
         except OSError:
@@ -2735,7 +2753,7 @@ class Renderer:
             self.canvas_tex = frame.canvas
         finally:
             timer.end_frame(graph.timed_in(frame))
-            stats["gpu_ms"] = timer.medians()
+            stats["gpu_ms"] = timer.shown()
             stats["gpu_note"] = timer.note
             asked, timer.watch = timer.watch, None
             if asked is not None:
