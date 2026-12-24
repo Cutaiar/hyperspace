@@ -90,6 +90,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** one registry of the panel's actions (an id, its words, its key from the live tables, whether it can run now, what it does), which the palette lists, the cheat sheet prints and the key rows fire, so an action is declared once by the page that owns it; and public reads on the three pages for what the palette draws.
 - **Cost while it stays:** a new action or a moved key reaches the palette only when someone edits its list, so the list and the key hints drift from the app; a hint is wrong on a Mac whose `navigation.json` or bindings moved the key.
 
+### stamp-depth-at-copy-centre
+
+- **Where:** `hyperspace/copystamps.py:COPY_VS`
+- **What it does now:** a small copy shown by a stamp is tested against the scene's depth as one flat quad at the copy's centre. Where something solid drawn before the field (solid hands) passes through such a copy, the whole copy is in front of it or behind it, and not stroke by stroke. A copy that passes wholly before or behind it is right.
+- **The proper fix:** a depth beside each stamp (the nearest stroke's, from the camera's axis) written to the atlas, and the copy's fragments tested at the centre's depth moved by it.
+- **Cost while it stays:** copies of up to 16 px radius pop in front of or behind a solid hand moving through a heavy field, where their strokes would cross its surface one at a time.
+
 ### relief-mesh-shapes-only
 
 - **Where:** `hyperspace/render.py:Renderer._draw_cells` (its cover closure), `Renderer._draw_relief`
