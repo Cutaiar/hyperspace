@@ -891,6 +891,7 @@ def _mirror(client, a) -> None:
     if a["twin"] is None:
         return
     src, dst = f"{GROUP}.{a['name']}", f"{GROUP}.{a['twin']}"
+    client.ready([f"{src}.{key}" for key in SHAPE_PARAMS])     # one wait for every setting copied
     sets = [c for key in SHAPE_PARAMS if (c := _copy(client, f"{src}.{key}", f"{dst}.{key}"))]
     if sets:
         client.send(*sets, label=f"mirror {a['name']}")

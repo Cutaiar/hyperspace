@@ -735,6 +735,27 @@ class RemoteSurface:
             raise AttributeError(NO_READ.format(name=name))
         return self._read(name, args, kwargs, now=True)
 
+    def lacking_now(self, reads: list[tuple[str, list[Any]]]) -> None:
+        """The reads of `reads` (each a name and its arguments) the mirror
+        has no answer to, asked at once in one request and kept as the
+        mirror's, so an act that reads several waits one round trip, not one
+        each (`ui_client.PanelClient.ready`)."""
+        specs = []
+        for name, args in reads:
+            spec = [name, [a for a in args if not isinstance(a, Client)], {}]
+            r = self.kept.get(encode(spec).decode())
+            if name in self.conn.reads and (r is None or r.first or self._lapsed(r)):
+                specs.append(spec)
+        if not specs:
+            return
+        answers = self._now(specs)
+        if isinstance(answers, Refusal):
+            return
+        for spec, a in zip(specs, answers, strict=True):
+            if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
+                r = self.kept[encode(spec).decode()] = _Read(spec[0], spec, a, self.frames)
+                r.asked = spec[0] not in KEPT_BY_CLIENT
+
     def _read(self, name: str, args: tuple, kwargs: dict[str, Any], now: bool = False) -> Any:
         sent = [a for a in args if not isinstance(a, Client)]
         named = {k: v for k, v in kwargs.items() if not isinstance(v, Client)}

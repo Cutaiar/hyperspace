@@ -704,6 +704,15 @@ class PanelClient:
         got = read.get(pid) if isinstance(read, dict) else None
         return None if got is None else got.get("target", pid)
 
+    def ready(self, pids: list[str]) -> None:
+        """The descriptions and values of `pids`, which an act is about to
+        copy or compare (`view`'s and `base`'s `act`), asked at once in one
+        request where a panel in its own process lacks any, so the act waits
+        one round trip whatever their number. In the engine's process, nothing."""
+        lacking = getattr(self.api, "lacking_now", None)
+        if lacking is not None:
+            lacking([(name, [[pid]]) for pid in pids for name in ("describe", "values")])
+
     def view(self, pid: str, *, act: bool = False) -> ParamView | None:
         """`pid` as a control reads it (`ParamView`): its description and what
         the mirror holds of it; a placeholder (`ParamView.placeholder`) while

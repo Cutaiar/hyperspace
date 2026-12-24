@@ -22,7 +22,7 @@ from support.ui_shell import (
     shape_frame,
     with_instances,
 )
-from support.wire import WIRE_ENV, inner, wire_clients
+from support.wire import WIRE_ENV, heard, inner, wire_clients
 
 from hyperspace import ui, ui_client, ui_graph, ui_pane
 from hyperspace.surface.wire import remote
@@ -162,3 +162,24 @@ def test_a_graph_edit_keeps_the_selection_until_the_engine_says_whether_it_is_he
         client.frame()
         ui_graph.settle(panel)
     assert panel.graph_selected == SHAPE_NODE and st["spec_seen"] == client.graph_epoch()
+
+
+def test_mirroring_a_hands_axis_waits_once_for_every_setting_it_copies(cold, monkeypatch):
+    from hyperspace.hands import panel as hands_panel
+
+    client = ui_client.of(cold.panel)
+    h = heard(client, lambda: client.hands())
+    a = next(x for x in h["axes"] if x["twin"] is not None)
+    src = [f"{hands_panel.GROUP}.{a['name']}.{k}" for k in hands_panel.SHAPE_PARAMS]
+    client.described.clear()                        # the client's own descriptions…
+    for key in [k for k, r in client.api.kept.items() if r.spec[1] and r.spec[1][0] in [[p] for p in src]]:
+        del client.api.kept[key]                    # …and the mirror's: cold
+    asks: list[int] = []
+    ask = remote.Connection.ask
+    monkeypatch.setattr(remote.Connection, "ask", lambda self, msg, timeout=None: (
+        asks.append(len(msg.get("reads", ()))), ask(self, msg, timeout))[1])
+    sent: list = []
+    monkeypatch.setattr(client, "send", lambda *cmds, **k: sent.extend(cmds))
+    hands_panel._mirror(client, a)
+    assert len(asks) == 1 and asks[0] == 2 * len(src)
+    assert len(sent) == len(src)
