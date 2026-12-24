@@ -182,6 +182,21 @@ def test_a_panels_chord_in_a_render_window_is_never_the_bare_keys_row_with_no_pa
         assert (rig.one.reg["shape.1.points"].value != was) is fires, sup
 
 
+def test_the_rows_a_panel_says_stand_in_place_of_the_ones_read_at_launch(rig):
+    """A panel started after a row left ``navigation.json`` says its rows
+    without it: the engine's bare key fires with that modifier held again."""
+    g = app.glfw
+    assert [b.target for b in rig.one.router.table.of("key") if b.source == "key:P"] == ["shape.1.points"]
+    was = rig.one.reg["shape.1.points"].value
+    h = _host([], pressed={g.KEY_P})
+    h.keys.shift = lambda: True
+    h.stage.nav_chords = [("P", frozenset({"SHIFT"}))]
+    h.keys.panel_chords = [("P", frozenset({"SUPER"}))]
+    h.router.keys = rig.one.router.keys
+    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    assert rig.one.reg["shape.1.points"].value != was
+
+
 @pytest.mark.parametrize("performer", [True, False], ids=["performer", "no-performer"])
 def test_riding_depth_moves_the_base_in_octaves_with_or_without_a_performer(performer):
     """↑ at the instant of the press: D4_RATE0 octaves/s is 0.0075 per

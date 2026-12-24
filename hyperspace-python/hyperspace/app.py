@@ -1810,8 +1810,8 @@ class Stage:
     panel drawn here, the displays' rows, the playlist, where this Mac's NDI
     out choice is kept (None with ``--laptop``), the render window's overlay,
     why there is no dream worker, whether ``app.restart`` was asked for, and
-    this Mac's panel key rows as (key name, modifiers), which the table's key
-    rows settle a chord with whether or not a panel is there to say them."""
+    this Mac's panel key rows at launch as (key name, modifiers), which the
+    table's key rows settle a chord with while no panel has said its own."""
 
     outputs: list = field(default_factory=list)
     recorder: Recorder | None = None
@@ -2176,9 +2176,11 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
             keys.pressed(key)
     # the table's key rows (B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest), a chord
     # settled with the panels' own rows (H, the number row, - and =, ⌘K), which
-    # a panel fires itself: this Mac's, and what each panel says with its keys.
-    # So ⌘K in a render window is never the bare K row, with no panel attached too
-    on_keys.router.keys(keys, beside=[*h.stage.nav_chords, *getattr(keys, "panel_chords", ())])
+    # a panel fires itself: what each panel says with its keys, and while none
+    # has said any, this Mac's as read at launch. So ⌘K in a render window is
+    # never the bare K row, with no panel attached too, and a row a panel
+    # started since no longer holds stops nothing
+    on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords)
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
