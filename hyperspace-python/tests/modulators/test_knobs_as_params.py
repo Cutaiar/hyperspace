@@ -29,6 +29,8 @@ KNOB_KINDS = {
     "decay": Kind.CONTINUOUS, "sustain": Kind.CONTINUOUS, "release": Kind.CONTINUOUS,
     "curve": Kind.CONTINUOUS, "sync": Kind.ENUM, "retrig": Kind.ENUM,
     "amount": Kind.CONTINUOUS, "velocity": Kind.CONTINUOUS,
+    "attack_curve": Kind.CONTINUOUS, "decay_curve": Kind.CONTINUOUS,
+    "release_curve": Kind.CONTINUOUS,
 }
 
 
@@ -36,11 +38,11 @@ def test_every_envelope_knob_is_a_modulatable_persistent_param():
     reg, e = Registry(), Envelope()
     E.declare(reg, 3, e)
     ids = {f"env.3.{k}" for k in (*E.KNOBS, "fire", "gate")}
-    assert set(reg.ids()) == ids and len(ids) == 13
+    assert set(reg.ids()) == ids and len(ids) == 16
     for k, kind in KNOB_KINDS.items():
         p = reg[f"env.3.{k}"]
         assert (p.kind, p.group, p.persist, p.modulatable) == (kind, "env", True, True), k
-        assert p.label == f"env 3 {k}"
+        assert p.label == f"env 3 {k.replace('_curve', ' bend')}"
     assert reg["env.3.fire"].kind is Kind.TRIGGER and reg["env.3.fire"].modulatable
     g = reg["env.3.gate"]
     assert g.kind is Kind.TOGGLE and g.modulatable and not g.persist

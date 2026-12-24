@@ -54,7 +54,7 @@ from __future__ import annotations
 
 from imgui_bundle import imgui
 
-from . import ui, ui_client, ui_lfo, ui_tempo
+from . import ui, ui_client, ui_env, ui_lfo, ui_tempo
 from .adsr import shape
 from .modspec import (
     ATTACK,
@@ -467,7 +467,8 @@ def _strip(panel, s: dict, n: int) -> None:
                               "on it fires nothing")
     rows = 5
     fh = imgui.get_frame_height_with_spacing()
-    _scope(env, rows * fh - imgui.get_style().item_spacing.y)
+    if _scope(env, rows * fh - imgui.get_style().item_spacing.y):
+        ui_env.open_drawer(panel, n)
     # the knobs beside the shape, or under it where the room is narrow (the pane)
     if imgui.get_content_region_avail().x - SCOPE_W - sp >= BESIDE_SCOPE:
         imgui.same_line()
@@ -606,24 +607,25 @@ def _shape(dl, env: dict, x0: float, y0: float, w: float, h: float, n: int,
     total = a + hd + d + s + r
     if total <= 0.0:
         total = 1.0
-    sx, c, sus, amt = w / total, env["curve"], env["sustain"], env["amount"]
+    sx, sus, amt = w / total, env["sustain"], env["amount"]
+    ca, cd, cr = (env["curve"] + env[k] for k in ("attack_curve", "decay_curve", "release_curve"))
     pts = [imgui.ImVec2(x0, y0 + h)]
 
     def y(level):
         return y0 + h * (1.0 - min(max(level * amt, 0.0), 1.0))
     for k in range(1, n + 1):
         f = k / n
-        pts.append(imgui.ImVec2(x0 + sx * a * f, y(shape(f, c))))
+        pts.append(imgui.ImVec2(x0 + sx * a * f, y(shape(f, ca))))
     t = a + hd
     pts.append(imgui.ImVec2(x0 + sx * t, y(1.0)))
     for k in range(1, n + 1):
         f = k / n
-        pts.append(imgui.ImVec2(x0 + sx * (t + d * f), y(1.0 + (sus - 1.0) * shape(f, c))))
+        pts.append(imgui.ImVec2(x0 + sx * (t + d * f), y(1.0 + (sus - 1.0) * shape(f, cd))))
     t += d + s
     pts.append(imgui.ImVec2(x0 + sx * t, y(sus)))
     for k in range(1, n + 1):
         f = k / n
-        pts.append(imgui.ImVec2(x0 + sx * (t + r * f), y(sus * (1.0 - shape(f, c)))))
+        pts.append(imgui.ImVec2(x0 + sx * (t + r * f), y(sus * (1.0 - shape(f, cr)))))
     dl.add_polyline(pts, ui.u32(ui_lfo.WAVE), thick, 0)   # read late: ui_lfo → ui → ui_seq is a cycle
     at = now_at(env)
     if at is not None and env["stage"] != IDLE:
@@ -632,7 +634,7 @@ def _shape(dl, env: dict, x0: float, y0: float, w: float, h: float, n: int,
             dot, ui.u32(ui.RED))
 
 
-def _scope(env: dict, height: float) -> None:
+def _scope(env: dict, height: float) -> bool:
     pos = imgui.get_cursor_screen_pos()
     dl = imgui.get_window_draw_list()
     x0, y0 = pos.x, pos.y
@@ -641,8 +643,9 @@ def _scope(env: dict, height: float) -> None:
     ym = y0 + 2 + (height - 4) * (1.0 - env["sustain"] * env["amount"])
     dl.add_line(imgui.ImVec2(x0, ym), imgui.ImVec2(x0 + SCOPE_W, ym), ui.u32(ui.LINE))
     _shape(dl, env, x0 + 2, y0 + 2, SCOPE_W - 4, height - 4, STAGE_SAMPLES, 1.2, 3.0)
-    imgui.dummy(imgui.ImVec2(SCOPE_W, height))
+    hit = imgui.invisible_button("##env.scope", imgui.ImVec2(SCOPE_W, height))
     if imgui.is_item_hovered():
         ui.tooltip(f"the shape at the knobs (peak {env['amount']:.2f}, sustain "
                           f"{env['sustain']:.2f}); the dot is the level now "
-                          f"({env['out']:.2f}, {STAGES[env['stage']]})")
+                          f"({env['out']:.2f}, {STAGES[env['stage']]}) — click to edit it large")
+    return hit
