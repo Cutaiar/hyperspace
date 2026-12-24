@@ -137,3 +137,18 @@ def test_a_skipped_or_broken_case_is_said_and_compared_with_nothing():
     said = bench_hw.table(_run(8.0, broken="dream: too few jobs"), _run(1.0))
     assert "BROKEN  dream: dream: too few jobs" in said and "SLOWER" not in said
     assert "SLOWER" not in bench_hw.table(_run(8.0), _run(1.0, broken="x"))
+
+
+def test_a_refused_start_costs_its_own_case_alone():
+    class Pair:
+        def __init__(self):
+            self.engine, self.sent = SimpleNamespace(check=lambda: None), []
+
+        def land(self, _what, verb, *ids, **_args):
+            self.sent.append(ids)
+            if ids == ("record.on",):
+                raise SystemExit("record refused: no encoder")
+    p = Pair()
+    assert bench_hw._ask(p, CASES["all"], CASES["all"].start) == "record refused: no encoder"
+    assert bench_hw._ask(p, CASES["syphon"], CASES["syphon"].start) == ""
+    assert p.sent == [("1",), ("record.on",), ("1",)]

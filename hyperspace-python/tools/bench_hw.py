@@ -361,6 +361,7 @@ def _mlx(works: Works) -> Any:
         yield
 
 
+# DEBT: bench-hw-not-run-on-a-mac
 DRIVERS: dict[str, Callable[[Works], Any]] = {"pose": _pose, "mlx": _mlx}
 
 
@@ -385,9 +386,15 @@ def _ready(p: bench.Pair, parts: tuple[str, ...]) -> None:
         time.sleep(0.1)
 
 
-def _ask(p: bench.Pair, c: Case, commands: list) -> None:
+def _ask(p: bench.Pair, c: Case, commands: list) -> str:
+    """The commands sent; why the first refused was, "" when all landed."""
     for verb, ids, args in commands:
-        p.land(c.name, verb, *ids, **args)
+        try:
+            p.land(c.name, verb, *ids, **args)
+        except SystemExit as e:         # how `Pair.land` ends a benchmark: here it costs this case alone
+            p.engine.check()
+            return str(e)
+    return ""
 
 
 def runner(lacks: dict[str, str], weights: str) -> Callable[..., dict[str, Any]]:
@@ -412,7 +419,10 @@ def runner(lacks: dict[str, str], weights: str) -> Callable[..., dict[str, Any]]
             for c in able:
                 p.load(c)
                 p.engine.ask("works")
-                _ask(p, c, c.start)
+                if refused := _ask(p, c, c.start):
+                    _ask(p, c, c.stop)
+                    got[c.name] = {"broken": refused}
+                    continue
                 p.engine.ask("drive " + " ".join(c.drive))
                 _ready(p, c.parts)
                 p.engine.ask("load")

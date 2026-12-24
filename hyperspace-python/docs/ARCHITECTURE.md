@@ -454,8 +454,9 @@ loop's work a frame, not its frame time, which the pacing holds at 16.7 ms.
 
 **The on-hardware benchmark** is `tools/bench_hw.py`, for what only a Mac has:
 the dream and an MLX load on Metal, Apple Vision on the Neural Engine, a
-camera, Syphon and the video encoder, each worked by the app's own code beside
-the same two processes. It gives each part's job time and what the part costs
+camera, Syphon and the video encoder, each (but MLX, which the app does not
+use) worked by the app's own code beside the same two processes. A change to
+any of those is checked with it. It gives each part's job time and what the part costs
 the engine and the panel, takes the same `--ref`, needs nothing set up, and
 skips with why what this Mac lacks.
 
