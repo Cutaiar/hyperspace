@@ -177,3 +177,59 @@ def test_closing_the_window_quits_the_engine_only_for_its_supervised_panel(
         assert quits == ([True] if supervised else [])
     finally:
         served.close()
+
+
+def _launched(host, served) -> None:
+    """`host`'s frames' share of the launch read, until the engine has answered it."""
+    end = time.monotonic() + 10
+    client = host.panel.__dict__["client"]
+    while True:
+        host.api.tick()
+        host.take_launch()
+        host.api.flush()
+        if client.launch() is not None:
+            break
+        assert time.monotonic() < end, "the launch read was never answered"
+        time.sleep(0.005)
+    host.take_launch()
+
+
+def test_a_panel_hears_the_launch_and_only_the_first_opens_the_start_screen(served):
+    notes = ["config: output 2: no such monitor"]
+    with served.held():
+        served.api.launch_facts = {"config_error": "[output] is not a table", "config_notes": notes,
+                                   "dream_error": "no dream worker: torch is not installed",
+                                   "start_screen": True}
+    first, second = panelmain.PanelHost(served.dir), panelmain.PanelHost(served.dir)
+    try:
+        assert first.connect()
+        _launched(first, served)
+        panel = first.panel
+        assert panel.config_error == "[output] is not a table" and panel.config_notes == notes
+        assert panel.dream_error == "no dream worker: torch is not installed"
+        assert panel.start_screen
+
+        panel.start_screen = False              # closed by the person
+        with served.held():
+            notes.append("output: output 2: its window could not be opened")
+        end = time.monotonic() + 10
+        while panel.config_notes != notes:      # a later note reaches it
+            assert time.monotonic() < end, panel.config_notes
+            _launched(first, served)
+            time.sleep(0.01)
+        assert not panel.start_screen           # and does not open the start screen again
+
+        assert second.connect()
+        _launched(second, served)
+        assert second.panel.config_notes == notes and not second.panel.start_screen
+    finally:
+        first.close()
+        second.close()
+
+
+def test_the_launch_is_read_by_a_panel_alone(served):
+    with served.held():
+        api = served.api
+        performer = api.hello("pad")
+        assert api.launch(performer).code == "role"
+        api.bye(performer.id)

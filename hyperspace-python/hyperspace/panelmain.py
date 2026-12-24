@@ -179,6 +179,7 @@ class PanelHost:
         self.frames = 0
         self.quitting = False
         self.connects = 0                   # sessions made, the first included
+        self.started = 0                    # the session whose start screen was opened
         self.times = frametimes.PanelFrames()   # this loop's own frames (see the module)
 
     # ---- the session ----
@@ -210,6 +211,21 @@ class PanelHost:
         else:
             self.panel.client = client
         return True
+
+    def take_launch(self) -> None:
+        """What the engine's launch found, onto the panel once it has answered:
+        read every frame, so a note the engine adds later is shown too. The
+        start screen is only ever opened here; the panel closes it."""
+        panel = self.panel
+        client = panel.__dict__.get("client") if panel is not None else None
+        got = client.launch() if client is not None else None
+        if panel is None or got is None:
+            return
+        panel.config_error, panel.config_notes = got["config_error"], got["config_notes"]
+        panel.dream_error = got["dream_error"]
+        if got["start_screen"] and self.started != self.connects:
+            self.started = self.connects
+            panel.start_screen = True
 
     def drop(self, said: str) -> None:
         """The session let go (the engine went): said on the window."""
@@ -311,6 +327,7 @@ class PanelHost:
             return
         self.api.tick()
         self.say_frames()
+        self.take_launch()
         panel.draw(dt, fps)
         self.api.flush()                # the frame's first asks, answered by the next frame
 

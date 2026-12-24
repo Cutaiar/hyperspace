@@ -1182,13 +1182,13 @@ class Panel:
         self.ghosts = 0             # ghost markers drawn this frame (tests read it)
         self._file_dialog = None
         self.reloader = None  # set by app.py; panel only reads status off it
-        self.config_error = ""  # set by app.py: a config section is not a table (SYSTEM page)
-        self.config_notes: list[str] = []  # set by app.py: what the config's checks said
+        self.config_error = ""  # from the engine's launch: a config section is not a table (SYSTEM page)
+        self.config_notes: list[str] = []  # from the engine's launch: what the config's checks said
         self.graph_start_zoom = 1.0  # set by app.py: GRAPH's first zoom, off the display
         # GRAPH frames every node in what the pane leaves of the canvas when it opens
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom
         self.graph_fit = True
-        self.dream_error = ""  # set by app.py: why the dream worker is off (SYSTEM, the dream's node)
+        self.dream_error = ""  # from the engine's launch: why the dream worker is off (SYSTEM, the dream's node)
         self.hot_error = ""    # set by app.py every frame: why a hot reload or a guarded step failed
         self.watchdog = None   # the stall log (watchdog.Watchdog), where its host set it
         self.render_watch = None   # set by app.py (watchdog.RenderWatch): the red banner

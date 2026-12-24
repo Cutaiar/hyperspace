@@ -125,7 +125,7 @@ from .hands import room as hands_room
 from .hotplug import Hotplug
 from .hotreload import HotReloader
 from .learn import Learn
-from .library import NO_LIBRARY, Library
+from .library import LAUNCH_SCREEN, NO_LIBRARY, Library
 from .library import home as library_home
 from .media import live as media_live
 from .media import pool as media_pool
@@ -2912,6 +2912,10 @@ def main(argv: list[str] | None = None) -> None:
     gpu_layer = gpu.Gpu()                   # each frame's stages, the hitch log, deferred GPU work
     api.gpu = gpu_layer                     # `probe stages`, and the panels' pressure feed
     api.render_watch = render_watch         # the red banner (`alerts`) and its dismiss
+    # what a panel shows of this launch (`Surface.launch`); the notes are the
+    # live list, so one said later reaches SYSTEM too
+    api.launch_facts = {"config_error": cfg.get("error", ""), "config_notes": cfg.setdefault("notes", []),
+                        "dream_error": stage.dream_error, "start_screen": library.launch == LAUNCH_SCREEN}
 
     def dream_check(on: Deck, name: str | None) -> None:
         # a loadable patch that asks for the dream — the dream effect in its

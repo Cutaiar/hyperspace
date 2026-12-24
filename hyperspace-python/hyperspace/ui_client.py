@@ -641,6 +641,11 @@ class PanelClient:
         got = self.api.effect_errors(self.me)
         return got if isinstance(got, dict) else {}
 
+    def launch(self) -> dict[str, Any] | None:
+        """What the engine's launch found (`Surface.launch`); None: not said yet."""
+        got = self.api.launch(self.me)
+        return got if isinstance(got, dict) else None
+
     def decks(self) -> dict[str, Any] | None:
         """The two decks as this panel sees them (`Surface.decks`), read once a
         frame; None with no meta controller."""

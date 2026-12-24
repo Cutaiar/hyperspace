@@ -250,6 +250,13 @@ class Surface:
     # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
     # None: no panel this engine supervises or places
     panels: Any = None
+    # what this engine's launch found that a panel shows (`launch`): the config's
+    # ``config_error`` and ``config_notes``, ``dream_error`` and ``start_screen``
+    # (does this Mac's launch open the start screen); the app hands it over,
+    # None: nothing to say
+    launch_facts: dict[str, Any] | None = None
+    # the session the start screen is for: the first to read `launch`
+    launch_first: str = ""
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
@@ -981,6 +988,21 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the pad window")
         return gamepads.pad_feel(self, self.deck_of(by))
+
+    def launch(self, by: Client) -> dict[str, Any] | Refusal:
+        """What the engine's launch found, for `by`'s pages: ``config_error``,
+        ``config_notes`` (as they are now: later ones join), ``dream_error``
+        and ``start_screen``, true for the first session to ask and no other,
+        so a panel that is restarted does not open it again. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the launch")
+        facts = self.launch_facts or {}
+        self.launch_first = self.launch_first or by.id
+        return {"config_error": str(facts.get("config_error", "")),
+                "config_notes": [str(n) for n in facts.get("config_notes", ())],
+                "dream_error": str(facts.get("dream_error", "")),
+                "start_screen": bool(facts.get("start_screen")) and by.id == self.launch_first}
 
     def decks(self, by: Client) -> dict[str, Any] | None | Refusal:
         """The two decks as `by` sees them: which is on air, which is its own,

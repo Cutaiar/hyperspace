@@ -300,13 +300,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the engine says the rows' control display to a panel, which places and moves its window by it (`Hotplug`'s control logic moving to the panel's side), or the rows lose the control-window target; either way the engine's control-window code goes.
 - **Cost while it stays:** choosing "control window" for a display does nothing, a panel whose display is unplugged goes where macOS puts it, and the engine carries window code no launch runs.
 
-### panel-misses-launch-facts
-
-- **Where:** `hyperspace/panelmain.py:PanelHost` (the panel it builds), `hyperspace/ui.py:Panel.__init__` (`config_error`, `config_notes`, `dream_error`, `start_screen`), `hyperspace/app.py:main`
-- **What it does now:** what the engine learns at its launch and a panel's pages say is never said to a panel: a config section that did not read and the config's notes (SYSTEM), why there is no dream worker (SYSTEM, the dream's node and the banner), and whether this Mac's launch opens the start screen. The panel's attributes stay at their defaults; the engine keeps the notes in its log and names a missing dream worker on the render watch's banner when a patch turns the dream on.
-- **The proper fix:** a launch read in `surface` (the config's error and notes, the dream's error, what the launch opens) that a panel asks once as it connects.
-- **Cost while it stays:** a person reads a config problem only in the engine's terminal or log, and a Mac set to open on the start screen opens on GRAPH.
-
 ### output-window-keys-miss-panel-rows
 
 - **Where:** `hyperspace/ui_keys.py:frame`, `hyperspace/app.py:frame` (its claim of `surface.keys.PANEL_CHORDS`)
