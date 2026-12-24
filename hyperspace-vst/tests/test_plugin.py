@@ -1,0 +1,381 @@
+"""The plugin against a running engine: the real processor, driven as a host
+and a person drive it (`rig.cpp`), and a real Hyperspace control server, its
+frames on a thread (`support.wire.Engine`). What is checked is the engine's own
+params, never the plugin's word for them.
+
+Run from `hyperspace-python`, with the rig built (README, "Building"):
+
+    HSVST_RIG=<path to hsvst_rig> uv run pytest ../hyperspace-vst/tests -c pyproject.toml
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+APP = Path(__file__).resolve().parents[2] / "hyperspace-python"
+sys.path[:0] = [str(APP), str(APP / "tests")]
+
+from support.wire import Engine as Hyperspace
+
+RIG = os.environ.get("HSVST_RIG")
+pytestmark = pytest.mark.skipif(not RIG, reason="HSVST_RIG names no built rig")
+
+BRIGHT, SPEED = "shape.1.bright", "shape.1.speed"
+LOADABLE = APP / "loadable" / "kinetic"
+
+
+class Plugin:
+    """One plugin in a process of its own, a line in and a line of JSON out."""
+
+    def __init__(self, folder: Path):
+        cmd = [RIG]
+        if not os.environ.get("DISPLAY") and shutil.which("xvfb-run"):
+            cmd = ["xvfb-run", "-a", RIG]
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                  env={**os.environ, "HYPERSPACE_CONTROL": str(folder)})
+
+    def do(self, *words: object):
+        self.p.stdin.write(" ".join(map(str, words)) + "\n")
+        self.p.stdin.flush()
+        return json.loads(self.p.stdout.readline())
+
+    def until(self, want, wait: float = 10.0) -> dict:
+        end = time.monotonic() + wait
+        while True:
+            v = self.do("view")
+            if want(v):
+                return v
+            assert time.monotonic() < end, f"never came: {v}"
+            time.sleep(0.02)
+
+    def live(self) -> dict:
+        return self.until(lambda v: v["link"] == "live" and v["params"] and v["patch"])
+
+    def slot(self, n: int) -> dict:
+        return next((s for s in self.do("view")["slots"] if s["slot"] == n), {})
+
+    def close(self) -> None:
+        if self.p.poll() is None:
+            self.p.stdin.write("quit\n")
+            self.p.stdin.flush()
+            self.p.wait(timeout=10)
+
+
+@pytest.fixture()
+def engine(tmp_path):
+    e = Hyperspace(tmp_path / "home").start(hz=250)
+    yield e
+    assert not e.errors
+    e.close()
+
+
+@pytest.fixture()
+def plugins():
+    made: list[Plugin] = []
+
+    def make(folder: Path) -> Plugin:
+        made.append(Plugin(folder))
+        return made[-1]
+    yield make
+    for p in made:
+        p.close()
+
+
+def value(e, pid: str) -> float:
+    with e.held() as r:
+        return r.reg[pid].value
+
+
+def base(e, pid: str) -> float:
+    with e.held() as r:
+        return r.reg[pid].base
+
+
+def near(e, pid: str, want: float, wait: float = 5.0) -> None:
+    end = time.monotonic() + wait
+    while abs(value(e, pid) - want) > max(abs(want), 1.0) * 1e-2:
+        assert time.monotonic() < end, f"{pid} stands at {value(e, pid)}, not {want}"
+        time.sleep(0.01)
+
+
+def at(e, pid: str, norm: float) -> float:
+    """What `pid` reads with its fader at `norm`."""
+    with e.held() as r:
+        p = r.reg[pid]
+        was = p.base
+        p.set_norm(norm)
+        got = p.base
+        p.set(was)
+        return got
+
+
+def panel_loads(e, name: str) -> None:
+    with e.held() as r:
+        folder = Path(r.lib.path_of("loadable", "kinetic/kinetic-tunnel")).parent
+        shutil.copy(LOADABLE / f"{name}.json", folder / f"{name}.json")
+        r.loaded_patch.load(f"kinetic/{name}")
+
+
+def routes(e) -> dict[str, str]:
+    with e.held() as r:
+        return {b.source.rpartition(".")[2]: b.target for b in r.table.routes() if b.source.startswith("control:daw-main.")}
+
+
+def mapped(p: Plugin, slot: int, pid: str) -> dict:
+    p.do("map", slot, pid)
+    return p.until(lambda v: any(s["slot"] == slot and s["id"] == pid for s in v["slots"]) and v["current"] >= 0
+                   and v["loading"] < 0)
+
+
+OTHER = next(f.stem for f in sorted(LOADABLE.glob("*.json")) if f.stem != "kinetic-tunnel")
+
+
+def test_a_slot_the_daw_moves_is_the_params_fader_and_its_base_is_the_patchs(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    top, was = at(engine, BRIGHT, 1.0), base(engine, BRIGHT)
+    v = mapped(p, 1, BRIGHT)
+    assert routes(engine) == {"1": BRIGHT}
+    assert v["places"] == [[0, "kinetic/kinetic-tunnel"]]
+    p.until(lambda v: v["patch_param"] == "1 kinetic/kinetic-tunnel")
+    p.until(lambda v: any(s["name"].startswith("1 ") for s in v["slots"]))
+    time.sleep(0.3)
+    s = p.slot(1)
+    assert not s["driven"] and value(engine, BRIGHT) == pytest.approx(was)    # mapping alone moves nothing
+    assert s["text"].startswith(f"{was:.2f}")
+    p.do("set", 1, 1.0)
+    near(engine, BRIGHT, top)
+    assert base(engine, BRIGHT) == pytest.approx(was)
+    p.do("drive", 1, "off")
+    near(engine, BRIGHT, was)
+
+
+def test_a_switch_lets_go_of_what_the_daw_has_not_moved_there_and_comes_back_to_what_it_has(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("set", 1, 1.0)
+    first = at(engine, BRIGHT, 1.0)
+    near(engine, BRIGHT, first)
+
+    panel_loads(engine, OTHER)
+    p.until(lambda v: v["patch"] == f"kinetic/{OTHER}" and v["current"] == -1)
+    authored = base(engine, BRIGHT)
+    near(engine, BRIGHT, authored)
+    p.do("add")
+    v = p.until(lambda v: v["current"] == 1)
+    assert [name for _, name in v["places"]] == ["kinetic/kinetic-tunnel", f"kinetic/{OTHER}"]
+    assert routes(engine) == {"1": BRIGHT}                    # the slot stays on the param it had
+    time.sleep(0.3)
+    assert value(engine, BRIGHT) == pytest.approx(authored, rel=1e-2)    # the patch as it was authored
+
+    p.do("patch", 0)
+    p.until(lambda v: v["current"] == 0 and v["loading"] < 0)
+    near(engine, BRIGHT, first)
+    p.do("patch", 1)
+    p.until(lambda v: v["current"] == 1 and v["loading"] < 0)
+    near(engine, BRIGHT, authored)
+    p.do("set", 1, 0.0)
+    near(engine, BRIGHT, at(engine, BRIGHT, 0.0))
+
+
+def test_no_frame_of_a_switch_shows_the_new_patch_at_the_old_slots_value(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    panel_loads(engine, OTHER)
+    p.until(lambda v: v["patch"] == f"kinetic/{OTHER}" and v["current"] == -1)
+    authored = base(engine, BRIGHT)
+    p.do("add")
+    p.until(lambda v: v["current"] == 1)
+    p.do("patch", 0)
+    p.until(lambda v: v["current"] == 0 and v["loading"] < 0)
+    p.do("set", 1, 1.0)
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+    seen: list[tuple[str, float]] = []
+    frame = engine.frame
+
+    def watched() -> None:
+        frame()
+        seen.append((engine.r.lib.current("loadable"), engine.r.reg[BRIGHT].value))
+    engine.frame = watched
+    p.do("patch", 1)
+    p.until(lambda v: v["current"] == 1 and v["loading"] < 0)
+    time.sleep(0.2)
+    engine.frame = frame
+    after = [v for name, v in seen if name == f"kinetic/{OTHER}"]
+    assert after and max(abs(v - authored) for v in after) < 0.05 * max(1.0, abs(authored))
+
+
+def test_a_project_reopened_loads_its_patch_with_its_slots_where_they_were(engine, plugins, tmp_path):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    mapped(p, 7, SPEED)
+    p.do("set", 1, 1.0)
+    with engine.held() as r:                                 # an edit on the panel after the patch joined the set
+        r.reg["shape.1.hue"].set_norm(0.77) if "shape.1.hue" in r.reg else r.reg[SPEED].set_norm(0.77)
+        edited = "shape.1.hue" if "shape.1.hue" in r.reg else SPEED
+        want = r.reg[edited].base
+    time.sleep(2.5)
+    saved = tmp_path / "project"
+    assert p.do("save", saved) is True
+    p.close()
+    top = at(engine, BRIGHT, 1.0)
+
+    panel_loads(engine, OTHER)
+    assert routes(engine) == {}
+    again = plugins(engine.dir)
+    again.do("open", saved)
+    v = again.until(lambda v: v["link"] == "live" and v["current"] == 0 and v["loading"] < 0)
+    assert v["patch"] == "kinetic/kinetic-tunnel"
+    assert routes(engine) == {"1": BRIGHT, "7": SPEED}
+    assert base(engine, edited) == pytest.approx(want)
+    near(engine, BRIGHT, top)
+
+
+def test_a_param_something_else_moves_is_refused_in_words_and_the_slot_stays_empty(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    with engine.held() as r:
+        taken = r.table.routes()[0].target
+    p.do("map", 3, taken)
+    v = p.until(lambda v: "one performer" in v["words"])
+    assert routes(engine) == {} and not v["slots"] and v["places"] == []
+
+
+def test_mapping_again_moves_the_slot_and_a_param_sits_on_one_slot(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    mapped(p, 1, SPEED)
+    assert routes(engine) == {"1": SPEED}
+    mapped(p, 2, SPEED)
+    assert routes(engine) == {"2": SPEED}
+    p.do("unmap", 2)
+    p.until(lambda v: not v["slots"])
+    assert routes(engine) == {}
+
+
+def test_a_slot_learned_on_the_panel_puts_the_patch_in_the_project(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    p.do("set", 5, 0.1)
+    time.sleep(0.2)
+    with engine.held() as r:
+        r.learn.arm(BRIGHT)
+    time.sleep(0.1)
+    p.do("set", 5, 0.8)
+    v = p.until(lambda v: v["current"] == 0)
+    assert routes(engine) == {"5": BRIGHT} and v["slots"][0]["driven"]
+
+
+def test_a_patch_with_slots_already_joins_the_project_when_the_daw_moves_one(engine, plugins):
+    a = plugins(engine.dir)
+    a.live()
+    mapped(a, 1, BRIGHT)
+    a.close()
+    b = plugins(engine.dir)
+    v = b.live()
+    time.sleep(0.5)
+    assert v["slots"][0]["id"] == BRIGHT and b.do("view")["places"] == []     # looking at it adds nothing
+    b.do("set", 1, 1.0)
+    v = b.until(lambda v: v["current"] == 0)
+    assert v["slots"][0]["driven"]
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+
+
+def test_a_slot_moved_at_the_moment_of_a_switch_is_moved_in_the_patch_switched_to(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    was = base(engine, BRIGHT)
+    panel_loads(engine, OTHER)
+    p.until(lambda v: v["patch"] == f"kinetic/{OTHER}" and v["current"] == -1)
+    p.do("add")
+    p.until(lambda v: v["current"] == 1)
+    p.p.stdin.write("patch 0\npatch 1\npatch 0\npatch 1\nset 1 1.0\n")
+    p.p.stdin.flush()
+    for _ in range(5):
+        p.p.stdout.readline()
+    p.until(lambda v: v["current"] == 1 and v["loading"] < 0 and v["slots"][0]["driven"])
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+    p.do("patch", 0)
+    v = p.until(lambda v: v["current"] == 0 and v["loading"] < 0)
+    assert not v["slots"][0]["driven"]
+    near(engine, BRIGHT, was)
+
+
+def test_a_patch_loaded_again_from_the_library_leaves_the_projects_copy_alone(engine, plugins, tmp_path):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    with engine.held() as r:
+        r.loaded_patch.load("kinetic/kinetic-tunnel")
+    p.until(lambda v: v["current"] == -1)
+    p.do("save", tmp_path / "project")
+    kept = json.loads((tmp_path / "project").read_text())["set"]["patches"][0]["patch"]
+    assert "control:daw-main.1" in kept
+    p.do("add")                                              # its slots laid back
+    p.until(lambda v: v["current"] == 0)
+    assert routes(engine) == {"1": BRIGHT}
+
+
+def test_taking_a_patch_out_leaves_the_others_where_the_automation_names_them(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    p.do("add")
+    p.until(lambda v: v["current"] == 0)
+    panel_loads(engine, OTHER)
+    p.until(lambda v: v["patch"] == f"kinetic/{OTHER}" and v["current"] == -1)
+    p.do("add")
+    p.until(lambda v: v["current"] == 1)
+    p.do("remove", 0)
+    v = p.until(lambda v: len(v["places"]) == 1)
+    assert v["places"] == [[1, f"kinetic/{OTHER}"]] and v["current"] == 1
+
+
+def test_the_second_plugin_waits_until_it_is_told_to_take_over(engine, plugins):
+    a = plugins(engine.dir)
+    a.live()
+    time.sleep(5.2)                                          # past the time a lost session is a stolen one
+    b = plugins(engine.dir)
+    b.until(lambda v: v["link"] == "idle", wait=15)
+    time.sleep(1.5)
+    assert a.do("view")["link"] == "live"
+    b.do("takeover")
+    a.until(lambda v: v["link"] == "idle", wait=15)
+    b.until(lambda v: v["link"] == "live", wait=15)
+    time.sleep(2.0)
+    assert (a.do("view")["link"], b.do("view")["link"]) == ("idle", "live")
+
+
+def test_an_engine_that_goes_and_comes_back_gets_the_projects_patch_again(tmp_path, plugins):
+    e = Hyperspace(tmp_path / "home").start(hz=250)
+    folder = e.dir
+    p = plugins(folder)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("set", 1, 1.0)
+    top = at(e, BRIGHT, 1.0)
+    near(e, BRIGHT, top)
+    time.sleep(1.2)
+    e.close()
+    p.until(lambda v: v["link"] == "waiting", wait=15)
+    again = Hyperspace(tmp_path / "home2", entry={"dir": str(folder)}).start(hz=250)
+    try:
+        assert routes(again) == {}
+        p.until(lambda v: v["link"] == "live" and v["current"] == 0 and v["loading"] < 0, wait=15)
+        assert routes(again) == {"1": BRIGHT}
+        near(again, BRIGHT, top)
+    finally:
+        again.close()
+        shutil.rmtree(folder, ignore_errors=True)

@@ -99,7 +99,8 @@ changes brightness or volume instead).
 9. Part 2 (e), a mouse, and (f), the gamepad — any time.
 10. The device entries, on the copy: L72 first, then L73–L76; the FL
     Studio ones (L77–L79) with L46; A33 with the APC40; F5 with the pad;
-    (g) when a second controller or a phone is to hand.
+    (g) when a second controller or a phone is to hand; (h), the DAW
+    plugin, with any DAW.
 11. The render-graph entries: L82 and L83 first, on the Mac the
     automated tests run on; then L85–L88; on the copy L89–L91, and L84
     after L76; C7 on the projector; D16 after D2. The entries marked
@@ -7505,6 +7506,41 @@ Return it says `lost`, then `connected` at the phone's next message.
 *(check 189)*
 
 ---
+
+## (h) The DAW plugin
+
+Build or download the plugin and install it as
+[`hyperspace-vst/README.md`](../../hyperspace-vst/README.md) says. Do this on
+the copy, with Hyperspace running and a loadable patch on.
+
+#### H1. A slot moves a setting, and records
+
+1. Insert **Hyperspace** in the DAW and open its window. *Expect:* the
+   header says live and names the patch that is on.
+2. Click an empty slot and pick **brightness**. *Expect:* the slot takes
+   its name, and the picture does not change.
+3. Draw automation for Slot 1 in the DAW and play. *Expect:* brightness
+   follows the line on the panel and in the picture, with no visible steps.
+4. *It fails if* the DAW's audio through the plugin changes, or the slot
+   shows a different value from the panel.
+
+#### H2. Switching patches from the timeline
+
+1. Add a second patch to the project from the plugin's window, and automate
+   **Patch** from 1 to 2.
+2. Play across the change. *Expect:* the second patch loads as it was
+   saved, and only the slots the DAW moves in it take hold.
+3. Change a setting on the panel, go to the other patch and back. *Expect:*
+   the change is still there, and the library's own file is unchanged.
+
+#### H3. The project comes back
+
+1. Save the DAW project, quit both programs, start Hyperspace and then open
+   the project. *Expect:* the project's last patch loads and its automation
+   plays.
+2. Quit Hyperspace while the DAW plays, then start it again. *Expect:* the
+   DAW keeps playing, the plugin says it is waiting, and it takes up again
+   by itself.
 
 ## What a person has to judge
 
