@@ -27,6 +27,12 @@ target's viewport (`glsl.QUAD_VS`), premultiplied in and out:
   inside, so any vertex order fills), passing inside, pushed out by `grow`,
   its edge `feather` px wide (a one-pixel anti-aliased edge at 0), scaled by
   `strength`, `invert`. No picture is read.
+- The intersection (`graph.IntersectNode`): `PARITY_VS` / `PARITY_FS`,
+  a shape's surface in a plane's frame (`intersect`), corners and
+  triangles by index → a
+  mask passing where the plane is inside the surface: each triangle past
+  the plane flips the pixels under it (`parity`), at twice the size, then
+  `PARITY_DOWN_FS` averages each 2 × 2 into the mask, `invert`.
 - `MOTION_FS` and `LEARN_FS`, motion mode's
   background model — the mask where the picture differs from the
   background it has learnt, and the background learning the picture;
@@ -317,6 +323,44 @@ void main() {{
 """
 
 
+# a shape's surface → the parity of the triangles over each pixel past the
+# plane (`parity`): in_pos x, y in clip units, z the distance past the plane;
+# a fragment of a triangle on the near side is dropped, and each one kept
+# flips its pixel between 0 and 1 (the blend: 1 − dst)
+PARITY_VS = """
+#version 330
+in vec3 in_pos;
+out float v_past;
+void main() {
+    v_past = in_pos.z;
+    gl_Position = vec4(in_pos.xy, 0.0, 1.0);
+}
+"""
+PARITY_FS = """
+#version 330
+in float v_past;
+out vec4 f_color;
+void main() {
+    if (v_past < 0.0) discard;
+    f_color = vec4(1.0);
+}
+"""
+# the parity at twice the size → the mask: one bilinear sample at the shared
+# corner of each 2 × 2 is their mean; `u_invert` passes the rest instead
+PARITY_DOWN_FS = """
+#version 330
+in vec2 v_uv;
+uniform sampler2D u_src;
+uniform int u_invert;
+out vec4 f_color;
+void main() {
+    float v = texture(u_src, v_uv).r;
+    if (u_invert != 0) v = 1.0 - v;
+    f_color = vec4(v, v, v, 1.0);
+}
+"""
+
+
 def cover_scale(src: tuple[int, int], dst: tuple[int, int]) -> tuple[float, float]:
     """The cover fit's scale from `dst`'s uv to `src`'s about the centre —
     `media_tex.fit_scale(COVER, …)`, written out because this module imports
@@ -352,7 +396,8 @@ class MaskPasses:
         self._progs: dict[str, tuple[moderngl.Program, moderngl.VertexArray]] = {}
         for name, fs in (("matte", MATTE_FS), ("blur", BLUR_FS), ("promote", PROMOTE_FS),
                          ("cut", CUT_FS), ("motion", MOTION_FS), ("learn", LEARN_FS),
-                         ("down", DOWN_FS), ("key", KEY_FS), ("polygon", POLYGON_FS)):
+                         ("down", DOWN_FS), ("key", KEY_FS), ("polygon", POLYGON_FS),
+                         ("parity_down", PARITY_DOWN_FS)):
             prog = ctx.program(vertex_shader=QUAD_VS, fragment_shader=fs)
             try:
                 vao = ctx.vertex_array(prog, [])
@@ -362,6 +407,7 @@ class MaskPasses:
             self._progs[name] = (prog, vao)
 
         self._mip = None            # (the readback's trilinear sampler, made on first use)
+        self._parity = ctx.program(vertex_shader=PARITY_VS, fragment_shader=PARITY_FS)
 
     def release(self) -> None:
         for prog, vao in self._progs.values():
@@ -371,6 +417,7 @@ class MaskPasses:
         if self._mip is not None:
             self._mip.release()
             self._mip = None
+        self._parity.release()
 
     def _run(self, name: str, dst: moderngl.Framebuffer, rect: tuple[int, int, int, int],
              textures: tuple[moderngl.Texture, ...], **uniforms) -> None:
@@ -553,6 +600,44 @@ class MaskPasses:
                   u_pts=[tuple(map(float, q)) for q in flat], u_n=int(n), u_grow=float(grow),
                   u_feather=max(float(feather), 0.0), u_strength=float(strength),
                   u_invert=int(bool(invert)))
+        return out
+
+    def parity(self, points, tris, key, size: tuple[int, int], *, invert: bool = False
+               ) -> moderngl.Texture:
+        """A surface cut by a plane → a one-channel mask at `size`, kept under
+        frame key `key`: its corners `points` (n, 3) float32 in the plane's
+        frame (`intersect.in_plane`: x, y clip units, z past the plane), its
+        triangles `tris` (T, 3) into them. A pixel passes where an odd number
+        of triangles lie over it past the plane (`PARITY_FS`), counted at
+        twice `size` and averaged down, so its edge is anti-aliased; `invert`
+        passes the rest. No triangles: a mask that passes nothing
+        (everything, inverted). Returns the mask."""
+        size = (int(size[0]), int(size[1]))
+        big = (2 * size[0], 2 * size[1])
+        ctx = self.ctx
+        flips, fbo2 = self.frame_target((f"{key}#parity", big), big, components=1)
+        fbo2.use()
+        ctx.viewport = (0, 0, *big)
+        fbo2.clear(0.0, 0.0, 0.0, 0.0)
+        idx = np.ascontiguousarray(tris, dtype=np.int32).reshape(-1)
+        if len(idx) and len(points):
+            # fresh storage each frame: a buffer made with its data never
+            # waits on a draw still reading the last frame's
+            vbuf = ctx.buffer(np.ascontiguousarray(points, dtype=np.float32).tobytes())
+            ibuf = ctx.buffer(idx.tobytes())
+            vao = ctx.vertex_array(self._parity, [(vbuf, "3f", "in_pos")], index_buffer=ibuf,
+                                   index_element_size=4)
+            ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE)
+            ctx.enable(moderngl.BLEND)
+            ctx.blend_func = moderngl.ONE_MINUS_DST_COLOR, moderngl.ZERO
+            try:
+                vao.render(moderngl.TRIANGLES, vertices=len(idx))
+            finally:
+                ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+                for res in (vao, ibuf, vbuf):
+                    res.release()
+        out, fbo = self.frame_target((key, size), size, components=1)
+        self._run("parity_down", fbo, (0, 0, *size), (flips,), u_invert=int(bool(invert)))
         return out
 
     def fit(self, mask: moderngl.Texture, key, size: tuple[int, int], *,

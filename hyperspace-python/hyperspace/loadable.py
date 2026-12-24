@@ -176,6 +176,7 @@ from .params import (  # noqa: F401 — UNITS, POSE_IDS…: re-exported, loadabl
     GUIDE_KIND,
     HANDMASK_GROUP,
     HANDS_KIND,
+    INTERSECT_GROUP,
     MATTE_GROUP,
     NODE_PARAMS,
     PAN_IDS,
@@ -563,13 +564,13 @@ class GraphSection:
         settles: ``fx`` (the effect instances that exist, `FxState.held`'s word),
         ``hands``, ``switch``, ``resize``, ``delay``, ``matte``, ``cut``,
         ``segment``, ``key`` (the nodes keyed), ``handmask``, ``bodymask``,
-        ``cloud``, ``composite``, ``shape`` and ``pattern`` (entered or
+        ``intersect``, ``cloud``, ``composite``, ``shape`` and ``pattern`` (entered or
         wired), ``camera``, ``instances`` and ``channel`` (the media channels'
         letters)."""
         if spec is None:
             return {"fx": frozenset(), "hands": [], "switch": [], "resize": [], "delay": [],
                     "matte": [], "cut": [], "segment": [], "key": [], "cloud": [],
-                    "handmask": [], "bodymask": [], "composite": [], "shape": [], "pattern": [],
+                    "handmask": [], "bodymask": [], "intersect": [], "composite": [], "shape": [], "pattern": [],
                     "camera": [], "instances": [], "channel": []}
         return {"fx": frozenset(spec.effect_names()),
                 # the hands nodes, by their entries
@@ -582,6 +583,7 @@ class GraphSection:
                 "cut": [c.name for c in spec.cuts],
                 "handmask": [x.name for x in spec.handmasks],
                 "bodymask": [x.name for x in spec.bodymasks],
+                "intersect": [x.name for x in spec.intersects],
                 "segment": [x.name for x in spec.segments],
                 # the point clouds, by their entries
                 "cloud": [c.name for c in spec.clouds],
@@ -698,7 +700,7 @@ GROUP_BAD = "groups: an entry that is not a group, ignored"
 # no module presets either (`library.NO_PRESETS`), and is labelled clean like
 # any other patch group
 NO_MODULE = ("macro", modifiers.GROUP, SWITCH_GROUP, DELAY_GROUP, RESIZE_GROUP, MATTE_GROUP, CUT_GROUP,
-             HANDMASK_GROUP, BODYMASK_GROUP,
+             HANDMASK_GROUP, BODYMASK_GROUP, INTERSECT_GROUP,
              SEGMENT_GROUP)
 
 

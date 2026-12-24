@@ -132,6 +132,7 @@ import numpy as np
 
 from . import crops as _crops
 from . import fx as _fx
+from . import intersect as _intersect
 from .field import SHAPE_EXTENT
 from .geometry import EYE_NEAR, eye_matrix, posed_model, turn_matrix
 from .nodespec import (
@@ -160,6 +161,9 @@ from .view import (
     HANDS_KIND,
     ID_RULE_KINDS,
     INSTANCES_KIND,
+    INTERSECT_DEPTH,
+    INTERSECT_TILT,
+    INTERSECT_ZOOM,
     KEY_RAMPS,
     MATTE_FEATHER,
     MATTE_FROM,
@@ -181,6 +185,7 @@ from .view import (
     DelayState,
     HandMaskState,
     InstancesState,
+    IntersectState,
     KeyState,
     MatteState,
     ResizeState,
@@ -1066,6 +1071,38 @@ NODE_KINDS["bodymask"] = _bodymask_entry
 
 
 @dataclass(frozen=True)
+class IntersectAt:
+    """An intersection the loadable patch's graph adds: where a plane cuts the
+    shape wired into it, as a mask — its plane, zoom, depth and invert
+    values (`intersect.<n>.*`), never the entry — `intersect.1`,
+    `intersect.2` …"""
+
+    n: int = 1
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.n, int) or isinstance(self.n, bool) or self.n < 1:
+            raise ValueError(f"intersect instance {self.n!r}: a whole number from 1")
+
+    @property
+    def name(self) -> str:
+        return node_name("intersect", self.n)
+
+    def to_json(self) -> dict:
+        d: dict[str, Any] = {"kind": "intersect"}
+        if self.n != 1:
+            d["instance"] = self.n
+        return d
+
+
+def _intersect_entry(e: dict) -> IntersectAt:
+    _entry_keys(e, "intersect", ("instance",))
+    return IntersectAt(_instance(e))
+
+
+NODE_KINDS["intersect"] = _intersect_entry
+
+
+@dataclass(frozen=True)
 class CameraAt:
     """A camera node the loadable patch's graph adds: a world object — its
     pose and field of view are its state (`camera.<n>.*`, values, never the
@@ -1191,6 +1228,8 @@ DRAW_IS_A_PARAM = ("hands node {n}: draw is the node's param hands.{n}.draw now,
                    "entry's: run tools/migrate_library.py")
 LAYER_GONE = ("{name} is a hands layer, which this build has no more (the hands over a "
               "picture are a scene of their own): run tools/migrate_library.py")
+INTERSECT_TAKES_SHAPE = ("{dst} takes a shape (shape.1, shape.2 …): the solid its plane "
+                         "cuts")
 BODYMASK_TAKES_CLOUD = ("{dst} takes a point cloud (cloud.1, cloud.2 …): the body fitted "
                         "to its points")
 INSTANCES_TAKES = ("{dst} takes a shape or a point cloud (shape.1, cloud.1 …): the "
@@ -1651,8 +1690,8 @@ del _cls
 # but a wire of a wired frame naming one of those declares it. (An effect's
 # slots are its entry's `slots`, `_WireCtx.slots`, never an entry of their own)
 DECLARED = ("composite", "switch", "delay", "resize", "matte",
-            "cut", "segment", "cloud", "handmask", "bodymask", CAMERA_KIND, INSTANCES_KIND,
-            *FRAME_KINDS)
+            "cut", "segment", "cloud", "handmask", "bodymask", "intersect", CAMERA_KIND,
+            INSTANCES_KIND, *FRAME_KINDS)
 
 
 @dataclass
@@ -1688,6 +1727,8 @@ class _WireCtx:
     handmasks: frozenset[str] = frozenset()
     # the body masks declared (their names)
     bodymasks: frozenset[str] = frozenset()
+    # the intersections declared (their names)
+    intersects: frozenset[str] = frozenset()
     # the cameras declared (their names)
     cameras: frozenset[str] = frozenset()
     # the instancing nodes declared (their names)
@@ -1702,6 +1743,7 @@ class _WireCtx:
                 "resize": self.resizes, "matte": self.mattes,
                 "cut": self.cuts, "segment": self.segments,
                 "cloud": self.clouds, "handmask": self.handmasks, "bodymask": self.bodymasks,
+                "intersect": self.intersects,
                 CAMERA_KIND: self.cameras, INSTANCES_KIND: self.instancers,
                 "scene": self.scenes}.get(kind, frozenset())
 
@@ -1739,6 +1781,8 @@ WIRED_MAKES = {"scene": IMAGE, "shape": GEOMETRY, "hands": GEOMETRY,
                "handmask": MASK,
                # the body mask: the polygon its cloud's fitted body makes, a mask
                "bodymask": MASK,
+               # an intersection: where a plane cuts its shape, a mask
+               "intersect": MASK,
                # a camera: what the scene its wire goes into is seen through
                CAMERA_KIND: CAMERA,
                # an instancing node: the copies of its geometry, geometry
@@ -1766,6 +1810,8 @@ WIRED_TAKES: dict[str, dict[str, str]] = {
     "handmask": {"hands": GEOMETRY, "camera": CAMERA},
     # the body mask takes a point cloud (the body fitted to it)
     "bodymask": {"cloud": GEOMETRY},
+    # an intersection takes the shape its plane cuts
+    "intersect": {"geometry": GEOMETRY},
     CAMERA_KIND: {},
     # an instancing node takes the geometry it copies (a shape or a cloud)
     INSTANCES_KIND: {"geometry": GEOMETRY},
@@ -1777,12 +1823,12 @@ WIRED_TO_WORDS = ("output.1.image …, output.all.image, canvas.image, "
                   "pattern.1.media, an effect's knob, a slot's image or aux, a composite's under "
                   "/ over / depth, a switch's in1 … in8, a delay's, a resize's, a "
                   "matte's or a segment's image, a cut's image / mask, a hand mask's hands, a body "
-                  "mask's cloud or an instancing node's geometry")
+                  "mask's cloud, an intersection's geometry or an instancing node's geometry")
 WIRED_FROM_WORDS = ("scene, scene.cover, scene.depth, scene.relief, shape.1, hands.1 …, "
                     "hands.1.guide …, pattern.1, "
                     "an effect's slot (acid.1.slot.1 …), a composite, a switch, "
                     "a delay, a resize, a matte, a cut, segment.1.fg / .bg / .mask, a hand mask, "
-                    "a body mask, a camera (camera.1 …), an instancing node (instances.1 …), "
+                    "a body mask, an intersection, a camera (camera.1 …), an instancing node (instances.1 …), "
                     "a channel (channel.a …) or ground")
 # a picture into a mask port is refused with the converter's name; a mask
 # is promoted to a picture where one is taken, never the reverse
@@ -1860,6 +1906,8 @@ def wire_error(w: Wire, ctx: _WireCtx | None = None) -> str | None:
         return HANDMASK_TAKES_HANDS.format(dst=w.dst)
     if kind == "bodymask" and port == "cloud" and src_kind != "cloud":
         return BODYMASK_TAKES_CLOUD.format(dst=w.dst)
+    if kind == "intersect" and port == "geometry" and src_kind != SHAPE_KIND:
+        return INTERSECT_TAKES_SHAPE.format(dst=w.dst)
     if kind == INSTANCES_KIND and port == "geometry" and src_kind not in (SHAPE_KIND, "cloud"):
         return INSTANCES_TAKES.format(dst=w.dst)
     if want == CAMERA and makes != CAMERA:
@@ -2149,6 +2197,11 @@ class GraphSpec:
         return self._of("bodymask")
 
     @property
+    def intersects(self) -> tuple[IntersectAt, ...]:
+        """The intersections the section adds, by instance."""
+        return self._of("intersect")
+
+    @property
     def scenes(self) -> tuple[SceneAt, ...]:
         """The scenes the section declares by an entry (`scene` may be,
         `scene.<n>` must be), by instance."""
@@ -2329,6 +2382,7 @@ def read_graph(section: Any, effects: set[str] | frozenset[str] | None = None) -
                    clouds=frozenset(c.name for c in spec.clouds),
                    handmasks=frozenset(x.name for x in spec.handmasks),
                    bodymasks=frozenset(x.name for x in spec.bodymasks),
+                   intersects=frozenset(x.name for x in spec.intersects),
                    cameras=frozenset(x.name for x in spec.cameras),
                    instancers=frozenset(x.name for x in spec.instancers),
                    slots=frozenset(x.name for x in spec.slots),
@@ -4933,6 +4987,127 @@ class BodyMaskNode(Node):
         self.said = said
 
 
+# ---------------------------------------------------------------- the intersection
+#
+# Where a plane cuts the shape wired into it, as a mask: the shape's surface
+# as it is drawn this frame (`intersect.surface`: its 4D turn, the divide to
+# 3D and its pose's turn; a fractal shape its cells), moved into the plane's
+# frame (`intersect.in_plane`) and filled by parity (`masks.MaskPasses.parity`),
+# seen square down the plane's normal and fitted to the frame by the shape's
+# reach — no camera's: the cut is the shape's own, wherever a scene shows it.
+
+INTERSECT_UNWIRED = "no shape wired into its geometry — no mask passes"
+INTERSECT_NO_FACES = "{shape} has no faces to cut — no mask passes"
+
+# (the values of an intersection with none this frame: read, never written)
+_INTERSECT_DEFAULT = IntersectState()
+
+
+class IntersectNode(Node):
+    """An intersection: `intersect.1`, `intersect.2` …, where a plane cuts the
+    shape wired into its `geometry` port, as a one-channel mask at the
+    frame's size — passing inside the shape, `invert` outside it. The plane
+    is its values (`ViewState.nodes`, read as `Frame.state`, never a
+    rebuild): `slice` along its normal, end to end of the shape; `tilt` and
+    `turn` its normal from facing the eye; `zoom` how large the cut shows;
+    `depth` how many carvings deep a fractal shape is cut. The shape need
+    not be drawn anywhere for its cut to show.
+
+    Made once a frame on the first ask, as a body mask is: with no cut —
+    nothing wired, a shape with no faces — it is still made, passing
+    nothing (everything, inverted)."""
+
+    KIND = "intersect"
+    INPUTS: ClassVar[dict[str, str]] = {"geometry": GEOMETRY}
+    OUTPUT = MASK
+    TIMED = True
+    MADE = "#mask"
+    refused = ""
+
+    def __init__(self, name: str, geometry: Node | None = None, after: tuple[Node, ...] = ()):
+        super().__init__(name, after, geometry=geometry)
+
+    def state(self, frame: Frame) -> IntersectState:
+        """This frame's values (`Frame.state`), else the defaults."""
+        return frame.state(self.name, _INTERSECT_DEFAULT)
+
+    def reads(self, frame: Frame) -> bool:
+        return True               # (a mask is made every frame: nothing, with no cut)
+
+    def cut(self, frame: Frame) -> tuple[np.ndarray, np.ndarray, str]:
+        """This frame's surface in the plane's frame: its corners
+        (`intersect.in_plane`) and triangles, and why there are none (""
+        when there are), made once a frame (the root's data)."""
+        root = frame.root
+        key = self.name + "#cut"
+        got = root.data.get(key)
+        if got is not None:
+            return got
+        empty = (np.zeros((0, 3), dtype=np.float32), np.zeros((0, 3), dtype=np.int32))
+        shape = self.inputs["geometry"]
+        sh = frame.state(shape.name, None) if isinstance(shape, Shape) else None
+        if sh is None or not isinstance(shape, Shape):
+            got = (*empty, INTERSECT_UNWIRED)
+        else:
+            st = self.state(frame)
+            w, h = root.size
+            depth = min(max(int(st.depth), INTERSECT_DEPTH[0]), INTERSECT_DEPTH[1])
+            P, tris = _intersect.surface(sh, depth, w, h)
+            if not len(tris):
+                got = (*empty, INTERSECT_NO_FACES.format(shape=shape.name))
+            else:
+                placed, _ = _intersect.in_plane(
+                    P, tris, slice_=float(st.slice),
+                    tilt=min(max(float(st.tilt), -INTERSECT_TILT), INTERSECT_TILT),
+                    turn=float(st.turn),
+                    zoom=min(max(float(st.zoom), INTERSECT_ZOOM[0]), INTERSECT_ZOOM[1]),
+                    aspect=max(w, 1) / max(h, 1))
+                got = (placed, tris, "")
+        root.data[key] = got
+        return got
+
+    def made(self, frame: Frame) -> moderngl.Texture | None:
+        """The mask, made once a frame (the root's data) at the frame's size."""
+        root = frame.root
+        key = self.name + "#mask"
+        if key in root.data:
+            return root.data[key]
+        points, tris, _ = self.cut(frame)
+        with frame.timed(self.name):
+            out = frame.r.mask_passes().parity(points, tris, key, root.size,
+                                               invert=bool(self.state(frame).invert))
+        root.data[key] = out
+        return out
+
+    def native(self, frame: Frame) -> moderngl.Texture | None:
+        """The mask as made, at the frame's size."""
+        return self.made(frame)
+
+    def image(self, frame: Frame) -> moderngl.Texture | None:
+        """Its mask as a mask port binds it (`mask_port`)."""
+        return mask_port(self, frame)
+
+    def run(self, frame: Frame) -> None:
+        """What it says (GRAPH's summary). A fractal's cut is made only when
+        its mask is asked for (`made`); any other shape's is cheap, and made
+        here to say whether it has faces."""
+        shape = self.inputs["geometry"]
+        sh = frame.state(shape.name, None) if isinstance(shape, Shape) else None
+        why = INTERSECT_UNWIRED if sh is None else (
+            "" if _intersect.is_fractal(sh) else self.cut(frame)[2])
+        st = self.state(frame)
+        self.refused = why
+        if why:
+            self.said = why
+            return
+        said = f"slice {float(st.slice):+.2f}"
+        if float(st.tilt) or float(st.turn):
+            said += f" · tilt {float(st.tilt):+.0f}° turn {float(st.turn):+.0f}°"
+        if st.invert:
+            said += " · inverted"
+        self.said = said
+
+
 # (the values of a hand mask with none this frame: read, never written)
 _HANDMASK_DEFAULT = HandMaskState()
 
@@ -7300,6 +7475,10 @@ class _Build:
             # its body is the cloud wired into its `cloud` (none: a mask that
             # passes nothing)
             return self._keep(BodyMaskNode(name, cloud=self._from(f"{name}.cloud")))
+        if kind == "intersect":
+            # its shape is the one wired into its `geometry` (none: a mask
+            # that passes nothing)
+            return self._keep(IntersectNode(name, geometry=self._from(f"{name}.geometry")))
         if kind == INSTANCES_KIND:
             # the copies of the geometry wired in — fed by nothing, it builds
             # nothing (as a resize)

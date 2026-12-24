@@ -682,7 +682,8 @@ LABELS: dict[str, str] = {
     "channel": "Channel", "composite": "Composite", "switch": "Switch", "delay": "Delay",
     "resize": "Resize", "slot": "slot",
     "matte": "Matte", "cut": "Cut", "segment": "Segment", "handmask": "Hand mask",
-    "bodymask": "Body mask", "camera": "Camera", INSTANCES_KIND: "Instances",
+    "bodymask": "Body mask", "intersect": "Intersection", "camera": "Camera",
+    INSTANCES_KIND: "Instances",
     "output": "Output", rgraph.ALL_OUTPUTS: "All outputs", rgraph.GROUND: "Ground",
     rgraph.CANVAS: "Canvas",
 }
@@ -723,6 +724,9 @@ HOVERS: dict[str, str] = {
     "bodymask": ("A mask of the shape a person's hands and feet (or other joints) make on "
                  "screen, from the body fitted to a point cloud. Wire a cloud into it, and it "
                  "into a cut's mask."),
+    "intersect": ("A mask of where a flat plane cuts through a shape: a cube's square or "
+                  "hexagon, a Menger sponge's lace of stars. Wire a shape into it, and it into "
+                  "a cut's mask or straight onto a picture."),
     "echo": "The k-th newest look-back frame.",
     "output": "A window: shows the one picture wired into it.",
     rgraph.ALL_OUTPUTS: ("The meta controller's bus: a window shows it by a cable from here, unless the "
@@ -874,7 +878,7 @@ THUMBS: dict[str, str] = {
     # a cut is its picture; a
     # matte's is its mask, and a segment's its matte (fg, bg are its pins)
     "cut": PICTURE, "matte": MASK_PIC, "segment": MASK_PIC, "handmask": MASK_PIC,
-    "bodymask": MASK_PIC,
+    "bodymask": MASK_PIC, "intersect": MASK_PIC,
     "shape": SCENE_PIC, "cloud": SCENE_PIC, INSTANCES_KIND: SCENE_PIC, "hands": SCENE_PIC,
     "output": WINDOW_PIC,
 }
@@ -1194,7 +1198,8 @@ FRAME_CLASS: dict[str, type] = {
     "delay": rgraph.Delay, "resize": rgraph.ResizeNode,
     "matte": rgraph.MatteNode, "cut": rgraph.CutNode, "segment": rgraph.SegmentNode,
     "handmask": rgraph.HandMaskNode,
-    "bodymask": rgraph.BodyMaskNode, CAMERA_KIND: CameraNode,
+    "bodymask": rgraph.BodyMaskNode, "intersect": rgraph.IntersectNode,
+    CAMERA_KIND: CameraNode,
     INSTANCES_KIND: rgraph.Instances,
     "output": rgraph.Output, rgraph.ALL_OUTPUTS: rgraph.Output,
     rgraph.GROUND: GroundNode, rgraph.CANVAS: rgraph.Canvas,
@@ -1256,6 +1261,11 @@ def _instances_said(name: str, into: dict[str, str]) -> str:
     return f"copies of {src}" if src else rgraph.INSTANCES_UNFED.format(name=name)
 
 
+def _intersect_said(name: str, into: dict[str, str]) -> str:
+    src = into.get("geometry")
+    return f"where a plane cuts {src}" if src else rgraph.INTERSECT_UNWIRED
+
+
 def _handmask_said(name: str, into: dict[str, str]) -> str:
     src = into.get("hands")
     return f"the polygon {src}'s fingertips make" if src else rgraph.HANDMASK_UNWIRED
@@ -1275,7 +1285,8 @@ CUT_NO_MASK = "no mask wired: its picture through, whole"
 SEGMENT_UNWIRED = "nothing wired into its image: no worker runs"
 STAND_IN_SAID: dict[str, Callable[[str, dict[str, str]], str]] = {
     "matte": _matte_said, "cut": _cut_said, "segment": _segment_said,
-    "handmask": _handmask_said, "bodymask": _bodymask_said, INSTANCES_KIND: _instances_said}
+    "handmask": _handmask_said, "bodymask": _bodymask_said, "intersect": _intersect_said,
+    INSTANCES_KIND: _instances_said}
 
 
 def _built(rnodes: Iterable[rgraph.Node]) -> dict[str, rgraph.Node]:
@@ -4888,6 +4899,7 @@ PICKER_GROUP: dict[str, str] = {
     # nodes in their own group, masks ▸
     "channel": "media", "segment": "media",
     "matte": "masks", "cut": "masks", "handmask": "masks", "bodymask": "masks",
+    "intersect": "masks",
     "effect": "effects",
     "slot": "slot on",
 }
@@ -4926,7 +4938,8 @@ def picker(edit: Edit) -> list[tuple[str, str | None, str]]:
     # masks ▸ the matte and the cut
     out += [("channel", None, "channel")]
     out += [("segment", None, "segment"), ("matte", None, "matte"), ("cut", None, "cut"),
-            ("handmask", None, "hand mask"), ("bodymask", None, "body mask")]
+            ("handmask", None, "hand mask"), ("bodymask", None, "body mask"),
+            ("intersect", None, "intersection")]
     out += [("effect", f, f) for f in sorted(files or ())]
     out += [("slot", name, f"slot on {name}") for name in _instances(spec)]
     return out
@@ -5427,6 +5440,8 @@ ADD_SAID = {
                  "their thumbs and index fingers make; wire it into a cut's mask"),
     "bodymask": ("{name} added: wire a point cloud into {name}.cloud — it makes a mask of the "
                  "polygon the body fitted to it makes; wire it into a cut's mask"),
+    "intersect": ("{name} added: wire a shape into {name}.geometry — it makes a mask of where "
+                  "a plane cuts it ({name}.slice moves the plane); wire it into a cut's mask"),
     INSTANCES_KIND: ("{name} added: wire a shape or a point cloud into {name}.geometry and "
                      "{name} into a scene's geometry in its place — {name}.count copies of it"),
 }
@@ -6038,7 +6053,7 @@ def drop_refusal(name: str, label: str | None = None) -> str | None:
         return SCENE_NODE.format(label=label)
     if kind == "guide":
         return HANDS_NODE.format(label=label)
-    if kind in ("matte", "handmask", "bodymask"):
+    if kind in ("matte", "handmask", "bodymask", "intersect"):
         return MASK_NODE.format(label=label)
     if kind in ("output", rgraph.ALL_OUTPUTS):
         return OUTPUT_NODE.format(label=label)
@@ -6496,7 +6511,7 @@ def _new_node(edit: Edit, spec, doc: dict, kind: str, file: str | None = None,
         at = {"matte": rgraph.MatteAt, "cut": rgraph.CutAt,
               "segment": rgraph.SegmentAt, "cloud": rgraph.CloudAt,
               "handmask": rgraph.HandMaskAt, "camera": rgraph.CameraAt,
-              "bodymask": rgraph.BodyMaskAt,
+              "bodymask": rgraph.BodyMaskAt, "intersect": rgraph.IntersectAt,
               INSTANCES_KIND: rgraph.InstancesAt}[kind](_next(spec, kind))
         doc["nodes"].append(at.to_json())
         return at.name, ADD_SAID[kind].format(name=at.name)
