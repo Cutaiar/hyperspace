@@ -3486,6 +3486,33 @@ are re-measured from the same list.
   (one reader, one merging writer), `tests/library/test_meta_controller_saves_itself.py`
   (`metastore.Saver`) and `tests/library/test_group_check.py` (`tools/group_check.py`).
 
+### Benchmarks
+
+Two, both run from `hyperspace-python/`, about a minute each and twice that
+with `--ref`. Neither needs a library, a patch or a device set up, and neither
+reads or writes this user's home. No engine may be running; close other heavy
+work (Docker, a build) and be on power, or the numbers are that work's too.
+
+| Changed | Run |
+|---|---|
+| the frame, the graph, effects, shapes, modulation, the panel, the wire | `uv run python tools/bench.py --ref main` |
+| the dream, person mattes, body pose, cameras, Syphon, recording, or anything on Metal compute or the Neural Engine | `uv run python tools/bench_hw.py --ref main`, on the show Mac |
+
+- **`--ref main`** runs this tree and `main` one after the other and prints
+  `SLOWER` or `faster` for what changed past the noise. It is the comparison to
+  put in a PR. `--save` and `--against` compare with an earlier run; `--only`
+  runs some cases and `--list` names them.
+- **`tools/bench.py`** is the standard one: the engine's and the panel's work a
+  frame under thirteen generated patches. Off a Mac a software rasteriser
+  draws, so only `--ref` means anything there, and only for the CPU's side.
+- **`tools/bench_hw.py`** is the on-hardware check: each part's own job time
+  and rate, what it costs the engine and the panel, and the load on the GPU and
+  the Neural Engine. A part the Mac lacks is skipped with why, so read the
+  `skipped` lines before calling a change checked. A cloud session cannot run
+  it: say in the PR that it is still to run.
+- **The exit code is not the verdict on speed.** 1 is a case that broke, 2 two
+  runs that cannot be compared; `SLOWER` exits 0.
+
 ### Doc tails
 
 `DECISION-REGISTER.md`, `DECISIONS.md`, `plans/11-hand-checks.md` and

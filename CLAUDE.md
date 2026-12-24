@@ -41,6 +41,19 @@ passage that describes them is not a reason to. ARCHITECTURE says where new
 state goes, and `tests/contracts/test_retired_files.py` fails if other code
 names them (its list of known exceptions, each a DEBT entry, only shrinks).
 
+## Checking performance
+
+Ground a change that affects performance in a benchmark, not in a guess.
+Both run from `hyperspace-python/`; ENGINEERING §16 "Benchmarks" has the rest.
+
+- `uv run python tools/bench.py --ref main`: the engine and the panel process.
+- `uv run python tools/bench_hw.py --ref main`: the on-hardware check, for the
+  dream, Vision, cameras, Syphon, recording and Metal compute. It needs the
+  show Mac; from a cloud session, say in the PR that it is still to run.
+
+Don't run either on the owner's Mac without asking: other work there spoils
+the numbers.
+
 ## What code, tests and fixtures may contain
 
 Source, tests and tools describe **what the code is and why it is that

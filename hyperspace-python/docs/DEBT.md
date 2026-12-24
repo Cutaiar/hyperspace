@@ -865,3 +865,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** a channel's playhead seeks only when `channel.<c>.pos` changes by more than `media.spec.POS_LATCH` (`Transport.step`), so a press on the side pane's position track at the position last written would not seek. The pane first writes a value `2 × POS_LATCH` off it, then the drag writes where the pointer is.
 - **The proper fix:** an engine verb that seeks channel `c` to a position whatever `pos` was (`Surface`, the wire, `Channels`), which the track sends on a press; `pos` stays a latch for routes.
 - **Cost while it stays:** a press at the last position moves the position param by two millionths of the clip, which an undo step and a route reading `pos` see.
+
+### bench-hw-not-run-on-a-mac
+
+- **Where:** `tools/bench_hw.py` (every case but `alone` and `record`)
+- **What it does now:** the on-hardware benchmark has run only on Linux, where its dream, Vision, camera, Syphon and MLX cases are skipped. Their patches, timers and drivers are tested with fakes (`tests/contracts/test_bench_hw.py`); the real ones have never run. The minute a run is said to take is an estimate.
+- **The proper fix:** on a calm show Mac, run `uv run python tools/bench_hw.py --ref HEAD` (the same code twice). Every case should be measured, none `BROKEN` or `skipped`, with "no change past the noise"; fix what is not, correct the time in `docs/ENGINEERING.md`, and delete this entry.
+- **Cost while it stays:** a first run may find a case broken, or a threshold that flags noise as a change.
