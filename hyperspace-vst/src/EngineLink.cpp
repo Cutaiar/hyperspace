@@ -678,19 +678,21 @@ void EngineLink::unmap (int slot)
     });
 }
 
-void EngineLink::setDriven (int slot, bool on)
+void EngineLink::letGo (int slot)
 {
-    post ([this, slot, on] {
+    post ([this, slot] {
         if (! juce::isPositiveAndBelow (slot, kSlots))
             return;
-        const uint32_t bit = 1u << slot;
-        auto& driven = drivenNow();
-        if (on)
-            slotSaid[(size_t) slot] = host.slots[(size_t) slot].live.load();
-        driven = on ? driven | bit : driven & ~bit;
+        drivenNow() &= ~(1u << slot);
         told.push_back ([this] { listener.stateChanged(); });
         changed();
     });
+}
+
+void EngineLink::tookHold (int slot)
+{
+    if (juce::isPositiveAndBelow (slot, kSlots) && ! host.offline.load())
+        host.slots[(size_t) slot].moves.fetch_add (1);
 }
 
 // ---- the set ----

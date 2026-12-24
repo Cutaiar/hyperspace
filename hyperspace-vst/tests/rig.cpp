@@ -46,6 +46,130 @@ static juce::var viewJson (hs::Processor& p)
     return out;
 }
 
+/** The plugin's window, opened by the first `click`, in a host whose menu for a
+    parameter has one item, or none (`hostmenu`: on, empty, off). */
+struct Window : juce::AudioProcessorEditorHostContext
+{
+    struct Menu : juce::HostProvidedContextMenu
+    {
+        Menu (Window& w, juce::String param) : window (w), name (std::move (param)) {}
+        juce::PopupMenu getEquivalentPopupMenu() const override
+        {
+            juce::PopupMenu m;
+            if (window.kind == "on")
+                m.addItem (1, "Link to controller");
+            return m;
+        }
+        void showNativeMenu (juce::Point<int>) const override { window.opened.add (name); }
+        Window& window;
+        juce::String name;
+    };
+
+    std::unique_ptr<juce::HostProvidedContextMenu> getContextMenuForParameter (const juce::AudioProcessorParameter* q) const override
+    {
+        if (kind == "off")
+            return {};
+        return std::make_unique<Menu> (const_cast<Window&> (*this), q->getName (64));
+    }
+
+    static juce::Component* find (juce::Component& in, const juce::String& id)
+    {
+        if (in.getComponentID() == id)
+            return &in;
+        for (auto* c : in.getChildren())
+            if (auto* got = find (*c, id))
+                return got;
+        return nullptr;
+    }
+
+    /** A click in the part named `id`, `x` and `y` from its top left (from its right and bottom when negative);
+        `how`: "right" for the other button, "slip" to move 6 to the right before letting go. */
+    void click (hs::Processor& p, const juce::String& id, int x, int y, const juce::String& how)
+    {
+        if (editor == nullptr)
+        {
+            editor.reset (p.createEditor());
+            editor->setHostContext (this);
+            editor->setVisible (true);
+        }
+        dynamic_cast<hs::Editor&> (*editor).refresh();
+        auto* part = find (*editor, id);
+        for (auto* c = part; c != nullptr; c = c->getParentComponent())
+            if (! c->isVisible())
+                return;
+        if (part == nullptr)
+            return;
+        const juce::Point<int> at (x < 0 ? part->getWidth() + x : x, y < 0 ? part->getHeight() + y : y);
+        auto* c = part->getComponentAt (at);
+        if (c == nullptr)
+            return;
+        const auto pos = c->getLocalPoint (part, at).toFloat();
+        const auto now = juce::Time::getCurrentTime();
+        const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), pos,
+                                  how == "right" ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier,
+                                  juce::MouseInputSource::defaultPressure, 0, 0, 0, 0, c, c, now, pos, now, 1, false);
+        if (auto* b = dynamic_cast<juce::Button*> (c))
+        {
+            b->onClick(); // a button hears a click only from a mouse that is over it
+            return;
+        }
+        c->mouseDown (e);
+        if (how != "slip")
+        {
+            c->mouseUp (e);
+            return;
+        }
+        const juce::MouseEvent moved (e.source, pos.translated (6.0f, 0.0f), e.mods, juce::MouseInputSource::defaultPressure,
+                                      0, 0, 0, 0, c, c, now, pos, now, 1, true);
+        c->mouseDrag (moved);
+        c->mouseUp (moved);
+    }
+
+    /** What each row of the open list of params says. */
+    juce::StringArray rows()
+    {
+        juce::StringArray out;
+        auto* list = editor != nullptr ? dynamic_cast<juce::ListBox*> (find (*editor, "params")) : nullptr;
+        if (list == nullptr || ! list->getParentComponent()->isVisible())
+            return out;
+        auto* model = list->getListBoxModel();
+        for (int i = 0; i < model->getNumRows(); ++i)
+            out.add (model->getNameForRow (i));
+        return out;
+    }
+
+    void type (const juce::String& words)
+    {
+        if (auto* box = dynamic_cast<juce::TextEditor*> (find (*editor, "search")))
+            box->setText (words);
+    }
+
+    /** A click on the open list's row that says `name`, the first after the row that says `under`. */
+    bool choose (const juce::String& under, const juce::String& name)
+    {
+        auto* list = dynamic_cast<juce::ListBox*> (find (*editor, "params"));
+        const auto all = rows();
+        const int from = juce::jmax (0, all.indexOf (under));
+        const int row = name.isEmpty() ? from : all.indexOf (name, false, from);
+        if (row < 0)
+            return false;
+        list->getListBoxModel()->listBoxItemClicked (row, mouse (*list));
+        return true;
+    }
+
+    static juce::MouseEvent mouse (juce::Component& c)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return { juce::Desktop::getInstance().getMainMouseSource(), {}, juce::ModifierKeys::leftButtonModifier,
+                 juce::MouseInputSource::defaultPressure, 0, 0, 0, 0, &c, &c, now, {}, now, 1, false };
+    }
+
+    juce::String kind = "off";
+    juce::StringArray opened;
+    std::unique_ptr<juce::AudioProcessorEditor> editor;
+};
+static std::unique_ptr<Window> window;
+
 static juce::var run (hs::Processor& p, const juce::StringArray& a)
 {
     const auto verb = a[0];
@@ -62,8 +186,8 @@ static juce::var run (hs::Processor& p, const juce::StringArray& a)
         p.link().map (slot, a[2]);
     else if (verb == "unmap")
         p.link().unmap (slot);
-    else if (verb == "drive")
-        p.link().setDriven (slot, a[2] == "on");
+    else if (verb == "letgo")
+        p.link().letGo (slot);
     else if (verb == "add")
         p.link().addPatch();
     else if (verb == "remove")
@@ -82,9 +206,26 @@ static juce::var run (hs::Processor& p, const juce::StringArray& a)
         juce::File (a[1]).loadFileAsData (m);
         p.setStateInformation (m.getData(), (int) m.getSize());
     }
+    else if (verb == "hostmenu")
+        window->kind = a[1];
+    else if (verb == "click")
+        window->click (p, a[1], a[2].getIntValue(), a[3].getIntValue(), a[4]);
+    else if (verb == "rows")
+        return window->rows();
+    else if (verb == "type")
+        window->type (a.joinIntoString (" ", 1));
+    else if (verb == "choose_row") // <node>[/<param>], a space written _
+    {
+        const auto said = a[1].replaceCharacter ('_', ' ');
+        return window->choose (said.upToFirstOccurrenceOf ("/", false, false), said.fromFirstOccurrenceOf ("/", false, false));
+    }
+    else if (verb == "menus") // the parameters the host was asked to open its menu for
+        return window->opened;
     else if (verb == "shot")
     {
-        const std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor());
+        // the window `click` opened, as it stands, or else a fresh one
+        const std::unique_ptr<juce::AudioProcessorEditor> fresh (window->editor == nullptr ? p.createEditor() : nullptr);
+        auto* e = fresh != nullptr ? fresh.get() : window->editor.get();
         if (a.size() > 2)
             dynamic_cast<hs::Editor&> (*e).pick (a[2].getIntValue() - 1);
         const auto image = e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f);
@@ -101,6 +242,7 @@ int main()
     const juce::ScopedJuceInitialiser_GUI gui;
     const std::unique_ptr<juce::AudioProcessor> made (createPluginFilter());
     auto& p = dynamic_cast<hs::Processor&> (*made);
+    window = std::make_unique<Window>();
     p.prepareToPlay (48000.0, 512);
     std::thread reader ([&p] {
         std::string line;
@@ -113,5 +255,6 @@ int main()
     });
     juce::MessageManager::getInstance()->runDispatchLoop();
     reader.join();
+    window.reset();
     return 0;
 }

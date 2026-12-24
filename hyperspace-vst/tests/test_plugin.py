@@ -138,6 +138,12 @@ def mapped(p: Plugin, slot: int, pid: str) -> dict:
                    and v["loading"] < 0)
 
 
+def shown(p: Plugin, slot: int) -> dict:
+    """Slot `slot`, once the window has a reading of its param."""
+    p.until(lambda v: any(s["slot"] == slot and s["text"] for s in v["slots"]))
+    return p.slot(slot)
+
+
 OTHER = next(f.stem for f in sorted(LOADABLE.glob("*.json")) if f.stem != "kinetic-tunnel")
 
 
@@ -157,7 +163,7 @@ def test_a_slot_the_daw_moves_is_the_params_fader_and_its_base_is_the_patchs(eng
     p.do("set", 1, 1.0)
     near(engine, BRIGHT, top)
     assert base(engine, BRIGHT) == pytest.approx(was)
-    p.do("drive", 1, "off")
+    p.do("letgo", 1)
     near(engine, BRIGHT, was)
 
 
@@ -571,3 +577,139 @@ def test_an_engine_that_goes_and_comes_back_gets_the_projects_patch_again(tmp_pa
     finally:
         again.close()
         shutil.rmtree(folder, ignore_errors=True)
+
+
+# ---- the window ----
+
+NAME, CONTROL = (40, -26), (40, 40)                          # places on a slot, from its corner
+
+
+def test_a_right_click_on_a_slot_or_the_patches_opens_the_hosts_menu_for_that_parameter(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("hostmenu", "on")
+    name = p.slot(1)["name"]
+    p.do("click", "slot1", *CONTROL, "right")
+    p.do("click", "slot1", *NAME, "right")
+    p.do("click", "slot2", *CONTROL, "right")
+    p.do("click", "patches", 40, 10, "right")
+    p.do("click", "patches", 40, -5, "right")
+    assert p.do("menus") == [name, name, "Slot 2", "Patch", "Patch"]
+    assert routes(engine) == {"1": BRIGHT}
+
+
+@pytest.mark.parametrize("kind", ["off", "empty"])
+def test_a_right_click_chooses_what_the_slot_moves_where_the_host_has_no_menu(engine, plugins, kind):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("hostmenu", kind)
+    p.do("click", "slot1", *CONTROL, "right")
+    p.do("click", "clear", 5, 5)
+    p.until(lambda v: not v["slots"])
+    assert p.do("menus") == [] and routes(engine) == {}
+
+
+def test_a_click_on_a_slots_name_changes_clears_or_lets_go_of_it_and_one_on_its_control_does_not(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("click", "slot1", *CONTROL)
+    assert p.do("rows") == [] and routes(engine) == {"1": BRIGHT}
+    own = base(engine, BRIGHT)
+    p.do("set", 1, 1.0)
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+    p.do("click", "slot1", *NAME)
+    p.do("click", "letgo", 5, 5)
+    near(engine, BRIGHT, own)
+    assert not p.slot(1)["driven"] and routes(engine) == {"1": BRIGHT}
+    p.do("click", "slot1", *NAME)
+    p.do("click", "letgo", 5, 5)                             # the patch's already: no such button
+    assert p.do("choose_row", "Shape_1/Speed")
+    p.until(lambda v: v["slots"] and v["slots"][0]["id"] == SPEED)
+    p.do("click", "slot1", *NAME)
+    p.do("click", "clear", 5, 5)
+    p.until(lambda v: not v["slots"])
+    assert routes(engine) == {}
+
+
+def test_a_hand_that_slips_on_a_slots_name_still_chooses_and_moves_nothing(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    was = shown(p, 1)
+    p.do("click", "slot1", *NAME, "slip")
+    assert p.do("rows")
+    got = p.slot(1)
+    assert got["host"] == was["host"] and not got["driven"]
+    p.do("click", "slot1", *CONTROL, "slip")                 # its control is what a drag moves
+    p.until(lambda v: v["slots"][0]["driven"] and v["slots"][0]["host"] > was["host"])
+
+
+def test_a_switch_let_go_of_is_taken_again_by_a_click_to_the_value_the_daw_had(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    on = "hueturn.1.on"
+    mapped(p, 1, on)
+    shown(p, 1)
+    own = base(engine, on)
+    p.do("click", "slot1", *CONTROL)
+    near(engine, on, 1 - own)
+    p.do("click", "slot1", *NAME)
+    p.do("click", "letgo", 5, 5)
+    near(engine, on, own)
+    p.until(lambda v: not v["slots"][0]["driven"])
+    p.do("click", "slot1", *CONTROL)
+    near(engine, on, 1 - own)
+    assert p.slot(1)["driven"]
+
+
+def test_the_params_are_listed_under_their_nodes_shut_until_one_is_opened(engine, plugins):
+    p = plugins(engine.dir)
+    total = p.live()["params"]
+    p.do("click", "slot1", *CONTROL)                         # an empty slot: anywhere on it
+    shut = p.do("rows")
+    assert len(shut) == len(set(shut)) < total / 5
+    assert shut.index("Shape 1") < shut.index("LFO 1") and {"Camera 1", "Hue turn 1", "Env 2", "Macros"} <= set(shut)
+    assert p.do("choose_row", "Hue_turn_1")
+    rows = p.do("rows")
+    at_ = rows.index("Hue turn 1")
+    inside = rows[at_ + 1:at_ + 1 + len(rows) - len(shut)]
+    assert {"Blend", "Mix", "On", "Speed"} <= set(inside) and rows[:at_ + 1] + rows[at_ + 1 + len(inside):] == shut
+    assert p.do("choose_row", "Hue_turn_1") and p.do("rows") == shut
+    for n in shut:                                           # every param is under one of them
+        p.do("choose_row", n.replace(" ", "_"))
+    assert len(p.do("rows")) == len(shut) + total
+
+
+def test_typing_opens_the_nodes_it_finds_something_in_and_a_slot_in_use_opens_at_its_own(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    p.do("click", "slot1", *CONTROL)
+    p.do("type", "hue speed")
+    assert p.do("rows") == ["Hue turn 1", "Speed"]
+    p.do("type", "nothing is called this")
+    assert p.do("rows") == []
+    p.do("type", "bright")
+    assert p.do("rows")[:2] == ["Shape 1", "Brightness"]
+    p.do("choose_row", "Shape_1/Brightness")
+    p.until(lambda v: v["slots"] and v["slots"][0]["id"] == BRIGHT)
+    p.do("click", "slot2", *CONTROL)
+    shut = p.do("rows")
+    p.do("click", "slot1", *NAME)
+    rows = p.do("rows")
+    assert "Brightness" in rows and len(rows) > len(shut) and "Blend" not in rows
+
+
+def test_a_patch_is_taken_out_by_a_second_click_on_its_cross(engine, plugins):
+    p = plugins(engine.dir)
+    two_patches(engine, p)
+    p.do("click", "patches", -10, 10)
+    assert [n for n, _ in p.do("view")["places"]] == [0, 1]
+    p.do("click", "patches", -10, 26 + 10)                   # the other one's: asked anew
+    assert [n for n, _ in p.do("view")["places"]] == [0, 1]
+    p.do("click", "patches", -10, 26 + 10)
+    p.until(lambda v: [n for n, _ in v["places"]] == [0])
+    p.do("click", "patches", 40, 10)                         # a click on the name still loads it
+    p.until(lambda v: v["current"] == 0 and v["loading"] < 0)
