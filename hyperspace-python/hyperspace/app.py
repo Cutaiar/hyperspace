@@ -95,6 +95,7 @@ from . import (
     gpu,
     grip,
     lfo,
+    macapp,
     navtable,
     node_desk,
     panelwatch,
@@ -2492,6 +2493,7 @@ def main(argv: list[str] | None = None) -> None:
     # stays the kernel's: see `_install_quit_signals`
     quitting = _install_quit_signals()
     fronting = Front().install() if panel_mode == panelwatch.PROCESS else Front()
+    glfw.init_hint(glfw.COCOA_CHDIR_RESOURCES, False)   # in a bundle, paths stay the caller's
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise") if args.engine
                          else "GLFW failed to initialise")
@@ -3083,15 +3085,19 @@ PROCESS_NAME = "Hyperspace"
 
 
 def run() -> None:
-    """The console entry point: the process named, then `main`.
+    """The console entry point: the process moved into the engine's app bundle
+    and named, then `main`.
 
-    Named so that `ps`, `pgrep -x`, `pkill -x` and `killall` find Hyperspace
-    where they would find python. The name macOS gives the app itself (the Dock,
-    ⌘-Tab) is the interpreter's and stays python. Set here and not in `main`, so a
-    tool that calls `main` inside its own process keeps its own name. A restart
-    execs this entry point again, and the new image names itself the same way.
-    The title replaces the whole command line `ps` prints, flags included."""
-    setproctitle.setproctitle(PROCESS_NAME)
+    Named so that `ps`, `pgrep -x`, `pkill -x` and `killall` find the app where
+    they would find python: `PROCESS_NAME`, or the bundle's name where one is
+    built (`macapp`), since on macOS the title is the Dock's name too. Done here
+    and not in `main`, so a tool that calls `main` inside its own process keeps
+    its own name. A restart execs this entry point again, and the new image does
+    both the same way. The title replaces the whole command line `ps` prints,
+    flags included."""
+    macapp.enter(macapp.ENGINE)
+    inside = macapp.inside()
+    setproctitle.setproctitle(macapp.NAMES[inside] if inside else PROCESS_NAME)
     main()
 
 

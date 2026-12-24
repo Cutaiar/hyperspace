@@ -708,7 +708,8 @@ running is checked in B3.
 **Needs:** laptop; a second terminal.
 
 **Do:** launch. In the second terminal:
-`kill -USR1 $(pgrep -x Hyperspace)`.
+`kill -USR1 $(pgrep -x Hyperspace)` (`"Hyperspace Engine"` where the app
+bundles are built, `tools/make_apps.py`).
 
 **Right if:** `<home>/stall.log` gains a block of text (the program's
 current state, ending in `app.py` `main` for the main thread); the app
