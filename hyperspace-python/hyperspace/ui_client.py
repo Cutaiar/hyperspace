@@ -708,10 +708,16 @@ class PanelClient:
         """The descriptions and values of `pids`, which an act is about to
         copy or compare (`view`'s and `base`'s `act`), asked at once in one
         request where a panel in its own process lacks any, so the act waits
-        one round trip whatever their number. In the engine's process, nothing."""
+        one round trip whatever their number, and none for what the client
+        holds itself (a description it keeps, a value the fast feed says).
+        In the engine's process, nothing."""
         lacking = getattr(self.api, "lacking_now", None)
-        if lacking is not None:
-            lacking([(name, [[pid]]) for pid in pids for name in ("describe", "values")])
+        if lacking is None:
+            return
+        reads = [("describe", [[pid]]) for pid in pids if pid not in self.described]
+        reads += [("values", [[pid]]) for pid in pids
+                  if not (pid in self.watching and pid in self.mirror)]   # the feed's word stands
+        lacking(reads)
 
     def view(self, pid: str, *, act: bool = False) -> ParamView | None:
         """`pid` as a control reads it (`ParamView`): its description and what

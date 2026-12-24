@@ -183,3 +183,26 @@ def test_mirroring_a_hands_axis_waits_once_for_every_setting_it_copies(cold, mon
     hands_panel._mirror(client, a)
     assert len(asks) == 1 and asks[0] == 2 * len(src)
     assert len(sent) == len(src)
+
+
+def test_mirroring_an_axis_whose_settings_the_page_shows_waits_for_nothing(cold, monkeypatch):
+    from hyperspace.hands import panel as hands_panel
+
+    client = ui_client.of(cold.panel)
+    h = heard(client, lambda: client.hands())
+    a = next(x for x in h["axes"] if x["twin"] is not None)
+    src = [f"{hands_panel.GROUP}.{a['name']}.{k}" for k in hands_panel.SHAPE_PARAMS]
+    for _ in range(4):                              # shown: described, and watched over the feed
+        for pid in src:
+            client.view(pid)
+        client.frame()
+    assert set(src) <= set(client.watching) and set(src) <= set(client.mirror)
+    client.api.kept.clear()                         # the mirror's own reads of them gone
+    asks: list = []
+    ask = remote.Connection.ask
+    monkeypatch.setattr(remote.Connection, "ask", lambda self, msg, timeout=None: (
+        asks.append(msg), ask(self, msg, timeout))[1])
+    sent: list = []
+    monkeypatch.setattr(client, "send", lambda *cmds, **k: sent.extend(cmds))
+    hands_panel._mirror(client, a)
+    assert asks == [] and len(sent) == len(src)
