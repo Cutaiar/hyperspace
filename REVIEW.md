@@ -72,6 +72,10 @@ In Claude Code, `/deep-review` runs this review on the current branch
 
 - **Per-frame code** (anything the panel or the frame runs every frame)
   does no scans of a whole history and no cache rebuilds.
+- **A change that can cost time comes with numbers**: `tools/bench.py --ref main`
+  for the engine and the panel, `tools/bench_hw.py --ref main` on the show Mac
+  for the dream, Vision, cameras, Syphon and recording (ENGINEERING §16,
+  "Benchmarks"). Where it could not be run, the PR says so.
 - **Module-level caches** survive their module being reloaded.
 - **New fields on live objects** (a dataclass held across frames) don't
   reach those objects by hot reload. When a branch adds them, the PR says

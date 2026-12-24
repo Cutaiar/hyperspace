@@ -47,8 +47,17 @@ them, so switches are automated like anything else. Clicking one sets it.
 Reopening the project loads its last patch, with its slots and values. This
 replaces what Hyperspace is showing (one undo on the panel brings that back).
 
-Right-click a slot to change or clear it, to let go of it (the patch's own value
-stands) or to take hold at the DAW's value. Hold Shift while dragging for small moves.
+### The window
+
+- **Drag a slot's dial**, or click its switch, to move it. Hold Shift for small moves.
+- **Click a slot's name** to change what it moves. Params are listed under their
+  nodes, then the LFOs, envelopes and the rest; click one to open it, or type to
+  search them all. The buttons above clear the slot, or go back to the patch's own
+  value until the DAW moves the slot again.
+- **Right-click a slot, or the list of patches,** for the DAW's own menu for that
+  parameter (automation, linking a controller). Where the DAW offers a plugin
+  none, and in the AU, a right click on a slot opens the list of params instead.
+- **The cross on a patch**, clicked twice, takes it out of the project.
 
 ### Limits
 
@@ -57,8 +66,8 @@ stands) or to take hold at the DAW's value. Hold Shift while dragging for small 
   takes over loads its own project's patch.
 - Real time only: an offline bounce renders no visuals, and moves none.
 - The DAW's tempo and sound are not sent to Hyperspace.
-- Automation of a flat line that never moves is not seen as a move: use **Take
-  hold**, or give the clip a first point at another value.
+- Automation of a flat line that never moves is not seen as a move: nudge the
+  slot's dial, or give the clip a first point at another value.
 
 ## Building
 

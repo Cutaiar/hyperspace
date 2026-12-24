@@ -7518,7 +7518,7 @@ the copy, with Hyperspace running and a loadable patch on.
 
 1. Insert **Hyperspace** in the DAW and open its window. *Expect:* the
    header says live and names the patch that is on.
-2. Click an empty slot and pick **brightness**. *Expect:* the slot takes
+2. Click an empty slot, open **Shape 1** and pick **Brightness**. *Expect:* the slot takes
    its name, and the picture does not change.
 3. Draw automation for Slot 1 in the DAW and play. *Expect:* brightness
    follows the line on the panel and in the picture, with no visible steps.
@@ -7550,6 +7550,18 @@ the copy, with Hyperspace running and a loadable patch on.
    project's is connected. Press **Use this one**: its own patch loads.
 2. Export the project offline, with automation on a slot and on **Patch**.
    *Expect:* the picture does not move while it renders.
+
+#### H5. The DAW's own menu
+
+1. Right-click a slot's dial in the plugin's window. *Expect:* the DAW's own
+   menu for that parameter opens at the mouse (in FL Studio, with **Create
+   automation clip** and **Link to controller**).
+2. In FL Studio, choose **Link to controller**, pick a Peak Controller and
+   accept. *Expect:* the slot follows it, and still does once every window
+   but the plugin's is closed.
+3. Right-click a patch in the list. *Expect:* the same menu, for **Patch**.
+4. *It fails if* the menu opens away from the mouse, or the plugin's window
+   stops answering after it closes.
 
 ## What a person has to judge
 

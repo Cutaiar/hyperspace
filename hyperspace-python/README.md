@@ -152,7 +152,10 @@ live render error is a red banner at the bottom of the control window.
   lights an APC40), `hands_probe.py` (every hand axis live; `--calibrate`
   sweeps the box), `device_probe.py` (every device each bus reports, as
   the device catalog reads it), `control_shots.py` / `fx_shots.py`
-  (screenshots for the docs) and `dream_bench/`.
+  (screenshots for the docs), `dream_bench/`, and the two benchmarks:
+  `bench.py` (the engine and the panel) and `bench_hw.py` (the dream, Vision,
+  cameras, Syphon and recording, on the Mac's own hardware); when to run
+  which is in [`ENGINEERING.md`](docs/ENGINEERING.md) §16.
 - `docs/` — [`SETUP.md`](docs/SETUP.md) a new Mac,
   [`ENGINEERING.md`](docs/ENGINEERING.md) the manual,
   [`ARCHITECTURE.md`](docs/ARCHITECTURE.md) the structure,

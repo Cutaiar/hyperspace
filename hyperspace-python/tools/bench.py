@@ -92,6 +92,7 @@ class Patch:
     values: dict = field(default_factory=dict)
     routes: list = field(default_factory=list)
     state: dict = field(default_factory=dict)
+    bins: dict = field(default_factory=dict)        # a media channel's letter → its sources
     end: str = ""
 
     def node(self, file: str, **values: Any) -> str:
@@ -126,7 +127,8 @@ class Patch:
 
     def doc(self, name: str, schema: str) -> dict[str, Any]:
         wires = [*self.wires, {"from": self.end, "to": "output.all.image"}]
-        return {"schema": schema, "name": name, "note": "", "values": self.values, "routes": self.routes,
+        media = {"media": {"channels": self.bins}} if self.bins else {}
+        return {**media, "schema": schema, "name": name, "note": "", "values": self.values, "routes": self.routes,
                 "macros": {}, "state": self.state, "lfos": [1], "graph": {"frame": "wired", "nodes": self.nodes, "wires": wires}}
 
 
@@ -268,10 +270,12 @@ def same_kind(a: dict[str, Any], b: dict[str, Any]) -> str:
 
 # ---- the two processes ----
 
-def child(kind: str, folder: str, size: tuple[int, int], out_fd: int) -> None:
+def child(kind: str, folder: str, size: tuple[int, int], out_fd: int,
+          words: dict[str, Callable[[str], Any]] | None = None) -> None:
     """The engine or the panel, run in this process as the app runs it, its
     frames noted as they end. A line on stdin: ``take`` answers the rows since
-    the last on `out_fd`; ``view NAME`` turns the panel to that section."""
+    the last on `out_fd`; ``view NAME`` turns the panel to that section; a word
+    of `words` answers what its call returns for the rest of the line."""
     rows: list[tuple[float, float, dict[str, float]]] = []
     asked: list[str] = []
 
@@ -286,6 +290,9 @@ def child(kind: str, folder: str, size: tuple[int, int], out_fd: int) -> None:
                     out.write(json.dumps(rows[:n]) + "\n")
                     out.flush()
                     del rows[:n]
+                elif words and word in words:
+                    out.write(json.dumps(words[word](rest)) + "\n")
+                    out.flush()
         os._exit(0)         # stdin ended: the benchmark is gone, however it went
     threading.Thread(target=listen, name="bench", daemon=True).start()
     if kind == "engine":
@@ -327,14 +334,15 @@ def child(kind: str, folder: str, size: tuple[int, int], out_fd: int) -> None:
 
 
 class Child:
-    """`child` as a process, over `tree`'s code."""
+    """`child` as a process, over `tree`'s code, by `script`'s ``--child``, `told` its last arguments."""
 
-    def __init__(self, kind: str, tree: Path, folder: Path, size: tuple[int, int], env: dict[str, str]):
+    def __init__(self, kind: str, tree: Path, folder: Path, size: tuple[int, int], env: dict[str, str],
+                 script: str = __file__, told: tuple[str, ...] = ()):
         self.kind, self.log = kind, folder.parent / f"{kind}.log"
         r, w = os.pipe()
         with self.log.open("w") as log:
             self.proc = subprocess.Popen(
-                [sys.executable, __file__, "--child", kind, str(folder), str(size[0]), str(size[1]), str(w)],
+                [sys.executable, script, "--child", kind, str(folder), str(size[0]), str(size[1]), str(w), *told],
                 stdin=subprocess.PIPE, stdout=log, stderr=log, text=True, pass_fds=(w,), cwd=tree,
                 env={**env, "BENCH_TREE": str(tree), "PYTHONUNBUFFERED": "1"})
         os.close(w)
@@ -346,11 +354,14 @@ class Child:
         self.proc.stdin.write(line + "\n")
         self.proc.stdin.flush()
 
-    def take(self) -> list:
-        self.say("take")
+    def ask(self, line: str) -> Any:
+        self.say(line)
         got = self.out.readline()
         self.check()
         return json.loads(got)
+
+    def take(self) -> list:
+        return self.ask("take")
 
     def check(self) -> None:
         if self.proc.poll() is not None:
@@ -393,10 +404,48 @@ def tree_of(ref: str | None) -> Iterator[Path]:
         shutil.rmtree(top, ignore_errors=True)
 
 
-def run(tree: Path, chosen: list[Case], size: tuple[int, int], seconds: float) -> dict[str, Any]:
-    """Every case of `chosen` through one engine and one panel of `tree`."""
-    from hyperspace import cli, daemon, library, loadable, machinestore, probe
-    from hyperspace.surface.wire import client as wire
+@dataclass
+class Pair:
+    """A running engine and panel: a control client, the two processes, the GL renderer's name."""
+
+    eng: Any
+    engine: Child
+    panel: Child
+    renderer: str
+
+    def land(self, what: str, verb: str, *ids: str, **args: Any) -> None:
+        """One command, or the benchmark ends with why it was refused."""
+        from hyperspace.surface.wire import client as wire
+
+        _land(self.eng, what, wire.command(verb, *ids, **args))
+
+    def load(self, c: Any) -> None:
+        """Case `c`'s patch on air."""
+        self.land(c.name, "load", "loadable", name=_slug(c), air=True)
+
+    def window(self, hold: Callable[[], None]) -> tuple[dict[str, Any], dict[str, Any]]:
+        """The engine's and the panel's frames while `hold` runs, `summed`:
+        held again, `HOLDS` times at most, where a frame takes a tenth of a second."""
+        self.engine.take()
+        self.panel.take()
+        rows: tuple[list, list] = ([], [])
+        for _ in range(HOLDS):
+            hold()
+            rows[0].extend(self.engine.take())
+            rows[1].extend(self.panel.take())
+            if min(map(len, rows)) >= ENOUGH:
+                break
+        return summed(rows[0], ("swap",)), summed(rows[1], IDLE_PARTS)
+
+
+@contextlib.contextmanager
+def pair(tree: Path, chosen: list, size: tuple[int, int], stores: dict[str, dict] | None = None,
+         script: str = __file__, told: tuple[str, ...] = ()) -> Iterator[Pair]:
+    """An engine and a panel of `tree`, both drawing, over a home, a library of
+    `chosen`'s patches and an engine folder made for them and removed after;
+    `stores` are namespaces of that home's `machinestore`, `script` and `told`
+    the engine's `Child`'s."""
+    from hyperspace import cli, daemon, library, loadable, machinestore
 
     top = Path(tempfile.mkdtemp(prefix="hs-"))       # short: the sockets' paths have a limit
     home, base = top / "h", top / "e"
@@ -406,53 +455,21 @@ def run(tree: Path, chosen: list[Case], size: tuple[int, int], seconds: float) -
     base.mkdir(mode=0o700)
     for c in chosen:
         (folder / f"{_slug(c)}.json").write_text(json.dumps(c.patch.doc(_slug(c), loadable.SAVE_SCHEMA)))
-    machinestore.write(home, machinestore.LIBRARY, {"path": str(lib)})
-    machinestore.write(home, "dream", {"enabled": False})
+    for name, values in {machinestore.LIBRARY: {"path": str(lib)}, "dream": {"enabled": False}, **(stores or {})}.items():
+        machinestore.write(home, name, values)
     env = {**os.environ, "HYPERSPACE_HOME": str(home), daemon.ENV: str(base)}
     env.pop("HYPERSPACE_FRAMES", None)
     procs: list[Child] = []
     eng: Any = None
     try:
-        engine = Child("engine", tree, base, size, env)
+        engine = Child("engine", tree, base, size, env, script, told)
         procs.append(engine)
         eng = _within(engine, lambda: _hello(cli, base))
-        panel = Child("panel", tree, base, size, env)
+        panel = Child("panel", tree, base, size, env, script)
         procs.append(panel)
         drawn: list = []
         _within(panel, lambda: drawn.extend(panel.take()) or len(drawn) > 5)
-        renderer = _renderer(engine)
-        for c in chosen:
-            _load(eng, wire, c)
-            time.sleep(0.3)
-        time.sleep(WARM_S)
-        got = {}
-        for c in chosen:
-            _load(eng, wire, c)
-            panel.say(f"view {c.view}")
-            time.sleep(SETTLE_S)
-            first = _gpu(probe, eng)["total_ms"]
-            engine.take()
-            panel.take()
-            rows: tuple[list, list] = ([], [])
-            for _ in range(HOLDS):              # one, but where a frame takes a tenth of a second
-                _hold(eng, wire, c, seconds)
-                rows[0].extend(engine.take())
-                rows[1].extend(panel.take())
-                if min(map(len, rows)) >= ENOUGH:
-                    break
-            deck = _gpu(probe, eng)
-            gpu = {n["name"]: n["ms"] for n in deck["nodes"]}
-            e, p = summed(rows[0], ("swap",)), summed(rows[1], IDLE_PARTS)
-            top_node = max(gpu, key=lambda k: gpu[k], default="")
-            broken = ("" if any(k.startswith(c.needs) and v > 0 for k, v in gpu.items()) else
-                      f"{c.needs} did not run") or ("too few frames" if "ms" not in e or "ms" not in p else "")
-            got[c.name] = {"engine": {**e, "gpu": deck["total_ms"],
-                                       "gpu_noise": abs(deck["total_ms"] - first), "gpu_top": top_node}, "panel": p,
-                           "broken": broken}
-            print(".", end="", file=sys.stderr, flush=True)
-        print(file=sys.stderr)
-        return {"schema": SCHEMA, "renderer": renderer, "size": list(size), "seconds": seconds,
-                "cases": got}
+        yield Pair(eng, engine, panel, _renderer(engine))
     finally:
         if eng is not None:
             with contextlib.suppress(Exception):
@@ -462,12 +479,42 @@ def run(tree: Path, chosen: list[Case], size: tuple[int, int], seconds: float) -
         shutil.rmtree(top, ignore_errors=True)
 
 
+def run(tree: Path, chosen: list[Case], size: tuple[int, int], seconds: float) -> dict[str, Any]:
+    """Every case of `chosen` through one engine and one panel of `tree`."""
+    from hyperspace import probe
+
+    with pair(tree, chosen, size) as p:
+        for c in chosen:
+            _load(p, c)
+            time.sleep(0.3)
+        time.sleep(WARM_S)
+        got = {}
+        for c in chosen:
+            _load(p, c)
+            p.panel.say(f"view {c.view}")
+            time.sleep(SETTLE_S)
+            first = _gpu(probe, p.eng)["total_ms"]
+            e, q = p.window(lambda c=c: _hold(p, c, seconds))
+            deck = _gpu(probe, p.eng)
+            gpu = {n["name"]: n["ms"] for n in deck["nodes"]}
+            top_node = max(gpu, key=lambda k: gpu[k], default="")
+            broken = ("" if any(k.startswith(c.needs) and v > 0 for k, v in gpu.items()) else
+                      f"{c.needs} did not run") or ("too few frames" if "ms" not in e or "ms" not in q else "")
+            got[c.name] = {"engine": {**e, "gpu": deck["total_ms"],
+                                       "gpu_noise": abs(deck["total_ms"] - first), "gpu_top": top_node}, "panel": q,
+                           "broken": broken}
+            print(".", end="", file=sys.stderr, flush=True)
+        print(file=sys.stderr)
+        return {"schema": SCHEMA, "renderer": p.renderer, "size": list(size), "seconds": seconds,
+                "cases": got}
+
+
 def _gpu(probe: Any, eng: Any) -> dict[str, Any]:
     """The deck on air's GPU row: each node's median over the last 60 frames."""
     return next(d for d in probe.passes(eng, top=1000)["decks"] if d["on_air"])
 
 
-def _slug(c: Case) -> str:
+def _slug(c: Any) -> str:
     return "bench-" + c.name.replace("+", "-")
 
 
@@ -506,13 +553,13 @@ def _land(eng: Any, what: str, command: dict[str, Any]) -> None:
         raise SystemExit(f"{what} refused: {r.refusal.words}")
 
 
-def _load(eng: Any, wire: Any, c: Case) -> None:
-    _land(eng, c.name, wire.command("load", "loadable", name=_slug(c), air=True))
+def _load(p: Pair, c: Case) -> None:
+    p.load(c)
     for pid, on in c.sets.items():
-        _land(eng, pid, wire.command("set", pid, on=on))
+        p.land(pid, "set", pid, on=on)
 
 
-def _hold(eng: Any, wire: Any, c: Case, seconds: float) -> None:
+def _hold(p: Pair, c: Case, seconds: float) -> None:
     """The case's window: `seconds`, its cable, if it has one, unplugged and
     plugged by turns and left plugged."""
     if c.edit is None:
@@ -521,12 +568,32 @@ def _hold(eng: Any, wire: Any, c: Case, seconds: float) -> None:
     src, dst = c.edit
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        for command in (wire.command("unwire", dst), wire.command("wire", dst, **{"from": src})):
-            _land(eng, "an edit", command)
-            time.sleep(EDIT_S)
+        p.land("an edit", "unwire", dst)
+        time.sleep(EDIT_S)
+        p.land("an edit", "wire", dst, **{"from": src})
+        time.sleep(EDIT_S)
 
 
 # ---- the report ----
+
+def compared(name: str, what: str, v: float, was: float | None, noise: float, moved: list[str],
+             share: float = MIN_SHARE) -> str:
+    """`v` as a table's cell, beside `was` where it `changed`, which `moved` is then told."""
+    if was is None or not changed(was, v, noise, share):
+        return f"{v:.2f}"
+    pct = f"{100 * (v - was) / was:+.0f}%" if was else "new"
+    moved.append(f"{'SLOWER' if v > was else 'faster'}  {name}: {what} {was:.2f} → {v:.2f} ms ({pct})")
+    return f"{was:.2f} → {v:.2f}"
+
+
+def laid(out: list[list[str]], moved: list[str] | None, broke: list[str]) -> str:
+    """The rows in columns, then what `moved` (None: nothing was compared) and what `broke`."""
+    w = [max(len(r[k]) for r in out) for k in range(len(out[0]))]
+    lines = ["  ".join(c.ljust(w[k]) for k, c in enumerate(r)).rstrip() for r in out]
+    if moved is not None:
+        lines += ["", *(moved or ["no change past the noise"])]
+    return "\n".join([*lines, *(f"BROKEN  {b}" for b in broke)])
+
 
 def table(now: dict[str, Any], was: dict[str, Any] | None) -> str:
     """The run as a table, each number beside `was`'s where it changed."""
@@ -541,31 +608,26 @@ def table(now: dict[str, Any], was: dict[str, Any] | None) -> str:
         old = None if old is None or old["broken"] else old
         cell = {}
         for side, key in METRICS:
-            v = r[side][key]
-            cell[side, key] = f"{v:.2f}"
-            if old is None:
-                continue
-            w = old[side][key]
             spread = {"p95": "tail_noise", "gpu": "gpu_noise"}.get(key, "noise")
-            noise = max(r[side][spread], old[side][spread])
-            if changed(w, v, noise, TAIL_SHARE if key == "p95" else MIN_SHARE):
-                cell[side, key] = f"{w:.2f} → {v:.2f}"
-                pct = f"{100 * (v - w) / w:+.0f}%" if w else "new"
-                moved.append(f"{'SLOWER' if v > w else 'faster'}  {name}: {side} {key if key != 'ms' else 'work'} "
-                             f"{w:.2f} → {v:.2f} ms ({pct})")
+            noise = max(r[side][spread], old[side][spread]) if old else 0.0
+            cell[side, key] = compared(name, f"{side} {key if key != 'ms' else 'work'}", r[side][key],
+                                       old[side][key] if old else None, noise, moved,
+                                       TAIL_SHARE if key == "p95" else MIN_SHARE)
         e, p = r["engine"], r["panel"]
         busiest = f"{e['top']}, {e['gpu_top'].removesuffix('.slot.1')}"
         out.append([name, cell["engine", "ms"], cell["engine", "p95"], cell["engine", "gpu"], f"{e['fps']:.0f}", busiest,
                     cell["panel", "ms"], cell["panel", "p95"], f"{p['fps']:.0f}", p["top"]])
-    w = [max(len(r[k]) for r in out) for k in range(len(head))]
-    lines = ["  ".join(c.ljust(w[k]) for k, c in enumerate(r)).rstrip() for r in out]
-    if was is not None:
-        lines += ["", *(moved or ["no change past the noise"])]
-    return "\n".join([*lines, *(f"BROKEN  {b}" for b in broke)])
+    return laid(out, moved if was is not None else None, broke)
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+def command(doc: str, every: list, key: dict[str, str], run: Callable[..., dict[str, Any]],
+            table: Callable[..., str]) -> int:
+    """A benchmark's command line over its cases `every` (each a ``name`` and
+    what it ``loads``), `key` what tells one set of them from another: `run`
+    them, twice with ``--ref``, and print the `table`."""
+    from hyperspace import daemon
+
+    ap = argparse.ArgumentParser(description=doc.split("\n\n")[0])
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))      # so the two processes are closed
     ap.add_argument("--ref", help="compare this tree with a git ref, both run now")
     ap.add_argument("--against", type=Path, help="compare with a saved run")
@@ -576,11 +638,6 @@ def main() -> int:
     ap.add_argument("--size", type=int, nargs=2, default=SIZE, metavar=("W", "H"))
     ap.add_argument("--anyway", action="store_true", help="run beside an engine that is already running")
     a = ap.parse_args()
-    sys.path.insert(0, str(ROOT))
-    from hyperspace import daemon
-    from hyperspace.geometry import shape_index
-
-    every = cases(shape_index)
     if a.list:
         print("\n".join(f"{c.name:<10} {c.loads}" for c in every))
         return 0
@@ -592,7 +649,6 @@ def main() -> int:
     if daemon.holder() is not None and not a.anyway:
         ap.error("an engine is running and would share the GPU: `hyperspace engine stop`, or --anyway")
     chosen = [c for c in every if not a.only or c.name in a.only]
-    key = {c.name: json.dumps([c.patch.doc(c.name, ""), c.sets, c.view, c.edit], sort_keys=True) for c in every}
     began = time.monotonic()
     was = json.loads(a.against.read_text()) if a.against else None
     if a.ref:
@@ -613,14 +669,31 @@ def main() -> int:
     return 1 if any(r["broken"] for r in now["cases"].values()) else 0
 
 
+def main() -> int:
+    sys.path.insert(0, str(ROOT))
+    from hyperspace.geometry import shape_index
+
+    every = cases(shape_index)
+    key = {c.name: json.dumps([c.patch.doc(c.name, ""), c.sets, c.view, c.edit], sort_keys=True) for c in every}
+    return command(__doc__ or "", every, key, run, table)
+
+
 def _digest(key: dict[str, str]) -> str:
     import hashlib
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:12]
 
 
+def child_args() -> tuple[str, str, tuple[int, int], int] | None:
+    """`child`'s arguments when this process is one (`Child`), the tree it is to
+    run put first on the path; None when it is the benchmark itself."""
+    if sys.argv[1:2] != ["--child"]:
+        return None
+    sys.path[:] = [os.environ["BENCH_TREE"], *(p for p in sys.path if Path(p or ".").resolve() != ROOT / "tools")]
+    return sys.argv[2], sys.argv[3], (int(sys.argv[4]), int(sys.argv[5])), int(sys.argv[6])
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--child"]:
-        sys.path[:] = [os.environ["BENCH_TREE"], *(p for p in sys.path if Path(p or ".").resolve() != ROOT / "tools")]
-        child(sys.argv[2], sys.argv[3], (int(sys.argv[4]), int(sys.argv[5])), int(sys.argv[6]))
+    if (told := child_args()) is not None:
+        child(*told)
         sys.exit(0)
     sys.exit(main())
