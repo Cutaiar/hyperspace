@@ -8,9 +8,9 @@ take; every output's window shows the frame through an
 `outputs.Presenter` in its own context (`_draw_render`), and the first live one's
 swap paces the loop (`pacing.py`). The *control* window holds every widget — the
 CONTROLS panel, the cheat sheet, the red alert banner — in its own
-imgui context and GlfwRenderer. Keys are polled, not callback-driven, so
-they work from whichever window is focused (the control window defers to
-imgui while it is typing); the mouse orbits, pans and zooms in the render
+imgui context and GlfwRenderer. Keys are polled, not callback-driven: the
+render windows' by the engine (`Keys`), the control window's by its panel,
+which says them to the engine (`ui_keys`); the mouse orbits, pans and zooms in the render
 window only. overlay.py owns where the render window goes (screen,
 fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
 (or ``--single``) launches for one screen with no projector (config.laptop).
@@ -107,9 +107,7 @@ from . import (
     tempo,
     totem,
     ui_client,
-    ui_command,
     ui_keys,
-    ui_kit,
     ui_media,
     ui_nav,
 )
@@ -368,10 +366,10 @@ class _Closer:
         self.fn()
 
 
-def _close_tap(panel) -> None:
-    """The GRAPH canvas's tap (`outputs.CanvasTap`, `panel.canvas_tap`) let go,
+def _close_tap(stage) -> None:
+    """The GRAPH canvas's tap (`outputs.CanvasTap`, `Stage.canvas_tap`) let go,
     once: a second call finds none."""
-    tap, panel.canvas_tap = getattr(panel, "canvas_tap", None), None
+    tap, stage.canvas_tap = stage.canvas_tap, None
     if tap is not None:
         tap.close()
 
@@ -1469,62 +1467,26 @@ def _open_awake(cfg: dict):
     return awake
 
 
-def _key_chords(router: Any) -> list[tuple[str, frozenset[str]]]:
-    """The table's key rows as (key name, modifiers): what the panel's own
-    key rows settle a chord with (`ui_nav.keys`)."""
-    of = getattr(getattr(router, "table", None), "of", None)
-    return [(b.key_name.upper(), b.modifiers) for b in of("key")] if of is not None else []
-
-
-class FrameKeys:
-    """One frame's view of `Keys`: each key's edge read once and kept, so
-    the table's key rows and the panel's (`ui_nav.keys`) both see a press;
-    the modifiers and holds as `Keys` reads them."""
-
-    def __init__(self, keys: Any):
-        self.keys, self.edges = keys, {}
-
-    def pressed(self, key: int) -> bool:
-        got = self.edges.get(key)
-        if got is None:
-            got = self.edges[key] = self.keys.pressed(key)
-        return got
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.keys, name)
-
-
 class Keys:
     """Edge detection and hold timing over polled key state, across the
-    windows and the panel sessions.
+    render windows and the panel sessions.
 
-    A key counts as down when it is down in a render window, in the
-    control window while imgui is not typing (`typing` is io.want_capture_
-    keyboard, set each frame after new_frame()), or in a panel window in
-    another process by what its session last said (`panels`, read once a
-    frame by `begin`, ahead of the key rows: `surface.keys`). A key of
-    `THROUGH` (Tab: no field takes it) is read while a text field is typed
-    into too, though not while a menu's search has the keyboard (`menu`),
-    whose Tab is its own; a panel session's message carries its own typing
-    and menu flags and is read by the same rule. A key a panel session
-    pressed and let go between two frames is still pressed once. This is
-    the `keys` the router's key rows read: pressed() is an edge, shift() /
-    super() / control() the modifier state a "key:SHIFT+B" or
-    "key:CONTROL+Z" row needs (routing.MODIFIERS). A key that went down
-    while imgui had the keyboard is no edge when imgui lets go of it: that
-    press was the field's. R and F1–F8 / ⇧F1–F8 are table rows; Cmd+R and ↑
-    / ↓ stay in the loop (`frame`), Cmd+R claiming R's edge before the table
-    reads it.
+    A key counts as down when it is down in a render window, or in a panel
+    window by what its session last said (`panels`, read once a frame by
+    `begin`, ahead of the key rows: `surface.keys`, whose messages carry the
+    panel's own typing and menu flags). A key a panel session pressed and let
+    go between two frames is still pressed once. This is the `keys` the
+    router's key rows read: pressed() is an edge, shift() / super() /
+    control() the modifier state a "key:SHIFT+B" or "key:CONTROL+Z" row needs
+    (routing.MODIFIERS). R and F1–F8 / ⇧F1–F8 are table rows; Cmd+R and ↑ / ↓
+    stay in the loop (`frame`), Cmd+R claiming R's edge before the table reads
+    it.
     """
 
-    THROUGH = frozenset((glfw.KEY_TAB,))
-
-    def __init__(self, render_win, ctrl_win, more=(), panels: Callable[[], list] | None = None):
-        self.render_win, self.ctrl_win = render_win, ctrl_win
+    def __init__(self, render_win, more=(), panels: Callable[[], list] | None = None):
+        self.render_win = render_win
         self.more = tuple(more)     # every other render window
         self.panels = panels        # every live panel session's keys (`ClientsDevice.panel_keys`)
-        self.typing = False
-        self.menu = False           # a menu's search field has the keyboard
         self.prev: dict[int, bool] = {}
         self.down_since: dict[int, float] = {}
         self._clear()
@@ -1536,18 +1498,15 @@ class Keys:
         self.panel_mods = 0             # the modifiers of the panel press read last, else every one's
         self.panel_chords: list[tuple[str, frozenset[str]]] = []
         self.panel_where: bool | str | None = False
-        self.from_panel = False         # the last press read was a panel session's
 
     def begin(self, now: float | None = None) -> None:
         """Once a frame, before any key is read: what every panel session
         holds down and pressed since the last frame (`PanelKeys`), its
         presses taken."""
-        self.from_panel = False
         panels = getattr(self, "panels", None)
         got = panels() if panels is not None else []
         if not got:
-            if getattr(self, "in_panels", None) is None or self.in_panels or self.panel_presses:
-                self._clear()
+            self._clear()       # no session left: nothing any of them said stands
             return
         at = time.monotonic() if now is None else now
         down: set[int] = set()
@@ -1573,35 +1532,21 @@ class Keys:
         self.panel_mods = max(mods, 0)
         self.panel_chords, self.panel_where = chords, where
 
-    def where(self, here: Callable[[], Any] | None = None) -> bool | str | None:
+    def where(self) -> bool | str | None:
         """What ⌘Z goes by (`undo.where`): where the panel session heard
-        last said it was, when the last press read came from a panel
-        session or there is no `here` to ask (no panel in this process);
-        else `here()`, the in-process panel's own answer. False with none."""
-        if here is None or getattr(self, "from_panel", False):
-            return getattr(self, "panel_where", False)
-        return here()
+        last said the mouse is. False with none."""
+        return getattr(self, "panel_where", False)
 
     def chords(self) -> list[tuple[str, frozenset[str]]]:
         """The panel sessions' own key rows as (key name, modifiers), for
         the engine's rows to settle a chord with (`Router.keys`)."""
         return getattr(self, "panel_chords", [])
 
-    def _here(self, key: int, ctrl: bool | None = None) -> bool:
-        """Down in one of this process's windows, and counting. `ctrl`: down
-        in the control window, when the caller has read it."""
+    def _here(self, key: int) -> bool:
+        """Down in one of this process's render windows."""
         if self.render_win is not None and glfw.get_key(self.render_win, key) == glfw.PRESS:
             return True
-        for win in getattr(self, "more", ()):
-            if glfw.get_key(win, key) == glfw.PRESS:
-                return True
-        if self.ctrl_win is None:
-            return False
-        free = not self.typing or (key in self.THROUGH and not getattr(self, "menu", False))
-        return free and (self._in_ctrl(key) if ctrl is None else ctrl)
-
-    def _in_ctrl(self, key: int) -> bool:
-        return self.ctrl_win is not None and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
+        return any(glfw.get_key(win, key) == glfw.PRESS for win in getattr(self, "more", ()))
 
     def _down(self, key: int) -> bool:
         return self._here(key) or key in getattr(self, "from_panels", ())
@@ -1610,16 +1555,14 @@ class Keys:
         """An edge: down now in a window here and not at the last ask, or
         pressed in a panel window since the last frame (a panel session's
         press is its own edge, never its held keys')."""
-        ctrl = self._in_ctrl(key)
-        here = self._here(key, ctrl)
+        here = self._here(key)
         was = self.prev.get(key, False)
-        self.prev[key] = here or key in getattr(self, "in_panels", ()) or ctrl
+        self.prev[key] = here or key in getattr(self, "in_panels", ())
         mods = getattr(self, "panel_presses", {}).pop(key, None)
         if here and not was:
-            self.from_panel = False
             return True
         if mods is not None:
-            self.from_panel, self.panel_mods = True, mods
+            self.panel_mods = mods
             return True
         return False
 
@@ -1859,6 +1802,36 @@ class _DevicesMade(NamedTuple):
 
 
 @dataclass
+class Stage:
+    """The engine's own objects beside the decks, which the control surface
+    reads and the frame draws with, whether or not a panel is drawn here:
+    every render output's slot, the recorder, GRAPH's preview of the picture
+    behind its nodes and of what is on air (`monitor`), the canvas tap of the
+    panel drawn here, the displays' rows, the playlist, where this Mac's NDI
+    out choice is kept (None with ``--laptop``), the render window's overlay,
+    why there is no dream worker, whether ``app.restart`` was asked for, and
+    this Mac's panel key rows at launch as (key name, modifiers), which the
+    table's key rows settle a chord with while no panel has said its own."""
+
+    outputs: list = field(default_factory=list)
+    recorder: Recorder | None = None
+    preview: Preview | None = None
+    monitor: Preview | None = None
+    canvas_tap: CanvasTap | None = None
+    displays: Running | None = None
+    playing: playlist.Playing | None = None
+    publish_home: Path | None = None
+    output: Output | None = None
+    dream_error: str = ""
+    restart_requested: bool = False
+    nav_chords: list = field(default_factory=list)
+
+    def restart(self) -> None:
+        """``app.restart`` asked: the frame restarts the process at its end."""
+        self.restart_requested = True
+
+
+@dataclass
 class Host:
     """Everything one frame touches, built once by `main()`; `frame()` runs a
     frame over it. Optional adapters are `None` when their config gate is
@@ -1877,7 +1850,7 @@ class Host:
     mouse: Mouse
     output: Output
     renderer: Renderer
-    panel: Panel
+    stage: Stage
     reloader: HotReloader
     draw_render: Callable[[float], None]
     draw_panel: Callable[[float, float], None]
@@ -1918,9 +1891,6 @@ class Host:
     # the world objects (world.py): the shape and the hands, stepped
     # once a frame after the integrator (`_step_world`). None: no world step
     world: worlds.World | None = None
-    # whether the panel is drawn in this process's control window: False, the
-    # window stays hidden and nothing asks it to the front
-    panel_drawn: bool = True
     # the GPU layer's frame accounting (`gpu.Gpu`): `frame` marks its stages
     # on it. None (a host from a test): nothing is marked
     gpu: gpu.Gpu | None = None
@@ -2150,7 +2120,7 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     then `reg.apply`; the sinks send (`devices.send`), `integrate`; then the two windows draw. Returns False
     when a guarded block raised — the error is on `reloader.runtime_error`
     and the loop goes on, so the next save can fix it. `imgui.new_frame()`
-    has already run (main): `keys.typing` is this frame's value.
+    has already run (main).
 
     A deck off air (`Host.off_air`) sets its macros'
     bases beside the on-air deck's and runs its pass and apply straight
@@ -2184,9 +2154,8 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         h.render_current()
     reloader.poll()     # its own throttle clock (monotonic): a file watch, not a frame clock
 
-    # ---- polled keys, from every window and every panel session ----
-    # what each panel in another process said of its window since the last
-    # frame lands first, ahead of every key read (`Keys.begin`)
+    # ---- polled keys, from the render windows and every panel session ----
+    # what each panel said of its window since the last frame lands first, ahead of every key read (`Keys.begin`)
     begin = getattr(keys, "begin", None)
     if begin is not None:
         begin()
@@ -2199,24 +2168,19 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     # (shape.1.reset) never hears it — a press with ⌘ held is the loop's
     if keys.super() and keys.pressed(glfw.KEY_R):
         h.restart()
-    # the panel's chords claim their edges the same way (`ui_keys.claim`):
-    # ⌘V pastes, ⌘[ / ⌘] step the side pane's history, so brightness (the
-    # table's bare [ ]) never hears them; and a file dropped goes in
-    ui_keys.claim(h.panel, keys)
-    # key rows: the table's (B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest) and the
-    # panel's own (H, the number row, - and =: `ui_nav`), over one frame's edges
-    # so a key both name is pressed for both, settled as one chord; a panel
-    # in another process hears its own window's presses itself, its rows
-    # handed here with its keys
-    edges = FrameKeys(keys)
-    panel_chords = getattr(keys, "panel_chords", ())
-    on_keys.router.keys(edges, beside=[*ui_nav.key_chords(h.panel), *panel_chords])
-    if h.panel is not None:
-        ui_nav.keys(h.panel, edges, beside=_key_chords(on_keys.router))
-        # the palette's field is typed into, and a chord pressed in a render
-        # window leaves the keyboard there
-        if ui_command.asked(h.panel) and h.panel_drawn:
-            _quiet(lambda: glfw.focus_window(keys.ctrl_win))
+    # a panel's ⌘ chords are claimed likewise, so brightness (the table's
+    # bare [ ]) never hears ⌘[ / ⌘] pressed in a render window; the panel
+    # that acts on them claims them in its own window (`ui_keys.claim`)
+    if keys.super():
+        for key in panel_keys.PANEL_CHORDS:
+            keys.pressed(key)
+    # the table's key rows (B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest), a chord
+    # settled with the panels' own rows (H, the number row, - and =, ⌘K), which
+    # a panel fires itself: what each panel says with its keys, and while none
+    # has said any, this Mac's as read at launch. So ⌘K in a render window is
+    # never the bare K row, with no panel attached too, and a row a panel
+    # started since no longer holds stops nothing
+    on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords)
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
@@ -2391,8 +2355,8 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     if watch is not None:     # no presented render frame for 2 s: logged, bannered
         watch.tick(now)
 
-    if h.panel.restart_requested:
-        h.panel.restart_requested = False
+    if h.stage.restart_requested:
+        h.stage.restart_requested = False
         h.restart()
     return ok
 
@@ -2681,7 +2645,6 @@ def main(argv: list[str] | None = None) -> None:
     # its, and the renderer reads its frames
     media = _open_media(str(lib_root) if lib_root != home and not unknown else "", home)
     renderer.media = media.state
-    panels: list = []                  # app.restart raises the panel's flag; frame() polls it
     control.library = library
 
     # the deck (deck.py): the registry, the view state, the
@@ -2703,6 +2666,7 @@ def main(argv: list[str] | None = None) -> None:
     def hands_setup(reg: Registry):
         return _hand_settings(reg, home)        # before attach: "default" includes them
 
+    stage = Stage(outputs=slots, recorder=recorder, publish_home=None if args.laptop else home)
     plug: Hotplug | None = None         # displays coming and going; made once the panel is
 
     def outputs_setup(reg: Registry) -> Output:
@@ -2752,21 +2716,15 @@ def main(argv: list[str] | None = None) -> None:
         if output is None:
             raise RuntimeError("Deck.build: the panel hook needs the outputs hook's Output")
         panel = Panel(control, audio, library.meta_state, registry=reg, library=library)
-        panels.append(panel)
         panel.graph_start_zoom = placement.window_zoom(glfw, ctrl_win)
-        panel.clock = clock                    # the head's tempo controls
-        panel.output = output
-        panel.outputs = slots                  # the OUTPUT page: a block per output
-        panel.publish_home = None if args.laptop else home   # MEDIA ▸ Live's NDI out, this Mac's
-        if display_list is not None:           # …and a row per display
-            panel.displays = Running(display_list, lambda: placement.screens(glfw), slots,
+        stage.output = output
+        if display_list is not None:           # a row per display
+            stage.displays = Running(display_list, lambda: placement.screens(glfw), slots,
                                      opened_of(slots, want.control if want is not None else None),
                                      surfaces=surface_list)
-        panel.preview = Preview(ctx)           # the picture behind the GRAPH page's nodes
-        panel.canvas = canvas
-        panel.recorder = recorder
-        panel.monitor = Preview(ctx)           # on the deck off air, what is on air's inset there
-        panel.canvas_tap = CanvasTap(ui_gl)    # the GRAPH canvas as `panel:graph`
+        stage.preview = Preview(ctx)           # the picture behind the GRAPH page's nodes
+        stage.monitor = Preview(ctx)           # on the deck off air, what is on air's inset there
+        stage.canvas_tap = CanvasTap(ui_gl)    # the GRAPH canvas as `panel:graph`
         return panel
 
     def devices_setup(reg: Registry, router: Router, learn: Learn, *, panel,
@@ -2815,9 +2773,10 @@ def main(argv: list[str] | None = None) -> None:
         media.state.resolver.devices = device_reg       # ndi: / syphon: / camera: ids → live feeds
         # the GRAPH canvas; `on_page` is the panel's own fact, read
         media.state.resolver.builtin[PANEL_GRAPH] = PanelSource(
-            panel.canvas_tap, on_page=lambda: panel.canvas_px is not None)
+            stage.canvas_tap, on_page=lambda: panel.canvas_px is not None)
         panel.hand_settings = hand_settings
-        dream_io, panel.dream_error = _open_dream(cfg)
+        dream_io, stage.dream_error = _open_dream(cfg)
+        panel.dream_error = stage.dream_error
         if dream_io is not None:            # what the dream effect dreams with
             renderer.fx.dream_source = dream_io
         renderer.segment_cfg = cfg.get("segment", {})   # the segment workers' backend
@@ -2826,13 +2785,12 @@ def main(argv: list[str] | None = None) -> None:
         awake = _open_awake(cfg)               # no screensaver over the show
         return _DevicesMade(device_reg, dream_io, awake, segmenters)
 
-    restart = lambda: [setattr(p, "restart_requested", True) for p in panels]
     # the meta controller's params, with what any deck's registry reads as it is built
-    meta_reg = build_meta(control, audio, restart, media=media.state)
+    meta_reg = build_meta(control, audio, stage.restart, media=media.state)
     worlds.register(meta_reg, world)          # `world.reset`: one world, every deck
     meta_reg.dial_launch = dict(gamepad.DIAL_DEFAULT)
     deck = Deck.build(library=library, control=control, audio=audio, table=load_table,
-                      renderer=renderer, media=media.state, restart=restart, meta_reg=meta_reg,
+                      renderer=renderer, media=media.state, restart=stage.restart, meta_reg=meta_reg,
                       hands=hands_setup, outputs=outputs_setup, panel=panel_setup,
                       devices=devices_setup, made=made, warm=True)
     hand_settings, output, panel = made.hands, made.outputs, made.panel
@@ -2872,11 +2830,10 @@ def main(argv: list[str] | None = None) -> None:
     fade.said = lambda text: library.say(warning=text)    # a warm draw's failure, at once
     # the patches' thumbnails: a save's picture of its deck, to the file beside the patch
     patch_thumbs = PatchThumbs(library, lambda: meta.decks, Snapshot(ctx))
-    panel.fade = fade                  # the SYSTEM page's second GPU block
     library.pointer = meta.panel_pointer
     panel.meta = meta                  # GRAPH's head: the deck it shows, the two verbs
     # the playlist: ticked by the meta controller, said in its pane section
-    meta.playing = panel.playing = playlist.Playing(meta, library, fade)
+    meta.playing = stage.playing = playlist.Playing(meta, library, fade)
     playlist.register(deck.reg, meta.playing)
     playlist.at_launch(meta.playing, library.meta_state)     # `plays` in the meta controller
     device_reg.point(meta.pointer, meta.panel_pointer)
@@ -2885,15 +2842,15 @@ def main(argv: list[str] | None = None) -> None:
     # panel is one of its clients, on its own pointer
     api = control_api.Surface(meta=meta, audio=audio)
     api.devices, api.control = device_reg, control      # what a removal question asks over
-    api.display_rows = panel.displays       # which display shows what, None with --laptop
+    api.display_rows = stage.displays       # which display shows what, None with --laptop
     # what the media verbs and reads reach besides: the folder, the outputs, the
     # recorder and where this Mac's NDI out is kept (the audio engine is the surface's own)
-    api.folder, api.outputs = media.folder, panel.outputs
-    api.recorder, api.home = panel.recorder, panel.publish_home
-    api.output = panel.output               # the render window's overlay, which OUTPUT reads
+    api.folder, api.outputs = media.folder, stage.outputs
+    api.recorder, api.home = stage.recorder, stage.publish_home
+    api.output = stage.output               # the render window's overlay, which OUTPUT reads
     api.fade = fade                         # the SYSTEM page's GPU blocks (`status`)
     # GRAPH's canvas pictures (`pictures`): what lies behind the canvas, and the inset
-    api.preview, api.monitor = getattr(panel, "preview", None), getattr(panel, "monitor", None)
+    api.preview, api.monitor = stage.preview, stage.monitor
     # the pictures a client in another process asks for: published over Syphon on
     # this Mac, kept by a stand-in elsewhere (`media.remote.engine_shared`)
     api.shared = remote_pictures.engine_shared()
@@ -2961,7 +2918,7 @@ def main(argv: list[str] | None = None) -> None:
         *[(a.output.backend, "overlay", "GlfwBackend") for sl in slots for a in sl.also],
         *[(a.presenter, "outputs", "Presenter") for sl in slots for a in sl.also],
         *([(display_list, "displays", "DisplayList")] if display_list is not None else []),
-        *([(panel.displays, "displays", "Running")] if panel.displays is not None else []),
+        *([(stage.displays, "displays", "Running")] if stage.displays is not None else []),
         *([(surface_list, "surfacelist", "SurfaceList")] if surface_list is not None else []),
         *([(plug, "hotplug", "Hotplug"), (plug.backend, "overlay", "GlfwBackend"),
            *[(h.output, "overlay", "Output") for h in plug.held],
@@ -2979,15 +2936,15 @@ def main(argv: list[str] | None = None) -> None:
         *device_reg.targets(),
         *world.targets(),         # the world, its objects, bodies and puppets
     ], watchers=[library])
-    if display_list is not None:
+    if stage.displays is not None:
         # the windows follow the rows and the connected list from here on
-        plug = Hotplug(glfw, panel.displays, root, ctrl_win, output, seen=placement.load(home),
+        plug = Hotplug(glfw, stage.displays, root, ctrl_win, output, seen=placement.load(home),
                        hold_s=float(cfg.get("output", {}).get("unplug_hold_s", 3.0)),
                        sizes=(RENDER_SIZE, CONTROL_SIZE), title=TITLE,
                        overlay=_overlay_allowed(cfg), notes=cfg.setdefault("notes", []),
                        say=library.say, warn=lambda text: library.say(warning=text))
-        panel.displays.plug = plug
-        panel.displays.screens = lambda: plug.screens
+        stage.displays.plug = plug
+        stage.displays.screens = lambda: plug.screens
     panel.reloader = api.reloader = reloader
     panel.config_error = cfg.get("error", "")   # a config section that would not read
     if router.table.said:                       # what the launch found in meta.desk
@@ -2996,20 +2953,21 @@ def main(argv: list[str] | None = None) -> None:
     panel.nav = ui_nav.Table.load(home / ui_nav.FILE)
     if panel.nav.said:
         cfg["notes"].append(panel.nav.said)
+    stage.nav_chords = ui_nav.key_chords(panel)
     # …or that wants a key renamed, and what the device registry did since
     # (the registry appends to this very list, so the page follows)
     panel.config_notes = cfg["notes"]
     panel.start_screen = library.launch == LAUNCH_SCREEN
-    # keys from every window (`hotplug.py` points them at what's open, as is the mouse)
-    # …and from every panel session in another process, as each last said (`surface.keys`)
-    keys = Keys(render_win, ctrl_win, [w for w in _slot_windows(slots) if w is not render_win],
+    # keys from every render window (`hotplug.py` points them at what's open, as is
+    # the mouse) and from every panel session, as each last said (`surface.keys`)
+    keys = Keys(render_win, [w for w in _slot_windows(slots) if w is not render_win],
                 panels=lambda: device_reg.clients.panel_keys())   # (read off the class: a reload)
-
-    # what ⌘Z goes by: the panel's place under the mouse, or a panel process's
-    # when the press came from its window (`Keys.where`); read off the class each
-    # time, as a reloaded `ui.py` re-classes the panel and a bound method would
-    # keep the old function
-    undos.where(lambda: keys.where(lambda: panel.in_meta_section()))
+    # what ⌘Z goes by: where the panel heard last says the mouse is; read off the
+    # class each time, as a reload re-classes `Keys`
+    undos.where(lambda: keys.where())
+    # the panel drawn here reads its window's keys as a panel process does, and
+    # says them over its client (`ui_keys.frame`)
+    reader = ui_keys.Reader(ctrl_win) if drawn else None
 
     def on_drop(_win: Any, paths: Any) -> None:    # (pyGLFW passes the list of paths)
         api.dropped(list(paths))                    # the first panel's to take in
@@ -3030,7 +2988,7 @@ def main(argv: list[str] | None = None) -> None:
         # pacing window swapped last (_draw_render); the deck on air
         on_air = meta.on_air
         _draw_render(on_air.renderer, ctx, on_air.view, slots, root, render_watch,
-                     preview=panel.preview, monitor=panel.monitor, fade=fade,
+                     preview=stage.preview, monitor=stage.monitor, fade=fade,
                      panel_deck=meta.panel, surfaces=surface_list, recorder=recorder,
                      thumbs=patch_thumbs, shared=api.shared)
 
@@ -3071,7 +3029,7 @@ def main(argv: list[str] | None = None) -> None:
         watchdog,
         info=first_state,
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
-    panel.watchdog, panel.render_watch = watchdog, render_watch
+    panel.render_watch = render_watch
     api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
     frame_times = FrameTimes()              # its frame-time card: the loop's last frames
     api.frames = frame_times
@@ -3085,7 +3043,7 @@ def main(argv: list[str] | None = None) -> None:
         # its picture through. Said on the banner (until dismissed), logged
         # once. The deck it landed on, either
         if dream_io is None and deck_dreams(on):
-            why = panel.dream_error or "dream.enabled is false in machine.json"
+            why = stage.dream_error or "dream.enabled is false in machine.json"
             render_watch.warn(f"{name} turns the dream on, but there is no dream worker ({why}); "
                               "the dream passes its picture through")
     for on in meta.decks:
@@ -3095,12 +3053,13 @@ def main(argv: list[str] | None = None) -> None:
 
     # both exits let go of the GRAPH canvas's tap after the panel, while the control
     # window's GL is up
-    canvas_tap = _Closer(lambda: _close_tap(panel))
+    canvas_tap = _Closer(lambda: _close_tap(stage))
 
     # both exits close the publishers, in the root's context
     publishers = _Closer(lambda: _close_each((lambda: _close_publishers(root_win, slots),
                                               recorder.close,
-                                              panel.preview.close, panel.monitor.close,
+                                              *(p.close for p in (stage.preview, stage.monitor)
+                                                if p is not None),
                                               *([api.shared.close] if api.shared is not None
                                                 else []),
                                               fade.close)))
@@ -3120,7 +3079,7 @@ def main(argv: list[str] | None = None) -> None:
     # the flat handles are the deck's, so `frame` is unchanged
     host = Host(reg=deck.reg, view=deck.view, control=control, audio=audio, router=deck.router,
                 clock=clock, lfos=deck.lfos, keys=keys, mouse=mouse, output=output,
-                renderer=deck.renderer, panel=panel, reloader=reloader,
+                renderer=deck.renderer, stage=stage, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render, draw_panel=draw_panel if drawn else _no_panel,
                 restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, awake, panel, canvas_tap,
@@ -3136,7 +3095,7 @@ def main(argv: list[str] | None = None) -> None:
                 outputs=_outputs_now(slots), deck=deck,
                 off_air=meta.parked, stacks=(*meta.stacks, meta.device_undo), on_air_pointer=meta.on_air_pointer,
                 panel_pointer=meta.panel_pointer, keys_pointer=meta.pointer(KEYS), meta=meta,
-                world=world, panel_drawn=drawn, gpu=gpu_layer)
+                world=world, gpu=gpu_layer)
 
     def rewired() -> None:
         # what holds a window, as the displays came or went (`hotplug.py`)
@@ -3207,15 +3166,9 @@ def main(argv: list[str] | None = None) -> None:
             imgui.set_current_context(ui_ctx)
             impl.process_inputs()
             imgui.new_frame()
-            if drawn:
-                # a menu's search field takes characters with no ImGui text item
-                # active, so `want_capture_keyboard` does not cover it and a
-                # letter typed into the field would fire the key row learned
-                # onto that letter as well (`ui_kit.typing_in_menu`)
-                # …and the command palette's field is a text item, but Tab is read
-                # through one (`Keys.THROUGH`) and is the palette's own while it is up
-                keys.menu = ui_kit.typing_in_menu(panel) or ui_command.is_open(panel)
-                keys.typing = io.want_capture_keyboard or keys.menu
+            if reader is not None:
+                # ahead of the frame, so its key rows hear this poll's presses
+                ui_keys.frame(panel, reader, io)
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()
@@ -3240,7 +3193,7 @@ def main(argv: list[str] | None = None) -> None:
                 impl.render(imgui.get_draw_data())
                 # the GRAPH canvas into its tap, from the lists just drawn, on a frame
                 # a channel asked for `panel:graph` (replay.py)
-                replay.grab(panel.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
+                replay.grab(stage.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
                 gpu_layer.mark("panel")    # its draw lists, recorded: the panel's too
                 glfw.swap_buffers(ctrl_win)
             root.pacer.end_frame()     # the floor: a swap that didn't wait can't run the loop away

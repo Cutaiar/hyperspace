@@ -106,7 +106,7 @@ def test_a_frames_reads_of_keys_mouse_and_windows_never_let_go_of_the_lock(windo
     ctx = imgui.create_context()
     try:
         monkeypatch.setattr(glfw, "_glfw", Heard())
-        keys = app.Keys(window, window, more=(window,))
+        keys = app.Keys(window, more=(window,))
         keys.begin()
         for k in (glfw.KEY_R, glfw.KEY_F1, glfw.KEY_UP):
             assert not keys.pressed(k) and not keys.shift() and keys.held(k, 1.0) == 0.0
@@ -129,9 +129,9 @@ def test_a_frames_reads_of_keys_mouse_and_windows_never_let_go_of_the_lock(windo
 def test_a_key_is_read_once_a_window_an_ask(monkeypatch):
     asked = []
     monkeypatch.setattr(app.glfw, "get_key", lambda win, k: asked.append((win, k)) or app.glfw.RELEASE)
-    keys = app.Keys("render", "ctrl")
+    keys = app.Keys("render", ["out2"])
     assert not keys.pressed(app.glfw.KEY_R)
-    assert sorted(asked) == [("ctrl", app.glfw.KEY_R), ("render", app.glfw.KEY_R)]
+    assert sorted(asked) == [("out2", app.glfw.KEY_R), ("render", app.glfw.KEY_R)]
 
 
 def test_the_module_imports_only_the_standard_library():

@@ -14,6 +14,7 @@ from hyperspace import (
     ui_client,
     ui_command,
     ui_graph,
+    ui_keys,
     ui_nav,
     ui_pane,
     ui_patch_browser,
@@ -114,16 +115,14 @@ def test_a_held_chord_in_the_panels_window_opens_it_once_and_command_k_held_clos
     with build_rig(tmp_path) as r:
         io = imgui.get_io()
         io.display_size = imgui.ImVec2(1600, 900)
-        keys = app.Keys("render", "ctrl")
+        reader = ui_keys.Reader("ctrl", get_key=lambda win, k: g.get_key(win, k))
 
         def step(frames: int) -> list[bool]:
-            """The loop's order: imgui's frame begun, the key rows, the panel drawn."""
+            """The loop's order: imgui's frame begun, the window's keys, the panel drawn."""
             up = []
             for _ in range(frames):
                 imgui.new_frame()
-                keys.menu = ui_command.is_open(r.panel)
-                keys.typing = io.want_capture_keyboard or keys.menu
-                ui_nav.keys(r.panel, app.FrameKeys(keys))
+                ui_keys.frame(r.panel, reader, io)
                 r.panel.draw(1 / 60, 60.0)
                 imgui.end_frame()
                 up.append(ui_command.is_open(r.panel))

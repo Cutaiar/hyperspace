@@ -9,7 +9,6 @@ from types import SimpleNamespace
 import pytest
 
 from hyperspace import app, devices
-from hyperspace.ui import PageHistory
 from hyperspace.view import SHAPE
 
 
@@ -73,7 +72,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
     """Every piece of the loop as a recording stub; the gates all open."""
     g = app.glfw
     down = set(pressed)
-    keys = Stub("keys", log, typing=False, panel_chords=())
+    keys = Stub("keys", log, panel_chords=())
     keys.pressed = lambda k: k in down and down.discard(k) is None   # an edge, once
     keys.held = lambda k, now: 0.5 if k in held else 0.0
     keys.shift = lambda: False
@@ -89,7 +88,6 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
     reg.get = lambda pid: SimpleNamespace(fire=lambda: fired.append(pid),
                                           step=lambda a: None, toggle=lambda: None)
     reg.__dict__["fired"] = fired
-    panel = Stub("panel", log, restart_requested=False, page=1, history=PageHistory(1))
     renderer = Stub("renderer", log, hands_devices=None)
     # four devices as the registry's shims over recording stubs: the pad,
     # MIDI, the hands, the bridge — each counted open because it holds an
@@ -118,7 +116,7 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
         router=Stub("router", log, sources=Stub("sources", log)),
         clock=Stub("clock", log), lfos=Stub("lfos", log),
         keys=keys, mouse=Stub("mouse", log), output=Stub("output", log, bg_alpha=0.5, dim=0.4),
-        renderer=renderer, panel=panel, reloader=Stub("reloader", log, runtime_error="x"),
+        renderer=renderer, stage=app.Stage(), reloader=Stub("reloader", log, runtime_error="x"),
         draw_render=lambda dt: log.append("render.draw"),
         draw_panel=lambda dt, fps: log.append("panel.draw"),
         restart=lambda: log.append("restart"), quit=lambda: log.append("quit"),
