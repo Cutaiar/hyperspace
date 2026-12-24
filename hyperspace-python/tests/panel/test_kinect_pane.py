@@ -532,3 +532,17 @@ def test_the_crop_says_nothing_of_clouds_until_the_engine_has_answered(rig, monk
     p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
     assert ui_kinect.CROP_NO_CLOUD.format(role=Dev.role) not in said
     assert "kinect.crop.add" not in p.d.rects
+
+
+def test_the_pane_draws_over_the_view_state_a_hot_reload_left_it(rig, monkeypatch):
+    """The pane's view state outlives a reload of its module, with whatever
+    keys it was made with."""
+    _with_quad(rig, crops.CropQuad((0.0, 0.0, 2.0), 1.0, 1.0))
+    ui_kinect._state(rig.panel, Dev.role).clear()
+    ui_kinect._state(rig.panel, Dev.role).update(
+        tilt=None, ir=None, exposure=None, held=set(), body=False, crop=0,
+        crop_drag=(crops.CropQuad((0.0, 0.0, 2.0), 2.0, 1.0),))
+    p = Pane(rig, monkeypatch, Dev(), ui_graph.SIDE_W, height=2600)
+    p.d.run(p.d.enter("kinect.crop.height", 2), p.d.wait(2))
+    (q,) = _patch_crop(rig)
+    assert q.height == 2.0 and q.width == 1.0

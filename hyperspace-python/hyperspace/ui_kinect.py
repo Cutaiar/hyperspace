@@ -157,7 +157,7 @@ def sensor(seen: dict) -> tuple[SimpleNamespace, SimpleNamespace]:
 def _state(panel, role: str) -> dict:
     all_ = panel.__dict__.setdefault(KEY, {})
     return all_.setdefault(role, {"tilt": None, "ir": None, "exposure": None, "held": set(),
-                                  "body": False, "crop": 0, "crop_drag": None})
+                                  "body": False, "crop": 0, "crop_slid": None})
 
 
 def _heard(st: dict, key: str):
@@ -752,7 +752,7 @@ def _crop_shown(st: dict, quads: tuple) -> tuple:
     """`quads` with the fields this pane has slid and not yet read back laid
     over them; a list of another length is shown as it is (its places are
     not the ones slid)."""
-    drag = st["crop_drag"]
+    drag = st.get("crop_slid")
     if drag is None or drag["n"] != len(quads):
         return quads
     out = list(quads)
@@ -821,14 +821,14 @@ def _crop(panel, role: str, o, t, st: dict, cloud: str | None, quads: tuple) -> 
                          f"{tip}: {HOLD_TIP}")
             dragging = dragging or got.active
             if got.changed:
-                if st["crop_drag"] is None or st["crop_drag"]["n"] != len(quads):
-                    st["crop_drag"] = {"n": len(quads), "set": {}}
-                st["crop_drag"]["set"].setdefault(i, {})[name] = got.value
+                if st.get("crop_slid") is None or st["crop_slid"]["n"] != len(quads):
+                    st["crop_slid"] = {"n": len(quads), "set": {}}
+                st["crop_slid"]["set"].setdefault(i, {})[name] = got.value
                 q = _crop_with(q, name, got.value)
             if got.let_go:
                 land(_crop_shown(st, quads))
         if not dragging and not st.get("crop_waiting"):
-            st["crop_drag"] = None
+            st["crop_slid"] = None
         _why(CROP_WHICH.format(cloud=cloud))
     if st.get("crop_said"):
         _why(st["crop_said"])
