@@ -1,6 +1,6 @@
 # Plan 116 progress
 
-**At:** waiting for an unlocked screen. Next: B1 check 6 (drag test), then B2, B5, B4's window check. B4's test run is done.
+**At:** B1, B2, B4 (tests), B5 done. Next: B7 (#900). Left: plan 115 step 4 on #874 and B4's window check, both need an unlocked screen.
 
 ## Devices missing for this run
 Kinect, external camera, desk, hands (Ultraleap). NDI is software only. The MacBook's

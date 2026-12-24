@@ -81,3 +81,22 @@ rendering unblocked; millisecond lines are data.
 | record 60 s | see M1a and M1b (scratch home) |
 
 The panel process slows the engine less than the panel in the engine does.
+
+## Check 6, adapted: does using the panel stall the engine? **No**
+
+Screen locked, so the panel was driven from inside its own process (`tools/panel_harness.py`), not
+with macOS input, and `hitchtrace` was not used. Engine with no window, one panel,
+`p206` on air, camera connected; 20 s phases (`panel-load/`).
+
+| phase | engine Hz | engine p99 / worst ms | panel worst ms |
+|---|---|---|---|
+| idle | 60 | 18.6 / 19.8, 18.5 / 20.0 | 24, 21 |
+| constant use: sections, nodes, canvas pans | 60 | 19.0 / 21.1, 19.0 / 27.2 | 114, 92 |
+
+Not covered: an output window paced by the 120 Hz screen.
+
+## Verdict: **merge #846**
+
+The panel is usable and leaves the engine's rendering unblocked. Known and not blocking: recording
+copies about 95 frames a minute (engine 115 Hz for 120), a sub-second freeze at panel start, and
+PRESETS' later visits at about 100 ms.
