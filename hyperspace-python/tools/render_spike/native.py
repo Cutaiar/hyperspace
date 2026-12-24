@@ -35,8 +35,8 @@ class Config(C.Structure):
                 *((k, C.c_char_p) for k in ("line_vs", "line_fs", "point_vs", "point_fs",
                                             "quad_vs", "fx_fs")),
                 ("verts", C.c_void_p), ("n_verts", C.c_size_t), ("edges", C.c_void_p),
-                ("n_edges", C.c_size_t), ("flat", _I), ("width", _I), ("height", _I), ("hz", _D),
-                ("carry", _I), ("realtime", _I)]
+                ("n_edges", C.c_size_t), ("n_points", C.c_size_t), ("flat", _I), ("width", _I),
+                ("height", _I), ("hz", _D), ("rate", _D), ("carry", _I), ("realtime", _I)]
 
 
 SHOWN = np.dtype([("presented", "f8"), ("motion_at", "f8"), ("state_at", "f8"), ("cpu", "f8")])
@@ -44,13 +44,16 @@ SHOWN = np.dtype([("presented", "f8"), ("motion_at", "f8"), ("state_at", "f8"), 
 
 def state(sc: Scene, size: tuple[int, int], t: float, out: State, at: float) -> State:
     """`sc` as it stands, made at `at`, its clock at `t`."""
-    from hyperspace.geometry import eye_matrix, posed_model
+    from hyperspace.geometry import eye_matrix, is_3d, posed_model
+    from hyperspace.params import PLANES
 
     sh, fx = sc.shape, sc.knobs
-    ql, qr = sh.spin_of()
+    flat = is_3d(sh.form)         # a 3D shape's W planes turn nothing
+    ql, qr = sh.spin_of(flat=flat)
     out.at, out.time = at, t
     out.ql[:], out.qr[:] = ql, qr
-    out.rates[:] = sc.rates()
+    out.rates[:] = [0.0 if flat and "W" in plane else rate
+                    for plane, rate in zip(PLANES, sc.rates(), strict=True)]
     out.turn[:] = sh.turn().ravel()
     out.depth4, out.zoom, out.bright = sh.depth4, sh.zoom, sh.bright
     out.lines_alpha, out.points_alpha = sh.lines_alpha, sh.points_alpha
@@ -65,7 +68,7 @@ class Native:
     """The library over `sc` in `win`."""
 
     def __init__(self, sc: Scene, win: Any, size: tuple[int, int], *, hz: float = 60.0,
-                 carry: bool = True, realtime: bool = False):
+                 rate: float = 60.0, carry: bool = True, realtime: bool = False):
         import glfw
 
         from hyperspace import fx, geometry, glsl, render
@@ -99,7 +102,8 @@ class Native:
             text(render.LINE_FS), text(render.POINT_VS), text(render.POINT_FS), text(glsl.QUAD_VS),
             text(fx.fragment_source(lib, shader.read_text(), clocks=spec.clocks)),
             self._v.ctypes.data, len(self._v), self._e.ctypes.data, len(self._e),
-            geometry.is_3d(sc.shape.form), *size, hz, carry, realtime)
+            0 if g.get("curve") else g.get("corners", g["n"]),
+            geometry.is_3d(sc.shape.form), *size, hz, rate, carry, realtime)
         self.handle: Any = None
 
     def picture(self, s: State) -> np.ndarray:

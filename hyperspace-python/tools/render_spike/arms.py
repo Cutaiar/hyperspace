@@ -93,7 +93,7 @@ def native(a: argparse.Namespace) -> dict:
 
     win = window(a.size, "the Rust thread")
     sc = Scene(a.form)
-    n = Native(sc, win, a.size, hz=0.0 if a.vsync else a.rate, carry=a.arm != "hold",
+    n = Native(sc, win, a.size, hz=0.0 if a.vsync else a.rate, rate=a.rate, carry=a.arm != "hold",
                realtime=a.arm == "rt")
     s, t0 = State(), time.monotonic()
     n.start(state(sc, a.size, 0.0, s, t0), a.addr)
@@ -106,6 +106,7 @@ def native(a: argparse.Namespace) -> dict:
         if load:
             load.frame()
         sc.step(now - last)
+        sc.fx.advance(now - last)     # the drawing advances it in the Python arms
         last = now
         n.publish(state(sc, a.size, now - t0, s, now))
         if a.addr:
@@ -208,7 +209,7 @@ def main() -> None:
     p.add_argument("--patch", default=PATCH)
     p.add_argument("--client", action="store_true", help="a client reading 60 times a second beside it")
     p.add_argument("--vsync", action="store_true")
-    p.add_argument("--rate", type=float, default=HZ, help="the Rust thread's own timer, without --vsync")
+    p.add_argument("--rate", type=float, default=HZ, help="frames a second it is meant to show; without --vsync, the Rust thread's own timer")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     a.size = tuple(a.size)

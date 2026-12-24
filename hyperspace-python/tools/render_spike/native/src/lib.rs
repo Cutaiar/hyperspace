@@ -63,11 +63,15 @@ pub struct Config {
     n_verts: usize,
     edges: *const u32,
     n_edges: usize,
+    /// how many of `verts` are dotted: the first ones, none of a curve's
+    n_points: usize,
     flat: c_int,
     width: c_int,
     height: c_int,
     /// frames a second by this thread's own timer; 0: the swap waits for the display
     hz: f64,
+    /// frames a second it is meant to show, whatever paces it: a real-time schedule's period
+    rate: f64,
     /// carry the motion on from the published state, or draw it as published
     carry: c_int,
     /// ask for a real-time schedule
@@ -114,7 +118,7 @@ fn now() -> f64 {
 }
 
 #[cfg(target_os = "macos")]
-fn realtime(hz: f64) -> String {
+fn realtime(rate: f64) -> String {
     // 3 ms of work promised in each period, done within half of it
     extern "C" {
         fn mach_thread_self() -> u32;
@@ -125,7 +129,7 @@ fn realtime(hz: f64) -> String {
         let mut tb = [0u32; 2];
         mach_timebase_info(&mut tb);
         let ticks = |ms: f64| (ms * 1e6 * tb[1] as f64 / tb[0] as f64) as u32;
-        let period = 1000.0 / if hz > 0.0 { hz } else { 60.0 };
+        let period = 1000.0 / rate;
         let policy = [ticks(period), ticks(3.0), ticks(period / 2.0), 1];
         match thread_policy_set(mach_thread_self(), 2, policy.as_ptr(), 4) {
             0 => "time-constraint".into(),
@@ -135,7 +139,7 @@ fn realtime(hz: f64) -> String {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn realtime(_hz: f64) -> String {
+fn realtime(_rate: f64) -> String {
     let p = libc::sched_param { sched_priority: 20 };
     match unsafe { libc::sched_setscheduler(0, libc::SCHED_FIFO, &p) } {
         0 => "SCHED_FIFO 20".into(),
@@ -224,7 +228,7 @@ impl Scene {
         let verts = std::slice::from_raw_parts(c.verts as *const [f64; 4], c.n_verts).to_vec();
         let edges = std::slice::from_raw_parts(c.edges as *const [u32; 2], c.n_edges).to_vec();
         Ok(Scene { gl, lines, points, fx, empty, fbo, tex: tex[0], size: (c.width, c.height),
-                   posed: Posed::default(), shape: Shape { v: verts, e: edges, flat: c.flat != 0 }, frame: 0 })
+                   posed: Posed::default(), shape: Shape { v: verts, e: edges, dots: c.n_points, flat: c.flat != 0 }, frame: 0 })
     }
 
     /// The scene, then the effect over it into the window. `dt`: how far past `s` to carry it.
@@ -314,7 +318,7 @@ fn render(c: Config, state: Arc<Triple<State>>, stop: Arc<AtomicBool>, log: Arc<
             }
         };
         if c.realtime != 0 {
-            *said.lock().unwrap() = realtime(c.hz);
+            *said.lock().unwrap() = realtime(c.rate);
         }
         // kept here and handed over at the end, so the loop takes no lock and grows no buffer
         let mut shown: Vec<Shown> = Vec::with_capacity(1 << 17);

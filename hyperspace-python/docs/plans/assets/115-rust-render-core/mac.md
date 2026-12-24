@@ -20,7 +20,8 @@ thread's timer). `late` counts frames over 1.5 periods of the rate judged agains
 | loop:stall | 595 | 8.3 / 14.7 / 22.6 | 13.6 % | 8.3 / 14.7 / 22.6 | 8.3 / 14.7 / 22.6 | 1.7 | – |
 | carry:stall | 578 | 8.3 / 17.3 / 21.2 | 15.9 % | 8.3 / 17.4 / 21.4 | 19.7 / 37.4 / 38.7 | 1.2 | – |
 
-The same, 3 runs, with a real-time thread:
+The same, 3 runs, with a real-time thread (its schedule asked for a 60 Hz period, not 120: a
+fault of the spike, since fixed; so too in part 2):
 
 | cell | frames | interval ms p50 / p99 / worst | late | motion age | params age | CPU p50 | read ms p50 / p99 / worst |
 |---|---|---|---|---|---|---|---|

@@ -16,8 +16,10 @@ part of the app."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -28,8 +30,26 @@ from .load import LOADS
 ROOT = Path(__file__).resolve().parents[2]
 CELLS = [f"{arm}:{load}" for load in ("idle", "worker", "hog", "hold", "stall")
          for arm in ("loop", "carry")]
+UP_AND_DOWN_S = 100.0     # a run's launch, warm-up and end, past the seconds it measures
 HEAD = ("cell", "frames", "interval ms p50 / p99 / worst", "late", "motion age", "params age",
         "CPU p50", "read ms p50 / p99 / worst")
+
+
+def finished(cmd: list[str], within: float, env: dict[str, str]) -> str:
+    """`cmd` run to its end, or stopped after `within` seconds; what it said on stderr. It has
+    a process group of its own, ended with it: a load's busy processes never outlive it."""
+    with tempfile.TemporaryFile("w+") as err:
+        p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
+        try:
+            p.wait(within)
+        except subprocess.TimeoutExpired:
+            print(f"stopped after {within:.0f} s", file=err, flush=True)
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+        err.seek(0)
+        return err.read()
 
 
 def pct(xs: list[float], q: float) -> float:
@@ -79,17 +99,16 @@ def main() -> None:
                 arm, load = cell.split(":")
                 out = Path(tmp) / "one.json"
                 out.unlink(missing_ok=True)
-                said = subprocess.run(
+                said = finished(
                     [sys.executable, "-m", "tools.render_spike.arms", arm, load, "--seconds", str(a.seconds),
                      "--size", *map(str, a.size), "--form", str(a.form), "--out", str(out),
                      *(["--patch", a.patch] if a.patch else []), *(["--client"] if a.client else []),
-                     *(["--vsync"] if a.vsync else ["--rate", str(a.hz)])],
-                    cwd=ROOT, env=env, capture_output=True, text=True, timeout=120, check=False)
+                     "--rate", str(a.hz), *(["--vsync"] if a.vsync else [])], a.seconds + UP_AND_DOWN_S, env)
                 one = json.loads(out.read_text()) if out.exists() else {}
                 if one.get("at"):
                     got[cell].append(one)
                 else:
-                    print(f"{cell}: no frames\n{said.stderr[-2000:]}", file=sys.stderr)
+                    print(f"{cell}: no frames\n{said[-2000:]}", file=sys.stderr)
                 print(f"-- {cell}, run {k + 1}", file=sys.stderr)
     rows = [summary(c, r, a.hz) for c, r in got.items() if r]
     print("| " + " | ".join(HEAD) + " |\n|" + "---|" * len(HEAD))

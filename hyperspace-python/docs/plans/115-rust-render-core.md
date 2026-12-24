@@ -42,7 +42,10 @@ could change this is left, a show with its devices attached.
   process's work, where Python's main-thread loop kept 120 [M]. The cause is unknown [?].
   On its own 120 Hz timer it held (p99 10 ms, worst 17) [M], though that times the swaps,
   not what reached the glass. A real build would have to pace itself by a display link.
-- **Real-time scheduling changed nothing** [M]. Leave it out.
+- **Real-time scheduling showed no gain** [M], but its display-paced runs asked macOS for a
+  60 Hz period where 120 was meant (since fixed in the spike). The one run with the right
+  period, on the thread's own timer, was no better either (p99 10.9 ms against 10.3). Leave
+  it out.
 - **The net thread's gain is smaller here.** A read of today's engine takes 3.4 ms at the
   median and 12.5 at p99, against 0.4 and 1.6 [M].
 

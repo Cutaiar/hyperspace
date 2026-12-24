@@ -6,6 +6,8 @@ use crate::State;
 pub struct Shape {
     pub v: Vec<[f64; 4]>,
     pub e: Vec<[u32; 2]>,
+    /// how many of `v`, from the first, are dotted
+    pub dots: usize,
     pub flat: bool,
 }
 
@@ -114,7 +116,7 @@ impl Posed {
         }
 
         self.order.clear();
-        self.order.extend(pd.iter().enumerate().map(|(i, &d)| (d, i as u32)));
+        self.order.extend(pd.iter().take(sh.dots).enumerate().map(|(i, &d)| (d, i as u32)));
         self.order.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         self.points.clear();
         self.p_top = 0.0;
