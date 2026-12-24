@@ -147,7 +147,7 @@ def run(script, out: Path, every: int = 2, home: Path | None = None, settle: int
     ui.Panel.draw = first_draw    # DEBT: tools-drive-in-process-panel
     glfw.swap_buffers = captured
     glfw.destroy_window = destroyed
-    sys.argv = sys.argv[:1]         # app.main parses its own flags: these were this tool's
+    sys.argv = [*sys.argv[:1], "--panel", "here"]   # app.main's flags: the panel drawn where it is patched
     try:
         app.main()
     finally:

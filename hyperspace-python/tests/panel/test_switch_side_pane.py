@@ -7,6 +7,7 @@ import pytest
 from imgui_bundle import imgui
 from support.graph_edit import panel_edit
 from support.ui_shell import answered, build_rig, frame
+from support.wire import heard
 
 from hyperspace import graphmodel, ui, ui_client, ui_graph
 
@@ -35,7 +36,8 @@ def test_a_chip_sets_the_switchs_select_by_choice(rig, monkeypatch):
     n = _switch(rig)
     pid = n.words.switch
     client = ui_client.of(rig.panel)
-    assert client.base(pid) == 1
+    assert heard(client, lambda: client.base(pid)) == 1
+    assert not heard(client, lambda: client.view(pid)).placeholder     # its chips' choices read
     chip = ui.lit_chip
     lit = {}
 

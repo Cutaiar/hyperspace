@@ -125,11 +125,16 @@ def channels(panel) -> dict:
 def folder(panel) -> dict:
     """The media folder as the library reads it (`PanelClient.media_files`):
     whether there is one and a shared half, and the stills and clips of its
-    last scan, kept until the scan moves."""
+    last scan, kept until the scan moves; while a newer scan's read is on
+    its way, the last answer."""
     st = _state(panel)
     client = ui_client.of(panel)
     key, rows = st.get("files", (None, []))
     got = client.media_files(since=key) if client is not None else None
+    if got is None:
+        got = st.get("files_said")
+    else:
+        st["files_said"] = {**got, "entries": None}
     if got is None or not got["folder"]:
         return {"folder": False, "shared": False, "key": None, "entries": [], "local": None}
     if got["entries"] is not None:
@@ -339,10 +344,14 @@ MISSING_ID = "media.missing"       # its imgui id on the footer
 
 def missing_now(panel, now: float) -> dict[str, list[str]]:
     """The channels whose bins name ids this Mac lacks, by channel, asked at
-    most once a `MISSING_EVERY_S` (the footer draws every frame) and held between."""
+    most once a `MISSING_EVERY_S` (the footer draws every frame) and held between;
+    a read with no answer yet is held as nothing."""
     st = _state(panel)
     at, got = st.get("missing", (None, {}))
     if at is None or now - at >= MISSING_EVERY_S or now < at:
+        client = ui_client.of(panel)
+        if client is not None and client.media() is None:
+            return got                  # not heard yet, or refused: nothing kept, asked again
         chans = channels(panel)
         got = {c: ch["missing"] for c, ch in chans.items() if ch["missing"]}
         st["missing"] = (now, got)
@@ -444,13 +453,13 @@ def hint(status: str) -> str:
 def _thumb(panel, it: Item, dl, p0, p1, wants: list[str]) -> None:
     """A library item's thumbnail into the box p0–p1, aspect kept (the
     picture by name, `thumb`); a dark box with the item's kind until it is
-    there, its id then asked for (`wants`)."""
+    there. Its id is asked for (`wants`) every frame it is drawn: a panel in
+    a process of its own holds only the pictures asked for in the last one."""
     client = ui_client.of(panel)
     tex = None
     if it.kind != "live" and client is not None:
         tex = client.picture("thumb", it.sid)
-        if tex is None:
-            wants.append(it.sid)
+        wants.append(it.sid)
     if tex is None:
         dl.add_rect_filled(p0, p1, ui.u32(DEAD), 4.0)
         imgui.push_font(ui._FONTS["micro"], ui.FONT_MICRO)
@@ -502,7 +511,7 @@ def _poll_jobs(panel, st: dict) -> None:
     Mac, the first picked once it lands) and a copy's (its new shared id said)."""
     client = ui_client.of(panel)
     dlg = st.get("dialog")
-    if dlg is not None:
+    if dlg is not None and _heard(panel):   # else its answer taken once the folder is heard
         try:
             ready = dlg.ready()
         except Exception:  # noqa: BLE001 — a dialog that died is a dialog closed
@@ -677,12 +686,23 @@ def paste(panel) -> None:
     st["paste"] = _off_thread(_clipboard_job, files["local"])
 
 
+def _heard(panel) -> bool:
+    """Has the panel heard what `intake` reads: the channels and the folder?"""
+    client = ui_client.of(panel)
+    if client is None:
+        return True
+    folder(panel)
+    return client.media() is not None and "files_said" in _state(panel)
+
+
 def poll_intake(panel) -> None:
     """Once a frame: the files dropped on the panel window (`on_drop`) and
     those the engine handed this panel from an output window
     (`PanelClient.take_dropped`), then a finished paste, go in."""
     st = _state(panel)
     client = panel.__dict__.get("client")
+    if not _heard(panel):
+        return                          # the channels or the folder not heard yet: taken in later
     take = getattr(client, "take_dropped", None)
     handed = take() if take is not None else []
     if DROPPED or handed:

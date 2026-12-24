@@ -15,6 +15,7 @@ from support.analyzer import feed
 from support.meta_controller import DESK
 from support.node_desk import K1, K2, K3, pick_node, rig  # noqa: F401
 from support.pad_learn import ScriptedPad
+from support.wire import heard
 
 import hyperspace.gamepad as gp
 from hyperspace import (
@@ -64,7 +65,7 @@ from ._7 import (
 def here(panel) -> bool:
     """Does the pad the panel draws read the deck it shows (the pad read's ``here``)?"""
     c = ui_client.of(panel)
-    return c.api.pad(c.me)["here"]
+    return heard(c, lambda: c.api.pad(c.me))["here"]
 
 
 def at(deg: float, r: float = 1.0) -> tuple[float, float]:

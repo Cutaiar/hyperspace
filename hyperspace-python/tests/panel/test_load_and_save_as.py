@@ -12,6 +12,7 @@ import pytest
 from imgui_bundle import imgui
 from support.save_live import _graph
 from support.ui_shell import build_rig, rig  # noqa: F401 — the headless panel fixture
+from support.wire import heard
 
 from hyperspace import loadable, ui_client, ui_graph, ui_loadable
 from hyperspace.library import LOADABLE
@@ -36,6 +37,13 @@ def _values(reg) -> dict:
 
 def _naming(r):
     return ui_loadable._state(r.panel).get("naming")
+
+
+def _strip_heard(r) -> None:
+    """The loaded patch as the strip reads it every frame, its answer in: a
+    save the person presses on a drawn panel finds it so."""
+    client = ui_client.of(r.panel)
+    heard(client, lambda: client.library(LOADABLE, dirty=False))
 
 
 def _duplicated(r) -> str | None:
@@ -127,6 +135,7 @@ def _nothing_loaded(tmp_path, monkeypatch):
     with build_rig(tmp_path) as r:
         lib = r.panel.library
         assert lib.current(LOADABLE) is None
+        _strip_heard(r)
         name = _duplicated(r)
         assert name is not None and "/" not in name and name.startswith("PATCH ")
         assert lib.path_of(LOADABLE, name).parent == lib.home / "loadable"
@@ -153,6 +162,7 @@ def _dialog(tmp_path, monkeypatch):
 
         ui_dialog.use(type("StandIn", (), {"save_file": staticmethod(Dialog)})())
         try:
+            _strip_heard(r)
             ui_browse.open_save(r.panel)
             assert asked["at"] == f"{lib.home / 'loadable' / FOLDER}/"
             assert ui_browse.is_saving(r.panel) and not ui_browse.is_loading(r.panel)
@@ -253,6 +263,7 @@ def _location_names(tmp_path, monkeypatch):
         assert save_name(base, base.parent / "installs" / "x.json") is None
         # a new folder made in the dialog: saved there, loaded, on a pad
         (base / "new era").mkdir(parents=True)
+        _strip_heard(r)
         assert ui_browse.save_at(r.panel, base / "new era" / "opener.json") == "new era/opener"
         ui_client.frame(r.panel)                    # the save lands in the next frame
         assert lib.current(LOADABLE) == "new era/opener"
@@ -568,7 +579,9 @@ def _the_pad_lights_while_edited(tmp_path, monkeypatch):
         assert said[ui_loadable.PAD_KEY] == ("SAVE", False)   # saved: nothing to say
 
         r.reg["shape.1.bright"].set(0.37)
-        d.run(d.wait(int(ui_loadable.LIST_POLL * 60) + 4))   # edited is on the poll cadence
+        # the edited mark is on the poll cadence, and a panel in its own process answers a
+        # poll from its mirror: the edit shows at the poll after the one that asked for it
+        d.run(d.wait(2 * int(ui_loadable.LIST_POLL * 60) + 4))
 
         assert said[ui_loadable.PAD_KEY] == ("SAVE", True)
 

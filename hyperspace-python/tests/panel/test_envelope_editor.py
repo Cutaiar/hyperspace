@@ -43,7 +43,8 @@ def editor(tmp_path):
         imgui.set_next_window_size(imgui.ImVec2(800, 400))
         imgui.begin("editor")
         s = ui_client.of(panel).sequencer()
-        ui_env.editor(panel, s["envs"]["voices"][0], 1, 700.0, 250.0)
+        if s is not None:       # a panel in its own process: drawn once the read is in
+            ui_env.editor(panel, s["envs"]["voices"][0], 1, 700.0, 250.0)
         imgui.end()
         imgui.render()
 

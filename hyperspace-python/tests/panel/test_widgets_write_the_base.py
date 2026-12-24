@@ -20,6 +20,7 @@ from support.ui_shell import (
     frame,
     with_instances,
 )
+from support.wire import heard, settled
 from ui_driver import Driver
 
 from hyperspace import graphmodel, tapers, ui, ui_client, ui_kit, ui_pattern, ui_routing
@@ -102,7 +103,7 @@ def _faces_input(tmp_path, monkeypatch):
         p = faces.reg["pattern.1.mod.0"]
         p.modulate(0.2)
         faces.reg.apply()
-        faces.frame()
+        settled(faces.panel, faces.frame)
         assert p.modulated and faces.panel.ghosts >= 1
 
 
@@ -114,12 +115,15 @@ def _macro(tmp_path, monkeypatch):
     `base -> effective` readout and a ghost."""
     with build_rig(tmp_path) as r:
         panel, reg = r.panel, r.reg
-        ids = [p["id"] for p in ui_routing._scales(panel)]
+        client = ui_client.of(panel)
+        ids = [p["id"] for p in heard(client, lambda: ui_routing._scales(panel))]
         assert "band.analyzer.gain" in ids and not any(i.startswith("macro.") for i in ids)
         assert all(reg[i].kind is Kind.CONTINUOUS and not reg[i].alias for i in ids)
-        assert {p["id"] for p in ui_routing._targets(panel)} >= {f"macro.{k}" for k in range(1, 9)}
+        targets = heard(client, lambda: ui_routing._targets(panel))
+        assert {p["id"] for p in targets} >= {f"macro.{k}" for k in range(1, 9)}
         # never the row's own target (a self-scaled push strobes)
-        assert "shape.1.bright" not in {p["id"] for p in ui_routing._scales(panel, "shape.1.bright")}
+        own = heard(client, lambda: ui_routing._scales(panel, "shape.1.bright"))
+        assert "shape.1.bright" not in {p["id"] for p in own}
         table = Bindings([
             Binding("lane@analyzer:0", "shape.1.bright", "push", 0.5),
             Binding("hand:0", "macro.2", "position"),
@@ -127,8 +131,8 @@ def _macro(tmp_path, monkeypatch):
         table.set_macros({"macro.2": {"subs": [
             {"depth": {"source": "lane@analyzer:0", "target": "shape.1.bright"}, "from": 0.0, "to": 1.0}]}})
         router = deck_of(panel).router = Router(reg, table)
-        ui_client.of(panel).frame()
-        (row, _) = ui_client.of(panel).routing()["routes"]
+        client.frame()
+        (row, _) = heard(client, client.routing)["routes"]
         assert row["scaled"] == ["macro.2"]
         router.feed("hand", [0.6])
         router.labels["hand"] = ["R height"]
@@ -146,7 +150,8 @@ def _macro(tmp_path, monkeypatch):
         reg.apply()
         ui_client.frame(panel)  # the engine's change reaches the panel's reads at its next frame
         macro = reg["macro.2"]
-        assert macro.modulated and macro.text() == "100 %" and panel._eff_text(panel._view(macro.id)) == "60 %"
+        shown = panel._eff_text(heard(client, lambda: panel._view(macro.id)))
+        assert macro.modulated and macro.text() == "100 %" and shown == "60 %"
         fmts.clear()
         frame(panel)
         assert "100 % → 60 %" in fmts                  # the strip's slider, under a performer
@@ -174,10 +179,13 @@ def _live_route_row(tmp_path, monkeypatch):
         reg.apply()
         bright = reg["shape.1.bright"]
         assert bright.modulated
-        assert ui_routing._reading_of(ui_routing._route_of(panel, graphmodel.row_key(router.table.routes()[-1]))) == pytest.approx(0.5)
+        key = graphmodel.row_key(router.table.routes()[-1])
+        route = heard(ui_client.of(panel), lambda: ui_routing._route_of(panel, key))
+        assert ui_routing._reading_of(route) == pytest.approx(0.5)
         frame(panel, "routing")
         assert panel.ghosts == 0                    # ROUTING draws no route row
-        rows(panel)                                 # the row, as GRAPH's side pane draws it
+        # the row, as GRAPH's side pane draws it, its reads in
+        settled(panel, lambda: (ui_client.frame(panel), rows(panel)))
         assert panel.ghosts == 1                    # the live bar's red hairline
         feed(router, None)                          # the analyzer's lanes let go
         reg.apply()
@@ -217,8 +225,9 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         hold(reg, {"shape.1.bright": 0.2})
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
         assert base_text != effective_text
-        v = panel._view(bright.id)
-        assert panel._performer(v) == ""                       # nothing owns it yet
+        client = ui_client.of(panel)
+        v = heard(client, lambda: panel._view(bright.id))
+        assert heard(client, lambda: panel._performer(v)) == ""     # nothing owns it yet
         shown_base, shown_effective = (s.strip() for s in panel._mod_text(v).split("→"))
         assert (shown_base, shown_effective) == (base_text, effective_text)
         line = panel._mod_line(v)
@@ -233,7 +242,7 @@ def _readout_of_a_fader(tmp_path, monkeypatch):
         reg.apply()
         ui_client.frame(panel)  # the engine's change reaches the panel's reads at its next frame
         v = panel._view(bright.id)
-        performer = panel._performer(v)
+        performer = heard(client, lambda: panel._performer(v))
         assert "hand 0" in performer and "+0.3" in performer
         base_text, effective_text = bright.fmt(bright.base), bright.fmt(bright.value)
         line = panel._mod_line(v)                              # the push moved the effective
@@ -515,6 +524,7 @@ def _a_mode_chip(faces, monkeypatch):
 def _prev_and_next(faces, monkeypatch):
     p = faces.reg["pattern.1.mode"]
     p.set(len(ui_pattern.MODES) - 1)
+    faces.frame()                   # the engine's change reaches the panel's reads at its next frame
     faces.click("next.pattern.1.mode")
     assert p.base == 0
     faces.click("prev.pattern.1.mode")
@@ -562,4 +572,5 @@ CHIPS = {
 @pytest.mark.parametrize("case", CHIPS)
 def test_the_faces_page_chips_write_the_pattern_base_as_one_step(case, tmp_path, monkeypatch):
     with faces_page(tmp_path, monkeypatch) as faces:
+        settled(faces.panel, faces.frame)           # the chips' reads in, as a pane open a frame before
         CHIPS[case](faces, monkeypatch)

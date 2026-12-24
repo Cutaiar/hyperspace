@@ -2,8 +2,8 @@
 engine (`daemon`); with none, or with the app's own flags, it is the app
 (`app.run`), as it always was.
 
-    hyperspace engine start [--no-window]     # this user's engine, in the background
-    hyperspace engine start --no-panel        # …with no panel (--panel process: one of its own)
+    hyperspace engine start                   # this user's engine, in the background, with its panel process
+    hyperspace engine start --no-panel        # …with no panel (--no-window: no window, and no panel)
     hyperspace engine status                  # whether one runs: its pid, endpoint, clients, panel
     hyperspace engine stop                    # asked to quit; a signal only if it won't
     hyperspace panel restart                  # the engine's panel process, started again

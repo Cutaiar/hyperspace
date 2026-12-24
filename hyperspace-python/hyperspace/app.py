@@ -134,7 +134,6 @@ from .imgui_gl import ControlRenderer
 from .learn import Learn
 from .library import LAUNCH_SCREEN, NO_LIBRARY, Library
 from .library import home as library_home
-from .library import host_saver as library_saver
 from .media import live as media_live
 from .media import pool as media_pool
 from .media import proxy as media_proxy
@@ -2517,16 +2516,18 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--engine", action="store_true",
                    help="run as this user's engine (`hyperspace engine start` launches it): one "
                         "at a time, its control server on in the engine's folder whatever the "
-                        "device list says, and stopped by `hyperspace engine stop`")
+                        "device list says, and stopped by `hyperspace engine stop`; implied by "
+                        "--panel process, the default")
     p.add_argument("--no-window", action="store_true",
                    help="with --engine: no window is shown, neither the controls nor an output; "
                         "output 1 is drawn all the same, for a recording or a publisher")
     panelwatch.flags(p)
     args = p.parse_args(argv)
-    if args.panel == panelwatch.PROCESS and not args.engine:
-        p.error("--panel process runs the engine, whose folder the panel finds it by: give --engine "
-                "too, or `hyperspace engine start --panel process`")
-    args.panel = args.panel or panelwatch.DEFAULT_MODE
+    # --no-window shows no window, so with no --panel it starts no panel either
+    args.panel = args.panel or (panelwatch.NONE if args.no_window else panelwatch.DEFAULT_MODE)
+    # a panel process finds its engine by the engine's folder and says hello with
+    # its owner token: a launch that supervises one is this user's engine
+    args.engine = args.engine or args.panel == panelwatch.PROCESS
     if args.no_window and not args.engine:
         p.error("--no-window runs the engine: give --engine too")
     return args
@@ -2907,8 +2908,6 @@ def main(argv: list[str] | None = None) -> None:
         held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
     if drawn:
         api.draws(panel.client.me)          # the panel window here: a drop on output 1 is its
-    # a save no panel asked for (the desk's, a key's, the bank's) writes this panel's layout
-    library_saver(panel.client.layout)
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
@@ -2920,7 +2919,7 @@ def main(argv: list[str] | None = None) -> None:
     # the panel's process, when it has one: started once the frames run, watched
     # off the frame, said on the event feed and SYSTEM (`panelwatch`)
     served = getattr(device_reg.first("control"), "io", None)
-    panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder)
+    panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder, laptop=args.laptop)
                                   if served is not None else [])
     api.panels = panel_watch
     file_watch = filewatch.start()      # what stats the files hot reload watches, off the frame

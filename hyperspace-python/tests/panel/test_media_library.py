@@ -15,7 +15,7 @@ from support.media_library import FakeFolder, attach, entry, open_picker, select
 from support.ui_shell import _click, _mouse, deck_of, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
-from support.wire import inner
+from support.wire import heard, inner
 from ui_driver import Driver
 
 from hyperspace import devicesettings, ui, ui_client, ui_graph, ui_media
@@ -42,6 +42,17 @@ def _pngs(tmp_path, n):
 
 
 # ---- the bins ----
+
+def _scanned(panel) -> None:
+    """The media folder read until the panel holds its last scan: each answer
+    may name a newer scan, asked again in turn."""
+    client = ui_client.of(panel)
+    key = object()
+    for _ in range(4):
+        got = heard(client, lambda: ui_media.folder(panel))
+        if got["key"] == key:
+            return
+        key = got["key"]
 
 def _seen(panel) -> None:
     """Two panel frames: a change made to the engine directly is read by a panel
@@ -94,6 +105,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
 
     # two intakes before either lands take different cells
     first, second = _pngs(tmp_path, 2)
+    _scanned(panel)
     ui_media.intake(panel, [first])
     ui_media.intake(panel, [second])
     ui_client.frame(panel)
@@ -106,6 +118,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     settle(r)
     r.undo.clear()
     stand_in = NS(reg=r.reg, media=None)
+    heard(ui_client.of(stand_in), lambda: ui_media.channels(stand_in))   # the channels a pick is made on
     ui_media.assign(stand_in, "a", 2, "shared:loops/tunnel.mp4")
     ui_client.frame(stand_in)
     settle(r)
@@ -125,6 +138,8 @@ def test_the_tabs_list_their_own_sources(rig):
     attach(rig, folder, feeds={"ndi:Resolume": NS(status="connected"),
                                "camera:FaceTime HD Camera": NS(status="ready")})
     st = ui_media._state(rig.panel)
+    _scanned(rig.panel)
+    heard(ui_client.of(rig.panel), lambda: ui_media.items(rig.panel, 2))
     assert [i.sid for i in ui_media.items(rig.panel, 0)] == ["shared:a.png"]
     assert [i.sid for i in ui_media.items(rig.panel, 1)] == ["local:b.png",
                                                             "file:/Users/x/c.mov"]
@@ -217,7 +232,9 @@ def test_find_ndi_and_send_ask_only_when_clicked(rig, monkeypatch):
     real = ui.lit_chip
     monkeypatch.setattr(ui, "lit_chip", lambda label, on, *a, **k: (
         label.startswith("Send output 1##") or real(label, on, *a, **k)))
-    frame(rig.panel)
+    imgui.new_frame()                                # one frame: one click
+    rig.panel.draw(1 / 60, 60.0)
+    imgui.end_frame()
     monkeypatch.setattr(ui, "lit_chip", real)
     ui_client.frame(rig.panel)
     assert rig.panel.outputs[0].ndi_asked == publish.default_ndi_name(1)
@@ -255,6 +272,7 @@ def test_a_click_on_missing_media_selects_a_folded_channels_group(rig, monkeypat
 
 def test_graph_says_the_channels_missing_media_and_a_click_selects_the_first(rig, monkeypatch):
     state = attach(rig, FakeFolder())
+    heard(ui_client.of(rig.panel), lambda: ui_client.of(rig.panel).media())   # the channels as they stand
     assert ui_media.missing_now(rig.panel, 10.0) == {}
     state.assign("c", 3, "local:gone.mp4")
     state.assign("c", 4, "local:gone.mp4")              # once each
@@ -352,7 +370,9 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
         before = len(asked)
         io.add_mouse_pos_event((x0 + x1) / 2, (y0 + y1) / 2)
         io.add_mouse_wheel_event(0.0, -1.0)
-        frame(panel)
+        imgui.new_frame()                            # one frame drawn, counted alone
+        panel.draw(1 / 60, 60.0)
+        imgui.end_frame()
         ut.upload()                                  # the renderer's end of frame
         surface_media.wait_thumbs(rig.api)
         per_frame_asks.append(len(asked) - before)
@@ -368,3 +388,20 @@ def test_the_library_decodes_and_draws_only_rows_in_view(rig, tmp_path, monkeypa
     assert len(decodes) <= len(seen)                 # one per row that was drawn, once
     assert max(handed) <= surface_media.UPLOADS and max(made) <= UI_UPLOADS
     assert st["listing"][1] is listing               # not rebuilt: the scan stood still
+
+
+def test_a_row_asks_for_its_thumbnail_every_frame_it_is_drawn_picture_or_none(rig, monkeypatch):
+    attach(rig, FakeFolder([entry(f"shared:{n}.mp4") for n in "abc"]))
+    open_picker(rig)
+    frame(rig.panel)
+    client = ui_client.of(rig.panel)
+    asked: list[list[str]] = []
+    picture, ask = client.picture, client.ask_pictures
+    held = {"glo": 1, "size": [16, 9], "uv0": [0, 0], "uv1": [1, 1]}
+    monkeypatch.setattr(client, "picture", lambda kind, pid, at=None: (
+        (held if pid != "shared:c.mp4" else None) if kind == "thumb" else picture(kind, pid, at)))
+    monkeypatch.setattr(client, "ask_pictures", lambda kind, ids, play=None: (
+        asked.append(sorted(ids)) if kind == "thumb" else ask(kind, ids, play)))
+    for _ in range(3):
+        frame(rig.panel)
+    assert asked == [["shared:a.mp4", "shared:b.mp4", "shared:c.mp4"]] * 3

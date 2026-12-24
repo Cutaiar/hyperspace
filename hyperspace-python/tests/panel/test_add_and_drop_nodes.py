@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 from support.graph_edit import free_rig, panel_edit
 from support.ui_shell import frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import heard
 
 from hyperspace import (
     envelope,
@@ -108,6 +109,7 @@ def test_an_envelope_added_or_removed_is_one_undo_step_through_its_bank(bank_rig
         u, settle = bank_undo(rig, env=rig.envs)
         c = ui_client.of(rig.panel)
         depth = len(u.stack)
+        heard(c, c.sequencer)                       # the page's reading, as drawn
         n = ui_seq.add_env(rig.panel)
         c.frame()                                   # what it sent lands
         settle()

@@ -151,13 +151,18 @@ def _send(panel, cmd: Command, label: str, keys: tuple[str, ...] = (), heard=Non
 def names(panel, key: str) -> list[str]:
     """A group's patches by name, as the
     client reads them (`PanelClient.listing`), refreshed on the poll
-    cadence. A listing refused keeps the last one."""
+    cadence. A listing refused keeps the last one; with none yet (its first
+    answer on its way), none is kept and it is asked again at the next frame."""
     st = _state(panel)
     now = imgui.get_time()
     hit = st["lists"].get(key)
     if hit is None or now - hit[0] >= LIST_POLL:
         got = _listing(panel, key)
-        st["lists"][key] = hit = (now, got if got is not None else (hit[1] if hit else []))
+        if got is None:
+            if hit is None:
+                return []
+            got = hit[1]
+        st["lists"][key] = hit = (now, got)
     return hit[1]
 
 
@@ -183,7 +188,11 @@ def trashed(panel) -> list[dict]:
     if hit is None or now - hit[0] >= LIST_POLL:
         client = ui_client.of(panel)
         got = client.trash() if client is not None else None
-        st["lists"][TRASH_KEY] = hit = (now, got if got is not None else (hit[1] if hit else []))
+        if got is None:
+            if hit is None:
+                return []                       # its first answer on its way: asked again next frame
+            got = hit[1]
+        st["lists"][TRASH_KEY] = hit = (now, got)
     return hit[1]
 
 
@@ -200,7 +209,10 @@ def dirty(panel, group: str, *, polled: bool = False) -> bool:
     st, now = _state(panel), imgui.get_time()
     hit = st["dirty"].get(group)
     if hit is None or now - hit[0] >= LIST_POLL:
-        st["dirty"][group] = hit = (now, _dirty(panel, group))
+        said = _read(panel, group, fresh=True)
+        if said is None:
+            return bool(hit and hit[1])     # refused, or its first answer on its way: not kept
+        st["dirty"][group] = hit = (now, bool(said["dirty"]))
     return hit[1]
 
 
@@ -314,7 +326,12 @@ def placed(name: str, place: str | None) -> str:
 
 def _begin_save_as(panel, group: str, said: dict) -> None:
     """Open the strip's name field: on the loaded patch's name, without its
-    folder (the field's line says where it saves), empty for one with no file."""
+    folder (the field's line says where it saves), empty for one with no file.
+    The name is read at once (`PanelClient.library`'s `now`), `said` where
+    that is refused."""
+    client = ui_client.of(panel)
+    now = client.library(group, dirty=False, now=True) if client is not None else None
+    said = now if now is not None else said
     cur = said["current"]
     seed = "" if said["unsaved"] or cur is None else cur
     if group == LOADABLE:
@@ -494,16 +511,17 @@ def _saved(panel, was: str | None):
 
 
 def duplicate(panel) -> bool:
-    """Press `preset.save_new` on the panel's deck (`MetaState.save_new`: the live state
-    as a new loadable patch beside the loaded one, never over a file); once it has
-    landed, the new name is kept for the pad. False with nothing to press (why a
-    save made nothing is on the footer and under the bank)."""
+    """`save_new` with no name on the panel's deck, the save `preset.save_new`
+    presses (`MetaState.save_new`: the live state as a new loadable patch beside
+    the loaded one, never over a file), carrying this panel's layout; once it
+    has landed, the new name is kept for the pad. False with nothing to save
+    (why a save made nothing is on the footer and under the bank)."""
     client = ui_client.of(panel)
-    said = _loaded(panel)
-    if client is None or said is None or client.describe(SAVE_PARAM) is None:
+    said = _loaded(panel)               # None while not heard: the save goes all the same
+    if client is None or client.describe(SAVE_PARAM) is None:
         return False
-    return _send(panel, Command("press", SAVE_PARAM), DUPLICATE, (LOADABLE,),
-                 _saved(panel, said["current"]))
+    return _send(panel, Command("save_new", LOADABLE), DUPLICATE, (LOADABLE,),
+                 _saved(panel, said["current"] if said is not None else None))
 
 
 def save_named(panel, name: str, folder: str | None = None, *,
@@ -513,11 +531,9 @@ def save_named(panel, name: str, folder: str | None = None, *,
     `folder` one leaf in it. Once it has landed the pad says so, as `duplicate`'s
     does; refused (why is on the footer), the pad's field opens again on the
     name with `reopen`, to type another. The name sent, or None with nothing sent."""
-    said = _loaded(panel)
-    if said is None:
-        return None
+    said = _loaded(panel)               # None while not heard: the save goes all the same
     args = {"name": name} if folder is None else {"name": name, "folder": folder}
-    saved = _saved(panel, said["current"])
+    saved = _saved(panel, said["current"] if said is not None else None)
 
     def heard(reply) -> None:
         saved(reply)

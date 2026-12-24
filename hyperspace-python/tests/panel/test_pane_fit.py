@@ -19,6 +19,7 @@ from support.ui_shell import (
     page_frame,
     with_instances,
 )
+from support.wire import settled
 from ui_driver import Driver
 
 from hyperspace import (
@@ -27,6 +28,7 @@ from hyperspace import (
     kinect,
     playlist,
     ui,
+    ui_client,
     ui_graph,
     ui_kinect,
     ui_loadable,
@@ -485,17 +487,23 @@ def _module_strips(tmp_path, monkeypatch, width):
         modules = [g for g in lib.groups() if g not in lib.kinds and g not in NO_PRESETS]
         assert "view" in modules and "pattern" in modules
         groups = [*modules, LOADABLE]
-        imgui.new_frame()
-        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
-        imgui.set_next_window_size(
-            imgui.ImVec2(width + 2 * imgui.get_style().window_padding.x, 800))
-        imgui.begin("strips", None, imgui.WindowFlags_.no_scrollbar)
-        avail = imgui.get_content_region_avail().x
-        right = imgui.get_cursor_screen_pos().x + avail
-        for group in groups:
-            ui_loadable.strip(panel, group)
-        imgui.end()
-        imgui.end_frame()
+        at: dict[str, float] = {}
+
+        def draw() -> None:
+            ui_client.frame(panel)          # first, as `Panel._draw` runs it: the strips' reads come in
+            imgui.new_frame()
+            imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+            imgui.set_next_window_size(
+                imgui.ImVec2(width + 2 * imgui.get_style().window_padding.x, 800))
+            imgui.begin("strips", None, imgui.WindowFlags_.no_scrollbar)
+            at["avail"] = imgui.get_content_region_avail().x
+            at["right"] = imgui.get_cursor_screen_pos().x + at["avail"]
+            for group in groups:
+                ui_loadable.strip(panel, group)
+            imgui.end()
+            imgui.end_frame()
+        settled(panel, draw)
+        avail, right = at["avail"], at["right"]
         assert avail == pytest.approx(width)
         rects = _rects(panel)
         for group in groups:

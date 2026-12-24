@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 from support.loadable import have_channels
 from support.ui_shell import build_rig, frame
+from support.wire import heard
 from ui_driver import Driver
 
 from hyperspace import graph as G
@@ -88,6 +89,7 @@ def test_a_drop_with_no_channel_makes_one(tmp_path):
         r.loaded_patch.graph.land(bare, bare.to_json())
         assert list(r.reg.media.channels) == []
         r.panel.media = type("M", (), {"folder": Folder(), "state": r.reg.media})()
+        heard(ui_client.of(r.panel), lambda: ui_media._heard(r.panel))    # what a drop reads, in
         assert ui_media.intake(r.panel, [str(png)]) == ui_media.MAKING_CHANNEL
         ui_client.frame(r.panel)                     # the channel lands in the next slot
         assert list(r.reg.media.channels) == ["a"]

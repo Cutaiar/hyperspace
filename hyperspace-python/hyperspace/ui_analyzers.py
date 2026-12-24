@@ -251,7 +251,8 @@ def _presets(panel, client, ident: str) -> None:
             ui_loadable._begin_naming(panel, key, "")
     imgui.same_line()
     if ui.chip(f"as##{ident}"):
-        ui_loadable._begin_naming(panel, key, cur or "")
+        now = client.band_patch(ident, now=True)       # the field's name, read at once
+        ui_loadable._begin_naming(panel, key, (now["patch"] if now is not None else cur) or "")
 
 
 def _open(client, ident: str, name: str) -> None:

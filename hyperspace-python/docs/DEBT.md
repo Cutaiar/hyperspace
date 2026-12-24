@@ -237,25 +237,18 @@ fix deletes the entry and its pointers.
 - **The proper fix:** the meta controller's pushes take a label from their caller, and the control API passes `<client>: <label>`, keeping the words the board's ⌘Z line says.
 - **Cost while it stays:** with two panels on one engine the meta stack does not say which panel moved a player; no other role may send these verbs.
 
-### layout-saver-by-host
+### panel-first-open-placeholders
 
-- **Where:** `hyperspace/library.py:host_saver`, `saving`, `written_layout`; `hyperspace/app.py:main` (its `library_saver` call)
-- **What it does now:** a save writes the layout of the client that saved it only where its batch carries one: GRAPH's save as patch (``save_patch``) sends the panel's positions of the group's nodes, and the engine writes them (`library.carried` under `saving`). Every other save (the desk's two-handed save, ⇧F, the meta controller's own save of its GRAPH positions, `MetaState.to_meta`, and the other saves landing through the control API: the strips' and the deck row's `save`, `save_as`, `save_new`, a `press` of `preset.save_new`) writes the layout of the host's panel, `app.main`'s, set by `host_saver`, read in process through the object itself.
-- **The proper fix:** every saving verb's batch carries the saving client's layout (or names that the client has none), as ``save_patch`` does; the engine writes that, so the layout never has to be read out of a panel's process, and `host_saver` goes.
-- **Cost while it stays:** with a second panel in the process, a save the second panel causes by any road but GRAPH's save as patch (its own save chips included), and the meta controller's positions whoever moved them, write the first panel's positions; and a panel in another process (`hyperspace panel`) cannot have its layout saved by those roads.
-
-### panel-first-reads-wait
-
-- **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`
-- **What it does now:** a panel in its own process answers a read it has asked before from its mirror at once, but the first ask of a read (a param's description and values, a section's reads), and the ask of one not asked for `LAPSE_FRAMES` (a listing, the trash or the edited dot read on a poll's cadence, whose kept answer is as old as its last ask), waits for its answer, a round trip of up to an engine frame each. Measured on Linux against an engine at 60 Hz: opening the SEQ page the first time asks 73 such reads (a description and its values asked together, `BESIDE`) and takes about 1.3 s, OUTPUT 23 and about 0.4 s, SYSTEM 7 and about 0.1 s; warm, a frame of any of them takes 1–3 ms and sends one request. A load or a gap does not wait: the last description is used, marked provisional, until the fresh one arrives.
-- **The proper fix:** a page's first reads asked together: a `ParamView` that draws while its description is on its way (a placeholder widget for a frame), or a page that names its ids before it draws, so a frame's first asks are one request.
-- **Cost while it stays:** the first visit to a page full of params stalls the panel's own window for up to a second or so (never the engine's frames); a visit within `FORGET_FRAMES` (about ten seconds) is free.
+- **Where:** `hyperspace/surface/wire/remote.py:RemoteSurface._read`, `hyperspace/ui_client.py:placeholder`
+- **What it does now:** a panel in its own process never waits for a read while it draws: a read its mirror lacks answers "not yet" and is asked with the frame's other first asks once the frame is drawn. So a section's first open, and a page come back to after `LAPSE_S`, draws its reads as nothing until their answers come, a frame later: a param as an unlabelled, empty continuous control (whatever its kind), a listing empty, a reading's block not drawn. A read a page asks only once another's answer is in (a description's family after the HANDS reading, a folder's listing after the library's) waits a frame more, so a section fills in over as many frames as its reads are deep (up to four in the cloud's wire tests: GRAPH and HANDS).
+- **The proper fix:** read a section's reads ahead before it opens (on hover over its chip, or the sections' descriptions as the panel connects), so the first frame it draws already holds them.
+- **Cost while it stays:** a section's first open fills in over a few frames (16–80 ms), its controls drawn empty, and in the wrong shape for an enum or a toggle, until their descriptions come. The panel's frame never stalls for it.
 
 ### two-panel-hosts
 
 - **Where:** `hyperspace/app.py:main` (the in-process panel's window, imgui context, `ControlRenderer` and frame), `hyperspace/panelmain.py:main`, `_monitor`
-- **What it does now:** the control window has two hosts: `app.main` draws the panel in the engine's own process (`--panel here`, the default), and `panelmain.main` in a process of its own. Each makes its own imgui context, backend and frame loop.
-- **The proper fix:** one panel host, the panel's own process, once the owner chooses it as the default; `app.main` then draws no panel and the in-process road goes.
+- **What it does now:** the control window has two hosts: `app.main` draws the panel in the engine's own process (`--panel here`, the rollback), and `panelmain.main` in a process of its own (`--panel process`, the default). Each makes its own imgui context, backend and frame loop.
+- **The proper fix:** one panel host, the panel's own process: `app.main` draws no panel and the in-process road goes, once the Mac check has passed (plan 114).
 - **Cost while it stays:** a change to how the panel's window or frame is set up (error recovery, fonts, a backend flag) is made twice; and the panel's own process opens its window where it was kept, else on the config's `output.control_monitor` (`panelmain._monitor`), never where the display rows put the controls (`displays.Wanted.control`), which are the engine's.
 
 ### tools-drive-in-process-panel
@@ -263,7 +256,7 @@ fix deletes the entry and its pointers.
 - **Where:** `tools/app_driver.py`, `tools/control_shots.py`, `tools/backfill_thumbnails.py`; the scripts `app_driver.py` runs (`tools/drive_*.py`, `tools/flight_video.py`)
 - **What it does now:** each replaces `ui.Panel.draw` inside `app.main` to step a script or take a picture, so it needs the panel drawn in the engine's process. Some also reach engine objects through that panel: scripts load patches with `panel.library.loaded_patch` and replace `panel.devices.get`; `control_shots.py` modulates the registry, feeds the analyzer's ring and adds routes to the router; `backfill_thumbnails.py` calls `Library.want_thumb`.
 - **The proper fix:** `app_driver.py` starts an engine with `--no-panel` and drives a panel process through `panelmain.PanelHost(keys=…)`, as `tests/support/driven_panel.py` does; scripts load patches through the panel's client; the engine writes output 1's frames where the tool asks; a verb takes a thumbnail, so `backfill_thumbnails.py` needs no panel; `control_shots.py` and the scripts that hand in a stand-in device set it up in the engine's process.
-- **Cost while it stays:** none of these tools shows the panel process's own behaviour (its pacing, its wire, its pictures), and none runs once the in-process panel is gone.
+- **Cost while it stays:** none of these tools shows the panel process's own behaviour (its pacing, its wire, its pictures), and none runs once the in-process panel is gone. `tools/panel_harness.py` drives a panel process beside them; its scripts take `(d, panel, h)`, and `app_driver.py`'s scripts do not run on it.
 
 ### panel-local-client
 
