@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from hyperspace import apc40, ui, ui_nav
+from hyperspace import apc40, navtable, ui, ui_nav
 from hyperspace.routing import FILE, Binding, Bindings
 from tools.migration import bindings as M
 
@@ -48,11 +48,11 @@ def test_an_old_tables_navigation_rows_move_to_the_panels_file(tmp_path):
     before = path.read_bytes()
     refused = Bindings.load(path)
     assert refused.refused and "run tools/migrate_library.py" in refused.error
-    assert path.read_bytes() == before and not (tmp_path / ui_nav.FILE).exists()
+    assert path.read_bytes() == before and not (tmp_path / navtable.FILE).exists()
 
     move, said, problems = M.survey(tmp_path)
     assert move is not None and not problems
-    assert said[0].startswith(f"bindings.json: bindings.json (16) → {M.SCHEMA} and {ui_nav.FILE}")
+    assert said[0].startswith(f"bindings.json: bindings.json (16) → {M.SCHEMA} and {navtable.FILE}")
     assert "moved key:H → ui.panel to the panel's table" in move.notes
     assert any(n.startswith("dropped pad:MENU → ui.cheatsheet (momentary)") for n in move.notes)
     assert "dropped key:SLASH → ui.cheatsheet (the key is unassigned)" in move.notes
@@ -60,7 +60,7 @@ def test_an_old_tables_navigation_rows_move_to_the_panels_file(tmp_path):
     assert (tmp_path / "bindings.json.bak-v16").read_bytes() == before
     # the panel's file holds the differences alone: the owner's button, and the factory
     # rows the old table was without or holds the key of, switched off
-    wrote = json.loads((tmp_path / ui_nav.FILE).read_text())["bindings"]
+    wrote = json.loads((tmp_path / navtable.FILE).read_text())["bindings"]
     assert [(d["source"], d["target"], d.get("enabled", True)) for d in wrote] == [
         ("note:0:52", "ui.page", True), ("key:1", "ui.tab.0", False),
         (f"note:0:{apc40.N_DETAIL}", "ui.cheatsheet", False)]
@@ -69,10 +69,10 @@ def test_an_old_tables_navigation_rows_move_to_the_panels_file(tmp_path):
     # the engine reads its rows, and none of the panel's
     t = Bindings.load(path)
     assert not t.refused and t.error == ""
-    assert not [b for b in t.bindings if b.target.startswith("ui.") and b.target in ui_nav.TARGETS]
+    assert not [b for b in t.bindings if b.target.startswith("ui.") and b.target in navtable.TARGETS]
     assert [b.target for b in t.bindings if b.source == "key:1"] == ["shape.1.plane.XY"]
     # the panel reads its own, as the old table had them
-    nav = ui_nav.Table.load(tmp_path / ui_nav.FILE)
+    nav = navtable.Table.load(tmp_path / navtable.FILE)
     assert nav.said == ""
     got = {r.source: (r.target, r.op, r.layer, r.feedback) for r in nav.rows if r.enabled}
     assert got["key:H"] == ("ui.panel", "toggle", None, None)
@@ -100,15 +100,15 @@ def test_an_old_tables_navigation_rows_move_to_the_panels_file(tmp_path):
 
 def test_a_panel_file_already_there_keeps_its_rows_and_is_backed_up(tmp_path):
     _old_home(tmp_path)
-    there = tmp_path / ui_nav.FILE
-    mine = ui_nav.dumps([ui_nav.Row("key:H", "ui.cheatsheet", "toggle")])
+    there = tmp_path / navtable.FILE
+    mine = navtable.dumps([navtable.Row("key:H", "ui.cheatsheet", "toggle")])
     there.write_text(mine)
     move = M.plan(tmp_path)
     assert move is not None and "kept navigation.json's own row on key:H over ui.panel" in move.notes
     assert not M.write(move)
-    assert (tmp_path / f"{ui_nav.FILE}.bak-v1").read_text() == mine
-    rows = ui_nav.Table.load(there).rows
-    assert rows[0] == ui_nav.Row("key:H", "ui.cheatsheet", "toggle")
+    assert (tmp_path / f"{navtable.FILE}.bak-v1").read_text() == mine
+    rows = navtable.Table.load(there).rows
+    assert rows[0] == navtable.Row("key:H", "ui.cheatsheet", "toggle")
     assert [r for r in rows if r.source == DEVICE_ON]
     assert DEVICE_ON not in there.read_text()          # the factory's own: not written
 
@@ -122,9 +122,9 @@ def test_a_table_whose_navigation_rows_are_the_factorys_makes_no_panel_file(tmp_
     path.write_text(json.dumps(doc))
     move, said, problems = M.survey(tmp_path)
     assert move is not None and not problems and move.nav_text is None
-    assert ui_nav.FILE not in said[0]
-    assert not M.write(move) and not (tmp_path / ui_nav.FILE).exists()
-    assert ui_nav.Table.load(tmp_path / ui_nav.FILE).rows == ui_nav.factory()
+    assert navtable.FILE not in said[0]
+    assert not M.write(move) and not (tmp_path / navtable.FILE).exists()
+    assert navtable.Table.load(tmp_path / navtable.FILE).rows == navtable.factory()
 
 
 def test_an_old_midi_map_machine_gets_the_panels_factory_keys(tmp_path):
@@ -133,7 +133,7 @@ def test_an_old_midi_map_machine_gets_the_panels_factory_keys(tmp_path):
          "mode": "trigger"}]}))
     move = M.plan(tmp_path)
     assert move is not None and not M.write(move)
-    rows = {r.source: r.target for r in ui_nav.Table.load(tmp_path / ui_nav.FILE).rows
+    rows = {r.source: r.target for r in navtable.Table.load(tmp_path / navtable.FILE).rows
             if r.enabled}
     assert rows["key:H"] == "ui.panel" and rows[DEVICE_ON] == "ui.panel"
     assert rows["key:0"] == "ui.tab.9"

@@ -118,7 +118,6 @@ def _host(log: list[str], *, pad_on=True, pressed=(), held=(), super_=False, sti
         keys=keys, mouse=Stub("mouse", log), output=Stub("output", log, bg_alpha=0.5, dim=0.4),
         renderer=renderer, stage=app.Stage(), reloader=Stub("reloader", log, runtime_error="x"),
         draw_render=lambda dt: log.append("render.draw"),
-        draw_panel=lambda dt, fps: log.append("panel.draw"),
         restart=lambda: log.append("restart"), quit=lambda: log.append("quit"),
         devices=rig, dream_io=None, undo=Stub("undo", log), media=Stub("media", log),
         world=Stub("world", log),
@@ -160,7 +159,7 @@ ORDER = [
     "view.integrate", "shape.reroot",                # the turn; a fractal's view re-rooted
     "world.sync", "world.frame",                     # every node placed, puppets, physics
     "audio.controls",                                # the renderer's bands: the desk's analyzer's
-    "render.draw", "panel.draw",                     # the two windows
+    "render.draw",                                   # the render windows
 ]
 
 

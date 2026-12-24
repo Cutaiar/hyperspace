@@ -162,3 +162,18 @@ def test_a_supervised_panel_hears_its_supervisor_go_when_its_stdin_ends():
     heard = []
     panelmain._until_eof(io.StringIO("anything the supervisor wrote"), lambda: heard.append(True))
     assert heard == [True]
+
+
+@pytest.mark.parametrize("supervised", [True, False], ids=["supervised", "by-hand"])
+def test_closing_the_window_quits_the_engine_only_for_its_supervised_panel(
+        tmp_path, gl_window_ok, monkeypatch, supervised):
+    quits = []
+    served = Served(tmp_path / "home", entry={"owner": True}, meta=True,
+                    quit=lambda: quits.append(True)).start(hz=240)
+    try:
+        host = panelmain.PanelHost(served.dir, supervised=supervised, keys=lambda win, panel: None)
+        monkeypatch.setattr(panelmain.glfw, "window_should_close", lambda win: host.frames >= 5)
+        assert panelmain.main(["--dir", str(served.dir)], host=host) == panelmain.CLOSED
+        assert quits == ([True] if supervised else [])
+    finally:
+        served.close()

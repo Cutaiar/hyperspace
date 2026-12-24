@@ -214,18 +214,16 @@ def test_a_front_request_is_sent_on_to_a_running_panel_alone():
     assert r.w.front()
     r.w.step()
     assert r.signals == [(1000, panelwatch.FRONT_SIGNAL)]
-    assert not Watch(panelwatch.HERE).front()
+    assert not Watch(panelwatch.NONE).front()
 
 
 def test_where_no_process_is_watched_nothing_starts_and_a_restart_says_why():
-    for mode, words in ((panelwatch.HERE, panelwatch.NO_PROCESS_WORDS),
-                        (panelwatch.NONE, panelwatch.NO_PANEL_WORDS)):
-        w = Watch(mode, spawn=lambda *a, **k: pytest.fail("started"))
-        w.start()
-        assert w.restart() == words and w.thread is None
-        got = w.read()
-        assert got["mode"] == mode and got["state"] == mode and not got["bad"]
-        w.close()
+    w = Watch(panelwatch.NONE, spawn=lambda *a, **k: pytest.fail("started"))
+    w.start()
+    assert w.restart() == panelwatch.NO_PANEL_WORDS and w.thread is None
+    got = w.read()
+    assert got["mode"] == got["state"] == panelwatch.NONE and not got["bad"]
+    w.close()
 
 
 def test_the_frame_moves_what_the_thread_saw_onto_the_event_feed_and_the_log():
@@ -294,9 +292,9 @@ def test_panel_restart_asks_then_waits_until_its_own_restart_is_carried_out(caps
 
 def test_panel_restart_refused_or_gone_again_is_said_and_exits_1(capsys, monkeypatch):
     monkeypatch.setattr(cli, "PANEL_LOOK_S", 0.0)
-    no = cli.wire().EngineError("refused", panelwatch.NO_PROCESS_WORDS)
+    no = cli.wire().EngineError("refused", panelwatch.NO_PANEL_WORDS)
     assert cli.panel_restart(FakeEngine([no])) == cli.REFUSED
-    assert panelwatch.NO_PROCESS_WORDS in capsys.readouterr().err
+    assert panelwatch.NO_PANEL_WORDS in capsys.readouterr().err
     eng = FakeEngine([{"state": "running", "asked": 1, "answered": 0, "line": ""},
                       {"state": "waiting", "asked": 1, "answered": 1, "line": "crashed (exit 1)"}])
     assert cli.panel_restart(eng) == cli.REFUSED
@@ -363,8 +361,8 @@ def test_the_engine_and_the_app_take_the_panels_place_alike():
     assert plain.panel == panelwatch.DEFAULT_MODE == panelwatch.PROCESS
     assert plain.engine                                   # its panel finds the engine's folder
     assert app._args(["--panel", "process"]).engine
-    here = app._args(["--panel", "here"])
-    assert here.panel == panelwatch.HERE and not here.engine
+    with pytest.raises(SystemExit):
+        app._args(["--panel", "here"])                    # the engine draws no panel
     assert app._args(["--no-panel"]).engine is False
     windowless = app._args(["--engine", "--no-window"])
     assert windowless.panel == panelwatch.NONE            # no window shown: no panel started either
@@ -494,7 +492,7 @@ def test_a_panel_process_re_classes_its_key_reader_rows_and_layout_and_builds_th
         tmp_path, monkeypatch):
     from types import SimpleNamespace as NS
 
-    from hyperspace import panelmain, ui, ui_client, ui_keys, ui_nav
+    from hyperspace import navtable, panelmain, ui, ui_client, ui_keys
 
     host = panelmain.PanelHost(tmp_path)
     host.reader = ui_keys.Reader(None, get_key=lambda w, k: 0)
@@ -503,12 +501,12 @@ def test_a_panel_process_re_classes_its_key_reader_rows_and_layout_and_builds_th
     assert ui_client.PanelClient.targets(held) == [(held, "ui_client", "PanelClient"),
                                                    (layout, "ui_client", "Layout")]
     client = NS(targets=lambda: [("client", "ui_client", "PanelClient"), (layout, "ui_client", "Layout")])
-    nav = ui_nav.Table.load(None)
+    nav = navtable.Table.load(None)
     host.panel = NS(hot_error="")
     host.panel.__dict__.update(client=client, nav=nav)
     got = host.targets()
     assert (host.reader, "ui_keys", "Reader") in got and (layout, "ui_client", "Layout") in got
-    assert (nav, "ui_nav", "Table") in got and all((r, "ui_nav", "Row") in got for r in nav.rows)
+    assert (nav, "navtable", "Table") in got and all((r, "navtable", "Row") in got for r in nav.rows)
 
     class Reloaded(ui.Panel):           # `ui` as a reload before the first connection leaves it
         pass

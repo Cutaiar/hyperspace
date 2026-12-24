@@ -6,14 +6,15 @@ there is one render window per listed output. A hidden *root*
 window holds the context the frame is rendered on, which no unplugged display can
 take; every output's window shows the frame through an
 `outputs.Presenter` in its own context (`_draw_render`), and the first live one's
-swap paces the loop (`pacing.py`). The *control* window holds every widget — the
-CONTROLS panel, the cheat sheet, the red alert banner — in its own
-imgui context and GlfwRenderer. Keys are polled, not callback-driven: the
-render windows' by the engine (`Keys`), the control window's by its panel,
-which says them to the engine (`ui_keys`); the mouse orbits, pans and zooms in the render
-window only. overlay.py owns where the render window goes (screen,
-fullscreen, overlay) through the output.* params. ``hyperspace --laptop``
-(or ``--single``) launches for one screen with no projector (config.laptop).
+swap paces the loop (`pacing.py`). This process draws no panel: the control
+window, with every widget, is a process of its own (`panelmain.py`), a client
+over the control API that the engine starts and supervises (`panelwatch.py`).
+Keys are polled, not callback-driven: the render windows' by the engine
+(`Keys`), a panel window's by its panel, which says them to the engine
+(`ui_keys`); the mouse orbits, pans and zooms in the render window only.
+overlay.py owns where the render window goes (screen, fullscreen, overlay)
+through the output.* params. ``hyperspace --laptop`` (or ``--single``)
+launches for one screen with no projector (config.laptop).
 
   ← / →  shape      space  pause      P  points     R  reset view
   [ / ]  brightness , / .  speed      H  panel
@@ -39,13 +40,13 @@ outside the table — relative writers — and they nudge a param's *base*
 (Param.nudge / scale), so a performer's offset rides on the move rather
 than folding into it.
 
-The in-app cheat sheet (ui.CHEATSHEET) is the canonical human list.
+The panel's cheat sheet (ui.CHEATSHEET) is the canonical human list.
 
 The engine hot-reloads (hotreload.py): save a module on its watch list
 (hotreload.MODULES) while the app runs and live objects pick the code up
 in place; modules not listed need a restart; a broken
-save keeps the last good version and shows the error in the control
-window. This file is the one cold piece — its loop is on the stack — so
+save keeps the last good version and shows the error on a panel's banner and
+SYSTEM page. This file is the one cold piece — its loop is on the stack — so
 keep it thin: put anything you'll want to iterate on live in the modules
 it calls.
 """
@@ -79,7 +80,6 @@ import glfw
 import moderngl
 import numpy as np
 import setproctitle
-from imgui_bundle import imgui
 
 from . import (
     LAUNCHED,
@@ -95,21 +95,17 @@ from . import (
     gpu,
     grip,
     lfo,
+    navtable,
     node_desk,
     panelwatch,
     placement,
     playlist,
     poi,
-    replay,
     sandbox,
     shapeframe,
     surfaces,
     tempo,
     totem,
-    ui_client,
-    ui_keys,
-    ui_media,
-    ui_nav,
 )
 from . import ghost as ghosts
 from . import graph as rgraph
@@ -128,9 +124,8 @@ from .geometry import camera_px_per_unit
 from .hands import room as hands_room
 from .hotplug import Hotplug
 from .hotreload import HotReloader
-from .imgui_gl import ControlRenderer
 from .learn import Learn
-from .library import LAUNCH_SCREEN, NO_LIBRARY, Library
+from .library import NO_LIBRARY, Library
 from .library import home as library_home
 from .media import live as media_live
 from .media import pool as media_pool
@@ -144,13 +139,11 @@ from .media.panel import GRAPH as PANEL_GRAPH
 from .media.panel import PanelSource
 from .media.record import MADE_IN, Recorder, record_folder
 from .midiports import port_names
-from .multitouch import install as install_multitouch
 from .outputs import (
     FRAME_SAMPLES,
     MAX_OUTPUTS,
     Also,
     CanvasState,
-    CanvasTap,
     Handoff,
     Offscreen,
     OutputDraw,
@@ -167,7 +160,6 @@ from .overlay import RENDER_DEFAULT, GlfwBackend, Output, register_switches, ren
 from .pacing import Pacer
 from .params import Registry, build_meta
 from .patchthumb import PatchThumbs
-from .pinch import install as install_pinch
 from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
@@ -175,7 +167,6 @@ from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_d
 from .surface import keys as panel_keys
 from .surfacelist import Kept, SurfaceList
 from .surfaces import Surface
-from .ui import Panel, apply_style, load_fonts
 from .view import DEFAULT_CAMERA, SHAPE, SHAPE_KIND, CameraState, ViewState, shape_of
 from .watchdog import LOG_NAME, RenderWatch, Watchdog
 
@@ -366,14 +357,6 @@ class _Closer:
         self.fn()
 
 
-def _close_tap(stage) -> None:
-    """The GRAPH canvas's tap (`outputs.CanvasTap`, `Stage.canvas_tap`) let go,
-    once: a second call finds none."""
-    tap, stage.canvas_tap = stage.canvas_tap, None
-    if tap is not None:
-        tap.close()
-
-
 def close_all(audio, *adapters) -> None:
     """Every optional adapter's `close()` — the device registry (every
     device, the pad included), the dream worker — then the
@@ -504,11 +487,7 @@ def _destroy_windows(windows) -> None:
             _quiet(lambda w=w: glfw.destroy_window(w))
 
 
-def _no_panel(dt: float, fps: float) -> None:
-    """The panel's draw when it is drawn elsewhere or nowhere: nothing."""
-
-
-def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
+def _restart(audio, adapters, save=None, windows=()) -> None:
     # execv swaps the process image in place — same PID, same terminal,
     # same stdio — so stdout doesn't detach and the user's shell keeps
     # owning the child. The OS reclaims the GL contexts and audio device
@@ -520,8 +499,6 @@ def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
     if save is not None:
         _quiet(save)
     close_all(audio, *adapters)
-    _quiet(lambda: glfw.make_context_current(ctrl_win))  # imgui's GL objects live there
-    _quiet(impl.shutdown)
     _destroy_windows(windows)        # every window before terminate: the exit crash
     _quiet(glfw.terminate)
     _quiet(media_live.end_warms)     # a child still warming a library would outlive the image
@@ -700,9 +677,10 @@ def _open_also(slots: list[Slot], scr: list, seen: dict, root, notes: list[str])
 
 
 def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None = None,
-             root=None, want: Wanted | None = None, shown: bool = True):
+             root=None, want: Wanted | None = None, control: bool = True):
     """The GLFW windows on one shared GL context, `root`'s (`_root_window`):
-    the render outputs and the controls. Returns (slots, control window): one
+    the render outputs and, with `control`, a control window (else None; a
+    panel's window is its process's own). Returns (slots, control window): one
     `outputs.Slot` per output the config lists (one with no list),
     `slot.win` its window — or None, with `slot.missing` saying
     why, for a later output whose screen is not connected. Output 1
@@ -728,7 +706,7 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
     screens at all, none has a window, until one comes. With no `want` (`--laptop`), the
     config alone decides.
 
-    `shown` False: the control window is made hidden, as the root is (`--no-window`)."""
+    DEBT: panel-window-ignores-display-rows"""
     scr = placement.screens(glfw)
     oc = (cfg or {}).get("output", {})
     oc = oc if isinstance(oc, dict) else {}
@@ -766,8 +744,10 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
             if first_opens:
                 render_rect, n1 = placement.place("render", RENDER_SIZE, scr,
                                                   oc.get("monitor", -1), renders[0])
-            ctrl_rect, n2 = placement.place("control", CONTROL_SIZE, scr,
-                                            oc.get("control_monitor", -1), seen.get("control"))
+            n2 = ""
+            if control:
+                ctrl_rect, n2 = placement.place("control", CONTROL_SIZE, scr,
+                                                oc.get("control_monitor", -1), seen.get("control"))
             notes += [n1, n2]
             taken = [tuple(render_rect[:2])] if render_rect else []
             for k, slot in enumerate(slots[1:], start=1):
@@ -777,7 +757,7 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
                 notes.append(n)
         except Exception as e:  # noqa: BLE001 — a file nobody foresaw must not stop a launch
             render_rect = placement.default_rect("render", RENDER_SIZE, scr[0]) if first_opens else None
-            ctrl_rect = placement.default_rect("control", CONTROL_SIZE, scr[0])
+            ctrl_rect = placement.default_rect("control", CONTROL_SIZE, scr[0]) if control else None
             notes = [_err("placement", e) + " — the windows open at their default spots"]
             for k, slot in enumerate(slots[1:], start=1):
                 if slot.publish_only or (want is not None and not slot.display):
@@ -821,12 +801,12 @@ def _windows(overlay: bool = False, cfg: dict | None = None, home: Path | None =
     # the control window is an ordinary opaque window; the shared context
     # lets both sides see the same buffers, textures and programs
     glfw.window_hint(glfw.TRANSPARENT_FRAMEBUFFER, False)
-    glfw.window_hint(glfw.VISIBLE, shown)
-    ctrl_win = glfw.create_window(*ctrl_size, f"{TITLE} — controls", None, root)
-    glfw.window_hint(glfw.VISIBLE, True)
-    if not ctrl_win:
-        glfw.terminate()
-        raise SystemExit("could not create the control window")
+    ctrl_win = None
+    if control:
+        ctrl_win = glfw.create_window(*ctrl_size, f"{TITLE} — controls", None, root)
+        if not ctrl_win:
+            glfw.terminate()
+            raise SystemExit("could not create the control window")
     # by default: render left, controls flush right on the primary screen's
     # work area; they overlap on a narrow laptop screen until one goes to a
     # projector (placement.default_rect)
@@ -1322,11 +1302,6 @@ def _draw_render(renderer, ctx, s, slots: list[Slot], root: Root, watch=None, fl
         glfw.make_context_current(root.win)
 
 
-def control_title(meta) -> str:
-    """The control window's title: which `Deck` the panel is on."""
-    return f"{TITLE} — controls · {meta.words(meta.panel)}"
-
-
 def _desk_table(reg: Registry, table: Bindings) -> Bindings:
     """The app's binding table, with the desk's own params declared on it
     and knob smoothing at the app's default. Called
@@ -1806,8 +1781,8 @@ class Stage:
     """The engine's own objects beside the decks, which the control surface
     reads and the frame draws with, whether or not a panel is drawn here:
     every render output's slot, the recorder, GRAPH's preview of the picture
-    behind its nodes and of what is on air (`monitor`), the canvas tap of the
-    panel drawn here, the displays' rows, the playlist, where this Mac's NDI
+    behind its nodes and of what is on air (`monitor`), the displays' rows, the
+    playlist, where this Mac's NDI
     out choice is kept (None with ``--laptop``), the render window's overlay,
     why there is no dream worker, whether ``app.restart`` was asked for, and
     this Mac's panel key rows at launch as (key name, modifiers), which the
@@ -1817,7 +1792,6 @@ class Stage:
     recorder: Recorder | None = None
     preview: Preview | None = None
     monitor: Preview | None = None
-    canvas_tap: CanvasTap | None = None
     displays: Running | None = None
     playing: playlist.Playing | None = None
     publish_home: Path | None = None
@@ -1835,8 +1809,8 @@ class Stage:
 class Host:
     """Everything one frame touches, built once by `main()`; `frame()` runs a
     frame over it. Optional adapters are `None` when their config gate is
-    shut. `draw_render` / `draw_panel` / `restart` / `quit` are the window
-    system's four moves, closures in `main()` so the order can be tested
+    shut. `draw_render` / `restart` / `quit` are the window
+    system's three moves, closures in `main()` so the order can be tested
     over stubs (tests/host/test_windows_and_presenting.py)."""
 
     reg: Registry
@@ -1853,7 +1827,6 @@ class Host:
     stage: Stage
     reloader: HotReloader
     draw_render: Callable[[float], None]
-    draw_panel: Callable[[float, float], None]
     restart: Callable[[], None]
     quit: Callable[[], None]
     # the device registry (devices.py): the pad, MIDI, the
@@ -2110,17 +2083,16 @@ def on_air_crops(h) -> dict:
     return rgraph.cloud_crops(getattr(gs, "spec", None))
 
 
-def frame(h: Host, now: float, dt: float, fps: float) -> bool:
+def frame(h: Host, now: float, dt: float) -> bool:
     """One frame, in the order ARCHITECTURE §2 states: the scene-setters
     (keys, loop keys, the devices polled — pad, MIDI — the macros' base
     subscribers) write bases, and the undo watcher compares them
     (`undo.tick`); the sources feed the table (output, mouse,
     audio, the devices' feeds — hands, bridge); the pass lands offsets in
     dependency order, the LFOs stepping inside it (`router.modulate`),
-    then `reg.apply`; the sinks send (`devices.send`), `integrate`; then the two windows draw. Returns False
+    then `reg.apply`; the sinks send (`devices.send`), `integrate`; then the render windows draw. Returns False
     when a guarded block raised — the error is on `reloader.runtime_error`
-    and the loop goes on, so the next save can fix it. `imgui.new_frame()`
-    has already run (main).
+    and the loop goes on, so the next save can fix it.
 
     A deck off air (`Host.off_air`) sets its macros'
     bases beside the on-air deck's and runs its pass and apply straight
@@ -2330,10 +2302,9 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
     if watch is not None:     # a NaN / inf a param dropped: named once in the stall log
         watch.nonfinite(getattr(reg, "nonfinite", ()))
 
-    # ---- render window, then the control window. A raising draw leaves
-    # the render window on its last frame while the panel goes on — the
-    # render watch logs it (traceback, once per error) and the control
-    # window's red banner names it, until dismissed ----
+    # ---- the render windows. A raising draw leaves them on their last
+    # frame — the render watch logs it (traceback, once per error) and a
+    # panel's red banner names it, until dismissed ----
     _mark(h, "pass")
     try:
         h.draw_render(dt)
@@ -2345,11 +2316,6 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         if watch is not None:
             watch.drew(now)
     _mark(h, "render")
-    try:
-        h.draw_panel(dt, fps)
-    except Exception as e:  # noqa: BLE001
-        ok, reloader.runtime_error = False, _err("panel.draw", e)
-    _mark(h, "panel")
     if ok:
         reloader.runtime_error = ""
     if watch is not None:     # no presented render frame for 2 s: logged, bannered
@@ -2519,15 +2485,13 @@ def main(argv: list[str] | None = None) -> None:
     if isinstance(held, str):
         raise SystemExit(held)
     windowless = args.no_window
-    # where the panel is drawn (`panelwatch.MODES`): here, in the control window; or
-    # not here at all, a process of its own or none. --no-window draws none here either
+    # where the panel is drawn (`panelwatch.MODES`): a process of its own, or nowhere
     panel_mode = args.panel
-    drawn = panel_mode == panelwatch.HERE and not windowless   # DEBT: engine-builds-panel-object
     # before GLFW too: a Ctrl-C during the seconds of startup below is a quit,
     # not a traceback out of half-built windows. SIGTERM is the kernel's, and
     # stays the kernel's: see `_install_quit_signals`
     quitting = _install_quit_signals()
-    fronting = Front().install() if drawn or panel_mode == panelwatch.PROCESS else Front()
+    fronting = Front().install() if panel_mode == panelwatch.PROCESS else Front()
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise") if args.engine
                          else "GLFW failed to initialise")
@@ -2568,16 +2532,14 @@ def main(argv: list[str] | None = None) -> None:
     except SystemExit as e:
         raise SystemExit(daemon.no_display(str(e)) if args.engine else e.code) from None
     # the render outputs (one per output.screens entry, one
-    # with none) and the controls; output 1's window is the render window.
+    # with none); output 1's window is the render window.
     # On a laptop the kept places are not read: they are the performance Mac's;
     # with no window shown, none is read either
     # DEBT: engine-needs-window-server
-    slots, ctrl_win = _windows(_overlay_allowed(cfg), cfg,
-                               None if args.laptop or windowless else home, root_win, want,
-                               shown=drawn)
+    slots, _ = _windows(_overlay_allowed(cfg), cfg,
+                        None if args.laptop or windowless else home, root_win, want,
+                        control=False)
     render_win = slots[0].win                 # None when no display shows output 1
-    if args.laptop and drawn:
-        glfw.focus_window(ctrl_win)       # the controls in front of the render window
 
     # the render side: moderngl on the root's context — it renders every
     # output's frame; the first live output's window paces the loop
@@ -2599,32 +2561,6 @@ def main(argv: list[str] | None = None) -> None:
         publish.apply_here(slots, publish.load_here(home))
         publish.apply_syphon(slots, publish.load_syphon(home))
     _open_publishers(slots, ctx, cfg.setdefault("notes", []))
-
-    # the control side: imgui on the control window's context. Its swap
-    # never waits for a vblank — two vsynced swaps a frame would halve the
-    # rate — so it paces itself off the render window.
-    glfw.make_context_current(ctrl_win)
-    glfw.swap_interval(0)
-    # a handle on the control context: it clears the window each frame and
-    # owns the GRAPH canvas's tap textures (`CanvasTap`), which
-    # `replay.grab` draws into after imgui's render. Rebinding its `screen`
-    # through moderngl reapplies the viewport moderngl noted at creation,
-    # not the window's size now; `grab` puts the viewport back itself, and
-    # the backend's `impl.render` sets its own at the start of every frame
-    ui_gl = moderngl.create_context()
-    ui_ctx = imgui.create_context()
-    apply_style()
-    load_fonts()
-    impl = ControlRenderer(ctrl_win)
-    install_pinch()     # the trackpad's pinch, which GLFW drops: GRAPH zooms on it
-    # every contact, under the gesture recognizer, so GRAPH pans and zooms at
-    # once — only where trackpad.multitouch asks for the private framework
-    install_multitouch(bool(cfg["trackpad"]["multitouch"]))
-    io = imgui.get_io()
-    # hot-reloaded panel code can raise mid-window; let imgui unwind the
-    # stack itself instead of asserting the process away
-    io.config_error_recovery = True
-    io.config_error_recovery_enable_assert = False
 
     audio = AudioEngine()
     audio.rescan()                         # the one PortAudio scan, here at startup — never mid-set on a first read
@@ -2667,7 +2603,7 @@ def main(argv: list[str] | None = None) -> None:
         return _hand_settings(reg, home)        # before attach: "default" includes them
 
     stage = Stage(outputs=slots, recorder=recorder, publish_home=None if args.laptop else home)
-    plug: Hotplug | None = None         # displays coming and going; made once the panel is
+    plug: Hotplug | None = None         # displays coming and going; made once the rows are
 
     def outputs_setup(reg: Registry) -> Output:
         # the render window's placement registers before attach, so "default"
@@ -2695,8 +2631,7 @@ def main(argv: list[str] | None = None) -> None:
         # controller's values say otherwise
         return _desk_table(reg, Bindings.load(bindings_path(home)))
 
-    def panel_setup(reg: Registry, s: ViewState, *, clock, lfos, envs, seq,
-                    output) -> Panel:
+    def experiments_setup(reg: Registry, s: ViewState, *, output) -> None:
         # the Joy-Con totem: off unless `totem.on`
         # says so or the pad window's word is clicked; never saved, so it may
         # register after attach (a fresh extra, library.py); `s` for the reset
@@ -2714,9 +2649,7 @@ def main(argv: list[str] | None = None) -> None:
             reg["poi.on"].set(True)
         # after attach, before the router; `output` is what the outputs hook returned
         if output is None:
-            raise RuntimeError("Deck.build: the panel hook needs the outputs hook's Output")
-        panel = Panel(control, audio, library.meta_state, registry=reg, library=library)
-        panel.graph_start_zoom = placement.window_zoom(glfw, ctrl_win)
+            raise RuntimeError("Deck.build: the experiments hook needs the outputs hook's Output")
         stage.output = output
         if display_list is not None:           # a row per display
             stage.displays = Running(display_list, lambda: placement.screens(glfw), slots,
@@ -2724,34 +2657,24 @@ def main(argv: list[str] | None = None) -> None:
                                      surfaces=surface_list)
         stage.preview = Preview(ctx)           # the picture behind the GRAPH page's nodes
         stage.monitor = Preview(ctx)           # on the deck off air, what is on air's inset there
-        stage.canvas_tap = CanvasTap(ui_gl)    # the GRAPH canvas as `panel:graph`
-        return panel
 
-    def devices_setup(reg: Registry, router: Router, learn: Learn, *, panel,
+    def devices_setup(reg: Registry, router: Router, learn: Learn, *,
                       hand_settings) -> _DevicesMade:
-        # `panel` and `hand_settings` are what those hooks returned
-        if panel is None:
-            raise RuntimeError("Deck.build: the devices hook needs the panel hook's Panel")
+        # `hand_settings` is what the hands hook returned
         # the devices (devices.py): what is detected, the app's own and the
         # meta controller's, each opened behind its device entry, polled by
-        # `frame` through the registry. What holds an adapter — the panel
-        # (Learn's hints, the desk page, the HANDS page, the Learn pad menu) and
-        # the ghost renderer (the tracker's skeletons) — is pointed at it now
-        # and again whenever the entries change; a control client's `quit`
-        # closes the controls, the door every quit leaves by
+        # `frame` through the registry. The ghost renderer (the tracker's
+        # skeletons) is pointed at it now and again whenever the entries
+        # change; a control client's `quit` closes the root window, the door
+        # it leaves by
         device_reg = _open_devices(cfg, devices.Context(reg=reg, table=router.table, learn=learn,
                                                  audio=audio, hand_settings=hand_settings,
                                                  notes=cfg.setdefault("notes", []), home=home,
                                                  players=players,
-                                                 quit=lambda: glfw.set_window_should_close(ctrl_win, True)),
+                                                 quit=lambda: glfw.set_window_should_close(root_win, True)),
                             device_set)
 
         def point_at_devices() -> None:
-            panel.midi = device_reg.adapter("midi")         # the first desk listed: the APC40's page
-            # the pad window's and the menu's "Learn pad": the first pad
-            # with a controller behind it now, re-picked on every connect
-            panel.pad = device_reg.live_adapter("gamepad")
-            panel.hands = device_reg.adapter("hands")
             for r in rendering:                      # either deck can be on air
                 r.hands_devices = device_reg         # each hands node's tracker, by role
             router.follow_devices()                  # the MIDI roles and row schemes, again
@@ -2765,18 +2688,11 @@ def main(argv: list[str] | None = None) -> None:
         device_reg.said = lambda role, was, now: library.say(
             devices.arrival(device_reg.table_of(role, router.table), device_reg, role, was, now) or None)
         point_at_devices()
-        panel.devices = device_reg                        # the SYSTEM page's device lines
-        panel.media = media                        # the MEDIA page: the folder and the channels
         renderer.hands_router = router           # the guide lights what the table routes
         renderer.cloud_source = device_reg              # cloud:<role> → the scene's point clouds
         # (the bus cuts: the renderer reads the loadable patches, `Deck.build`)
         media.state.resolver.devices = device_reg       # ndi: / syphon: / camera: ids → live feeds
-        # the GRAPH canvas; `on_page` is the panel's own fact, read
-        media.state.resolver.builtin[PANEL_GRAPH] = PanelSource(
-            stage.canvas_tap, on_page=lambda: panel.canvas_px is not None)
-        panel.hand_settings = hand_settings
         dream_io, stage.dream_error = _open_dream(cfg)
-        panel.dream_error = stage.dream_error
         if dream_io is not None:            # what the dream effect dreams with
             renderer.fx.dream_source = dream_io
         renderer.segment_cfg = cfg.get("segment", {})   # the segment workers' backend
@@ -2791,22 +2707,20 @@ def main(argv: list[str] | None = None) -> None:
     meta_reg.dial_launch = dict(gamepad.DIAL_DEFAULT)
     deck = Deck.build(library=library, control=control, audio=audio, table=load_table,
                       renderer=renderer, media=media.state, restart=stage.restart, meta_reg=meta_reg,
-                      hands=hands_setup, outputs=outputs_setup, panel=panel_setup,
+                      hands=hands_setup, outputs=outputs_setup, experiments=experiments_setup,
                       devices=devices_setup, made=made, warm=True)
-    hand_settings, output, panel = made.hands, made.outputs, made.panel
+    hand_settings, output = made.hands, made.outputs
     device_reg, dream_io, awake, segmenters = made.devices
     s, reg, router = deck.view, deck.reg, deck.router
     clock, loaded_patch = deck.clock, deck.loaded_patch
     # deck 2: its own look over the same meta controller, sources and
-    # clock, and a renderer of its own states on the render context (which is
-    # not current here: the control window's is). Nothing points at it: no
+    # clock, and a renderer of its own states on the render context. Nothing points at it: no
     # controller, no page, no undo, no file. Built now, not on a fade's first
     # frame: compiling its shaders then would stall the room
     glfw.make_context_current(root_win)
     renderer2 = renderer.sibling()
     # a delay on the tempo takes its picture on the one clock's beat
     renderer.tempo = renderer2.tempo = clock
-    glfw.make_context_current(ctrl_win)
     renderer2.segment_cfg = renderer.segment_cfg
     # the meta controller's wires, on both: either deck can be on air
     renderer2.cloud_source, renderer2.poi_source = renderer.cloud_source, renderer.poi_source
@@ -2831,15 +2745,13 @@ def main(argv: list[str] | None = None) -> None:
     # the patches' thumbnails: a save's picture of its deck, to the file beside the patch
     patch_thumbs = PatchThumbs(library, lambda: meta.decks, Snapshot(ctx))
     library.pointer = meta.panel_pointer
-    panel.meta = meta                  # GRAPH's head: the deck it shows, the two verbs
     # the playlist: ticked by the meta controller, said in its pane section
     meta.playing = stage.playing = playlist.Playing(meta, library, fade)
     playlist.register(deck.reg, meta.playing)
     playlist.at_launch(meta.playing, library.meta_state)     # `plays` in the meta controller
     device_reg.point(meta.pointer, meta.panel_pointer)
     # the control API: a client's batches land after every listed device, in the
-    # scene-setter slot, on the deck its pointer is on (a new one: the panel's). The
-    # panel is one of its clients, on its own pointer
+    # scene-setter slot, on the deck its pointer is on (a new one: the panel's)
     api = control_api.Surface(meta=meta, audio=audio)
     api.devices, api.control = device_reg, control      # what a removal question asks over
     api.display_rows = stage.displays       # which display shows what, None with --laptop
@@ -2854,18 +2766,12 @@ def main(argv: list[str] | None = None) -> None:
     # the pictures a client in another process asks for: published over Syphon on
     # this Mac, kept by a stand-in elsewhere (`media.remote.engine_shared`)
     api.shared = remote_pictures.engine_shared()
-    if not drawn:
-        # `panel:graph` is the canvas a panel process publishes, read over Syphon
-        syphon = device_reg.first("syphon")
-        api.panel_graph = PanelSource(None, remote=syphon.named(api.shared.server(shared_pictures.GRAPH))
-                                      if hasattr(syphon, "named") else None)
-        media.state.resolver.builtin[PANEL_GRAPH] = api.panel_graph
+    # `panel:graph` is the canvas a panel process publishes, read over Syphon
+    syphon = device_reg.first("syphon")
+    api.panel_graph = PanelSource(None, remote=syphon.named(api.shared.server(shared_pictures.GRAPH))
+                                  if hasattr(syphon, "named") else None)
+    media.state.resolver.builtin[PANEL_GRAPH] = api.panel_graph
     device_reg.clients = control_api.ClientsDevice(api)
-    panel.client = ui_client.PanelClient(
-        api, device_reg.clients, meta.panel_pointer,
-        held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
-    if drawn:
-        api.draws(panel.client.me)          # the panel window here: a drop on output 1 is its
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
@@ -2901,9 +2807,6 @@ def main(argv: list[str] | None = None) -> None:
         (media.state.sources, "media.channels", "MediaSources"),   # the meta controller's half
         *[(ch, "media.channels", "Channel") for ch in media.state.channels.values()],
         (media.folder, "media.folder", "MediaFolder"),
-        (panel, "ui", "Panel"),
-        *panel.client.targets(),           # the panel's client of the control API
-        *([(panel._pad_nvg, "ui_pad_nvg", "Surface")] if "_pad_nvg" in panel.__dict__ else []),
         (control, "control", "Control"),
         (audio, "audio", "AudioEngine"),
         *audio.targets(),
@@ -2938,26 +2841,21 @@ def main(argv: list[str] | None = None) -> None:
     ], watchers=[library])
     if stage.displays is not None:
         # the windows follow the rows and the connected list from here on
-        plug = Hotplug(glfw, stage.displays, root, ctrl_win, output, seen=placement.load(home),
+        plug = Hotplug(glfw, stage.displays, root, None, output, seen=placement.load(home),
                        hold_s=float(cfg.get("output", {}).get("unplug_hold_s", 3.0)),
                        sizes=(RENDER_SIZE, CONTROL_SIZE), title=TITLE,
                        overlay=_overlay_allowed(cfg), notes=cfg.setdefault("notes", []),
                        say=library.say, warn=lambda text: library.say(warning=text))
         stage.displays.plug = plug
         stage.displays.screens = lambda: plug.screens
-    panel.reloader = api.reloader = reloader
-    panel.config_error = cfg.get("error", "")   # a config section that would not read
+    api.reloader = reloader
     if router.table.said:                       # what the launch found in meta.desk
         cfg["notes"].append(router.table.said)
-    # the panel's own rows (navigation.json): its keys, and its desk buttons
-    panel.nav = ui_nav.Table.load(home / ui_nav.FILE)
-    if panel.nav.said:
-        cfg["notes"].append(panel.nav.said)
-    stage.nav_chords = ui_nav.key_chords(panel)
-    # …or that wants a key renamed, and what the device registry did since
-    # (the registry appends to this very list, so the page follows)
-    panel.config_notes = cfg["notes"]
-    panel.start_screen = library.launch == LAUNCH_SCREEN
+    # the panels' own key rows (navigation.json), which the table's settle a chord with
+    nav = navtable.Table.load(home / navtable.FILE)
+    if nav.said:
+        cfg["notes"].append(nav.said)
+    stage.nav_chords = nav.chords()
     # keys from every render window (`hotplug.py` points them at what's open, as is
     # the mouse) and from every panel session, as each last said (`surface.keys`)
     keys = Keys(render_win, [w for w in _slot_windows(slots) if w is not render_win],
@@ -2965,17 +2863,12 @@ def main(argv: list[str] | None = None) -> None:
     # what ⌘Z goes by: where the panel heard last says the mouse is; read off the
     # class each time, as a reload re-classes `Keys`
     undos.where(lambda: keys.where())
-    # the panel drawn here reads its window's keys as a panel process does, and
-    # says them over its client (`ui_keys.frame`)
-    reader = ui_keys.Reader(ctrl_win) if drawn else None
-
     def on_drop(_win: Any, paths: Any) -> None:    # (pyGLFW passes the list of paths)
         api.dropped(list(paths))                    # the first panel's to take in
 
-    # a file dropped on the control window is the panel's own (`ui_media.on_drop`);
-    # on output 1's, the engine hands it to a panel (`Surface.dropped`): a media cell
+    # on output 1's window, the engine hands a dropped file to a panel
+    # (`Surface.dropped`): a media cell
     # (pyGLFW's stub types the callback (window, int, str); it is called (window, paths))
-    glfw.set_drop_callback(ctrl_win, lambda w, paths: ui_media.on_drop(w, paths))  # pyright: ignore[reportArgumentType]
     if render_win is not None:              # (no display shows output 1)
         glfw.set_drop_callback(render_win, on_drop)  # pyright: ignore[reportArgumentType]
     mouse = Mouse(render_win, reg, s, slots[0].switches,          # the mouse: output 1 only
@@ -2991,22 +2884,6 @@ def main(argv: list[str] | None = None) -> None:
                      preview=stage.preview, monitor=stage.monitor, fade=fade,
                      panel_deck=meta.panel, surfaces=surface_list, recorder=recorder,
                      thumbs=patch_thumbs, shared=api.shared)
-
-    titled = [None]                     # what the control window's title last said
-
-    def draw_panel(dt: float, fps: float) -> None:
-        # the control window: black ground, then the imgui frame opened
-        # before the frame's input handling; with no control window here, nothing
-        if not drawn:
-            return
-        glfw.make_context_current(ctrl_win)
-        ui_gl.clear(0.0, 0.0, 0.0, 1.0)
-        panel.draw(dt, fps)
-        # the deck the panel is on, as GRAPH's head says it
-        title = control_title(meta)
-        if title != titled[0]:
-            titled[0] = title
-            glfw.set_window_title(ctrl_win, title)
 
     # the stall log: a 2 s whole-loop stall, a raising render draw, or 2 s with
     # no render frame presented while the panel runs, each with every thread's
@@ -3029,7 +2906,6 @@ def main(argv: list[str] | None = None) -> None:
         watchdog,
         info=first_state,
         outputs=lambda: [(label, o.backend.window_state(o.win)) for label, o in opened()])
-    panel.render_watch = render_watch
     api.watchdog = watchdog                 # the SYSTEM page's stall line (`status`)
     frame_times = FrameTimes()              # its frame-time card: the loop's last frames
     api.frames = frame_times
@@ -3051,10 +2927,6 @@ def main(argv: list[str] | None = None) -> None:
         on.loaded_patch.listeners.append(lambda name, on=on: fade.ask_warm(on))
     dream_check(deck, loaded_patch.current)          # the startup loadable patch has already landed
 
-    # both exits let go of the GRAPH canvas's tap after the panel, while the control
-    # window's GL is up
-    canvas_tap = _Closer(lambda: _close_tap(stage))
-
     # both exits close the publishers, in the root's context
     publishers = _Closer(lambda: _close_each((lambda: _close_publishers(root_win, slots),
                                               recorder.close,
@@ -3067,12 +2939,12 @@ def main(argv: list[str] | None = None) -> None:
     def all_windows() -> list:            # both exits destroy these before terminate, the root last
         return [*(plug.windows() if plug is not None else ()),
                 *(a.win for sl in slots for a in sl.also), *(sl.win for sl in slots[1:]),
-                ctrl_win, slots[0].win, root_win]
+                slots[0].win, root_win]
 
     def save_windows() -> None:           # both exits: quit below, ⌘R in _restart
         if args.laptop or windowless:     # the kept places stay as they were
             return
-        _save_windows(home, slots[0].win, ctrl_win if drawn else None, output,
+        _save_windows(home, slots[0].win, None, output,
                       [sl.output for sl in slots[1:]], slots,
                       plug.away_spots() if plug is not None else None)
 
@@ -3081,15 +2953,13 @@ def main(argv: list[str] | None = None) -> None:
                 clock=clock, lfos=deck.lfos, keys=keys, mouse=mouse, output=output,
                 renderer=deck.renderer, stage=stage, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
-                draw_render=draw_render, draw_panel=draw_panel if drawn else _no_panel,
-                restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, awake, panel, canvas_tap,
-                                                 *host.adapters,
+                draw_render=draw_render,
+                restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, awake, *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
-                                                 *([surface_list] if surface_list else [])), impl,
-                                         ctrl_win,
+                                                 *([surface_list] if surface_list else [])),
                                          save=save_windows, windows=all_windows()),
-                quit=lambda: glfw.set_window_should_close(ctrl_win, True),
+                quit=lambda: glfw.set_window_should_close(root_win, True),
                 devices=device_reg, dream_io=dream_io, learn=deck.learn, render_watch=render_watch,
                 undo=deck.undo, media=media, recorder=recorder,
                 outputs=_outputs_now(slots), deck=deck,
@@ -3132,70 +3002,43 @@ def main(argv: list[str] | None = None) -> None:
 
     last = time.perf_counter()
     first_frame = True
-    fps, frame_s = 0.0, 0.0     # the panel's rate: frames a second over the mean frame, unclamped
-    # the loop ends when a person closes a window (the smoke run closes output 1), or when
+    # the loop ends when a person closes a window, a client's `quit` or the smoke
+    # run closes the root, or when
     # a Ctrl-C asked (`_install_quit_signals`). A window whose display went is
     # `hotplug.py`'s to close, and is in no slot by then
     try:
         while not (quitting.asked
                    or any(glfw.window_should_close(w) for w in _slot_windows(slots))
-                   or glfw.window_should_close(ctrl_win)):
+                   or glfw.window_should_close(root_win)):
             if frames_left is not None:
                 frames_left -= 1
                 if frames_left <= 0:
-                    glfw.set_window_should_close(ctrl_win, True)
+                    glfw.set_window_should_close(root_win, True)
             if display_list is not None:
                 display_list.look()        # memory: its worker does the disk
             if surface_list is not None:
                 surface_list.look()
             glfw.poll_events()
             if fronting.take() and not panel_watch.front():
-                # activates the app too; with no panel here, output 1's window
-                front = ctrl_win if drawn else slots[0].win
+                # activates the app too; with no panel, output 1's window
+                front = slots[0].win
                 if front is not None:
                     _quiet(lambda w=front: glfw.focus_window(w))
             panel_watch.tick(api)           # what the panel's watch saw: the event feed, the log
             if plug is not None:
                 plug.between_frames()      # a display came or went: never inside the poll, or a frame
-            # the control window's imgui frame starts BEFORE input handling:
-            # with the 1.87+ event queue, want_capture_keyboard only holds this
-            # frame's value once new_frame() has run — reading it earlier sees
-            # last frame's. The render window has no imgui to defer to.
-            # With the panel not drawn here the frame is an empty one, never
-            # rendered, so the panel code `frame` runs reads imgui inside a frame
-            imgui.set_current_context(ui_ctx)
-            impl.process_inputs()
-            imgui.new_frame()
-            if reader is not None:
-                # ahead of the frame, so its key rows hear this poll's presses
-                ui_keys.frame(panel, reader, io)
             # the one frame clock: keys' hold timing, the tempo clock and the
             # LFOs all read this `now` (the file watchers keep their own)
             now = time.perf_counter()
             took = now - last
             dt = min(took, 0.05)
             last = now
-            # a mean of frame times, not of rates: a 1 ms frame beside a 16 ms
-            # one is two frames in 17 ms, and a frame over `dt`'s clamp counts whole
-            frame_s = took if frame_s <= 0.0 else frame_s * 0.95 + took * 0.05
-            fps = 1.0 / max(frame_s, 1e-6)
             frame_times.add(took)
 
-            # the panel's red banner says it (`Panel.alerts`): a reload that
-            # failed, or what the last frame's guarded step raised
-            panel.hot_error = reloader.error or reloader.runtime_error or ""
             gpu_layer.begin_frame()
-            frame(host, now, dt, fps)
+            frame(host, now, dt)
             gpu_layer.run_deferred()       # what waits for budget, before the swap
 
-            imgui.render()
-            if drawn:
-                impl.render(imgui.get_draw_data())
-                # the GRAPH canvas into its tap, from the lists just drawn, on a frame
-                # a channel asked for `panel:graph` (replay.py)
-                replay.grab(stage.canvas_tap, impl, imgui.get_draw_data(), panel.canvas_px)
-                gpu_layer.mark("panel")    # its draw lists, recorded: the panel's too
-                glfw.swap_buffers(ctrl_win)
             root.pacer.end_frame()     # the floor: a swap that didn't wait can't run the loop away
             gpu_layer.mark("swap")
             gpu_layer.end_frame()      # the frame's row and the hitch log; fences count it
@@ -3214,15 +3057,13 @@ def main(argv: list[str] | None = None) -> None:
 
     _quiet(save_windows)      # where the windows are, for the next launch (placement.py)
     _quiet(library.close_meta)    # the meta controller as it is now (metastore.py)
-    # the watchdog first: teardown is no stall; the panel before imgui goes
-    # (its GRAPH page's node editor context)
+    # the watchdog first: teardown is no stall
     if display_list is not None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, file_watch, panel_watch, awake, panel, canvas_tap, *host.adapters, publishers,
+    close_all(audio, watchdog, file_watch, panel_watch, awake, *host.adapters, publishers,
               segmenters)
-    impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash
     glfw.terminate()
     # the quit is done: the hard exit is disarmed and SIGINT is whoever's it was

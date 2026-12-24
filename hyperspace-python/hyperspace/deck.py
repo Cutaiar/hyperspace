@@ -13,7 +13,7 @@ assigned from it.
 `undo.install` in their order, which is the registry's order (what
 `library.attach` calls "default") and the attach order. Where `main`
 builds a meta controller object between two deck lines — the hands' setup, the
-outputs' params, the panel, the devices — `build` calls the caller's hook
+outputs' params, the experiments' objects, the devices — `build` calls the caller's hook
 at that very place (the meta controller's own wiring that declares no param, such as
 the library's band hooks, stays with the caller, before `build`), so the headless rig (`tests/support/undo.boot`) and the
 app run the same lines and cannot drift apart. A hook the caller leaves
@@ -190,13 +190,12 @@ def in_patch(p) -> bool:
 class DeckHooksMade:
     """What the caller's hooks returned, as `Deck.build` called them: the
     meta controller's objects built between the deck's lines (the hands' setup, the
-    outputs, the panel, the devices). `build` threads each to the hooks
+    outputs, the devices). `build` threads each to the hooks
     after it that take it, and fills this record when the caller hands
     one in (`made=`), so the caller keeps them without shared state."""
 
     hands: Any = None
     outputs: Any = None
-    panel: Any = None
     devices: Any = None
 
 
@@ -253,7 +252,7 @@ class Deck:
               meta_reg: MetaRegistry | None = None,
               hands: Callable[[Registry], Any] | None = None,
               outputs: Callable[[Registry], Any] | None = None,
-              panel: Callable[..., Any] | None = None,
+              experiments: Callable[..., Any] | None = None,
               devices: Callable[..., Any] | None = None,
               made: DeckHooksMade | None = None,
               attach: bool = True, startup: bool = True, install: bool = True,
@@ -278,12 +277,11 @@ class Deck:
         follows; None: `build_registry` makes them. The hooks, each called
         where `main` builds that meta controller object, each returning what it made:
         `hands(reg)` the hands' setup, `outputs(reg)` the outputs' params
-        and switches, `panel(reg, view, clock=, lfos=, envs=, seq=,
-        output=)` the panel (its handles on what exists by then; it declares
-        no param; `output` is what `outputs` returned), and
-        `devices(reg, router, learn, panel=, hand_settings=)` the devices —
-        before the startup loadable patch lands (`panel` and `hand_settings` are
-        what those hooks returned). A hook left out passes None on; `made`
+        and switches, `experiments(reg, view, output=)` the experiments' params
+        and the engine's objects beside them (`output` is what `outputs`
+        returned), and `devices(reg, router, learn, hand_settings=)` the devices —
+        before the startup loadable patch lands (`hand_settings` is what `hands`
+        returned). A hook left out passes None on; `made`
         (a `DeckHooksMade`) collects every hook's return for the caller.
 
         Three steps act on what there is one of in the process, and are
@@ -364,10 +362,8 @@ class Deck:
             library.fresh_from("env", envs.fresh_values)
             # …and a media channel at a new channel's
             library.fresh_from("channel", media_channels.fresh_values)
-        if panel is not None:
-            # the panel, and its handles on what exists now
-            made.panel = panel(reg, s, clock=clock, lfos=lfos, envs=envs, seq=seq,
-                               output=made.outputs)
+        if experiments is not None:
+            experiments(reg, s, output=made.outputs)
         # the router: this deck's evaluator over the sources every source
         # feeds — the meta controller's when handed in, else its own
         sources = sources if sources is not None else Sources()
@@ -391,8 +387,7 @@ class Deck:
         # refused (learn.py; the band.sel.* rule is the registry's `real`)
         learn = Learn(reg, router.table, lane=router.lane)   # hand:7 and hand:right.y: one axis
         if devices is not None:
-            made.devices = devices(reg, router, learn, panel=made.panel,
-                                   hand_settings=made.hands)
+            made.devices = devices(reg, router, learn, hand_settings=made.hands)
         # what the launch opens (`MetaState.load_launch`: the meta controller's
         # startup loadable patch, or this Mac's latest), once, now that everything
         # it lands on exists; a missing one is said on the panel and the app runs on.

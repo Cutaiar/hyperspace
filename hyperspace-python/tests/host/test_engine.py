@@ -228,11 +228,11 @@ def _cpu_s(pid: int) -> float | None:
 
 
 def _panel_sessions(hs) -> set[str]:
-    """The panel sessions the engine lists but its own (``panel``)."""
+    """The panel sessions the engine lists (``panel``, ``panel.2`` …)."""
     st = hs("engine", "status")
     assert st.returncode == cli.OK, st.stderr
     return {line.split()[0] for line in st.stdout.splitlines()
-            if line.startswith("  panel.") and "(panel)" in line}
+            if line.startswith("  panel") and "(panel)" in line}
 
 
 def _panel_pid(hs) -> int | None:

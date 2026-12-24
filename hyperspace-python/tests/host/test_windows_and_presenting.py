@@ -433,7 +433,7 @@ def test_a_raising_present_leaves_that_window_on_its_last_frame():
         raise RuntimeError("lost the context")
 
     h.draw_render = draw
-    app.frame(h, 0.0, 1 / 60, 60.0)
+    app.frame(h, 0.0, 1 / 60)
     assert seen.frames == 0 and "render window stopped" in seen.error
 
 

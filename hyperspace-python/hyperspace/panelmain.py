@@ -55,7 +55,8 @@ costs next to nothing and still answers the mouse at once; ``--supervised`` (an 
 this process) exits instead, as it does when the engine says ``bye``
 unasked, and when its stdin ends (the supervisor holds it). It says ``bye``
 and exits 0 (`CLOSED`) only when its window is closed (or ``--frames`` ran
-out); any other end (SIGINT, SIGTERM, the engine gone or saying ``bye``, its
+out). A supervised panel whose window is closed (⌘Q included) asks the engine
+to quit first; one started by hand closes only itself. Any other end (SIGINT, SIGTERM, the engine gone or saying ``bye``, its
 stdin ended) exits 1 (`GONE`), which a supervisor reads as a panel to start
 again.
 
@@ -99,13 +100,13 @@ from . import (
     frametimes,
     glfwreads,
     machinestore,
+    navtable,
     placement,
     replay,
     ui,
     ui_client,
     ui_keys,
     ui_media,
-    ui_nav,
     ui_pane,
 )
 from .controlwindow import CONTROL_SIZE, TITLE, Front
@@ -124,6 +125,7 @@ ID_ENV = "HYPERSPACE_PANEL_ID"   # a supervisor's number for this panel, said in
 CLOSED, GONE = 0, 1         # the exit codes: the window closed (or --frames ran out); anything else
 RETRY_S = 0.5              # how often a panel that lost its engine looks for one
 IDLE_S = 0.1               # a frame's wait for the window's events while there is no session
+QUIT_ASK_S = 2.0           # how long a closed window waits to hear the engine is quitting
 PACE_KEY = "pace"          # this Mac's pacing in machine.json's ``panel`` (`media.remote.PACINGS`)
 WAITING = "waiting for the engine at {where}: {why}"
 KEPT = frozenset({"describe"})   # reads the panel keeps itself, asked again only when they change: never stale
@@ -220,6 +222,17 @@ class PanelHost:
         self.said = said
         self.tried = time.monotonic()       # said for `RETRY_S` at least before the next try
 
+    def quit_engine(self) -> None:
+        """The engine that supervises this panel asked to quit, as its window was closed."""
+        if self.conn is None and not self.connect():
+            print(f"panel: the engine was not asked to quit: {self.said}", file=sys.stderr, flush=True)
+            return
+        assert self.conn is not None
+        got = self.conn.ask({"op": "quit"}, timeout=QUIT_ASK_S)
+        if got.get("op") != "quitting":
+            words = (got.get("refusal") or {}).get("words", got)
+            print(f"panel: the engine was not asked to quit: {words}", file=sys.stderr, flush=True)
+
     def close(self) -> None:
         conn, self.conn = self.conn, None
         if conn is not None:
@@ -247,7 +260,7 @@ class PanelHost:
                 *(client.targets() if client is not None else []),
                 *([(pad, "ui_pad_nvg", "Surface")] if pad is not None else []),
                 *([(self.reader, "ui_keys", "Reader")] if self.reader is not None else []),
-                *([(nav, "ui_nav", "Table"), *((r, "ui_nav", "Row") for r in nav.rows)]
+                *([(nav, "navtable", "Table"), *((r, "navtable", "Row") for r in nav.rows)]
                   if nav is not None else [])]
 
     def reload(self, reloader: Any) -> None:
@@ -427,7 +440,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
 
     def made(panel: Panel) -> None:
         panel.graph_start_zoom = placement.window_zoom(glfw, win)
-        panel.__dict__["nav"] = ui_nav.Table.load(home / ui_nav.FILE)    # its own rows (`ui_nav.table_of`)
+        panel.__dict__["nav"] = navtable.Table.load(home / navtable.FILE)    # its own rows (`ui_nav.table_of`)
 
     host.made = made
     host.connect()
@@ -436,11 +449,12 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     cpu0 = time.thread_time()
     frame_s = 0.0
     closed = False
+    by_person = False               # the window closed, not `--frames` run out
     stop["looping"] = True
     try:
         while not (stop["asked"] or host.quitting):
             if glfw.window_should_close(win):
-                closed = True
+                closed = by_person = True
                 break
             times.frame()
             times.at(frametimes.PACE)
@@ -497,6 +511,8 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
         if not args.laptop:             # a laptop run leaves the remembered place as it was
             with contextlib.suppress(Exception):
                 _save_place(home, win)
+        if by_person and host.supervised:       # one window to quit (a panel of its own closes only itself)
+            host.quit_engine()
         host.close()
         if host.panel is not None:
             with contextlib.suppress(Exception):

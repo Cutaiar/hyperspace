@@ -62,7 +62,7 @@ class _Raising:
 def test_the_frame_runs_in_the_documented_order_and_a_clean_frame_clears_the_toast():
     log: list[str] = []
     h = _host(log)
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=1.0, dt=1 / 60) is True
     assert log == ORDER
     assert not any(s.startswith("sources.") for s in log)   # fed, never asked
     assert h.renderer.bg_alpha == 0.5                # the output's ground, this frame
@@ -76,18 +76,18 @@ def test_a_frame_with_no_devices_runs_the_same_order_without_their_steps():
     log: list[str] = []
     h = _host(log)
     h.devices = None
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    app.frame(h, now=1.0, dt=1 / 60)
     without = [s for s in ORDER
                if not s.startswith(("pad.", "router.pad", "router.claimed", "router.felt", "midi.",
                                     "hands.", "bridge.", "table.sinks", "clients."))]
     assert log == without
     log.clear()
     h.devices = devices.DeviceRegistry([])
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    app.frame(h, now=1.0, dt=1 / 60)
     assert log == without
     log.clear()
     h = _host(log, pad_on=False)                     # a pad polled for but not there:
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)       # its axis lanes go dark (router.pad),
+    app.frame(h, now=1.0, dt=1 / 60)       # its axis lanes go dark (router.pad),
     assert "pad.poll" in log and "router.pad" in log     # no stick writes anything
     assert "router.claimed" not in log and "router.felt" not in log
 
@@ -99,7 +99,7 @@ def test_the_sticks_and_depth_ride_write_camera_bases_between_the_key_rows_and_t
     g = app.glfw
     log: list[str] = []
     h = _host(log, held={g.KEY_UP}, stick=0.5)
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    app.frame(h, now=1.0, dt=1 / 60)
     i = log.index
     assert app.gamepad.W_PLANES == ("XW", "YW", "ZW")
     writers = ["shape.1.depth4.nudge", "shape.1.orientation.x.set", "shape.1.orientation.y.set",
@@ -128,7 +128,7 @@ def test_every_output_is_applied_and_keys_poll_from_every_render_window(fake):
     log: list[str] = []
     h = _host(log)
     h.outputs = [h.output, Stub("output2", log), Stub("output3", log)]
-    app.frame(h, 0.0, 1 / 60, 60.0)
+    app.frame(h, 0.0, 1 / 60)
     assert log.index("output.apply") < log.index("output2.apply") < log.index("output3.apply")
     assert log.count("output.apply") == 1
     g = app.glfw
@@ -143,7 +143,7 @@ def test_a_hot_reload_runs_with_the_render_context_current():
     log: list[str] = []
     h = _host(log)
     h.render_current = lambda: log.append("render context current")
-    app.frame(h, 0.0, 1 / 60, 60.0)
+    app.frame(h, 0.0, 1 / 60)
     assert log.index("render context current") < log.index("reloader.poll")
 
 
@@ -152,11 +152,11 @@ def test_a_hot_reload_runs_with_the_render_context_current():
 @pytest.mark.parametrize(("attr", "prefix", "tail", "absent"), [
     ("router.modulate", "step: RuntimeError: boom",
      ["view.integrate", "shape.reroot", "world.sync", "world.frame", "audio.controls",
-      "render.draw", "panel.draw"],
+      "render.draw"],
      "reg.apply"),
     ("world.frame", "world: RuntimeError: boom",
      ["view.integrate", "shape.reroot", "world.sync", "audio.controls", "render.draw",
-      "panel.draw"], None),
+      ], None),
 ], ids=["modulate", "world"])
 def test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_still_run(
         attr, prefix, tail, absent):
@@ -167,12 +167,12 @@ def test_a_raising_step_is_recorded_and_the_rest_of_the_frame_and_both_windows_s
     h = _host(log)
     owner, name = attr.split(".")
     setattr(getattr(h, owner), name, _boom)
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is False
+    assert app.frame(h, now=1.0, dt=1 / 60) is False
     assert h.reloader.runtime_error.startswith(prefix)
     if absent:
         assert absent not in log                     # the pass stopped where it raised
     assert log[-len(tail):] == [s for s in tail if s != attr]
-    assert log[-2:] == ["render.draw", "panel.draw"]
+    assert log[-1] == "render.draw"
 
 
 def test_a_raising_adapter_is_a_note_that_survives_the_frame_and_a_clean_frame_clears_it():
@@ -184,25 +184,25 @@ def test_a_raising_adapter_is_a_note_that_survives_the_frame_and_a_clean_frame_c
     h = _host(log)
     midi, hands = h.devices.adapter("midi"), h.devices.adapter("hands")
     midi.poll = _boom
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is False
+    assert app.frame(h, now=1.0, dt=1 / 60) is False
     assert h.reloader.runtime_error.startswith("midi: RuntimeError: boom")
     assert h.devices.get("apc40").status == "error: RuntimeError: boom"   # and on its line
     assert "hands.poll" in log and "reg.apply" in log and "render.draw" in log
     midi.poll = lambda: None
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=1.0, dt=1 / 60) is True
     assert h.reloader.runtime_error == ""            # …and a clean frame clears it
     assert h.devices.get("apc40").status == "connected"
     hands.poll = _boom
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is False
+    assert app.frame(h, now=1.0, dt=1 / 60) is False
     assert h.reloader.runtime_error.startswith("hands: RuntimeError: boom")
     assert "bridge.receive" in log and "reg.apply" in log    # the next device still fed
     hands.poll = lambda *a, **k: None
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=1.0, dt=1 / 60) is True
     # a sink that raises after `reg.apply`: the toast, its
     # line, and the frame still draws
     h.devices.adapter("bridge").send_values = _boom
     log.clear()
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is False
+    assert app.frame(h, now=1.0, dt=1 / 60) is False
     assert h.reloader.runtime_error.startswith("bridge: RuntimeError: boom")
     assert h.devices.get("bridge").status == "error: RuntimeError: boom"
     assert "view.integrate" in log and "render.draw" in log
@@ -229,11 +229,11 @@ def test_the_off_air_deck_runs_after_the_on_air_deck_and_its_raise_costs_nothing
         view=SimpleNamespace(integrate=lambda dt: calls.append("off.integrate"), nodes={
             SHAPE: SimpleNamespace(reroot=lambda reg, off=None, dt=0.0, eye=None, sid=None:
                                    calls.append("off.reroot"))}))]
-    assert app.frame(h, now=1.0, dt=DT, fps=60.0) is False      # said, the frame goes on
+    assert app.frame(h, now=1.0, dt=DT) is False      # said, the frame goes on
     assert calls == ["off.macros", "on.modulate", "on.apply", "off.modulate", "off.integrate",
                      "off.reroot"]
     assert "deck 2 is broken" in h.reloader.runtime_error
-    assert "render.draw" in log and "panel.draw" in log
+    assert "render.draw" in log
 
 
 def test_the_frame_runs_the_parked_list_it_is_handed(rig):
@@ -329,7 +329,7 @@ def test_the_renderer_gets_this_frames_lanes_after_the_step_and_before_the_draw(
             log.append("lanes")
             return np.array([CEIL, 0.0])
     h.audio.controls__returns = SimpleNamespace(live=True, chain=Chain())
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=1.0, dt=1 / 60) is True
     i = log.index
     assert i("audio.step") < i("view.integrate") < i("audio.controls") < i("lanes") < i("render.draw")
     assert log.count("lanes") == 1 and h.renderer.bands == (1.0, 0.0)
@@ -361,10 +361,10 @@ def test_a_raising_step_still_hands_over_the_bands_and_draws():
     h.audio.controls__returns = SimpleNamespace(live=True,
                                                 chain=SimpleNamespace(lanes=np.array([CEIL])))
     h.router.modulate = _boom                 # where the LFOs step
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is False
-    assert h.renderer.bands == (1.0,) and log[-2:] == ["render.draw", "panel.draw"]
+    assert app.frame(h, now=1.0, dt=1 / 60) is False
+    assert h.renderer.bands == (1.0,) and log[-1] == "render.draw"
     h.audio.controls__returns = SimpleNamespace(live=True, chain=_Raising())   # mid-swap: no bands
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    app.frame(h, now=1.0, dt=1 / 60)
     assert h.renderer.bands == () and "render.draw" in log
 
 
@@ -412,7 +412,7 @@ def _fractal_host(log, shape_name, zoom):
 def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_the_world_steps():
     log: list[str] = []
     h = _fractal_host(log, "Sierpinski tetrahedron", 3.0)
-    ok = app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    ok = app.frame(h, now=1.0, dt=1 / 60)
     assert ok, h.reloader.runtime_error
     # inside: the frame crossed, the view re-rooted after the integrator, the
     # world stepped last with the space's identity home and the on-air grip
@@ -426,7 +426,7 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     log.clear()
     h = _fractal_host(log, "Sierpinski tetrahedron", 1.0)
     shape_of(h.view).pan = [0.25, -0.5]
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=1.0, dt=1 / 60) is True
     assert not shape_of(h.view).dive.inside and shape_of(h.view).dive.path == []
     shape = h.world.objects["shape.1"]
     assert shape.bounded and shape.offset.is_identity()
@@ -438,12 +438,12 @@ def test_the_crossing_and_re_root_happen_only_inside_a_self_similar_shape_then_t
     # a shape that is not a self-similar one resets the dive
     log.clear()
     h = _fractal_host(log, "Sierpinski tetrahedron", 3.0)
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    app.frame(h, now=1.0, dt=1 / 60)
     assert shape_of(h.view).dive.inside
     shape_of(h.view).form = 3
     assert fractal.spec_of(3) is None
     log.clear()
     h.seen.clear()
-    assert app.frame(h, now=2.0, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=2.0, dt=1 / 60) is True
     assert not shape_of(h.view).dive.inside and h.world.objects["shape.1"].bounded
     assert "world.sync" in log and h.seen[0]["bounded"]

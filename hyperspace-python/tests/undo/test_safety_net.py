@@ -20,7 +20,7 @@ def test_the_frame_ticks_every_stack_and_one_raising_stops_none():
     log: list[str] = []
     h = _host(log)
     h.stacks = tuple(Stub(n, log) for n in ("deck1", "deck2", "meta"))
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=1.0, dt=1 / 60) is True
     want = [s for s in ORDER if s != "undo.tick"]
     at = want.index("output.apply")
     want[at:at] = ["deck1.tick", "deck2.tick", "meta.tick"]
@@ -31,7 +31,7 @@ def test_the_frame_ticks_every_stack_and_one_raising_stops_none():
         raise RuntimeError("no")
 
     h.stacks[0].tick = boom
-    assert app.frame(h, now=2.0, dt=1 / 60, fps=60.0) is False
+    assert app.frame(h, now=2.0, dt=1 / 60) is False
     assert "deck2.tick" in log and "meta.tick" in log
 
 
