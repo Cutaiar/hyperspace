@@ -1,0 +1,4 @@
+2026-12-23 19:23:45.804 Python[15111:191169] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/p1/t1d3rscd2y743z97lqfm65f80000gn/T/org.python.python.savedState
+mandel: searching in Python, slower: hs_mandel is not built (run tools/build_mandel.sh)
+first frame 1.7 s after launch
+UNSUPPORTED (log once): POSSIBLE ISSUE: unit 2 GLD_TEXTURE_INDEX_2D_ARRAY is unloadable and bound to sampler type (Float) - using zero texture because texture unloadable
