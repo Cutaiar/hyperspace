@@ -112,7 +112,9 @@ from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
 from .library import home as library_home
 from .media import remote as remote_pictures
+from .multitouch import install as install_multitouch
 from .outputs import CanvasTap
+from .pinch import install as install_pinch
 from .surface.wire.remote import Connection, EngineGone, NoPictures, RemoteDevice, RemoteSurface
 from .ui import Panel, apply_style, load_fonts
 
@@ -407,6 +409,10 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     apply_style()
     load_fonts()
     impl = ControlRenderer(win)
+    # the trackpad is heard only by the process whose window it is over: the
+    # pinch GLFW drops, and where this Mac asks for it, every contact
+    install_pinch()
+    install_multitouch(bool(config.load(home)["trackpad"]["multitouch"]))
     io = imgui.get_io()
     io.config_error_recovery = True
     io.config_error_recovery_enable_assert = False

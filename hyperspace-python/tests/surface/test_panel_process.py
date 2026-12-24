@@ -84,6 +84,19 @@ def test_the_panel_hosts_frame_reads_through_the_wire_and_lands_a_batch(served, 
     assert frames[-1].hot_error == "", frames[-1].hot_error
 
 
+def test_a_panel_process_listens_to_the_trackpad_itself(served, gl_window_ok, monkeypatch):
+    """A trackpad listener hears only its own process, and the GRAPH canvas it
+    feeds is drawn in this one."""
+    installed = []
+    monkeypatch.setattr(panelmain.config, "load", lambda home: {"trackpad": {"multitouch": True}})
+    monkeypatch.setattr(panelmain, "install_pinch", lambda: installed.append("pinch"))
+    monkeypatch.setattr(panelmain, "install_multitouch",
+                        lambda on: installed.append(("multitouch", on)))
+    host = panelmain.PanelHost(served.dir, keys=lambda win, panel: None)
+    assert panelmain.main(["--dir", str(served.dir), "--frames", "2"], host=host) == 0
+    assert installed == ["pinch", ("multitouch", True)]
+
+
 def test_a_panel_process_whose_picture_stalls_its_frames_says_so_through_the_engine(
         served, gl_window_ok):
     """The stall is made in the pictures seam, where a page's read waits on
