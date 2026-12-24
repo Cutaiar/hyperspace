@@ -8,6 +8,7 @@ from __future__ import annotations
 import copy
 from types import SimpleNamespace as NS
 
+from support.local_client import local_client
 from support.ui_shell import build_rig, landed, page_frame
 from support.wire import heard
 
@@ -60,7 +61,7 @@ def test_a_hand_rows_gate_is_the_tables_gate_and_solo_the_trackers_verb(tmp_path
 
 def test_a_panel_with_no_client_of_its_hosts_reads_the_hands_and_a_ghosts_error(tmp_path):
     with build_rig(tmp_path) as rig:
-        del rig.panel.__dict__["client"]            # a tool's panel: its own client
+        local_client(rig.panel)                     # a tool's panel: a client over its handles
         rig.panel.renderer = NS(made_ghosts=lambda: {"hands.1": NS(error="ghost: no GL")})
         client = ui_client.of(rig.panel)
         h = heard(client, client.hands)

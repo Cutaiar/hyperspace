@@ -33,6 +33,7 @@ from imgui_bundle import imgui, implot
 from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
 from OpenGL import GL
 from PIL import Image
+from support.local_client import local_client
 
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.ui import PAGE_KEYS, Panel, apply_style, load_fonts
@@ -67,6 +68,7 @@ class Hidden:
         panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
         panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
         panel.midi = r.midi
+        local_client(panel)
         self.mouse: tuple[float, float] | None = None
         self.cross = False          # draw a red cross where the fed mouse is
 

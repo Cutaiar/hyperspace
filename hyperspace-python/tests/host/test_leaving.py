@@ -173,18 +173,16 @@ def test_both_exits_destroy_every_window_before_terminate(monkeypatch):
             raise RuntimeError("gone")
 
     monkeypatch.setattr(app, "glfw", SimpleNamespace(
-        destroy_window=destroy, terminate=lambda: log.append("terminate"),
-        make_context_current=lambda w: None))
+        destroy_window=destroy, terminate=lambda: log.append("terminate")))
     app._destroy_windows(["w2", None, "bad", "ctrl", "render"])
     assert log == ["destroy w2", "destroy bad", "destroy ctrl", "destroy render"]
 
-    # the restart: the windows go after imgui's shutdown and before terminate and execv
+    # the restart: the windows go after the closes and before terminate and execv
     log.clear()
     monkeypatch.setattr(app.os, "execv", lambda *a: log.append("execv"))
     audio = SimpleNamespace(stop=lambda: log.append("audio"))
-    impl = SimpleNamespace(shutdown=lambda: log.append("shutdown"))
-    app._restart(audio, (), impl, "ctrl", windows=["ctrl", "render"])
-    assert log == ["audio", "shutdown", "destroy ctrl", "destroy render", "terminate", "execv"]
+    app._restart(audio, (), windows=["ctrl", "render"])
+    assert log == ["audio", "destroy ctrl", "destroy render", "terminate", "execv"]
 
 
 def test_the_media_exit_joins_everything_within_two_seconds(tmp_path):

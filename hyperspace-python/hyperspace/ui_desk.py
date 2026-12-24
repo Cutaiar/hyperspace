@@ -202,7 +202,7 @@ def row_of(r: dict, whose: str = "desk") -> Row:
 
 
 def _own_row(r) -> Row:
-    """One of the panel's own rows (`ui_nav.Row`, a note) as the diagram draws it."""
+    """One of the panel's own rows (`navtable.Row`, a note) as the diagram draws it."""
     number = r.source.rpartition(":")[2]
     return Row(r.source, r.target, r.op, r.value, r.layer, r.feedback, r.on, "note",
                int(number) if number.isdigit() else 0, whose="panel")

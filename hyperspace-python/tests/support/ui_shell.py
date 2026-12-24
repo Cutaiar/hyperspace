@@ -20,6 +20,7 @@ from hyperspace.routing import Bindings, Router
 from hyperspace.ui import PAGE_KEYS, PageHistory, Panel, apply_style, load_fonts, panel_w
 from hyperspace.view import ViewState
 from support.analyzer import engine
+from support.local_client import HeldDevices
 from support.routing import legacy6_routes
 from support.wire import inner, settled
 
@@ -61,7 +62,7 @@ class PanelDeck:
     @property
     def devices(self):
         got = getattr(self.panel, "devices", None)
-        return got if got is not None else ui_client.HeldDevices(self.panel)
+        return got if got is not None else HeldDevices(self.panel)
 
     @property
     def device_list(self):

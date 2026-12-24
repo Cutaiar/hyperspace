@@ -10,6 +10,7 @@ from ui_driver import Driver
 
 from hyperspace import (
     app,
+    navtable,
     ui_browse,
     ui_client,
     ui_command,
@@ -91,7 +92,7 @@ def _rows(panel) -> list[Entry]:
 
 
 def test_the_palette_is_on_command_k_and_its_patches_on_command_p():
-    rows = {r.source: r.target for r in ui_nav.factory()}
+    rows = {r.source: r.target for r in navtable.factory()}
     assert rows["key:SUPER+K"] == "ui.command" and rows["key:SUPER+P"] == "ui.command.patches"
 
 

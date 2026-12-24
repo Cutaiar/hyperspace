@@ -169,17 +169,10 @@ fix deletes the entry and its pointers.
 
 ### engine-needs-window-server
 
-- **Where:** `hyperspace/app.py:main` (`--no-window` and `--panel none`: `_root_window`, `_windows(shown=False)`), `hyperspace/daemon.py:no_display`
-- **What it does now:** the engine with no window shown still makes GLFW windows, hidden: the root window that holds the render context and the control window. On macOS any GLFW window needs a logged-in session's window server, so an engine started over SSH with no one logged in does not start; it says so in words.
-- **The proper fix:** a render context with no window at all (CGL on macOS, EGL on Linux) when no window is shown, and the control window not made.
+- **Where:** `hyperspace/app.py:main` (`--no-window`: `_root_window`, `_windows`), `hyperspace/daemon.py:no_display`
+- **What it does now:** the engine with no window shown still makes a GLFW window, hidden: the root window that holds the render context. On macOS any GLFW window needs a logged-in session's window server, so an engine started over SSH with no one logged in does not start; it says so in words.
+- **The proper fix:** a render context with no window at all (CGL on macOS, EGL on Linux) when no window is shown.
 - **Cost while it stays:** the Mac must be logged in for the engine to run, even headless.
-
-### engine-builds-panel-object
-
-- **Where:** `hyperspace/app.py:main` (`panel_setup`, `draw_panel`, `_no_panel`, the loop's imgui frame; `--panel process`, `--panel none`, `--no-window`)
-- **What it does now:** an engine with no control window drawn here (`--panel process`, `--panel none`, `--no-window`) does not draw the panel (an empty imgui frame, never rendered to the window, no swap, `Host.draw_panel` a no-op), but still builds `ui.Panel`, its in-process `PanelClient` session, the imgui context and the hidden control window. The engine's own objects are on `app.Stage` and `app.frame` reads no panel object; the panel is still what `Deck.build`'s hooks and the loop's hot-reload targets are written around.
-- **The proper fix:** no `ui.Panel`, client session, control window or imgui built at all with no panel drawn here.
-- **Cost while it stays:** memory and startup time for a panel no one sees; its idle session takes the client id `panel`, so a panel process is `panel.2` and `hyperspace engine status` lists the engine's own panel session though nothing draws it; the hidden control window is on macOS's window list
 
 ### cli-publish-unconfirmed
 
@@ -265,20 +258,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** read a section's reads ahead before it opens (on hover over its chip, or the sections' descriptions as the panel connects), so the first frame it draws already holds them.
 - **Cost while it stays:** a section's first open fills in over a few frames (16–80 ms), its controls drawn empty, and in the wrong shape for an enum or a toggle, until their descriptions come. The panel's frame never stalls for it.
 
-### two-panel-hosts
-
-- **Where:** `hyperspace/app.py:main` (the in-process panel's window, imgui context, `ControlRenderer` and frame), `hyperspace/panelmain.py:main`, `_monitor`
-- **What it does now:** the control window has two hosts: `app.main` draws the panel in the engine's own process (`--panel here`, the rollback), and `panelmain.main` in a process of its own (`--panel process`, the default). Each makes its own imgui context, backend and frame loop.
-- **The proper fix:** one panel host, the panel's own process: `app.main` draws no panel and the in-process road goes, once the Mac check has passed (plan 114).
-- **Cost while it stays:** a change to how the panel's window or frame is set up (error recovery, fonts, a backend flag) is made twice; and the panel's own process opens its window where it was kept, else on the config's `output.control_monitor` (`panelmain._monitor`), never where the display rows put the controls (`displays.Wanted.control`), which are the engine's.
-
-### panel-local-client
-
-- **Where:** `hyperspace/ui_client.py:_local`, its read of `panel.reg`
-- **What it does now:** a panel no host gave a client makes one the first time a page asks, over the registry the panel was built with (`Panel.reg`, a plain attribute `ui.Panel.__init__` sets from its `registry` argument) and the handles its host set on the panel as plain attributes, which `ui.Panel` declares none of: `router` (its lanes), `learn`, `renderer`, `view`, `seq` and `envs`, read by `_PanelDeck` with `getattr`; with them the device registry (with none, the hands tracker and setup it holds, `ui_client.HeldDevices`), band patches' control and audio engine it holds; with no table, meta controller, clock or loaded patch; what it sends lands at its next frame. The hosts that rely on it are the tools' screenshots that build a `ui.Panel` themselves (`tools/*_shot*.py` but `control_shots.py`, `learn_demo.py`), the page tests that build a `ui.Panel` themselves (`tests/support/fx.py`, `tests/panel/test_side_pane.py`, `test_control_window.py`, `test_sequencer_page.py`, `test_widget_ids_and_kit.py`, `_2.py`, `_4.py`, `tests/undo/test_latch_by_hand.py`) and the learn, routing and render tests that hand a panel function a namespace carrying `reg`. It is one of the import wall's named exceptions in `ui_client` (`tests/panel/test_import_walls.py`): `_local`'s read of `panel.reg`; it imports nothing of the engine but `surface` (`Surface`, `ClientsDevice`).
-- **The proper fix:** every host gives the panel the engine's client, as `app.main` and `tests/support/ui_shell.give_client` do: the tools and page tests above call `give_client`, and the tests that pass a namespace build a `PanelClient` over a `Surface` of their own deck (as `tests/panel/test_param_menu.py` does); then `of` returns the host's client or None and `_local`, `_PanelDeck` and `HeldDevices` go (`HeldDevices` to `tests/support`). Once the panel runs in its own process (plan 104 Phase 3) it always has one, over the transport.
-- **Cost while it stays:** one reach in `ui_client`, and a page drawn by such a panel hears no performer's words, cannot ramp in beats and cannot use the graph's or the library's verbs: no spawn and no device removed (its engine has no device registry), with no library or renderer it draws no patch strip (`ui_strip`) and the effect picker no tiles, with no audio engine no analyzer's spectrogram, and the faces pattern's page names no driver and offers no `+ <source>` (no table, no analyzer the desk controls) and draws no swatch, nor does the HANDS page's context menu show a hand row or its gate.
-
 ### wire-spectrum-whole
 
 - **Where:** `hyperspace/surface/wire/server.py:encode` (`_listed`)
@@ -298,26 +277,33 @@ fix deletes the entry and its pointers.
 - **Where:** `hyperspace/surface/graphread.py:read_json` (`graphmodel.view_json`, `wire.server.encode`)
 - **What it does now:** when a client in another process reads GRAPH and its view's shape is new to it (a load, a spawn, an edit that adds or removes a node or a cable, an undo of one, other nodes opened), the engine writes the whole view as JSON on the frame thread and encodes it there: 146–208 KB, about 3.6 ms on Linux for the largest (kinect-mirror: tables 0.3 ms, writing 2.3, encoding 0.3 by orjson, send 0.4; `tools/graph_json_cost.py`, its **wire** column). The writing (`graphmodel.view_json`, Python) is now most of it. A frame whose shape held writes a kilobyte or less.
 - **The proper fix:** send only what changed between two shapes, keyed by node and cable id: the server compares the view of the shape the client holds with the new one (about 0.5 ms for kinect-mirror; one added route changes 5 of its 63 nodes and 1 of its 210 cables) and the client's `Held` applies the change and makes its tables again, the whole view kept for a load, a first read and a client that holds no shape the server kept. A worker thread is no fix while the engine's Python holds the GIL: a worker writing the view stretched the frame thread's own work from 0.8 ms to 4–5 ms. The owner chose the C encoder, `orjson` (built: the encoding went from 1.4 ms to 0.3), and not the shape delta (DECISIONS, "GRAPH's whole view is written on the frame thread, not on a worker").
-- **Cost while it stays:** a structural edit costs a remote panel's engine one frame about 3.5 ms longer on Linux than the in-process panel's (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **wire** column).
+- **Cost while it stays:** a structural edit costs a remote panel's engine one frame about 3.5 ms longer on Linux than a frame whose shape held (to measure on the Mac: `.venv/bin/python tools/graph_json_cost.py`, its **wire** column).
 
 ### graph-built-whole-on-a-shape-change
 
 - **Where:** `hyperspace/surface/graphread.py:read` (`graphview.build`, `graphview.values`)
-- **What it does now:** every shape change (a load, an edit that adds or removes a node, a cable or a group, an undo of one, other nodes opened) builds the edit layer's view and the client's copy again on the frame thread, every node and cable, keeping from the client's last build only what is read off ids (`graphview.Reuse`: each param's render node and port group, whether a layered row is shadowed): 5–10 ms on Linux (kinect-mirror 8.7 ms where a build from nothing is 12.4 on the same machine; `tools/graph_json_cost.py`, its **build** column), for the in-process panel and a panel in another process alike. Of kinect-mirror's: the client's copy (`values`) 2.4 ms, the cables 1.3, the closing `refresh` 1.0, the params 1.0, the render nodes 0.9.
+- **What it does now:** every shape change (a load, an edit that adds or removes a node, a cable or a group, an undo of one, other nodes opened) builds the edit layer's view and the client's copy again on the frame thread, every node and cable, keeping from the client's last build only what is read off ids (`graphview.Reuse`: each param's render node and port group, whether a layered row is shadowed): 5–10 ms on Linux (kinect-mirror 8.7 ms where a build from nothing is 12.4 on the same machine; `tools/graph_json_cost.py`, its **build** column), for every panel. Of kinect-mirror's: the client's copy (`values`) 2.4 ms, the cables 1.3, the closing `refresh` 1.0, the params 1.0, the render nodes 0.9.
 - **The proper fix:** build what the change touched, the rest of the last view kept. `build` cannot do it by sections: each writes into nodes the others made (a row's source adds a port to a device's node, the params hang theirs on the render nodes, the last pass counts every node's cables and sets what is idle and faint), so it takes `build` made of builders per node and per cable, each with the inputs it reads named. The client's copy (`values`) reads more than its node: a node's words and `NodeRef` read the live object behind it (a point cloud's words, which `build` sets each time; the effect files' ports), so a client node is kept only once those are among its inputs.
 - **Cost while it stays:** a structural edit's frame is about 8 ms longer on Linux than a frame whose shape held, by edit kind 5–10 ms and a load 8–13 ms on the five patches `tools/graph_build_cost.py` reads (to measure on the Mac: `.venv/bin/python tools/graph_build_cost.py`; `tools/graph_json_cost.py`, its **build** column, for a route).
 
 ### panel-keys-read-in-step-2
 
 - **Where:** `hyperspace/surface/wire/server.py:Server._handle` (its ``keys`` op), `hyperspace/app.py:Keys.begin`
-- **What it does now:** a panel in another process sends its window's keys as a ``keys`` message; the server reads it with every other request, in the scene-setter slot (`ControlDevice.poll`, step 2), and keeps it on the session; `Keys.begin` reads it at the next frame's step 1. So a key pressed in a panel window reaches the key rows up to one engine frame later than the same key in the panel drawn in the app's own process, whose keys the host says ahead of the frame.
+- **What it does now:** a panel in another process sends its window's keys as a ``keys`` message; the server reads it with every other request, in the scene-setter slot (`ControlDevice.poll`, step 2), and keeps it on the session; `Keys.begin` reads it at the next frame's step 1. So a key pressed in a panel window reaches the key rows up to one engine frame later than the same key pressed in an output window, which `Keys` polls at step 1.
 - **The proper fix:** read the ``keys`` messages that have arrived ahead of step 1 (a read of the command socket before the key rows, taking only ``keys`` and leaving the rest for step 2), or a socket of their own read there.
-- **Cost while it stays:** a panel process's key rows fire about a frame (16 ms at 60 Hz) later than the in-process panel's.
+- **Cost while it stays:** a panel's key rows fire about a frame (16 ms at 60 Hz) later than the same key pressed in an output window.
+
+### panel-window-ignores-display-rows
+
+- **Where:** `hyperspace/displays.py:wanted` (`Wanted.control`, `floats`), `hyperspace/app.py:_windows` (`control=`), `_save_windows` (`ctrl_win`), `hyperspace/hotplug.py:Hotplug` (`ctrl_win`, `_control`, `_move_control`), `hyperspace/panelmain.py:_monitor`, `placed`
+- **What it does now:** a display's row may say it shows the control window, and nothing follows it: the engine has no control window, and a panel's process places its own where this Mac kept it, else on `output.control_monitor` (`panelmain._monitor`). The engine's code that places, saves, moves and floats a control window (`_windows` with `control`, `Hotplug` with a `ctrl_win`) runs only in tests.
+- **The proper fix:** the engine says the rows' control display to a panel, which places and moves its window by it (`Hotplug`'s control logic moving to the panel's side), or the rows lose the control-window target; either way the engine's control-window code goes.
+- **Cost while it stays:** choosing "control window" for a display does nothing, a panel whose display is unplugged goes where macOS puts it, and the engine carries window code no launch runs.
 
 ### output-window-keys-miss-panel-rows
 
 - **Where:** `hyperspace/ui_keys.py:frame`, `hyperspace/app.py:frame` (its claim of `surface.keys.PANEL_CHORDS`)
-- **What it does now:** a panel, in another process or in the app's own, hears only its own window's keys: its own rows (H the panel, the number row, ``-`` and ``=``, Tab the other deck, ⌘K), its page history (⌘[ / ⌘]) and ⌘V hear nothing pressed in an output window. The engine still claims ⌘V and ⌘[ / ⌘] pressed in an output window, so brightness never hears them; they do nothing.
+- **What it does now:** a panel hears only its own window's keys: its own rows (H the panel, the number row, ``-`` and ``=``, Tab the other deck, ⌘K), its page history (⌘[ / ⌘]) and ⌘V hear nothing pressed in an output window. The engine still claims ⌘V and ⌘[ / ⌘] pressed in an output window, so brightness never hears them; they do nothing.
 - **The proper fix:** the engine says the presses made in its output windows as events (key, modifiers), and the panel hears them through its client as it hears the desk's presses (`PanelClient.take_presses`), its rows and chords settled as they are for its own window's.
 - **Cost while it stays:** a person with an output window focused must click the panel's window before its keys work.
 
@@ -338,8 +324,8 @@ fix deletes the entry and its pointers.
 ### shared-atlas-copies
 
 - **Where:** `hyperspace/media/shared.py:Shared._draw`
-- **What it does now:** each atlas a client in another process reads is made by copying its source's textures into its cells, a draw per cell whose picture changed since the atlas's last publish, at most `NODES_HZ` a second: the node thumbnails (`outputs.PreviewTextures`, a texture per node), the effect picker's tiles (`previews.EffectPreviews`, an atlas per file, the cell drawn copied), the media folder's and the loadable patches' thumbnails (an uploaded texture each) and a pattern node's swatches (a texture per mode). The sources are still made as the in-process panel reads them.
-- **The proper fix:** `PreviewTextures` draws each thumbnail straight into its cell of one atlas texture and hands out a cell (texture and rectangle) instead of a texture per node; the in-process panel draws its cell, the shared atlas is that texture, and `_draw` goes.
+- **What it does now:** each atlas a client in another process reads is made by copying its source's textures into its cells, a draw per cell whose picture changed since the atlas's last publish, at most `NODES_HZ` a second: the node thumbnails (`outputs.PreviewTextures`, a texture per node), the effect picker's tiles (`previews.EffectPreviews`, an atlas per file, the cell drawn copied), the media folder's and the loadable patches' thumbnails (an uploaded texture each) and a pattern node's swatches (a texture per mode). The sources are still made a texture per picture, as a reader on the render context takes them.
+- **The proper fix:** `PreviewTextures` draws each thumbnail straight into its cell of one atlas texture and hands out a cell (texture and rectangle) instead of a texture per node; the shared atlas is that texture, and `_draw` goes.
 - **Cost while it stays:** one more draw per changed picture at up to 15 Hz while a client holds the atlas (all 40 cells: about 2 ms a publishing frame on llvmpipe; three atlases of 40 changed cells, a panel process with every picture page open, 2.2 ms of `Shared.frame` CPU at p99 and 0.05 ms at p50; the spike measured the whole node atlas's Syphon publish at 0.05 ms on the Mac), and a texture per node besides the atlas. The effect tiles, the media and patch thumbnails and the swatches would need their own sources to draw into cells of one atlas.
 
 ### panel-pictures-off-macos

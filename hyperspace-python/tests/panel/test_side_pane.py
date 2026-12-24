@@ -7,10 +7,21 @@ import glfw
 import pytest
 from imgui_bundle import imgui
 from support.analyzer import engine
+from support.local_client import local_client
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
 from support.ui_shell import build_rig, deck_of, frame
 
-from hyperspace import envelope, routing, ui, ui_analyzers, ui_graph, ui_nav, ui_pane, ui_switcher
+from hyperspace import (
+    envelope,
+    navtable,
+    routing,
+    ui,
+    ui_analyzers,
+    ui_graph,
+    ui_nav,
+    ui_pane,
+    ui_switcher,
+)
 from hyperspace.ui import PAGE_KEYS
 
 from ._3 import SECTION_IDS, inside, list_analyzer, pane, pane_rig  # noqa: F401
@@ -35,6 +46,7 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
         control, view = Control(audio), ViewState()
         panel = Panel(control, audio,                       # no library: no strips
                       registry=build_registry(view, control, audio, None))
+        local_client(panel)
         panel.view = view
         dev = list_analyzer(panel)
 
@@ -97,7 +109,7 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
         # straight out of range lands on the last
         assert "ui.page" not in r.reg
         assert ui_nav.names("ui.page") == tuple(PAGE_KEYS)
-        ui_nav.act(r.panel, ui_nav.Row("note:0:1", "ui.page", "set", 99))
+        ui_nav.act(r.panel, navtable.Row("note:0:1", "ui.page", "set", 99))
         assert r.panel.page == PAGE_KEYS.index("graph")
         r.panel.page = 99
         frame(r.panel)
@@ -178,8 +190,8 @@ def test_the_row_holds_what_its_width_allows_and_the_ellipsis_the_rest(w, kept):
 def test_the_number_row_picks_a_section_and_minus_and_equal_step_round_them(pane):  # noqa: F811
     r, d = pane
     whole = ui_switcher.order()
-    rows = {b.source: b.target for b in ui_nav.factory() if b.target.startswith("ui.tab.")}
-    assert rows == {**{f"key:{(n + 1) % 10}": f"ui.tab.{n}" for n in range(ui_nav.TAB_KEYS)},
+    rows = {b.source: b.target for b in navtable.factory() if b.target.startswith("ui.tab.")}
+    assert rows == {**{f"key:{(n + 1) % 10}": f"ui.tab.{n}" for n in range(navtable.TAB_KEYS)},
                     "key:MINUS": "ui.tab.prev", "key:EQUAL": "ui.tab.next"}
     assert not any(b.target.startswith("ui.") for b in routing.keymap())
 
@@ -188,7 +200,7 @@ def test_the_number_row_picks_a_section_and_minus_and_equal_step_round_them(pane
         d.run(d.wait(2))
 
     # 1 is the first tab, 0 the tenth: the row's own order, the menu's sections after
-    for n in (3, 0, min(ui_nav.TAB_KEYS, len(whole)) - 1):
+    for n in (3, 0, min(navtable.TAB_KEYS, len(whole)) - 1):
         press(str((n + 1) % 10))
         assert ui_pane.showing(r.panel) == whole[n], n
     # = and - walk every section, round the end, back to where they began

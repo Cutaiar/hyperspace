@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from support.local_client import with_client
 from support.modulator_wiring import frame, rig
 from support.ui_shell import answered
 
@@ -191,7 +192,7 @@ def test_banks_add_and_remove_voices_in_one_undo_step_and_keep_their_gaps(page):
     assert ui_graph.add_refusal(panel, "lfo") == why
     assert answered(panel, ui_graph.add_voice(panel, "lfo")) == why and len(r.lfos) == r.lfos.MAX
     # a rig with no bank says so
-    bare = SimpleNamespace(router=SimpleNamespace(table=r.router.table), reg=r.reg)
+    bare = with_client(SimpleNamespace(router=SimpleNamespace(table=r.router.table), reg=r.reg))
     assert ui_graph.add_refusal(bare, "env") == graphview.NO_BANK.format(what="envelope")
     # ids keep their gaps
     r = rig([Binding("lfo:2", "t.x", "position", 1.0)])

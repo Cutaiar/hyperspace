@@ -376,8 +376,8 @@ def test_a_raising_draw_is_logged_once_per_error_and_bannered(fake):
     h.draw_render = draw_render
     for k in range(5):
         log.clear()
-        assert app.frame(h, now=1.0 + k / 60, dt=1 / 60, fps=60.0) is False
-        assert log[-2:] == ["render.draw", "panel.draw"], "the panel still draws"
+        assert app.frame(h, now=1.0 + k / 60, dt=1 / 60) is False
+        assert log[-1] == "render.draw", "the frame goes on"
     text = wd.path.read_text()
     assert text.count("=== render error ") == 1, "once per distinct error"
     assert "Traceback (most recent call last)" in text and "_raise_in_draw" in text
@@ -387,10 +387,10 @@ def test_a_raising_draw_is_logged_once_per_error_and_bannered(fake):
     assert h.reloader.runtime_error.startswith("render.draw: ValueError")
     # another error is another entry; a good draw clears the banner
     h.draw_render = lambda dt: (_ for _ in ()).throw(KeyError("u_mix"))
-    app.frame(h, now=2.0, dt=1 / 60, fps=60.0)
+    app.frame(h, now=2.0, dt=1 / 60)
     assert wd.path.read_text().count("=== render error ") == 2
     h.draw_render = lambda dt: log.append("render.draw")
-    assert app.frame(h, now=2.1, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=2.1, dt=1 / 60) is True
     assert h.reloader.runtime_error == ""            # the toast clears on a clean frame…
     rw = h.render_watch
     assert rw.error == "" and rw.error_count == 6    # …the render error does not: sticky

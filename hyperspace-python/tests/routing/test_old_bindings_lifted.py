@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import apc40, routing, ui_nav
+from hyperspace import apc40, navtable, routing
 from hyperspace.params import CHASE_PARAM, DEPTH_TAPER, DEPTH_UNIT, UNITS_KEY
 from hyperspace.routing import FILE, SCHEMA, Binding, Bindings
 from tools.migration import bindings as M
@@ -431,17 +431,17 @@ def test_every_old_apc40_row_is_in_the_default_map_by_the_tools_aliases():
     gone = [(s, "shape.1.form") for s in far]
     assert len(gone) == 16 and set(gone) < set(old) and not set(gone) & set(have)
     # DEVICE ON/OFF and DETAIL VIEW move the panel: the panel's own factory rows
-    panels = {(r.source, r.target) for r in ui_nav.factory("apc40")}
+    panels = {(r.source, r.target) for r in navtable.factory("apc40")}
     for pair in old:                                       # every old row left, sorted
         if pair in gone:
             continue
-        if pair[1] in ui_nav.TARGETS:
+        if pair[1] in navtable.TARGETS:
             assert pair in panels, pair
             continue
         pair = (pair[0], M.OVERLAY_ALIASES.get(pair[1], pair[1]))
         assert pair in have, pair
         assert have[pair] == _layer_by_plan(pair[0]), pair
-    assert {p for p in old if p[1] in ui_nav.TARGETS} == {p for p in panels if p[0][:4] == "note"}
+    assert {p for p in old if p[1] in navtable.TARGETS} == {p for p in panels if p[0][:4] == "note"}
     renamed = {(s, M.OVERLAY_ALIASES.get(t, t)) for s, t in old}
     new = [b for b in rows if (b.source, b.target) not in set(old) | renamed]
     # the new rows: SHIFT, invariant, and the global track knobs — which
@@ -503,7 +503,7 @@ def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the
     old = [Binding(s, t, op) for s, t, op, _v in sorted(M.PLANE_KEY_ROWS)]
     assert [b.source for b in old] == [f"key:{k}" for k in range(1, 7)]
     mine = Binding("key:7", "shape.1.plane.XY", "toggle")     # a plane row on another key
-    tabs = {r.source: r.target for r in ui_nav.factory() if r.target.startswith("ui.tab.")}
+    tabs = {r.source: r.target for r in navtable.factory() if r.target.startswith("ui.tab.")}
     rows = [b for b in meta_rows() if b.source not in tabs]
     doc = {"schema": "hyperspace.bindings/13", "profile": "apc40",
            "bindings": [b.to_json() for b in (*rows, *old, mine)], "units": {"depth": "taper"}}
@@ -519,10 +519,10 @@ def test_the_tool_drops_the_number_rows_old_plane_rows_and_the_sections_take_the
     # the sections take the other keys, in the panel's own table, beside its factory [, ], Tab
     # and the command palette's two chords
     assert {r.source: r.target for r in nav} == {
-        **{k: v for k, v in tabs.items() if k != "key:7"}, f"key:{ui_nav.SIDE_KEY}": "ui.side",
-        f"key:{ui_nav.RAIL_KEY}": "ui.rail", "key:TAB": "ui.deck.other",
-        f"key:SUPER+{ui_nav.COMMAND_KEY}": "ui.command",
-        f"key:SUPER+{ui_nav.PATCHES_KEY}": "ui.command.patches"}
+        **{k: v for k, v in tabs.items() if k != "key:7"}, f"key:{navtable.SIDE_KEY}": "ui.side",
+        f"key:{navtable.RAIL_KEY}": "ui.rail", "key:TAB": "ui.deck.other",
+        f"key:SUPER+{navtable.COMMAND_KEY}": "ui.command",
+        f"key:SUPER+{navtable.PATCHES_KEY}": "ui.command.patches"}
     said = " ".join(notes)
     assert "the panel has key:7" not in said and "the panel has key:0 → ui.tab.9" in said
 

@@ -112,9 +112,7 @@ entry lists it.
 **The panel.** A hello in the ``panel`` role (admitted by the owner's
 token, or by `control.json`'s when the entry lists ``panel``) makes the
 panel's session on this side, on the meta controller's panel pointer
-(`MetaController.panel_pointer`), the one the panel in the engine's own
-process lands through, so a panel in another process moves the same deck
-the in-process one does. Its welcome names the reads it may ask (`READS`).
+(`MetaController.panel_pointer`), so every panel moves the same deck. Its welcome names the reads it may ask (`READS`).
 A ``read`` is a list of named `Surface` reads, each ``[name, args,
 kwargs]`` with JSON arguments, asked of the session's client (but the
 names in `UNASKED`, which take none) and answered together, one answer a
@@ -245,7 +243,7 @@ READS = frozenset({
     "dream_rate", "editable", "effect", "effect_ends", "effect_errors", "effects", "events",
     "feel", "files", "folders", "gates", "graph", "graph_epoch", "graph_json", "group", "hands",
     "holds", "ids", "inlets", "interface", "key_chords", "kinect", "kinect_ask", "key_fires", "land_choices", "lane_planes",
-    "learn_state", "learning", "lfo", "library", "lines", "listing", "matching",
+    "launch", "learn_state", "learning", "lfo", "library", "lines", "listing", "matching",
     "media_channels", "media_feeds", "media_files", "media_outputs", "media_sound",
     "modulators", "movers", "node_lines", "node_menu", "node_mode", "onto_refusals",
     "open_questions", "outputs_page", "pad", "pad_feel", "params", "patches", "picker",
@@ -820,8 +818,8 @@ class Server:
         if old is not None:
             self._end(old, surface)
         build = msg.get("build")
-        # a panel's session lands through the meta controller's panel pointer, as the
-        # in-process panel's does; any other role's through a pointer of its own
+        # a panel's session lands through the meta controller's panel pointer; any
+        # other role's through a pointer of its own
         pointer = getattr(getattr(surface, "meta", None), "panel_pointer", None) if role == PANEL else None
         got = surface.hello(msg.get("name", ""), role, pointer=pointer,
                             refuse_questions=msg.get("refuse_questions") is True,

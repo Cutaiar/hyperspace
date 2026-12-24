@@ -29,6 +29,7 @@ from imgui_bundle import imgui, implot
 from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
 from OpenGL import GL
 from PIL import Image
+from support.local_client import local_client
 
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.hands import panel as hands_panel
@@ -64,6 +65,7 @@ def main() -> None:
     panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = io, r.settings, r.output
     panel.midi = r.midi
+    local_client(panel)
     panel.go_page(PAGE_KEYS.index("hands"))
     face = box["x"][1]
     held = lambda t: (hand("left", "open", (-120.0, 170.0, 40.0)),

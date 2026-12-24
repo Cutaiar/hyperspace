@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from support import wire
+from support.local_client import local_client
 from support.undo import DT, SETTLE, boot, labels
 
 from hyperspace import routing, surface, ui_client, undo
@@ -116,16 +117,6 @@ def test_a_drag_that_lingers_rides_over_gaps_shorter_than_its_linger(rig):
     assert not rig.pc.drags
 
 
-def test_a_panel_its_host_gave_no_client_makes_one_over_its_registry(rig):
-    from types import SimpleNamespace
-    panel = SimpleNamespace(reg=rig.reg)
-    c = ui_client.of(panel)
-    assert c is not None and ui_client.of(panel) is c and c.lands
-    c.send(Command("set", "shape.1.bright", {"norm": 0.35}))
-    ui_client.frame(panel)
-    assert rig.reg["shape.1.bright"].norm == pytest.approx(0.35)
-
-
 def test_a_reply_that_lands_clears_the_last_refusal_and_a_read_is_a_list(rig):
     rig.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
     _frame(rig)
@@ -230,7 +221,7 @@ def test_an_id_the_deck_lacks_is_asked_once_until_a_param_comes_or_goes(rig, mon
 def test_a_panel_of_its_own_reads_the_learn_it_holds_and_a_held_drag_is_one_gesture(rig):
     from types import SimpleNamespace
     panel = SimpleNamespace(reg=rig.reg, learn=rig.deck.learn)
-    c = ui_client.of(panel)
+    c = local_client(panel)
     rig.deck.learn.arm("shape.1.bright")
     assert c.view("shape.1.bright").learning
     down = [True]
@@ -286,10 +277,10 @@ def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig, monkeypat
     real = linkfollow.Follower
     monkeypatch.setattr(linkfollow, "Follower", lambda *_a, **_k: real(sockets=(None, None)))
     monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
-    assert ui_client.of(SimpleNamespace(reg=rig.reg)).tempo() is None
+    assert local_client(SimpleNamespace(reg=rig.reg)).tempo() is None
     clock = rig.clock
     panel = SimpleNamespace(reg=rig.reg, clock=clock)
-    c = ui_client.of(panel)
+    c = local_client(panel)
     got = c.tempo()
     assert got is not None and got["bpm"] == clock.bpm
     c.send(Command("link", args={"on": True}))
@@ -314,9 +305,9 @@ def test_the_sequencer_is_read_once_a_frame(rig, monkeypatch):
 def test_a_panel_of_its_own_reads_the_sequencer_and_the_envelopes_it_holds(rig):
     from types import SimpleNamespace
 
-    assert ui_client.of(SimpleNamespace(reg=rig.reg)).sequencer() is None
+    assert local_client(SimpleNamespace(reg=rig.reg)).sequencer() is None
     panel = SimpleNamespace(reg=rig.reg, clock=rig.clock, seq=rig.deck.seq, envs=rig.deck.envs)
-    c = ui_client.of(panel)
+    c = local_client(panel)
     assert c.sequencer()["envs"]["ids"] == rig.deck.envs.ids()
     c.send(Command("add_voice", "env"), label="add envelope")
     ui_client.frame(panel)

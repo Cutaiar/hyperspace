@@ -599,11 +599,9 @@ def test_the_exits_save_each_windowed_rect_by_its_display(monkeypatch, tmp_path)
 
     # restart: saved before the windows go, and a save that raises stops nothing
     log: list[str] = []
-    g.make_context_current = lambda w: None
     g.terminate = lambda: log.append("terminate")
     monkeypatch.setattr(app.os, "execv", lambda *a: log.append("execv"))
     audio = SimpleNamespace(stop=lambda: log.append("audio"))
-    impl = SimpleNamespace(shutdown=lambda: log.append("shutdown"))
     g.iconified = set()
     g.pos[ctrl] = (360, 90)
 
@@ -611,13 +609,13 @@ def test_the_exits_save_each_windowed_rect_by_its_display(monkeypatch, tmp_path)
         log.append("save")
         app._save_windows(home, render, ctrl, out)
 
-    app._restart(audio, (), impl, ctrl, save=save)
-    assert log == ["save", "audio", "shutdown", "terminate", "execv"]
+    app._restart(audio, (), save=save)
+    assert log == ["save", "audio", "terminate", "execv"]
     assert placement.load(home)["control"]["x"] == 360
     log.clear()
-    app._restart(audio, (), impl, ctrl, save=_boom)
-    assert log == ["audio", "shutdown", "terminate", "execv"]
-    app._restart(audio, (), impl, ctrl)                       # and none given is none
+    app._restart(audio, (), save=_boom)
+    assert log == ["audio", "terminate", "execv"]
+    app._restart(audio, ())                                   # and none given is none
     # an unwritable home costs only the memory
     app._save_windows(home / "gone", render, ctrl, out)
 

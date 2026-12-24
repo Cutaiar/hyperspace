@@ -55,8 +55,6 @@ STALE_S = 2.0          # a panel read with no fresh answer for this long is said
 CLI = "cli"            # the client name this command line's own sessions say hello as (`cli.NAME`)
 OLDER = "this engine keeps no panel's frame times: it is an older build"
 NO_PANEL = "no panel process is connected"
-IN_ENGINE = ("the panel is drawn in the engine's own process: its time is the `panel` stage of "
-             "`hyperspace probe stages`")
 SILENT = ("nothing heard for {s:.0f} s: the panel is stuck inside a frame, or gone; `last` is what it "
           "said before (`hyperspace probe sample --panel` says where it is)")
 NEVER = "it has never said its frame times: an older build, or no panel"
@@ -158,7 +156,7 @@ def panels(eng: Any) -> dict[str, Any]:
     out["panels"] = [panel_row(r) for r in got
                      if r.get("said") is not None or str(r.get("client", "")).split(".")[0] != CLI]
     if not out["panels"]:
-        out["note"] = IN_ENGINE if watch.get("mode") == "here" else NO_PANEL
+        out["note"] = NO_PANEL
     return out
 
 

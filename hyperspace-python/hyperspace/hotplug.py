@@ -39,7 +39,8 @@ covered or on a sleeping display.
 **A row's target acts at once when it's chosen** (`DisplayList.chosen`). A row for a display
 that isn't here is taken as it comes.
 
-**The control window** goes to one display and can't be hidden: it's the operator's only panel.
+**A control window** (`ctrl_win`; None, as `app.main` passes, is no window and
+none of this: DEBT panel-window-ignores-display-rows) goes to one display and can't be hidden: it's the operator's only panel.
 Its display gone, it stays where macOS put it for the hold, then moves to a display with no render
 on it, or floats over a render if none is free (`GlfwBackend.float_over_renders`, above a fullscreen
 render's level). It comes back when its row's display does. A window dragged by hand is left alone
@@ -107,7 +108,7 @@ class Hotplug:
 
     changed = False     # the monitor callback's flag
 
-    def __init__(self, glfw: Any, run: Running, root: Root, ctrl_win: Any, main_output: Output, *,
+    def __init__(self, glfw: Any, run: Running, root: Root, ctrl_win: Any | None, main_output: Output, *,
                  seen: dict | None = None, hold_s: float = HOLD_S,
                  sizes: tuple[tuple[int, int], tuple[int, int]] = ((1280, 820), (2372, 900)),
                  title: str = "Hyperspace", overlay: bool = False,
@@ -248,7 +249,9 @@ class Hotplug:
             except Exception as e:  # noqa: BLE001
                 self._raised("pointing the keys and the mouse", e)
                 self._touched = True
-        self._try("the context", self.glfw.make_context_current, self.ctrl_win)  # what the loop has current
+        # what the loop has current
+        self._try("the context", self.glfw.make_context_current,
+                  self.root.win if self.ctrl_win is None else self.ctrl_win)
 
     def _keep_size(self) -> None:
         """A window of output 1's that outranks what it has now was its first a moment ago."""
@@ -288,7 +291,7 @@ class Hotplug:
             rect = None if out is None else out.windowed_rect()
             if out is not None and rect is not None:
                 self._rects[id(out.win)] = tuple(rect)
-        if self._ctrl_gone_at is not None or not self.screens:
+        if self.ctrl_win is None or self._ctrl_gone_at is not None or not self.screens:
             return
         g = self.glfw
         rect = (*g.get_window_pos(self.ctrl_win), *g.get_window_size(self.ctrl_win))
@@ -318,7 +321,7 @@ class Hotplug:
             if memory(held.display) in keys:
                 held.since = now        # a flap: its hold starts again from its last going
         self._follow()
-        if self._ctrl_on in keys:
+        if self._ctrl_on in keys or self.ctrl_win is None:
             self._ctrl_gone_at = None
         elif self._ctrl_gone_at is None:
             self._ctrl_gone_at = now
@@ -655,6 +658,8 @@ class Hotplug:
 
     def _control(self, want: Wanted, keys: dict[str, int], now: float, opened: set[str]) -> None:
         """Where it goes, if anywhere, and whether it has to float there."""
+        if self.ctrl_win is None:
+            return
         rendered = {memory(a.display if a is not None else sl.display) for sl, a in self._open_now()}
         free = [k for k in self._across(keys) if k not in rendered]
         row = memory(want.control.display) if want.control else None

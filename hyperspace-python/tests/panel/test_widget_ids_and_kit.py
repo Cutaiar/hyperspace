@@ -12,6 +12,7 @@ import pytest
 from imgui_bundle import imgui, implot
 from support.analyzer import engine
 from support.fx import PageRig
+from support.local_client import local_client
 from support.routing import legacy6_routes
 from support.ui_pane import WIDE, _only
 from support.ui_shell import (
@@ -219,6 +220,7 @@ def _seq_rig(tmp_path):
     sequencer.register(reg, seq, clock)
     lib.attach(reg)
     panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
+    local_client(panel)
     panel.clock, panel.view, panel.envs, panel.seq = clock, view, envs, seq
     try:
         yield SimpleNamespace(panel=panel, reg=reg, envs=envs)

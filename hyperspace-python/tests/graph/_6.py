@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import pytest
 from imgui_bundle import imgui
 from support.graphview import FakeDevice
+from support.local_client import with_client
 from support.modulator_wiring import rig as wiring_rig
 from support.ui_shell import frame, landed
 
@@ -95,8 +96,8 @@ def banks():
             u.tick(t[0])
             ui_client.frame(panel)
 
-    panel = SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None,
-                            learn=None)
+    panel = with_client(SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None,
+                                        learn=None))
     settle()
     yield SimpleNamespace(r=r, u=u, settle=settle, panel=panel)
     undo.install(None)
@@ -118,7 +119,7 @@ def page():
             u.tick(t[0])
             ui_client.frame(panel)
 
-    panel = SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None)
+    panel = with_client(SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None))
     settle()
     yield SimpleNamespace(r=r, u=u, settle=settle, panel=panel)
     undo.install(None)

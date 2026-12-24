@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 from imgui_bundle import imgui, implot
 from support.analyzer import engine
+from support.local_client import local_client
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
@@ -150,6 +151,7 @@ def lfo_rig(tmp_path):
     lfo.register(reg, lfos, clock)
     lib.attach(reg)
     panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
+    local_client(panel)
     panel.clock, panel.view = clock, view
     panel.router = Router(reg, Bindings())          # the bank the LFO read finds the voices in
     panel.router.use_lfos(lfos, clock)

@@ -178,9 +178,9 @@ def test_every_module_imports_alone():
 # what `[project.scripts]` runs with no verb: `hyperspace = "hyperspace.cli:run"`
 LAUNCH = [sys.executable, "-c", "from hyperspace.cli import run; run()"]
 # the launches the quit is held for: the default (this user's engine and its panel
-# process) and the engine with the panel drawn in its own process; both serve
-# control, which is how the test hears that the frames run
-PANELS = {"process": [], "here": ["--engine", "--panel", "here"]}
+# process) and the engine with no panel; both serve control, which is how the test
+# hears that the frames run
+PANELS = {"process": [], "none": ["--engine", "--panel", "none"]}
 # the `dream` namespace of the home's machine.json: the dream off, as
 # tools/app_driver.py launches with
 DREAM = {"enabled": False}

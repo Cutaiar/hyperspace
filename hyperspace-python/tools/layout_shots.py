@@ -33,6 +33,7 @@ from pathlib import Path
 import numpy as np
 import undo_demo as demo
 from PIL import Image, ImageDraw
+from support.local_client import local_client
 
 from hyperspace.params import INST_LAYOUT, INST_MOTION
 from hyperspace.render import inst_positions
@@ -156,6 +157,7 @@ def page(layout: str = "hex", motion: str = "circle", name: str = "view-page-lay
     lib.attach(reg)
     panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
     panel.view = v
+    local_client(panel)
     reg[f"{COPIES}.count"].set(7)
     # case-folded: the names are lower case, and the command line in this
     # file's own header asks for them in capitals

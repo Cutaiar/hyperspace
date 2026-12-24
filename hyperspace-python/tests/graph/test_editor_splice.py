@@ -10,6 +10,7 @@ import pytest
 from support.graph_edit import _section, free_rig, panel_edit
 from support.graphview import views
 from support.loadable import put
+from support.local_client import with_client
 from support.ui_shell import answered, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import boot as undo_boot
@@ -634,7 +635,7 @@ def test_a_modifier_dropped_on_a_route_cable_goes_in_as_one_undo_step(rig, tmp_p
     table.add(Binding("lane@analyzer:4", pid, "push", 0.3))
     settle(r)
     r.undo.clear()
-    panel = NS(router=r.router, reg=r.reg, library=r.lib, midi=None)
+    panel = with_client(NS(router=r.router, reg=r.reg, library=r.lib, midi=None))
     view = ui_graph.view_of(panel)
     c = next(c for c in _cables(view) if c.ref.target == pid)
     assert "said" in answered(panel, ui_graph.insert_modifier(panel, c, "smooth"))

@@ -126,9 +126,8 @@ def connect(base: Path | None = None, timeout: float = ASK_S) -> Any:
     w = wire()
     pid = daemon.holder(base)
     if pid is None:
-        raise Unreachable("no engine runs: `hyperspace engine start` starts one (an app started without "
-                          "--engine cannot be reached from here: `hyperspace --engine --panel here` "
-                          "can, its panel drawn in its own process)")
+        raise Unreachable("no engine runs: `hyperspace engine start` starts one (an app started with "
+                          "--panel none and no --engine cannot be reached from here)")
     found = daemon.owner(base)
     if found is None or found.get("pid") != pid:
         raise Unreachable(f"the engine (pid {pid}) serves no control yet: it may be starting; "
@@ -617,10 +616,8 @@ def parser() -> argparse.ArgumentParser:
     pr = verbs.add_parser("probe", help="read what the screen shows as JSON: the engine's frame "
                                         "times and each panel's, GPU cost per node, the state, where "
                                         "a main thread waits",
-                         epilog="An app started without --engine cannot be probed. With `hyperspace --engine "
-                                "--panel here` the panel is drawn in the engine's process: its time is the "
-                                "`panel` stage of `probe stages`. A panel process of its own is a row of "
-                                "`probe panels`.")
+                         epilog="An app started with --panel none and no --engine cannot be probed. A "
+                                "panel is a row of `probe panels`.")
     pv = pr.add_subparsers(dest="what", required=True)
     pf = pv.add_parser("frames", help="the engine's frame time, and each panel process's under `panels`: now and over the last seconds: mean, p50, p99, "
                                       "max, frames over 16.7 / 20 / 33.4 ms, the loop's Hz")

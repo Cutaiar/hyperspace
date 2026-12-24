@@ -660,6 +660,14 @@ def _card(panel, name: str, w: float, wants: list[str], selected: bool,
     return hit
 
 
+def show_start(panel) -> None:
+    """Put the start screen up, its cards asked afresh of the engine that answers now."""
+    st = _state(panel)
+    st.pop("start", None)
+    st.pop("start_sel", None)
+    panel.start_screen = True
+
+
 def start(panel) -> None:
     """The start screen (the module docstring), while `Panel.start_screen`
     is up: a popup over the whole panel, drawn each frame until a tile, Esc
