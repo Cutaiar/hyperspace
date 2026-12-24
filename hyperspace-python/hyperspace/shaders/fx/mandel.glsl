@@ -60,6 +60,15 @@ uniform float u_ref_zx;
 uniform float u_ref_zy;
 uniform sampler2D u_ref;    // the reference orbit Z₀ … Z_N, RG32F, REF_W wide (unit 2)
 uniform int   u_ref_n;      // its last index N
+// the steps every pixel shares, taken once (mandel.shared_steps), and the loop's state after them
+uniform int   u_head;
+uniform vec2  u_head_a;     // δ there, over the pixel's offset to the reference
+uniform int   u_head_saved; // the step whose z the periodicity check holds
+uniform vec2  u_head_sa;    // δ at that step, likewise
+uniform int   u_head_since;
+uniform int   u_head_lim;
+uniform float u_head_lw;
+uniform float u_head_est;
 uniform sampler2D u_tiles;  // 1 where a tile's whole border is inside (unit 3)
 uniform int   u_tiles_on;   // 1 while the skip runs this pass
 
@@ -165,16 +174,18 @@ float orbit(vec2 off, out bool inside) {
     // perturbation: δc and δz₀ from the pixel's offset to the reference point
     vec2 dq = vec2(u_shift_x, u_shift_y) + off;
     vec2 dc = (1.0 - s) * dq;
-    vec2 d = s * dq;                      // δ₀ = δz₀
+    vec2 d = cmul(u_head_a, dq);          // δ after the shared steps (none: δz₀)
     vec2 Z0 = ref_at(0);
     // Zₘ is carried from the step before (one fetch a step, not two)
-    vec2 Zm = Z0;
+    vec2 Zm = ref_at(u_head);
     // never subtract two full z's: in float32 the full z has lost δ's digits deep in.
     // A z is kept as its reference value and its δ, and differences are taken
     // part by part (mandel.perturbed_counts says the same)
-    vec2 savedZ = Z0, savedD = d;
-    int m = 0, lim = 8, since = 0;
-    for (int n = 0; n < cap; n++) {
+    vec2 savedZ = ref_at(u_head_saved), savedD = cmul(u_head_sa, dq);
+    int m = u_head, lim = u_head_lim, since = u_head_since;
+    lw = u_head_lw;
+    est = u_head_est;
+    for (int n = u_head; n < cap; n++) {
         if (col) { vec2 zs = Zm + d; lw += lp + hp * log(max(dot(zs, zs), 1e-30)); }
         d = binomial_delta(Zm, d, p) + dc;
         m++;
