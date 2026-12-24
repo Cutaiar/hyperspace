@@ -155,7 +155,7 @@ def test_a_panel_process_attaches_to_the_engine_draws_its_frames_and_goes(rig):
     assert "panel: 60 frames, connected 1×" in got.stdout and "Traceback" not in got.stderr, got.stderr
     st = hs("engine", "status")
     assert st.returncode == cli.OK and f"pid {pid}" in st.stdout, st.stderr
-    assert "panel.2" not in st.stdout                         # its bye ended its session
+    assert "(panel)" not in st.stdout                         # its bye ended its session
     assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
 
 
@@ -260,6 +260,7 @@ def test_an_engine_supervises_its_panel_process_and_starts_it_again_when_killed(
     pid = _started(hs("engine", "start", "--no-window", "--panel", "process", "--wait", str(UP_S),
                       timeout=UP_S + 10), base)
     first = _within(lambda: _panel_sessions(hs))              # the panel said hello
+    assert first == {"panel"}                                 # the only one: the engine holds none
     panel = _panel_pid(hs)
     assert panel is not None and daemon.alive(panel)
     os.kill(panel, signal.SIGKILL)
