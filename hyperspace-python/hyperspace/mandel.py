@@ -1535,6 +1535,12 @@ def terms_key(v: dict) -> tuple:
 
 # ---- the pass ----
 
+KEPT = 3        # the sizes one instance keeps a picture at: the frame's, the faces', a thumbnail's
+# the uniforms that say where or how the picture is drawn, not what it is: the
+# samplers (`picture_key` says what the orbit's holds), the tiles, and what only
+# the picture under it is read by, unseen at mix 1
+HOW = frozenset({"u_src", "u_ref", "u_tiles", "u_tiles_on", "u_pass", "u_scaled", "u_origin", "u_mix", "u_blend"})
+
 TILES_FS = """
 #version 330
 uniform sampler2D u_border;   // the packed border pass: 64 slots a tile along x, r 1 inside
@@ -1574,6 +1580,15 @@ class Target:
                 res.release()
         self.fbo = self.tex = None
         self.size = (0, 0)
+
+
+@dataclass
+class Kept:
+    """One size's picture and what it was drawn from (`key`). `target` is empty
+    after a pass that drew straight into its output."""
+
+    target: Target = field(default_factory=Target)
+    key: tuple | None = None          # None: drawn from something `key` does not say
 
 
 @dataclass
@@ -1651,15 +1666,27 @@ class State:
     """One effect instance's GL objects on one chain."""
 
     ref: Reference = field(default_factory=Reference)
-    low: Target = field(default_factory=Target)       # the Size's render target
+    # (size, dtype) → the picture made at it, the one used last at the end: the
+    # faces, the frame and a thumbnail each ask for their own
+    kept: dict[tuple, Kept] = field(default_factory=dict)
     border: Target = field(default_factory=Target)    # the skip's first pass
     tiles: Target = field(default_factory=Target)     # one texel a tile
     gate: SkipGate = field(default_factory=SkipGate)  # the skip turns itself off
     stats: dict = field(default_factory=dict)         # the last pass's choices (tools, tests)
 
+    def at(self, size: tuple[int, int], dtype: str) -> Kept:
+        """The picture kept at `size`, an empty one when there is none; the one
+        longest unused goes when there are more than `KEPT`."""
+        slot = (size, dtype)
+        got = self.kept[slot] = self.kept.pop(slot, None) or Kept()
+        while len(self.kept) > KEPT:
+            self.kept.pop(next(iter(self.kept))).target.release()
+        return got
+
     def release(self) -> None:
-        for t in (self.ref, self.low, self.border, self.tiles, self.gate):
+        for t in (self.ref, self.border, self.tiles, self.gate, *(k.target for k in self.kept.values())):
             t.release()
+        self.kept.clear()
 
 
 @dataclass
@@ -1672,6 +1699,7 @@ class Gl:
     tiles_vao: moderngl.VertexArray | None = None
     queries: list = field(default_factory=list)       # the skip gates' query pool
     max_px: int = 0                                   # the context's largest target side
+    keep: bool = True                                 # False draws every pass (a tool timing them)
 
     def state(self, name: str) -> State:
         got = self.states.get(name)
@@ -1756,11 +1784,30 @@ def _tex(t: Target | Reference) -> moderngl.Texture:
     return t.tex
 
 
+def picture_key(chain, name: str, prog: moderngl.Program, said: dict, valid: bool) -> tuple | None:
+    """Everything the pass's picture depends on, or None when that is more than
+    this can say: a mix or a blend that shows the picture under it, or a
+    program reading a uniform not in `said`, not a param and not in `HOW` (a
+    clock, the aux, a field wired to a knob; the driver drops those a file
+    never reads). `said`: the uniforms `run` sets."""
+    v = chain.state.nodes[name]
+    if float(v["mix"]) != 1.0 or int(v["blend"]) != 0:
+        return None
+    reads = {k for k in prog if isinstance(prog[k], moderngl.Uniform)} - HOW
+    params = {p.uniform: v[p.key] for p in chain.state.specs[name].params if p.uniform in reads}
+    params.update((k, x) for k, x in said.items() if k in reads)
+    params.update((k, _get(prog, k)) for k in ("u_res", "u_opaque") if k in reads)
+    if reads - params.keys():
+        return None
+    return (prog, valid, *sorted(params.items()))
+
+
 def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
         src: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
     """The effect's pass (from `FxChain.run_one`, every uniform of the file
     already set): the tier's uniforms, the skip's two pre-passes when valid,
-    the picture at the Size's lines, and the upscale into `dst`."""
+    the picture at the Size's lines, and the upscale into `dst`. A pass that
+    would draw the picture the last one at its size drew copies that one."""
     ctx = chain.ctx
     gl = gl_of(chain)
     st = gl.state(name)
@@ -1775,25 +1822,37 @@ def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
             st.stats["references"] = st.stats.get("references", 0) + 1
         shift = complex(v["centre_x"], v["centre_y"]) - st.ref.q
         c, z0 = terms(st.ref.q, v)
-        _tex(st.ref).use(location=2)
-        _set(prog, "u_ref", 2)
-        _set(prog, "u_ref_n", int(st.ref.n))
-        _set(prog, "u_shift_x", float(shift.real))
-        _set(prog, "u_shift_y", float(shift.imag))
     else:
+        shift = 0j
         c, z0 = complex(v["c_x"], v["c_y"]), complex(v["z0_x"], v["z0_y"])
-        _set(prog, "u_view_x", float(v["centre_x"]))
-        _set(prog, "u_view_y", float(v["centre_y"]))
-    _set(prog, "u_iters", float(v["iters"]))
-    _set(prog, "u_perturb", int(pert))
-    _set(prog, "u_ref_cx", float(c.real))
-    _set(prog, "u_ref_cy", float(c.imag))
-    _set(prog, "u_ref_zx", float(z0.real))
-    _set(prog, "u_ref_zy", float(z0.imag))
-    _set(prog, "u_lines", int(h))
-    _set(prog, "u_width", int(w))
+    said = {"u_iters": float(v["iters"]), "u_perturb": int(pert), "u_ref_n": int(st.ref.n) if pert else 0,
+            "u_view_x": float(v["centre_x"]), "u_view_y": float(v["centre_y"]),
+            "u_shift_x": float(shift.real), "u_shift_y": float(shift.imag),
+            "u_ref_cx": float(c.real), "u_ref_cy": float(c.imag),
+            "u_ref_zx": float(z0.real), "u_ref_zy": float(z0.imag),
+            "u_lines": int(h), "u_width": int(w)}
     scaled = int((w, h) != tuple(src.size))
     valid = skip_valid(v) and gl.fits(ctx, w)
+    # a pass at the output's own size is kept in the output's own format, so
+    # the copy is the picture to the bit
+    atts = dst.color_attachments or ()
+    dtype = atts[0].dtype if direct and atts else "f2"
+    key = picture_key(chain, name, prog, said, valid) if gl.keep else None
+    if key is not None and pert:
+        # u_shift, u_ref_n and the terms do not name the orbit a pan left behind
+        key += (st.ref.q, st.ref.key)
+    kept = st.at((w, h), dtype)
+    same = key is not None and kept.key == key
+    if same and kept.target.tex is not None:
+        st.stats["kept"] = st.stats.get("kept", 0) + 1
+        chain.upscale(kept.target.tex, dst)
+        return
+    kept.key = key
+    for k, x in said.items():
+        _set(prog, k, x)
+    if pert:
+        _tex(st.ref).use(location=2)
+        _set(prog, "u_ref", 2)
     if valid:
         st.gate.read()
     skip = valid and st.gate.want(float(v["zoom"]))
@@ -1832,16 +1891,18 @@ def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
         _set(prog, "u_tiles_on", 1)
         src.use(location=0)
     _set(prog, "u_pass", 0)
-    if direct:
+    if direct and not (same and atts):
+        # straight into the output: a picture that moves is never copied, one
+        # asked for a second time is drawn into its own target below
+        kept.target.release()
         dst.use()
         _set(prog, "u_scaled", scaled)
         _set(prog, "u_origin", (vx, vy))
         vao.render(moderngl.TRIANGLES, vertices=3)
         return
-    low = st.low.at(ctx, (w, h))
-    low.use()
+    kept.target.at(ctx, (w, h), dtype).use()
     _set(prog, "u_scaled", scaled)
     _set(prog, "u_origin", (0, 0))
     vao.render(moderngl.TRIANGLES, vertices=3)
-    # the upscale: the chain's copy, read through its LINEAR sampler
-    chain.upscale(_tex(st.low), dst)
+    # the chain's copy, read through its LINEAR sampler when the sizes differ
+    chain.upscale(_tex(kept.target), dst)

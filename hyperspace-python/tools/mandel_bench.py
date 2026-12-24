@@ -89,7 +89,7 @@ def owner(ctx, chain, st, out, src, frames: int, rows: list) -> None:
     print("-" * len(head))
     for name, view, was in OWNER:
         ms = bench(ctx, chain, st, out, src, view, frames)
-        stats = chain.mandel.states["mandel"].stats if chain.mandel else {}
+        stats = chain.mandel.states["mandel.1"].stats if chain.mandel else {}
         tier = "perturb" if stats.get("perturb") else "direct"
         skip = "on" if stats.get("skip") else "off"
         rows.append({"case": name, "tier": tier, "skip": skip == "on", "ms": ms,
@@ -112,8 +112,9 @@ def bench(ctx, chain, st, out, src, view: dict, frames: int) -> float | None:
     v.update(DEFAULTS)
     v.update(view)
     t = 0.0
-    if chain.mandel is not None and "mandel" in chain.mandel.states:
-        chain.mandel.states["mandel"].gate = M.SkipGate(free=chain.mandel.queries)
+    M.gl_of(chain).keep = False         # time the drawing, not the copy of a picture already drawn
+    if chain.mandel is not None and "mandel.1" in chain.mandel.states:
+        chain.mandel.states["mandel.1"].gate = M.SkipGate(free=chain.mandel.queries)
     for _ in range(M.SKIP_LAG + 2):
         chain.run_one("mandel.1", src, out, t, opaque=1)
         t += 1 / 60
@@ -182,7 +183,7 @@ def main(argv=None) -> int:
                 for size in range(len(M.SIZES)):
                     view = {**VIEWS[name], **VARIANTS[var], "iters": float(cap), "size": size}
                     ms = bench(ctx, chain, st, out, src, view, a.frames)
-                    stats = chain.mandel.states["mandel"].stats if chain.mandel else {}
+                    stats = chain.mandel.states["mandel.1"].stats if chain.mandel else {}
                     tier = "perturb" if stats.get("perturb") else "direct"
                     skip = "skip" if stats.get("skip") else ""
                     row = {"view": name, "variant": var, "lines": M.SIZES[size], "steps": cap,
