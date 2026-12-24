@@ -335,6 +335,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a transport that crosses processes off macOS, behind the same publisher and reader seams: shared memory with a readback, as the picture spike's S3.
 - **Cost while it stays:** a panel process on Linux shows test patterns where the engine's pictures would be; only the stand-in's tests and CI see that case, since the app's panel process is macOS's.
 
+### kinect-crop-lands-the-whole-list
+
+- **Where:** `hyperspace/ui_kinect.py:_crop`, the graph verb `crop` (`graphview.set_cloud_crop`)
+- **What it does now:** the pane lays the field it slid over the quads it last read and sends the whole list; the verb replaces the cloud node's crop with it, whatever it held by then.
+- **The proper fix:** a verb that sets one field of one quad, or adds or removes one, against the list the client read (a revision, or the quad's old value as `if`), refused in words when it has moved.
+- **Cost while it stays:** two panels editing the same patch's crop within a frame or two of each other keep only the later list.
+
 ### desk-words-for-the-pad
 
 - **Where:** `hyperspace/ui_desk.py:text`, `_edge`, which `hyperspace/ui_pad.py` calls

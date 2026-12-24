@@ -788,7 +788,7 @@ def _crop(panel, role: str, o, t, st: dict, cloud: str | None, quads: tuple) -> 
         if not st["crop_waiting"]:              # not queued: no reply comes
             st["crop_said"] = client.said
 
-    shown = _crop_shown(st, quads)
+    shown = _crop_shown(st, quads)          # DEBT: kinect-crop-lands-the-whole-list
     # the stored pick is left be: an added quad is picked once its list is read
     i = max(min(int(st["crop"]), len(quads) - 1), 0)
     if quads:
