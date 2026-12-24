@@ -120,7 +120,7 @@ on demand. The process is named Hyperspace, so
 `uv run python tools/make_apps.py` builds the Mac app bundles, which give the
 engine and the panel their own names and icons in the Dock: the engine's process
 is then `Hyperspace Engine` (use that name in the two commands above) and the
-panel's is `Hyperspace`. Build again after moving the checkout or changing the
+panel's is `Hyperspace Controls`. Build again after moving the checkout or changing the
 Python version; `--remove` goes back. The SYSTEM page shows the log's line once it has entries; a
 live render error is a red banner at the bottom of the control window.
 

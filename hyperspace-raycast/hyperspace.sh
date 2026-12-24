@@ -44,7 +44,7 @@ LOG="$HOME/Hyperspace/launch.log"
 
 # Already up? Bring it forward rather than starting a second process. The app
 # names its own process Hyperspace, or Hyperspace Engine where its app bundles
-# are built (the panel is then the one named Hyperspace); until it has, a few
+# are built (the panel is then Hyperspace Controls); until it has, a few
 # seconds into a launch, it is still python running bin/hyperspace. That pattern is bracketed so that
 # it matches the app's command line and not the pgrep of a second press racing
 # this one.

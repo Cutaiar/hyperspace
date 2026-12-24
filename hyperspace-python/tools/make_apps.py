@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build ``Hyperspace.app`` (the panel) and ``Hyperspace Engine.app`` (the
+"""Build ``Hyperspace Controls.app`` (the panel) and ``Hyperspace Engine.app`` (the
 engine) into this environment (`hyperspace.macapp`):
 
     uv run python tools/make_apps.py            # build both
@@ -23,7 +23,7 @@ import sys
 import sysconfig
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -62,25 +62,30 @@ USES = {
 }
 
 ICON = 1024
+FONT = Path(macapp.__file__).parent / "fonts" / "DejaVuSans.ttf"
 
 
 def icon(kind: str) -> Image.Image:
-    """The bundle's icon: a tesseract for the engine, three faders for the panel."""
+    """The bundle's icon: a 2 x 2 matrix of x, y, z and ω for the engine, a
+    tesseract for the panel."""
     img = Image.new("RGBA", (ICON, ICON), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((100, 100, 924, 924), radius=185, fill=(18, 18, 28, 255))
     cyan, magenta = (70, 214, 232, 255), (232, 84, 190, 255)
     if kind == macapp.ENGINE:
+        for side, turn in ((236, 1), (788, -1)):     # the two square brackets
+            d.line([(side + 70 * turn, 250), (side, 250), (side, 774), (side + 70 * turn, 774)],
+                   fill=cyan, width=34, joint="curve")
+        font = ImageFont.truetype(str(FONT), 230)
+        for letter, x, y in (("x", 392, 390), ("y", 632, 390), ("z", 392, 634), ("ω", 632, 634)):
+            d.text((x, y), letter, font=font, fill=magenta, anchor="mm")
+    else:
         outer = [(262, 262), (762, 262), (762, 762), (262, 762)]
         inner = [(397, 397), (627, 397), (627, 627), (397, 627)]
         for a, b in zip(outer, inner, strict=True):
             d.line((a, b), fill=magenta, width=26)
         for square in (outer, inner):
             d.line([*square, square[0], square[1]], fill=cyan, width=34, joint="curve")
-    else:
-        for x, y in ((322, 610), (512, 380), (702, 520)):
-            d.line(((x, 250), (x, 774)), fill=cyan, width=30)
-            d.rounded_rectangle((x - 72, y - 40, x + 72, y + 40), radius=26, fill=magenta)
     return img
 
 

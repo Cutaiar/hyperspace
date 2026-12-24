@@ -1,4 +1,4 @@
-"""The Mac app bundles the two windowed processes run in: ``Hyperspace.app``
+"""The Mac app bundles the two windowed processes run in: ``Hyperspace Controls.app``
 (the panel) and ``Hyperspace Engine.app`` (the engine, the app's own process),
 which is what gives each its own name and icon in the Dock and ⌘-Tab.
 
@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ENGINE, PANEL = "engine", "panel"
-NAMES = {ENGINE: "Hyperspace Engine", PANEL: "Hyperspace"}
+NAMES = {ENGINE: "Hyperspace Engine", PANEL: "Hyperspace Controls"}
 IDENTIFIERS = {ENGINE: "com.hyperspace.engine", PANEL: "com.hyperspace.panel"}
 XOPTION = "hyperspace_app"
 
