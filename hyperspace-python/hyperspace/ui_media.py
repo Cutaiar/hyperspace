@@ -66,7 +66,17 @@ from dataclasses import dataclass
 from imgui_bundle import imgui
 
 from . import ui, ui_client, ui_fields, ui_kit
-from .media.spec import BIN, EMPTY, FETCHING, MISSING, OFF_PAGE, READY, STILL_EXT, VIDEO_EXT
+from .media.spec import (
+    BIN,
+    EMPTY,
+    FETCHING,
+    MISSING,
+    OFF_PAGE,
+    POS_LATCH,
+    READY,
+    STILL_EXT,
+    VIDEO_EXT,
+)
 from .media.spec import LIVE_HOLD_S as HOLD_S
 from .surface import Command
 
@@ -108,13 +118,25 @@ class Item:
     mtime: float = 0.0
 
 
+def _fresh() -> dict:
+    return {"tab": 0, "search": "", "pick": None, "sel": "a", "rects": {}, "said": "",
+            "dialog": None, "copy": None, "files": (None, []), "listing": (None, []),
+            "pending": set(), "target": None, "held": {}, "placed": {}}
+
+
+_KEYS = frozenset(_fresh())
+
+
 def _state(panel) -> dict:
+    """The pane's state on `panel`. A state kept across a hot reload is given
+    every key this code reads that it lacks."""
     st = getattr(panel, STATE, None)
     if st is None:
-        st = {"tab": 0, "search": "", "pick": None, "sel": "a", "rects": {}, "said": "",
-              "dialog": None, "copy": None, "files": (None, []), "listing": (None, []),
-              "pending": set(), "target": None, "held": {}, "placed": {}}
+        st = _fresh()
         setattr(panel, STATE, st)
+    elif not _KEYS <= st.keys():
+        for k, v in _fresh().items():
+            st.setdefault(k, v)
     return st
 
 
@@ -252,7 +274,9 @@ def _rows(panel, st: dict, rows_shown: int) -> None:
     wants: list[str] = []
     if imgui.begin_child("##media.list", imgui.ImVec2(0, rows_shown * ROW_H + 4)):
         if not rows:
+            imgui.push_text_wrap_pos(0.0)
             imgui.text_disabled(_empty_words(panel, st["tab"]))
+            imgui.pop_text_wrap_pos()
         # only the rows in view are drawn — and only they ask for thumbnails
         clip = imgui.ListClipper()
         clip.begin(len(rows), ROW_H - 4 + imgui.get_style().item_spacing.y)
@@ -885,21 +909,41 @@ def _picture(panel, ch: dict, c: str, w: float) -> None:
 # ---- hold and position: the line under the picture ----
 
 def held(panel, c: str) -> bool:
-    """Is channel `c` held: its rate at 0 (the frame it is on stays)."""
+    """Is channel `c` held: its rate's base at 0 (the frame it is on stays,
+    unless a source riding the rate moves it: `ridden`)."""
     return panel._view(f"channel.{c}.rate").base == 0
+
+
+def ridden(panel, c: str) -> float:
+    """The rate a source riding channel `c`'s rate moves it at while its base
+    holds it at 0; 0.0 when it is not held, or nothing moves it."""
+    p = panel._view(f"channel.{c}.rate")
+    if p.base != 0 or not p.modulated:
+        return 0.0
+    return float(p.value or 0.0)
+
+
+def _rate_key(panel, c: str) -> tuple:
+    """Whose rate a held one is: channel `c` of the deck the panel is on
+    (every deck has its channel a)."""
+    client = ui_client.of(panel)
+    return (client.deck_number() if client is not None else None, c)
 
 
 def hold(panel, c: str) -> None:
     """Hold channel `c`, or play it on: its rate to 0, the rate it had kept
     by the pane, and back to that rate (×1 when the pane never held it) —
-    a write of `channel.<c>.rate` like the knob's, one undo step."""
+    a write of `channel.<c>.rate` like the knob's, one undo step. The rate
+    held at stays kept while the channel runs at it, so an undo of the play
+    holds it again and the next play goes back to it."""
     st = _state(panel)
     p = panel._view(f"channel.{c}.rate")
+    key = _rate_key(panel, c)
     if p.base != 0:
-        st["held"][c] = float(p.base)
+        st["held"][key] = float(p.base)
         panel._set(p, {"value": 0.0}, label=f"hold {c.upper()}")
     else:
-        panel._set(p, {"value": st["held"].pop(c, 1.0)}, label=f"play {c.upper()}")
+        panel._set(p, {"value": st["held"].get(key, 1.0)}, label=f"play {c.upper()}")
 
 
 def _transport_line(panel, st: dict, ch: dict, c: str) -> None:
@@ -909,14 +953,21 @@ def _transport_line(panel, st: dict, ch: dict, c: str) -> None:
     and where the playhead is along the clip, 0 … 1."""
     stopped = held(panel, c)
     rate = panel._view(f"channel.{c}.rate").base
-    if not stopped and st["held"].get(c, rate) != rate:
-        del st["held"][c]               # the rate moved by another hand: nothing to go back to
+    if not stopped and st["held"]:
+        key = _rate_key(panel, c)
+        if st["held"].get(key, rate) != rate:
+            del st["held"][key]         # the rate moved by another hand: nothing to go back to
+    moving = ridden(panel, c) if stopped else 0.0
     if ui.icon_chip(f"{'play' if stopped else 'hold'}##{HOLD.format(c=c)}",
-                    "play" if stopped else "pause", lit=stopped):
+                    "play" if stopped else "pause", lit=stopped and not moving):
         hold(panel, c)
     if imgui.is_item_hovered():
-        ui.tooltip("Play on at the rate it had" if stopped else
-                   "Hold this frame: the rate to 0. Again plays on at the rate it had.")
+        if moving:
+            ui.tooltip(f"Held at 0, but a route on its rate moves it at ×{moving:.2f}.\n"
+                       "Play on at the rate it had")
+        else:
+            ui.tooltip("Play on at the rate it had" if stopped else
+                       "Hold this frame: the rate to 0. Again plays on at the rate it had.")
     imgui.same_line()
     pid = f"channel.{c}.pos"
     p = panel._view(pid)
@@ -932,7 +983,12 @@ def _transport_line(panel, st: dict, ch: dict, c: str) -> None:
     at = min(max(head[0] / head[1], 0.0), 1.0) if head is not None and head[1] > 0 else float(p.base)
     if imgui.is_item_active():
         at = min(max((imgui.get_mouse_pos().x - x0) / max(x1 - x0, 1.0), 0.0), 1.0)
-        if at != p.base:
+        if imgui.is_item_activated() and abs(at - float(p.base)) <= POS_LATCH:
+            # a press where the last one was: a step off it, so the channel seeks
+            # DEBT: channel-seek-same-position
+            off = 2 * POS_LATCH
+            panel._set(p, {"value": at + off if at + off <= 1.0 else at - off}, drag=pid)
+        elif at != p.base:
             panel._set(p, {"value": at}, drag=pid)
     hot = imgui.is_item_hovered() or imgui.is_item_active()
     panel._tip(p)
@@ -1050,9 +1106,8 @@ def _cells(panel, st: dict, ch: dict, c: str, w: float) -> None:
         else:
             tex = None
             if client is not None and not _live(sid):
+                wants.append(sid)       # asked while shown: an unasked picture is let go
                 tex = client.picture("thumb", sid)
-                if tex is None:
-                    wants.append(sid)
             if tex is not None:
                 _image_cover(dl, tex, a, b, CELL_ROUND)
             else:

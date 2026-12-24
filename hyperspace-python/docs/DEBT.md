@@ -865,3 +865,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** CI checks only that a pacing cell's frames are published, read and shown in order. How well the panel keeps pace (the share of frames it reads and shows, its rate) is checked only by a `live` test, which CI does not run, because real processes on a shared runner do not keep time.
 - **The proper fix:** run the cell on a simulated clock shared by the engine and the panel, so its shares and rate are the same whatever the runner gives it, and assert them in the fast tier.
 - **Cost while it stays:** a change that slows the panel's pacing, without breaking it, passes CI until someone runs `pytest -m live` on a calm machine.
+
+### channel-seek-same-position
+
+- **Where:** `hyperspace/ui_media.py:_transport_line` (the position track's press)
+- **What it does now:** a channel's playhead seeks only when `channel.<c>.pos` changes by more than `media.spec.POS_LATCH` (`Transport.step`), so a press on the side pane's position track at the position last written would not seek. The pane first writes a value `2 × POS_LATCH` off it, then the drag writes where the pointer is.
+- **The proper fix:** an engine verb that seeks channel `c` to a position whatever `pos` was (`Surface`, the wire, `Channels`), which the track sends on a press; `pos` stays a latch for routes.
+- **Cost while it stays:** a press at the last position moves the position param by two millionths of the clip, which an undo step and a route reading `pos` see.

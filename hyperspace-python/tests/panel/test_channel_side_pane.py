@@ -10,8 +10,10 @@ from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
 from hyperspace import graph as G
-from hyperspace import graphview, ui_client, ui_graph, ui_media
+from hyperspace import graphview, ui, ui_client, ui_graph, ui_media, undo
 from hyperspace.media.folder import Entry
+from hyperspace.media.spec import POS_LATCH
+from hyperspace.routing import Bindings
 
 CLIP = "shared:loops/tunnel.mp4"
 
@@ -204,3 +206,135 @@ def test_a_rate_moved_by_another_hand_while_held_is_not_gone_back_to(side):
     rate.set(0.0)
     d.run(d.wait(2), d.click(ui_media.HOLD.format(c="b")), d.wait(2))
     assert rate.value == 1.0
+
+
+def test_a_pane_state_from_before_a_reload_draws_a_playing_channel(side):
+    r, d = side
+    st = ui_media._state(r.panel)
+    for k in ("held", "target", "placed"):
+        del st[k]
+    r.reg["channel.b.rate"].set(1.0)
+    d.run(d.wait(3))
+    assert st["held"] == {} and st["target"] is None and "channel.b.rate" in d.rects
+    d.run(d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    assert r.reg["channel.b.rate"].value == 0.0
+
+
+def test_play_undone_holds_again_and_the_next_play_goes_back_to_the_rate_held_at(side):
+    r, d = side
+    rate = r.reg["channel.b.rate"]
+    u = undo.Undo(r.reg, Bindings([]), banks=dict)
+    undo.install(u)
+    t = [0.0]
+
+    def settle():
+        d.run(d.wait(2))
+        for _ in range(3):
+            t[0] += 1.0
+            u.tick(t[0])
+    try:
+        rate.set(-2.0)
+        settle()
+        d.run(d.click(ui_media.HOLD.format(c="b")))
+        settle()
+        d.run(d.click(ui_media.HOLD.format(c="b")))
+        settle()
+        assert rate.value == -2.0
+        assert u.undo()
+        settle()
+        assert rate.value == 0.0
+        d.run(d.click(ui_media.HOLD.format(c="b")))
+        settle()
+        assert rate.value == -2.0
+    finally:
+        undo.install(None)
+
+
+def test_a_rate_held_on_one_deck_is_not_played_on_another(side, monkeypatch):
+    r, d = side
+    rate = r.reg["channel.b.rate"]
+    rate.set(-2.0)
+    d.run(d.wait(2), d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    client = ui_client.of(r.panel)
+    monkeypatch.setattr(type(client), "deck_number", lambda self: 2)
+    d.run(d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    assert rate.value == 1.0
+    monkeypatch.undo()
+    rate.set(0.0)
+    d.run(d.wait(2), d.click(ui_media.HOLD.format(c="b")), d.wait(2))
+    assert rate.value == -2.0
+
+
+def test_a_hold_a_route_keeps_moving_is_not_shown_as_held(side, monkeypatch):
+    r, d = side
+    r.reg["channel.b.rate"].set(0.0)
+    d.run(d.wait(2))
+    real = type(r.panel)._view
+
+    def view(panel, pid):
+        v = real(panel, pid)
+        if pid == "channel.b.rate":
+            return ui_client.ParamView(v.rec, {**v.e, "modulated": True, "eff": 0.9})
+        return v
+    monkeypatch.setattr(type(r.panel), "_view", view)
+    chips, tips = [], []
+    real_chip = ui.icon_chip
+    monkeypatch.setattr(ui, "icon_chip", lambda label, icon, lit=False: (
+        chips.append((label, lit)), real_chip(label, icon, lit))[1])
+    monkeypatch.setattr(ui, "tooltip", tips.append)
+    assert ui_media.held(r.panel, "b") and ui_media.ridden(r.panel, "b") > 0
+    d.run(d.move(ui_media.HOLD.format(c="b")), d.wait(2))
+    hold = [lit for label, lit in chips if label.endswith(ui_media.HOLD.format(c="b"))]
+    assert hold and not any(hold)
+    assert any("a route on its rate moves it" in t for t in tips)
+
+
+def test_a_press_where_the_position_last_was_seeks_there_again(side):
+    r, d = side
+    pos = r.reg["channel.b.pos"]
+    st = ui_media._state(r.panel)
+    x0, y0, x1, y1 = st["rects"][("pos", "b")]
+    at = (x0 + (x1 - x0) * 0.5, (y0 + y1) / 2)
+    d.run(d.move(at), d.press(True), d.wait(2), d.press(False), d.wait(2))
+    first = pos.value
+    seen = []
+    real = ui_media.ui_client.PanelClient.drag
+
+    def drag(self, key, cmd, **k):
+        seen.append(cmd.args["value"])
+        return real(self, key, cmd, **k)
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(ui_media.ui_client.PanelClient, "drag", drag)
+        d.run(d.move(at), d.press(True), d.wait(3), d.press(False), d.wait(2))
+    assert seen and abs(seen[0] - first) > POS_LATCH
+    assert pos.value == pytest.approx(first, abs=1e-5)
+
+
+def test_a_bin_thumbnail_shown_is_asked_for_each_frame_it_is_shown(side, monkeypatch):
+    r, d = side
+    r.reg.media.assign("b", 2, CLIP)
+    client = ui_client.of(r.panel)
+    asked = []
+    monkeypatch.setattr(type(client), "picture", lambda self, kind, pid, at=None: (
+        {"glo": 0, "uv0": [0, 0], "uv1": [1, 1], "size": [8, 8]} if kind == "thumb" else None))
+    monkeypatch.setattr(type(client), "ask_pictures",
+                        lambda self, kind, ids, play=None: asked.append((kind, list(ids))))
+    d.run(d.wait(3))
+    assert sum(1 for kind, ids in asked if kind == "thumb" and CLIP in ids) >= 3
+
+
+def test_the_pickers_empty_line_wraps_inside_a_narrow_pane(side, monkeypatch):
+    r, d = side
+    ends = []
+    real = imgui.text_disabled
+
+    def text(words, *a):
+        real(words, *a)
+        if words == ui_media._empty_words(r.panel, ui_media._state(r.panel)["tab"]):
+            ends.append((imgui.get_item_rect_max().x, imgui.get_window_pos().x + imgui.get_window_size().x))
+    monkeypatch.setattr(imgui, "text_disabled", text)
+    monkeypatch.setattr(ui_media, "items", lambda panel, tab: [])
+    st = ui_graph._state(r.panel)
+    st["side_w"] = 380.0
+    d.run(d.click("cell.b.5"), d.wait(4))
+    assert ends and all(right <= edge + 0.5 for right, edge in ends)
