@@ -98,6 +98,7 @@ from . import (
     daemon,
     frametimes,
     glfwreads,
+    machinestore,
     placement,
     replay,
     ui,
@@ -412,7 +413,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     # the trackpad is heard only by the process whose window it is over: the
     # pinch GLFW drops, and where this Mac asks for it, every contact
     install_pinch()
-    install_multitouch(bool(config.load(home)["trackpad"]["multitouch"]))
+    install_multitouch(machinestore.read(home, "trackpad").get("multitouch") is True)
     io = imgui.get_io()
     io.config_error_recovery = True
     io.config_error_recovery_enable_assert = False

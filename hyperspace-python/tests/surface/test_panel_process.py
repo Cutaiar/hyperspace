@@ -14,7 +14,7 @@ import time
 import pytest
 from support.wire import Engine as Served
 
-from hyperspace import panelmain, surface, ui_client
+from hyperspace import machinestore, panelmain, surface, ui_client
 from hyperspace.surface import Command
 from hyperspace.surface.wire import remote
 
@@ -84,11 +84,16 @@ def test_the_panel_hosts_frame_reads_through_the_wire_and_lands_a_batch(served, 
     assert frames[-1].hot_error == "", frames[-1].hot_error
 
 
-def test_a_panel_process_listens_to_the_trackpad_itself(served, gl_window_ok, monkeypatch):
+def test_a_panel_process_listens_to_the_trackpad_itself(served, tmp_path, gl_window_ok, monkeypatch):
     """A trackpad listener hears only its own process, and the GRAPH canvas it
-    feeds is drawn in this one."""
+    feeds is drawn in this one. A library path that cannot be expanded costs
+    the panel neither its launch nor the listeners."""
+    machine = tmp_path / "machine"
+    machine.mkdir()
+    monkeypatch.setenv("HYPERSPACE_HOME", str(machine))
+    machinestore.write(machine, "library", {"path": "~no-such-account-here/patches"})
+    machinestore.write(machine, "trackpad", {"multitouch": True})
     installed = []
-    monkeypatch.setattr(panelmain.config, "load", lambda home: {"trackpad": {"multitouch": True}})
     monkeypatch.setattr(panelmain, "install_pinch", lambda: installed.append("pinch"))
     monkeypatch.setattr(panelmain, "install_multitouch",
                         lambda on: installed.append(("multitouch", on)))
