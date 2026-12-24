@@ -1,0 +1,5 @@
+frames 6194: mean 9.685 p50 9.555 p99 12.97 max 22.932 ms; over {'16.7': 4, '25': 0, '33.4': 0, '50': 0, '100': 0}
+dumps 0 for 0 frames over 25 ms; gc {'count': 1, 'max_ms': 0.0, 'total_ms': 0.0}
+settings {'load': None, 'warmup_s': 35.0, 'seconds': 60.0, 'guard': False, 'set': [], 'no_pass_timer': False, 'app': ['--engine', '--panel', 'process']}
+
+stacks (dumps, share, frame p50 / max ms):

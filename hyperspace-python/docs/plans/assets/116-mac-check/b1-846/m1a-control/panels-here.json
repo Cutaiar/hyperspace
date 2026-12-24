@@ -1,0 +1,5 @@
+{
+  "panels": [],
+  "process": "drawn in the engine's process",
+  "note": "the panel is drawn in the engine's own process: its time is the `panel` stage of `hyperspace probe stages`"
+}
