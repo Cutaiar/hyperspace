@@ -1181,32 +1181,32 @@ class Panel:
         self.history = PageHistory(self.page)   # ⌘[ / ⌘]: back and forward (`ui_keys.claim`)
         self.ghosts = 0             # ghost markers drawn this frame (tests read it)
         self._file_dialog = None
-        self.reloader = None  # set by app.py; panel only reads status off it
+        self.reloader = None  # the host's; the panel only reads status off it
         self.config_error = ""  # from the engine's launch: a config section is not a table (SYSTEM page)
         self.config_notes: list[str] = []  # from the engine's launch: what the config's checks said
-        self.graph_start_zoom = 1.0  # set by app.py: GRAPH's first zoom, off the display
+        self.graph_start_zoom = 1.0  # GRAPH's first zoom, off the display, where its host set it
         # GRAPH frames every node in what the pane leaves of the canvas when it opens
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom
         self.graph_fit = True
         self.dream_error = ""  # from the engine's launch: why the dream worker is off (SYSTEM, the dream's node)
-        self.hot_error = ""    # set by app.py every frame: why a hot reload or a guarded step failed
+        self.hot_error = ""    # set by its host every frame: why a hot reload or a guarded step failed
         self.watchdog = None   # the stall log (watchdog.Watchdog), where its host set it
-        self.render_watch = None   # set by app.py (watchdog.RenderWatch): the red banner
-        self.midi = None      # set by app.py when an adapter is up (midi.MidiIO)
-        self.pad = None       # set by app.py unless [gamepad] enabled = false (gamepad.Pad)
-        self.meta = None       # set by app.py (deck.MetaController): GRAPH's head, the player screen
+        self.render_watch = None   # the red banner (watchdog.RenderWatch), where its host set it
+        self.midi = None      # the MIDI adapter (midi.MidiIO), where its host set it
+        self.pad = None       # the gamepad (gamepad.Pad), where its host set it
+        self.meta = None       # the meta controller, where its host set it: GRAPH's head, the player screen
         self.playing = None    # the playlist (playlist.Playing), where its host set it
         self._fine_drag = None   # the slider a Shift drag holds (`_fine`): its id, mouse x, throw
         self._shift = self._mouse_down = False   # this frame's ⇧ and left button (`_fine_frame`)
-        self.devices = None   # set by app.py (devices.DeviceRegistry): the SYSTEM page's lines
-        self.media = None     # set by app.py (app.MediaIO): the MEDIA page's folder and channels
+        self.devices = None   # the device registry, where its host set it: the SYSTEM page's lines
+        self.media = None     # the media folder and channels, where its host set them: the MEDIA page
         self.publish_home: Any = None   # where this Mac's NDI out choice is kept, where its host set it
-        self.recorder: Any = None       # the recorder (media/record.py), for `ui_client._local`
+        self.recorder: Any = None       # the recorder (media/record.py), where its host set it
         self.canvas_px = None    # GRAPH's canvas this frame (ui_graph.page), else None
         self.dialog_error = ""   # why the file dialog would not open (`open_file_dialog`)
         self.output = None    # the render window's overlay (overlay.Output), where its host set it
-        self.hands = None          # set by app.py when the tracker is on (hands.HandsIO)
-        self.hand_settings = None  # set by app.py (hands.HandSettings): the HANDS page
+        self.hands = None          # the hand tracker (hands.HandsIO), where its host set it
+        self.hand_settings = None  # the tracker's setup (hands.HandSettings), where its host set it: the HANDS page
         self.clock = None          # the tempo clock (tempo.Clock), where its host set it
 
     def close(self) -> None:
