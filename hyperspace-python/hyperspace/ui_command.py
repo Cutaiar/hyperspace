@@ -394,7 +394,7 @@ def rows_of(panel) -> list[Entry | str]:
 
 def _again(key) -> bool:
     """⌘ or Ctrl with `key`, pressed this frame, the palette up: the field
-    has the keyboard, so the loop's key rows hear nothing (`app.Keys`)."""
+    has the keyboard, so no key row hears it (`surface.keys.free`)."""
     io = imgui.get_io()
     return imgui.is_key_pressed(key, False) and (io.key_super or io.key_ctrl) and not io.key_alt
 

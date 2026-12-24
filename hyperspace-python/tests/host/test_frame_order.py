@@ -122,10 +122,9 @@ def test_a_leads_row_offset_lands_in_the_same_pass_as_its_apply(tmp_path):
     assert p.eff_norm == pytest.approx(was + 0.25)   # this frame, not the next
 
 
-def test_every_output_is_applied_and_keys_poll_from_every_window(fake):
+def test_every_output_is_applied_and_keys_poll_from_every_render_window(fake):
     """The later outputs follow their config entry each frame (`apply`), in
-    order, and keys are read from every output window (even while imgui
-    types: an output window has no imgui)."""
+    order, and keys are read from every output window."""
     log: list[str] = []
     h = _host(log)
     h.outputs = [h.output, Stub("output2", log), Stub("output3", log)]
@@ -133,25 +132,9 @@ def test_every_output_is_applied_and_keys_poll_from_every_window(fake):
     assert log.index("output.apply") < log.index("output2.apply") < log.index("output3.apply")
     assert log.count("output.apply") == 1
     g = app.glfw
-    keys = app.Keys("render", "ctrl", ["out2", "out3"])
-    keys.typing = True
+    keys = app.Keys("render", ["out2", "out3"])
     fake.keys.add(("out3", g.KEY_B))
     assert keys.pressed(g.KEY_B)
-
-
-def test_the_palettes_chord_gives_the_panels_window_the_keyboard(monkeypatch):
-    """Pressed in a render window, ⌘K leaves the keyboard there, and the
-    palette's field and its Esc are the panel window's."""
-    focused: list[str] = []
-    monkeypatch.setattr(app.glfw, "focus_window", focused.append)
-    h = _host([], pressed=(app.glfw.KEY_K,), super_=True)
-    h.keys.ctrl_win = "ctrl"
-    app.frame(h, 0.0, 1 / 60, 60.0)
-    assert focused == ["ctrl"]
-    h = _host([], pressed=(app.glfw.KEY_K,))        # bare K is no chord of the palette's
-    h.keys.ctrl_win = "ctrl"
-    app.frame(h, 0.0, 1 / 60, 60.0)
-    assert focused == ["ctrl"]
 
 
 def test_a_hot_reload_runs_with_the_render_context_current():

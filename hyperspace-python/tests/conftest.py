@@ -505,32 +505,17 @@ def undo_oracle():
     assert not unmarked, f"written with no mark (hyperspace/writes.py): {unmarked[:8]}"
 
 
-# ---------------------------------------------------------------- the encoded panel
-# With ``HYPERSPACE_ENCODED=1`` every panel client a test in tests/panel/
-# builds reaches the control API as a client in another process would: each
-# call and answer through the wire's JSON (`support.wire.Encoded`). CI's
-# fast tier runs so; a local `pytest` calls the API directly, as the app does.
-# tests/panel/test_direct_calls.py is never encoded: its handful keep the
-# direct path run on CI too.
-
-_PANEL = Path(__file__).resolve().parent / "panel"
-_DIRECT = _PANEL / "test_direct_calls.py"
-
-
-@pytest.fixture(autouse=True)
-def encoded_panel(request, monkeypatch):
-    path = Path(request.node.path)
-    if os.environ.get("HYPERSPACE_ENCODED") == "1" and _PANEL in path.parents and path != _DIRECT:
-        from support.wire import encode_clients
-        encode_clients(monkeypatch)
-
-
+# ---------------------------------------------------------------- the wired panel
 # With ``HYPERSPACE_WIRE=1`` every panel client a test in tests/panel/ builds
 # reaches the control API over the real transport, in the test's own process
 # (`support.wire.wire_clients`): a real server on ipc sockets, served by the
 # test's thread whenever the panel's side waits. A test marked `in_process`
 # draws a pane that reads an engine object in place, which no panel over the
-# wire can: it runs with direct calls.
+# wire can: it runs with direct calls. tests/panel/test_direct_calls.py never
+# runs wired: its handful keep the direct path run on CI too.
+
+_PANEL = Path(__file__).resolve().parent / "panel"
+_DIRECT = _PANEL / "test_direct_calls.py"
 
 
 @pytest.fixture(autouse=True)
@@ -540,11 +525,6 @@ def wired_panel(request):
             or request.node.get_closest_marker("in_process") is not None):
         yield
         return
-    from support.wire import wire_clients
-    opened = []
-    mp = pytest.MonkeyPatch()           # its own: a test that undoes its `monkeypatch` stays wired
-    wire_clients(mp, opened)
-    yield
-    mp.undo()
-    for inline in opened:
-        inline.close()
+    from support.wire import wired
+    with wired():
+        yield

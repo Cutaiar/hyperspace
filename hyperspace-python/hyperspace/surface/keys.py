@@ -49,6 +49,9 @@ from .refusal import BAD_VALUE, Refusal
 
 TAB = 258                   # GLFW_KEY_TAB
 THROUGH = frozenset((TAB,))     # read while a text field is typed into (`free`)
+# the keys whose ⌘ press is a panel's chord (paste, back, forward: `ui_keys.claim`),
+# GLFW_KEY_V, GLFW_KEY_LEFT_BRACKET and GLFW_KEY_RIGHT_BRACKET
+PANEL_CHORDS = (86, 91, 93)
 KEY_LO, KEY_HI = 32, 348    # GLFW's key codes, GLFW_KEY_SPACE to GLFW_KEY_LAST
 MOD_SHIFT, MOD_CONTROL, MOD_ALT, MOD_SUPER = 1, 2, 4, 8
 MODS = {"SHIFT": MOD_SHIFT, "CONTROL": MOD_CONTROL, "SUPER": MOD_SUPER}

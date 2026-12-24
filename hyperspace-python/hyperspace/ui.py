@@ -1122,8 +1122,7 @@ class PageHistory:
 
 
 class Panel:
-    displays: Any = None  # set by app.py (displays.Running): a row per display (SC2)
-    canvas: Any = None    # set by app.py (outputs.CanvasState): the picture behind GRAPH's nodes
+    displays: Any = None  # the displays' rows (`displays.Running`), for `ui_client._local`
 
     def __init__(self, control: Any, audio: Any, bank=None, registry: Any = None, library=None, *,
                  client: Any = None):
@@ -1137,9 +1136,6 @@ class Panel:
         and no engine handle at all: every handle is None."""
         self.control = control
         self.audio = audio
-        # app.restart (the SYSTEM page's button, Cmd+R's param) sets it; app.frame
-        # polls it after the panel draws and restarts the process
-        self.restart_requested = False
         # the canvas's selection, published for whoever is not
         # the graph view — a controller's node mode, the side pane. The one
         # selected canvas node's id (`render:acid.2`, a modifier's id); None
@@ -1183,7 +1179,7 @@ class Panel:
         # its one owner (`ui_pane.showing`); GRAPH's slot is the selection, the launch's view
         self.page = PAGE_KEYS.index("graph")
         self._focus_seen = self.page            # what `go_page` last acted on (`_draw`)
-        self.history = PageHistory(self.page)   # ⌘[ / ⌘]: back and forward (app.frame)
+        self.history = PageHistory(self.page)   # ⌘[ / ⌘]: back and forward (`ui_keys.claim`)
         self.ghosts = 0             # ghost markers drawn this frame (tests read it)
         self._file_dialog = None
         self.reloader = None  # set by app.py; panel only reads status off it
@@ -1195,34 +1191,31 @@ class Panel:
         self.graph_fit = True
         self.dream_error = ""  # set by app.py: why the dream worker is off (SYSTEM, the dream's node)
         self.hot_error = ""    # set by app.py every frame: why a hot reload or a guarded step failed
-        self.watchdog = None   # set by app.py (watchdog.Watchdog): the stall log line
+        self.watchdog = None   # the stall log (watchdog.Watchdog), for `ui_client._local`
         self.render_watch = None   # set by app.py (watchdog.RenderWatch): the red banner
         self.midi = None      # set by app.py when an adapter is up (midi.MidiIO)
         self.pad = None       # set by app.py unless [gamepad] enabled = false (gamepad.Pad)
         self.meta = None       # set by app.py (deck.MetaController): GRAPH's head, the player screen
-        self.playing = None    # set by app.py (playlist.Playing): the playlist section
+        self.playing = None    # the playlist (playlist.Playing), for `ui_client._local`
         self._fine_drag = None   # the slider a Shift drag holds (`_fine`): its id, mouse x, throw
         self._shift = self._mouse_down = False   # this frame's ⇧ and left button (`_fine_frame`)
         self.devices = None   # set by app.py (devices.DeviceRegistry): the SYSTEM page's lines
         self.media = None     # set by app.py (app.MediaIO): the MEDIA page's folder and channels
-        self.canvas_tap = None   # set by app.py (outputs.CanvasTap): the GRAPH canvas as `panel:graph`
-        self.publish_home: Any = None   # set by app.py: where MEDIA ▸ Live's NDI out choice is kept
-        self.recorder: Any = None       # set by app.py: the head's Record block (media/record.py)
+        self.publish_home: Any = None   # where this Mac's NDI out choice is kept, for `ui_client._local`
+        self.recorder: Any = None       # the recorder (media/record.py), for `ui_client._local`
         self.canvas_px = None    # GRAPH's canvas this frame (ui_graph.page), else None
         self.dialog_error = ""   # why the file dialog would not open (`open_file_dialog`)
-        self.output = None    # set by app.py (overlay.Output); its params draw below
+        self.output = None    # the render window's overlay (overlay.Output), for `ui_client._local`
         self.hands = None          # set by app.py when the tracker is on (hands.HandsIO)
         self.hand_settings = None  # set by app.py (hands.HandSettings): the HANDS page
-        self.clock = None          # set by app.py (tempo.Clock): the head's tempo controls
+        self.clock = None          # the tempo clock (tempo.Clock), for `ui_client._local`
 
     def close(self) -> None:
         """Let go of what the panel holds outside Python: the GRAPH page's
         node editor context (ui_graph.py). app.py calls it on
         quit and on ⌘R, before imgui shuts down; a panel that never drew
         the page holds none — the pad drawings' NanoVG (ui_pad_nvg) goes
-        with it, while the control window's GL is up (the GRAPH canvas's
-        tap, `canvas_tap`, is app.py's to close after it). Safe to call
-        twice."""
+        with it, while the control window's GL is up. Safe to call twice."""
         ui_graph.close(self)
         from . import ui_pad_nvg
         ui_pad_nvg.close(self)
