@@ -430,7 +430,9 @@ under it against `tools/glguard_allow.json`, which only shrinks too.
 at each `glfw.poll_events` (faulthandler's C thread, no GIL), so a frame
 over its threshold leaves every thread's stack; it pairs the dumps with the
 long frames, groups them by their innermost frames of the package, and with
-`--guard` times every waiting GL call on the frame thread.
+`--guard` times every waiting GL call on the frame thread. `--load` puts its
+patch on air, and the run exits 1 when it did not land there; the summary says
+the load's outcome and each media channel's status.
 
 **The benchmark** is `tools/bench.py`: a real engine and a real panel process
 taken through a fixed set of generated patches, each loading one part of
