@@ -5074,7 +5074,7 @@ class Renderer:
                     self._copy_stamps().draw(stamped, n, mats, (float(w), float(h)), blend)
                     large = inst[~stamped.small]
                     if len(large):
-                        def strokes() -> None:
+                        def strokes(n: int = n) -> None:     # (the dots set their own `n`)
                             self._rows_into_ibuf(large)
                             self._lvao.render(moderngl.TRIANGLES, vertices=n, instances=len(large))
                             self._rows_into_ibuf(inst)

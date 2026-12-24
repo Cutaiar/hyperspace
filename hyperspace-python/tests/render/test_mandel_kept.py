@@ -4,6 +4,7 @@ again whenever anything the picture depends on has moved."""
 from __future__ import annotations
 
 import dataclasses
+import re
 
 import numpy as np
 import pytest
@@ -107,3 +108,24 @@ def test_each_size_keeps_its_own_and_no_more_than_the_limit(rigs, ctx):
         for out in outs:
             out.color_attachments[0].release()
             out.release()
+
+
+def test_a_file_edited_to_read_its_input_follows_it(rigs):
+    a, _ = rigs()
+    spec = a.st.specs["mandel.1"]
+    a.st.specs["mandel.1"] = dataclasses.replace(
+        spec, source=spec.source.replace("float b = rise(n);", "float b = src(uv).r;"))
+    for _ in range(3):
+        still = a.shot(**FLAT)
+    a.src.write(b"\xf0" * (64 * 48 * 4))
+    assert not np.array_equal(a.shot(), still) and not a.chain.errors
+
+
+def test_every_helper_that_reads_the_input_is_known(rigs):
+    a, _ = rigs()
+    bodies = re.findall(r"^\w+ (\w+)\([^)]*\) \{(.*?)(?:^\}|\}$)", a.st.lib, re.MULTILINE | re.DOTALL)
+    reads = {"u_src"}
+    for _ in bodies:                # through a helper that calls a helper
+        reads |= {name for name, body in bodies if any(re.search(rf"\b{k}\b", body) for k in reads)}
+    assert "src" in reads and all(M.READS_INPUT.search(f"{k}(uv)") for k in reads)
+    assert not M.READS_INPUT.search(a.st.specs["mandel.1"].source)

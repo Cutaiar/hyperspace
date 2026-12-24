@@ -91,6 +91,7 @@ void main() {
     // a copy smaller than the smallest stamp shows it shrunk, its margin too
     float reach = in_radius + u_margin.x * min(in_radius / u_margin.y, 1.0);
     vec4 c = u_vp * (u_model * vec4(in_centre, 0.0, 1.0));
+    // DEBT: stamp-depth-at-copy-centre
     gl_Position = vec4(c.xy + q * reach / (0.5 * u_size) * c.w, c.zw);
     q *= reach / in_radius;
     v_small = (in_cells.xy + q * in_radii.x) / u_atlas;
@@ -137,15 +138,26 @@ def plan(points: np.ndarray, inst: np.ndarray, vp: np.ndarray, model: np.ndarray
     seen = np.c_[inst[:, :2], np.zeros(len(inst)), np.ones(len(inst))] @ (vp @ model).T
     away, scale = seen[:, 3], inst[:, 2].astype(np.float64)
     ahead = (away > 0) & (scale > 0)
-    radius = np.where(ahead, reach * scale * fy * h / 2 / np.where(ahead, away, 1.0), np.inf)
+    away = np.where(ahead, away, 1.0)
+    # the stamp each copy would show, by where it stands in the picture, and how
+    # much farther than `reach` the strokes land seen from that direction: they
+    # shift by it times their depth, so at most by its slant
+    view = [np.clip(((seen[:, k] / away + 1) / 2 * VIEWS[k]).astype(int), 0, VIEWS[k] - 1) for k in (0, 1)]
+
+    def toward(gx, gy) -> np.ndarray:
+        return np.c_[((gx + 0.5) / VIEWS[0] * 2 - 1) / fx, ((gy + 0.5) / VIEWS[1] * 2 - 1) / fy]
+
+    def slant(gx, gy) -> np.ndarray:
+        return np.sqrt(1.0 + (toward(gx, gy) ** 2).sum(axis=1))
+
+    radius = np.where(ahead, reach * slant(*view) * scale * fy * h / 2 / away, np.inf)
     small = (radius <= LARGEST) & (radius > 0)
     if int(small.sum()) * strokes < STROKES_MIN:
         return None
-    r, away, scale = radius[small], away[small], scale[small]
+    r, scale, view = radius[small], scale[small], [k[small] for k in view]
 
     step = np.clip(np.log2(r / LEVELS[0]), 0.0, len(LEVELS) - 1)
     low = np.minimum(step.astype(int), len(LEVELS) - 2)
-    view = [np.clip(((seen[small, k] / away + 1) / 2 * VIEWS[k]).astype(int), 0, VIEWS[k] - 1) for k in (0, 1)]
     grid = np.zeros((len(LEVELS), VIEWS[1], VIEWS[0]), dtype=bool)
     grid[low, view[1], view[0]] = grid[low + 1, view[1], view[0]] = True
     level, up, across = np.nonzero(grid)
@@ -163,8 +175,7 @@ def plan(points: np.ndarray, inst: np.ndarray, vp: np.ndarray, model: np.ndarray
     wide = scale / r
     widest = float(wide.max())
     cells = np.c_[centre(level, across, up),
-                  ((across + 0.5) / VIEWS[0] * 2 - 1) / fx, ((up + 0.5) / VIEWS[1] * 2 - 1) / fy,
-                  radii[level] * TEXELS / reach, radii[level] * widest]
+                  toward(across, up), radii[level] * TEXELS / (reach * slant(across, up)), radii[level] * widest]
     copies = np.c_[inst[small, :2], r, step - low, inst[small, 3] * wide / widest,
                    centre(low, *view), centre(low + 1, *view),
                    radii[low] * TEXELS, radii[low + 1] * TEXELS]

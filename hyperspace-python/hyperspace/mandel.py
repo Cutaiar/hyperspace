@@ -57,6 +57,7 @@ from __future__ import annotations
 import cmath
 import functools
 import math
+import re
 import time
 from collections.abc import Generator
 from dataclasses import dataclass, field
@@ -1615,6 +1616,8 @@ def terms_key(v: dict) -> tuple:
 
 # ---- the pass ----
 
+# a file's own reads of the picture wired in, straight or by the lib's helpers
+READS_INPUT = re.compile(r"\b(?:u_src|src|here|field_in|reach|pushed)\b")
 KEPT = 3        # the sizes one instance keeps a picture at: the frame's, the faces', a thumbnail's
 # the uniforms that say where or how the picture is drawn, not what it is: the
 # samplers (`picture_key` says what the orbit's holds), the tiles, the steps the
@@ -1868,12 +1871,12 @@ def _tex(t: Target | Reference) -> moderngl.Texture:
 
 def picture_key(chain, name: str, prog: moderngl.Program, said: dict, valid: bool) -> tuple | None:
     """Everything the pass's picture depends on, or None when that is more than
-    this can say: a mix or a blend that shows the picture under it, or a
+    this can say: a mix, a blend or a file that reads the picture under it, or a
     program reading a uniform not in `said`, not a param and not in `HOW` (a
     clock, the aux, a field wired to a knob; the driver drops those a file
     never reads). `said`: the uniforms `run` sets."""
     v = chain.state.nodes[name]
-    if float(v["mix"]) != 1.0 or int(v["blend"]) != 0:
+    if float(v["mix"]) != 1.0 or int(v["blend"]) != 0 or READS_INPUT.search(chain.state.specs[name].source):
         return None
     reads = {k for k in prog if isinstance(prog[k], moderngl.Uniform)} - HOW
     params = {p.uniform: v[p.key] for p in chain.state.specs[name].params if p.uniform in reads}
@@ -1907,7 +1910,7 @@ def run(chain, name: str, prog: moderngl.Program, vao: moderngl.VertexArray,
     else:
         shift = 0j
         c, z0 = complex(v["c_x"], v["c_y"]), complex(v["z0_x"], v["z0_y"])
-    said = {"u_iters": float(v["iters"]), "u_perturb": int(pert), "u_ref_n": int(st.ref.n) if pert else 0,
+    said = {"u_iters": float(steps(v)), "u_perturb": int(pert), "u_ref_n": int(st.ref.n) if pert else 0,
             "u_view_x": float(v["centre_x"]), "u_view_y": float(v["centre_y"]),
             "u_shift_x": float(shift.real), "u_shift_y": float(shift.imag),
             "u_ref_cx": float(c.real), "u_ref_cy": float(c.imag),

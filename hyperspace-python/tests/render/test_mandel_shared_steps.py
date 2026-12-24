@@ -99,3 +99,11 @@ def test_nothing_is_shared_by_a_view_as_wide_as_the_set():
     ref = M.reference_orbit(-0.5 + 0j, 0j, 2, 200)
     got = M.shared_steps(ref, M.growth(ref, 2, 0.0), 2, 200, 1.5, 1e-4)
     assert got.steps == 0 and got.lim == 8 and got.est == 200.0 and math.isclose(got.a.real, 0.0)
+
+
+def test_steps_just_under_a_half_are_the_whole_number_the_orbit_has(both):
+    """float32 rounds 16.4999999 up to 16.5: the shader is handed the count, not the knob."""
+    got, want, shared = both(centre_x=0.29, centre_y=0.0, zoom=1e10, iters=16.4999999, z0_x=0.0, z0_y=0.0, slice=0.0)
+    whole, _, _ = both(iters=16.0)
+    assert shared == 16
+    assert np.array_equal(got, want) and np.array_equal(got, whole)
