@@ -28,3 +28,12 @@ def upload(ctx: Any, tex: Any, data: Any, buf: Any = None) -> Any:
     buf.write(raw)
     tex.write(buf)
     return buf
+
+
+def refill(buf: Any, data: Any) -> None:
+    """`data` (an array) as the whole of vertex buffer `buf`, in fresh storage
+    (`orphan`), so the write never waits on a draw still reading the last. The
+    buffer grows to hold it and never shrinks."""
+    raw = np.ascontiguousarray(data)
+    buf.orphan(max(raw.nbytes, buf.size))
+    buf.write(raw)

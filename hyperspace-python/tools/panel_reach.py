@@ -197,7 +197,7 @@ MODULE_CLASS = {
     "learn": "learn",
     "outputs": "picture/texture", "previews": "picture/texture", "media_tex": "picture/texture",
     "replay": "picture/texture", "media": "picture/texture", "overlay": "picture/texture",
-    "glsl": "picture/texture", "fractal_gl": "picture/texture",
+    "glsl": "picture/texture", "fractal_gl": "picture/texture", "copystamps": "picture/texture",
     "audio": "stats/meters/lanes", "analysis": "stats/meters/lanes",
     "analyzer": "stats/meters/lanes", "analyzer_pool": "stats/meters/lanes",
     "bands": "stats/meters/lanes", "watchdog": "stats/meters/lanes",
