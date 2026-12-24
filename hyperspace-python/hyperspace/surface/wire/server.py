@@ -59,7 +59,8 @@ is ZeroMQ"), and a fourth for what clients feed:
   message is the session's ingest key (`KEY_LEN` bytes) followed by one
   JSON object, ``{"lanes": {<lane>: value | [value, at]}}`` (at most
   `MAX_LANES` entries; one with more is dropped whole): each value on 0–1
-  (clamped; one that is not a finite number is dropped), `at` the sender's
+  (clamped; one that is not a finite number is dropped) or null, which lets
+  the lane go (its rows stop acting until its next value), `at` the sender's
   monotonic clock in seconds when it read the value. A lane is made by its
   first value (a name of `LANE` form, at most `MAX_LANES` a client); it
   holds its last value, as an OSC axis does, and goes when its session
@@ -685,16 +686,17 @@ class Server:
             self.unread += 1
             return
         for name, said in got.items():
+            go = said is None or (isinstance(said, list) and len(said) == 2 and said[0] is None)
             if isinstance(said, list) and len(said) == 2:
                 v, at = _number(said[0]), said[1]
                 if at is not None:
                     at = _number(at)
                     if at is None:
-                        v = None
+                        v, go = None, False
             else:
                 v, at = _number(said), None
             # DEBT: ingest-lanes-by-session-id
-            if v is None or not lanes.put(s.ident, s.prefix, name, v, at):
+            if (v is None and not go) or not lanes.put(s.ident, s.prefix, name, v, at):
                 self.unread += 1
 
     def _pub(self, sock: Any, data: bytes) -> None:
@@ -816,6 +818,7 @@ class Server:
             else:
                 held = {o.prefix for o in self.sessions.values() if o is not s}
                 s.prefix = name if name not in held else got.id
+            got.prefix = s.prefix
             welcome.update(ingest=self.addr["ingest"], ingest_key=s.key.decode(), scheme=lanes.scheme,
                            prefix=s.prefix, max_lanes=MAX_LANES, clock=time.monotonic())
         self.send(ident, welcome)

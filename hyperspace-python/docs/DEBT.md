@@ -188,6 +188,20 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a token per role (or per client), issued by the engine, so the token itself names the role (plan 104 §3.3) and a client cannot raise its own role by asking; the discovery file then holds only what its reader may use.
 - **Cost while it stays:** a local process that can read the user's files can claim any admitted role. Harmless while only `performer` and `plugin` are admitted (the same allowlist bar, the `plugin` role adding a whole patch out and in: `patch_out`, and `patch_in` off air unless it says `air`, which lands the blob's graph and frame-cost knobs as any load does, though the role's own `set` and graph verbs are refused them), but an entry that admits `panel` admits it to every reader of the file.
 
+### plugin-opens-no-panel
+
+- **Where:** `hyperspace-vst/src/Editor.cpp:Editor`
+- **What it does now:** the DAW plugin's window has no button that brings the Python panel forward; the person switches to it themselves.
+- **The proper fix:** a verb the `plugin` role may send that raises the panel's window (and starts the panel process where the engine supervises one that is closed), and a button that sends it.
+- **Cost while it stays:** DECISIONS' "a button brings the Python panel forward for full editing" is not built; full editing is a window switch away.
+
+### plugin-stays-on-its-first-deck
+
+- **Where:** `hyperspace-vst/src/EngineLink.cpp:EngineLink::onSnapshot`
+- **What it does now:** the plugin's session stays on the deck the panel was on when it said hello, and it has no verb to move it. Its lanes feed both decks.
+- **The proper fix:** let the `plugin` role `point` its own session at a deck, and a choice of deck in the plugin's window.
+- **Cost while it stays:** with two decks in use, the project's patches always load on that one deck; changing it means reconnecting the plugin with the other deck on the panel.
+
 ### edited-compares-the-whole-patch
 
 - **Where:** `hyperspace/surface/read.py:Watch._edited`

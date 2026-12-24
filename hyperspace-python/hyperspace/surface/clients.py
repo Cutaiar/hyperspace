@@ -14,7 +14,9 @@ A **role** grants verbs and params (DECISIONS, "The control API"):
   Its undo and redo reach only a step it made itself.
 - ``plugin`` (the DAW plugin): as ``performer``, less the graph's verbs,
   and with the loaded patch as one blob, out and back in (``patch_out``,
-  ``patch_in``: `blob`).
+  ``patch_in``: `blob`), and the routes from its own lanes, made and taken
+  out (``route``, ``unroute``: `own_lane`), into any param a route may drive,
+  a cost knob among them, as a person's route from the panel may.
 
 The allowlist lives here, in the engine, so no client's copy of it can drift:
 a client's grammar may mirror it, never stand in for it.
@@ -22,7 +24,7 @@ a client's grammar may mirror it, never stand in for it.
 A client may ask to be refused rather than asked (`Client.refuse_questions`):
 where a command would open a question, the engine refuses it instead.
 
-Imports `params` and the package's `refusal`."""
+Imports `params`, `devicecatalog` (the lanes' scheme) and the package's `refusal`."""
 
 from __future__ import annotations
 
@@ -31,6 +33,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..devicecatalog import CONTROL
 from ..params import Kind, Param, is_meta_id, part_of
 from .refusal import ALIAS, COST, META, OUTSIDE, ROLE, Refusal
 
@@ -43,7 +46,7 @@ VERBS_OF: dict[str, frozenset[str] | None] = {
     PERFORMER: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo",
                           "wire", "unwire", "drop", "picture", "select"}),
     PLUGIN: frozenset({"set", "nudge", "press", "ramp", "cancel", "undo", "redo", "select",
-                       "patch_out", "patch_in"}),
+                       "patch_out", "patch_in", "route", "unroute"}),
 }
 
 # the knobs that can cost a frame, by id: taps, iterations, copy counts,
@@ -67,6 +70,7 @@ COST_WORDS = "{pid} can cost a frame; a {role}'s command may not move it"
 ALIAS_WORDS = "{pid} is a view onto another param; write that one"
 OUTSIDE_WORDS = "{pid} is no part of a patch; a {role}'s command may not write it"
 ROLE_WORDS = "a {role} client may not {verb}"
+LANE_WORDS = "a {role} routes its own lanes alone (control:{prefix}.…), not {source}"
 TEXT_WORDS = "{pid} is text, which only a panel sets; a {role}'s command may not write it"
 
 
@@ -80,7 +84,8 @@ def _meta(pid: str) -> bool:
 class Client:
     """One connection: its `id` (unique while it is connected), its `role`,
     and the `pointer` to the deck its commands land on (`pointer.Pointer`;
-    None: the surface's one deck)."""
+    None: the surface's one deck); `prefix` is what the lanes it feeds are
+    named under (empty: it feeds none)."""
 
     id: str
     role: str
@@ -89,6 +94,7 @@ class Client:
     said: dict[str, Any] = field(default_factory=dict)    # what its hello carried
     feed: Any = None                                      # its fast feed (`read.Feed`), if it watches
     selected: str | None = None                           # the node it has selected (`select`)
+    prefix: str = ""
 
     def may(self, verb: str) -> Refusal | None:
         """Why this client may not send `verb`, or None."""
@@ -96,6 +102,16 @@ class Client:
         if verbs is None or verb in verbs:
             return None
         return Refusal(ROLE, ROLE_WORDS.format(role=self.role, verb=verb))
+
+    def own_lane(self, source: Any) -> Refusal | None:
+        """Why this client may not make or take out a route from `source`, or
+        None: a ``plugin`` has only the lanes it feeds itself."""
+        if self.role != PLUGIN:
+            return None
+        prefix = self.__dict__.get("prefix", "")      # (a session from before a hot reload has none)
+        if prefix and isinstance(source, str) and source.startswith(f"{CONTROL}:{prefix}."):
+            return None
+        return Refusal(ROLE, LANE_WORDS.format(role=self.role, prefix=prefix, source=source))
 
     def can_write(self, p: Param) -> bool:
         """Has this client a command that writes `p`: the allowlist lets it,
