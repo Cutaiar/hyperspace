@@ -11,6 +11,7 @@ import pytest
 from imgui_bundle import imgui, implot
 from support.analyzer import engine
 from support.graphview import views
+from support.local_client import local_client
 from support.routing import legacy6_routes
 from support.ui_shell import deck_of
 from wiredframe import wiring as wired_for
@@ -173,6 +174,7 @@ def bank_rig(tmp_path):
     sequencer.register(reg, seq, clock)
     lib.attach(reg)
     panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
+    local_client(panel)
     panel.clock, panel.view, panel.envs, panel.seq = clock, view, envs, seq
     try:
         yield NS(panel=panel, reg=reg, clock=clock, lfos=lfos, envs=envs, seq=seq)

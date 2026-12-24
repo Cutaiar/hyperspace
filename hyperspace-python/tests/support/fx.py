@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from hyperspace.fx import FxState
 from support.analyzer import engine
+from support.local_client import local_client
 from support.wire import settled
 
 
@@ -41,11 +42,13 @@ class PageRig:
             self.reg = build_registry(view, control, audio, lib.meta_state, fx=self.st)
             lib.attach(self.reg)
             self.panel = Panel(control, audio, bank=lib.meta_state, registry=self.reg, library=lib)
+            local_client(self.panel)
             self.panel.view = view
         else:
             self.st, self.reg = r.fx, r.reg
             r.audio.__dict__.update(mode="", error="", label="", sr=48000.0)
             self.panel = Panel(r.control, r.audio, bank=r.lib.meta_state, registry=r.reg, library=r.lib)
+            local_client(self.panel)
             self.panel.view = r.view
         self.panel.renderer = SimpleNamespace(fx=SimpleNamespace(state=self.st,
                                                                  error=lambda n: ""))

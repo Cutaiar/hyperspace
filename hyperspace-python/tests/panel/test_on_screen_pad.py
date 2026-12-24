@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
+from support.local_client import with_client
 from support.pad_learn import ScriptedPad as AxisPad
 from support.paired_axes import ScriptedPad
 from support.totem import DT
@@ -59,9 +60,9 @@ def _stick_rig(model=JOYCON):
 
 
 def _panel_of(reg, pad, dev=None, router=None):
-    """A panel of its own registry, pad, devices and router, its client made on first use."""
-    return types.SimpleNamespace(reg=reg, pad=pad, router=router,
-                                 devices=[dev] if dev is not None else None)
+    """A panel of its own registry, pad, devices and router, a client over them."""
+    return with_client(types.SimpleNamespace(reg=reg, pad=pad, router=router,
+                                             devices=[dev] if dev is not None else None))
 
 
 def _fresh(panel):

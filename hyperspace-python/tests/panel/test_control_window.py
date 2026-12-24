@@ -6,6 +6,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
+from support.local_client import local_client
 from support.ui_shell import NARROW_CONTROL, build_rig, deck_of, frame, landed, rig  # noqa: F401
 from support.wire import heard
 
@@ -33,6 +34,7 @@ COLUMNS = [(True, False), (False, True), (True, True)]
 def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     with build_rig(tmp_path) as r:
         fresh = Panel(r.panel.control, r.panel.audio, registry=r.reg)
+        local_client(fresh)
         fresh.view = r.view
         assert ui.PAGE_KEYS[fresh.page] == "graph" and not fresh.desk
         fresh.router = r.router

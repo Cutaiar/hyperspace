@@ -1122,7 +1122,7 @@ class PageHistory:
 
 
 class Panel:
-    displays: Any = None  # the displays' rows (`displays.Running`), for `ui_client._local`
+    displays: Any = None  # the displays' rows (`displays.Running`), where its host set them
 
     def __init__(self, control: Any, audio: Any, bank=None, registry: Any = None, library=None, *,
                  client: Any = None):
@@ -1130,10 +1130,9 @@ class Panel:
         audio engine, the registry it is built with, the bank and the library.
         It holds them for the host and its client (`ui_client`); everything of
         the deck's it draws it reads through its client. `reg` is the registry
-        it was built with, never another deck's, and a panel no host gave a
-        client makes one over it (`ui_client._local`). A panel in a process of
-        its own is handed its `client` (`ui_client.PanelClient` over the wire)
-        and no engine handle at all: every handle is None."""
+        it was built with, never another deck's. Its host hands it its `client`
+        (`ui_client.PanelClient`); a panel in a process of its own, over the
+        wire, has no engine handle at all: every handle is None."""
         self.control = control
         self.audio = audio
         # the canvas's selection, published for whoever is not
@@ -1191,24 +1190,24 @@ class Panel:
         self.graph_fit = True
         self.dream_error = ""  # set by app.py: why the dream worker is off (SYSTEM, the dream's node)
         self.hot_error = ""    # set by app.py every frame: why a hot reload or a guarded step failed
-        self.watchdog = None   # the stall log (watchdog.Watchdog), for `ui_client._local`
+        self.watchdog = None   # the stall log (watchdog.Watchdog), where its host set it
         self.render_watch = None   # set by app.py (watchdog.RenderWatch): the red banner
         self.midi = None      # set by app.py when an adapter is up (midi.MidiIO)
         self.pad = None       # set by app.py unless [gamepad] enabled = false (gamepad.Pad)
         self.meta = None       # set by app.py (deck.MetaController): GRAPH's head, the player screen
-        self.playing = None    # the playlist (playlist.Playing), for `ui_client._local`
+        self.playing = None    # the playlist (playlist.Playing), where its host set it
         self._fine_drag = None   # the slider a Shift drag holds (`_fine`): its id, mouse x, throw
         self._shift = self._mouse_down = False   # this frame's ⇧ and left button (`_fine_frame`)
         self.devices = None   # set by app.py (devices.DeviceRegistry): the SYSTEM page's lines
         self.media = None     # set by app.py (app.MediaIO): the MEDIA page's folder and channels
-        self.publish_home: Any = None   # where this Mac's NDI out choice is kept, for `ui_client._local`
+        self.publish_home: Any = None   # where this Mac's NDI out choice is kept, where its host set it
         self.recorder: Any = None       # the recorder (media/record.py), for `ui_client._local`
         self.canvas_px = None    # GRAPH's canvas this frame (ui_graph.page), else None
         self.dialog_error = ""   # why the file dialog would not open (`open_file_dialog`)
-        self.output = None    # the render window's overlay (overlay.Output), for `ui_client._local`
+        self.output = None    # the render window's overlay (overlay.Output), where its host set it
         self.hands = None          # set by app.py when the tracker is on (hands.HandsIO)
         self.hand_settings = None  # set by app.py (hands.HandSettings): the HANDS page
-        self.clock = None          # the tempo clock (tempo.Clock), for `ui_client._local`
+        self.clock = None          # the tempo clock (tempo.Clock), where its host set it
 
     def close(self) -> None:
         """Let go of what the panel holds outside Python: the GRAPH page's

@@ -6,6 +6,8 @@ named exceptions."""
 import ast
 import importlib.util
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -76,9 +78,9 @@ def test_the_panel_never_modulates_and_only_ui_modules_import_ui():
                 assert not (isinstance(t, ast.Attribute) and t.attr == "_mod"), \
                     f"{name}:{node.lineno} writes an offset"
 
-    # only the two hosts (app, and panelmain, the panel's own process), hands/panel.py and the
-    # ui* modules import ui*
-    allowed = {"app", "panelmain", "hands.panel"}
+    # only the panel's process (panelmain), hands/panel.py and the ui* modules import ui*:
+    # the engine imports no panel module, `app` among its modules
+    allowed = {"panelmain", "hands.panel"}
     for name, path in mods.items():
         if _is_ui(name) or name in allowed or name.startswith("dkit.dev"):
             continue
@@ -95,6 +97,17 @@ def test_the_panel_never_modulates_and_only_ui_modules_import_ui():
             continue
         bad = {m for m in _imports(name, path) if m == "dkit.dev" or m.startswith("dkit.dev.")}
         assert not bad, f"{name} imports {sorted(bad)}"
+
+
+def test_the_engine_loads_no_panel_module_and_no_imgui():
+    """What `app` imports, transitively, holds no panel module, no panel library and no
+    imgui: the engine draws no panel."""
+    code = ("import sys, hyperspace.app; "
+            "print([m for m in sys.modules if m.startswith(('hyperspace.ui', 'hyperspace.dkit', "
+            "'hyperspace.imgui_gl', 'hyperspace.hands.panel', 'imgui_bundle'))])")
+    out = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True,
+                         text=True, check=True).stdout
+    assert out.strip().splitlines()[-1] == "[]"
 
 
 def _reach():
@@ -129,7 +142,6 @@ def test_each_named_exception_is_a_debt_entry_marked_at_its_site():
     function it names carries the entry's `DEBT: <slug>` marker."""
     reach = _reach()
     debt = (ROOT / "docs" / "DEBT.md").read_text()
-    assert reach.EXCEPTIONS
     for (mod, fn), (slug, n) in reach.EXCEPTIONS.items():
         assert n > 0, (mod, fn)
         assert f"### {slug}\n" in debt, slug

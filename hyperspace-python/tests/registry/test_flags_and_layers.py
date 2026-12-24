@@ -104,7 +104,7 @@ def test_the_flags_say_what_a_param_is_for(rig):
 
 def test_no_meta_param_is_modulatable_whatever_its_declaration_says(panel):
     """Over the whole panel's registry, by the one rule and no list of ids."""
-    reg = deck_of(panel).reg
+    reg = deck_of(panel.panel).reg
     meta = [p for p in reg if part_of(p) in META_PARTS]
     assert len(meta) > 102 and not [p.id for p in meta if p.modulatable]
     for pid in ("band.analyzer.gain", "band.analyzer.dyn", "band.analyzer.trim",

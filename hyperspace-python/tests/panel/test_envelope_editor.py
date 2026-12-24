@@ -4,6 +4,7 @@ step, and a bend's dot lands the stage under the mouse."""
 import pytest
 from imgui_bundle import imgui
 from support.analyzer import engine
+from support.local_client import local_client
 from ui_driver import Driver
 
 from hyperspace import envelope, sequencer, tempo, ui_client, ui_env
@@ -34,6 +35,7 @@ def editor(tmp_path):
     sequencer.register(reg, seq, clock)
     lib.attach(reg)
     panel = Panel(control, audio, bank=lib.meta_state, registry=reg, library=lib)
+    local_client(panel)
     panel.clock, panel.view, panel.envs, panel.seq = clock, view, envs, seq
 
     def frame():

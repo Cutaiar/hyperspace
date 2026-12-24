@@ -144,8 +144,8 @@ def main() -> None:
     engine = Engine(load(a.script), conn, a.out, max(1, a.every))
     frame, swap = app.frame, glfw.swap_buffers
 
-    def stepped(host: Any, now: float, dt: float, fps: float) -> bool:
-        ok = frame(host, now, dt, fps)
+    def stepped(host: Any, now: float, dt: float) -> bool:
+        ok = frame(host, now, dt)
         engine.step(host)
         return ok
 

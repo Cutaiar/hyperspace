@@ -47,6 +47,9 @@ def reload(reloader, name: str):
 
 
 def in_engine(e, name: str):
+    if f"hyperspace.{name}" not in sys.modules:     # the engine watches what it imports: no panel module
+        print(f"engine, touch {name}: not imported here", flush=True)
+        return
     reloader = e.host.reloader
     renderer = e.host.meta.decks[0].renderer
     lines = renderer._lines                     # what `Renderer.on_reload` makes again

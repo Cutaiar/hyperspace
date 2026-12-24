@@ -11,6 +11,7 @@ import pytest
 from imgui_bundle import imgui
 from support.graph_edit import panel_edit
 from support.loadable import have_channels
+from support.local_client import with_client
 from support.media_library import FakeFolder, attach, entry, open_picker, select_channel
 from support.ui_shell import _click, _mouse, deck_of, frame
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
@@ -117,7 +118,7 @@ def test_a_pick_lands_in_the_cell_the_picker_is_for_and_each_edit_is_one_undo_st
     have_channels(r, "a")
     settle(r)
     r.undo.clear()
-    stand_in = NS(reg=r.reg, media=None)
+    stand_in = with_client(NS(reg=r.reg, media=None))
     heard(ui_client.of(stand_in), lambda: ui_media.channels(stand_in))   # the channels a pick is made on
     ui_media.assign(stand_in, "a", 2, "shared:loops/tunnel.mp4")
     ui_client.frame(stand_in)

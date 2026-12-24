@@ -103,9 +103,7 @@ SHARED = ("machinestore",)
 API = ("surface",)
 # The panel's reaches into the engine the wall allows: (module, function) → (the DEBT
 # entry that names it, how many sites it has). Nothing else reaches the engine.
-EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
-    ("ui_client", "_local"): ("panel-local-client", 1),
-}
+EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {}
 # Engine leaves of pure functions and constants: every site into one is static. Each is
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).

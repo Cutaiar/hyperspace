@@ -7,6 +7,7 @@ import glfw
 import pytest
 from imgui_bundle import imgui
 from support.analyzer import engine
+from support.local_client import local_client
 from support.ui_pane import _click_view, _only, _spills, _st, _tall_driver
 from support.ui_shell import build_rig, deck_of, frame
 
@@ -45,6 +46,7 @@ def test_the_pane_shows_one_view_at_a_time_owned_by_the_panels_page(tmp_path, mo
         control, view = Control(audio), ViewState()
         panel = Panel(control, audio,                       # no library: no strips
                       registry=build_registry(view, control, audio, None))
+        local_client(panel)
         panel.view = view
         dev = list_analyzer(panel)
 
