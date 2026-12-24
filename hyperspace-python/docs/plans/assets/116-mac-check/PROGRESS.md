@@ -1,6 +1,6 @@
 # Plan 116 progress
 
-**At:** B1 (#846 at 71659bbe): M1a, M1b, checks 1–4 and M1c's patch sweep done. Left: M1c's heavy-patch soak, undo, relaunch; check 6 (hitchtrace idle/busy). Then B2.
+**At:** waiting for an unlocked screen. Next: B1 check 6 (drag test), then B2, B5, B4's window check. B4's test run is done.
 
 ## Devices missing for this run
 Kinect, external camera, desk, hands (Ultraleap). NDI is software only. The MacBook's
@@ -20,3 +20,8 @@ Judge the panel on whether it is usable and leaves the engine's rendering unbloc
 
 ## Privacy
 The repository is public: library patch names are written as `p001`…, the home folder as `~`.
+
+## Owner's trim (during the run)
+Keep B2, B5, B4's golden frames and window check. Drop B3 and B6. Engine runs under different
+scenarios use a set of 30 representative patches, not the whole bank; slow outlier patches are
+dealt with separately. Follow-up, outside this run: stress patches built on purpose.
