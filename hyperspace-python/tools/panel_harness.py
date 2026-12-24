@@ -231,15 +231,16 @@ class Harness:
             self._shot = None
 
 
-def run(script: Any, out: Path, folder: Path, *, laptop: bool = True, settle: int = 30) -> int:
+def run(script: Any, out: Path, folder: Path, *, laptop: bool = True, settle: int = 30,
+        harness: Any = Harness) -> int:
     """`script` against the engine in `folder`, its output in `out`; 0 once it
-    has run to its end."""
+    has run to its end. `harness` makes the script's `h` from the host and `out`."""
     out.mkdir(parents=True, exist_ok=True)
     d = _Seeing()
     d.record()
     st: dict[str, Any] = {"n": 0, "action": None, "done": False, "error": None, "reader": None}
     host = panelmain.PanelHost(folder)
-    h = Harness(host, out)
+    h = harness(host, out)
     h.d = d
 
     def keys(window: Any, panel: Any) -> None:

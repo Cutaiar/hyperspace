@@ -22,21 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MARKS: dict[str, int] = {}
 
 
-def _mark(name: str) -> None:
-    MARKS[name] = _mark.n
+def _mark(h, name: str) -> None:
+    MARKS[name] = h.n
     path = os.environ.get("PATCH_PICKER_MARKS")
     if path:
         with open(path, "w") as f:
             json.dump(MARKS, f)
-
-
-_mark.n = 0
-
-
-def _wait(k):
-    for _ in range(k):
-        _mark.n += 1
-        yield
 
 
 def _stock(home: Path) -> None:
@@ -53,21 +44,20 @@ def _stock(home: Path) -> None:
         (out / f"{name.replace(' ', '-')}.json").write_text(json.dumps(doc))
 
 
-def script(d, panel):
+def script(d, panel, h):
     st = ui_graph._state(panel)
-    _mark.n = 20
-    _stock(panel.library.home)
+    _stock(h.library)
     yield from d.park()
-    yield from _wait(150)               # the library's poll sees the files
+    yield from d.wait(150)              # the library's poll sees the files
     pick.open_picker(st, (600.0, 360.0))
-    yield from _wait(40)
-    _mark("gallery")
+    yield from d.wait(40)
+    _mark(h, "gallery")
     yield from d.move(pick.TILE.format("mosh-melt"), frames=1)
-    yield from _wait(6)
-    _mark("hover")
+    yield from d.wait(6)
+    _mark(h, "hover")
     yield from d.click(pick.LAYOUT.format("list"))
-    yield from _wait(8)
-    _mark("list")
+    yield from d.wait(8)
+    _mark(h, "list")
     st[pick.KEY].setdefault("revealed", set()).add("mosh-blocks")     # one row's note open
-    yield from _wait(8)
-    _mark("revealed")
+    yield from d.wait(8)
+    _mark(h, "revealed")

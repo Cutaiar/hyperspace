@@ -7,8 +7,8 @@ stack dump that needs no GIL, beside every frame's time, then summarised.
     .venv/bin/python tools/hitchtrace.py --guard --set render.PassTimer.LAG=8
     .venv/bin/python tools/hitchtrace.py summary RUN_DIR                # summarise again
 
-`run` starts the app in this process (by default ``--engine --panel here``;
-anything after ``--`` replaces it), so stop a running engine first
+`run` starts the app in this process (by default ``--engine``, its panel a
+process of its own; anything after ``--`` replaces it), so stop a running engine first
 (``hyperspace engine stop``): a second engine replaces the first. Each
 ``glfw.poll_events`` (once a frame, at its head) notes the frame that just
 ended and re-arms ``faulthandler.dump_traceback_later(ms)``. The dump runs on
@@ -68,7 +68,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "docs" / "plans" / "assets" / "113-frame-time" / "runs"
-APP_ARGS = ("--engine", "--panel", "here")
+APP_ARGS = ("--engine",)
 OVER_MS = (16.7, 25.0, 33.4, 50.0, 100.0)
 PACKAGE = "hyperspace"
 DEPTH = 4            # frames of the package that name a stack's group

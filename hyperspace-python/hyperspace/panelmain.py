@@ -116,7 +116,7 @@ from .media import remote as remote_pictures
 from .multitouch import install as install_multitouch
 from .outputs import CanvasTap
 from .pinch import install as install_pinch
-from .surface.wire.remote import Connection, EngineGone, NoPictures, RemoteDevice, RemoteSurface
+from .surface.wire import remote
 from .ui import Panel, apply_style, load_fonts
 
 NAME = "panel"             # the name the panel says hello as
@@ -170,8 +170,8 @@ class PanelHost:
         self.pictures = pictures
         self.keys, self.made = keys, made
         self.reader: Any = None             # the window's key reader, when this process made it
-        self.conn: Connection | None = None
-        self.api: RemoteSurface | None = None
+        self.conn: remote.Connection | None = None
+        self.api: remote.RemoteSurface | None = None
         self.panel: Panel | None = None
         self.said = ""                      # why there is no session now, drawn on the window
         self.tried = 0.0
@@ -186,17 +186,17 @@ class PanelHost:
         """A session with the engine, the panel built or handed its new client; False: none yet."""
         self.tried = time.monotonic()
         try:
-            conn = self.times.timed(frametimes.WIRE, Connection.connect)(self.folder, name=NAME)
-        except EngineGone as e:
+            conn = self.times.timed(frametimes.WIRE, remote.Connection.connect)(self.folder, name=NAME)
+        except remote.EngineGone as e:  # read off the module: a reload makes it again
             self.said = WAITING.format(where=self.folder, why=e.words)
             return False
         except Exception as e:  # noqa: BLE001 — what the engine's files say is never the panel's end
             self.said = WAITING.format(where=self.folder, why=f"{type(e).__name__}: {e}")
             return False
         self.times.wrap(conn, frametimes.WIRE, "ask", "pump")
-        api = RemoteSurface(conn, NoPictures())
+        api = remote.RemoteSurface(conn, remote.NoPictures())
         self.times.wrap(api, frametimes.WIRE, "tick")
-        client = ui_client.PanelClient(api, RemoteDevice(conn), pictures=self.pictures,
+        client = ui_client.PanelClient(api, remote.RemoteDevice(conn), pictures=self.pictures,
                                        held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
         self.conn, self.api, self.said = conn, api, ""
         self.connects += 1
@@ -236,7 +236,14 @@ class PanelHost:
         client = panel.__dict__.get("client")
         pad = panel.__dict__.get("_pad_nvg")
         nav = panel.__dict__.get("nav")
+        wire = [(o, "surface.wire.remote", type(o).__name__) for o in
+                (self.conn, self.api, getattr(client, "device", None)) if o is not None]
+        # the session's `Client`, which the surface tells from an argument by its class
+        me = getattr(client, "me", None)
+        if me is not None:
+            wire.append((me, "surface.clients", "Client"))
         return [(panel, "ui", "Panel"),
+                *wire,
                 *(client.targets() if client is not None else []),
                 *([(pad, "ui_pad_nvg", "Surface")] if pad is not None else []),
                 *([(self.reader, "ui_keys", "Reader")] if self.reader is not None else []),
