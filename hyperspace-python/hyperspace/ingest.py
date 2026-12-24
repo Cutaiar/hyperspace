@@ -18,6 +18,9 @@ or one gone, is `stale`, which the panel marks where a route reads it.
 Latest wins per lane, except that a value
 whose host time `at` is older than the newest the lane has had never
 replaces it; a value with no `at` stands and leaves that `at` as it was.
+A lane given None is **let go**: it reads NaN, as an axis out of view does, so
+every row on it stops acting and its param is back on its base, until the
+lane's next value.
 
 A Learn armed while lanes move (`learn`) takes a lane a value moved
 `LEARN_TRAVEL` from where it was when that arm began.
@@ -26,6 +29,7 @@ Imports `devices` (`Port`) and `devicecatalog` (the scheme's name), nothing else
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from collections.abc import Hashable
@@ -51,7 +55,7 @@ def unpublish(sources: Any, scheme: str) -> None:
 class Lanes:
     """The lanes clients feed under `scheme` (see the module): `order` their names in
     index order, `names` name → index (a new dict whenever a lane comes or
-    goes), `values` on 0–1, `ats` each lane's newest host time (None: none
+    goes), `values` on 0–1 (NaN: let go), `ats` each lane's newest host time (None: none
     said), `moved` the lanes a value reached since `begin`, `late` the
     values refused for an older host time."""
 
@@ -71,16 +75,16 @@ class Lanes:
         """A frame's values start: nothing has moved."""
         self.moved = set()
 
-    def put(self, owner: Hashable, prefix: str, name: Any, v: float, at: float | None,
+    def put(self, owner: Hashable, prefix: str, name: Any, v: float | None, at: float | None,
             now: float | None = None) -> bool:
         """`owner`'s lane `name` (``<prefix>.<name>``, made by this value)
-        given `v`, read at host time `at`, reaching the engine at `now`
+        given `v` (None: let go), read at host time `at`, reaching the engine at `now`
         (monotonic; None: now). False when the lane cannot be made: a name
-        not of `LANE` form, or `MAX_LANES` the owner's already."""
+        not of `LANE` form, `MAX_LANES` the owner's already, or nothing to let go."""
         mine = self.owned.setdefault(owner, {})
         full = mine.get(name)
         if full is None:
-            if not isinstance(name, str) or not LANE.fullmatch(name) or len(mine) >= MAX_LANES:
+            if v is None or not isinstance(name, str) or not LANE.fullmatch(name) or len(mine) >= MAX_LANES:
                 return False
             full = mine[name] = f"{prefix}.{name}"
             self.names = {**self.names, full: len(self.order)}
@@ -93,7 +97,7 @@ class Lanes:
         if at is not None and was is not None and at < was:
             self.late += 1
             return True
-        self.values[i] = 0.0 if v < 0.0 else min(v, 1.0)
+        self.values[i] = math.nan if v is None else 0.0 if v < 0.0 else min(v, 1.0)
         if at is not None:
             self.ats[i] = at
         self.moved.add(i)
@@ -144,7 +148,8 @@ class Lanes:
         """An armed Learn a lane may complete: one a value moved
         `LEARN_TRAVEL` from where it was when the arm began (a lane made
         since: from its first value) lands a route on it (`learn_source`).
-        Arming again, another param or the same, reads the lanes afresh."""
+        Arming again, another param or the same, reads the lanes afresh. A lane
+        let go is where it was for none: its next value is its first."""
         if learn is None or getattr(learn, "learning", None) is None:
             self.armed = None
             return
@@ -157,6 +162,11 @@ class Lanes:
         for i in sorted(self.moved):
             full, v = self.order[i], self.values[i]
             source = f"{self.scheme}:{full}"
+            if math.isnan(v):
+                was.pop(full, None)
+                continue
+            if math.isnan(was.get(full, 0.0)):
+                was[full] = v
             if abs(v - was.setdefault(full, v)) >= LEARN_TRAVEL and learn.accepts(source):
                 learn.learn_source(source)
                 return

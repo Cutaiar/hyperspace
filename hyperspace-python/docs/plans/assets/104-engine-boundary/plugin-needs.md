@@ -1,6 +1,6 @@
 # What the DAW plugin needs from the engine
 
-For the plugin's own repository (JUCE, C++, `cppzmq`). This is the engine's
+For the plugin ([`hyperspace-vst/`](../../../../../hyperspace-vst/README.md), JUCE and C++). This is the engine's
 side as built; where it and the code disagree, the code wins
 (`hyperspace/surface/`, `hyperspace/surface/wire/`). The protocol facts are
 also in ARCHITECTURE's "Control API" row and its `surface/blob.py` and
@@ -67,7 +67,7 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
 
 ```json
 {"op": "hello", "ask": 1, "proto": "hyperspace.control/1", "token": "5f5d…",
- "name": "daw", "role": "plugin", "instance": "7f3a9c2e", "refuse_questions": true}
+ "name": "daw", "role": "plugin", "instance": "main", "refuse_questions": true}
 ```
 
 ```json
@@ -80,11 +80,10 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
   instance holds `daw`). Every batch names it, and every undo step you make is
   labelled `daw: …`.
 - `instance` (**required of the plugin**): an id of 1 to 32 letters, digits,
-  `_` or `-`, made once when the plugin is first inserted and kept in the
-  DAW project's state, so it is the same at every run. The plugin's lanes are
-  named by it (see the host's lanes, below), so two instances named `daw`
-  never swap their lanes, and the same instance saying hello again ends its
-  older session. A bad one is refused (`bad-value`).
+  `_` or `-`, the same at every run. The plugin's lanes are named by it (see
+  the host's lanes, below). Hyperspace's own plugin always says `main`, so a
+  patch saved with its slots mapped finds them from any project; the same
+  instance saying hello again ends its older session, so one drives at a time. A bad one is refused (`bad-value`).
 - `refuse_questions: true`: where a command would ask the person a question
   (a Replace/Keep), it is refused instead. The plugin has no sheet to ask
   with.
@@ -97,7 +96,9 @@ The engine writes a discovery file, `~/.hyperspace/control/control.json`
 
 The role `plugin` may `set`, `nudge`, `press`, `ramp`, `cancel`, `undo`,
 `redo`, `select`, `patch_out` and `patch_in`, and writes only a loadable
-patch's params, less the knobs that can cost a frame. Anything else is refused
+patch's params, less the knobs that can cost a frame. It may also `route` and
+`unroute` from its own lanes (`control:<prefix>.<n>`) into any param a route
+may drive: `modulatable`, of the `part` `patch`, no `alias`. Anything else is refused
 in words (`role`, `meta`, `cost`, `outside`, `alias`). R7, never driven
 without a token, is the token above.
 
@@ -269,7 +270,7 @@ the release `end`, so the drag is one undo step.
 
 The DAW's automation reaches the engine as **ingest**, a performer's input,
 never a command: it feeds a lane, and a route on that lane (the patch's,
-made by a Learn on the panel or by hand) makes it a param's performer, as an
+made by the plugin's `route`, a Learn on the panel or by hand) makes it a param's performer, as an
 OSC lane is. It never writes a base and is never an undo step. The lane
 itself is never saved.
 
@@ -281,12 +282,13 @@ itself is never saved.
 - **What to send.** Open one `PUSH` with `ZMQ_CONFLATE` set, connected to
   `ingest`. Once a host tick (60–120 Hz) send one message: the key's 32
   bytes, then `{"lanes": {"1": [v, at], "2": [v, at], …}}`, every slot the
-  plugin has fed, each `v` on 0–1 and `at` the time it was read on the
+  plugin has fed, each `v` on 0–1, or null to let the lane go (its rows stop
+  acting and their params are back on their bases until its next value), and `at` the time it was read on the
   machine's monotonic clock in seconds (see the clock, below). CONFLATE
   keeps only the newest message unsent, and since each message carries
   every slot, no slot's value is lost. Sending never waits.
 - **The lanes.** Each slot `n` is the lane `control:<prefix>.<n>`
-  (`control:daw-7f3a9c2e.1`), `<prefix>` the welcome's: `<name>-<instance>`.
+  (`control:daw-main.1`), `<prefix>` the welcome's: `<name>-<instance>`.
   A client that says no instance is named by its hello's name, or by its
   session id when another live session holds that name, so its saved routes
   may follow another instance next run. A lane is

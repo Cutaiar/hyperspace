@@ -1255,6 +1255,72 @@ def test_the_same_instance_again_takes_its_lanes_over_and_a_bad_one_is_refused(r
     assert bad.value.code == "bad-value"
 
 
+def _host(rig):
+    return Engine.connect(rig.dir, name="daw", role="plugin", instance="main")
+
+
+def _route(eng, slot: int, pid: str, verb: str = "route", **args):
+    return eng.batch([command(verb, pid, source=f"control:daw-main.{slot}", **args)], epoch=None)
+
+
+def test_a_lane_let_go_puts_its_param_back_on_its_base_until_its_next_value(rig):
+    pid = "shape.1.bright"
+    with _host(rig) as daw:
+        assert _route(daw, 1, pid, op="position", depth=1.0).ok
+        base = _value(rig, pid)
+
+        def said(v):
+            daw.ingest("1", v)
+            time.sleep(0.1)
+            return rig.frames(200, lambda r: r.reg[pid].value)
+
+        full = 4.0                                      # the top of Brightness's taper
+        assert said(1.0) == pytest.approx(full, rel=1e-3)
+        assert said(None) == pytest.approx(base, rel=1e-3)
+        assert said(1.0) == pytest.approx(full, rel=1e-3)
+        assert _value(rig, pid) == pytest.approx(base)
+        with rig.held():
+            assert rig.control.io.unread == 0
+    assert not rig.errors
+
+
+def test_a_plugin_makes_and_takes_out_routes_from_its_own_lanes_alone(rig):
+    pid = "shape.1.bright"
+    with _host(rig) as daw:
+        for source in ("lfo:0", "control:daw-other.1", "control:daw-mainly.1", None):
+            got = daw.batch([command("route", pid, **({} if source is None else {"source": source}))], epoch=None)
+            assert not got.ok and got.refusal.code == "role"
+        with rig.held() as r:
+            other = r.table.routes()[0]
+        got = daw.batch([command("unroute", other.target, source=other.source)], epoch=None)
+        assert not got.ok and got.refusal.code == "role"
+        assert _route(daw, 1, "shape.1.frac_detail", op="position").ok     # a cost knob, as from the panel
+        assert not _route(daw, 2, "output.dim", op="position").ok          # the meta controller's
+        assert _route(daw, 3, other.target, op="position").refusal.code == "would-ask"   # it has a performer
+        assert _route(daw, 1, "shape.1.frac_detail", verb="unroute").ok
+        with rig.held() as r:
+            assert not [b for b in r.table.routes() if b.source.startswith("control:")]
+
+
+def test_a_learn_passes_over_a_lane_let_go_and_measures_it_from_its_next_value(rig, daw):
+    daw.ingest("x", 0.1)
+    rig.frames(5)
+    daw.ingest("x", None)
+    rig.frames(5)
+    with rig.held() as r:
+        r.learn.arm("shape.1.bright")
+    for v in (0.9, 0.8):                            # back at 0.9: 0.1 from its first value
+        daw.ingest("x", v)
+        time.sleep(0.05)
+    with rig.held() as r:
+        assert r.learn.learning == "shape.1.bright"
+    daw.ingest("x", 0.6)
+    time.sleep(0.05)
+    with rig.held() as r:
+        assert r.learn.learning is None
+        assert [b.target for b in r.table.routes() if b.source == "control:daw.x"] == ["shape.1.bright"]
+
+
 def test_a_learn_armed_again_reads_where_the_lanes_are_afresh(rig, daw):
     with rig.held():
         daw.ingest("x", 0.1)
