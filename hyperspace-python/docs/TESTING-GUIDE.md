@@ -7517,7 +7517,7 @@ the copy, with Hyperspace running and a loadable patch on.
 
 1. Insert **Hyperspace** in the DAW and open its window. *Expect:* the
    header says live and names the patch that is on.
-2. Click an empty slot and pick **brightness**. *Expect:* the slot takes
+2. Click an empty slot, open **Shape 1** and pick **Brightness**. *Expect:* the slot takes
    its name, and the picture does not change.
 3. Draw automation for Slot 1 in the DAW and play. *Expect:* brightness
    follows the line on the panel and in the picture, with no visible steps.

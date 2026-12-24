@@ -93,7 +93,10 @@ struct Window : juce::AudioProcessorEditorHostContext
         }
         dynamic_cast<hs::Editor&> (*editor).refresh();
         auto* part = find (*editor, id);
-        if (part == nullptr || ! part->isVisible())
+        for (auto* c = part; c != nullptr; c = c->getParentComponent())
+            if (! c->isVisible())
+                return;
+        if (part == nullptr)
             return;
         const juce::Point<int> at (x < 0 ? part->getWidth() + x : x, y < 0 ? part->getHeight() + y : y);
         auto* c = part->getComponentAt (at);
@@ -104,8 +107,52 @@ struct Window : juce::AudioProcessorEditorHostContext
         const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), pos,
                                   right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier,
                                   juce::MouseInputSource::defaultPressure, 0, 0, 0, 0, c, c, now, pos, now, 1, false);
+        if (auto* b = dynamic_cast<juce::Button*> (c))
+        {
+            b->onClick(); // a button hears a click only from a mouse that is over it
+            return;
+        }
         c->mouseDown (e);
         c->mouseUp (e);
+    }
+
+    /** What each row of the open list of params says. */
+    juce::StringArray rows()
+    {
+        juce::StringArray out;
+        auto* list = editor != nullptr ? dynamic_cast<juce::ListBox*> (find (*editor, "params")) : nullptr;
+        if (list == nullptr || ! list->getParentComponent()->isVisible())
+            return out;
+        auto* model = list->getListBoxModel();
+        for (int i = 0; i < model->getNumRows(); ++i)
+            out.add (model->getNameForRow (i));
+        return out;
+    }
+
+    void type (const juce::String& words)
+    {
+        if (auto* box = dynamic_cast<juce::TextEditor*> (find (*editor, "search")))
+            box->setText (words);
+    }
+
+    /** A click on the open list's row that says `name`, the first after the row that says `under`. */
+    bool choose (const juce::String& under, const juce::String& name)
+    {
+        auto* list = dynamic_cast<juce::ListBox*> (find (*editor, "params"));
+        const auto all = rows();
+        const int from = juce::jmax (0, all.indexOf (under));
+        const int row = name.isEmpty() ? from : all.indexOf (name, false, from);
+        if (row < 0)
+            return false;
+        list->getListBoxModel()->listBoxItemClicked (row, mouse (*list));
+        return true;
+    }
+
+    static juce::MouseEvent mouse (juce::Component& c)
+    {
+        const auto now = juce::Time::getCurrentTime();
+        return { juce::Desktop::getInstance().getMainMouseSource(), {}, juce::ModifierKeys::leftButtonModifier,
+                 juce::MouseInputSource::defaultPressure, 0, 0, 0, 0, &c, &c, now, {}, now, 1, false };
     }
 
     juce::String kind = "off";
@@ -154,6 +201,15 @@ static juce::var run (hs::Processor& p, const juce::StringArray& a)
         window->kind = a[1];
     else if (verb == "click")
         window->click (p, a[1], a[2].getIntValue(), a[3].getIntValue(), a[4] == "right");
+    else if (verb == "rows")
+        return window->rows();
+    else if (verb == "type")
+        window->type (a.joinIntoString (" ", 1));
+    else if (verb == "choose_row") // <node>[/<param>], a space written _
+    {
+        const auto said = a[1].replaceCharacter ('_', ' ');
+        return window->choose (said.upToFirstOccurrenceOf ("/", false, false), said.fromFirstOccurrenceOf ("/", false, false));
+    }
     else if (verb == "menus") // the parameters the host was asked to open its menu for
         return window->opened;
     else if (verb == "shot")

@@ -50,8 +50,10 @@ replaces what Hyperspace is showing (one undo on the panel brings that back).
 ### The window
 
 - **Drag a slot's dial**, or click its switch, to move it. Hold Shift for small moves.
-- **Click a slot's name** to change what it moves. The top of the list clears the
-  slot, or goes back to the patch's own value until the DAW moves the slot again.
+- **Click a slot's name** to change what it moves. Params are listed under their
+  nodes, then the LFOs, envelopes and the rest; click one to open it, or type to
+  search them all. The buttons above clear the slot, or go back to the patch's own
+  value until the DAW moves the slot again.
 - **Right-click a slot, or the list of patches,** for the DAW's own menu for that
   parameter (automation, linking a controller). Where the DAW offers a plugin
   none, and in the AU, a right click on a slot opens the list of params instead.

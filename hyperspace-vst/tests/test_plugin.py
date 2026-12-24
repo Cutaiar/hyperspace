@@ -600,7 +600,7 @@ def test_a_right_click_chooses_what_the_slot_moves_where_the_host_has_no_menu(en
     mapped(p, 1, BRIGHT)
     p.do("hostmenu", kind)
     p.do("click", "slot1", *CONTROL, "right")
-    p.do("click", "params", 40, 5)                           # its first row: nothing
+    p.do("click", "clear", 5, 5)
     p.until(lambda v: not v["slots"])
     assert p.do("menus") == [] and routes(engine) == {}
 
@@ -610,23 +610,59 @@ def test_a_click_on_a_slots_name_changes_clears_or_lets_go_of_it_and_one_on_its_
     p.live()
     mapped(p, 1, BRIGHT)
     p.do("click", "slot1", *CONTROL)
-    p.do("click", "params", 40, 5)                           # no list is open: nothing is clicked
-    time.sleep(0.3)
-    assert routes(engine) == {"1": BRIGHT}
+    assert p.do("rows") == [] and routes(engine) == {"1": BRIGHT}
     own = base(engine, BRIGHT)
     p.do("set", 1, 1.0)
     near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
     p.do("click", "slot1", *NAME)
-    p.do("click", "params", 40, 24 + 5)                      # the second row: the patch's own value
+    p.do("click", "letgo", 5, 5)
     near(engine, BRIGHT, own)
     assert not p.slot(1)["driven"] and routes(engine) == {"1": BRIGHT}
     p.do("click", "slot1", *NAME)
-    p.do("click", "params", 40, 24 + 5)                      # held no longer: the first param is there
-    p.until(lambda v: v["slots"] and v["slots"][0]["id"] not in ("", BRIGHT))
+    p.do("click", "letgo", 5, 5)                             # the patch's already: no such button
+    assert p.do("choose_row", "Shape_1/Speed")
+    p.until(lambda v: v["slots"] and v["slots"][0]["id"] == SPEED)
     p.do("click", "slot1", *NAME)
-    p.do("click", "params", 40, 5)
+    p.do("click", "clear", 5, 5)
     p.until(lambda v: not v["slots"])
     assert routes(engine) == {}
+
+
+def test_the_params_are_listed_under_their_nodes_shut_until_one_is_opened(engine, plugins):
+    p = plugins(engine.dir)
+    total = p.live()["params"]
+    p.do("click", "slot1", *CONTROL)                         # an empty slot: anywhere on it
+    shut = p.do("rows")
+    assert len(shut) == len(set(shut)) < total / 5
+    assert shut.index("Shape 1") < shut.index("LFO 1") and {"Camera 1", "Hue turn 1", "Env 2", "Macros"} <= set(shut)
+    assert p.do("choose_row", "Hue_turn_1")
+    rows = p.do("rows")
+    at_ = rows.index("Hue turn 1")
+    inside = rows[at_ + 1:at_ + 1 + len(rows) - len(shut)]
+    assert {"Blend", "Mix", "On", "Speed"} <= set(inside) and rows[:at_ + 1] + rows[at_ + 1 + len(inside):] == shut
+    assert p.do("choose_row", "Hue_turn_1") and p.do("rows") == shut
+    for n in shut:                                           # every param is under one of them
+        p.do("choose_row", n.replace(" ", "_"))
+    assert len(p.do("rows")) == len(shut) + total
+
+
+def test_typing_opens_the_nodes_it_finds_something_in_and_a_slot_in_use_opens_at_its_own(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    p.do("click", "slot1", *CONTROL)
+    p.do("type", "hue speed")
+    assert p.do("rows") == ["Hue turn 1", "Speed"]
+    p.do("type", "nothing is called this")
+    assert p.do("rows") == []
+    p.do("type", "bright")
+    assert p.do("rows")[:2] == ["Shape 1", "Brightness"]
+    p.do("choose_row", "Shape_1/Brightness")
+    p.until(lambda v: v["slots"] and v["slots"][0]["id"] == BRIGHT)
+    p.do("click", "slot2", *CONTROL)
+    shut = p.do("rows")
+    p.do("click", "slot1", *NAME)
+    rows = p.do("rows")
+    assert "Brightness" in rows and len(rows) > len(shut) and "Blend" not in rows
 
 
 def test_a_patch_is_taken_out_by_a_second_click_on_its_cross(engine, plugins):

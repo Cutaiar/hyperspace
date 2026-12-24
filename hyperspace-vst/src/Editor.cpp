@@ -1,5 +1,7 @@
 #include "Editor.h"
 
+#include <algorithm>
+
 namespace hs
 {
 namespace colour
@@ -184,6 +186,40 @@ void SlotCell::mouseUp (const juce::MouseEvent& e)
 
 // ---- choosing a param ----
 
+static constexpr int kRow = 24;
+
+/** The node a param is listed under: its own, or for one of no node its voice
+    ("lfo.2" of "lfo.2.rate") or its bank ("macro" of "macro.3"). */
+static juce::String nodeOf (const ParamInfo& p)
+{
+    if (p.node.isNotEmpty())
+        return p.node;
+    const auto parts = juce::StringArray::fromTokens (p.id, ".", {});
+    return parts.size() > 2 && parts[1].containsOnly ("0123456789") ? parts[0] + "." + parts[1] : parts[0];
+}
+
+static juce::String capital (const juce::String& s) { return s.substring (0, 1).toUpperCase() + s.substring (1); }
+
+/** What a node is called: as its params' labels call it ("Hue turn 1 blend" is
+    of "Hue turn 1"), or by its id where none does. */
+static juce::String titleOf (const juce::String& id, const Catalog& all, const std::vector<size_t>& params)
+{
+    static const std::map<juce::String, juce::String> banks {
+        { "env", "All envs" }, { "lfo", "All LFOs" }, { "macro", "Macros" }, { "seq", "Sequencer" }
+    };
+    if (const auto it = banks.find (id); it != banks.end())
+        return it->second;
+    const auto number = id.fromFirstOccurrenceOf (".", false, false);
+    if (number.isNotEmpty())
+        for (const auto i : params)
+        {
+            const auto words = juce::StringArray::fromTokens (all[i].label, " ", {});
+            if (const int at = words.indexOf (number); at > 0)
+                return capital (words.joinIntoString (" ", 0, at + 1));
+        }
+    return capital (id.replaceCharacter ('.', ' '));
+}
+
 Picker::Picker (Processor& p) : processor (p), list ({}, this)
 {
     search.setTextToShowWhenEmpty ("Search the patch's params", colour::dim);
@@ -191,10 +227,28 @@ Picker::Picker (Processor& p) : processor (p), list ({}, this)
     search.setColour (juce::TextEditor::backgroundColourId, colour::ground);
     search.setColour (juce::TextEditor::outlineColourId, colour::line);
     search.setColour (juce::TextEditor::textColourId, colour::words);
+    search.setComponentID ("search");
     search.addListener (this);
-    list.setRowHeight (24);
+    list.setRowHeight (kRow);
     list.setComponentID ("params");
     list.setColour (juce::ListBox::backgroundColourId, colour::raised);
+    clear.setComponentID ("clear");
+    clear.onClick = [this] {
+        processor.link().unmap (slot);
+        close();
+    };
+    letGo.setComponentID ("letgo");
+    letGo.setTooltip ("Until the DAW moves the slot again");
+    letGo.onClick = [this] {
+        processor.link().letGo (slot);
+        close();
+    };
+    for (auto* b : { &clear, &letGo })
+    {
+        b->setColour (juce::TextButton::buttonColourId, colour::line);
+        b->setColour (juce::TextButton::textColourOffId, colour::words);
+        addChildComponent (*b);
+    }
     addAndMakeVisible (search);
     addAndMakeVisible (list);
     setVisible (false);
@@ -205,15 +259,26 @@ void Picker::open (int i, const View& v)
     slot = i;
     catalog = v.catalog;
     owners = v.owners;
-    used = ! v.slots[(size_t) i].ids.isEmpty();
-    driven = v.slots[(size_t) i].driven;
+    const auto& mine = v.slots[(size_t) i];
+    now = mine.ids[0];
+    clear.setVisible (now.isNotEmpty());
+    letGo.setVisible (now.isNotEmpty() && mine.driven);
     slotOf.clear();
     for (int k = 0; k < kSlots; ++k)
         for (auto& id : v.slots[(size_t) k].ids)
             slotOf[id] = k;
-    search.clear();
-    filter();
+    readNodes();
+    // a slot in use opens at what it moves; an empty one where the last was left
+    if (now.isNotEmpty())
+        opened.clear();
+    for (auto& n : nodes)
+        for (const auto at : n.params)
+            if ((*catalog)[at].id == now)
+                opened.insert (n.id);
+    search.setText ({}, false);
+    resized();
     setVisible (true);
+    filter();
     toFront (true);
     if (search.isShowing())
         search.grabKeyboardFocus();
@@ -221,33 +286,81 @@ void Picker::open (int i, const View& v)
 
 void Picker::close() { setVisible (false); }
 
-void Picker::filter()
+void Picker::readNodes()
 {
-    hits.clear();
-    acts.clear();
-    if (used && search.isEmpty())
-    {
-        acts.push_back (Act::clear);
-        if (driven)
-            acts.push_back (Act::letGo);
-    }
-    const auto wanted = juce::StringArray::fromTokens (search.getText(), " ", {});
-    if (catalog != nullptr)
+    nodes.clear();
+    if (catalog == nullptr)
+        return;
+    std::map<juce::String, size_t> at;
+    for (const bool real : { true, false }) // the patch's nodes, then what is none
         for (size_t i = 0; i < catalog->size(); ++i)
         {
             auto& p = (*catalog)[i];
-            const auto all = p.label + " " + p.group + " " + p.id;
-            bool hit = true;
-            for (auto& w : wanted)
-                hit = hit && all.containsIgnoreCase (w);
-            if (hit)
-                hits.push_back (i);
+            if (p.node.isNotEmpty() != real)
+                continue;
+            const auto id = nodeOf (p);
+            const auto [it, fresh] = at.try_emplace (id, nodes.size());
+            if (fresh)
+                nodes.push_back ({ id, {}, {} });
+            nodes[it->second].params.push_back (i);
         }
+    for (auto& n : nodes)
+        n.title = titleOf (n.id, *catalog, n.params);
+}
+
+juce::String Picker::nameIn (const Node& n, const ParamInfo& p) const
+{
+    for (auto& said : { n.title, n.id })
+    {
+        if (p.label.equalsIgnoreCase (said))
+            return capital (p.id.fromLastOccurrenceOf (".", false, false)); // a node's switch bears its name
+        if (p.label.startsWithIgnoreCase (said + " "))
+            return capital (p.label.substring (said.length() + 1));
+    }
+    return p.label;
+}
+
+void Picker::filter()
+{
+    rows.clear();
+    const auto wanted = juce::StringArray::fromTokens (search.getText(), " ", {});
+    const bool all = search.getText().trim().isEmpty();
+    int chosen = -1, top = 0;
+    for (size_t n = 0; n < nodes.size(); ++n)
+    {
+        const auto head = rows.size();
+        rows.push_back ({ n, -1 });
+        for (const auto i : nodes[n].params)
+        {
+            auto& p = (*catalog)[i];
+            const auto said = nodes[n].title + " " + p.label + " " + p.group + " " + p.id;
+            const bool shown = all ? opened.count (nodes[n].id) != 0
+                                   : std::all_of (wanted.begin(), wanted.end(), [&] (auto& w) { return said.containsIgnoreCase (w); });
+            if (! shown)
+                continue;
+            if (all ? p.id == now : chosen < 0)
+            {
+                chosen = (int) rows.size();
+                top = (int) head;
+            }
+            rows.push_back ({ n, (int) i });
+        }
+        if (! all && rows.size() == head + 1)
+            rows.pop_back();
+    }
     list.updateContent();
-    if (acts.empty())
-        list.selectRow (0);
+    if (chosen < 0)
+        list.deselectAllRows(); // Return chooses nothing that is not marked
     else
-        list.deselectAllRows(); // Return clears nothing that was not chosen
+    {
+        list.selectRow (chosen, true);
+        // its node's own row at the top, unless that leaves the param itself out of sight
+        const int page = juce::jmax (1, list.getHeight() / kRow);
+        if (chosen - top >= page)
+            top = chosen - page / 2;
+        if (auto* view = list.getViewport())
+            view->setViewPosition (0, top * kRow);
+    }
     list.repaint();
 }
 
@@ -255,13 +368,21 @@ void Picker::choose (int row)
 {
     if (! juce::isPositiveAndBelow (row, getNumRows()))
         return;
-    if (const auto n = (int) acts.size(); row >= n)
-        processor.link().map (slot, (*catalog)[hits[(size_t) (row - n)]].id);
-    else if (acts[(size_t) row] == Act::clear)
-        processor.link().unmap (slot);
-    else
-        processor.link().letGo (slot);
-    close();
+    const auto [node, param] = rows[(size_t) row];
+    if (param >= 0)
+    {
+        processor.link().map (slot, (*catalog)[(size_t) param].id);
+        close();
+        return;
+    }
+    if (search.getText().trim().isNotEmpty())
+        return; // what was found stays in sight
+    const auto& id = nodes[node].id;
+    if (opened.erase (id) == 0)
+        opened.insert (id);
+    const auto was = list.getViewport()->getViewPosition();
+    filter();
+    list.getViewport()->setViewPosition (was);
 }
 
 juce::Rectangle<int> Picker::panel() const { return getLocalBounds().withSizeKeepingCentre (juce::jmin (560, getWidth() - 40), getHeight() - 60); }
@@ -276,13 +397,17 @@ void Picker::paint (juce::Graphics& g)
     g.drawRoundedRectangle (box, 7.0f, 1.0f);
     g.setColour (colour::words);
     g.setFont (font (14.0f, true));
-    g.drawText ("Slot " + juce::String (slot + 1) + " moves", panel().reduced (14, 10).removeFromTop (20), juce::Justification::centredLeft);
+    g.drawText ("Slot " + juce::String (slot + 1) + " moves", panel().reduced (14, 10).removeFromTop (22), juce::Justification::centredLeft);
 }
 
 void Picker::resized()
 {
     auto area = panel().reduced (14, 10);
-    area.removeFromTop (26);
+    auto head = area.removeFromTop (22);
+    clear.setBounds (head.removeFromRight (110));
+    head.removeFromRight (6);
+    letGo.setBounds (head.removeFromRight (180));
+    area.removeFromTop (6);
     search.setBounds (area.removeFromTop (28));
     area.removeFromTop (8);
     list.setBounds (area);
@@ -294,6 +419,22 @@ void Picker::mouseDown (const juce::MouseEvent& e)
         close();
 }
 
+juce::String Picker::getNameForRow (int row)
+{
+    if (! juce::isPositiveAndBelow (row, getNumRows()))
+        return {};
+    const auto [node, param] = rows[(size_t) row];
+    return param < 0 ? nodes[node].title : nameIn (nodes[node], (*catalog)[(size_t) param]);
+}
+
+juce::String Picker::getTooltipForRow (int row)
+{
+    if (! juce::isPositiveAndBelow (row, getNumRows()) || rows[(size_t) row].param < 0)
+        return {};
+    auto& p = (*catalog)[(size_t) rows[(size_t) row].param];
+    return p.tip.isEmpty() ? p.id : p.id + "\n" + p.tip;
+}
+
 void Picker::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
 {
     if (! juce::isPositiveAndBelow (row, getNumRows()))
@@ -301,34 +442,44 @@ void Picker::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool se
     if (selected)
         g.fillAll (colour::line);
     auto area = juce::Rectangle<int> (w, h).reduced (8, 0);
-    const int n = (int) acts.size();
-    if (row < n)
+    const auto [node, param] = rows[(size_t) row];
+    if (param < 0)
     {
-        g.setColour (colour::accent);
-        g.setFont (font (13.0f));
-        g.drawText (acts[(size_t) row] == Act::clear ? "Nothing (clear this slot)" : "Use the patch's own value",
-                    area, juce::Justification::centredLeft, true);
-        if (row == n - 1)
-        {
-            g.setColour (colour::dim);
-            g.drawHorizontalLine (h - 1, 0.0f, (float) w);
-        }
+        const auto& n = nodes[node];
+        const bool open = row + 1 < getNumRows() && rows[(size_t) row + 1].param >= 0;
+        const auto mark = area.removeFromLeft (16).toFloat().withSizeKeepingCentre (7.0f, 7.0f);
+        juce::Path arrow;
+        if (open)
+            arrow.addTriangle (mark.getTopLeft(), mark.getTopRight(), { mark.getCentreX(), mark.getBottom() });
+        else
+            arrow.addTriangle (mark.getTopLeft(), { mark.getRight(), mark.getCentreY() }, mark.getBottomLeft());
+        g.setColour (colour::dim);
+        g.fillPath (arrow);
+        const auto used = std::count_if (n.params.begin(), n.params.end(), [this] (size_t i) { return slotOf.count ((*catalog)[i].id) != 0; });
+        g.setFont (font (12.0f));
+        g.setColour (used > 0 ? colour::accent : colour::dim);
+        g.drawText (used > 0 ? juce::String (used) + " of " + juce::String (n.params.size()) + " on slots" : juce::String (n.params.size()),
+                    area.removeFromRight (w * 2 / 5), juce::Justification::centredRight, true);
+        g.setColour (colour::words);
+        g.setFont (font (13.0f, true));
+        g.drawText (n.title, area, juce::Justification::centredLeft, true);
         return;
     }
-    auto& p = (*catalog)[hits[(size_t) (row - n)]];
+    area.removeFromLeft (30);
+    auto& p = (*catalog)[(size_t) param];
     const auto owner = owners.find (p.id);
     const auto taken = slotOf.find (p.id);
-    juce::String right = p.id;
+    juce::String right;
     if (taken != slotOf.end())
         right = "on slot " + juce::String (taken->second + 1);
     else if (owner != owners.end())
         right = "moved by " + owner->second;
     g.setFont (font (12.0f));
-    g.setColour (owner != owners.end() ? colour::ring : colour::dim);
+    g.setColour (taken != slotOf.end() ? colour::accent : colour::ring);
     g.drawText (right, area.removeFromRight (w * 2 / 5), juce::Justification::centredRight, true);
     g.setColour (colour::words);
     g.setFont (font (13.0f));
-    g.drawText (p.label, area, juce::Justification::centredLeft, true);
+    g.drawText (nameIn (nodes[node], p), area, juce::Justification::centredLeft, true);
 }
 
 // ---- the set ----

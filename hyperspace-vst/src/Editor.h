@@ -4,6 +4,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <set>
+
 namespace hs
 {
 /** Opens the host's own menu for a parameter at the mouse; false when the host has none. */
@@ -45,8 +47,8 @@ private:
     float from = 0;
 };
 
-/** The params a slot may be mapped to, found by typing; ahead of them, until
-    something is typed, what else a slot in use can do. */
+/** The params a slot may be mapped to, under the node each is of: a node opens
+    on a click, and typing opens every node to what it finds there. */
 class Picker final : public juce::Component, private juce::ListBoxModel, private juce::TextEditor::Listener
 {
 public:
@@ -59,28 +61,46 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
 
 private:
-    enum class Act { clear, letGo };
+    /** A node of the patch, or a voice or a bank that is no node: an LFO, the macros. */
+    struct Node
+    {
+        juce::String id, title;
+        std::vector<size_t> params; // places in the catalog
+    };
+    /** A node's own row, or one of its params'. */
+    struct Row
+    {
+        size_t node = 0;
+        int param = -1; // a place in the catalog; -1: the node's own
+    };
 
-    int getNumRows() override { return (int) (acts.size() + hits.size()); }
+    int getNumRows() override { return (int) rows.size(); }
+    juce::String getNameForRow (int) override;
+    juce::String getTooltipForRow (int) override;
     void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
     void listBoxItemClicked (int row, const juce::MouseEvent&) override { choose (row); }
     void returnKeyPressed (int row) override { choose (row); }
     void textEditorTextChanged (juce::TextEditor&) override { filter(); }
     void textEditorReturnKeyPressed (juce::TextEditor&) override { choose (list.getSelectedRow()); }
     void textEditorEscapeKeyPressed (juce::TextEditor&) override { close(); }
+    void readNodes();
+    /** `p`'s label, less its node's title. */
+    juce::String nameIn (const Node&, const ParamInfo& p) const;
     void filter();
     void choose (int row);
     juce::Rectangle<int> panel() const;
 
     Processor& processor;
     int slot = 0;
-    bool used = false, driven = false; // the slot moves something; the DAW holds it in this patch
-    std::vector<Act> acts;
+    juce::String now; // the first param the slot moves
     std::shared_ptr<const Catalog> catalog;
     std::map<juce::String, juce::String> owners;
     std::map<juce::String, int> slotOf;
-    std::vector<size_t> hits;
+    std::vector<Node> nodes;
+    std::set<juce::String> opened; // nodes, by id
+    std::vector<Row> rows;
     juce::TextEditor search;
+    juce::TextButton clear { "Clear this slot" }, letGo { "Use the patch's own value" };
     juce::ListBox list;
 };
 
