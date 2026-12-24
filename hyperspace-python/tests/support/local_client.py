@@ -172,7 +172,7 @@ class LocalDeck:
 class HeldDevices:
     """The devices as a deck over a panel reads them when the panel holds no
     registry: the hands tracker and setup the panel holds now, the tracker under
-    the role ``hands``, as `app.main` points the panel at the registry's."""
+    the role ``hands``."""
 
     def __init__(self, panel: Any):
         self.panel = panel

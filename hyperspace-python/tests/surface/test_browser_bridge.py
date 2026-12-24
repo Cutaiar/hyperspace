@@ -309,7 +309,7 @@ def test_a_request_to_a_session_whose_thread_has_stopped_is_refused_at_once(rig,
 
 def test_a_websocket_that_never_answers_the_close_is_let_go(rig, monkeypatch):
     monkeypatch.setattr(browser_bridge, "CLOSE_S", 0.2)
-    with Bridge(rig.dir, idle=0.2).start() as b:
+    with Bridge(rig.dir).start() as b:
         page = Browser(b)
         s = b.sessions[page.sid]
         page.read()

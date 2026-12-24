@@ -264,7 +264,7 @@ class Surface:
         """A client arrives as `name` in `role`: its session, under an id no
         client of this surface has had (`name`, else `name.2`, `name.3` …), so
         a step labelled with an id is that session's alone. `pointer`:
-        the deck pointer it lands through (the in-process panel's is
+        the deck pointer it lands through (a panel's is
         `MetaController.panel_pointer`); None: a new one on the panel's deck."""
         if role not in ROLES:
             return Refusal(BAD_COMMAND, f"no role {role!r}: the roles are {', '.join(ROLES)}")
@@ -309,10 +309,9 @@ class Surface:
         return to
 
     def draws(self, by: Client) -> None:
-        """Session `by` draws a panel window: the host's own panel where it
-        draws it, a panel process once it sends its window's keys
-        (`ClientsDevice.keys`). A command-line session, or a panel built and
-        never drawn, is none."""
+        """Session `by` draws a panel window: a panel process, once it sends
+        its window's keys (`ClientsDevice.keys`). A command-line session, or a
+        panel that never sends any, is none."""
         self.__dict__.setdefault("windows", {}).setdefault(by.id, True)
 
     def take_dropped(self, by: Client) -> list[str]:

@@ -40,8 +40,7 @@ process's own context (a stand-in off macOS), and GRAPH's canvas published
 back while the engine reads it. Files dropped on its window are its own
 (`ui_media.on_drop`); its file dialogs are its own process's (`ui_dialog`).
 
-**Its own preferences** are this Mac's, read and written here as the
-in-process panel does: the window's place in ``machine.json``'s
+**Its own preferences** are this Mac's, read and written here: the window's place in ``machine.json``'s
 ``windows`` (``control``, `placement`), GRAPH's in its ``panel``
 (`ui_pane`), the panel's own rows in ``navigation.json`` (`ui_nav`), all in
 the machine home (`library.home`).

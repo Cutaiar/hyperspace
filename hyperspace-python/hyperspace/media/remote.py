@@ -5,8 +5,8 @@ a panel process's side of `media.shared` and of ``panel:graph``.
 render context's textures, so its host hands its `ui_client.PanelClient`
 one of these (``pictures=``); the client sends it every picture a page asks
 for whose answer is a texture (`owns`: every kind but ``hue``, whose answer
-is numbers). A panel in the engine's process has none, and draws the render
-context's textures as they are. The seam answers in the in-process answers'
+is numbers). A client on the render context (a test, a screenshot tool) has
+none, and draws its textures as they are. The seam answers in the in-process answers'
 words (``glo``, ``uv0``, ``uv1``, ``size``, a node's ``made_from`` and
 ``shade``), so no page knows which it reads:
 

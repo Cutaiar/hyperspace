@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import threading
 import time
+import warnings
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import SimpleNamespace
@@ -251,7 +252,10 @@ def _standalone_gl() -> Any:
         import moderngl
 
         return moderngl.create_context(standalone=True)
-    except Exception:  # noqa: BLE001 — any GL failure: no pictures
+    except Exception as e:  # noqa: BLE001 — any GL failure: no pictures
+        # said, so that a test left with no pictures names why
+        warnings.warn(f"the wired panel has no pictures: no GL context ({type(e).__name__}: {e})",
+                      stacklevel=2)
         return None
 
 

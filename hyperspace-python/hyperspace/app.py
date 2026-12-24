@@ -524,7 +524,7 @@ def _save_windows(home, render_win, ctrl_win, output, more=(), slots=(), away=No
     kept, as a minimised window's is. `slots`: every window's spot again, by
     the display it's on (`placement.spot`). `render_win` None: output 1 has
     no display this run. `away`: where windows closed or held were (`Hotplug.away_spots`).
-    `ctrl_win` None: no control window was drawn here, and its kept place stays."""
+    `ctrl_win` None: no control window here, and its kept place stays."""
     def minimised(win) -> bool:
         return bool(glfw.get_window_attrib(win, glfw.ICONIFIED))
 

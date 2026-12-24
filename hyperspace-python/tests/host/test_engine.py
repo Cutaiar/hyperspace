@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import cli, daemon, machinestore
+from hyperspace import cli, daemon, machinestore, panelwatch
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = [sys.executable, "-c", "from hyperspace.cli import run; run()"]
@@ -88,7 +88,8 @@ def test_an_engine_starts_takes_the_verbs_and_stops_leaving_nothing(rig):
     st = hs("engine", "status")
     assert st.returncode == cli.OK, st.stderr
     assert f"pid {pid}" in st.stdout and found["cmd"] in st.stdout
-    assert "  panel (panel) on deck 1" in st.stdout          # the engine's own panel, unseen
+    assert f"panel: {panelwatch.NONE_WORDS}" in st.stdout       # --no-window: no panel either
+    assert "clients: 0" in st.stdout                           # …and the engine holds no session
     said = re.search(r"^first frame (\d+\.\d) s after launch$", daemon.log_path(base).read_text(), re.MULTILINE)
     assert said and float(said[1]) < UP_S                     # said once its first frame ran
 
