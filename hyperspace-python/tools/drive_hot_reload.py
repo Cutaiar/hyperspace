@@ -79,5 +79,8 @@ def script(d, panel, h):
             print(f"panel, touch {name}: status={h.reloader.status!r}", flush=True)
             yield from d.wait(5)
             assert not panel.hot_error, f"the panel after {name}: {panel.hot_error}"
+            # the session still reads: a read asked at once, past the mirror
+            got = panel.client._read("listing", "loadable", now=True)
+            assert isinstance(got, list), f"a read after {name}: {getattr(got, 'words', got)}"
     yield from h.engine("libraries_kept")
     print(f"reloaded: {','.join(names)}", flush=True)

@@ -200,6 +200,10 @@ def run(home: Path | None = None, folder: str | None = None, redo: bool = False,
     the run failed)."""
     if home is not None:
         os.environ["HYPERSPACE_HOME"] = str(home)
+    # the engine runs from another folder: a relative path means the caller's
+    for name in ("HYPERSPACE_HOME", daemon.ENV):
+        if os.environ.get(name):
+            os.environ[name] = str(Path(os.environ[name]).expanduser().resolve())
     report: dict = {"library": "", "pending": 0, "made": [], "failed": [], "changed": []}
     engine = Engine()
     try:

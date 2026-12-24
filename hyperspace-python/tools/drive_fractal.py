@@ -1,7 +1,7 @@
 """tools/app_driver.py script: zooming into the Sierpinski tetrahedron
 forever (fractal.py) — in for sixteen levels at the stick's rate, a pan
 across it deep inside, then all the way out to the whole shape. Each
-frame's `shape.1.scale` and depth go to `$FRACTAL_LOG` (a JSON list), for a
+frame's `shape.1.scale` and depth go to `$FRACTAL_LOG` (a JSON list, each row with its engine frame), for a
 readout under the video. With `$FRACTAL_TOUR` (shape names, comma-separated)
 it visits those instead, each in and out again, under `$FRACTAL_PATCH` if
 set (a patch's name, or a .json file), with the faces on.
@@ -19,21 +19,23 @@ from hyperspace.view import shape_of
 IN = 2.0 ** (1 / 22)        # a level every 22 frames
 
 
-def frames(e, n, zoom=1.0, pan=(0.0, 0.0), say=""):
-    """`n` engine frames of the stick held: each zooms and pans the shape and
-    logs where it is."""
+def frames(e, segments):
+    """Each of `segments` (frames, zoom, pan, say) flown in turn, the stick held:
+    every engine frame zooms and pans the shape and logs where it is. One call,
+    so no frame between two segments goes unlogged."""
     reg, view = e.host.reg, e.host.view
     log = e.state.__dict__.setdefault("log", [])
-    for _ in range(n):
-        if zoom != 1.0:
-            reg["shape.1.scale"].scale(zoom)
-        if pan[0]:
-            reg["shape.1.position.x"].nudge(pan[0])
-        if pan[1]:
-            reg["shape.1.position.y"].nudge(pan[1])
-        log.append({"zoom": float(shape_of(view).zoom), "depth": len(shape_of(view).dive.path),
-                    "say": say})
-        yield
+    for n, zoom, pan, say in segments:
+        for _ in range(n):
+            if zoom != 1.0:
+                reg["shape.1.scale"].scale(zoom)
+            if pan[0]:
+                reg["shape.1.position.x"].nudge(pan[0])
+            if pan[1]:
+                reg["shape.1.position.y"].nudge(pan[1])
+            log.append({"frame": e.n, "zoom": float(shape_of(view).zoom),
+                        "depth": len(shape_of(view).dive.path), "say": say})
+            yield
 
 
 def has(e, pid):
@@ -51,6 +53,7 @@ def save_log(e):
 
 
 def script(d, panel, h):
+    still = (0.0, 0.0)
     tour = os.environ.get("FRACTAL_TOUR")
     if tour:
         # the others, one after another: in, and out again
@@ -74,12 +77,12 @@ def script(d, panel, h):
             yield from h.set("shape.1.orientation.x", 0.3)
             yield from d.wait(4)
             n = int(os.environ.get("FRACTAL_LEVELS", "11"))
-            yield from h.engine("frames", 40, 1.0, (0.0, 0.0), name)
-            yield from h.engine("frames", 22 * n, IN, (0.0, 0.0), f"{name}: zooming in")
-            yield from h.engine("frames", int(os.environ.get("FRACTAL_HOLD", "30")), 1.0, (0.0, 0.0),
-                                f"{name}: turning, deep inside")
-            yield from h.engine("frames", 22 * n, 1 / IN, (0.0, 0.0), f"{name}: zooming out")
-            yield from h.engine("frames", 40, 1.0, (0.0, 0.0), f"{name}: out")
+            hold = int(os.environ.get("FRACTAL_HOLD", "30"))
+            yield from h.engine("frames", [(40, 1.0, still, name),
+                                           (22 * n, IN, still, f"{name}: zooming in"),
+                                           (hold, 1.0, still, f"{name}: turning, deep inside"),
+                                           (22 * n, 1 / IN, still, f"{name}: zooming out"),
+                                           (40, 1.0, still, f"{name}: out")])
         yield from h.engine("save_log")
         return
     yield from h.set("shape.1.form", "Sierpinski tetrahedron")
@@ -90,13 +93,11 @@ def script(d, panel, h):
     yield from h.set("shape.1.position.y", 0.0)
     yield from d.wait(10)
     yield from h.engine("clear_log")
-    still = (0.0, 0.0)
-    for n, zoom, pan, say in ((60, 1.0, still, "the whole shape"),
-                              (22 * 16, IN, still, "zooming in: the stick held"),
-                              (45, 1.0, still, "sixteen levels in"),
-                              (120, 1.0, (0.035, 0.012), "a pan, deep inside"),
-                              (22 * 6, IN, still, "and in again"),
-                              (22 * 22, 1 / IN, still, "zooming out"),
-                              (70, 1.0, still, "out: the whole shape, centred")):
-        yield from h.engine("frames", n, zoom, pan, say)
+    yield from h.engine("frames", [(60, 1.0, still, "the whole shape"),
+                                   (22 * 16, IN, still, "zooming in: the stick held"),
+                                   (45, 1.0, still, "sixteen levels in"),
+                                   (120, 1.0, (0.035, 0.012), "a pan, deep inside"),
+                                   (22 * 6, IN, still, "and in again"),
+                                   (22 * 22, 1 / IN, still, "zooming out"),
+                                   (70, 1.0, still, "out: the whole shape, centred")])
     yield from h.engine("save_log")

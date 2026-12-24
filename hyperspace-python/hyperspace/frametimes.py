@@ -34,6 +34,7 @@ A pure leaf: the standard library only."""
 
 from __future__ import annotations
 
+import inspect
 import math
 import os
 import time
@@ -230,6 +231,9 @@ class PanelFrames:
         for name in names:
             fn = getattr(obj, name, None)
             if callable(fn):
+                own = name in getattr(obj, "__dict__", {})
+                if not own and inspect.isfunction(inspect.getattr_static(type(obj), name, None)):
+                    fn = _method(obj, name)
                 setattr(obj, name, self.timed(part, fn))
 
     def _hitch(self, now: float, ms: float, parts: dict[str, float],
@@ -279,6 +283,14 @@ class PanelFrames:
 # system says them (Linux), else the whole process's (macOS)
 _WHO = getattr(resource, "RUSAGE_THREAD", None) if resource is not None else None
 FORCED_OF = "thread" if _WHO is not None else "process"
+
+
+def _method(obj: Any, name: str) -> Callable[..., Any]:
+    """`obj`'s method `name`, looked up on its class at each call, so a class a
+    hot reload hands `obj` is the one that runs."""
+    def call(*args: Any, **kwargs: Any) -> Any:
+        return getattr(type(obj), name)(obj, *args, **kwargs)
+    return call
 
 
 def _forced() -> int:

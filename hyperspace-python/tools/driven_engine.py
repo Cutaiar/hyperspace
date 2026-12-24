@@ -49,7 +49,8 @@ def load(path: Path) -> Any:
 def window_name(title: str) -> str:
     """The folder a window's frames go in: its title's last part."""
     name = title.split("—")[-1].strip()
-    return "".join(c if c.isalnum() else "-" for c in name.lower()) or "window"
+    name = "".join(c if c.isalnum() else "-" for c in name.lower()) or "window"
+    return "output-controls" if name == "controls" else name     # the panel's own folder
 
 
 class Engine:

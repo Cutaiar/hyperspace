@@ -100,7 +100,8 @@ class Rig(panel_harness.Harness):
     def __init__(self, host: Any, out: Path, *, conn: Any, proc: subprocess.Popen, home: Path, every: int):
         super().__init__(host, out)
         self.conn, self.proc, self.home, self.every = conn, proc, home, every
-        self.library = Path(machinestore.read(home, machinestore.LIBRARY)["path"])
+        # as the engine resolves it: a relative path is relative to the home
+        self.library = home / Path(machinestore.read(home, machinestore.LIBRARY)["path"]).expanduser()
         self.n = 0                  # panel frames run
         self.recording = False
         self.shots: list[dict] = []
