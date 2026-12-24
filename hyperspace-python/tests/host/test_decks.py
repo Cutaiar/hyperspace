@@ -309,7 +309,7 @@ def test_the_keys_run_on_their_own_deck():
     log: list[str] = []
     h = _host(log)
     h.keys_pointer = Pointer(SimpleNamespace(router=Stub("keyed", log), reg=Stub("kreg", log)))
-    assert app.frame(h, now=1.0, dt=1 / 60, fps=60.0) is True
+    assert app.frame(h, now=1.0, dt=1 / 60) is True
     want = ["keyed.keys" if s == "router.keys" else s for s in ORDER]
     assert log == want
 

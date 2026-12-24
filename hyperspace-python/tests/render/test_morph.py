@@ -144,6 +144,66 @@ def test_a_greedy_match_pairs_every_row_of_the_smaller_side_once():
     assert np.array_equal(ia, ib)
 
 
+def _greedy_by_rounds(A: np.ndarray, B: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The matching `morph.match` promises, worked the plain way: each round
+    over the whole table of the free rows' distances."""
+    D = np.linalg.norm(A[:, None, :] - B[None, :, :], axis=2)
+    fa, fb = np.arange(len(A)), np.arange(len(B))
+    ia, ib = [], []
+    while len(fa) and len(fb):
+        sub = D[np.ix_(fa, fb)]
+        near = sub.argmin(axis=1)
+        order = np.argsort(sub[np.arange(len(fa)), near], kind="stable")
+        _, first = np.unique(near[order], return_index=True)
+        won = order[first]
+        ia.append(fa[won])
+        ib.append(fb[near[won]])
+        fa, fb = np.delete(fa, won), np.delete(fb, near[won])
+    if not ia:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    return np.concatenate(ia), np.concatenate(ib)
+
+
+def test_the_greedy_match_is_the_round_by_round_one_ties_and_all():
+    rng = np.random.default_rng(11)
+    for k in range(60):
+        n, m = rng.integers(0, 120, 2)
+        A, B = rng.normal(size=(n, 3)), rng.normal(size=(m, 3))
+        if k % 2:
+            # on a coarse grid, so many distances tie
+            A, B = np.round(A * 2) / 2, np.round(B * 2) / 2
+        got, want = morph.match(A, B), _greedy_by_rounds(A, B)
+        assert np.array_equal(got[0], want[0]) and np.array_equal(got[1], want[1]), k
+    for src, dst in ((CUBE, OCTA), (TESSERACT, G.shape_index("24-cell")),
+                     (G.shape_index("120-cell"), G.shape_index("600-cell"))):
+        A, B = G.shape_model(src, shapeframe._rest)[0], G.shape_model(dst, shapeframe._rest)[0]
+        for X, Y in ((A, B), (B, A)):
+            got, want = morph.match(X, Y), _greedy_by_rounds(X, Y)
+            assert np.array_equal(got[0], want[0]) and np.array_equal(got[1], want[1])
+
+
+def test_the_distances_are_the_norms_bit_for_bit():
+    rng = np.random.default_rng(5)
+    for n, m in ((1, 1), (7, 300), (500, 90), (0, 4)):
+        A, B = rng.normal(size=(n, 3)) * 3, rng.normal(size=(m, 3))
+        assert np.array_equal(morph.distances(A, B),
+                              np.linalg.norm(A[:, None, :] - B[None, :, :], axis=2))
+
+
+def test_a_vertices_morph_makes_no_faces_until_they_are_drawn():
+    big = G.shape_index("600-cell")
+    G._face_cache.pop(big, None)
+    G._tri_cache.pop(big, None)
+    shapeframe._form_weights.cache_clear()
+    s = _switched(TESSERACT, big, mode=VERTICES_MORPH, age=0.05)
+    sf = shapeframe.frame(s, WD, HT)
+    assert big not in G._face_cache and big not in G._tri_cache
+    assert "f_alpha" not in sf.style
+    tris, uv, _ = sf.faces()
+    assert len(tris) == len(uv) == len(G.face_triangles(big))
+    assert tris[:, :3].max() < len(sf.P)
+
+
 def _posed(s: ShapeState, i: int):
     return G.shape_model(i, s.spin_matrix, s.turn(), d4=s.depth4)
 

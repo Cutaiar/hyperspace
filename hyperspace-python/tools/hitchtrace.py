@@ -7,8 +7,8 @@ stack dump that needs no GIL, beside every frame's time, then summarised.
     .venv/bin/python tools/hitchtrace.py --guard --set render.PassTimer.LAG=8
     .venv/bin/python tools/hitchtrace.py summary RUN_DIR                # summarise again
 
-`run` starts the app in this process (by default ``--engine --panel here``;
-anything after ``--`` replaces it), so stop a running engine first
+`run` starts the app in this process (by default ``--engine``, its panel a
+process of its own; anything after ``--`` replaces it), so stop a running engine first
 (``hyperspace engine stop``): a second engine replaces the first. Each
 ``glfw.poll_events`` (once a frame, at its head) notes the frame that just
 ended and re-arms ``faulthandler.dump_traceback_later(ms)``. The dump runs on
@@ -17,9 +17,21 @@ frame has run `ms` past its head, and shows every thread where it was then.
 Dumps and long frames pair in order: the k-th dump belongs to the k-th frame
 that ran past `ms`.
 
-A control thread loads ``--load`` through ``hyperspace load`` once the engine
-answers, waits ``--warmup`` seconds (none with ``--from-start``), records for
-``--seconds``, writes the run and quits the app as Ctrl-C does. ``--guard``
+A control thread loads ``--load`` through ``hyperspace load --air`` once this
+engine serves control, waits ``--warmup`` seconds (none with
+``--from-start``), records for ``--seconds``, writes the run and quits the app
+as Ctrl-C does. The load goes on air because a deck off air draws nothing at
+the crossfader's end: loaded there, the patch would not be in the times. A
+load that is refused, finds no engine or lands on a deck off air is said in
+the summary, and the run exits 1: its times are of whatever else was on air.
+
+The media channels' statuses are read just before the recording (not with
+``--from-start``) and just after it, never in it: a read costs a frame. A
+channel that is not ``ready``, a camera ``lost`` say, feeds the patch no
+picture, so the times are not the patch's either; the summary shows it, and
+the exit code does not.
+
+``--guard``
 installs `hyperspace.glguard` on the frame thread, timed, so each frame's
 calls that wait for the GPU are kept with their ms. ``--set MOD.NAME=VALUE``
 sets a constant of ``hyperspace.MOD`` before the app starts (an A/B with no
@@ -27,7 +39,8 @@ edit), and ``--no-pass-timer`` runs with the render graph's GPU timer off.
 
 The run's folder (``--out``, by default under `RUNS`) holds ``frames.json``
 (every frame's ms, the GC pauses, the guard's calls by frame), ``stacks.txt``
-(the raw dumps) and ``summary.json`` / ``summary.txt``: frame-time
+(the raw dumps) and ``summary.json`` / ``summary.txt``: how the load went
+(``said``, ``loaded``), the ``channels`` at the ``start`` and ``end``, frame-time
 percentiles and counts over the thresholds, the dumps' main-thread stacks
 grouped by their innermost frames of the package with the ms of the frames
 they held, and the guard's sites with their waits. Standard library only, but
@@ -55,13 +68,13 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "docs" / "plans" / "assets" / "113-frame-time" / "runs"
-APP_ARGS = ("--engine", "--panel", "here")
+APP_ARGS = ("--engine",)
 OVER_MS = (16.7, 25.0, 33.4, 50.0, 100.0)
 PACKAGE = "hyperspace"
 DEPTH = 4            # frames of the package that name a stack's group
 TOP = 15
-LOAD_WAIT_S = 60.0   # the most `--load` waits for the engine to answer
-NO_ENGINE = 3        # `hyperspace`'s exit when no engine runs
+LOAD_WAIT_S = 60.0   # the most `--load` waits for the engine to serve control
+OFF_AIR = "off air"  # how `hyperspace load` ends its line for a deck off air
 LOAD_CODE = "import sys; from hyperspace.cli import main; sys.exit(main(sys.argv[1:]))"
 
 HEAD = re.compile(r"^Timeout \(")
@@ -180,6 +193,8 @@ def summarise(frames: dict[str, Any], stacks: str, top: int = TOP) -> dict[str, 
             "dumps": len(got), "stacks": rows, "guard": sites,
             "gc": {"count": len(gcs), "max_ms": round(max(gcs), 2) if gcs else 0.0,
                    "total_ms": round(sum(gcs), 2)},
+            "said": list(frames.get("said") or []), "loaded": frames.get("loaded"),
+            "channels": frames.get("channels") or {},
             "settings": frames.get("settings", {})}
 
 
@@ -190,7 +205,13 @@ def as_text(summary: dict[str, Any]) -> str:
             f"p99 {f.get('p99_ms')} max {f.get('max_ms')} ms; over {f.get('over')}"),
            (f"dumps {summary['dumps']} for {summary['long_frames']} frames over "
             f"{summary['trace_ms']:g} ms; gc {summary['gc']}"),
-           f"settings {summary['settings']}", "", "stacks (dumps, share, frame p50 / max ms):"]
+           f"settings {summary['settings']}"]
+    if summary["loaded"] is False:
+        out.append("LOAD FAILED: these times are not the patch's")
+    out += summary["said"]
+    for when, rows in summary["channels"].items():
+        out += [f"channel {c} at the {when}: {r['source']} {r['status']}" for c, r in rows.items()]
+    out += ["", "stacks (dumps, share, frame p50 / max ms):"]
     for r in summary["stacks"]:
         out.append(f"  {r['dumps']:5d} {r['share']:6.1%} {r['frame_p50_ms']:8} "
                    f"{r['frame_max_ms']!s:>8}  {r['stack']}")
@@ -254,21 +275,55 @@ def no_pass_timer() -> None:
     render.PassTimer.__init__ = off      # type: ignore[method-assign]
 
 
-def load_when_up(name: str, said: list[str]) -> None:
-    """``hyperspace load NAME --air`` once an engine answers, within `LOAD_WAIT_S`.
+def load_command(name: str) -> list[str]:
+    """The command that puts patch `name` on air."""
+    return [sys.executable, "-c", LOAD_CODE, "load", "--air", name]
 
-    On air, so the frames recorded draw the patch: a plain load puts it on the
-    deck off air, which draws nothing.
-    """
+
+def serving() -> bool:
+    """Does the engine in this process serve control yet? It holds the engine's
+    lock well before it does, and `hyperspace load` is refused in between."""
+    from hyperspace import daemon
+
+    return (daemon.owner() or {}).get("pid") == os.getpid()
+
+
+def load_when_up(name: str, said: list[str]) -> bool:
+    """`load_command` run once this engine serves control, within `LOAD_WAIT_S`:
+    whether `name` is on air. `said` gets the outcome in words either way."""
     end = time.monotonic() + LOAD_WAIT_S
-    while time.monotonic() < end:
-        p = subprocess.run([sys.executable, "-c", LOAD_CODE, "load", name, "--air"],
-                           capture_output=True, text=True, check=False)
-        if p.returncode != NO_ENGINE:
-            said.append(f"load {name}: exit {p.returncode}: {(p.stdout + p.stderr).strip()[:200]}")
-            return
+    while not serving():
+        if time.monotonic() >= end:
+            said.append(f"load {name}: no engine answered in {LOAD_WAIT_S:g} s")
+            return False
         time.sleep(0.5)
-    said.append(f"load {name}: no engine answered in {LOAD_WAIT_S:g} s")
+    p = subprocess.run(load_command(name), capture_output=True, text=True, check=False)
+    words = (p.stdout + p.stderr).strip()
+    said.append(f"load {name}: exit {p.returncode}: {words[:200]}")
+    return p.returncode == 0 and not p.stdout.strip().endswith(OFF_AIR)
+
+
+def channel_statuses(said: list[str]) -> dict[str, dict[str, str]]:
+    """The media channels that hold a source, on the deck `load_command` loads:
+    each one's ``source`` and ``status``. Empty when the engine cannot be
+    asked, and `said` gets why."""
+    from hyperspace import cli, probe
+
+    try:
+        eng = cli.connect()
+        try:
+            got = probe.asked(eng, [["media_channels", [], {}]])[0]["channels"]
+        finally:
+            eng.close()
+    except Exception as e:  # noqa: BLE001 — a status that cannot be read must not lose the run
+        said.append(f"channels not read: {e}")
+        return {}
+    out = {}
+    for c, ch in got.items():
+        source = dict(enumerate(ch["bin"])).get(ch["slot"])
+        if source is not None:
+            out[c] = {"source": source, "status": ch["status"]}
+    return out
 
 
 class Trace:
@@ -281,6 +336,8 @@ class Trace:
         self.gcs: list[tuple[int, float]] = []
         self.calls: list[list[tuple[str, str, float]]] = []
         self.said: list[str] = []
+        self.loaded: bool | None = None          # None: no load asked for, or not done yet
+        self.channels: dict[str, dict[str, dict[str, str]]] = {}
         self.armed = threading.Event()
         self.dump: Any = None
         self.last: float | None = None
@@ -321,9 +378,10 @@ class Trace:
     def _control(self) -> None:
         a = self.args
         if a.load:
-            load_when_up(a.load, self.said)
+            self.loaded = load_when_up(a.load, self.said)
         if not a.from_start:
             time.sleep(a.warmup)
+            self.channels["start"] = channel_statuses(self.said)
         self.dump = open(self.out / "stacks.txt", "wb", buffering=0)  # noqa: SIM115 — faulthandler writes its fd
         if self.guard is not None:
             self.guard.frame()
@@ -333,6 +391,7 @@ class Trace:
         self.armed.clear()
         faulthandler.cancel_dump_traceback_later()
         self.dump.close()
+        self.channels["end"] = channel_statuses(self.said)
         self.write()
         os.kill(os.getpid(), signal.SIGINT)      # quit as Ctrl-C does
 
@@ -340,7 +399,7 @@ class Trace:
         a = self.args
         doc = {"ms": self.ms, "main": threading.main_thread().ident, "frames_ms": self.frames,
                "gc": self.gcs, "guard": self.calls if self.guard is not None else None,
-               "said": self.said,
+               "said": self.said, "loaded": self.loaded, "channels": self.channels,
                "settings": {"load": a.load, "warmup_s": 0.0 if a.from_start else a.warmup,
                             "seconds": a.seconds, "guard": bool(a.guard), "set": a.set_raw,
                             "no_pass_timer": bool(a.no_pass_timer), "app": a.app}}
@@ -385,11 +444,12 @@ def main(argv: list[str]) -> int:
         apply_setting(mod, path, value)
     if args.no_pass_timer:
         no_pass_timer()
-    Trace(args, out).install()
+    trace = Trace(args, out)
+    trace.install()
     sys.argv = ["hyperspace", *app]
     from hyperspace.app import run
     run()
-    return 0
+    return 1 if args.load and not trace.loaded else 0
 
 
 if __name__ == "__main__":

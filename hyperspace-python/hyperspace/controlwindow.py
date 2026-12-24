@@ -1,6 +1,6 @@
-"""The control window as both its hosts open it, the engine's own process
-(`app.main`) and the panel's (`panelmain`): its title, its size, and a
-request from outside that it come to the front (`Front`).
+"""The control window as its host opens it, the panel's process
+(`panelmain`): its title, its size, and a request from outside that it come
+to the front (`Front`), which the engine (`app.main`) takes too and passes on.
 
 Two 4:3 panes side by side: the desk diagram on the left, the panel on the
 right, the same size (`ui.panel_w` splits it). 900 tall is what every page

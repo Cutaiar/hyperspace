@@ -189,20 +189,14 @@ def test_with_no_panel_process_the_probe_says_there_is_none(eng):
     assert got["panels"] == [] and got["note"] == probe.NO_PANEL
 
 
-def test_a_panel_drawn_by_the_engine_is_said_to_be_the_engines(served, eng):
-    from hyperspace import panelwatch
-    served.panels = served.api.panels = panelwatch.Watch(panelwatch.HERE)
-    got = probe.panels(eng)
-    assert got["note"] == probe.IN_ENGINE and got["process"] == panelwatch.HERE_WORDS
-
-
 def test_an_engine_that_keeps_no_panels_frames_says_it_is_older_and_is_told_none(served, monkeypatch):
     monkeypatch.setattr(wire_server, "OPS", tuple(o for o in wire_server.OPS if o != "panel_frames"))
     with Engine(_owner(served), name="cli", role="panel", read=False) as old:
         assert probe.panels(old)["note"] == probe.OLDER
     conn = remote.Connection.connect(served.dir, name="panel")
+    api = remote.RemoteSurface(conn)
     sent = conn.requests
-    remote.RemoteSurface(conn).say_frames({"pid": 7})
+    api.say_frames({"pid": 7})
     assert conn.requests == sent
     conn.close()
 

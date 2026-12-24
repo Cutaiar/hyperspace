@@ -1122,8 +1122,7 @@ class PageHistory:
 
 
 class Panel:
-    displays: Any = None  # set by app.py (displays.Running): a row per display (SC2)
-    canvas: Any = None    # set by app.py (outputs.CanvasState): the picture behind GRAPH's nodes
+    displays: Any = None  # the displays' rows (`displays.Running`), where its host set them
 
     def __init__(self, control: Any, audio: Any, bank=None, registry: Any = None, library=None, *,
                  client: Any = None):
@@ -1131,15 +1130,11 @@ class Panel:
         audio engine, the registry it is built with, the bank and the library.
         It holds them for the host and its client (`ui_client`); everything of
         the deck's it draws it reads through its client. `reg` is the registry
-        it was built with, never another deck's, and a panel no host gave a
-        client makes one over it (`ui_client._local`). A panel in a process of
-        its own is handed its `client` (`ui_client.PanelClient` over the wire)
-        and no engine handle at all: every handle is None."""
+        it was built with, never another deck's. Its host hands it its `client`
+        (`ui_client.PanelClient`); a panel in a process of its own, over the
+        wire, has no engine handle at all: every handle is None."""
         self.control = control
         self.audio = audio
-        # app.restart (the SYSTEM page's button, Cmd+R's param) sets it; app.frame
-        # polls it after the panel draws and restarts the process
-        self.restart_requested = False
         # the canvas's selection, published for whoever is not
         # the graph view — a controller's node mode, the side pane. The one
         # selected canvas node's id (`render:acid.2`, a modifier's id); None
@@ -1183,46 +1178,43 @@ class Panel:
         # its one owner (`ui_pane.showing`); GRAPH's slot is the selection, the launch's view
         self.page = PAGE_KEYS.index("graph")
         self._focus_seen = self.page            # what `go_page` last acted on (`_draw`)
-        self.history = PageHistory(self.page)   # ⌘[ / ⌘]: back and forward (app.frame)
+        self.history = PageHistory(self.page)   # ⌘[ / ⌘]: back and forward (`ui_keys.claim`)
         self.ghosts = 0             # ghost markers drawn this frame (tests read it)
         self._file_dialog = None
         self.reloader = None  # set by app.py; panel only reads status off it
-        self.config_error = ""  # set by app.py: a config section is not a table (SYSTEM page)
-        self.config_notes: list[str] = []  # set by app.py: what the config's checks said
+        self.config_error = ""  # from the engine's launch: a config section is not a table (SYSTEM page)
+        self.config_notes: list[str] = []  # from the engine's launch: what the config's checks said
         self.graph_start_zoom = 1.0  # set by app.py: GRAPH's first zoom, off the display
         # GRAPH frames every node in what the pane leaves of the canvas when it opens
         # and on every load (`ui_graph.ask_fit`), never closer than the start zoom
         self.graph_fit = True
-        self.dream_error = ""  # set by app.py: why the dream worker is off (SYSTEM, the dream's node)
+        self.dream_error = ""  # from the engine's launch: why the dream worker is off (SYSTEM, the dream's node)
         self.hot_error = ""    # set by app.py every frame: why a hot reload or a guarded step failed
-        self.watchdog = None   # set by app.py (watchdog.Watchdog): the stall log line
+        self.watchdog = None   # the stall log (watchdog.Watchdog), where its host set it
         self.render_watch = None   # set by app.py (watchdog.RenderWatch): the red banner
         self.midi = None      # set by app.py when an adapter is up (midi.MidiIO)
         self.pad = None       # set by app.py unless [gamepad] enabled = false (gamepad.Pad)
         self.meta = None       # set by app.py (deck.MetaController): GRAPH's head, the player screen
-        self.playing = None    # set by app.py (playlist.Playing): the playlist section
+        self.playing = None    # the playlist (playlist.Playing), where its host set it
         self._fine_drag = None   # the slider a Shift drag holds (`_fine`): its id, mouse x, throw
         self._shift = self._mouse_down = False   # this frame's ⇧ and left button (`_fine_frame`)
         self.devices = None   # set by app.py (devices.DeviceRegistry): the SYSTEM page's lines
         self.media = None     # set by app.py (app.MediaIO): the MEDIA page's folder and channels
-        self.canvas_tap = None   # set by app.py (outputs.CanvasTap): the GRAPH canvas as `panel:graph`
-        self.publish_home: Any = None   # set by app.py: where MEDIA ▸ Live's NDI out choice is kept
-        self.recorder: Any = None       # set by app.py: the head's Record block (media/record.py)
+        self.publish_home: Any = None   # where this Mac's NDI out choice is kept, where its host set it
+        self.recorder: Any = None       # the recorder (media/record.py), for `ui_client._local`
         self.canvas_px = None    # GRAPH's canvas this frame (ui_graph.page), else None
         self.dialog_error = ""   # why the file dialog would not open (`open_file_dialog`)
-        self.output = None    # set by app.py (overlay.Output); its params draw below
+        self.output = None    # the render window's overlay (overlay.Output), where its host set it
         self.hands = None          # set by app.py when the tracker is on (hands.HandsIO)
         self.hand_settings = None  # set by app.py (hands.HandSettings): the HANDS page
-        self.clock = None          # set by app.py (tempo.Clock): the head's tempo controls
+        self.clock = None          # the tempo clock (tempo.Clock), where its host set it
 
     def close(self) -> None:
         """Let go of what the panel holds outside Python: the GRAPH page's
         node editor context (ui_graph.py). app.py calls it on
         quit and on ⌘R, before imgui shuts down; a panel that never drew
         the page holds none — the pad drawings' NanoVG (ui_pad_nvg) goes
-        with it, while the control window's GL is up (the GRAPH canvas's
-        tap, `canvas_tap`, is app.py's to close after it). Safe to call
-        twice."""
+        with it, while the control window's GL is up. Safe to call twice."""
         ui_graph.close(self)
         from . import ui_pad_nvg
         ui_pad_nvg.close(self)
@@ -1438,6 +1430,8 @@ class Panel:
         stands for, each a view or a param's id."""
         said = self._learn_said()
         v, r = self._view_of(a), self._view_of(p)
+        if v is not None and r is not None and (v.placeholder or r.placeholder):
+            return                              # not heard yet: nothing to offer
         if said is None or v is None or r is None:
             m.note("no learn")
         elif v.learning:
@@ -1682,7 +1676,7 @@ class Panel:
         `choice`, `on` or `text`). `drag`: this frame's write of that held control,
         one undo step however long it is held; else a click, a step of its own."""
         c = ui_client.of(self)
-        if c is None:
+        if c is None or v.placeholder:
             return
         cmd = Command("set", v.id, args)
         if drag:
@@ -1709,7 +1703,7 @@ class Panel:
     def _press(self, v: ParamView) -> None:
         """A button's press: a trigger fired, a toggle flipped."""
         c = ui_client.of(self)
-        if c is None:
+        if c is None or v.placeholder:
             return
         if v.kind is Kind.TRIGGER:
             c.send(Command("press", v.id), label=v.label)
@@ -2755,7 +2749,9 @@ class Panel:
         "dim black"), through the client's view of ``output.dim``; "" at full."""
         c = ui_client.of(self)
         v = c.view("output.dim") if c is not None else None
-        return f"dim {v.eff_text()}" if v is not None and v.value is not None and v.value < 1.0 else ""
+        if v is None or v.placeholder or v.value is None:
+            return ""                   # none, or not heard yet
+        return f"dim {v.eff_text()}" if v.value < 1.0 else ""
 
     def _footer(self, fps: float) -> None:
         # flush left, in a slot as wide as three digits: what follows on

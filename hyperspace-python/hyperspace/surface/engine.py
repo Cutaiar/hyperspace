@@ -188,7 +188,7 @@ NOT_KIND = {
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
 NO_STEP = ("select", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
-           "crossfade", "point", "patch_out", *FILE_VERBS, *SOURCE_VERBS)
+           "crossfade", "point", "patch_out", "keep_layout", *FILE_VERBS, *SOURCE_VERBS)
 
 
 class Surface:
@@ -250,6 +250,13 @@ class Surface:
     # panel line (`status`) and the wire's ``panel`` op; the app hands it over,
     # None: no panel this engine supervises or places
     panels: Any = None
+    # what this engine's launch found that a panel shows (`launch`): the config's
+    # ``config_error`` and ``config_notes``, ``dream_error`` and ``start_screen``
+    # (does this Mac's launch open the start screen); the app hands it over,
+    # None: nothing to say
+    launch_facts: dict[str, Any] | None = None
+    # the session the start screen is for: the first to read `launch`
+    launch_first: str = ""
     def __init__(self, *, meta: Any = None, deck: Any = None, audio: Any = None):
         if meta is None and deck is None:
             raise ValueError("a surface needs a meta controller or a deck")
@@ -264,7 +271,7 @@ class Surface:
         """A client arrives as `name` in `role`: its session, under an id no
         client of this surface has had (`name`, else `name.2`, `name.3` …), so
         a step labelled with an id is that session's alone. `pointer`:
-        the deck pointer it lands through (the in-process panel's is
+        the deck pointer it lands through (a panel's is
         `MetaController.panel_pointer`); None: a new one on the panel's deck."""
         if role not in ROLES:
             return Refusal(BAD_COMMAND, f"no role {role!r}: the roles are {', '.join(ROLES)}")
@@ -309,10 +316,9 @@ class Surface:
         return to
 
     def draws(self, by: Client) -> None:
-        """Session `by` draws a panel window: the host's own panel where it
-        draws it, a panel process once it sends its window's keys
-        (`ClientsDevice.keys`). A command-line session, or a panel built and
-        never drawn, is none."""
+        """Session `by` draws a panel window: a panel process, once it sends
+        its window's keys (`ClientsDevice.keys`). A command-line session, or a
+        panel that never sends any, is none."""
         self.__dict__.setdefault("windows", {}).setdefault(by.id, True)
 
     def take_dropped(self, by: Client) -> list[str]:
@@ -754,6 +760,22 @@ class Surface:
         (`read.Watch.since`; the snapshot gives both)."""
         return self.watched.since(since, run)
 
+    def kinect(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
+        """Kinect `role` as its pane draws it, the device asked to measure
+        (`kinects.read`); None: no listed Kinect has the role. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a Kinect")
+        return kinects.read(self._devices(self.deck_of(by)), role)
+
+    def kinect_ask(self, by: Client, role: str, what: str) -> bool | Refusal:
+        """Kinect `role`'s ``body`` or ``people`` asked for (`kinects.ask`),
+        for as long as the client goes on reading this. The ``panel`` role's
+        alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a Kinect")
+        return kinects.ask(self._devices(self.deck_of(by)), role, what)
+
     def cloud_crop(self, by: Client, role: str) -> dict[str, Any] | None:
         """The crop of the first cloud node naming device `role` in `by`'s
         deck's patch (`kinects.cloud_crop`): its ``cloud`` and its ``quads``
@@ -878,6 +900,11 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the pickers")
         return picks.params(self, self.deck_of(by), rule, args)
 
+    def ids(self, by: Client) -> list[str]:
+        """The id of every param of `by`'s deck, sorted: what a panel in its
+        own process reads ahead by (`wire.remote`)."""
+        return sorted(p.id for p in self.deck_of(by).reg)
+
     def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
         """Shape `i` of the catalog, by the index a shape node's form holds
         (`read.shape`): its names, cells, dimension, family, symmetry,
@@ -961,6 +988,21 @@ class Surface:
         if by.role != PANEL:
             return Refusal(ROLE, f"a {by.role} client may not read the pad window")
         return gamepads.pad_feel(self, self.deck_of(by))
+
+    def launch(self, by: Client) -> dict[str, Any] | Refusal:
+        """What the engine's launch found, for `by`'s pages: ``config_error``,
+        ``config_notes`` (as they are now: later ones join), ``dream_error``
+        and ``start_screen``, true for the first session to ask and no other,
+        so a panel that is restarted does not open it again. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read the launch")
+        facts = self.launch_facts or {}
+        self.launch_first = self.launch_first or by.id
+        return {"config_error": str(facts.get("config_error", "")),
+                "config_notes": [str(n) for n in facts.get("config_notes", ())],
+                "dream_error": str(facts.get("dream_error", "")),
+                "start_screen": bool(facts.get("start_screen")) and by.id == self.launch_first}
 
     def decks(self, by: Client) -> dict[str, Any] | None | Refusal:
         """The two decks as `by` sees them: which is on air, which is its own,
@@ -1471,6 +1513,8 @@ class Surface:
             return self._group(deck, cmd)
         if cmd.verb == "save_patch":
             return patching.save(self, deck, cmd)
+        if cmd.verb == "keep_layout":
+            return patching.keep_layout(self, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
         if cmd.verb in CABLE_VERBS:

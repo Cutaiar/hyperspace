@@ -25,7 +25,9 @@ import zmq
 from support.wire import Engine as Rig
 
 from hyperspace import surface
+from hyperspace.learn import centred_target
 from hyperspace.media import shared
+from hyperspace.params import part_of
 from hyperspace.surface import PROTOCOL, Batch, Command, Refusal, Reply
 from hyperspace.surface import device as client_device
 from hyperspace.surface.wire import client as wire_client
@@ -456,6 +458,42 @@ def test_a_feed_that_lands_before_the_subscribe_answer_is_kept(rig, eng):
     assert "shape.1.bright" not in eng.feed
     feed = _fed(eng, lambda f: "shape.1.speed" in f)
     assert list(feed) == ["shape.1.speed"]
+
+
+def test_a_subscriber_that_stopped_reading_is_told_the_last_values_once_it_reads_again(rig, eng):
+    """Its pipe full, the feed is held, not dropped unsaid: a value that then
+    stays as it is would never be said again."""
+    eng.feed_sock.setsockopt(zmq.UNSUBSCRIBE, eng.topic)
+    _joined(rig, eng, False)
+    with rig.held() as r:
+        ids = [p.id for p in r.reg]
+    eng.subscribe(ids)
+    ctx = zmq.Context()
+    try:
+        sub = ctx.socket(zmq.SUB)                       # not conflating, so unread messages back up
+        sub.setsockopt(zmq.RCVHWM, 1)
+        sub.connect(eng.welcome["feed"])
+        sub.setsockopt(zmq.SUBSCRIBE, eng.topic)
+        _joined(rig, eng, True)
+        with rig.held() as r:
+            p, sent = r.reg["shape.1.bright"], 0
+            rig.frame()
+            size = len(wire_server.encode({"ids": _session(rig, eng).feed}))
+            while sent < 8 * wire_server.MAX_BYTES:     # more than the sockets between them hold
+                p.set(1.0 + (sent // size) % 2 * 0.5)
+                rig.frame()
+                sent += size
+            p.set(2.0)
+            rig.frame()
+            rig.frame()                                 # published the frame after it is read
+        last, end = None, time.monotonic() + 10
+        while last != pytest.approx(2.0):
+            assert time.monotonic() < end, f"the last value heard is {last}"
+            if sub.poll(100):
+                last = json.loads(sub.recv()[len(eng.topic):])["ids"]["shape.1.bright"]["value"]
+        assert not rig.errors
+    finally:
+        ctx.destroy(linger=0)
 
 
 # ---- what a client costs the frame ----
@@ -1061,6 +1099,23 @@ def test_an_older_host_time_never_replaces_a_newer_one(rig, daw):
         ctx.destroy(linger=0)
 
 
+def test_a_value_read_before_its_lane_was_let_go_does_not_make_the_lane():
+    from hyperspace import ingest
+
+    lanes = ingest.Lanes()
+    assert lanes.put("a", "daw", "x", None, 3.0) and lanes.order == []
+    assert lanes.put("a", "daw", "x", 1.0, 2.0) and lanes.order == [] and lanes.late == 1
+    lanes.put("b", "other", "x", 1.0, 2.0)                                # another client's own
+    assert lanes.order == ["other.x"]
+    lanes.put("a", "daw", "x", 0.5, 4.0)
+    assert lanes.values[lanes.names["daw.x"]] == 0.5
+    for i in range(ingest.MAX_LANES + 5):
+        lanes.put("c", "third", f"n{i}", None, 9.0)
+    assert len(lanes.unmade["c"]) == ingest.MAX_LANES
+    lanes.drop("c")
+    assert lanes.put("c", "third", "n0", 1.0, 1.0) and "third.n0" in lanes.names
+
+
 def test_a_wrong_or_stale_key_is_dropped_and_counted(rig, eng, daw):
     stale = Engine.connect(rig.dir, name="stale")
     key = stale.welcome["ingest_key"]
@@ -1217,6 +1272,147 @@ def test_the_same_instance_again_takes_its_lanes_over_and_a_bad_one_is_refused(r
     with pytest.raises(EngineError) as bad:
         Engine.connect(rig.dir, name="daw", role="plugin", instance="a.b")
     assert bad.value.code == "bad-value"
+
+
+def _host(rig):
+    return Engine.connect(rig.dir, name="daw", role="plugin", instance="main")
+
+
+def _route(eng, slot: int, pid: str, verb: str = "route", **args):
+    return eng.batch([command(verb, pid, source=f"control:daw-main.{slot}", **args)], epoch=None)
+
+
+def test_a_lane_let_go_puts_its_param_back_on_its_base_until_its_next_value(rig):
+    pid = "shape.1.bright"
+    with _host(rig) as daw:
+        assert _route(daw, 1, pid, op="position", depth=1.0).ok
+        base = _value(rig, pid)
+
+        def said(v):
+            daw.ingest("1", v)
+            time.sleep(0.1)
+            return rig.frames(200, lambda r: r.reg[pid].value)
+
+        full = 4.0                                      # the top of Brightness's taper
+        assert said(1.0) == pytest.approx(full, rel=1e-3)
+        assert said(None) == pytest.approx(base, rel=1e-3)
+        assert said(1.0) == pytest.approx(full, rel=1e-3)
+        assert _value(rig, pid) == pytest.approx(base)
+        with rig.held():
+            assert rig.control.io.unread == 0
+    assert not rig.errors
+
+
+def test_a_plugin_makes_and_takes_out_routes_from_its_own_lanes_alone(rig):
+    pid = "shape.1.bright"
+    with _host(rig) as daw:
+        for source in ("lfo:0", "control:daw-other.1", "control:daw-mainly.1", None):
+            got = daw.batch([command("route", pid, **({} if source is None else {"source": source}))], epoch=None)
+            assert not got.ok and got.refusal.code == "role"
+        with rig.held() as r:
+            other = r.table.routes()[0]
+        got = daw.batch([command("unroute", other.target, source=other.source)], epoch=None)
+        assert not got.ok and got.refusal.code == "role"
+        assert _route(daw, 1, "shape.1.frac_detail", op="position").ok     # a cost knob, as from the panel
+        assert not _route(daw, 2, "output.dim", op="position").ok          # the meta controller's
+        assert _route(daw, 3, other.target, op="position").refusal.code == "would-ask"   # it has a performer
+        assert _route(daw, 1, "shape.1.frac_detail", verb="unroute").ok
+        with rig.held() as r:
+            assert not [b for b in r.table.routes() if b.source.startswith("control:")]
+
+
+def test_a_learn_passes_over_a_lane_let_go_and_measures_it_from_its_next_value(rig, daw):
+    daw.ingest("x", 0.1)
+    rig.frames(5)
+    daw.ingest("x", None)
+    rig.frames(5)
+    with rig.held() as r:
+        r.learn.arm("shape.1.bright")
+    for v in (0.9, 0.8):                            # back at 0.9: 0.1 from its first value
+        daw.ingest("x", v)
+        time.sleep(0.05)
+    with rig.held() as r:
+        assert r.learn.learning == "shape.1.bright"
+    daw.ingest("x", 0.6)
+    time.sleep(0.05)
+    with rig.held() as r:
+        assert r.learn.learning is None
+        assert [b.target for b in r.table.routes() if b.source == "control:daw.x"] == ["shape.1.bright"]
+
+
+def test_a_hello_that_waits_is_refused_while_its_instance_is_held_and_ends_nobody(rig):
+    def hello(**said):
+        return Engine.connect(rig.dir, name="daw", role="plugin", instance="main", **said)
+
+    first = hello(wait=True)
+    with pytest.raises(EngineError) as held:
+        hello(wait=True)
+    assert held.value.code == "held"
+    assert first.set("shape.1.speed", value=0.25).ok       # its session stands
+    first.close()
+    second = hello(wait=True)                              # free again
+    second.ctx.destroy(linger=0)                           # gone with no goodbye
+    time.sleep(0.05)
+    third = hello(wait=True)
+    with hello() as taker:                                 # one that does not wait takes it over
+        assert taker.set("shape.1.speed", value=0.5).ok
+        with pytest.raises(EngineError) as gone:
+            third.set("shape.1.speed", value=0.25)
+        assert gone.value.code == "no-client"
+    third.ctx.destroy(linger=0)
+
+
+def test_the_lanes_a_batch_carries_are_read_before_it_lands_and_outlast_an_older_message(rig):
+    pid = "shape.1.bright"
+    with _host(rig) as daw:
+        assert _route(daw, 1, pid, op="position", depth=1.0).ok
+        blob = daw.patch_out().results[0]["patch"]
+        daw.ingest("1", 1.0, at=1.0)
+        time.sleep(0.1)
+        with rig.held():
+            daw.ingest("1", 1.0, at=2.0)                   # waiting beside the request, and older
+            _arrived(rig)
+            ask = {"op": "batch", "ask": 9000, "lanes": {"1": [None, 3.0]},
+                   "batch": {"client": daw.id, "label": "", "commands": [
+                       command("patch_in", "", patch=blob, air=True)]}}
+            daw.dealer.send(wire_server.encode(ask))
+            time.sleep(0.05)
+        rig.frames(3)
+        with rig.held() as r:
+            lanes = rig.control.io.lanes
+            assert math.isnan(lanes.values[lanes.names["daw-main.1"]])
+            assert r.table.owner(pid).source == "control:daw-main.1"
+    assert not rig.errors
+
+
+def test_a_plugin_moves_a_param_between_its_own_lanes_unasked(rig):
+    pid = "shape.1.bright"
+    with _host(rig) as daw:
+        assert _route(daw, 1, pid, op="position").ok
+        assert _route(daw, 2, pid, op="position").ok
+        with rig.held() as r:
+            assert [b.source for b in r.table.routes_to(pid)] == ["control:daw-main.2"]
+
+
+def test_a_plugins_lane_learned_on_a_param_centred_on_zero_is_its_fader_and_a_performers_a_push(rig, eng):
+    with rig.held() as r:
+        taken = {b.target for b in r.table.routes()}
+        free = [p.id for p in r.reg if p.modulatable and centred_target(p) and not p.alias
+                and part_of(p) == "patch" and p.id not in taken][:2]
+    with _host(rig) as daw:
+        for client, lane, pid, op in ((daw, "daw-main.1", free[0], "position"),
+                                      (eng, "telephone.1", free[1], "push")):
+            client.ingest("1", 0.1)
+            time.sleep(0.05)
+            rig.frames(3)
+            with rig.held() as r:
+                r.learn.arm(pid)
+            rig.frames(2)
+            client.ingest("1", 0.9)
+            time.sleep(0.05)
+            rig.frames(3)
+            with rig.held() as r:
+                assert [(b.source, b.op) for b in r.table.routes_to(pid)] == [(f"control:{lane}", op)]
 
 
 def test_a_learn_armed_again_reads_where_the_lanes_are_afresh(rig, daw):

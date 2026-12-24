@@ -13,7 +13,7 @@ from support.graph_edit import panel_edit
 from support.pad_learn import ScriptedPad
 from support.ui_pane import _st
 from support.ui_shell import answered, build_rig, frame
-from support.ui_shell import rig as shell_rig  # noqa: F401
+from support.wire import settled
 
 from hyperspace import (
     app,
@@ -360,11 +360,15 @@ def _pad_pane(panel, pad):
     frame(panel, "graph")
     st = ui_graph._state(panel)
     n = graphview.VNode("device:pad", "device", "pad", ref=graphview.NodeRef(kind="gamepad", primary=True))
-    imgui.new_frame()
-    imgui.begin("side", None)
-    ui_graph._node_side(panel, st, st["view"], n)
-    imgui.end()
-    imgui.end_frame()
+
+    def draw() -> None:
+        ui_client.frame(panel)
+        imgui.new_frame()
+        imgui.begin("side", None)
+        ui_graph._node_side(panel, st, st["view"], n)
+        imgui.end()
+        imgui.end_frame()
+    settled(panel, draw)
 
 
 def test_a_selected_pad_node_sets_its_dial_readings(tmp_path, monkeypatch):
@@ -445,6 +449,7 @@ def kinect_rig(tmp_path):
 
 def _node_side(rig, n) -> None:
     st = ui_graph._state(rig.panel)
+    ui_client.frame(rig.panel)
     imgui.new_frame()
     imgui.begin(PANE_WINDOW)
     ui_graph._node_side(rig.panel, st, st["view"], n)       # must not raise
@@ -452,13 +457,12 @@ def _node_side(rig, n) -> None:
     imgui.end_frame()
 
 
-@pytest.mark.in_process   # DEBT: kinect-pane-device-object
 def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeypatch):
     """The Kinect's body is for a kinect device only: another kind's node, and a disabled
     kinect entry (an `OffDevice` that keeps its kind and has no panel), never reach it."""
     rig = kinect_rig
     calls = []
-    monkeypatch.setattr(ui_kinect, "body", lambda panel, dev: calls.append(dev))
+    monkeypatch.setattr(ui_kinect, "body", lambda panel, role, seen: calls.append((role, seen["status"])))
     for kind in ("gamepad", "midi", "hands", "osc", "cloud", ""):
         n = graphview.VNode(f"device:{kind or 'x'}", "device", kind or "x",
                             ref=NS(kind=kind, io=None))
@@ -467,9 +471,10 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     assert ui_kinect.is_kinect_node(_kinect_node(Dev()))
     assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid.1", "render", "acid", ref=Dev()))
     dev = Dev()
-    rig.panel.devices = devices.DeviceRegistry(devices=[dev])
-    _node_side(rig, _drawn(_kinect_node(dev)))
-    assert calls == [dev]
+    rig.api.devices = rig.panel.devices = devices.DeviceRegistry(devices=[dev])
+    for _ in range(3):                              # a read over the wire is answered a frame later
+        _node_side(rig, _drawn(_kinect_node(dev)))
+    assert calls and set(calls) == {("room", "connected")}
 
     calls.clear()
     reg = devices.DeviceRegistry([{"role": "room", "kind": "kinect", "enabled": False}],
@@ -478,19 +483,22 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     assert off.kind == "kinect" and not hasattr(off, "telemetry")
     n = graphview.device_node(off)[0]
     assert not ui_kinect.is_kinect_node(n)
-    rig.panel.devices = reg
-    _node_side(rig, _drawn(n))
+    rig.api.devices = rig.panel.devices = reg
+    for _ in range(3):
+        _node_side(rig, _drawn(n))
     assert calls == []
 
 
-def test_every_attribute_app_frame_reads_is_a_real_panels(shell_rig):  # noqa: F811
-    """`app.frame` reads the panel through `h.panel.<name>`; a name only a stub has must fail
-    here, against the real Panel the app builds."""
+def test_app_frame_reads_the_stage_and_no_panel_object():
+    """`app.frame` reads no panel: what it takes from the panel reaches it
+    over the panel's client (its keys, ``app.restart``), and what it reads of
+    the engine's stage is a name `app.Stage` has, which a stub alone would not
+    prove."""
     tree = ast.parse(inspect.getsource(app.frame))
-    names = {n.attr for n in ast.walk(tree)
+    reads = {(n.value.attr, n.attr) for n in ast.walk(tree)
              if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Attribute)
-             and n.value.attr == "panel" and isinstance(n.value.value, ast.Name)
-             and n.value.value.id == "h"}
-    assert names
-    missing = sorted(n for n in names if not hasattr(shell_rig.panel, n))
-    assert not missing, f"app.frame reads h.panel.{missing} that Panel never sets"
+             and isinstance(n.value.value, ast.Name) and n.value.value.id == "h"}
+    assert not {a for o, a in reads if o == "panel"} and "panel" not in app.Host.__dataclass_fields__
+    staged = {a for o, a in reads if o == "stage"}
+    assert staged
+    assert not staged - set(app.Stage.__dataclass_fields__)

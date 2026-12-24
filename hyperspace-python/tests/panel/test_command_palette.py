@@ -8,7 +8,18 @@ from imgui_bundle import imgui
 from support.ui_shell import build_rig, frame
 from ui_driver import Driver
 
-from hyperspace import app, ui_browse, ui_command, ui_graph, ui_nav, ui_pane, ui_patch_browser
+from hyperspace import (
+    app,
+    navtable,
+    ui_browse,
+    ui_client,
+    ui_command,
+    ui_graph,
+    ui_keys,
+    ui_nav,
+    ui_pane,
+    ui_patch_browser,
+)
 from hyperspace.ui_command import ALL, COMMAND, NODE, PATCH, Entry
 
 SHAPE = "render:shape.1"
@@ -81,7 +92,7 @@ def _rows(panel) -> list[Entry]:
 
 
 def test_the_palette_is_on_command_k_and_its_patches_on_command_p():
-    rows = {r.source: r.target for r in ui_nav.factory()}
+    rows = {r.source: r.target for r in navtable.factory()}
     assert rows["key:SUPER+K"] == "ui.command" and rows["key:SUPER+P"] == "ui.command.patches"
 
 
@@ -105,16 +116,14 @@ def test_a_held_chord_in_the_panels_window_opens_it_once_and_command_k_held_clos
     with build_rig(tmp_path) as r:
         io = imgui.get_io()
         io.display_size = imgui.ImVec2(1600, 900)
-        keys = app.Keys("render", "ctrl")
+        reader = ui_keys.Reader("ctrl", get_key=lambda win, k: g.get_key(win, k))
 
         def step(frames: int) -> list[bool]:
-            """The loop's order: imgui's frame begun, the key rows, the panel drawn."""
+            """The loop's order: imgui's frame begun, the window's keys, the panel drawn."""
             up = []
             for _ in range(frames):
                 imgui.new_frame()
-                keys.menu = ui_command.is_open(r.panel)
-                keys.typing = io.want_capture_keyboard or keys.menu
-                ui_nav.keys(r.panel, app.FrameKeys(keys))
+                ui_keys.frame(r.panel, reader, io)
                 r.panel.draw(1 / 60, 60.0)
                 imgui.end_frame()
                 up.append(ui_command.is_open(r.panel))
@@ -293,3 +302,22 @@ def test_over_the_start_screen_the_chord_opens_the_palette_in_its_place(palette)
     assert r.panel.start_screen                 # the start screen is up, a modal with the keyboard
     d.run(d.key(imgui.Key.k, imgui.Key.mod_super), d.wait(3))
     assert ui_command.is_open(r.panel) and not r.panel.start_screen
+
+
+def test_a_patch_row_asks_for_its_thumbnail_every_frame_picture_or_none(palette, monkeypatch):
+    r, d = palette
+    r.lib.loaded_patch.save_as("ALPHA")
+    client = ui_client.of(r.panel)
+    asked: list[list[str]] = []
+    picture, ask = client.picture, client.ask_pictures
+    held = {"glo": 1, "size": [16, 9], "uv0": [0, 0], "uv1": [1, 1]}
+    monkeypatch.setattr(client, "picture", lambda kind, pid, at=None: (
+        held if kind == "patch" else picture(kind, pid, at)))
+    monkeypatch.setattr(client, "ask_pictures", lambda kind, ids, play=None: (
+        asked.append(list(ids)) if kind == "patch" else ask(kind, ids, play)))
+    ui_nav.fire(r.panel, "ui.command.patches")
+    d.run(d.wait(3), d.type("alp"), d.wait(3))
+    assert "command.patch.ALPHA" in d.rects and "command.card.ALPHA" not in d.rects      # a row
+    del asked[:]
+    d.run(d.wait(2))
+    assert len(asked) >= 2 and all(a == ["ALPHA"] for a in asked)                     # each frame

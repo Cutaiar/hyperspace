@@ -1972,11 +1972,12 @@ class FxChain:
             late.release()
 
     def upscale(self, tex: moderngl.Texture, dst: moderngl.Framebuffer) -> None:
-        """`tex` stretched over `dst`'s viewport through its LINEAR sampler
-        (a hooked pass rendered at fewer lines, `mandel.run`)."""
+        """`tex` over `dst`'s viewport (a picture a hooked pass made or kept,
+        `mandel.run`): stretched through its LINEAR sampler, or texel for
+        texel when it is the viewport's size."""
         dst.use()
         tex.use(location=0)
-        self._set(self._copy, "u_scaled", 1)
+        self._set(self._copy, "u_scaled", int(tuple(tex.size) != tuple(dst.viewport[2:])))
         self._set(self._copy, "u_origin", tuple(int(x) for x in dst.viewport[:2]))
         self._copy_vao.render(moderngl.TRIANGLES, vertices=3)
 

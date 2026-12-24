@@ -370,9 +370,7 @@ PATCH_W = 232.0          # the patch's block on the head (`_patch_block`)
 CANVAS_W = 232.0         # …and the canvas's (`_canvas_block`)
 PATCH_NAME_Y = 20.0      # px from a block's top to the row under its title
 NO_PATCH = "no patch loaded"
-KINECT_KINDS = ("kinect", "kinect2")     # the device kinds whose panes drive the device itself
-KINECT_ELSEWHERE = ("this Kinect's controls read the device itself, so only a panel in the engine's "
-                    "own process draws them")
+KINECT_PANES = {"kinect": ui_kinect, "kinect2": ui_kinect2}     # by device kind
 RAIL_PAD = 8.0           # px between the rail's edge and its cards
 RAIL_LIFT = 2.0          # px the rail's child starts over its first card (`_rail`)
 RAIL_ID = "graph.rail.toggle"       # the rail's shut / open button
@@ -1082,7 +1080,8 @@ def page(panel, dt: float) -> None:
     st["hide"] = hidden_ids(st, view)       # before anything asks `drawn_node`
     _fit_on_a_load(panel, st, view)
     sel = _selection(st, view)
-    if sel is not None and escaped():           # Esc closes the details: nothing selected
+    # Esc closes a channel's source picker, else the details: nothing selected
+    if sel is not None and escaped() and not ui_media.close_picker(panel):
         st["deselect"], sel = True, None
     publish(panel, st, sel)
     # the one node selected, if it is a page node: the section its selection shows
@@ -1601,21 +1600,24 @@ def settle(panel) -> None:
     if st is None or client is None:
         return
     epoch = client.graph_epoch()
-    if epoch == st.get("spec_seen"):
-        return
+    if epoch < 0 or epoch == st.get("spec_seen"):
+        return                          # (below 0: not heard yet)
+    held = still_held(panel, nid) if nid is not None else True
+    if held is None:
+        return                          # not heard yet: this epoch is looked at again next frame
     st["spec_seen"] = epoch
-    if nid is not None and not still_held(panel, nid):
+    if not held:
         panel.graph_selected = None
         panel.graph_selected_at = imgui.get_frame_count()
         _published(panel, None)
 
 
-def still_held(panel, nid: str) -> bool:
+def still_held(panel, nid: str) -> bool | None:
     """Does the loadable patch as it now stands hold canvas node `nid`
     (`ui_client.PanelClient.holds`): a frame node (`render:…`) its graph
     names, a modifier (`mod.N`, `modifiers.next_id`) the table holds; any
     other node — a device's, a lane's, a group's — is not the loadable
-    patch's and stays. True with no client."""
+    patch's and stays. True with no client; None while not heard yet."""
     client = ui_client.of(panel)
     return client is None or client.holds(nid)
 
@@ -4947,7 +4949,8 @@ def take_over(panel, asked: dict) -> ui_client.Asked:
 def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
     """**Save** on the side pane's form: the control API's ``save_patch``,
     landed in the next frame's slot, carrying this panel's positions of the
-    group's nodes (`_saved_layout`): the patch's file written and nothing else.
+    group's nodes (`_saved_layout`) and the map they are over: the patch's file
+    written and nothing else.
     A meta controller's group (`graphmodel.META_GROUP`) carries its patch's group's.
     Once landed, its words on the footer's line and the form closed; a refusal
     on the footer, nothing written, the form open. False when it was not sent."""
@@ -4957,8 +4960,10 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
         return False
     st = _state(panel)
     view = view_of(panel)
+    pre = view.layouts[0] if view is not None else None
+    over = {} if pre is None else {"token": pre.token, "serial": pre.serial}
     cmd = Command("save_patch", gid, {"name": name, "note": note,
-                                      "layout": _saved_layout(panel, view, gid)})
+                                      "layout": _saved_layout(panel, view, gid), **over})
 
     def heard(reply) -> None:
         if not reply.ok:
@@ -4990,11 +4995,11 @@ def _saved_layout(panel, view: graphmodel.View | None, gid: str) -> dict:
 
 def open_patch_form(panel, g, update: bool = False) -> None:
     """The side pane's name / note form for group `g`: its name (or, to
-    update, the patch's own name and note, the patches read asked at the
-    click) filled in."""
+    update, the patch's own name and note, the patches read asked at once
+    at the click) filled in."""
     name, note = g.name, ""
     client = ui_client.of(panel) if update and g.patch else None
-    rows = (client.patches() or []) if client is not None else []
+    rows = (client.patches(now=True) or []) if client is not None else []
     row = next((r for r in rows if r["slug"] == g.patch), None)
     if row is not None:
         name, note = row["title"] or g.name, row["note"]
@@ -6598,17 +6603,7 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
             ui._micro("dials")
             panel._dials()
         return                                  # — the picture says what the port lines would
-    client = ui_client.of(panel)
-    if (client is not None and client.remote and n.kind == "device"
-            and getattr(n.ref, "kind", "") in KINECT_KINDS):
-        imgui.push_text_wrap_pos(0.0)
-        imgui.text_disabled(KINECT_ELSEWHERE)   # DEBT: kinect-pane-device-object
-        imgui.pop_text_wrap_pos()
-        return
-    found = _kinect_of(panel, n)
-    if found is not None:                       # a Kinect's controls and telemetry
-        pane, kinect = found
-        pane.body(panel, kinect)
+    if _kinect_pane(panel, n):                  # a Kinect's controls and telemetry
         return
     if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
         ui_analyzers.body(panel, n.ref)
@@ -7208,8 +7203,8 @@ def _switch_block(panel, view: graphmodel.View, n: graphmodel.VNode) -> None:
     other rows."""
     pid = side_words(n).switch
     v = panel._view_of(pid) if pid else None
-    if v is None:
-        return
+    if v is None or v.placeholder:
+        return                          # none, or its choices not heard yet
     try:
         cur = int(v.value)
     except (TypeError, ValueError):
@@ -7311,7 +7306,8 @@ def _route_row(panel, view: graphmodel.View, c: graphmodel.VCable) -> None:
                 ui_routing.edit(panel, Command("unroute", r.target, args),
                                 label=f"delete route {r.source} → {r.target}")
             return
-    imgui.text_wrapped(cable_tip(view, c))
+    if view is not None:                        # else GRAPH's view not heard yet: nothing to say
+        imgui.text_wrapped(cable_tip(view, c))
 
 
 def route_rows(panel, rows) -> None:
@@ -7364,30 +7360,20 @@ MENU = "##graph.menu"
 REFUSED_RGB = (1.0, 0.45, 0.35, 1.0)       # ui.WARN: a drag the table would refuse
 
 
-
-
-
-
-
-
-def _kinect_of(panel, n: graphmodel.VNode):
-    """The Kinect device node `n` stands for, as its pane drives it, and the
-    pane that draws it: (`ui_kinect` or `ui_kinect2`, the panel's device
-    list's entry of the node's role), when it has a sensor's controls
-    (`ui_kinect.is_kinect_node`, `ui_kinect2.is_kinect2_node`; a disabled
-    entry has none); else None.
-    DEBT: kinect-pane-device-object"""
-    panes = {"kinect": (ui_kinect, ui_kinect.is_kinect_node),
-             "kinect2": (ui_kinect2, ui_kinect2.is_kinect2_node)}
-    if n.kind != "device" or getattr(n.ref, "kind", "") not in panes:
-        return None
-    pane, has_controls = panes[n.ref.kind]
+def _kinect_pane(panel, n: graphmodel.VNode) -> bool:
+    """The pane of the Kinect device node `n` stands for, drawn, when it has a
+    sensor's controls (`ui_kinect.is_kinect_node`: a disabled entry has
+    none) and a listed Kinect has its role; False: the node's pane is
+    another's. Nothing is drawn while the read is on its way."""
+    client = ui_client.of(panel)
+    kind = getattr(n.ref, "kind", "")
+    if client is None or kind not in KINECT_PANES or not ui_kinect.is_kinect_node(n, kind):
+        return False
     role = getattr(n.ref, "role", "")
-    dev = next((d for d in getattr(panel, "devices", None) or ()
-                if getattr(d, "role", None) == role), None)
-    return (pane, dev) if has_controls(SimpleNamespace(kind="device", ref=dev)) else None
-
-
+    seen = client.kinect(role)
+    if seen:
+        KINECT_PANES[kind].body(panel, role, seen)
+    return seen is not None
 
 
 class Refused(str):
@@ -7682,11 +7668,12 @@ def remove_node(panel, nid: str) -> ui_client.Asked:
     return _node_said(panel, st, Command("drop", nid)).then(heard)
 
 
-def voice_refusal(panel, n) -> str | None:
+def voice_refusal(panel, n, *, act: bool = False) -> str | None:
     """Why a bank voice's node may not be deleted (a lane envelope), in the
-    engine's words (`PanelClient.node_menu`'s ``kept``), or None."""
+    engine's words (`PanelClient.node_menu`'s ``kept``), or None; `act`: as
+    Delete is pressed, the answer waited for if not heard yet."""
     client = ui_client.of(panel)
-    menu = client.node_menu(n.id) if client is not None and n is not None else None
+    menu = client.node_menu(n.id, act=act) if client is not None and n is not None else None
     return (menu or {}).get("kept")
 
 
@@ -7929,6 +7916,8 @@ def onto_refusals(panel) -> dict[str, str]:
         return held[1]
     client = ui_client.of(panel)
     got = client.onto_refusals() if client is not None else {}
+    if got is None:
+        return {}                       # not heard yet: nothing kept, asked again next frame
     st["onto_why"] = (key, got)
     return got
 
@@ -8593,7 +8582,7 @@ def remove_devices(panel, *nids: str) -> ui_client.Asked:
     if client is None:
         _note(st, NO_REMOVE)
         return ui_client.Asked.now(NO_REMOVE)
-    if not any((client.node_menu(nid) or {}).get("removable") for nid in nids):
+    if not any((client.node_menu(nid, act=True) or {}).get("removable") for nid in nids):
         return ui_client.Asked.now(None)
     nodes = list(dict.fromkeys(nids))
     heard: list = []
@@ -8635,7 +8624,7 @@ def _device_node_cut(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode
     canvas until the sheet is answered (`remove_devices`); any other device is the meta
     controller's, as `_fixture_node_cut` says."""
     client = ui_client.of(panel)
-    if client is None or not (client.node_menu(n.id) or {}).get("removable"):
+    if client is None or not (client.node_menu(n.id, act=True) or {}).get("removable"):
         _fixture_node_cut(panel, st, view, n)
         return
     ed.reject_deleted_item()
@@ -8646,7 +8635,7 @@ def _voice_node_cut(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode)
     """Delete pressed on an LFO or an envelope node: it goes
     through its bank, without its cables (a route on its lane stays,
     dormant); a lane envelope is kept, said."""
-    why = voice_refusal(panel, n)
+    why = voice_refusal(panel, n, act=True)
     if why is not None:
         ed.reject_deleted_item()
         _note(st, why)

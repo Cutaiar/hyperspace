@@ -1,6 +1,7 @@
 """Envelope and sequencer voices: modes, stop, ids, refusals, transport timing."""
 
 import pytest
+from support.local_client import with_client
 from support.modulator_wiring import frame, make_app, rig
 
 from hyperspace import envelope, graphview, loadable, modbank, sequencer
@@ -261,7 +262,7 @@ def test_the_tooltips_and_the_graph_picker_say_the_banks_reason():
     r.lfos.add(modbank.MAX_ID)
     r.envs.add(modbank.MAX_ID)
     assert ui_seq.add_tip(seq_api.bank(r.envs)) == r.envs.refusal()
-    panel = SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None)
+    panel = with_client(SimpleNamespace(router=r.router, reg=r.reg, library=None, midi=None))
     assert ui_graph.add_refusal(panel, "lfo") == r.lfos.refusal()
     assert ui_graph.add_refusal(panel, "env") == r.envs.refusal()
     view = graphview.build(r.router.table, r.reg, r.router)

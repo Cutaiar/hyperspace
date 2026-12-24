@@ -25,6 +25,7 @@ from hyperspace.surface.wire.client import Engine, EngineError
 from hyperspace.surface.wire.remote import Connection, EngineGone, RemoteDevice, RemoteSurface
 
 BRIGHT = "shape.1.bright"
+SPEED = "shape.1.speed"
 
 
 @pytest.fixture()
@@ -176,27 +177,94 @@ def over(served, conn):
 
 
 def _panel_frame(o, read=(BRIGHT,)) -> None:
-    """One panel frame: the surface's tick, the client's frame, the reads a page makes."""
+    """One panel frame: the surface's tick, the client's frame, the reads a
+    page makes, and the frame's first asks sent."""
     o.api.tick()
     o.pc.frame()
     for pid in read:
         o.pc.view(pid)
     o.pc.tempo()
     o.pc.decks()
+    o.api.flush()
 
 
-def test_the_mirror_waits_for_a_first_read_then_sends_one_request_a_frame(over):
+def _settled(o) -> None:
+    """What the mirror asked has come back: its requests answered."""
+    end = time.monotonic() + 5
+    while o.api.asking() and time.monotonic() < end:
+        o.conn.pump(0.005)
+    assert not o.api.asking()
+
+
+def _warm(o, read=(BRIGHT,)) -> None:
+    """Panel frames until the reads a page makes are answered from the mirror."""
+    for _ in range(4):
+        _panel_frame(o, read)
+        _settled(o)
+
+
+def _heard(o, ask):
+    """`ask()`'s answer once the mirror holds it: asked, its first ask sent
+    and answered, asked again."""
+    got = ask()
+    end = time.monotonic() + 5
+    while remote.is_not_yet(got) and time.monotonic() < end:
+        o.api.flush()
+        _settled(o)
+        got = ask()
+    return got
+
+
+def _waits(over, monkeypatch) -> list[str]:
+    """Every wait for the engine's answer from here on, by its op."""
+    waits: list[str] = []
+    ask = over.conn.ask
+
+    def counted(msg, *a, **k):
+        waits.append(msg.get("op"))
+        return ask(msg, *a, **k)
+
+    monkeypatch.setattr(over.conn, "ask", counted)
+    return waits
+
+
+def test_a_first_read_answers_not_yet_at_once_then_the_mirror_sends_one_request_a_frame(
+        over, monkeypatch):
+    waits = _waits(over, monkeypatch)
     _panel_frame(over)
-    assert over.api.misses > 0
-    for _ in range(5):                 # warm: a refresh in flight is answered by the next frames
-        _panel_frame(over)
-        time.sleep(0.01)
+    assert over.api.misses > 0 and waits == []
+    assert over.pc.view(BRIGHT).placeholder and over.pc.base(BRIGHT) is None
+    _warm(over)
+    assert not over.pc.view(BRIGHT).placeholder
+    assert over.pc.base(BRIGHT) is not None and waits == []
     misses, sent = over.api.misses, over.conn.requests
     for _ in range(20):
         _panel_frame(over)
         time.sleep(0.005)
     assert over.api.misses == misses
     assert 1 <= over.conn.requests - sent <= 20          # at most one a frame, none waited on
+    assert waits == []
+
+
+def test_a_frames_first_asks_go_as_one_request_with_its_family_and_what_follows_them(over, monkeypatch):
+    _warm(over, read=())
+    sent: list[list] = []
+    send = over.conn.send
+
+    def counted(msg, *a, **k):
+        if msg.get("op") == "read":
+            sent.append([r[0] for r in msg["reads"]])
+        return send(msg, *a, **k)
+
+    monkeypatch.setattr(over.conn, "send", counted)
+    over.pc.view("kaleido.1.segments")
+    over.pc.view("fade.1.level")
+    over.pc.status()
+    over.api.flush()
+    assert len(sent) == 1 and {"describe", "values", "status"} <= set(sent[0]), sent
+    assert sent[0].count("describe") > 2                  # their families come along
+    _settled(over)
+    assert not over.pc.view("kaleido.1.segments").placeholder
 
 
 def test_a_read_through_the_mirror_follows_the_engine_within_frames(over):
@@ -233,7 +301,7 @@ def test_a_batch_lands_through_the_engines_frame_and_its_reply_reaches_the_clien
 
 def test_the_events_come_over_the_feed_and_a_gap_or_a_load_lets_go_of_descriptions(over):
     _panel_frame(over)
-    over.pc.describe(BRIGHT)
+    _heard(over, lambda: over.api.describe(over.pc.me, [BRIGHT]))
     key = next(k for k, r in over.api.kept.items() if r.name == "describe")
     log = over.conn.log
     seq, run = over.pc.seq, over.pc.run
@@ -253,7 +321,7 @@ def test_the_events_come_over_the_feed_and_a_gap_or_a_load_lets_go_of_descriptio
 
 
 def test_a_provisional_description_is_used_and_not_kept(over):
-    _panel_frame(over)
+    _warm(over)
     over.api._forget_kept()
     over.pc.described.clear()
     got = over.pc.describe(BRIGHT)
@@ -306,15 +374,14 @@ def test_a_bye_the_engine_sends_unasked_is_heard(over):
 
 
 def test_a_description_a_stale_answer_lacked_is_asked_afresh_not_kept_missing(over):
-    _panel_frame(over)
-    assert over.api.describe(over.pc.me, ["nope.1.x"]) == {}          # the deck lacks it
+    _warm(over)
+    assert _heard(over, lambda: over.api.describe(over.pc.me, ["nope.1.x"])) == {}   # the deck lacks it
     over.api._forget_kept()                                            # a load: it may be there now
-    misses = over.api.misses
-    over.api.describe(over.pc.me, ["nope.1.x"])
-    assert over.api.misses == misses + 1                               # asked, not answered provisionally
+    got = over.api.describe(over.pc.me, ["nope.1.x"])
+    assert remote.is_not_yet(got)                                      # asked, not answered provisionally
     over.api._forget_kept()
     got = over.api.describe(over.pc.me, [BRIGHT])
-    assert got[BRIGHT]["provisional"] is True and over.api.misses == misses + 1
+    assert got[BRIGHT]["provisional"] is True
 
 
 def test_a_request_that_waits_in_vain_is_a_timeout_and_the_connection_goes_on(over):
@@ -354,11 +421,96 @@ def test_the_client_knows_it_is_a_panel_in_its_own_process(over, served):
     assert here.remote is False
 
 
-def test_a_shared_picture_is_asked_over_the_picture_op(over):
-    got = over.api.share_picture(over.pc.me, "output", "1")
-    assert isinstance(got, (dict, Refusal))          # no publisher on this machine: refused in words
-    if isinstance(got, Refusal):
+def test_a_shared_picture_is_asked_over_the_picture_op_without_waiting(over, monkeypatch):
+    waits = _waits(over, monkeypatch)
+    assert remote.is_not_yet(over.api.share_picture(over.pc.me, "output", "1"))
+    got = _heard(over, lambda: over.api.share_picture(over.pc.me, "output", "1"))
+    assert isinstance(got, (dict, Refusal)) and not remote.is_not_yet(got)
+    if isinstance(got, Refusal):                     # no publisher on this machine: refused in words
         assert got.words
+    assert waits == []
+
+
+def test_the_feed_is_subscribed_without_waiting_and_answered_once_for_the_ids_asked(over, monkeypatch):
+    waits = _waits(over, monkeypatch)
+    assert remote.is_not_yet(over.api.subscribe(over.pc.me, [BRIGHT]))
+    sent = over.conn.requests
+    assert remote.is_not_yet(over.api.subscribe(over.pc.me, [BRIGHT]))
+    assert over.conn.requests == sent                # asked once for the same ids
+    got = _heard(over, lambda: over.api.subscribe(over.pc.me, [BRIGHT]))
+    assert got["ids"] == [BRIGHT] and over.api.watched == {BRIGHT}
+    assert waits == []
+
+
+@pytest.mark.parametrize("late", [0, 2])
+def test_the_feeds_word_stands_over_an_older_read_when_the_subscribe_answer_comes_with_or_after_it(
+        over, monkeypatch, late):
+    """The feed says a value once. The read the panel stood in with until
+    then is older, and is never put back over it: not as the `subscribe`
+    answer is taken, nor in the `late` frames the answer is behind the word."""
+    pc, api, conn = over.pc, over.api, over.conn
+    old = _heard(over, lambda: api.values(pc.me, [BRIGHT]))[BRIGHT]["value"]
+    api.tick()
+    assert pc.base(BRIGHT) == old != pytest.approx(2.0)
+    pc.frame()                                          # asks the feed to watch it
+    assert pc.base(BRIGHT) == old
+    _settled(over)                                      # the read's refresh is from before the change
+    with over.served.held() as r:
+        r.reg[BRIGHT].set(2.0)
+    end = time.monotonic() + 30
+    while api.asking() or conn.feed.get(BRIGHT, {}).get("value") != pytest.approx(2.0):
+        assert time.monotonic() < end, "the feed or the answer never came"
+        conn.pump(0.005)
+    subscribe, behind = api.subscribe, iter(range(late))
+    monkeypatch.setattr(api, "subscribe", lambda by, ids: (
+        remote.not_yet() if next(behind, None) is not None else subscribe(by, ids)), raising=False)
+    with over.served.held():                            # no refresh of the read is answered meanwhile
+        for _ in range(late + 2):
+            api.tick()
+            pc.frame()
+            assert pc.base(BRIGHT) == pytest.approx(2.0)
+    assert pc.watching == (BRIGHT,)
+
+
+def test_ids_asked_again_while_the_feed_is_moving_to_others_are_watched_again(over):
+    """A page that reads other ids for one frame has asked the feed to watch
+    those; back on the first before the answer, the panel asks for them
+    again, since the engine watches what it was asked last."""
+    _warm(over)
+    assert over.pc.watching == (BRIGHT,)
+    with over.served.held():                            # the engine answers nothing meanwhile
+        for read in ((SPEED,), (BRIGHT,), (BRIGHT,)):
+            over.api.tick()
+            over.pc.frame()
+            for pid in read:
+                over.pc.base(pid)
+    _warm(over)
+    with over.served.held() as r:
+        assert over.served.api.clients[over.conn.id].feed.ids == (BRIGHT,)
+        r.reg[BRIGHT].set(2.0)
+    end = time.monotonic() + 5
+    while over.pc.base(BRIGHT) != pytest.approx(2.0):
+        assert time.monotonic() < end, "the feed never said it"
+        _panel_frame(over)
+        time.sleep(0.002)
+
+
+def test_graphs_first_view_is_not_yet_and_comes_without_waiting(over, monkeypatch):
+    waits = _waits(over, monkeypatch)
+    assert remote.is_not_yet(over.api.graph(over.pc.me, []))
+    got = _heard(over, lambda: over.api.graph(over.pc.me, []))
+    assert got is not None and not isinstance(got, Refusal)
+    assert waits == []
+
+
+def test_dropped_files_are_taken_without_waiting_and_handed_out_once(over, monkeypatch):
+    waits = _waits(over, monkeypatch)
+    with over.served.held():
+        over.served.api.__dict__.setdefault("drops", {})[over.pc.me.id] = ["/tmp/a.png"]
+    assert remote.is_not_yet(over.api.take_dropped(over.pc.me))
+    assert _heard(over, lambda: over.api.take_dropped(over.pc.me)) == ["/tmp/a.png"]
+    assert _heard(over, lambda: over.api.take_dropped(over.pc.me)) == []
+    assert waits == []
 
 
 def test_an_answer_waited_on_past_its_time_is_a_timeout_and_a_lost_graph_read_is_asked_again(over):
@@ -387,8 +539,7 @@ def test_a_take_answer_is_handed_out_once_and_never_overwritten_before_it_is(ove
 
 
 def test_a_read_a_replys_follow_up_makes_is_read_after_the_landing_not_from_the_mirror(over):
-    for _ in range(3):
-        _panel_frame(over)
+    _warm(over)
     me = over.pc.me
     assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] != pytest.approx(2.0)   # kept now
     seen: list = []
@@ -404,7 +555,7 @@ def test_a_read_a_replys_follow_up_makes_is_read_after_the_landing_not_from_the_
 
 def test_a_read_answered_for_the_first_time_is_refreshed_at_the_next_tick(over):
     over.api.tick()
-    over.api.audio_source(over.pc.me)                   # asked for the first time: answered now
+    _heard(over, lambda: over.api.audio_source(over.pc.me))     # asked for the first time
     over.api.tick()                                      # the next frame's refresh asks it again
     assert "audio_source" in [r.name for r in over.api.inflight_reads]
 
@@ -417,9 +568,8 @@ def test_a_listing_the_panels_own_trash_changed_shows_it_gone_the_frame_the_tras
     with over.served.held() as r:
         r.loaded_patch.save_as("x/moo")
     panel = SimpleNamespace(client=over.pc)
-    for _ in range(3):
-        _panel_frame(over)
-    assert "x/moo" in ui_loadable.names(panel, LOADABLE)
+    _warm(over)
+    assert "x/moo" in _heard(over, lambda: ui_loadable.names(panel, LOADABLE) or remote.not_yet())
     heard: list = []
     assert ui_loadable._send(panel, Command("trash", LOADABLE, {"name": "x/moo"}), "trash",
                              (LOADABLE,), heard.append)
@@ -432,20 +582,82 @@ def test_a_listing_the_panels_own_trash_changed_shows_it_gone_the_frame_the_tras
     assert "x/moo" in [t["name"] for t in ui_loadable.trashed(panel)]
 
 
-def test_a_read_asked_on_a_polls_cadence_answers_the_engine_as_it_is_when_asked(over):
+def _changed_behind_a_read(over) -> float:
+    """BRIGHT read until the mirror holds it, then changed in the engine: the value the mirror
+    holds."""
     me = over.pc.me
-    for _ in range(3):
-        _panel_frame(over, read=())
-    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] != pytest.approx(2.5)
+    _warm(over, read=())
+    _heard(over, lambda: over.api.values(me, [BRIGHT]))
     over.api.tick()                                       # its refresh, answered before the change
     end = time.monotonic() + 5
     while time.monotonic() < end and over.api.inflight is not None:
         over.conn.pump(0.005)
+    held = over.api.values(me, [BRIGHT])[BRIGHT]["value"]
+    over.api.tick()
+    end = time.monotonic() + 5
+    while time.monotonic() < end and over.api.inflight is not None:
+        over.conn.pump(0.005)
+    assert held != pytest.approx(2.5)
     with over.served.held() as r:
         r.reg[BRIGHT].set(2.5)
-    for _ in range(remote.LAPSE_FRAMES + 1):             # a poll's frames, the read not asked
+    return held
+
+
+def test_a_read_asked_once_a_second_waits_for_no_answer_and_is_refreshed_beside_it(
+        over, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(remote, "_clock", lambda: clock[0])
+    held = _changed_behind_a_read(over)
+    me, misses = over.pc.me, over.api.misses
+    for _ in range(2 * remote.LAPSE_FRAMES):             # a second of frames, the read not asked
         over.api.tick()
+    clock[0] += 1.0
+    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(held)
+    assert over.api.misses == misses
+    over.api.tick()                                       # …and asked again beside the frame
+    end = time.monotonic() + 5
+    while time.monotonic() < end and over.api.inflight is not None:
+        over.conn.pump(0.005)
+    clock[0] += 1.0
     assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+    assert over.api.misses == misses
+
+
+def test_a_read_whose_page_was_away_is_not_yet_then_the_engine_as_it_is_when_asked(over, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(remote, "_clock", lambda: clock[0])
+    _changed_behind_a_read(over)
+    for _ in range(remote.LAPSE_FRAMES + 1):
+        over.api.tick()
+    clock[0] += remote.LAPSE_S + 0.1
+    assert remote.is_not_yet(over.api.values(over.pc.me, [BRIGHT]))     # never what it held
+    got = _heard(over, lambda: over.api.values(over.pc.me, [BRIGHT]))
+    assert got[BRIGHT]["value"] == pytest.approx(2.5)
+
+
+def test_a_read_asked_now_answers_the_engine_as_it_is_and_the_mirror_keeps_that(
+        over, monkeypatch):
+    monkeypatch.setattr(remote, "_clock", lambda: 100.0)
+    _changed_behind_a_read(over)
+    for _ in range(remote.LAPSE_FRAMES + 1):              # lapsed by frames, not by time
+        over.api.tick()
+    me, misses = over.pc.me, over.api.misses
+    assert over.api.read_now("values", me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+    assert over.api.values(me, [BRIGHT])[BRIGHT]["value"] == pytest.approx(2.5)
+    assert over.api.misses == misses
+    with pytest.raises(AttributeError):
+        over.api.read_now("no_such_read", me)
+
+
+def test_a_panel_that_is_going_gives_up_a_wait_at_once_and_asks_no_bye(served, conn):
+    conn.ask({"op": "read", "reads": [["deck_id", [], {}]]})            # answered while the engine runs
+    with served.held():                                                 # the engine stops answering
+        conn.stopping = True
+        t0 = time.monotonic()
+        got = conn.ask({"op": "read", "reads": [["deck_id", [], {}]]})
+        assert got["op"] == "refusal" and got["refusal"]["code"] == remote.TIMEOUT
+        conn.close()                                                    # no bye waited on
+        assert time.monotonic() - t0 < 2 * remote.STOP_LOOK_S + 0.2
 
 
 # ---- every read gets its turn ----
@@ -454,7 +666,15 @@ PAGE = (BRIGHT, "shape.1.speed", "kaleido.1.segments", "fade.1.level", "hueturn.
 
 
 def _answered_frames(o, turns, frames, also=()) -> None:
-    """`frames` panel frames, each refresh answered before the next and counted."""
+    """`frames` panel frames, each refresh answered before the next and
+    counted, once every read the page asks has had its first answer."""
+    for _ in range(200):
+        _panel_frame(o, read=PAGE)
+        for name in also:
+            getattr(o.api, name)(o.pc.me)
+        _settled(o)
+        if not any(r.first and not r.ahead for r in o.api.kept.values()):
+            break
     for _ in range(frames):
         _panel_frame(o, read=PAGE)
         for name in also:
@@ -512,7 +732,9 @@ def test_a_read_dearer_than_the_whole_budget_blocks_no_other_and_is_never_added_
 
 def test_a_description_is_not_asked_again_straight_after_its_first_answer(over):
     over.api.tick()
-    over.api.describe(over.pc.me, [BRIGHT])
+    assert remote.is_not_yet(over.api.describe(over.pc.me, [BRIGHT]))     # asked once, by the client
+    over.api.flush()
+    _settled(over)
     over.api.tick()
     assert "describe" not in [r.name for r in over.api.inflight_reads]
 
@@ -551,3 +773,105 @@ def test_ages_say_how_long_each_read_in_use_has_gone_without_a_fresh_answer(over
     r = next(r for r in over.api.kept.values() if r.name == "tempo")
     r.fresh -= 60.0
     assert over.api.ages()["tempo"] >= 60.0
+
+
+# ---- reading ahead ----
+
+def _requests(over, monkeypatch) -> list[int]:
+    """The reads each ``read`` request sent from here on names."""
+    asks: list[int] = []
+    send = over.conn.send
+
+    def counted(msg, *a, **k):
+        if msg.get("op") == "read":
+            asks.append(len(msg["reads"]))
+        return send(msg, *a, **k)
+
+    monkeypatch.setattr(over.conn, "send", counted)
+    return asks
+
+
+def _family(over, first: str) -> list[str]:
+    ids = [i for i in _heard(over, lambda: over.api.ids(over.pc.me)) if i.startswith(first)]
+    assert len(ids) > 5
+    return ids
+
+
+def _one_a_frame(over, ids, read) -> dict:
+    """`read(pid)` of each of `ids` on a frame of its own, the frame's first
+    asks answered before the next: what each read answered."""
+    got = {}
+    for pid in ids:
+        got[pid] = read(pid)
+        over.api.flush()
+        _settled(over)
+    return got
+
+
+def test_describing_a_family_one_param_a_frame_asks_far_fewer_times_than_it_has_params(over, monkeypatch):
+    _warm(over, read=())
+    ids = _family(over, "shape.1.")
+    asks = _requests(over, monkeypatch)
+    got = _one_a_frame(over, ids, lambda pid: over.api.describe(over.pc.me, [pid]))
+    assert sum(1 for g in got.values() if remote.is_not_yet(g)) <= len(ids) // 3, got
+    assert len(asks) <= len(ids) // 3, asks
+
+
+def test_a_family_whose_page_was_away_is_read_afresh_in_few_requests(over, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(remote, "_clock", lambda: clock[0])
+    _warm(over, read=())
+    ids = _family(over, "shape.1.")
+    for pid in ids:
+        _heard(over, lambda pid=pid: over.api.values(over.pc.me, [pid]))
+    with over.served.held() as r:
+        r.reg[BRIGHT].set(2.5)
+    for _ in range(remote.LAPSE_FRAMES + 2):
+        over.api.tick()
+    _settled(over)
+    clock[0] += remote.LAPSE_S + 0.1
+    asks = _requests(over, monkeypatch)
+    got = _one_a_frame(over, ids, lambda pid: over.api.values(over.pc.me, [pid]))
+    assert remote.is_not_yet(got[ids[0]])                 # never what it held
+    assert _heard(over, lambda: over.api.values(over.pc.me, [BRIGHT]))[BRIGHT]["value"] == pytest.approx(2.5)
+    assert len(asks) <= len(ids) // 3, asks
+
+
+def test_a_value_read_ahead_and_left_unasked_is_read_again_however_soon(over, monkeypatch):
+    monkeypatch.setattr(remote, "_clock", lambda: 100.0)
+    _warm(over, read=())
+    ids = _family(over, "shape.1.")
+    _heard(over, lambda: over.api.values(over.pc.me, [next(i for i in ids if i != BRIGHT)]))  # BRIGHT comes along
+    with over.served.held() as r:
+        r.reg[BRIGHT].set(2.5)
+    for _ in range(remote.LAPSE_FRAMES + 2):
+        over.api.tick()
+    _settled(over)
+    assert remote.is_not_yet(over.api.values(over.pc.me, [BRIGHT]))
+    assert _heard(over, lambda: over.api.values(over.pc.me, [BRIGHT]))[BRIGHT]["value"] == pytest.approx(2.5)
+
+
+def test_a_page_returned_to_asks_what_it_read_in_one_request(over, monkeypatch):
+    clock = [100.0]
+    monkeypatch.setattr(remote, "_clock", lambda: clock[0])
+    _warm(over, read=())
+    me = over.pc.me
+
+    def page():
+        return [over.api.players(me), over.api.routing(me), over.api.desk_lines(me)]
+
+    _heard(over, lambda: next((g for g in page() if remote.is_not_yet(g)), None))   # polled once early…
+    for _ in range(60):
+        over.api.tick()
+    _settled(over)
+    over.api.routing(me)                                  # …and the rest on the last frame
+    for _ in range(20 * 60):                              # twenty seconds away
+        over.api.tick()
+    _settled(over)
+    clock[0] += 20.0
+    asks = _requests(over, monkeypatch)
+    assert all(remote.is_not_yet(g) for g in page())
+    over.api.flush()
+    assert len(asks) == 1, asks
+    _settled(over)
+    assert not any(remote.is_not_yet(g) for g in page())

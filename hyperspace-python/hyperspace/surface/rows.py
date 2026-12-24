@@ -2,7 +2,9 @@
 param, a source's name, and the table's verbs.
 
 The table's verbs, each named by the param it acts on (its target), landed
-through `routing.Bindings`' own doors, the ``panel`` role's alone:
+through `routing.Bindings`' own doors, the ``panel`` role's alone but for
+``route`` and ``unroute``, which a ``plugin`` has on its own lanes
+(`Client.own_lane`):
 
 - ``route`` (`Bindings.add`): a performer row from ``source`` into param
   `id`, of ``op`` (one of `routing.MOD_OPS`; ``push`` when not given) at
@@ -257,6 +259,8 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
         return _modifier(deck, table, cmd)
     if cmd.verb in ("route", *MACRO_VERBS) and deck.reg.get(cmd.id) is None:   # a row may outlive its param
         return Refusal(NO_PARAM, f"there is no param {cmd.id} on {words}")
+    if cmd.verb in ("route", "unroute") and (why := by.own_lane(cmd.args.get("source"))) is not None:
+        return why
     op = cmd.args.get("op")
     if op is not None and op not in MOD_OPS:
         return Refusal(BAD_VALUE, f"{cmd.verb} {cmd.id} takes op as one of "
@@ -362,13 +366,16 @@ def _route(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
         return _ask(surface, by, deck, cmd, lambda qid: route_pair_question(qid, deck, pair, by.id),
                     f"{b.describe()} would stand beside a mapping of a pair of controls: "
                     "which acts")
-    if cur is not None:
+    if cur is not None and not by.owns(cur.source):
         taking = RouteAsk(table, b, cur)
         return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
                     _performed(cmd.id, cur))
 
     def route() -> dict[str, Any]:
-        table.add(b)
+        if cur is None:
+            table.add(b)
+        else:
+            table.replace_owner(b)
         return {"verb": cmd.verb, "id": cmd.id, "source": src, "op": op, "depth": b.value}
     return route
 

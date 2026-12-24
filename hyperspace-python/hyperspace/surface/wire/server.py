@@ -48,6 +48,10 @@ is ZeroMQ"), and a fourth for what clients feed:
   already holds: a conflating SUB's pipe keeps only its newest message, so
   a leave and a rejoin can reach the server as the rejoin alone, and a
   reconnect's subscription can arrive before its old connection's goes.
+  XPUB_NODROP refuses a message a full pipe (a subscriber that has stopped
+  reading) would drop unsaid: the feed says a value once, as it changes, so
+  the session is told its feed whole again, as last read, each frame until
+  its pipe takes it.
 - **PULL** for **ingest**: a performer's input as fast as its source moves
   it (a DAW's host lanes at 60–120 Hz, an XY pad under a finger), never a
   command. It writes no base: each value goes to a lane of
@@ -59,7 +63,8 @@ is ZeroMQ"), and a fourth for what clients feed:
   message is the session's ingest key (`KEY_LEN` bytes) followed by one
   JSON object, ``{"lanes": {<lane>: value | [value, at]}}`` (at most
   `MAX_LANES` entries; one with more is dropped whole): each value on 0–1
-  (clamped; one that is not a finite number is dropped), `at` the sender's
+  (clamped; one that is not a finite number is dropped) or null, which lets
+  the lane go (its rows stop acting until its next value), `at` the sender's
   monotonic clock in seconds when it read the value. A lane is made by its
   first value (a name of `LANE` form, at most `MAX_LANES` a client); it
   holds its last value, as an OSC axis does, and goes when its session
@@ -67,7 +72,9 @@ is ZeroMQ"), and a fourth for what clients feed:
   ``instance`` (`LANE` form; a plugin keeps it in its DAW project): the
   prefix is then ``<name>-<instance>``, the same at every run, so two
   plugins named alike never swap, and a newer session of that instance
-  ends an older one still held. Without one it is the name the session
+  ends an older one still held, unless its hello says ``"wait": true``:
+  then it is refused (``held``) while a live session has the instance, and
+  ends nothing. Without one it is the name the session
   said hello with, so a client that connects again feeds the lanes its
   rows name, unless another live session holds that name: then it is the
   session's id (`ingest-lanes-by-session-id`). Latest wins per
@@ -89,6 +96,12 @@ is ZeroMQ"), and a fourth for what clients feed:
   `INGEST_MS`, keeping the newest per lane. A sender faster than that costs
   the frame no more: what it sent waits in the socket for the next frame.
 
+  A ``batch`` request may carry ``lanes`` of its own, read as an ingest
+  message's are, before its batch is queued: two sockets keep no order
+  between them, so a patch handed in beside a message that lets its lanes go
+  could land first and meet the old patch's values. Its values want an `at`,
+  or one sent earlier on the ingest socket and read later replaces them.
+
 **Who may connect.** `dir` is the user's alone (mode 0700; one readable by
 others is refused), and in it `control.json` (mode 0600) names the protocol,
 the endpoints and a token made at each open. A `hello` must carry the
@@ -99,9 +112,7 @@ entry lists it.
 **The panel.** A hello in the ``panel`` role (admitted by the owner's
 token, or by `control.json`'s when the entry lists ``panel``) makes the
 panel's session on this side, on the meta controller's panel pointer
-(`MetaController.panel_pointer`), the one the panel in the engine's own
-process lands through, so a panel in another process moves the same deck
-the in-process one does. Its welcome names the reads it may ask (`READS`).
+(`MetaController.panel_pointer`), so every panel moves the same deck. Its welcome names the reads it may ask (`READS`).
 A ``read`` is a list of named `Surface` reads, each ``[name, args,
 kwargs]`` with JSON arguments, asked of the session's client (but the
 names in `UNASKED`, which take none) and answered together, one answer a
@@ -186,6 +197,7 @@ from ..refusal import (
     BAD_TOKEN,
     BAD_VALUE,
     BUSY,
+    HELD,
     NO_CLIENT,
     REFUSED,
     ROLE,
@@ -230,8 +242,8 @@ READS = frozenset({
     "describe", "desk", "desk_control", "desk_lines", "desk_offer", "displays", "dive",
     "dream_rate", "editable", "effect", "effect_ends", "effect_errors", "effects", "events",
     "feel", "files", "folders", "gates", "graph", "graph_epoch", "graph_json", "group", "hands",
-    "holds", "inlets", "interface", "key_chords", "key_fires", "land_choices", "lane_planes",
-    "learn_state", "learning", "lfo", "library", "lines", "listing", "matching",
+    "holds", "ids", "inlets", "interface", "key_chords", "kinect", "kinect_ask", "key_fires", "land_choices", "lane_planes",
+    "launch", "learn_state", "learning", "lfo", "library", "lines", "listing", "matching",
     "media_channels", "media_feeds", "media_files", "media_outputs", "media_sound",
     "modulators", "movers", "node_lines", "node_menu", "node_mode", "onto_refusals",
     "open_questions", "outputs_page", "pad", "pad_feel", "params", "patches", "picker",
@@ -248,6 +260,7 @@ ROLE_WORDS = "this engine admits {roles} over the wire, not {role!r}"
 COMMANDS_WORDS = "a batch holds at most {most} commands over the wire, not {n}; send them as more batches"
 REQUEST_WORDS = "a request holds at most {most} bytes over the wire, not {n}; send less in each"
 HELLO_FIRST = "say hello first"
+HELD_WORDS = "another client is connected as {prefix}, and this one waits for it to leave"
 INSTANCE_WORDS = "an instance is 1 to 32 letters, digits, '_' or '-', not {instance!r}"
 QUIT_OWNER = "only the engine's owner may stop it: `hyperspace engine stop`"
 QUIT_NONE = "this engine is not stopped over the wire: quit it where it runs"
@@ -269,8 +282,9 @@ class Session:
     whole, whether it said hello with the owner's token, its ingest `key`
     (empty: its role may not ingest), the `prefix` its lanes are named
     under, whether its subscriber has joined the topic (`joined`),
-    whether it has been sent `feed` since it joined (`told`), and a panel
-    process's last report of its own frames (`frames`) and when it came."""
+    whether it has been sent `feed` as it is now since it joined (`told`),
+    and a panel process's last report of its own frames (`frames`) and when
+    it came."""
 
     ident: bytes
     client: Any
@@ -513,7 +527,7 @@ class Server:
         self.router = self._socket(zmq.ROUTER, ROUTER_MANDATORY=1, MAXMSGSIZE=MAX_BYTES,
                                    HEARTBEAT_IVL=HEARTBEAT_MS[0], HEARTBEAT_TIMEOUT=HEARTBEAT_MS[1])
         self.events = self._socket(zmq.PUB, SNDHWM=EVENT_HWM)
-        self.feeds = self._socket(zmq.XPUB, SNDHWM=FEED_HWM, XPUB_VERBOSE=1)
+        self.feeds = self._socket(zmq.XPUB, SNDHWM=FEED_HWM, XPUB_VERBOSE=1, XPUB_NODROP=1)
         self.pull = self._socket(zmq.PULL, RCVHWM=INGEST_HWM, MAXMSGSIZE=MAX_REQUEST)
         self.addr: dict[str, str] = {}
         try:
@@ -624,9 +638,17 @@ class Server:
             got = surface.take_feed(s.client)
             if got:
                 s.feed.update(got)
-            if s.joined and s.feed and (got or not s.told):
-                self._pub(self.feeds, s.topic + encode({"ids": s.feed}))
-                s.told = True
+                s.told = False
+            if s.joined and s.feed and not s.told:
+                s.told = self._feed(s)
+
+    def _feed(self, s: Session) -> bool:
+        """`s`'s feed sent whole; False when its subscriber's pipe is full."""
+        try:
+            self.feeds.send(s.topic + encode({"ids": s.feed}), self.zmq.NOBLOCK)
+        except self.zmq.Again:
+            return False
+        return True
 
     def _joins(self) -> None:
         """The feed subscriptions that arrived, at most `MAX_MESSAGES`: a
@@ -681,20 +703,25 @@ class Server:
             got = decode(body).get("lanes")
         except (ValueError, AttributeError, RecursionError):
             got = None
+        self._put(s, got, lanes)
+
+    def _put(self, s: Session, got: Any, lanes: Lanes) -> None:
+        """Session `s`'s ``lanes``, as a message says them, into `lanes`."""
         if not isinstance(got, dict) or len(got) > MAX_LANES:
             self.unread += 1
             return
         for name, said in got.items():
+            go = said is None or (isinstance(said, list) and len(said) == 2 and said[0] is None)
             if isinstance(said, list) and len(said) == 2:
                 v, at = _number(said[0]), said[1]
                 if at is not None:
                     at = _number(at)
                     if at is None:
-                        v = None
+                        v, go = None, False
             else:
                 v, at = _number(said), None
             # DEBT: ingest-lanes-by-session-id
-            if v is None or not lanes.put(s.ident, s.prefix, name, v, at):
+            if (v is None and not go) or not lanes.put(s.ident, s.prefix, name, v, at):
                 self.unread += 1
 
     def _pub(self, sock: Any, data: bytes) -> None:
@@ -737,6 +764,8 @@ class Server:
                          surface.share_picture(c, msg.get("kind"), msg.get("id", ""), msg.get("ids"),
                                                msg.get("page", 0)))
         elif op == "batch":
+            if "lanes" in msg and s.key and self.lanes is not None:
+                self._put(s, msg["lanes"], self.lanes)
             self._batch(s, ask, msg.get("batch"), clients)
         elif op == "keys":    # DEBT: panel-keys-read-in-step-2
             why = clients.keys(c, msg.get("keys"))
@@ -778,12 +807,19 @@ class Server:
         if role not in (ROLES if owner else self.roles):
             self._refuse(ident, ask, Refusal(ROLE, ROLE_WORDS.format(roles=", ".join(self.roles), role=role)))
             return
+        if instance is not None and msg.get("wait") is True:
+            prefix = f"{msg.get('name', '')}-{instance}"
+            for o in [o for o in self.sessions.values() if o.prefix == prefix and o.ident != ident]:
+                self.send(o.ident, {"op": "here"})     # one whose peer has gone ends here
+                if o.ident in self.sessions:
+                    self._refuse(ident, ask, Refusal(HELD, HELD_WORDS.format(prefix=prefix)))
+                    return
         old = self.sessions.get(ident)
         if old is not None:
             self._end(old, surface)
         build = msg.get("build")
-        # a panel's session lands through the meta controller's panel pointer, as the
-        # in-process panel's does; any other role's through a pointer of its own
+        # a panel's session lands through the meta controller's panel pointer; any
+        # other role's through a pointer of its own
         pointer = getattr(getattr(surface, "meta", None), "panel_pointer", None) if role == PANEL else None
         got = surface.hello(msg.get("name", ""), role, pointer=pointer,
                             refuse_questions=msg.get("refuse_questions") is True,
@@ -816,8 +852,11 @@ class Server:
             else:
                 held = {o.prefix for o in self.sessions.values() if o is not s}
                 s.prefix = name if name not in held else got.id
+            got.prefix = s.prefix
             welcome.update(ingest=self.addr["ingest"], ingest_key=s.key.decode(), scheme=lanes.scheme,
                            prefix=s.prefix, max_lanes=MAX_LANES, clock=time.monotonic())
+            if got.role == PLUGIN:
+                lanes.fader(ident)
         self.send(ident, welcome)
 
     def _batch(self, s: Session, ask: Any, doc: Any, clients: Any) -> None:

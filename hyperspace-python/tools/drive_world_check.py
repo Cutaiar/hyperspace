@@ -14,7 +14,9 @@ import os
 import shutil
 from pathlib import Path
 
+from hyperspace.library import LOADABLE
 from hyperspace.schema import SAVE_SCHEMA
+from hyperspace.surface import Command
 from hyperspace.ui import PAGE_KEYS
 
 OUT = Path(os.environ.get("WC_OUT", "/tmp/world-check"))
@@ -62,21 +64,27 @@ VARIANTS = [
 ]
 
 
-def script(d, panel):
-    lp = panel.library.loaded_patch
+def path_of(e, name):
+    """The saved patch `name`'s file."""
+    return str(e.host.meta.panel.loaded_patch.lib.path_of(LOADABLE, name))
+
+
+def script(d, panel, h):
     report = {}
     for name, note, graph, extra in VARIANTS:
-        # landed straight from the document (`LoadedPatch.load_doc`): no seed file
-        # is written into the library, so nothing of a real library is touched
+        # landed straight from the document (``patch_in``): no seed file is
+        # written into the library, so nothing of a real library is touched
         # but the three patches the save writes
-        missing = lp.load_doc({"schema": SAVE_SCHEMA, "name": name, "note": note,
-                               "graph": graph, "values": {**BASE, **extra, **POSE},
-                               "routes": [], "macros": {}})
+        doc = json.dumps({"schema": SAVE_SCHEMA, "name": name, "note": note, "graph": graph,
+                          "values": {**BASE, **extra, **POSE}, "routes": [], "macros": {}})
+        landed = yield from h.send(Command("patch_in", args={"patch": doc, "air": True}))
         yield from d.wait(10)
-        path = lp.save_as(f"{FOLDER}/{name}")
-        report[name] = {"missing": missing, "path": str(path)}
+        yield from h.send(Command("save_as", LOADABLE, {"name": f"{FOLDER}/{name}"}))
+        yield from d.wait(2)
+        path = yield from h.engine("path_of", f"{FOLDER}/{name}")
+        report[name] = {"landed": landed.results, "path": path}
         yield from d.wait(150)                  # screenshots of this one
-    lp.load(f"{FOLDER}/1 one shape")
+    yield from h.load(f"{FOLDER}/1 one shape")
     panel.go_page(PAGE_KEYS.index("hands"))     # Reset world: the grip's
     yield from d.wait(20)
     yield from d.click("world.reset", frames=10)

@@ -6,7 +6,7 @@ the sticks and the throttle, and a caption for each part.
     uv run python tools/flight_video.py RUN/ --telemetry RUN/telemetry.json --out flight.mp4
 
 `RUN` is app_driver's `--out` (its `frames.json` and `<window>/NNNNN.png`);
-the telemetry is what tools/drive_flight.py wrote: one row per app frame,
+the telemetry is what tools/drive_flight.py wrote: one row per engine frame,
 
     {"frame": n, "p": [x, y, z], "dist": r, "speed": v, "band": b,
      "ctl": {"roll", "pitch", "yaw", "throttle", "brake", "recall"}, "caption": "..."}
@@ -150,7 +150,8 @@ def main() -> None:
     ap.add_argument("run", type=Path)
     ap.add_argument("--telemetry", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--window", default="", help="the window to cut (default: the one with the most frames)")
+    ap.add_argument("--window", default="",
+                    help="the window to cut (default: of the engine's, the one with the most frames)")
     ap.add_argument("--fps", type=int, default=20)
     ap.add_argument("--frames-dir", type=Path, help="keep the composed pictures here")
     a = ap.parse_args()
@@ -158,6 +159,9 @@ def main() -> None:
     shots = json.loads((a.run / "frames.json").read_text())
     names = sorted({s["window"] for s in shots})
     if not a.window:
+        # the telemetry's frame numbers are the engine's, not the panel's (``controls``)
+        shots = [s for s in shots if s["window"] != "controls"]
+        names = sorted({s["window"] for s in shots})
         a.window = max(names, key=lambda n: sum(1 for s in shots if s["window"] == n))
     shots = [s for s in shots if s["window"] == a.window]
     tele = {r["frame"]: r for r in json.loads(a.telemetry.read_text())}

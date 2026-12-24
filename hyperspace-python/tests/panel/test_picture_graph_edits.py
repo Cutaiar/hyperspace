@@ -15,9 +15,10 @@ from support.ui_pane import _focus_rig, _spills, _st
 from support.ui_shell import frame, landed
 from support.ui_shell import rig as shell_rig  # noqa: F401
 from support.undo import settle
+from support.wire import heard
 
 from hyperspace import graph as G
-from hyperspace import graphview, ui_graph, ui_menu
+from hyperspace import graphview, ui_client, ui_graph, ui_menu
 from hyperspace.library import LOADABLE
 from hyperspace.params import key_ids
 from hyperspace.ui import PAGE_KEYS
@@ -63,10 +64,14 @@ def test_keying_a_node_is_one_undo_step_that_saves_and_reloads(edit_rig, shell_r
     frame(panel, "graph")
     view = ui_graph._state(panel)["view"]
 
-    def items_of(node):
+    def menu_of(node):
         m = ui_menu.Menu("t.menu")
         ui_graph.render_node_menu(panel, view.node(node), m)
         return m, {row.label: row for row in m.walk() if row.kind == ui_menu.ITEM}
+
+    def items_of(node):
+        """The node's menu as it opens, once what it reads is in."""
+        return heard(ui_client.of(panel), lambda: menu_of(node))
 
     m, items = items_of("render:scene")
     row = items[ui_graph.KEY_ITEM]

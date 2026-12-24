@@ -1,0 +1,48 @@
+== --still 0.02
+3602 frames at 60 fps, 60.03 s
+  repeat at    0.083 s: 1 frame
+  repeat at    0.150 s: 1 frame
+  repeat at    2.883 s: 2 frames
+  repeat at    4.417 s: 2 frames
+  repeat at    5.417 s: 1 frame
+  repeat at    7.050 s: 1 frame
+  repeat at    8.383 s: 1 frame
+  repeat at    8.950 s: 1 frame
+  repeat at   10.617 s: 1 frame
+  repeat at   11.483 s: 1 frame
+  repeat at   12.650 s: 2 frames
+  repeat at   13.783 s: 1 frame
+  repeat at   14.783 s: 1 frame
+  repeat at   15.983 s: 1 frame
+  repeat at   16.617 s: 1 frame
+  repeat at   17.117 s: 2 frames
+  repeat at   18.283 s: 1 frame
+  repeat at   18.750 s: 1 frame
+  repeat at   19.417 s: 1 frame
+  repeat at   20.050 s: 1 frame
+  … and 54 more repeats
+missing 0 frames in 0 gaps, repeated 96 in 74 runs
+== --still 0.1
+3602 frames at 60 fps, 60.03 s
+  repeat at    0.050 s: 7 frames
+  repeat at    2.883 s: 2 frames
+  repeat at    4.417 s: 2 frames
+  repeat at    5.417 s: 2 frames
+  repeat at    7.050 s: 1 frame
+  repeat at    8.383 s: 1 frame
+  repeat at    8.950 s: 2 frames
+  repeat at   10.617 s: 1 frame
+  repeat at   11.483 s: 1 frame
+  repeat at   12.650 s: 2 frames
+  repeat at   13.783 s: 2 frames
+  repeat at   14.783 s: 1 frame
+  repeat at   15.983 s: 1 frame
+  repeat at   16.617 s: 1 frame
+  repeat at   17.117 s: 2 frames
+  repeat at   18.283 s: 1 frame
+  repeat at   18.750 s: 2 frames
+  repeat at   19.417 s: 2 frames
+  repeat at   20.050 s: 1 frame
+  repeat at   20.117 s: 1 frame
+  … and 53 more repeats
+missing 0 frames in 0 gaps, repeated 125 in 73 runs

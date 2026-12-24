@@ -22,9 +22,6 @@ from hyperspace import (
     ui_kinect2,
 )
 
-# the pane reads its device in place, which a panel over the wire cannot
-pytestmark = pytest.mark.in_process  # DEBT: kinect-pane-device-object
-
 PANE_WINDOW = "kinect2.pane.test"
 OPEN = dict.fromkeys(("video", "restart", "reconnect", "led", "auto_exposure"), "")
 
@@ -158,9 +155,11 @@ def _with_trackers(dev):
     pt = peopletrack.PeopleTracker("room2", backend=lambda: "unused", start=False)
     joints = skeleton.figure(1.75, (0.0, -1.0, -0.5), mirror=True).astype(np.float32)
     pix = np.zeros((people.NP, 2), np.float32)
+    unseen = joints + np.float32(1.0)
+    unseen[0] = np.nan                                  # a joint never seen
     pt.people = (people.Person(1, joints, np.full(skeleton.NJ, 0.8, np.float32), 0.8, "tracking",
                                7, 1.0, 30, pix, True),
-                 people.Person(4, joints + np.float32(1.0), np.zeros(skeleton.NJ, np.float32), 0.3,
+                 people.Person(4, unseen, np.zeros(skeleton.NJ, np.float32), 0.3,
                                "coasting", 7, 1.0, 12, pix, True))
     pt.found, pt.ms, pt.device = 2, 6.4, "Neural Engine"
     dev.people_tracker = pt
@@ -214,6 +213,7 @@ def test_the_people_fold_asks_only_while_on_and_keeps_its_settings(
     assert pt.wanted
     text = "\n".join(shown)
     assert "#1" in text and "#4" in text and "coasting" in text and "Neural Engine" in text
+    assert "15 joints" in text and "14 joints" in text
     d.run(d.enter("kinect.people.max", 3))
     assert pt.settings.max_people == 3
     d.run(d.click("kinect.people.reset"), d.park())

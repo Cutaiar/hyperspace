@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
 """Screenshots of the control window, one per page of the panel.
 
-Runs the real app in-process for a few frames per page, cycling
-``ui.page``, and reads the control window's framebuffer back after each
-imgui render — so what lands in the output folder is exactly what the
-window shows. A panel exception is re-raised (the app's loop
-would otherwise swallow it into the hot-reload toast).
+Runs an engine and a panel process (`tools/app_driver.py`), cycles ``ui.page``
+and pictures the panel's window once each page has settled, so what lands in
+the output folder is exactly what the window shows. A script that fails, or a
+failure of its part in the engine, exits 1.
 
-  HYPERSPACE_HOME=$(mktemp -d) uv run python tools/control_shots.py \
-      [--mod | --bands | --hands] [--out <scratch>/control-shots]
+  uv run python tools/control_shots.py [--mod | --bands | --hands] \
+      [--out <scratch>/control-shots]
 
 The pictures land in ``--out``, else in a fresh temp folder; each path is
-printed as it is written.
+printed once the run is done. The home is a fresh temp one, or ``--home``'s.
 
 --mod holds a lane on a few params so the ghost markers show.
 --bands feeds the analyser a synthetic signal — a kick, a
@@ -19,51 +18,34 @@ sweeping tone, hat bursts — with the audio engine switched on, so the
 spectrogram fills and the legacy routes run live; adds a lane → band
 route so the matrix's live bars show; and shoots the default analyzer's
 pane on GRAPH (its node selected, as analyzer-editor.png) and the routing
-page after the meters have settled.
+page after the meters have settled. A home that lists no analyzer (a fresh
+one with no audio interface plugged in) has no route and no pane to show.
 --hands moves two synthetic hands — no SDK — through a
-HandsIO on the app's own setup and shoots the HANDS page.
+HandsIO on the engine's own setup and shoots the HANDS page.
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 import tempfile
-import traceback
 from pathlib import Path
 from types import SimpleNamespace
 
-import glfw
 import numpy as np
-from OpenGL import GL
-from PIL import Image
 
-from hyperspace import app, devices, hands, ui
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+from hyperspace import devices, hands
 from hyperspace.routing import Binding
 from hyperspace.ui import PAGE_KEYS
 
-OUT = (Path(sys.argv[sys.argv.index("--out") + 1]) if "--out" in sys.argv
-       else Path(tempfile.mkdtemp(prefix="hyperspace-control-shots-")))
-SETTLE = 12          # frames on a page before the shot (imgui needs a frame or two)
-MOD = "--mod" in sys.argv
-BANDS = "--bands" in sys.argv
-HANDS = "--hands" in sys.argv
+SETTLE = 30          # panel frames on a page before the shot
+FILL_S = 4.5         # seconds of sound pushed before the spectrogram is full
 MODULATED = {"shape.1.bright": 0.18, "shape.1.faces": 1.0, "shape.1.scale": 0.12,
              "pattern.1.mod.0": 0.3}
-
-state = {"frame": 0, "panel": None, "shot": None, "router": None, "t": 0.0}
-if HANDS:
-    SETTLE = 150
-    schedule = [(PAGE_KEYS.index("hands"), "hands"),
-                (PAGE_KEYS.index("routing"), "routing-gated")]
-elif BANDS:
-    # the ring holds 4 s of frame time: settle long enough to fill it
-    SETTLE = 600
-    schedule = [(PAGE_KEYS.index("graph"), "analyzer-editor"),
-                (PAGE_KEYS.index("routing"), "routing")]
-else:
-    schedule = list(enumerate(PAGE_KEYS))
-
-_draw = ui.Panel.draw
 
 
 class SynthHands:
@@ -130,101 +112,129 @@ def synth(t0: float, n: int, sr: float) -> np.ndarray:
     return (kick + sweep + hat + floor).astype(np.float64)
 
 
-def draw(self, dt, fps):
-    state["panel"] = self
-    n = state["frame"]
-    k = min(n // SETTLE, len(schedule) - 1)
-    self.go_page(schedule[k][0])
-    if BANDS and schedule[k][1] == "analyzer-editor" and n % SETTLE == 0:
-        lst = self.audio.controls()
-        if lst is not None:
-            self.select_graph_node(f"device:{lst.id}")
-    if HANDS and self.hand_settings is not None:
-        if not isinstance(getattr(self.hands, "source", None), SynthHands):
-            if self.hands is not None:      # a hands device open: drop the real tracker,
-                self.hands.close()          # the shots must not depend on a camera
-            self.hands = hands.HandsIO(self.hand_settings, source=SynthHands(), out=NullOut())
-            self._hands_sel = self.hands.axis("right.pitch")
-            a = self.hand_settings.axes[self._hands_sel]
-            a.curve, a.deadzone, a.attack, a.decay = 0.5, 0.08, 0.05, 0.3
-        # the HANDS page reads the tracker through the device registry, which
-        # lists no Leap (DEBT leap-not-listed): the synthetic tracker is listed
-        # as its hands device, never opened by it, and polled here
-        listed = self.client.api.devices
-        held = next((d for d in listed if d.kind == "hands"), None)
-        if held is None:
-            listed.devices.append(devices.HandsDevice("hands", {}, listed.ctx, io=self.hands))
-        else:
-            held.io = self.hands
-        self.hands.poll(1 / 60, self.midi, state["router"])
-        r = state["router"]
-        if r is not None and not any(b.when for b in r.table.bindings):
-            # just two hand routes, the same axis gated and not, so the
-            # shot shows the picker both ways instead of 13 band rows
-            for b in list(r.table.routes()):
-                r.table.remove(b)
-            y = self.hands.axis("right.y")
-            gate = self.hands.gate_lane("right", "index")
-            r.table.add(Binding(f"hand:{y}", "shape.1.bright", "push", 0.5,
-                                when=f"hand:{gate}"))
-            r.table.add(Binding(f"hand:{y}", "shape.1.speed", "push", 0.5))
-            self.router = r
-    if MOD:
+# ---- the engine's side ----
+
+def modulate(e):
+    """A lane's push held on each of `MODULATED`, every frame."""
+    while True:
+        reg = e.host.reg
         for pid, u in MODULATED.items():
-            if pid in self.reg:             # a node's params exist while its node does
-                self.reg[pid].modulate(u)
-        self.reg.apply()
-    if BANDS:
-        a = self.audio
-        if not a.on:
-            # no stream: the frame's step reads what is pushed into the ring
-            a._attach("mix", "synth", a.sr)
-            lst = a.controls()
-            if lst is not None:
-                lst.chain.warm = 0
-            r = state["router"]
-            if r is not None and lst is not None:
-                r.table.add(Binding(f"lane@{lst.id}:1", "shape.1.speed", "push", 0.25))
-                self.router = r
-        a._bus.push(synth(state["t"], int(a.rate / 60) + 64, a.rate))
-        state["t"] += 1 / 60
-    try:
-        _draw(self, dt, fps)
-    except Exception:  # noqa: BLE001 — surface it, the loop would swallow it
-        traceback.print_exc()
-        raise SystemExit(1)
-    state["shot"] = schedule[k][1] if n % SETTLE == SETTLE - 1 else None
-    state["frame"] = n + 1
+            if pid in reg:              # a node's params exist while its node does
+                reg[pid].modulate(u)
+        reg.apply()
+        yield
 
 
-class ShotRenderer(app.ControlRenderer):
-    def render(self, draw_data):
-        super().render(draw_data)
-        name = state["shot"]
-        if name is None:
-            return
-        w, h = glfw.get_framebuffer_size(self.window)
-        raw = GL.glReadPixels(0, 0, w, h, GL.GL_RGB, GL.GL_UNSIGNED_BYTE)
-        px = np.frombuffer(raw, dtype=np.uint8).reshape(h, w, 3)[::-1]
-        OUT.mkdir(parents=True, exist_ok=True)
-        path = OUT / f"{name}{'-mod' if MOD else ''}.png"
-        Image.fromarray(px).save(path, optimize=True)
+def sound(e):
+    """The synthetic signal pushed into the analyzers' ring every frame."""
+    a = e.host.audio
+    if not a.on:
+        # no stream: the frame's step reads what is pushed into the ring
+        a._attach("mix", "synth", a.sr)
+        lst = a.controls()
+        if lst is not None:
+            lst.chain.warm = 0
+            e.host.router.table.add(Binding(f"lane@{lst.id}:1", "shape.1.speed", "push", 0.25))
+    t = 0.0
+    while True:
+        a._bus.push(synth(t, int(a.rate / 60) + 64, a.rate))
+        t += 1 / 60
+        e.state.sound_s = t
+        yield
+
+
+def filled(e):
+    """Wait for `FILL_S` of sound; the default analyzer's id, or None."""
+    while getattr(e.state, "sound_s", 0.0) < FILL_S:
+        yield
+    lst = e.host.audio.controls()
+    return None if lst is None else lst.id
+
+
+def move_hands(e):
+    """Two synthetic hands on the engine's own setup, listed as its hands
+    device and polled every frame; two routes from one of them, one gated."""
+    devs, router = e.host.devices, e.host.router
+    settings = devs.ctx.hand_settings
+    io = hands.HandsIO(settings, source=SynthHands(), out=NullOut())
+    axis = io.axis("right.pitch")
+    a = settings.axes[axis]
+    a.curve, a.deadzone, a.attack, a.decay = 0.5, 0.08, 0.05, 0.3
+    # the registry lists no Leap (DEBT leap-not-listed): the synthetic tracker
+    # is listed as its hands device, never opened by it, and polled here
+    held = next((d for d in devs.devices if d.kind == "hands"), None)
+    if held is None:
+        devs.devices.append(devices.HandsDevice("hands", {}, devs.ctx, io=io))
+    else:
+        held.io = io
+    # just two hand routes, the same axis gated and not, so the shot shows
+    # the picker both ways instead of every band row
+    for b in list(router.table.routes()):
+        router.table.remove(b)
+    y = io.axis("right.y")
+    gate = io.gate_lane("right", "index")
+    router.table.add(Binding(f"hand:{y}", "shape.1.bright", "push", 0.5, when=f"hand:{gate}"))
+    router.table.add(Binding(f"hand:{y}", "shape.1.speed", "push", 0.5))
+    e.state.hands = io
+    return axis
+
+
+def poll_hands(e):
+    while True:
+        e.state.hands.poll(1 / 60, e.host.devices.adapter("midi"), e.host.router)
+        yield
+
+
+# ---- the panel's side ----
+
+def shots(mod: bool, bands: bool, hands_shot: bool):
+    """The panel script for these flags."""
+    if hands_shot:
+        schedule = [("hands", "hands"), ("routing", "routing-gated")]
+    elif bands:
+        schedule = [("graph", "analyzer-editor"), ("routing", "routing")]
+    else:
+        schedule = [(key, key) for key in PAGE_KEYS]
+
+    def script(d, panel, h):
+        if mod:
+            h.start("modulate")
+        analyzer = None
+        if bands:
+            h.start("sound")
+            analyzer = yield from h.engine("filled")
+            if analyzer is None:
+                print("no analyzer listed: analyzer-editor.png shows none, and no lane is routed")
+        if hands_shot:
+            panel._hands_sel = yield from h.engine("move_hands")
+            h.start("poll_hands")
+        for key, name in schedule:
+            panel.go_page(PAGE_KEYS.index(key))
+            if name == "analyzer-editor" and analyzer is not None:
+                panel.select_graph_node(f"device:{analyzer}")
+            yield from d.wait(SETTLE)
+            yield from h.shot(f"{name}{'-mod' if mod else ''}")
+            yield
+    return script
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--mod", action="store_true")
+    ap.add_argument("--bands", action="store_true")
+    ap.add_argument("--hands", action="store_true")
+    ap.add_argument("--out", type=Path, help="default: a fresh temp folder")
+    ap.add_argument("--home", type=Path, help="a home to use (default: a fresh temp folder)")
+    a = ap.parse_args()
+    out = a.out or Path(tempfile.mkdtemp(prefix="hyperspace-control-shots-"))
+
+    import app_driver
+
+    code = app_driver.run(Path(__file__), out, every=10**9, home=a.home, script=shots(a.mod, a.bands, a.hands))
+    for path in sorted(out.glob("*.png")):
         print(f"wrote {path}")
-
-
-class ShotRouter(app.Router):
-    """The app's router, caught on construction so --bands can reach it."""
-
-    def __init__(self, *a, **kw):
-        super().__init__(*a, **kw)
-        state["router"] = self
+    return code
 
 
 if __name__ == "__main__":
-    ui.Panel.draw = draw    # DEBT: tools-drive-in-process-panel
-    app.ControlRenderer = ShotRenderer
-    app.Router = ShotRouter
-    import os
-
-    os.environ["HYPERSPACE_FRAMES"] = str(SETTLE * len(schedule) + 2)
-    app.main([])                         # the flags above are this tool's, not the app's
+    sys.exit(main())

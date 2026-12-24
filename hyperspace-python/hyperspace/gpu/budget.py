@@ -31,7 +31,6 @@ BUDGETS: dict[str, float] = {
     "setters": 3.0,    # the scene-setter slot: the devices (1.0) and the control server's clients (2.0) (step 2)
     "pass": 1.5,       # media, macros, undo, modulate, apply, sinks, the world (steps 2–13a)
     "render": 5.0,     # the render graph, recorded (step 14)
-    "panel": 4.0,      # a panel drawn in the engine's process (step 15)
     "deferred": 2.0,   # deferred GPU work (`defer.Deferred`), in what was left
 }
 IDLE = frozenset({"swap"})     # stages that wait for the display, not work: no budget, no pressure

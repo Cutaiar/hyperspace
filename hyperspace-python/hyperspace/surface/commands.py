@@ -51,7 +51,9 @@ The verbs and their arguments (`VERBS`):
   (`learns`), each a batch of its own, in the ``panel`` role alone.
 - ``request``: Kinect `id` (a device's role) asked for ``kind`` with
   ``value`` where it takes one; ``place``: its ``near``, ``far``,
-  ``centre``, ``step`` or ``mirror`` for this run. A Kinect's verbs
+  ``centre``, ``step`` or ``mirror`` for this run; ``fit``: its body fit's
+  ``weights``, ``iterations``, ``height`` or ``reseed``; ``people``: its
+  people tracker's ``most``, ``cut``, ``cut_far`` or ``forget``. A Kinect's verbs
   (`kinects`), each a batch of its own, in the ``panel`` role alone.
 - ``move_player``: player `id` (its number) to ``duty``; ``register``: it
   holds ``role``. The players' verbs (`players`), each a batch of its own,
@@ -152,14 +154,23 @@ The verbs and their arguments (`VERBS`):
   A graph verb.
 - ``save_patch``: group `id` of the loadable patch written as the library's
   patch ``name`` with ``note``, its layout the client's ``layout`` (``{node
-  id: [x, y]}``, null where it has none): the group then names the patch
+  id: [x, y]}``, null where it has none) over the map ``token`` and
+  ``serial`` name, written only while the loaded patch's map is still that
+  one (neither: the map as the save finds it): the group then names the patch
   (`patching`, which says what it does). A graph verb, the ``panel`` role's
+  alone.
+- ``keep_layout`` (``token``, ``serial``, ``layout``), named by no id: a
+  panel's own positions over one of its deck's layout maps, kept for the
+  saves no client asks for (`patching`); no undo step, the ``panel`` role's
   alone.
 - ``load`` (``name``), ``step`` (``by``, 1 or −1), ``reset``, ``new`` (``at``,
   where its nodes are laid out), ``save`` and ``save_as`` (``name``): the
   library's verbs on the group `id` names, each a batch of its own; those
   that load take ``air``, and ``load`` takes ``off_air``, the deck off air by
   the meta controller's road (`library`, which says what each does).
+  ``save``, ``save_as`` and ``save_new`` take ``layout``, ``token`` and
+  ``serial``, the saving client's positions and the map they are over, as
+  ``save_patch``'s.
 - ``rename_patch`` (``name``, ``to``), ``trash`` (``name``), ``move_patch``
   (``name``, ``folder``) and ``save_new`` (``name``, ``folder``) on the group
   `id` names; ``restore``, the trashed file `id` names; ``empty_trash``,
@@ -269,21 +280,22 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "spawn": ((), ("at", "into")),
     "add_node": ((), ("of", "at", "into", "inlet")),
     "set_node": (("draw", "blend", "device", "key"), ()),
-    "save_patch": ((), ("name", "note", "layout")),
+    "save_patch": ((), ("name", "note", "layout", "token", "serial")),
+    "keep_layout": ((), ("token", "serial", "layout")),
     "select": ((), ()),
     "answer": ((), ("choice", "sides")),
     "load": ((), ("name", "air", "off_air")),
     "step": ((), ("by", "air")),
     "reset": ((), ("air",)),
     "new": ((), ("at", "air")),
-    "save": ((), ()),
-    "save_as": ((), ("name",)),
+    "save": ((), ("layout", "token", "serial")),
+    "save_as": ((), ("name", "layout", "token", "serial")),
     "rename_patch": ((), ("name", "to")),
     "trash": ((), ("name",)),
     "restore": ((), ()),
     "empty_trash": ((), ()),
     "move_patch": ((), ("name", "folder")),
-    "save_new": ((), ("name", "folder")),
+    "save_new": ((), ("name", "folder", "layout", "token", "serial")),
     "retake": ((), ()),
     "launch_opens": ((), ("opens",)),
     "arm": ((), ("want",)),
@@ -295,6 +307,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "complete": ((), ("source",)),
     "request": ((), ("kind", "value")),
     "place": ((), ("near", "far", "centre", "step", "mirror")),
+    "fit": ((), ("weights", "iterations", "height", "reseed")),
+    "people": ((), ("most", "cut", "cut_far", "forget")),
     "crop": ((), ("quads",)),
     "picture": ((), ("show",)),
     "cloud_device": (("device",), ()),
@@ -373,7 +387,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
-KINECT_VERBS = ("request", "place")
+KINECT_VERBS = ("request", "place", "fit", "people")
 # the players' moves (`players`)
 PLAYER_VERBS = ("move_player", "register")
 # an analyzer's bands (`analyzers`)
@@ -397,6 +411,7 @@ NODE_MODE_VERBS = ("enter_node_mode", "leave_node_mode")
 BLOB_VERBS = ("patch_out", "patch_in")
 NO_ID = ("undo", "redo", "select", "disarm", "dismiss", "link", "find_ndi", "record_as",
          "empty_trash", "pick", "complete", "group", "leave", "crossfade", "copy_on_air",
+         "keep_layout",
          *SOURCE_VERBS, *BLOB_VERBS)
 ALONE = ("undo", "redo", "answer", "link", *LEARN_VERBS, *KINECT_VERBS, *PLAYER_VERBS,
          *DEVICE_VERBS, *DISPLAY_VERBS,
@@ -428,7 +443,8 @@ NEEDS: dict[str, tuple[str, ...]] = {"ramp": ("over",), "wire": ("from",), "answ
                                      "save_patch": ("name",),
                                      "load": ("name",), "step": ("by",), "save_as": ("name",),
                                      "rename_patch": ("name", "to"), "trash": ("name",),
-                                     "move_patch": ("name", "folder"), "save_new": ("name",),
+                                     "move_patch": ("name", "folder"),
+                                     "keep_layout": ("token", "serial", "layout"),
                                      "launch_opens": ("opens",),
                                      "choose": ("name",), "create": ("name",), "append": ("name",),
                                      "remove": ("at", "name"), "dwell": ("at", "name", "value"),

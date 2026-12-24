@@ -1183,7 +1183,7 @@ def setup(panel, st: dict) -> None:
     instead), what a launch opens, a meta controller save that failed, the
     panel process's line (a crashed one is a loud line instead) and config's
     notes."""
-    from . import ui, ui_client, ui_knob_lab, ui_nav
+    from . import navtable, ui, ui_client, ui_knob_lab, ui_nav
     rel = st.get("reload")
     title = "Setup & files" + (f" · hot reload {rel['status'] or 'watching'}"
                                if rel is not None else "")
@@ -1191,7 +1191,7 @@ def setup(panel, st: dict) -> None:
                                    "###system.setup"):
         return
     ui_nav.check(panel, "ui.cheatsheet")
-    ui.beside(ui.check_w(ui_nav.TARGETS["ui.desk"].label))
+    ui.beside(ui.check_w(navtable.TARGETS["ui.desk"].label))
     ui_nav.check(panel, "ui.desk")
     ui_nav.check(panel, "ui.pad_diagram")
     ui.beside(110)

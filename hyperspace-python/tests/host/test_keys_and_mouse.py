@@ -19,6 +19,7 @@ from hyperspace.control import Control
 from hyperspace.deck import MOUSE
 from hyperspace.params import Registry, build_registry
 from hyperspace.render import ViewState
+from hyperspace.routing import Binding
 
 OCT = tapers.OCT                                   # T_DEPTH: detents per octave of (depth − 1)
 
@@ -73,40 +74,28 @@ def _frames(reg, p, offset: float, n: int, move) -> None:
 
 # ---- the keys
 
-def test_keys_fire_on_the_edge_from_either_window_with_their_modifiers_unless_imgui_is_typing(fake):
+def test_keys_fire_on_the_edge_from_any_render_window_with_their_modifiers(fake):
     g = app.glfw
-    keys = app.Keys("render", "ctrl")
+    keys = app.Keys("render", ["out2"])
     assert not keys.pressed(g.KEY_B)
     fake.keys.add(("render", g.KEY_B))
     assert keys.pressed(g.KEY_B)
     assert not keys.pressed(g.KEY_B) and keys.down(g.KEY_B)   # held, not re-fired
     fake.keys.clear()
     assert not keys.pressed(g.KEY_B)
-    # the control window counts too — but not while imgui owns the keyboard
-    fake.keys.add(("ctrl", g.KEY_B))
-    keys.typing = True
-    assert not keys.pressed(g.KEY_B)
-    keys.typing = False
-    assert not keys.pressed(g.KEY_B)            # the field's press is no edge once it lets go
-    fake.keys.clear()
-    assert not keys.pressed(g.KEY_B)
-    fake.keys.add(("ctrl", g.KEY_B))
+    fake.keys.add(("out2", g.KEY_B))                          # a later output's window counts too
     assert keys.pressed(g.KEY_B)
-    # Tab is read while a text field is typed into, though not in a menu's search
-    fake.keys.add(("ctrl", g.KEY_TAB))
-    keys.typing = keys.menu = True
-    assert not keys.pressed(g.KEY_TAB)
+    # the control window's keys are its panel's to say (`ui_keys`), never read here
     fake.keys.clear()
-    keys.menu = False
-    assert not keys.pressed(g.KEY_TAB)
-    fake.keys.add(("ctrl", g.KEY_TAB))
-    assert keys.pressed(g.KEY_TAB)
+    keys = app.Keys("render")
+    fake.keys.add(("ctrl", g.KEY_B))
+    assert not keys.pressed(g.KEY_B) and not keys.down(g.KEY_B)
 
-    # the modifiers the table spells, read from either window
+    # the modifiers the table spells, read from any render window
     fake.keys.clear()
-    keys = app.Keys("render", "ctrl")
+    keys = app.Keys("render", ["out2"])
     assert not keys.shift() and not keys.super() and not keys.control()
-    fake.keys.add(("ctrl", g.KEY_RIGHT_SHIFT))
+    fake.keys.add(("out2", g.KEY_RIGHT_SHIFT))
     fake.keys.add(("render", g.KEY_LEFT_SUPER))
     assert keys.shift() and keys.super() and not keys.control()
     fake.keys.add(("render", g.KEY_RIGHT_CONTROL))
@@ -121,7 +110,7 @@ def test_a_keys_hold_time_reads_the_frames_clock(fake):
     """held() is measured on the `now` the loop hands it, not a clock of
     its own: the same instant every other frame reader sees."""
     g = app.glfw
-    keys = app.Keys("render", "ctrl")
+    keys = app.Keys("render")
     assert keys.held(g.KEY_UP, 10.0) == 0.0
     fake.keys.add(("render", g.KEY_UP))
     assert keys.held(g.KEY_UP, 10.0) == 0.0          # the press frame
@@ -145,50 +134,67 @@ def test_no_bare_key_quits_and_cmd_r_restarts_and_claims_rs_edge():
     log: list[str] = []
     for key in (g.KEY_ESCAPE, g.KEY_Q):
         h = _host(log, pressed={key})
-        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+        app.frame(h, now=1.0, dt=1 / 60)
         assert "quit" not in log, key                           # no footgun
         log.clear()
     # and Q is free for a row of the table, as any other letter is
     assert "Q" not in app.LOOP_KEYS
     h = _host(log, pressed={g.KEY_R})
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    app.frame(h, now=1.0, dt=1 / 60)
     assert "restart" not in log and h.reg.fired == []           # the loop leaves R alone…
     assert h.keys.pressed(g.KEY_R)                               # …its edge is the table's
     log.clear()
     h = _host(log, pressed={g.KEY_R}, super_=True)
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    app.frame(h, now=1.0, dt=1 / 60)
     assert log.count("restart") == 1 and h.reg.fired == []
     assert log.index("restart") < log.index("router.keys")
     assert not h.keys.pressed(g.KEY_R)                           # claimed before the table
     log.clear()
     h = _host(log)
-    h.panel.restart_requested = True
-    app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-    assert log[-1] == "restart" and h.panel.restart_requested is False
+    h.stage.restart()                                           # app.restart, the panel's button
+    app.frame(h, now=1.0, dt=1 / 60)
+    assert log[-1] == "restart" and h.stage.restart_requested is False
 
 
-def test_cmd_brackets_walk_the_pages_visited():
-    """⌘[ / ⌘] walk `ui.PageHistory` as a browser's back and forward do:
-    a visit made after going back drops the forward run."""
+def test_the_panels_chords_in_a_render_window_are_claimed_from_the_table():
+    """⌘V and ⌘[ / ⌘] are the panel's chords: pressed with ⌘ in a render
+    window their edges are taken before the table's rows, so brightness (the
+    bare [ ]) never hears them; bare, they are the table's."""
     g = app.glfw
-    log: list[str] = []
-    h = _host(log)
-    for page in (4, 8):                     # the rail: view → camera → routing
-        h.panel.page = page
-        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+    for key in (g.KEY_V, g.KEY_LEFT_BRACKET, g.KEY_RIGHT_BRACKET):
+        for sup in (True, False):
+            h = _host([], pressed={key}, super_=sup)
+            app.frame(h, now=1.0, dt=1 / 60)
+            assert h.keys.pressed(key) is not sup, (key, sup)
 
-    def press(key: int) -> int:
-        h.keys.super = lambda: True
-        h.keys.pressed = lambda k: k == key
-        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
-        return h.panel.page
-    assert press(g.KEY_LEFT_BRACKET) == 4
-    assert press(g.KEY_LEFT_BRACKET) == 1
-    assert press(g.KEY_LEFT_BRACKET) == 1           # the oldest: nothing further back
-    assert press(g.KEY_RIGHT_BRACKET) == 4
-    h.panel.page = 2                                # a new visit…
-    assert press(g.KEY_RIGHT_BRACKET) == 2          # …and routing is no longer forward
-    assert press(g.KEY_LEFT_BRACKET) == 4
+
+def test_a_panels_chord_in_a_render_window_is_never_the_bare_keys_row_with_no_panel_attached(rig):
+    """⌘K is the panel's command palette: pressed in a render window with no
+    panel saying its rows, it leaves the table's bare K alone."""
+    g = app.glfw
+    rig.one.router.table.add(Binding("key:K", "shape.1.points", "toggle"))
+    was = rig.one.reg["shape.1.points"].value
+    for sup, fires in ((True, False), (False, True)):
+        h = _host([], pressed={g.KEY_K}, super_=sup)
+        h.stage.nav_chords = [("K", frozenset({"SUPER"}))]
+        h.router.keys = rig.one.router.keys
+        app.frame(h, now=1.0, dt=1 / 60)
+        assert (rig.one.reg["shape.1.points"].value != was) is fires, sup
+
+
+def test_the_rows_a_panel_says_stand_in_place_of_the_ones_read_at_launch(rig):
+    """A panel started after a row left ``navigation.json`` says its rows
+    without it: the engine's bare key fires with that modifier held again."""
+    g = app.glfw
+    assert [b.target for b in rig.one.router.table.of("key") if b.source == "key:P"] == ["shape.1.points"]
+    was = rig.one.reg["shape.1.points"].value
+    h = _host([], pressed={g.KEY_P})
+    h.keys.shift = lambda: True
+    h.stage.nav_chords = [("P", frozenset({"SHIFT"}))]
+    h.keys.panel_chords = [("P", frozenset({"SUPER"}))]
+    h.router.keys = rig.one.router.keys
+    app.frame(h, now=1.0, dt=1 / 60)
+    assert rig.one.reg["shape.1.points"].value != was
 
 
 @pytest.mark.parametrize("performer", [True, False], ids=["performer", "no-performer"])

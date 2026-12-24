@@ -1,0 +1,2 @@
+harness: {"chord": "cmd+z", "frame_ms": 16.7}
+harness: {"chord": "cmd+shift+z", "frame_ms": 43.6}

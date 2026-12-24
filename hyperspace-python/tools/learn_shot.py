@@ -32,6 +32,7 @@ from imgui_bundle import imgui, implot
 from imgui_bundle.python_backends.glfw_backend import GlfwRenderer
 from OpenGL import GL
 from PIL import Image
+from support.local_client import local_client
 
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.routing import Binding
@@ -76,6 +77,7 @@ def main() -> None:
     panel.clock, panel.router, panel.learn, panel.view = r.clock, r.router, r.learn, r.view
     panel.hands, panel.hand_settings, panel.output = r.hands_io, r.settings, r.output
     panel.midi = r.midi
+    local_client(panel)
     if page == "shape":                     # the shape's panel: its node selected
         panel.select_graph_node("render:shape.1")
     else:

@@ -214,18 +214,16 @@ def test_a_front_request_is_sent_on_to_a_running_panel_alone():
     assert r.w.front()
     r.w.step()
     assert r.signals == [(1000, panelwatch.FRONT_SIGNAL)]
-    assert not Watch(panelwatch.HERE).front()
+    assert not Watch(panelwatch.NONE).front()
 
 
 def test_where_no_process_is_watched_nothing_starts_and_a_restart_says_why():
-    for mode, words in ((panelwatch.HERE, panelwatch.NO_PROCESS_WORDS),
-                        (panelwatch.NONE, panelwatch.NO_PANEL_WORDS)):
-        w = Watch(mode, spawn=lambda *a, **k: pytest.fail("started"))
-        w.start()
-        assert w.restart() == words and w.thread is None
-        got = w.read()
-        assert got["mode"] == mode and got["state"] == mode and not got["bad"]
-        w.close()
+    w = Watch(panelwatch.NONE, spawn=lambda *a, **k: pytest.fail("started"))
+    w.start()
+    assert w.restart() == panelwatch.NO_PANEL_WORDS and w.thread is None
+    got = w.read()
+    assert got["mode"] == got["state"] == panelwatch.NONE and not got["bad"]
+    w.close()
 
 
 def test_the_frame_moves_what_the_thread_saw_onto_the_event_feed_and_the_log():
@@ -294,9 +292,9 @@ def test_panel_restart_asks_then_waits_until_its_own_restart_is_carried_out(caps
 
 def test_panel_restart_refused_or_gone_again_is_said_and_exits_1(capsys, monkeypatch):
     monkeypatch.setattr(cli, "PANEL_LOOK_S", 0.0)
-    no = cli.wire().EngineError("refused", panelwatch.NO_PROCESS_WORDS)
+    no = cli.wire().EngineError("refused", panelwatch.NO_PANEL_WORDS)
     assert cli.panel_restart(FakeEngine([no])) == cli.REFUSED
-    assert panelwatch.NO_PROCESS_WORDS in capsys.readouterr().err
+    assert panelwatch.NO_PANEL_WORDS in capsys.readouterr().err
     eng = FakeEngine([{"state": "running", "asked": 1, "answered": 0, "line": ""},
                       {"state": "waiting", "asked": 1, "answered": 1, "line": "crashed (exit 1)"}])
     assert cli.panel_restart(eng) == cli.REFUSED
@@ -359,10 +357,18 @@ def test_the_engine_and_the_app_take_the_panels_place_alike():
     from hyperspace import app
 
     assert app._args(["--no-panel"]).panel == panelwatch.NONE
-    assert app._args([]).panel == panelwatch.DEFAULT_MODE == panelwatch.HERE
-    assert app._args(["--engine", "--panel", "process"]).panel == panelwatch.PROCESS
+    plain = app._args([])
+    assert plain.panel == panelwatch.DEFAULT_MODE == panelwatch.PROCESS
+    assert plain.engine                                   # its panel finds the engine's folder
+    assert app._args(["--panel", "process"]).engine
     with pytest.raises(SystemExit):
-        app._args(["--panel", "process"])                 # its panel finds the engine's folder
+        app._args(["--panel", "here"])                    # the engine draws no panel
+    assert app._args(["--no-panel"]).engine is False
+    windowless = app._args(["--engine", "--no-window"])
+    assert windowless.panel == panelwatch.NONE            # no window shown: no panel started either
+    assert app._args(["--engine", "--no-window", "--panel", "process"]).panel == panelwatch.PROCESS
+    with pytest.raises(SystemExit):
+        app._args(["--no-window"])                        # the engine's alone
 
 
 def test_hyperspace_panel_restarts_a_supervised_panel_else_runs_one_here(monkeypatch):
@@ -399,6 +405,26 @@ def test_engine_start_hands_the_panels_place_to_the_engine(monkeypatch, tmp_path
     monkeypatch.setattr(cli.daemon, "holder", lambda base: None)
     cli.start(tmp_path, no_window=True, wait=1.0, panel=panelwatch.NONE)
     assert started[0][-3:] == ["--no-window", "--panel", "none"]
+
+
+def test_a_stop_of_the_panel_fits_inside_the_engines_hard_deadline_on_its_quit():
+    from hyperspace import app
+
+    assert panelwatch.BYE_S + panelwatch.TERM_S < app.QUIT_HARD_S
+
+
+def test_a_laptop_engine_starts_its_panel_with_laptop_and_the_panel_leaves_the_kept_place(tmp_path):
+    from hyperspace import panelmain, placement
+
+    assert panelwatch.command_for("/x/control", laptop=True)[-1] == "--laptop"
+    assert "--laptop" not in panelwatch.command_for("/x/control")
+    scr = [placement.Screen("Built-in", 0, 0, 1728, 1117, (0, 38, 1728, 1079))]
+    kept = (900, 300, 700, 600)
+    placement.save(tmp_path, kept, [], scr)
+    assert panelmain.placed(tmp_path, scr)[0] == kept                    # a show's launch uses it
+    laptop, _ = panelmain.placed(tmp_path, scr, laptop=True)
+    assert laptop != kept                                                # a laptop run does not
+    assert panelmain._args(["--laptop"]).laptop and not panelmain._args([]).laptop
 
 
 class _Reloader:
@@ -442,11 +468,31 @@ def test_a_panel_process_takes_in_a_saved_panel_module_and_says_a_save_that_does
     assert host.panel.hot_error == "panel.draw: KeyError: 'x'"          # a page's own error stays
 
 
+def test_a_panel_process_re_classes_its_session_and_its_side_of_the_wire(tmp_path):
+    """The session's `Client` is told from a read's arguments by its class, so it
+    is swapped with the wire's classes."""
+    from types import SimpleNamespace as NS
+
+    from hyperspace import panelmain
+    from hyperspace.surface.clients import Client
+
+    host = panelmain.PanelHost(tmp_path)
+    me, conn, api, device = Client("panel", "panel"), NS(), NS(), NS()
+    host.conn, host.api = conn, api
+    client = NS(targets=list, me=me, device=device)
+    host.panel = NS(hot_error="")
+    host.panel.__dict__["client"] = client
+    got = host.targets()
+    assert (me, "surface.clients", "Client") in got
+    for held in (conn, api, device):
+        assert (held, "surface.wire.remote", "SimpleNamespace") in got
+
+
 def test_a_panel_process_re_classes_its_key_reader_rows_and_layout_and_builds_the_panel_as_reloaded(
         tmp_path, monkeypatch):
     from types import SimpleNamespace as NS
 
-    from hyperspace import panelmain, ui, ui_client, ui_keys, ui_nav
+    from hyperspace import navtable, panelmain, ui, ui_client, ui_keys
 
     host = panelmain.PanelHost(tmp_path)
     host.reader = ui_keys.Reader(None, get_key=lambda w, k: 0)
@@ -455,22 +501,22 @@ def test_a_panel_process_re_classes_its_key_reader_rows_and_layout_and_builds_th
     assert ui_client.PanelClient.targets(held) == [(held, "ui_client", "PanelClient"),
                                                    (layout, "ui_client", "Layout")]
     client = NS(targets=lambda: [("client", "ui_client", "PanelClient"), (layout, "ui_client", "Layout")])
-    nav = ui_nav.Table.load(None)
+    nav = navtable.Table.load(None)
     host.panel = NS(hot_error="")
     host.panel.__dict__.update(client=client, nav=nav)
     got = host.targets()
     assert (host.reader, "ui_keys", "Reader") in got and (layout, "ui_client", "Layout") in got
-    assert (nav, "ui_nav", "Table") in got and all((r, "ui_nav", "Row") in got for r in nav.rows)
+    assert (nav, "navtable", "Table") in got and all((r, "navtable", "Row") in got for r in nav.rows)
 
     class Reloaded(ui.Panel):           # `ui` as a reload before the first connection leaves it
         pass
     monkeypatch.setattr(ui, "Panel", Reloaded)
     built = []
     monkeypatch.setattr(Reloaded, "__init__", lambda self, *a, **k: built.append(type(self)))
-    monkeypatch.setattr(panelmain.Connection, "connect", classmethod(lambda cls, *a, **k: NS(
+    monkeypatch.setattr(panelmain.remote.Connection, "connect", classmethod(lambda cls, *a, **k: NS(
         id="panel", role="panel", welcome={}, reads=frozenset())))
-    monkeypatch.setattr(panelmain, "RemoteSurface", lambda conn, pics: NS(say_frames=lambda doc: None))
-    monkeypatch.setattr(panelmain, "RemoteDevice", lambda conn: NS())
+    monkeypatch.setattr(panelmain.remote, "RemoteSurface", lambda conn, pics: NS(say_frames=lambda doc: None))
+    monkeypatch.setattr(panelmain.remote, "RemoteDevice", lambda conn: NS())
     monkeypatch.setattr(panelmain.ui_client, "PanelClient", lambda *a, **k: NS())
     fresh = panelmain.PanelHost(tmp_path)
     monkeypatch.setattr(fresh.times, "wrap", lambda *a, **k: None)

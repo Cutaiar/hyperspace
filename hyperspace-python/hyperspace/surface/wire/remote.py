@@ -8,16 +8,32 @@
     while drawing:
         api.tick()                                 # once a panel frame, before the panel draws
         panel.draw(dt, fps)
+        api.flush()                                # the frame's first asks, sent
 
-**Reads.** A `Surface` read the panel makes (`RemoteSurface.<name>`, each a
-name the welcome lists, `server.READS`) is answered from a read-through
-mirror: the first time a read (its name and arguments) is asked it waits for
-its answer, a round trip; from then on it returns the last answer at once,
-and every read asked in a panel frame is asked again together, in one
-``read`` request, at the next `tick`. One request is in flight at a time: a
-frame whose `tick` finds the last still unanswered sends none, and its reads
-are asked with the next. So a panel frame costs at most about one round trip
-in steady state, and a value is a frame or two old.
+**The panel never waits while it draws.** A `Surface` read the panel makes
+(`RemoteSurface.<name>`, each a name the welcome lists, `server.READS`) is
+answered at once from a read-through mirror. A read the mirror lacks (its
+name and arguments asked for the first time, or asked again after it
+lapsed) answers "not yet" (`not_yet`, a `Refusal` coded
+`refusal.NOT_YET`), which `ui_client.PanelClient` hands its pages as
+nothing to draw (a param as a placeholder view); every read a frame
+answered so is asked in one ``read`` request when the frame is drawn
+(`flush`), with what is read ahead beside them, so the engine answers them
+in its next control slot and the panel's next frame draws them. One such
+request is in flight at a time; the reads a frame asks while one is on its
+way go with the next. The only reads that wait for their answer are those
+asked at once on purpose: `read_now`, as a form or dialog opens or as a
+click or key press decides by a read the mirror lacks
+(`ui_client.PanelClient._acted`); `files` (`AT_ONCE`), as a file dialog
+opens; and a read a batch reply's follow-up makes (`Connection.answering`),
+which reads what that landing wrote.
+
+**Refreshing.** From its first answer on, a read returns the last answer
+at once, and every read asked in a panel frame is asked again together, in
+one ``read`` request, at the next `tick`. One refresh is in flight at a
+time: a frame whose `tick` finds the last still unanswered sends none, and
+its reads are asked with the next. So a warm panel frame costs at most
+about one round trip and a value is a frame or two old.
 
 The engine answers a request's reads within its time (`server.READS_MS`),
 the first always, and the rest it cannot reach ``busy``. So a refresh
@@ -25,42 +41,66 @@ names its reads by their turn, the one the engine reached longest ago
 first: each request moves at least its first read to the back, and with
 `n` reads asked each one is reached within `n` requests, whatever the others
 cost. A read refused ``busy`` keeps its place and is asked again only while
-the panel still asks it (within `LAPSE_FRAMES`). `ages` says how long each
-read the panel asks now has gone without a fresh answer.
+the panel still asks it (within `LAPSE_FRAMES`); a first ask refused so
+stays "not yet" and goes with the next request of first asks. `ages` says
+how long each read the panel asks now has gone without a fresh answer.
 
-A read not asked for
-`FORGET_FRAMES` frames is let go, and one not asked for `LAPSE_FRAMES`
-(a read on a poll's cadence) is read afresh when it is asked again, its
-answer being as old as its last ask. What the panel keeps itself across frames
+A read not asked for `FORGET_FRAMES` frames is let go. One asked on a
+poll's cadence is answered from the mirror and refreshed beside it, its
+answer as old as its last ask. One not asked for both `LAPSE_FRAMES`
+frames and `LAPSE_S` (its page was away) is "not yet" when it is asked
+again, never its old answer, and is read afresh: the frames keep a stalled
+loop from lapsing every read at once, the seconds a poll from lapsing at all.
+
+**Reading ahead.** A round trip costs the engine's next slot, however much
+it asks, so a first ask takes others with it. A description's values come
+beside it (`BESIDE`); one param's `describe` or `values` takes its family
+(the ids that share its first dotted word, as `ids` lists them, asked once
+the panel connects and after a stale event): the descriptions and values
+of those the mirror does not hold, the values in one read; and a lapsed
+read takes the other lapsed reads last asked within `TOGETHER` frames of it
+(the rest of the page it was on). What was read ahead and not asked for
+`LAPSE_FRAMES` frames is read afresh, whatever the seconds. The panel's own
+asks go first in a request, what is read ahead after them.
+
+What the panel keeps itself across frames
 (a description, `describe`) is not asked again after its first answer, and
-is let go when an event may have changed it
-(`STALE`) or the panel's deck moved, so the next ask waits for a fresh one.
-A ``values`` read naming an id the feed begins to watch is let go, so the
-read the panel makes of it then, until the feed's first word, is of the
-engine as it stands, not as it stood when the id was last watched.
+is let go when an event may have changed it (`STALE`) or the panel's deck
+moved: the next ask answers the last description marked ``provisional``
+(`provisional`) until a fresh one comes, or "not yet" where the last
+lacked it. A ``values`` read naming an id the feed begins to watch is let
+go, so the read the panel makes of it then, until the feed's first word, is
+of the engine as it stands, not as it stood when the id was last watched.
 
-A read that takes what it answers, or reads the disk for a dialog, is never
-mirrored: `take_dropped` and `files` are asked at once (`AT_ONCE`), and
-`take_copy`'s answer is handed out once, the next ask answered None until a
-refresh brings another, a refresh's None never taking the place of an answer
-not yet handed out (`ONCE`).
+A read the panel asks with `read_now` waits for the engine's answer whatever
+the mirror holds, and its answer is kept as the mirror's: a form asks so the
+values it copies into fields the user edits, which a save may write back
+untouched.
+
+A read that takes what it answers is never mirrored: `take_dropped` is
+asked once at a time without waiting, the paths it took handed out at the
+next ask (`take_dropped`), and `take_copy`'s answer is handed out once, the
+next ask answered None until a refresh brings another, a refresh's None
+never taking the place of an answer not yet handed out (`ONCE`).
 
 **GRAPH** (`graph`) reads `Surface.graph_json` and keeps the view in a
-`graphmodel.Held`: the first read, and a read of other nodes opened, waits
-for its answer; later frames return the view held, and the next `tick` asks
-for what moved since (``since``, the shape and serial held), one such read
-in flight at a time, the answer taken into the held view in place.
+`graphmodel.Held`: until the first view comes the read is "not yet", and
+while a view with other nodes opened is on its way the view held is
+returned; each frame's `flush` asks for what moved since (``since``, the
+shape and serial held), one such read in flight at a time, the answer taken
+into the held view in place.
 
 **The rest.** The events come over the engine's event feed (`events`), the
-fast feed over the session's own topic (`take_feed`); `subscribe` asks at
-once. A batch sent to the device (`RemoteDevice.send`) goes as a ``batch``
+fast feed over the session's own topic (`take_feed`); `subscribe` is sent
+once for the ids asked and answers "not yet" until the engine's answer
+comes. A batch sent to the device (`RemoteDevice.send`) goes as a ``batch``
 and its reply reaches its ``answer`` at a later `tick` (one not come within
 `LOST_S` reaches it as a refusal ``timeout``); the window's keys go
 as a ``keys`` message (`RemoteDevice.keys`), its refusal said at the next.
 A texture is no read: the host hands the client a pictures seam
 (`media.remote.Pictures`), whose asks for where a picture is published go
-over the ``picture`` op (`share_picture`): the first ask of a picture waits
-for its answer, later ones return the last answer and ask again beside it.
+over the ``picture`` op (`share_picture`): each ask returns the last answer
+("not yet" before the first) and asks again unless an ask is on its way.
 A picture whose answer is numbers (``hue``) is read as any read is.
 
 **Losing the engine.** The engine sends every session a ``here`` each second
@@ -95,7 +135,7 @@ from ...daemon import alive
 from ...graphmodel import Held, View
 from ..clients import PANEL, Client
 from ..commands import PROTOCOL, Batch, Reply
-from ..refusal import BUSY, NO_CLIENT, REFUSED, UNFIT, Refusal
+from ..refusal import BUSY, NO_CLIENT, NOT_YET, NOT_YET_WORDS, REFUSED, UNFIT, Refusal
 from .server import DIR, DISCOVERY, EVENT_TOPIC, MAX_READS, OWNER, READ_BUSY, decode, encode
 
 ASK_S = 5.0            # how long a request the panel waits on may take
@@ -104,16 +144,21 @@ ALIVE_S = 0.5          # how often `Connection.lost` looks whether the engine's 
 EVENT_HWM = 10_000
 QUIET_KEEP = 256       # the asks sent unanswered whose refusal is still listened for
 LOG_MAX = 10_000       # events kept until the panel reads them
-FORGET_FRAMES = 600    # a read not asked for this many panel frames is let go
-LAPSE_FRAMES = 30      # …and one not asked for this many is read afresh when asked again
+STOP_LOOK_S = 0.05     # how often a wait for an answer looks whether the panel is going
+FORGET_FRAMES = 36_000 # a read not asked for this many panel frames (ten minutes) is let go
+LAPSE_FRAMES = 30      # …and one not asked for this many is no longer refreshed, and
+LAPSE_S = 2.0          # …after this long too, is read afresh; longer than any page's poll
+TOGETHER = 90          # lapsed reads last asked this near were on one page: longer than a poll
+_clock = time.monotonic                 # when a read was last asked (`LAPSE_S`)
 # the events after which a description the panel keeps may be out of date
 STALE = ("graph", "params", "patch", "gap")
 KEPT_BY_CLIENT = ("describe",)    # reads the panel keeps itself across frames
 # the reads asked beside a read asked for the first time, in the same request,
 # since the panel asks them next: a param's description is followed by its values
 BESIDE: dict[str, str] = {"describe": "values"}
-AT_ONCE = ("take_dropped", "files")   # reads that take what they answer, or read the disk for a
-                                      # dialog: asked at once, never kept
+FAMILY = ("describe", "values")   # reads of one param that take its family with them
+AT_ONCE = ("files",)   # a file dialog's listing as it opens, read from the disk: asked at once,
+                       # waited for as a form's read is, never kept
 ONCE: dict[str, Any] = {"take_copy": None}   # reads whose answer is handed out once, then this
 NUMBERS = ("hue",)               # picture kinds whose answer is numbers, read over the wire
 TIMEOUT = "timeout"
@@ -194,6 +239,7 @@ class Connection:
     feed topic. `pump` reads what has arrived; nothing here starts a thread."""
 
     answering = 0           # replies being handed to their callbacks now (a pump inside one counts)
+    stopping = False        # the panel is going: a wait gives up at once and no bye is asked
 
     def __init__(self, doc: dict[str, Any], *, name: str = "panel", timeout: float = ASK_S,
                  build: str | None = None):
@@ -331,11 +377,11 @@ class Connection:
         ask = self.asked
         while not box:
             left = end - time.monotonic()
-            if left <= 0 or self._gone():
+            if left <= 0 or self._gone() or self.stopping:
                 self.waiting.pop(ask, None)
                 return {"op": "refusal", "refusal": Refusal(TIMEOUT, TIMEOUT_WORDS.format(
                     op=msg.get("op"))).to_json()}
-            self.pump(min(left, ALIVE_S))
+            self.pump(min(left, STOP_LOOK_S))
         return box[0]
 
     def pump(self, wait: float = 0.0) -> None:
@@ -395,9 +441,10 @@ class Connection:
                     self.feed.update(said)
 
     def close(self) -> None:
-        """Say bye and close the sockets."""
+        """Say bye and close the sockets; no bye when the panel is going
+        (`stopping`), since an engine that is quitting answers none."""
         try:
-            if not self.failed and not self.dealer.closed:
+            if not self.failed and not self.stopping and not self.dealer.closed:
                 self.ask({"op": "bye"}, timeout=0.5)
         finally:
             self.ctx.destroy(linger=0)
@@ -433,16 +480,31 @@ def _unfit(answer: Any) -> bool:
 
 class _Read:
     """A read as the panel last asked it: its request and its answer, the
-    panel frame it was last asked in (`frame`), when the engine last reached
+    panel frame and time it was last asked (`frame`, `at`), when the engine last reached
     it (`turn`) and last answered it afresh (`fresh`), `time.monotonic`."""
 
-    __slots__ = ("answer", "asked", "frame", "fresh", "name", "pending", "spec", "turn")
+    __slots__ = ("ahead", "answer", "asked", "at", "first", "flying", "frame", "fresh", "name", "pending",
+                 "spec", "turn")
 
     def __init__(self, name: str, spec: list[Any], answer: Any, frame: int):
         self.name, self.spec, self.answer, self.frame = name, spec, answer, frame
         self.asked = True
+        self.at = _clock()
+        self.ahead = False              # read before the panel asked for it
         self.pending = False            # its answer is a stand-in until the refresh brings it
+        self.first = False              # no answer yet: `answer` is `not_yet()`, its ask in `flush`
+        self.flying = False             # …and that ask is on its way
         self.fresh = self.turn = time.monotonic()
+
+
+def not_yet() -> Refusal:
+    """What a read the mirror lacks answers while its first ask is on its way."""
+    return Refusal(NOT_YET, NOT_YET_WORDS)
+
+
+def is_not_yet(answer: Any) -> bool:
+    """Is `answer` a read's "not yet" (`not_yet`), not an answer of the engine's?"""
+    return isinstance(answer, Refusal) and answer.code == NOT_YET
 
 
 class RemoteSurface:
@@ -468,12 +530,23 @@ class RemoteSurface:
         self.held = Held()                            # GRAPH's view as the engine last said it
         self.graph_opened: list[str] | None = None    # …for these nodes opened
         self.graph_said: Refusal | None = None        # …or why the engine would not
+        self.param_ids: list[str] | None = None       # the deck's param ids, for reading ahead
         self.graph_want: list[str] | None = None      # the nodes opened a frame read the graph for
         self.graph_inflight = False                   # a graph read on its way
         self.graph_frame = -1                         # the panel frame GRAPH's view was last asked in
         self.graph_fresh = time.monotonic()           # …and when the engine last answered it
         self.shared: dict[str, Any] = {}              # a picture's ask → the engine's last answer
+        self.sharing: set[str] = set()                # …the asks on their way
         self.watched: frozenset[str] = frozenset()    # the ids the fast feed watches
+        self.first_flying: int | None = None          # the ask of the first asks not yet answered
+        self.first_sent = 0.0                         # …and when it went
+        self.ids_flying = False                       # an ``ids`` read on its way (`param_ids`)
+        self.sub_want: list[str] | None = None        # the ids the newest ``subscribe`` asked
+        self.sub_said: dict[str, Any] | Refusal | None = None   # …and the engine's answer to it
+        self.dropped: list[Any] | None = None         # paths `take_dropped` took, not yet handed out
+        self.dropped_flying = False                   # …a `take_dropped` on its way
+        self.bulk: dict[str, list[str]] = {}          # a values read of many ids read ahead → its ids
+        self._ask_ids()
 
     # ---- the frame ----
 
@@ -502,15 +575,98 @@ class RemoteSurface:
                     lambda got, rs=asked, at=self.frames: self._refreshed(rs, got, at))
                 self.sent_at, self.inflight_reads = time.monotonic(), asked
                 self.refreshes += 1
+        self.flush()
+        if self.frames % 60 == 0:
+            old = self.frames - FORGET_FRAMES
+            for key in [k for k, r in self.kept.items() if r.frame < old and not r.asked and not r.flying]:
+                del self.kept[key]
+
+    def flush(self) -> None:
+        """The frame's first asks sent: every read the mirror answered "not
+        yet" (`not_yet`) and the panel still asks, with what is read ahead
+        beside them, in one request, unless the last such request is still on
+        its way; and GRAPH's view, if a page asked for it. The host calls it
+        once its pages have drawn, so the engine answers them by the panel's
+        next frame; `tick` calls it too."""
+        if self.first_flying is not None and time.monotonic() - self.first_sent > ASK_S:
+            self.conn.waiting.pop(self.first_flying, None)        # its answer lost: asked again
+            self.first_flying = None
+            for r in self.kept.values():
+                r.flying = False
+        if self.first_flying is None:
+            most = int(self.conn.welcome.get("max_reads", MAX_READS))
+            wanted = [r for r in self.kept.values() if r.first and not r.flying and self._in_use(r)]
+            wanted.sort(key=lambda r: (r.ahead, -r.frame))     # the panel's own asks, the newest, first
+            wanted = wanted[:most]
+            if wanted:
+                for r in wanted:
+                    r.flying = True
+                self.first_flying = self.conn.send(
+                    {"op": "read", "reads": [r.spec for r in wanted]},
+                    lambda got, rs=wanted, at=self.frames: self._first_heard(rs, got, at))
+                self.first_sent = time.monotonic()
         if self.graph_want is not None and not self.graph_inflight:
             self.graph_inflight = True
             want, self.graph_want = self.graph_want, None
             self.conn.send({"op": "read", "reads": [["graph_json", [want], {"since": self.held.since()}]]},
                            lambda got, w=want: self._graph_heard(w, got), within=ASK_S)
-        if self.frames % 60 == 0:
-            old = self.frames - FORGET_FRAMES
-            for key in [k for k, r in self.kept.items() if r.frame < old and not r.asked]:
-                del self.kept[key]
+
+    def asking(self) -> bool:
+        """Is a read of the mirror's on its way to the engine: a refresh, the
+        first asks, GRAPH's view, the param ids, the feed's ids, a picture
+        or the dropped files?"""
+        return (self.inflight is not None or self.first_flying is not None or self.graph_inflight
+                or self.ids_flying or self.dropped_flying or bool(self.sharing)
+                or (self.sub_want is not None and self.sub_said is None))
+
+    def _first_heard(self, reads: list[_Read], got: dict[str, Any], sent: int) -> None:
+        """The answers to a request of first asks, kept; a read the engine did
+        not reach stays "not yet", asked again with the next."""
+        self.first_flying = None
+        answers = got.get("read")
+        for r in reads:
+            r.flying = False
+        if not isinstance(answers, list) or len(answers) != len(reads):
+            return
+        now = time.monotonic()
+        for r, doc in zip(reads, answers, strict=True):
+            key = encode(r.spec).decode()
+            if self.kept.get(key) is not r or not r.first:
+                continue                            # let go, or answered by a read asked now
+            a = answer_of(doc)
+            if isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT):
+                continue                            # unreached, or the engine's "not now"
+            each = self.bulk.pop(key, None)
+            if each is not None:
+                del self.kept[key]                  # kept as each id's read
+                if isinstance(a, dict):
+                    self._keep_each(each, a)
+                continue
+            if r.name in KEPT_BY_CLIENT and sent <= self.stale_frame:
+                continue                            # asked before what made it stale was heard
+            r.answer, r.first, r.pending = a, False, False
+            r.turn = r.fresh = now
+            # refreshed from here on while the panel asks it; what it keeps
+            # itself is not asked again, and what was read ahead waits to be asked
+            r.asked = not r.ahead and r.name not in KEPT_BY_CLIENT and r.name not in ONCE
+            if r.name == "deck_id" and a != self._deck:
+                if self._deck is not None:
+                    self._forget_kept()
+                self._deck = a
+
+    def _ask_ids(self) -> None:
+        """The deck's param ids asked, for reading a family ahead (`param_ids`)."""
+        if "ids" not in self.conn.reads or self.ids_flying:
+            return
+        self.ids_flying = True
+        self.conn.send({"op": "read", "reads": [["ids", [], {}]]}, self._ids_heard, within=ASK_S)
+
+    def _ids_heard(self, got: dict[str, Any]) -> None:
+        self.ids_flying = False
+        answers = got.get("read")
+        a = answer_of(answers[0]) if isinstance(answers, list) and len(answers) == 1 else None
+        if isinstance(a, list):
+            self.param_ids = a
 
     def _in_use(self, r: _Read) -> bool:
         """Has the panel asked `r` within `LAPSE_FRAMES`? Past that, its next
@@ -526,6 +682,8 @@ class RemoteSurface:
             return
         now = time.monotonic()
         for r, doc in zip(reads, answers, strict=True):
+            if r.first:
+                continue                            # asked afresh since: its first ask answers it
             a = answer_of(doc)
             if _unreached(a):
                 r.asked = r.asked or self._in_use(r)    # asked again with the next, its turn kept
@@ -551,6 +709,8 @@ class RemoteSurface:
         comes, a read of it is answered with the last, marked provisional
         (`provisional`), which the panel uses and does not keep."""
         self.stale_frame = self.frames
+        self.param_ids = None
+        self._ask_ids()
         for r in self.kept.values():
             if r.name in KEPT_BY_CLIENT:
                 r.pending = True
@@ -566,7 +726,37 @@ class RemoteSurface:
             return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
         return [answer_of(a) for a in answers]
 
-    def _read(self, name: str, args: tuple, kwargs: dict[str, Any]) -> Any:
+    def read_now(self, name: str, *args: Any, **kwargs: Any) -> Any:
+        """Read `name` (`Surface.<name>`) at once, waiting for the engine's
+        answer, whatever the mirror holds of it, and keep that answer as the
+        mirror's: what a form copies into the fields it lets the user edit is
+        read so as it opens, as a read in a batch reply's follow-up is."""
+        if name.startswith("_") or name not in self.conn.reads:
+            raise AttributeError(NO_READ.format(name=name))
+        return self._read(name, args, kwargs, now=True)
+
+    def lacking_now(self, reads: list[tuple[str, list[Any]]]) -> None:
+        """The reads of `reads` (each a name and its arguments) the mirror
+        has no answer to, asked at once in one request and kept as the
+        mirror's, so an act that reads several waits one round trip, not one
+        each (`ui_client.PanelClient.ready`)."""
+        specs = []
+        for name, args in reads:
+            spec = [name, [a for a in args if not isinstance(a, Client)], {}]
+            r = self.kept.get(encode(spec).decode())
+            if name in self.conn.reads and (r is None or r.first or self._lapsed(r)):
+                specs.append(spec)
+        if not specs:
+            return
+        answers = self._now(specs)
+        if isinstance(answers, Refusal):
+            return
+        for spec, a in zip(specs, answers, strict=True):
+            if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
+                r = self.kept[encode(spec).decode()] = _Read(spec[0], spec, a, self.frames)
+                r.asked = spec[0] not in KEPT_BY_CLIENT
+
+    def _read(self, name: str, args: tuple, kwargs: dict[str, Any], now: bool = False) -> Any:
         sent = [a for a in args if not isinstance(a, Client)]
         named = {k: v for k, v in kwargs.items() if not isinstance(v, Client)}
         spec = [name, sent, named]
@@ -574,7 +764,8 @@ class RemoteSurface:
             got = self._now([spec])
             return got if isinstance(got, Refusal) else got[0]
         key = encode(spec).decode()
-        if self.conn.answering and name not in ONCE:   # after a landing the mirror's answer is from before it
+        # asked now, or after a landing, when the mirror's answer is from before it
+        if (now or self.conn.answering) and name not in ONCE:
             got = self._now([spec])
             if isinstance(got, Refusal):
                 return got
@@ -582,55 +773,126 @@ class RemoteSurface:
                 self.kept[key] = _Read(name, spec, got[0], self.frames)
             return got[0]
         r = self.kept.get(key)
-        if r is not None and r.pending and r.name in KEPT_BY_CLIENT and not _holds(r.answer, sent):
-            del self.kept[key]               # what it lacked may be there now: asked afresh
-            r = None
-        if (r is not None and not r.asked and r.frame < self.frames - LAPSE_FRAMES
-                and name not in KEPT_BY_CLIENT and name not in ONCE):
-            del self.kept[key]               # its answer is as old as its last ask: asked afresh
-            r = None
-        if r is not None:
-            r.asked, r.frame = True, self.frames
-            if name in ONCE:
-                out, r.answer = r.answer, ONCE[name]
-                return out
-            return provisional(r.answer) if r.pending and r.name in KEPT_BY_CLIENT else r.answer
-        self.misses += 1
-        specs = [spec]
+        if (r is not None and not r.first and r.pending and r.name in KEPT_BY_CLIENT
+                and not _holds(r.answer, sent)):
+            self._ask_first(r)               # what it lacked may be there now: asked afresh
+        elif r is not None and self._lapsed(r):
+            for x in self.kept.values():     # the rest of the page it was on comes with it
+                if x is not r and abs(x.frame - r.frame) <= TOGETHER and self._lapsed(x):
+                    self._ask_first(x, ahead=True)
+            self._ask_first(r)               # its answer is as old as its last ask: asked afresh
+        if r is None:
+            self.misses += 1
+            r = self.kept[key] = _Read(name, spec, not_yet(), self.frames)
+            self._ask_first(r)
+            self._ahead(name, sent, named)
+        r.frame, r.at, r.ahead = self.frames, _clock(), False
+        if r.first:
+            return ONCE.get(name, r.answer)
+        r.asked = True
+        if name in ONCE:
+            out, r.answer = r.answer, ONCE[name]
+            return out
+        return provisional(r.answer) if r.pending and r.name in KEPT_BY_CLIENT else r.answer
+
+    def _ask_first(self, r: _Read, ahead: bool = False) -> None:
+        """`r` asked afresh with the frame's first asks (`flush`): until its
+        answer comes it answers "not yet", never what it held."""
+        if not r.first:
+            r.answer, r.first, r.asked, r.pending = not_yet(), True, False, False
+            r.ahead = ahead
+            r.frame = self.frames
+
+    def _ahead(self, name: str, sent: list[Any], named: dict[str, Any]) -> None:
+        """What is read ahead beside read `name`'s first ask: the read the
+        panel asks next of it (`BESIDE`), and the rest of its family (`_family`)."""
         beside = BESIDE.get(name)
         if beside is not None and beside in self.conn.reads:
-            also = [beside, sent, named]
-            if encode(also).decode() not in self.kept:
-                specs.append(also)
-        answers = self._now(specs)
-        if isinstance(answers, Refusal):
-            return answers
-        out = None
-        for one, a in zip(specs, answers, strict=True):
-            out = a if out is None else out
-            if not (isinstance(a, Refusal) and a.code in (BUSY, TIMEOUT)):
-                r = self.kept[encode(one).decode()] = _Read(one[0], one, a, self.frames)
-                # refreshed at the next tick, before the next draw; but what the
-                # panel keeps itself, or is handed out once, has just been answered
-                r.asked = one is not spec or (name not in ONCE and name not in KEPT_BY_CLIENT)
-                if one is spec and name in ONCE:
-                    r.answer = ONCE[name]          # handed out now
-        return out
+            self._want([beside, sent, named])
+        describes, many = self._family(name, sent, named)
+        if many:
+            self._want(["values", [many], {}], each=many)
+        for one in describes:
+            self._want(one)
+
+    def _want(self, spec: list[Any], each: list[str] | None = None) -> None:
+        """`spec` read ahead with the frame's first asks, unless the mirror
+        holds it; `each`: a values read of many ids, kept as each id's read
+        when it comes (`_keep_each`)."""
+        key = encode(spec).decode()
+        r = self.kept.get(key)
+        if r is not None and not self._lapsed(r):
+            return
+        r = self.kept[key] = _Read(spec[0], spec, not_yet(), self.frames)
+        r.first, r.asked, r.ahead = True, False, True
+        if each is not None:
+            self.bulk[key] = each
+    def _lapsed(self, r: _Read) -> bool:
+        """Is `r`'s answer too old to hand out: not asked, nor refreshed, since
+        its page was away (read ahead: since it was read)?"""
+        return (not r.first and not r.asked and r.frame < self.frames - LAPSE_FRAMES
+                and (r.ahead or _clock() - r.at > LAPSE_S)
+                and r.name not in KEPT_BY_CLIENT and r.name not in ONCE)
+
+    def _family(self, name: str, sent: list[Any], named: dict[str, Any]) -> tuple[list[list[Any]], list[str]]:
+        """What to take along with read `name` of one param, of the other ids
+        of its family: the descriptions the mirror lacks (for a `describe`),
+        and the ids whose values it does not hold, or holds lapsed."""
+        ids = sent[0] if len(sent) == 1 and not named else None
+        if name not in FAMILY or not isinstance(ids, list) or len(ids) != 1 or "ids" not in self.conn.reads:
+            return [], []
+        first, dot, _ = str(ids[0]).partition(".")
+        if not dot:
+            return [], []
+        if self.param_ids is None:
+            self._ask_ids()
+            return [], []
+        describes: list[list[Any]] = []
+        values: list[str] = []
+        for pid in self.param_ids:
+            if pid == ids[0] or not pid.startswith(first + dot):
+                continue
+            if name == "describe" and self._lacks(["describe", [[pid]], {}]):
+                describes.append(["describe", [[pid]], {}])
+            if "values" in self.conn.reads and self._lacks(["values", [[pid]], {}]):
+                values.append(pid)
+        return describes, values
+
+    def _lacks(self, spec: list[Any]) -> bool:
+        r = self.kept.get(encode(spec).decode())
+        return r is None or self._lapsed(r)
+
+    def _keep_each(self, ids: list[str], values: dict[str, Any]) -> None:
+        """One read of many ids' values, read ahead, kept as the read of each
+        the mirror lacks; one the panel asked meanwhile is refreshed from here on."""
+        now = time.monotonic()
+        for pid in ids:
+            spec = ["values", [[pid]], {}]
+            key = encode(spec).decode()
+            r = self.kept.get(key)
+            if r is not None and not r.first and not self._lapsed(r):
+                continue
+            if r is None:
+                r = self.kept[key] = _Read("values", spec, None, self.frames)
+                r.ahead = True
+            r.answer = {pid: values[pid]} if pid in values else {}
+            r.first = r.pending = False
+            r.asked = not r.ahead
+            r.turn = r.fresh = now
 
     def graph(self, by: Any = None, opened: Any = ()) -> Any:
         """GRAPH's view of the deck, `opened` nodes expanded (`Surface.graph`'s
         answer), from the view held here (see the module); a refusal in the
-        engine's words."""
+        engine's words. Until the first view comes, "not yet" (`not_yet`);
+        while one with other nodes opened is on its way, the view held."""
         want = sorted(str(i) for i in opened)
         self.graph_frame = self.frames
         if "graph_json" not in self.conn.reads:
             return Refusal(UNFIT, NO_READ.format(name="graph_json"))
-        if self.held.view is None or want != self.graph_opened:
-            got = self._now([["graph_json", [want], {"since": self.held.since()}]])
-            self._graph_took(want, got if isinstance(got, Refusal) else got[0])
-            return self.graph_said if self.graph_said is not None else self.held.view
         self.graph_want = want
-        return self.graph_said if self.graph_said is not None else self.held.view
+        if self.graph_said is not None:
+            return self.graph_said
+        return self.held.view if self.held.view is not None else not_yet()
 
     def _graph_heard(self, want: list[str], got: dict[str, Any]) -> None:
         self.graph_inflight = False
@@ -675,6 +937,29 @@ class RemoteSurface:
         if name.startswith("_") or conn is None or name not in conn.reads:
             raise AttributeError(NO_READ.format(name=name))
         return lambda *args, **kwargs: self._read(name, args, kwargs)
+
+    def take_dropped(self, by: Any = None) -> list[Any] | Refusal:
+        """The paths of files dropped on an output window the engine kept for
+        this panel (`Surface.take_dropped`), which the engine gives once: those
+        an earlier ask took, handed out now; else "not yet" (`not_yet`), an
+        ask sent unless one is on its way."""
+        if "take_dropped" not in self.conn.reads:
+            return Refusal(UNFIT, NO_READ.format(name="take_dropped"))
+        if self.dropped is not None:
+            out, self.dropped = self.dropped, None
+            return out
+        if not self.dropped_flying:
+            self.dropped_flying = True
+            self.conn.send({"op": "read", "reads": [["take_dropped", [], {}]]}, self._dropped_heard,
+                           within=ASK_S)
+        return not_yet()
+
+    def _dropped_heard(self, got: dict[str, Any]) -> None:
+        self.dropped_flying = False
+        answers = got.get("read")
+        a = answer_of(answers[0]) if isinstance(answers, list) and len(answers) == 1 else None
+        if isinstance(a, list):
+            self.dropped = [*(self.dropped or []), *a]
 
     def say_frames(self, frames: dict[str, Any]) -> None:
         """This panel's report of its own loop, sent to an engine that keeps
@@ -731,26 +1016,56 @@ class RemoteSurface:
         return got
 
     def subscribe(self, by: Any, ids: Any) -> dict[str, Any] | Refusal:
-        """The session's fast feed watches `ids`, asked now."""
-        got = self.conn.ask({"op": "subscribe", "ids": list(ids)})
+        """The session's fast feed watches `ids`: the engine's answer once it
+        has come, "not yet" (`not_yet`) until then, asked once for the
+        same ids. An answer to ids asked before the newest is let go."""
+        want = sorted(str(i) for i in ids)
+        if want == self.sub_want and self.sub_said is not None:
+            said, self.sub_want, self.sub_said = self.sub_said, None, None
+            return said
+        self.ask_subscription(want)
+        return not_yet()
+
+    def ask_subscription(self, ids: Any) -> None:
+        """The ``subscribe`` for `ids` sent, unless it is the one asked last:
+        its answer is the next `subscribe`'s of the same ids. The panel's
+        client sends it before its frame's landing poll, so the engine
+        watches the new ids from its next slot."""
+        want = sorted(str(i) for i in ids)
+        if want != self.sub_want:
+            self.sub_want, self.sub_said = want, None
+            self.conn.send({"op": "subscribe", "ids": want},
+                           lambda got, w=want: self._subscribed(w, got), within=ASK_S)
+
+    def _subscribed(self, want: list[str], got: dict[str, Any]) -> None:
+        if want != self.sub_want:
+            return                              # a newer ask is on its way
         if got.get("op") == "refusal":
-            return Refusal.from_json(got.get("refusal", {}))
+            r = got.get("refusal", {})
+            said = Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, str(r))
+            if said.code == TIMEOUT:
+                self.sub_want = None            # asked again at the panel's next frame
+                return
+            self.sub_said = said
+            return
         sub = got.get("subscribed", {})
         watching = frozenset(sub.get("ids", ())) if isinstance(sub, dict) else frozenset()
         self.conn.feed = {k: v for k, v in self.conn.feed.items() if k in watching}
         fresh, self.watched = watching - self.watched, watching
         self._let_values_go(fresh)
-        return sub
+        self.sub_said = sub
 
     def _let_values_go(self, ids: frozenset[str]) -> None:
         """Forget every kept ``values`` read that names one of `ids`, the ids
-        the feed has just begun to watch. The panel reads them at once
+        the feed has just begun to watch, but one the panel asked in its last
+        frame, which is refreshed with every frame. The panel reads them
         (`ui_client.PanelClient.frame`) to stand in until the feed's first
         word: answered from the mirror, an id watched again would read as it
         stood when it was last let go, however long ago that was."""
         if not ids:
             return
-        for key in [k for k, r in self.kept.items() if r.name == "values" and r.spec[1]
+        since = self.frames - 1
+        for key in [k for k, r in self.kept.items() if r.name == "values" and r.spec[1] and r.frame < since
                     and isinstance(r.spec[1][0], list) and ids.intersection(r.spec[1][0])]:
             del self.kept[key]
 
@@ -760,31 +1075,34 @@ class RemoteSurface:
                       page: Any = 0) -> dict[str, Any] | Refusal:
         """Where picture `pid` of `kind` (an atlas's page `page`) is published
         for another process (`Surface.share_picture`, the ``picture`` op):
-        the first ask of it waits for the answer; later ones return the last
-        answer and ask again, its answer kept for the next."""
+        each ask returns the engine's last answer ("not yet", `not_yet`,
+        before the first) and asks again unless an ask is on its way, its
+        answer kept for the next."""
         msg: dict[str, Any] = {"op": "picture", "kind": kind, "id": pid}
         if ids is not None:
             msg["ids"] = dict(ids) if isinstance(ids, dict) else list(ids)
         if page:
             msg["page"] = page
         key = encode(msg).decode()
+        if key not in self.sharing:
+            self.sharing.add(key)
+            self.conn.send(msg, lambda got, k=key: self._keep(k, got), within=ASK_S)
         last = self.shared.get(key)
-        if last is not None:
-            self.conn.send(msg, lambda got, k=key: self._keep(k, got))
-            return last
-        return self._shared(key, self.conn.ask(msg))
+        return last if last is not None else not_yet()
 
     def _keep(self, key: str, got: dict[str, Any]) -> None:
+        self.sharing.discard(key)
+        r = got.get("refusal")
+        if got.get("op") == "refusal" and isinstance(r, dict) and r.get("code") == TIMEOUT:
+            return                              # asked again at the next ask
         self._shared(key, got)
 
-    def _shared(self, key: str, got: dict[str, Any]) -> dict[str, Any] | Refusal:
+    def _shared(self, key: str, got: dict[str, Any]) -> None:
         if got.get("op") == "picture":
-            out = got.get("picture", {})
-            self.shared[key] = out
-            return out
-        self.shared.pop(key, None)
+            self.shared[key] = got.get("picture", {})
+            return
         r = got.get("refusal")
-        return Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
+        self.shared[key] = Refusal.from_json(r) if isinstance(r, dict) else Refusal(REFUSED, "no answer")
 
     def picture(self, by: Any, kind: str, pid: str, at: float | None = None) -> Any:
         if kind in NUMBERS and "picture" in self.conn.reads:

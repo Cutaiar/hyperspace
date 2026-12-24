@@ -10,6 +10,7 @@ import time
 
 import pytest
 from imgui_bundle import imgui
+from support.local_client import local_client
 from support.undo_stacks import go, here_is_meta, rig  # noqa: F401
 from ui_driver import Driver
 
@@ -70,6 +71,7 @@ class Screen:
         self.rig = rig
         self.panel = Panel(rig.r.control, rig.r.audio, bank=rig.lib.meta_state,
                            registry=rig.one.reg, library=rig.lib)
+        local_client(self.panel)
         self.panel.view = rig.r.view
         self.d = Driver()
         self.d.record(monkeypatch.setattr)

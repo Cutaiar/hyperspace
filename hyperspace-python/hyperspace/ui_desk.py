@@ -202,7 +202,7 @@ def row_of(r: dict, whose: str = "desk") -> Row:
 
 
 def _own_row(r) -> Row:
-    """One of the panel's own rows (`ui_nav.Row`, a note) as the diagram draws it."""
+    """One of the panel's own rows (`navtable.Row`, a note) as the diagram draws it."""
     number = r.source.rpartition(":")[2]
     return Row(r.source, r.target, r.op, r.value, r.layer, r.feedback, r.on, "note",
                int(number) if number.isdigit() else 0, whose="panel")
@@ -559,7 +559,7 @@ def click(panel, c: apc40spec.Control) -> None:
        changed), its filter cleared; and a hidden panel comes back (the
        desk shrinks to its column and the pick is still framed)."""
     cl = ui_client.of(panel)
-    got = cl.desk_control(c.source) if cl is not None else None
+    got = cl.desk_control(c.source, clicked=True) if cl is not None else None
     if got is None or not got["desk"]:
         return
     if got["page"] or got["fine"]:

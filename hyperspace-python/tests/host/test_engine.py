@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from hyperspace import cli, daemon, machinestore
+from hyperspace import cli, daemon, machinestore, panelwatch
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = [sys.executable, "-c", "from hyperspace.cli import run; run()"]
@@ -88,7 +88,8 @@ def test_an_engine_starts_takes_the_verbs_and_stops_leaving_nothing(rig):
     st = hs("engine", "status")
     assert st.returncode == cli.OK, st.stderr
     assert f"pid {pid}" in st.stdout and found["cmd"] in st.stdout
-    assert "  panel (panel) on deck 1" in st.stdout          # the engine's own panel, unseen
+    assert f"panel: {panelwatch.NONE_WORDS}" in st.stdout       # --no-window: no panel either
+    assert "clients: 0" in st.stdout                           # …and the engine holds no session
     said = re.search(r"^first frame (\d+\.\d) s after launch$", daemon.log_path(base).read_text(), re.MULTILINE)
     assert said and float(said[1]) < UP_S                     # said once its first frame ran
 
@@ -154,7 +155,7 @@ def test_a_panel_process_attaches_to_the_engine_draws_its_frames_and_goes(rig):
     assert "panel: 60 frames, connected 1×" in got.stdout and "Traceback" not in got.stderr, got.stderr
     st = hs("engine", "status")
     assert st.returncode == cli.OK and f"pid {pid}" in st.stdout, st.stderr
-    assert "panel.2" not in st.stdout                         # its bye ended its session
+    assert "(panel)" not in st.stdout                         # its bye ended its session
     assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
 
 
@@ -171,7 +172,10 @@ def test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole(rig):
             time.sleep(0.05)
     text = log.read_text()
     assert text.count("Current thread") == 2 and daemon.alive(pid), text[-2000:]
-    assert all(ln.startswith(("Current thread", "Thread 0x", "  File ", "  <", "<")) or not ln
+    # every line one faulthandler writes in a dump (a thread caught in a
+    # collection has "  Garbage-collecting" over its frames)
+    assert all(ln.startswith(("Current thread", "Thread 0x", "  File ", "  <", "<"))
+               or ln == "  Garbage-collecting" or not ln
                for ln in text.splitlines()), text[-2000:]
     assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
     assert sorted(p.name for p in home.glob("stall.log*")) == ["stall.log"]
@@ -225,11 +229,11 @@ def _cpu_s(pid: int) -> float | None:
 
 
 def _panel_sessions(hs) -> set[str]:
-    """The panel sessions the engine lists but its own (``panel``)."""
+    """The panel sessions the engine lists (``panel``, ``panel.2`` …)."""
     st = hs("engine", "status")
     assert st.returncode == cli.OK, st.stderr
     return {line.split()[0] for line in st.stdout.splitlines()
-            if line.startswith("  panel.") and "(panel)" in line}
+            if line.startswith("  panel") and "(panel)" in line}
 
 
 def _panel_pid(hs) -> int | None:
@@ -256,6 +260,7 @@ def test_an_engine_supervises_its_panel_process_and_starts_it_again_when_killed(
     pid = _started(hs("engine", "start", "--no-window", "--panel", "process", "--wait", str(UP_S),
                       timeout=UP_S + 10), base)
     first = _within(lambda: _panel_sessions(hs))              # the panel said hello
+    assert first == {"panel"}                                 # the only one: the engine holds none
     panel = _panel_pid(hs)
     assert panel is not None and daemon.alive(panel)
     os.kill(panel, signal.SIGKILL)

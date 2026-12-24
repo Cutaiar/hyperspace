@@ -178,7 +178,7 @@ def _open(panel, scope: str) -> None:
     st = _state(panel)
     client = ui_client.of(panel)
     st.update(open=True, text="", scope=ALL, query="", focus=2, opened_at=imgui.get_time(),
-              recent=client.recent() if client is not None else None, rows=None, put=None,
+              recent=client.recent(opened=True) if client is not None else None, rows=None, put=None,
               shut=False)
     _scope(st, scope)
     imgui.open_popup(POPUP)
@@ -394,7 +394,7 @@ def rows_of(panel) -> list[Entry | str]:
 
 def _again(key) -> bool:
     """⌘ or Ctrl with `key`, pressed this frame, the palette up: the field
-    has the keyboard, so the loop's key rows hear nothing (`app.Keys`)."""
+    has the keyboard, so no key row hears it (`surface.keys.free`)."""
     io = imgui.get_io()
     return imgui.is_key_pressed(key, False) and (io.key_super or io.key_ctrl) and not io.key_alt
 
@@ -474,9 +474,9 @@ def _row(panel, e: Entry, selected: bool, wants: list[str]) -> bool:
         p0, p1 = imgui.ImVec2(x, mid - th / 2), imgui.ImVec2(x + lead, mid + th / 2)
         client = ui_client.of(panel)
         tex = client.picture("patch", e.key) if client is not None else None
+        wants.append(e.key)         # held only while asked: every frame it is drawn
         if tex is None:
             dl.add_rect_filled(p0, p1, ui.u32(ui_media.DEAD), 3.0)
-            wants.append(e.key)
         else:
             ui_media._image_cover(dl, tex, p0, p1, 3.0)
     elif ui_kit.ready() and e.icon:

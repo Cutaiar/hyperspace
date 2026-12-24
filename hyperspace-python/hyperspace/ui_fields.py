@@ -1568,6 +1568,8 @@ def _widest(panel, a, p, now: str) -> float:
     must not change shape while a drag moves the value under the pointer
     ("200 ms" to "1584 ms" turned a track into a value box mid-drag) — or
     now, while a lane makes it wider."""
+    if getattr(a, "placeholder", False):    # its description on its way: nothing kept yet
+        return ui._readout_width(now)
     cache = panel.__dict__.setdefault("_kit_widest", {})
     w = cache.get(a.id)
     if w is None:

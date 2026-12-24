@@ -40,8 +40,7 @@ process's own context (a stand-in off macOS), and GRAPH's canvas published
 back while the engine reads it. Files dropped on its window are its own
 (`ui_media.on_drop`); its file dialogs are its own process's (`ui_dialog`).
 
-**Its own preferences** are this Mac's, read and written here as the
-in-process panel does: the window's place in ``machine.json``'s
+**Its own preferences** are this Mac's, read and written here: the window's place in ``machine.json``'s
 ``windows`` (``control``, `placement`), GRAPH's in its ``panel``
 (`ui_pane`), the panel's own rows in ``navigation.json`` (`ui_nav`), all in
 the machine home (`library.home`).
@@ -55,7 +54,8 @@ costs next to nothing and still answers the mouse at once; ``--supervised`` (an 
 this process) exits instead, as it does when the engine says ``bye``
 unasked, and when its stdin ends (the supervisor holds it). It says ``bye``
 and exits 0 (`CLOSED`) only when its window is closed (or ``--frames`` ran
-out); any other end (SIGINT, SIGTERM, the engine gone or saying ``bye``, its
+out). A supervised panel whose window is closed (⌘Q included) asks the engine
+to quit first; one started by hand closes only itself. Any other end (SIGINT, SIGTERM, the engine gone or saying ``bye``, its
 stdin ended) exits 1 (`GONE`), which a supervisor reads as a panel to start
 again.
 
@@ -68,7 +68,7 @@ as `app` is the engine's: a change to it needs the panel restarted
 (``hyperspace panel restart``).
 
 A read the wire refuses is said in the engine's words where it would be drawn (GRAPH's canvas,
-`PanelClient.graph_refused`; a Kinect's pane, `ui_graph.KINECT_ELSEWHERE`).
+`PanelClient.graph_refused`).
 
 Imports the panel (`ui`, `ui_client`, `ui_keys`, `ui_media`, `ui_nav`), the
 wire's panel side (`surface.wire.remote`), the pictures' (`media.remote`,
@@ -98,22 +98,26 @@ from . import (
     daemon,
     frametimes,
     glfwreads,
+    machinestore,
+    navtable,
     placement,
     replay,
     ui,
     ui_client,
     ui_keys,
     ui_media,
-    ui_nav,
     ui_pane,
+    ui_patch_browser,
 )
 from .controlwindow import CONTROL_SIZE, TITLE, Front
 from .hotreload import HotReloader
 from .imgui_gl import ControlRenderer
 from .library import home as library_home
 from .media import remote as remote_pictures
+from .multitouch import install as install_multitouch
 from .outputs import CanvasTap
-from .surface.wire.remote import Connection, EngineGone, NoPictures, RemoteDevice, RemoteSurface
+from .pinch import install as install_pinch
+from .surface.wire import remote
 from .ui import Panel, apply_style, load_fonts
 
 NAME = "panel"             # the name the panel says hello as
@@ -121,6 +125,7 @@ ID_ENV = "HYPERSPACE_PANEL_ID"   # a supervisor's number for this panel, said in
 CLOSED, GONE = 0, 1         # the exit codes: the window closed (or --frames ran out); anything else
 RETRY_S = 0.5              # how often a panel that lost its engine looks for one
 IDLE_S = 0.1               # a frame's wait for the window's events while there is no session
+QUIT_ASK_S = 2.0           # how long a closed window waits to hear the engine is quitting
 PACE_KEY = "pace"          # this Mac's pacing in machine.json's ``panel`` (`media.remote.PACINGS`)
 WAITING = "waiting for the engine at {where}: {why}"
 KEPT = frozenset({"describe"})   # reads the panel keeps itself, asked again only when they change: never stale
@@ -134,6 +139,9 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="the engine's folder (default: $HYPERSPACE_ENGINE, else ~/.hyperspace/control)")
     p.add_argument("--supervised", action="store_true",
                    help="started by the engine: exit when it goes, rather than wait for another")
+    p.add_argument("--laptop", action="store_true",
+                   help="one screen, as the engine's --laptop: the controls on the primary screen, "
+                        "this Mac's remembered place for them neither used nor overwritten")
     p.add_argument("--frames", type=int, default=0, metavar="N",
                    help="exit after N frames (0: run until the window closes), and say its rate, "
                         "its CPU a frame and the share of each picture's frames it saw")
@@ -164,14 +172,15 @@ class PanelHost:
         self.pictures = pictures
         self.keys, self.made = keys, made
         self.reader: Any = None             # the window's key reader, when this process made it
-        self.conn: Connection | None = None
-        self.api: RemoteSurface | None = None
+        self.conn: remote.Connection | None = None
+        self.api: remote.RemoteSurface | None = None
         self.panel: Panel | None = None
         self.said = ""                      # why there is no session now, drawn on the window
         self.tried = 0.0
         self.frames = 0
         self.quitting = False
         self.connects = 0                   # sessions made, the first included
+        self.started = 0                    # the session whose start screen was opened
         self.times = frametimes.PanelFrames()   # this loop's own frames (see the module)
 
     # ---- the session ----
@@ -180,17 +189,17 @@ class PanelHost:
         """A session with the engine, the panel built or handed its new client; False: none yet."""
         self.tried = time.monotonic()
         try:
-            conn = self.times.timed(frametimes.WIRE, Connection.connect)(self.folder, name=NAME)
-        except EngineGone as e:
+            conn = self.times.timed(frametimes.WIRE, remote.Connection.connect)(self.folder, name=NAME)
+        except remote.EngineGone as e:  # read off the module: a reload makes it again
             self.said = WAITING.format(where=self.folder, why=e.words)
             return False
         except Exception as e:  # noqa: BLE001 — what the engine's files say is never the panel's end
             self.said = WAITING.format(where=self.folder, why=f"{type(e).__name__}: {e}")
             return False
         self.times.wrap(conn, frametimes.WIRE, "ask", "pump")
-        api = RemoteSurface(conn, NoPictures())
+        api = remote.RemoteSurface(conn, remote.NoPictures())
         self.times.wrap(api, frametimes.WIRE, "tick")
-        client = ui_client.PanelClient(api, RemoteDevice(conn), pictures=self.pictures,
+        client = ui_client.PanelClient(api, remote.RemoteDevice(conn), pictures=self.pictures,
                                        held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
         self.conn, self.api, self.said = conn, api, ""
         self.connects += 1
@@ -204,6 +213,21 @@ class PanelHost:
             self.panel.client = client
         return True
 
+    def take_launch(self) -> None:
+        """What the engine's launch found, onto the panel once it has answered:
+        read every frame, so a note the engine adds later is shown too. The
+        start screen is only ever opened here; the panel closes it."""
+        panel = self.panel
+        client = panel.__dict__.get("client") if panel is not None else None
+        got = client.launch() if client is not None else None
+        if panel is None or got is None:
+            return
+        panel.config_error, panel.config_notes = got["config_error"], got["config_notes"]
+        panel.dream_error = got["dream_error"]
+        if got["start_screen"] and self.started != self.connects:
+            self.started = self.connects
+            ui_patch_browser.show_start(panel)
+
     def drop(self, said: str) -> None:
         """The session let go (the engine went): said on the window."""
         conn, self.conn, self.api = self.conn, None, None
@@ -213,6 +237,17 @@ class PanelHost:
                 conn.close()
         self.said = said
         self.tried = time.monotonic()       # said for `RETRY_S` at least before the next try
+
+    def quit_engine(self) -> None:
+        """The engine that supervises this panel asked to quit, as its window was closed."""
+        if self.conn is None and not self.connect():
+            print(f"panel: the engine was not asked to quit: {self.said}", file=sys.stderr, flush=True)
+            return
+        assert self.conn is not None
+        got = self.conn.ask({"op": "quit"}, timeout=QUIT_ASK_S)
+        if got.get("op") != "quitting":
+            words = (got.get("refusal") or {}).get("words", got)
+            print(f"panel: the engine was not asked to quit: {words}", file=sys.stderr, flush=True)
 
     def close(self) -> None:
         conn, self.conn = self.conn, None
@@ -230,11 +265,18 @@ class PanelHost:
         client = panel.__dict__.get("client")
         pad = panel.__dict__.get("_pad_nvg")
         nav = panel.__dict__.get("nav")
+        wire = [(o, "surface.wire.remote", type(o).__name__) for o in
+                (self.conn, self.api, getattr(client, "device", None)) if o is not None]
+        # the session's `Client`, which the surface tells from an argument by its class
+        me = getattr(client, "me", None)
+        if me is not None:
+            wire.append((me, "surface.clients", "Client"))
         return [(panel, "ui", "Panel"),
+                *wire,
                 *(client.targets() if client is not None else []),
                 *([(pad, "ui_pad_nvg", "Surface")] if pad is not None else []),
                 *([(self.reader, "ui_keys", "Reader")] if self.reader is not None else []),
-                *([(nav, "ui_nav", "Table"), *((r, "ui_nav", "Row") for r in nav.rows)]
+                *([(nav, "navtable", "Table"), *((r, "navtable", "Row") for r in nav.rows)]
                   if nav is not None else [])]
 
     def reload(self, reloader: Any) -> None:
@@ -286,7 +328,9 @@ class PanelHost:
             return
         self.api.tick()
         self.say_frames()
+        self.take_launch()
         panel.draw(dt, fps)
+        self.api.flush()                # the frame's first asks, answered by the next frame
 
     def _waiting(self) -> None:
         io = imgui.get_io()
@@ -299,7 +343,7 @@ class PanelHost:
 
 def _monitor(scr: list) -> int:
     """The screen the config gives the controls (``output.control_monitor``, a
-    name settled to an index), or -1. DEBT: two-panel-hosts"""
+    name settled to an index), or -1. DEBT: panel-window-ignores-display-rows"""
     try:
         oc = dict(config.load().get("output", {}))
     except Exception:  # noqa: BLE001 — a config that does not read leaves the place to memory
@@ -309,16 +353,24 @@ def _monitor(scr: list) -> int:
     return placement.index(oc.get("control_monitor", -1), len(scr))
 
 
-def _window(home: Path) -> Any:
-    """The control window, where this Mac's store says it was (else on the
-    screen the config gives it), with a GL context of its own."""
+def placed(home: Path, scr: list, *, laptop: bool = False) -> tuple[tuple[int, int, int, int], str]:
+    """Where the control window opens, and a note if any: where this Mac's
+    store says it was, else on the screen the config gives it; with `laptop`,
+    on the primary screen, the store not read."""
+    if laptop:
+        return placement.place("control", CONTROL_SIZE, scr, -1, None)
+    return placement.place("control", CONTROL_SIZE, scr, _monitor(scr) if scr else -1,
+                           placement.load(home).get("control"))
+
+
+def _window(home: Path, laptop: bool = False) -> Any:
+    """The control window where `placed` says, with a GL context of its own."""
     glfw.window_hint(glfw.CONTEXT_VERSION_MAJOR, 3)
     glfw.window_hint(glfw.CONTEXT_VERSION_MINOR, 3)
     glfw.window_hint(glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE)
     glfw.window_hint(glfw.OPENGL_FORWARD_COMPAT, True)
     scr = placement.screens(glfw)
-    rect, note = placement.place("control", CONTROL_SIZE, scr, _monitor(scr) if scr else -1,
-                                 placement.load(home).get("control"))
+    rect, note = placed(home, scr, laptop=laptop)
     if note:
         print(note, file=sys.stderr)
     title = f"{TITLE} — controls" + (f" {os.environ[ID_ENV]}" if os.environ.get(ID_ENV) else "")
@@ -351,20 +403,33 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     args = _args(argv)
     folder = args.dir if args.dir is not None else daemon.folder()
     host = host if host is not None else PanelHost(folder, supervised=args.supervised)
-    stop = {"asked": False}
+    stop = {"asked": False, "looping": False}
 
     def asked(*_a: Any) -> None:
         stop["asked"] = True
+        conn = host.conn
+        if conn is not None:            # a read it waits on now gives up rather than hold the quit
+            conn.stopping = True
+        # before the loop there is nothing of the panel's to keep, and its setup
+        # (a hello to an engine that is quitting) may wait seconds: it goes now
+        if not stop["looping"] and threading.current_thread() is threading.main_thread():
+            raise SystemExit(GONE)
+
+    def ended() -> None:            # the stdin's end, on its thread: the main thread asked as a signal is
+        if stop["looping"]:
+            asked()
+        else:
+            os.kill(os.getpid(), signal.SIGTERM)
 
     before = {s: signal.signal(s, asked) for s in (signal.SIGINT, signal.SIGTERM)}
     if args.supervised:             # the supervisor holds our stdin: its end is the supervisor's
-        threading.Thread(target=_until_eof, args=(sys.stdin, asked), name="supervisor", daemon=True).start()
+        threading.Thread(target=_until_eof, args=(sys.stdin, ended), name="supervisor", daemon=True).start()
     fronting = Front().install()
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise"))
     glfwreads.hold(glfw)
     home = library_home()
-    win = _window(home)
+    win = _window(home, args.laptop)
     glfw.make_context_current(win)
     pacing = remote_pictures.Pacing(pace_of(args, home), glfw.swap_interval)
     gl = moderngl.create_context()
@@ -382,13 +447,17 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     apply_style()
     load_fonts()
     impl = ControlRenderer(win)
+    # the trackpad is heard only by the process whose window it is over: the
+    # pinch GLFW drops, and where this Mac asks for it, every contact
+    install_pinch()
+    install_multitouch(machinestore.read(home, "trackpad").get("multitouch") is True)
     io = imgui.get_io()
     io.config_error_recovery = True
     io.config_error_recovery_enable_assert = False
 
     def made(panel: Panel) -> None:
         panel.graph_start_zoom = placement.window_zoom(glfw, win)
-        panel.__dict__["nav"] = ui_nav.Table.load(home / ui_nav.FILE)    # its own rows (`ui_nav.table_of`)
+        panel.__dict__["nav"] = navtable.Table.load(home / navtable.FILE)    # its own rows (`ui_nav.table_of`)
 
     host.made = made
     host.connect()
@@ -397,10 +466,12 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     cpu0 = time.thread_time()
     frame_s = 0.0
     closed = False
+    by_person = False               # the window closed, not `--frames` run out
+    stop["looping"] = True
     try:
         while not (stop["asked"] or host.quitting):
             if glfw.window_should_close(win):
-                closed = True
+                closed = by_person = True
                 break
             times.frame()
             times.at(frametimes.PACE)
@@ -454,8 +525,11 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     except KeyboardInterrupt:
         pass
     finally:
-        with contextlib.suppress(Exception):
-            _save_place(home, win)
+        if not args.laptop:             # a laptop run leaves the remembered place as it was
+            with contextlib.suppress(Exception):
+                _save_place(home, win)
+        if by_person and host.supervised:       # one window to quit (a panel of its own closes only itself)
+            host.quit_engine()
         host.close()
         if host.panel is not None:
             with contextlib.suppress(Exception):

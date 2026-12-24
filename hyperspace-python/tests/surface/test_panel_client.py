@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from support import wire
+from support.local_client import local_client
 from support.undo import DT, SETTLE, boot, labels
 
 from hyperspace import routing, surface, ui_client, undo
@@ -116,16 +117,6 @@ def test_a_drag_that_lingers_rides_over_gaps_shorter_than_its_linger(rig):
     assert not rig.pc.drags
 
 
-def test_a_panel_its_host_gave_no_client_makes_one_over_its_registry(rig):
-    from types import SimpleNamespace
-    panel = SimpleNamespace(reg=rig.reg)
-    c = ui_client.of(panel)
-    assert c is not None and ui_client.of(panel) is c and c.lands
-    c.send(Command("set", "shape.1.bright", {"norm": 0.35}))
-    ui_client.frame(panel)
-    assert rig.reg["shape.1.bright"].norm == pytest.approx(0.35)
-
-
 def test_a_reply_that_lands_clears_the_last_refusal_and_a_read_is_a_list(rig):
     rig.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
     _frame(rig)
@@ -230,7 +221,7 @@ def test_an_id_the_deck_lacks_is_asked_once_until_a_param_comes_or_goes(rig, mon
 def test_a_panel_of_its_own_reads_the_learn_it_holds_and_a_held_drag_is_one_gesture(rig):
     from types import SimpleNamespace
     panel = SimpleNamespace(reg=rig.reg, learn=rig.deck.learn)
-    c = ui_client.of(panel)
+    c = local_client(panel)
     rig.deck.learn.arm("shape.1.bright")
     assert c.view("shape.1.bright").learning
     down = [True]
@@ -286,10 +277,10 @@ def test_a_panel_of_its_own_reads_the_clock_it_holds_and_links_it(rig, monkeypat
     real = linkfollow.Follower
     monkeypatch.setattr(linkfollow, "Follower", lambda *_a, **_k: real(sockets=(None, None)))
     monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
-    assert ui_client.of(SimpleNamespace(reg=rig.reg)).tempo() is None
+    assert local_client(SimpleNamespace(reg=rig.reg)).tempo() is None
     clock = rig.clock
     panel = SimpleNamespace(reg=rig.reg, clock=clock)
-    c = ui_client.of(panel)
+    c = local_client(panel)
     got = c.tempo()
     assert got is not None and got["bpm"] == clock.bpm
     c.send(Command("link", args={"on": True}))
@@ -314,9 +305,9 @@ def test_the_sequencer_is_read_once_a_frame(rig, monkeypatch):
 def test_a_panel_of_its_own_reads_the_sequencer_and_the_envelopes_it_holds(rig):
     from types import SimpleNamespace
 
-    assert ui_client.of(SimpleNamespace(reg=rig.reg)).sequencer() is None
+    assert local_client(SimpleNamespace(reg=rig.reg)).sequencer() is None
     panel = SimpleNamespace(reg=rig.reg, clock=rig.clock, seq=rig.deck.seq, envs=rig.deck.envs)
-    c = ui_client.of(panel)
+    c = local_client(panel)
     assert c.sequencer()["envs"]["ids"] == rig.deck.envs.ids()
     c.send(Command("add_voice", "env"), label="add envelope")
     ui_client.frame(panel)
@@ -334,78 +325,82 @@ def test_a_text_params_view_reads_its_words_and_what_this_frame_set(rig):
     assert rig.reg["grip.target"].base == "shape.1" and rig.pc.view("grip.target").base == "shape.1"
 
 
-# ---- the client over the wire's JSON (`support.wire.Encoded`), as the panel
-# suite runs on CI: every call and answer crosses as the server would send
-# it, and what cannot cross fails the call by name ----
+# ---- the client over the real transport: every call and answer crosses as
+# the server sends it ----
 
 
 @pytest.fixture()
-def over_json(tmp_path):
+def over_socket(tmp_path):
     r = boot(tmp_path / "home")
     r.table.set_routes([])
     undo.install(r.undo)
     r.api = surface.Surface(deck=r.deck)
     r.cd = surface.ClientsDevice(r.api)
     r.down = False
-    r.traffic = wire.Traffic()
-    r.pc = ui_client.PanelClient(wire.Encoded(r.api, r.traffic), wire.EncodedDevice(r.cd, r.traffic),
-                                 held=lambda: r.down)
-    yield r
+    with wire.wired():
+        r.pc = ui_client.PanelClient(r.api, r.cd, held=lambda: r.down)
+        yield r
     undo.install(None)
 
 
-def test_reads_feeds_and_a_drag_cross_as_json_and_land_as_one_step(over_json):
-    p = over_json.reg["shape.1.bright"]
-    _frame(over_json, 2, read=["shape.1.bright"])
-    over_json.down = True
+def _wired_frame(r, n: int = 1, *, read=()) -> None:
+    """`n` panel frames, the engine's slot inside each (`PanelClient.frame`)."""
+    for _ in range(n):
+        r.t += DT
+        r.clock.tick(r.t)
+        r.pc.frame()
+        r.undo.tick(r.t)
+        r.reg.apply()
+        for pid in read:
+            r.pc.entry(pid)
+
+
+def test_reads_feeds_and_a_drag_cross_and_land_as_one_step(over_socket):
+    r = over_socket
+    p = r.reg["shape.1.bright"]
+    _wired_frame(r, 3, read=["shape.1.bright"])
+    r.down = True
     for i in range(5):
-        over_json.pc.drag("knob", Command("set", "shape.1.bright", {"norm": 0.2 + i / 20}), label="bright")
-        _frame(over_json, read=["shape.1.bright"])
-    over_json.down = False
-    _frame(over_json, SETTLE, read=["shape.1.bright"])
+        r.pc.drag("knob", Command("set", "shape.1.bright", {"norm": 0.2 + i / 20}), label="bright")
+        _wired_frame(r, read=["shape.1.bright"])
+    r.down = False
+    _wired_frame(r, SETTLE, read=["shape.1.bright"])
     assert p.norm == pytest.approx(0.4)
-    assert over_json.pc.entry("shape.1.bright")["norm"] == pytest.approx(0.4)
-    assert labels(over_json).count("panel: bright") == 1
-    assert over_json.traffic.by["batch"] > 0 and over_json.traffic.by["take_feed"] > 0
+    assert r.pc.entry("shape.1.bright")["norm"] == pytest.approx(0.4)
+    assert labels(r).count("panel: bright") == 1
 
 
-def test_a_refused_batch_comes_back_as_a_refusal_the_client_says(over_json):
-    over_json.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
-    _frame(over_json)
-    assert over_json.pc.said == "there is no param nope.1.x on the deck"
-    asked = over_json.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))
+def test_a_refused_batch_comes_back_as_a_refusal_the_client_says(over_socket):
+    r = over_socket
+    r.pc.send(Command("set", "nope.1.x", {"norm": 0.4}))
+    _wired_frame(r, 3)
+    assert r.pc.said == "there is no param nope.1.x on the deck"
+    asked = r.pc.ask(Command("set", "nope.1.x", {"norm": 0.4}))
     assert not asked.done                       # queued: it lands in the next slot
-    _frame(over_json)
+    _wired_frame(r, 3)
     reply = asked.value
     assert asked.done and not reply.ok and isinstance(reply.refusal, Refusal) and reply.refusal.code == "no-param"
     assert reply.refusal.at == 0
 
 
-def test_a_read_of_what_is_no_call_fails_by_name(over_json):
-    with pytest.raises(wire.Unfit, match="Surface.watched is no call"):
-        over_json.pc.api.watched  # noqa: B018
+def test_the_key_rows_cross_as_lists_and_the_client_reads_them_as_chords(over_socket):
+    r = over_socket
+    r.table.add(routing.Binding("key:SUPER+O", "shape.1.points", "toggle"))
+    _wired_frame(r, 2)
+    assert ("O", frozenset({"SUPER"})) in wire.heard(r.pc, r.pc.key_chords)
 
 
-def test_an_answer_json_cannot_carry_fails_naming_the_call(over_json, monkeypatch):
-    monkeypatch.setattr(over_json.api, "key_chords", lambda by: [("O", frozenset({"SUPER"}))])
-    with pytest.raises(wire.Unfit, match=r"Surface.key_chords's answer: JSON cannot carry \[0\]\[1\]: frozenset"):
-        over_json.pc.key_chords()
-
-
-def test_the_key_rows_cross_as_lists_and_the_client_reads_them_as_chords(over_json):
-    over_json.table.add(routing.Binding("key:SUPER+O", "shape.1.points", "toggle"))
-    assert ("O", frozenset({"SUPER"})) in over_json.pc.key_chords()
-
-
-def test_descriptions_follow_the_deck_by_its_id_and_go_when_the_panel_moves_deck(over_json):
-    assert over_json.pc.describe("shape.1.bright") is not None
-    assert over_json.pc._seen[0] == over_json.api.deck_id(over_json.pc.me) == id(over_json.deck)
-    _frame(over_json)
-    assert "shape.1.bright" in over_json.pc.described
-    over_json.pc.me.pointer = SimpleNamespace(deck=SimpleNamespace())     # no meta controller: deck 1 either way
-    assert over_json.api.deck_number(over_json.pc.me) == 1
-    _frame(over_json)
-    assert over_json.pc.described == {}
+def test_descriptions_follow_the_deck_by_its_id_and_go_when_the_panel_moves_deck(over_socket):
+    r = over_socket
+    assert wire.heard(r.pc, lambda: r.pc.describe("shape.1.bright")) is not None
+    _wired_frame(r, 2)
+    me = r.api.clients[r.pc.me.id]
+    assert r.pc._seen[0] == r.api.deck_id(me) == id(r.deck)
+    assert "shape.1.bright" in r.pc.described
+    me.pointer = SimpleNamespace(deck=SimpleNamespace())    # no meta controller: deck 1 either way
+    assert r.api.deck_number(me) == 1
+    _wired_frame(r, 3)
+    assert r.pc.described == {}
 
 
 def test_two_clients_answering_one_question_are_answered_once(rig):

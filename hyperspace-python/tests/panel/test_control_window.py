@@ -6,9 +6,11 @@ from types import SimpleNamespace as NS
 
 import pytest
 from imgui_bundle import imgui
+from support.local_client import local_client
 from support.ui_shell import NARROW_CONTROL, build_rig, deck_of, frame, landed, rig  # noqa: F401
+from support.wire import heard
 
-from hyperspace import apc40, placement, ui, ui_desk, ui_pad
+from hyperspace import apc40, placement, ui, ui_client, ui_desk, ui_pad
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.pads import layout
 from hyperspace.ui import Panel
@@ -32,6 +34,7 @@ COLUMNS = [(True, False), (False, True), (True, True)]
 def test_controls_fills_the_window_or_sits_right_of_the_column(tmp_path):
     with build_rig(tmp_path) as r:
         fresh = Panel(r.panel.control, r.panel.audio, registry=r.reg)
+        local_client(fresh)
         fresh.view = r.view
         assert ui.PAGE_KEYS[fresh.page] == "graph" and not fresh.desk
         fresh.router = r.router
@@ -214,7 +217,8 @@ def test_the_banner_says_the_render_watch_and_its_dismiss_lands_the_next_frame(r
 
     panel = rig.panel
     panel.render_watch, panel.dream_error = Watch(), "no dream worker"
-    assert panel.alerts() == ["render stalled", "output 2 is covered", "no dream worker"]
+    assert heard(ui_client.of(panel), panel.alerts) == ["render stalled", "output 2 is covered",
+                                                        "no dream worker"]
     panel.dismiss_alerts()
     assert panel.alerts() == ["render stalled", "output 2 is covered"]   # the verb lands next frame
     frame(panel)

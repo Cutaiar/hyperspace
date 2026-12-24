@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 from support.analyzer import feed
 from support.loadable import boot
+from support.local_client import with_client
 from support.ui_shell import answered
 
 from hyperspace import modifiers as M
@@ -66,8 +67,8 @@ def put(lib, *names: str) -> None:
 
 def panel_of(rig) -> NS:
     """What ROUTING's functions read off the panel."""
-    return NS(reg=rig.reg, router=rig.router, midi=None, control=rig.control,
-              audio=rig.control.audio)
+    return with_client(NS(reg=rig.reg, router=rig.router, midi=None, control=rig.control,
+                          audio=rig.control.audio))
 
 
 # ---------------------------------------------------------------- the kinds

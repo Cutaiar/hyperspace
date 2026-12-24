@@ -10,6 +10,7 @@ from support.routing import legacy6_routes
 from support.ui_shell import answered, frame, give_client
 from support.ui_shell import rig as shell_rig  # noqa: F401 — the headless panel fixture
 from support.undo import boot, settle
+from support.wire import heard, settled
 
 from hyperspace import patterns, routing, ui, ui_client, ui_pattern, ui_routing, undo
 from hyperspace.motion import DEFAULT_ROUTE_FEEL
@@ -43,6 +44,9 @@ class FacesRig(PageRig):
         monkeypatch.setattr(imgui, "invisible_button", rec)
 
     def frame(self) -> None:
+        settled(self.panel, self._frame)
+
+    def _frame(self) -> None:
         from hyperspace.ui import PANEL_W
 
         imgui = self.imgui
@@ -74,9 +78,10 @@ def _an_undriven_input_offers_the_conventions_source_and_stays_here(faces, monke
     faces.panel.go_page(ui.PAGE_KEYS.index("graph"))
     faces.reg["pattern.1.mode"].set(4)
     names = faces.panel.audio.controls().chain.band_names
-    assert ui_pattern.suggest(faces.panel, 0) == ("lane@analyzer:0", names[0])
-    assert ui_pattern.suggest(faces.panel, patterns.HUE) == ("lfo:0", "LFO 1")
-    assert ui_pattern.suggest(faces.panel, patterns.SPREAD) == ("lfo:1", "LFO 2")
+    client = ui_client.of(faces.panel)
+    assert heard(client, lambda: ui_pattern.suggest(faces.panel, 0)) == ("lane@analyzer:0", names[0])
+    assert heard(client, lambda: ui_pattern.suggest(faces.panel, patterns.HUE)) == ("lfo:0", "LFO 1")
+    assert heard(client, lambda: ui_pattern.suggest(faces.panel, patterns.SPREAD)) == ("lfo:1", "LFO 2")
     faces.frame()
     faces.click("route.pattern.1.mod.0")
     (b,) = faces.router.table.routes_to("pattern.1.mod.0")
@@ -99,7 +104,7 @@ def _a_performer_landing_first_makes_the_route_ask_replace_or_keep(faces, monkey
     monkeypatch.setattr(c, "send", send)
     faces.click("route.pattern.1.mod.0")
     assert [b.source for b in table.routes_to("pattern.1.mod.0")] == ["hand:0"]
-    q = ui_routing.route_asked(faces.panel)
+    q = heard(c, lambda: ui_routing.route_asked(faces.panel))
     assert q is not None and (q["type"], q["detail"]["target"]) == ("replace", "pattern.1.mod.0")
     assert answered(faces.panel, ui_routing.answer_question(faces.panel, q, "replace")).ok
     (b,) = table.routes_to("pattern.1.mod.0")
@@ -111,7 +116,7 @@ def _a_routed_input_shows_its_source_and_a_click_opens_routing(faces):
     table = faces.router.table
     table.add(Binding("lane@analyzer:1", "pattern.1.mod.1", "push", 0.5))
     faces.reg["pattern.1.mode"].set(1)
-    said = ui_pattern.drivers(faces.panel, "pattern.1.mod.1")
+    said = heard(ui_client.of(faces.panel), lambda: ui_pattern.drivers(faces.panel, "pattern.1.mod.1"))
     assert said.startswith("lane 1 pushes +0.5") or "pushes +0.5" in said
     faces.frame()
     assert "drv.pattern.1.mod.1" in faces.rects
@@ -125,7 +130,8 @@ def _a_meta_control_on_an_input_is_named_and_nothing_is_offered(faces):
     table = faces.router.table
     table.bindings.append(Binding("cc:0:48", "pattern.1.mod.3", "abs", layer="global"))
     faces.reg["pattern.1.mode"].set(4)
-    assert ui_pattern.drivers(faces.panel, "pattern.1.mod.3").endswith("sets it")
+    said = heard(ui_client.of(faces.panel), lambda: ui_pattern.drivers(faces.panel, "pattern.1.mod.3"))
+    assert said.endswith("sets it")
     faces.frame()
     assert "drv.pattern.1.mod.3" in faces.rects and "route.pattern.1.mod.3" not in faces.rects
 

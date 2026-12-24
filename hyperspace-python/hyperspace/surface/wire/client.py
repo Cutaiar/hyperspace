@@ -54,7 +54,9 @@ newest message unsent, and each message carries every lane this client
 has fed, so a lane's value is never lost to another's. `at` is when the
 value was read, on this machine's monotonic clock in seconds
 (``time.monotonic()``); the engine never lets an older `at` replace a
-newer one. A ``performer`` or a ``plugin`` may ingest.
+newer one. A value of None lets the lane go: its rows stop acting, and their
+params are back on their bases, until its next value. A ``performer`` or a
+``plugin`` may ingest.
 
 **Keys.** A ``panel`` session sends its window's keys with `keys` once a
 frame; the engine reads them ahead of its next frame's key rows and keeps
@@ -155,7 +157,8 @@ class Engine:
 
     def __init__(self, found: dict[str, Any], *, name: str = "telephone", role: str = "performer",
                  timeout: float = TIMEOUT_S, token: str | None = None,
-                 refuse_questions: bool = True, read: bool = True, instance: str | None = None):
+                 refuse_questions: bool = True, read: bool = True, instance: str | None = None,
+                 wait: bool = False):
         self.found, self.timeout = found, timeout
         self.ctx = zmq.Context()
         self.dealer = self._socket(zmq.DEALER)
@@ -178,7 +181,8 @@ class Engine:
             hello = self.ask({"op": "hello", "proto": PROTOCOL, "name": name, "role": role,
                               "token": found.get("token", "") if token is None else token,
                               "refuse_questions": refuse_questions,
-                              **({} if instance is None else {"instance": instance})})
+                              **({} if instance is None else {"instance": instance}),
+                              **({"wait": True} if wait else {})})
             self.welcome = hello
             self.id, self.role = hello["client"], hello["role"]
             self.events_sock = self._socket(zmq.SUB, RCVHWM=EVENT_HWM)
@@ -393,8 +397,8 @@ class Engine:
         (a ramp's target at once)."""
         return self.batch([command("redo", stack=stack)], epoch=None)
 
-    def ingest(self, lane: str, value: float, at: float | None = None) -> None:
-        """`lane` fed `value` (0–1), read at `at` on this machine's
+    def ingest(self, lane: str, value: float | None, at: float | None = None) -> None:
+        """`lane` fed `value` (0–1; None lets it go), read at `at` on this machine's
         monotonic clock (None: unsaid); never waits (see the module)."""
         if self.ingest_sock is None:
             raise EngineError("role", f"a {self.role} client may not ingest")
@@ -404,7 +408,7 @@ class Engine:
             most = int(self.welcome.get("max_lanes", 0))
             if len(self.lanes) >= most:
                 raise EngineError("refused", LANES_WORDS.format(most=most, lane=lane))
-        self.lanes[lane] = [float(value), None if at is None else float(at)]
+        self.lanes[lane] = [None if value is None else float(value), None if at is None else float(at)]
         try:
             self.ingest_sock.send(self.ingest_key + json.dumps({"lanes": self.lanes}).encode(), zmq.NOBLOCK)
         except zmq.Again:

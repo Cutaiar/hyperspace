@@ -103,17 +103,14 @@ SHARED = ("machinestore",)
 API = ("surface",)
 # The panel's reaches into the engine the wall allows: (module, function) → (the DEBT
 # entry that names it, how many sites it has). Nothing else reaches the engine.
-EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
-    ("ui_client", "_local"): ("panel-local-client", 1),
-    ("ui_graph", "_kinect_of"): ("kinect-pane-device-object", 1),
-}
+EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {}
 # Engine leaves of pure functions and constants: every site into one is static. Each is
 # held to the standard library, `PURE_LIBS` and the other leaves here
 # (tests/contracts/test_panel_reach.py).
 PURE = ("motion", "patterns", "pads.models", "pads.gesture", "pads.lanes", "pads.layout", "duty", "bandshape",
         "bodyspec", "cropquads", "kinectspec", "kinect2spec", "adsr", "apc40spec", "surfaces", "tapers", "field", "groupwords",
         "paramspec", "nodespec", "modspec", "libraryspec", "hands.spec", "media.spec", "graphmodel",
-        "learnspec", "undospec", "routespec", "frametimes", "devicecatalog")
+        "learnspec", "undospec", "routespec", "frametimes", "devicecatalog", "navtable")
 PURE_LIBS = ("numpy",)      # the outside libraries a pure leaf may import: no engine state
 
 
@@ -197,7 +194,7 @@ MODULE_CLASS = {
     "learn": "learn",
     "outputs": "picture/texture", "previews": "picture/texture", "media_tex": "picture/texture",
     "replay": "picture/texture", "media": "picture/texture", "overlay": "picture/texture",
-    "glsl": "picture/texture", "fractal_gl": "picture/texture",
+    "glsl": "picture/texture", "fractal_gl": "picture/texture", "copystamps": "picture/texture",
     "audio": "stats/meters/lanes", "analysis": "stats/meters/lanes",
     "analyzer": "stats/meters/lanes", "analyzer_pool": "stats/meters/lanes",
     "bands": "stats/meters/lanes", "watchdog": "stats/meters/lanes",

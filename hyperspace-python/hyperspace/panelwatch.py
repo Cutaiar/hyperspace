@@ -2,11 +2,11 @@
 the engine, started again after it crashes, stopped at the engine's quit,
 and said on the event feed, the SYSTEM page and ``hyperspace engine status``.
 
-Where the panel is drawn is one choice a launch makes (`MODES`, the app's
-``--panel``): ``here``, in the engine's own process and window (the
-default, `DEFAULT_MODE`); ``process``, a process of its own this module
-supervises; ``none``, no panel at all (``--no-panel``), the engine serving
-its outside clients alone.
+Whether there is a panel is one choice a launch makes (`MODES`, the app's
+``--panel``): ``process``, a process of its own this module supervises
+(the default, `DEFAULT_MODE`); ``none``, no panel at all (``--no-panel``),
+the engine serving its outside clients alone. The engine's process draws
+no panel.
 
 **The process.** `Watch` starts `command` (`command_for`: this interpreter
 running ``hyperspace.panelmain`` with ``--dir`` the engine's control folder
@@ -19,8 +19,9 @@ never outlives its engine.
 
 **Exits.** An exit the engine asked for (its quit, a panel restart) is
 neither reported as a crash nor restarted. Exit 0 is the panel closed by
-the person at it: said (``closed``) and not started again, the engine
-running on; `restart` opens it again. Any other exit, or a signal, is a
+the person at it, which asked the engine to quit first (`panelmain`): said
+(``closed``) and not started again; an engine that did not hear it runs
+on, and `restart` opens the panel again. Any other exit, or a signal, is a
 crash: said (``exited``, its code or its signal), then the panel is
 started again (``restarted``) after `BACKOFF_S` (the longer the more it
 has crashed lately). A panel that crashes `CAP` times within `CAP_S` is
@@ -61,17 +62,19 @@ from typing import Any
 
 from .controlwindow import FRONT_SIGNAL
 
-HERE, PROCESS, NONE = "here", "process", "none"
-MODES = (HERE, PROCESS, NONE)
-DEFAULT_MODE = HERE
+PROCESS, NONE = "process", "none"
+MODES = (PROCESS, NONE)
+DEFAULT_MODE = PROCESS
 ENTRY = "hyperspace.panelmain"
 ID_ENV = "HYPERSPACE_PANEL_ID"
 
 LOOK_S = 0.05              # how often the thread looks at the process
 BACKOFF_S = (0.5, 1.0, 2.0, 4.0, 8.0)   # the wait before a start after the 1st, 2nd … crash lately
 CAP, CAP_S = 5, 60.0       # this many crashes within this many seconds: not started again
-BYE_S = 3.0                # how long a stop waits for the panel to go once its pipe is closed
-TERM_S = 2.0               # …and once it is sent SIGTERM, before SIGKILL
+# a stop's waits, the pipe's and SIGTERM's together well inside the engine's
+# hard deadline on its quit (`app.QUIT_HARD_S`), which the stop runs within
+BYE_S = 2.0                # how long a stop waits for the panel to go once its pipe is closed
+TERM_S = 1.5               # …and once it is sent SIGTERM, before SIGKILL
 KILL_S = 2.0               # …and once it is sent SIGKILL
 
 # the event feed's ``panel`` event's states
@@ -80,30 +83,30 @@ STARTED, EXITED, RESTARTED, GIVEN_UP, CLOSED, STOPPED = (
 # the watch's own states, as `read` says them
 OFF, RUNNING, WAITING = "off", "running", "waiting"
 
-HERE_WORDS = "drawn in the engine's process"
 NONE_WORDS = "none: this engine runs with no panel (--no-panel)"
-NO_PROCESS_WORDS = ("this engine draws its panel in its own process: ⌘R restarts the engine, "
-                    "panel and all")
 NO_PANEL_WORDS = "this engine runs with no panel: start it with --panel process for one"
 
 
 def flags(p: Any) -> None:
     """``--panel`` and ``--no-panel`` on the argparse parser `p`, the app's
     and ``hyperspace engine start``'s alike; ``panel`` None when neither is
-    given (`DEFAULT_MODE`)."""
+    given (`DEFAULT_MODE`, or `NONE` with ``--no-window``)."""
     g = p.add_mutually_exclusive_group()
     g.add_argument("--panel", choices=MODES, default=None,
-                   help="where the panel is drawn: in the engine's own process ('here'), in a "
-                        "process of its own the engine starts, restarts and stops ('process'), "
-                        f"or nowhere ('none'); default {DEFAULT_MODE!r}")
+                   help="the panel: a process of its own the engine starts, restarts and stops "
+                        "('process', which runs the app as this user's engine), or none "
+                        f"('none'); default {DEFAULT_MODE!r}, or 'none' with --no-window")
     g.add_argument("--no-panel", dest="panel", action="store_const", const=NONE,
                    help="no panel at all: --panel none")
 
 
-def command_for(folder: Path | str) -> list[str]:
+def command_for(folder: Path | str, *, laptop: bool = False) -> list[str]:
     """How the engine starts its panel: this interpreter, the panel's entry,
-    the engine's control folder and ``--supervised``."""
-    return [sys.executable, "-m", ENTRY, "--dir", str(folder), "--supervised"]
+    the engine's control folder and ``--supervised``; ``--laptop`` when the
+    engine runs so, so the panel neither uses nor overwrites this Mac's
+    remembered place for the controls either."""
+    return [sys.executable, "-m", ENTRY, "--dir", str(folder), "--supervised",
+            *(["--laptop"] if laptop else [])]
 
 
 def exit_words(code: int) -> str:
@@ -181,7 +184,7 @@ class Watch:
         """The panel stopped, if it runs, and started again at once, the cap
         and any wait forgotten; the words why not, with no panel process."""
         if self.mode != PROCESS:
-            return NO_PROCESS_WORDS if self.mode == HERE else NO_PANEL_WORDS
+            return NO_PANEL_WORDS
         with self.lock:
             self.restarts_asked += 1
         if self.thread is None and self.state == OFF:
@@ -239,8 +242,6 @@ class Watch:
     def _line(self) -> str:
         if self.error:
             return f"the watch on the panel failed: {self.error}; it looks again every {LOOK_S} s"
-        if self.mode == HERE:
-            return HERE_WORDS
         if self.mode == NONE:
             return NONE_WORDS
         again = f", started again {self.restarts} time{'s' if self.restarts != 1 else ''}" \

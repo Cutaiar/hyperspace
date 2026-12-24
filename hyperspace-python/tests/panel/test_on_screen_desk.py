@@ -8,6 +8,7 @@ from support.midi import cc, push
 from support.midi import rig as midi_rig  # noqa: F401 — the MIDI adapter's rig
 from support.patches import example
 from support.ui_shell import deck_of, frame, rig  # noqa: F401 — the headless panel fixture
+from support.wire import heard
 
 from hyperspace import apc40, routing, ui_client, ui_desk, ui_nav
 from hyperspace.midi import PICKUP_TOL
@@ -41,9 +42,11 @@ def _glyphs(table, layer) -> set[str]:
 
 
 def _shown(panel) -> dict:
-    """{glyph: row} the desk draws, read afresh: the client's frame first, as the panel's starts."""
-    ui_client.of(panel).frame()
-    return ui_desk.lit_cached(panel)
+    """{glyph: row} the desk draws, read afresh: the client's frame first, as the panel's starts,
+    and its reads heard."""
+    c = ui_client.of(panel)
+    c.frame()
+    return heard(c, lambda: ui_desk.lit_cached(panel))
 
 
 def _now(panel, glyph: str) -> tuple:

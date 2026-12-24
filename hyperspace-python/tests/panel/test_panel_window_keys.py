@@ -1,8 +1,6 @@
-# ruff: noqa: F811 — `fake` is support.app_boundary's fixture, taken as each test's argument
-"""The panel window's keys in a panel process (`ui_keys.Reader`, `frame`):
-read by polling, the panel's chords claimed as the app's loop claims them,
-the rest sent to the engine as a ``keys`` message and heard by the panel's
-own rows; and the chords the same on the app's own keys (`app.Keys`)."""
+"""The panel window's keys (`ui_keys.Reader`, `frame`): read by polling, the
+panel's chords claimed, the rest sent to the engine as a ``keys`` message and
+heard by the panel's own rows."""
 
 from __future__ import annotations
 
@@ -10,10 +8,9 @@ from types import SimpleNamespace
 
 import glfw
 import pytest
-from support.app_boundary import fake  # noqa: F401
 from support.ui_shell import build_rig, landed
 
-from hyperspace import app, ui_command, ui_keys
+from hyperspace import ui_command, ui_keys
 from hyperspace.surface import keys as K
 from hyperspace.ui import PAGE_KEYS, PageHistory
 
@@ -92,17 +89,10 @@ def _page_back(panel) -> tuple[int, int]:
     return a, b
 
 
-def test_cmd_bracket_steps_the_history_and_claims_the_bracket_in_both_modes(rig, fake):
-    """In the app's process and in a panel's, ⌘[ goes back and the bracket's
-    edge is the chord's: the table's bare [ (brightness) never hears it."""
+def test_cmd_bracket_steps_the_history_and_leaves_the_bracket_out_of_the_message(rig):
+    """⌘[ goes back and the bracket's edge is the chord's: the engine's bare
+    [ (brightness) never hears it."""
     panel = rig.panel
-    a, _ = _page_back(panel)
-    keys = app.Keys(None, "ctrl")
-    fake.keys |= {("ctrl", SUPER), ("ctrl", LB)}
-    ui_keys.claim(panel, keys)
-    assert panel.page == a
-    assert not app.FrameKeys(keys).pressed(LB)
-
     a, _ = _page_back(panel)
     win = Window()
     win.held |= {SUPER, LB}
@@ -114,11 +104,53 @@ def test_cmd_bracket_steps_the_history_and_claims_the_bracket_in_both_modes(rig,
     assert doc is not None and doc["down"] == sorted({SUPER, LB})
     assert [k for k, _ in doc["pressed"]] == [SUPER]              # the bracket's press is the chord's
 
-    fake.keys.clear()                                             # no panel: claimed all the same
-    keys = app.Keys("render", None)
-    fake.keys |= {("render", SUPER), ("render", LB)}
-    ui_keys.claim(None, keys)
-    assert not app.FrameKeys(keys).pressed(LB)
+
+def test_cmd_brackets_walk_the_pages_visited(rig):
+    """⌘[ / ⌘] walk `ui.PageHistory` as a browser's back and forward do:
+    a visit made after going back drops the forward run."""
+    panel = rig.panel
+    panel.page = 1
+    panel.history = PageHistory(1)
+    win = Window()
+    r = _reader(win)
+
+    def frame() -> None:
+        r.poll(False, False)
+        ui_keys.claim(panel, r)
+
+    def press(key: int) -> int:
+        win.held.clear()
+        frame()
+        win.held |= {SUPER, key}
+        frame()
+        return panel.page
+    for page in (4, 8):                     # the rail: view → camera → routing
+        panel.page = page
+        frame()
+    assert press(glfw.KEY_LEFT_BRACKET) == 4
+    assert press(glfw.KEY_LEFT_BRACKET) == 1
+    assert press(glfw.KEY_LEFT_BRACKET) == 1        # the oldest: nothing further back
+    assert press(glfw.KEY_RIGHT_BRACKET) == 4
+    panel.page = 2                                  # a new visit…
+    assert press(glfw.KEY_RIGHT_BRACKET) == 2       # …and routing is no longer forward
+    assert press(glfw.KEY_LEFT_BRACKET) == 4
+
+
+def test_the_palettes_chord_gives_the_panels_window_the_keyboard(rig, monkeypatch):
+    """A panel row's ⌘K asks for the palette, whose field and Esc are this
+    window's: the window takes the keyboard."""
+    focused: list[str] = []
+    monkeypatch.setattr(glfw, "focus_window", focused.append)
+    win = Window()
+    r = _reader(win)
+    win.held.add(glfw.KEY_K)                                      # bare K is no chord of the palette's
+    ui_keys.frame(rig.panel, r, _io())
+    assert focused == []
+    win.held.clear()
+    ui_keys.frame(rig.panel, r, _io())
+    win.held |= {SUPER, glfw.KEY_K}
+    ui_keys.frame(rig.panel, r, _io())
+    assert focused == ["panel"]
 
 
 def test_the_panel_process_sends_its_keys_and_its_own_rows_hear_the_same_press(rig):
@@ -151,6 +183,7 @@ def test_tab_is_the_palettes_while_it_is_up(rig, monkeypatch):
     monkeypatch.setattr(ui_command, "is_open", lambda p: True)
     win.held.add(TAB)
     ui_keys.frame(panel, r, _io(typing=True))
+    landed(panel)                                                 # the engine's frame reads the message
     [k] = rig.clients.panel_keys()
     assert k.menu and k.take_presses() == [] and TAB not in k.held(k.at)[0]
 
