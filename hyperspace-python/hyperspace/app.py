@@ -1505,8 +1505,7 @@ class Keys:
         panels = getattr(self, "panels", None)
         got = panels() if panels is not None else []
         if not got:
-            if getattr(self, "in_panels", None) is None or self.in_panels or self.panel_presses:
-                self._clear()
+            self._clear()       # no session left: nothing any of them said stands
             return
         at = time.monotonic() if now is None else now
         down: set[int] = set()

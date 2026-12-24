@@ -246,6 +246,20 @@ def test_cmd_z_goes_by_where_the_panel_said_the_mouse_is(fake):
         undo.install(None)
 
 
+def test_what_a_panel_said_goes_with_its_session_though_it_held_no_key(fake):
+    """An idle panel gone takes its rows and its ⌘Z place with it: the rows
+    read at launch stand again, and ⌘Z goes by the deck."""
+    panels = _Panels()
+    sessions = [panels.k]
+    keys = app.Keys("render", panels=lambda: sessions)
+    panels.say(where=True, chords=[["B", ["SHIFT"]]])
+    keys.begin()
+    assert keys.chords() and keys.where() is True
+    sessions.clear()
+    keys.begin()
+    assert keys.chords() == [] and keys.where() is False
+
+
 def test_the_panels_own_rows_settle_the_engines_chord(fake):
     """A panel's row on ⇧B makes the engine's bare B stand down for ⇧B
     (`Router.keys(beside=)`)."""
