@@ -273,10 +273,19 @@ class InlineDevice(remote.RemoteDevice):
     def __init__(self, conn: InlineConnection, api: remote.RemoteSurface):
         super().__init__(conn)
         self.api = api
+        self.unanswered = 0             # batches sent, their replies not heard yet
+
+    def send(self, by: Any, batch: Any, answer: Callable[[Any], object] | None = None) -> Any:
+        def heard(reply: Any) -> None:
+            self.unanswered -= 1
+            if answer is not None:
+                answer(reply)
+        self.unanswered += 1
+        return super().send(by, batch, heard)
 
     def poll(self, dt: float, now: float) -> None:
-        """The engine's slot, then the panel side's tick, its refresh answered
-        before the panel draws: as a panel process's is while it sleeps to its
+        """The engine's slot, then the panel side's tick, its refresh and the
+        batches' replies heard before the panel draws: as a panel process's is while it sleeps to its
         next frame."""
         conn = self.conn
         assert isinstance(conn, InlineConnection)
@@ -285,7 +294,7 @@ class InlineDevice(remote.RemoteDevice):
         api = self.api
         api.tick()
         for _ in range(REFRESH_PUMPS):
-            if not api.asking():
+            if not api.asking() and not self.unanswered:
                 break
             conn.pump(PUMP_S)
 

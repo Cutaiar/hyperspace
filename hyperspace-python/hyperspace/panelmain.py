@@ -326,7 +326,7 @@ class PanelHost:
 
 def _monitor(scr: list) -> int:
     """The screen the config gives the controls (``output.control_monitor``, a
-    name settled to an index), or -1. DEBT: two-panel-hosts"""
+    name settled to an index), or -1. DEBT: panel-window-ignores-display-rows"""
     try:
         oc = dict(config.load().get("output", {}))
     except Exception:  # noqa: BLE001 — a config that does not read leaves the place to memory
