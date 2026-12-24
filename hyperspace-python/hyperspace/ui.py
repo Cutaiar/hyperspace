@@ -45,6 +45,7 @@ from . import (
     ui_desk,
     ui_dialog,
     ui_displays,
+    ui_env,
     ui_feel,
     ui_fields,
     ui_graph,
@@ -2508,6 +2509,7 @@ class Panel:
         from . import ui_command
         ui_command.draw(self)   # ⌘K, ⌘P: the command palette, its own popup while it is up
         self.canvas_px = None   # the GRAPH page sets it when it draws (replay.grab reads it)
+        self.canvas_free = None  # …and the part of it nothing lies over
         ui_desk.tick(self)      # a picked control lets go by itself (ui_desk.PICK_S)
         ui_graph.settle(self)   # a loadable patch landed without the published node: let it go
         if self.cheatsheet:
@@ -2577,6 +2579,7 @@ class Panel:
         imgui.end_child()
         imgui.pop_style_var()
         imgui.end()
+        ui_env.drawer(self)     # over the canvas's foot, while an envelope is open in it
 
     def panel_rect(self) -> tuple[float, float, float, float]:
         """`panel_rect` for this frame's control window and what is up in

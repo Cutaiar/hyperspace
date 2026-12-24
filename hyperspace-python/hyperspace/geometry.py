@@ -1833,13 +1833,17 @@ SHAPES = [
 
 _cache: dict[int, dict] = {}
 
-# The per-shape caches (geom, faces, face_triangles, face_uvs) are filled
-# from two threads: the render thread, lazily, and warm_all's. Each shape
-# has its own re-entrant lock, held while that shape's entry is built, so
-# a frame that reaches a shape the warmer is part-way through waits for
-# its result rather than building it a second time, and a frame that
-# wants a shape the warmer has not reached is not held up by the one it
-# is on. An entry is stored only once whole, so the lock-free read in
+# Every shape already built, when its file is open (`shapestore.Store`; that
+# module sets it), else None. A cache below takes its entry from here, equal to
+# the built one, and builds it only without.
+stored = None
+
+# The per-shape caches (geom, faces, face_triangles, face_uvs) are filled as
+# shapes are asked for, by the render thread and by a thread that draws
+# glyphs. Each shape has its own re-entrant lock, held while that shape's
+# entry is made, so a second thread that wants it waits for the result rather
+# than making it again, and one that wants another shape is not held up. An
+# entry is stored only once whole, so the lock-free read in
 # front of each sees a finished entry or none. A compound shape's lock is taken
 # before its layers' (it builds them); no build takes them the other way.
 _locks: dict[int, threading.RLock] = {}
@@ -1866,7 +1870,8 @@ def geom(i: int) -> dict:
         return g
     with _lock(i):
         if i not in _cache:
-            _cache[i] = _geom_build(i)
+            kept = stored
+            _cache[i] = kept.geom(i) if kept is not None else _geom_build(i)
         return _cache[i]
 
 
@@ -2168,9 +2173,11 @@ def faces(i: int) -> list[list[int]]:
         return f
     with _lock(i):
         if i not in _face_cache:
-            g = geom(i)
+            g, kept = geom(i), stored
             if "F" in g:
                 _face_cache[i] = [list(c) for c in g["F"]]
+            elif kept is not None:
+                _face_cache[i] = kept.faces(i)
             else:
                 cyc = _planar_cycles(g)
                 _face_cache[i] = [c for c, ok in zip(cyc, _boundary_mask(g["V"], cyc)) if ok]
@@ -2311,7 +2318,10 @@ def face_triangles(i: int) -> np.ndarray:
     if t is not None:
         return t
     with _lock(i):
-        if i not in _tri_cache:
+        kept = stored
+        if i not in _tri_cache and kept is not None:
+            _tri_cache[i] = kept.triangles(i)
+        elif i not in _tri_cache:
             V = np.asarray(geom(i)["V"], dtype=np.float64)
             F = faces(i)
             fan = _convex_planar(V, F)
@@ -2343,7 +2353,8 @@ def face_uvs(i: int) -> np.ndarray:
         return uv
     with _lock(i):
         if i not in _uv_cache:
-            _uv_cache[i] = _face_uvs_build(i)
+            kept = stored
+            _uv_cache[i] = kept.uvs(i) if kept is not None else _face_uvs_build(i)
         return _uv_cache[i]
 
 
@@ -2365,42 +2376,6 @@ def _face_uvs_build(i: int) -> np.ndarray:
         uv[t_i * 3 + 1] = fuv[pos[int(b)]]
         uv[t_i * 3 + 2] = fuv[pos[int(c)]]
     return uv
-
-
-def warm(i: int) -> None:
-    """Fill every per-shape cache the renderer reads for shape i: geom,
-    faces, face_triangles, face_uvs."""
-    face_uvs(i)   # builds geom, faces and face_triangles on the way
-
-
-def warm_order(first: int | None = None) -> list[int]:
-    """Every SHAPES index, `first` (when it is one) moved to the front."""
-    order = list(range(len(SHAPES)))
-    if first is not None and 0 <= first < len(SHAPES):
-        order.remove(first)
-        order.insert(0, first)
-    return order
-
-
-def warm_all(first: int | None = None) -> threading.Thread:
-    """Warm every shape's caches on a background thread, `first` first.
-
-    The first draw of a big shape otherwise builds its faces mid-frame —
-    the rectified 600-cell, the 600-cell, the 120-cell, the Clifford torus
-    each cost a visible stutter on the switch to them. It walks all of
-    SHAPES: the 4-polytopes, the solids, the surfaces and curves, the
-    compound shapes. A frame that reaches a shape first builds it itself, under the
-    same per-shape lock (see _locks), so nothing is built twice. A daemon,
-    so it never holds up quit."""
-    order = warm_order(first)
-
-    def run() -> None:
-        for i in order:
-            warm(i)
-
-    t = threading.Thread(target=run, name="geometry-warm", daemon=True)
-    t.start()
-    return t
 
 
 def _to3(V: np.ndarray, ang, d4: float):

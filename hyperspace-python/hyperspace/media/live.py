@@ -28,11 +28,27 @@ stays connected, so frames that resume are `ready` again with no reopen. A reade
 
 Each adapter library is imported inside the scan or the reader's `open`
 (`need`), so importing `hyperspace.app` imports none of them; a library
-that is not installed is the kind's ``error: <lib> not installed``."""
+that is not installed is the kind's ``error: <lib> not installed``.
+
+**A first import holds the whole process.** Loading a library's native code
+(FFmpeg's for ``av``, pyobjc's frameworks for ``AVFoundation``) and
+compiling its modules happen with the GIL held, and on a Mac's first launch
+after an install (each new file checked by the system, no bytecode cached)
+that takes tens of seconds, during which no other thread of the process runs,
+the frame's among them, wherever the import was asked. So `need`, off the
+main thread, first imports the library in a child process of its own
+(`warm`), which waits on nothing here: what that pays for is then cached by
+the system and on disk, and the import in this process is quick. The app
+warms the adapter libraries at launch (`prewarm`, `WARMED`) on a thread of
+their own, so the scans find them warm."""
 
 from __future__ import annotations
 
+import atexit
 import importlib
+import importlib.util
+import subprocess
+import sys
 import threading
 import time
 
@@ -50,6 +66,8 @@ RELEASE_S = 5.0    # a source nobody holds lets its connection go after this lon
 RETRY_S = 2.0      # a reader that failed is opened again after this long
 IDLE_S = 1 / 120   # a reader with nothing new is asked again after this long
 JOIN_S = 1.0       # app exit: how long a kind waits for its sources' threads, together
+WARM_S = 90.0      # the longest a child process importing a library is waited for (`warm`)
+WARMED = ("av", "AVFoundation", "cyndilib")   # what the launch warms (`prewarm`): the cameras' and NDI's
 
 
 class Fault(Exception):
@@ -57,8 +75,84 @@ class Fault(Exception):
     front): a library not installed, the camera permission."""
 
 
+# kept across a hot reload of this module: a child still importing stays known
+_warm_lock: threading.Lock = globals().get("_warm_lock") or threading.Lock()
+_warming: dict[str, threading.Lock] = globals().get("_warming", {})   # a lock per library, held while its child imports it
+_warmed: set[str] = globals().get("_warmed", set())
+_children: set[subprocess.Popen] = globals().get("_children", set())   # the children importing now, ended with the app
+_ending: threading.Event = globals().get("_ending") or threading.Event()   # set: no child is started any more
+
+
+def installed(lib: str) -> bool:
+    """Is `lib` there to import? Found, never imported."""
+    try:
+        return importlib.util.find_spec(lib) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def warm(lib: str) -> None:
+    """`lib` imported once in a child process (see the module), unless it is
+    imported here already or was warmed before; waits for the child (at most
+    `WARM_S`), never with the GIL held. A child that fails changes nothing:
+    the import here says why."""
+    if lib in sys.modules or lib in _warmed:
+        return
+    with _warm_lock:
+        mine = _warming.setdefault(lib, threading.Lock())
+    with mine:
+        if lib in _warmed or lib in sys.modules or _ending.is_set():
+            return
+        try:
+            child = subprocess.Popen([sys.executable, "-P", "-c", f"import {lib}"],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL)
+        except OSError:
+            _warmed.add(lib)
+            return
+        _children.add(child)
+        try:
+            child.wait(WARM_S)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+        finally:
+            _children.discard(child)
+        _warmed.add(lib)
+
+
+def prewarm(libs=WARMED) -> threading.Thread:
+    """Each of `libs` that is installed warmed in turn (`warm`), on a daemon
+    thread of its own (``media-warm``), started now."""
+    def run() -> None:
+        for lib in libs:
+            if installed(lib):
+                warm(lib)
+
+    t = threading.Thread(target=run, name="media-warm", daemon=True)
+    t.start()
+    return t
+
+
+def end_warms() -> None:
+    """Every child still warming a library killed and reaped, and none
+    started from now: the app's exit and its restart (``execv``, which runs
+    no exit hook) call it."""
+    _ending.set()
+    for child in list(_children):
+        _quiet(child.kill)
+        _quiet(lambda child=child: child.wait(1.0))
+
+
+if "_ended_at_exit" not in globals():
+    _ended_at_exit = atexit.register(end_warms)
+
+
 def need(lib: str):
-    """Import the adapter library `lib`, or raise `Fault("<lib> not installed")`."""
+    """Import the adapter library `lib`, or raise `Fault("<lib> not installed")`.
+    Off the main thread a first import is warmed in a child first (`warm`)."""
+    if lib not in sys.modules and threading.current_thread() is not threading.main_thread():
+        warm(lib)
     try:
         return importlib.import_module(lib)
     except ImportError as e:

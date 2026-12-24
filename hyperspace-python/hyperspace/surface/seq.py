@@ -13,8 +13,8 @@ JSON as it stands; None where the deck has either missing:
   takes (`Bank.next_id`); ``refusal``, why an add is refused in the bank's
   words (`Bank.refusal`), else None; and ``voices``, each envelope's ``id``,
   the knobs it runs on now (``mode``, ``attack``, ``hold``, ``decay``,
-  ``release``, ``sustain``, ``curve``, ``amount``: a modulated knob's value
-  as it rides) and where it is (``stage``, a place in `envelope.STAGES`;
+  ``release``, ``sustain``, ``curve``, ``amount``, ``attack_curve``,
+  ``decay_curve``, ``release_curve``: a modulated knob's value as it rides) and where it is (``stage``, a place in `envelope.STAGES`;
   ``p``, how far through it; ``out``, its level; ``held``, its gate open).
 
 The bank's verbs, the ``panel`` role's alone, each a batch of its own:
@@ -47,7 +47,9 @@ from .refusal import BUSY, NO_NODE, REFUSED, Refusal
 Landing = Callable[[], dict[str, Any]]
 # a voice's knob in the reading → its attribute on the voice
 KNOBS = {"mode": "mode", "attack": "attack", "hold": "hold", "decay": "decay",
-         "release": "rel", "sustain": "sustain", "curve": "curve", "amount": "amount"}
+         "release": "rel", "sustain": "sustain", "curve": "curve", "amount": "amount",
+         "attack_curve": "attack_curve", "decay_curve": "decay_curve",
+         "release_curve": "release_curve"}
 
 
 def reading(deck: Any) -> dict[str, Any] | None:

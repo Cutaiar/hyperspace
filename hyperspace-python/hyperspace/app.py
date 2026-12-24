@@ -82,13 +82,16 @@ import setproctitle
 from imgui_bundle import imgui
 
 from . import (
+    LAUNCHED,
     config,
     daemon,
     detected,
     devices,
     devicesettings,
+    filewatch,
     fractal,
     gamepad,
+    glfwreads,
     gpu,
     grip,
     lfo,
@@ -132,6 +135,7 @@ from .learn import Learn
 from .library import LAUNCH_SCREEN, NO_LIBRARY, Library
 from .library import home as library_home
 from .library import host_saver as library_saver
+from .media import live as media_live
 from .media import pool as media_pool
 from .media import proxy as media_proxy
 from .media import publish, record
@@ -522,6 +526,7 @@ def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
     _quiet(impl.shutdown)
     _destroy_windows(windows)        # every window before terminate: the exit crash
     _quiet(glfw.terminate)
+    _quiet(media_live.end_warms)     # a child still warming a library would outlive the image
     os.execv(sys.executable, _command_line())
 
 
@@ -1379,6 +1384,7 @@ def _open_devices(cfg: dict, ctx: devices.Context, store: detected.DeviceSet,
 
 # torch is an ordinary dependency: `uv sync`
 # installs it. A missing torch means the virtualenv was not synced.
+FIRST_FRAME = "first frame {s:.1f} s after launch"   # said once, to stdout (the engine's log)
 DREAM_SETUP = "run `uv sync`, then launch with `uv run hyperspace`"
 
 
@@ -1581,8 +1587,9 @@ class Keys:
         the engine's rows to settle a chord with (`Router.keys`)."""
         return getattr(self, "panel_chords", [])
 
-    def _here(self, key: int) -> bool:
-        """Down in one of this process's windows, and counting."""
+    def _here(self, key: int, ctrl: bool | None = None) -> bool:
+        """Down in one of this process's windows, and counting. `ctrl`: down
+        in the control window, when the caller has read it."""
         if self.render_win is not None and glfw.get_key(self.render_win, key) == glfw.PRESS:
             return True
         for win in getattr(self, "more", ()):
@@ -1591,7 +1598,10 @@ class Keys:
         if self.ctrl_win is None:
             return False
         free = not self.typing or (key in self.THROUGH and not getattr(self, "menu", False))
-        return free and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
+        return free and (self._in_ctrl(key) if ctrl is None else ctrl)
+
+    def _in_ctrl(self, key: int) -> bool:
+        return self.ctrl_win is not None and glfw.get_key(self.ctrl_win, key) == glfw.PRESS
 
     def _down(self, key: int) -> bool:
         return self._here(key) or key in getattr(self, "from_panels", ())
@@ -1600,10 +1610,10 @@ class Keys:
         """An edge: down now in a window here and not at the last ask, or
         pressed in a panel window since the last frame (a panel session's
         press is its own edge, never its held keys')."""
-        here = self._here(key)
+        ctrl = self._in_ctrl(key)
+        here = self._here(key, ctrl)
         was = self.prev.get(key, False)
-        self.prev[key] = (here or key in getattr(self, "in_panels", ())
-                          or (self.ctrl_win is not None and glfw.get_key(self.ctrl_win, key) == glfw.PRESS))
+        self.prev[key] = here or key in getattr(self, "in_panels", ()) or ctrl
         mods = getattr(self, "panel_presses", {}).pop(key, None)
         if here and not was:
             self.from_panel = False
@@ -2555,6 +2565,7 @@ def main(argv: list[str] | None = None) -> None:
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise") if args.engine
                          else "GLFW failed to initialise")
+    glfwreads.hold(glfw)
     cfg = config.load()                   # before the windows: output.overlay is a creation hint
     if args.laptop:
         config.laptop(cfg)
@@ -2563,6 +2574,7 @@ def main(argv: list[str] | None = None) -> None:
     # here on, before the control server says the engine is up; stalls looked for from `start`
     loaded: list[Callable[[], str | None]] = [lambda: None]   # what names the loaded patch, once there is one
     watchdog = Watchdog(home / LOG_NAME, loadable=lambda: loaded[0]()).listen()
+    media_live.prewarm()                  # the cameras' and NDI's libraries, in a child: off this GIL
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
     scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
@@ -2911,10 +2923,12 @@ def main(argv: list[str] | None = None) -> None:
     panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder)
                                   if served is not None else [])
     api.panels = panel_watch
+    file_watch = filewatch.start()      # what stats the files hot reload watches, off the frame
     # the live objects that get re-classed on a hot reload; re-evaluated
     # each swap so recreated ones (an analyzer's trackers at a new rate) count
     reloader = HotReloader(targets=lambda: [
         *panel_watch.targets(),
+        (file_watch, "filewatch", "Watch"),
         # the deck's objects (deck.py): the renderer and its
         # parts, the view state, the registry and every param, the marks,
         # undo, the router, the loadable patches, learn and the banks
@@ -3109,7 +3123,7 @@ def main(argv: list[str] | None = None) -> None:
                 renderer=deck.renderer, panel=panel, reloader=reloader,
                 render_current=lambda: glfw.make_context_current(root_win),
                 draw_render=draw_render, draw_panel=draw_panel if drawn else _no_panel,
-                restart=lambda: _restart(audio, (watchdog, panel_watch, awake, panel, canvas_tap,
+                restart=lambda: _restart(audio, (watchdog, file_watch, panel_watch, awake, panel, canvas_tap,
                                                  *host.adapters,
                                                  publishers, segmenters,
                                                  *([display_list] if display_list else []),
@@ -3158,6 +3172,7 @@ def main(argv: list[str] | None = None) -> None:
         quitting.at = time.perf_counter()
 
     last = time.perf_counter()
+    first_frame = True
     fps, frame_s = 0.0, 0.0     # the panel's rate: frames a second over the mean frame, unclamped
     # the loop ends when a person closes a window (the smoke run closes output 1), or when
     # a Ctrl-C asked (`_install_quit_signals`). A window whose display went is
@@ -3232,6 +3247,9 @@ def main(argv: list[str] | None = None) -> None:
             gpu_layer.mark("swap")
             gpu_layer.end_frame()      # the frame's row and the hitch log; fences count it
             watchdog.pet(now)          # a frame completed: one float write
+            if first_frame:
+                first_frame = False
+                print(FIRST_FRAME.format(s=time.perf_counter() - LAUNCHED), flush=True)
 
     except KeyboardInterrupt:
         # something replaced our handler after the line above and the signal
@@ -3249,7 +3267,7 @@ def main(argv: list[str] | None = None) -> None:
         _quiet(display_list.close)
     if surface_list is not None:
         _quiet(surface_list.close)
-    close_all(audio, watchdog, panel_watch, awake, panel, canvas_tap, *host.adapters, publishers,
+    close_all(audio, watchdog, file_watch, panel_watch, awake, panel, canvas_tap, *host.adapters, publishers,
               segmenters)
     impl.shutdown()
     _destroy_windows(all_windows())   # every window before terminate: the exit crash

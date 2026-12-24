@@ -47,6 +47,19 @@ def test_an_unfired_envelope_rests_at_zero():
     assert run(e, [0.0, 1.0, 2.0]) == [E.REST] * 3 == [0.0] * 3
 
 
+@pytest.mark.parametrize("bent, t, straight, snapped", [
+    ("attack_curve", 0.5, 0.5, 0.5 ** 0.25),
+    ("decay_curve", 2.0, 0.75, 1.0 - 0.5 * 0.5 ** 0.25),
+    ("release_curve", 5.0, 0.25, 0.5 * (1.0 - 0.5 ** 0.25)),
+])
+def test_a_stages_bend_moves_that_stage_alone(bent, t, straight, snapped):
+    for key in ("attack_curve", "decay_curve", "release_curve"):
+        e = env(**{key: -1.0})
+        e.fire(at=0.0)
+        e.release(at=4.0)
+        assert e.step(t) == approx(snapped if key == bent else straight)
+
+
 @pytest.mark.parametrize("curve, g", [(-1.0, 0.5 ** 0.25), (0.0, 0.5), (1.0, 0.5 ** 4)])
 def test_one_curve_shapes_every_stage(curve, g):
     e = env(curve=curve)
