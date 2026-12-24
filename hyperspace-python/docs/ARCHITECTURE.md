@@ -432,6 +432,13 @@ over its threshold leaves every thread's stack; it pairs the dumps with the
 long frames, groups them by their innermost frames of the package, and with
 `--guard` times every waiting GL call on the frame thread.
 
+**The benchmark** is `tools/bench.py`: a real engine and a real panel process
+taken through a fixed set of generated patches, each loading one part of
+either or both, in about a minute. `--ref main` runs this tree and a git ref
+one after the other and marks what changed past the noise; run it on the show
+Mac for any change made for, or at risk to, performance. It compares each
+loop's work a frame, not its frame time, which the pacing holds at 16.7 ms.
+
 ### Drawing: the render graph, a picture per output
 
 `app._draw_render` makes output 1 current, builds one `outputs.OutputDraw` per
