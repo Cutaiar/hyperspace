@@ -439,6 +439,13 @@ one after the other and marks what changed past the noise; run it on the show
 Mac for any change made for, or at risk to, performance. It compares each
 loop's work a frame, not its frame time, which the pacing holds at 16.7 ms.
 
+**The on-hardware benchmark** is `tools/bench_hw.py`, for what only a Mac has:
+the dream and an MLX load on Metal, Apple Vision on the Neural Engine, a
+camera, Syphon and the video encoder, each worked by the app's own code beside
+the same two processes. It gives each part's job time and what the part costs
+the engine and the panel, takes the same `--ref`, needs nothing set up, and
+skips with why what this Mac lacks.
+
 ### Drawing: the render graph, a picture per output
 
 `app._draw_render` makes output 1 current, builds one `outputs.OutputDraw` per
