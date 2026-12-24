@@ -19,17 +19,17 @@ Marks: **[M]** measured, here or on the show Mac as said; **[I]** inferred;
 The owner chose to measure on the Mac before building (D1, option A). Tables:
 [`assets/115-rust-render-core/mac.md`](assets/115-rust-render-core/mac.md).
 
-**The render thread waits: on today's evidence the app does not need it.** One check is
-left, a show with its devices attached.
+**The render thread waits: on today's evidence the app does not need it.** One check that
+could change this is left, a show with its devices attached.
 
 - **The camera patch runs clean.** Plan 116 ran §12's step 4 with the camera connected and
   the panel in its own process: 6,194 frames in a minute, p99 13.0 ms, worst 22.9, none over
   25 [M, #901]. (The run made for this plan had no camera picture and proves little.)
 - **So does nearly all of the library.** Of the 262 patches, 258 held 60 fps on air [M, #901].
 - **Four did not**: 37, 49, 54 and 57 fps, the first with frames past 50 ms. Which part of the
-  frame is late was not recorded [?]. They are the one place left where Rust could still
-  earn its keep: if their time is Python in `render`, Stage 2 has a customer; if it is
-  the GPU, it does not.
+  frame is late was not recorded. Profiled since in the cloud, **their cost is drawing, not
+  Python**, so a Rust render thread would not speed them up (next section) [M on software
+  GL, I for the Mac].
 - **The open GIL work this plan leaned on has all landed**: #874, #880, #882, and #900, after
   which the panel no longer waits on a read while it draws. That takes away most of what
   Stage 1's net thread was for.
@@ -46,11 +46,35 @@ left, a show with its devices attached.
 - **The net thread's gain is smaller here.** A read of today's engine takes 3.4 ms at the
   median and 12.5 at p99, against 0.4 and 1.6 [M].
 
+### The four slow patches, profiled in the cloud
+
+Each patch was played by the real engine, with its panel, on 4 cores and software GL. With
+every drawing call made to do nothing, what remains is the app's own Python. Three patches
+of the same make that held 60 fps on the Mac are the control. Then one knob was turned at a time.
+
+| patch | Mac fps | Python a frame, ms | vertices a frame | what its time goes to |
+|---|---|---|---|---|
+| `p025` | 37 | 12.2 | **19.6 M** | many small copies of one shape: 96 % of the main thread's samples are its drawing calls. A twentieth of the copies: 1.1 M |
+| `p165` | 49 | 7.9 | under 0.01 M | iterations a pixel. At 400 for 2,545: p99 552 → 177 ms, the median hardly moves (143 → 134) |
+| `p180` | 54 | 9.9 | 0.07 M | iterations a pixel, in two nodes. At 64 for 1,024: 19 frames drawn where there were 3, twice over |
+| `p194` | 57 | 12.9 | 0.35 M | its shape's faces: without them, twice the frames |
+| `p163`, `p179`, `p193` (control) | 60 | 7.0, 11.3, 9.0 | 0.2 M at most | |
+
+- **Python does not tell the slow from the healthy** [M]. `p165` and `p163` differ by 1 ms of it.
+  `p194` spends 4 ms more than its control, the only one where Python may add something.
+- **`p165`'s shape matches the Mac's**: a normal median and a long tail, there 16.7 ms and
+  p99 90 [M]. Its cost comes and goes as the picture moves.
+- **The fixes are in the drawing** [I]: fewer triangles for a copy that is a few pixels
+  across, and one pass for `p025` where its strokes are now drawn twice (colour, then depth);
+  a cap on iterations, or fewer lines rendered, when a frame runs late for `p165` and `p180`.
+- **What this cannot say**: how many ms each costs the Mac's GPU. Software GL ranks work; it
+  does not time a real GPU.
+
 **What is left, in order**
 
-1. **The four slow patches**, on the show Mac: each on air, then `hyperspace probe stages` and
-   `hyperspace probe passes`. A high `render` stage beside low GPU times means Python;
-   high GPU times mean the shader or the render size.
+1. **The four slow patches' GPU times**, on the show Mac: each on air, then `hyperspace probe
+   stages` and `hyperspace probe passes`. This confirms the table above. It should show the GPU
+   times high; if it does not, the table is wrong for the Mac.
 2. **Step 5 of §12, with the Kinect, cameras, hands and desk**: who holds the GIL in a show.
    It needs `sudo`, so it is the owner's. A thread other than the main one over about 5 % is
    a finding, and is moved to a process.
@@ -58,7 +82,7 @@ left, a show with its devices attached.
    before a frame is late, and `--ref main` is how any later stage of this plan would
    prove its worth.
 
-**Reopen this plan if** 1 finds Python in `render`, a show with devices drops frames in Python
+**Reopen this plan if** 1 finds low GPU times on the Mac, a show with devices drops frames in Python
 on the main thread, or the owner wants the guarantee for its own sake (D1, option B).
 
 ## 1. The recommendation
