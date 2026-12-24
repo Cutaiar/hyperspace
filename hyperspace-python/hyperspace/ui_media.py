@@ -974,10 +974,11 @@ def _transport_line(panel, st: dict, ch: dict, c: str) -> None:
     and where the playhead is along the clip, 0 … 1."""
     stopped = held(panel, c)
     rate = panel._view(f"channel.{c}.rate").base
-    if not stopped and st["held"]:
-        key = _rate_key(panel, c)
-        if st["held"].get(key, rate) != rate:
-            del st["held"][key]         # the rate moved by another hand: nothing to go back to
+    # read every frame: a panel in its own process answers a first ask a frame
+    # late, and a press on the button must not file the held rate under no deck
+    key = _rate_key(panel, c)
+    if not stopped and st["held"] and st["held"].get(key, rate) != rate:
+        del st["held"][key]             # the rate moved by another hand: nothing to go back to
     moving = ridden(panel, c) if stopped else 0.0
     if ui.icon_chip(f"{'play' if stopped else 'hold'}##{HOLD.format(c=c)}",
                     "play" if stopped else "pause", lit=stopped and not moving):
