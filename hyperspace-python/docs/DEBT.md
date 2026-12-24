@@ -335,13 +335,6 @@ fix deletes the entry and its pointers.
 - **The proper fix:** a transport that crosses processes off macOS, behind the same publisher and reader seams: shared memory with a readback, as the picture spike's S3.
 - **Cost while it stays:** a panel process on Linux shows test patterns where the engine's pictures would be; only the stand-in's tests and CI see that case, since the app's panel process is macOS's.
 
-### kinect-pane-device-object
-
-- **Where:** `hyperspace/ui_kinect.py:body` (and `_body`, `_radar`, `_status`, `_telemetry`, which it calls), `hyperspace/ui_kinect2.py:body` (and `_people`); the tests that draw the panes, marked `in_process` (`tests/panel/test_kinect_pane.py`, `test_kinect2_pane.py`, the Kinect cases of `test_pane_fit.py`, one in `test_selection.py`), which run with direct calls under `HYPERSPACE_WIRE=1` (`tests/conftest.py:wired_panel`)
-- **What it does now:** the pane's writes to the sensor and the patch are commands (`request`, `place`, the graph verb `crop`), but it reads the device object GRAPH hands it (`telemetry`, `options`, `status`, `driven`), which GRAPH finds by its node's role in the panel's device registry (`ui_graph._kinect_of`: the graph read names a device by its words alone), and drives part of it in place: `watch()` each frame it draws, and the body tracker's `want()` and `reset()` and the fit's `weights`, `iterations` and `height`; the people tracker's `want()`, `reset()` and `settings.max_people`, and the device's `body_from`. `tools/panel_reach.py` finds none of it in the pane, since a parameter named `dev` is no engine handle; the one reach it finds is `_kinect_of`'s read of the panel's device registry, one of the import wall's named exceptions (`EXCEPTIONS`), deleted from it when this is resolved.
-- **The proper fix:** a Kinect read in `surface` (its telemetry, options and status, the fitted body and the fit's settings, by role, as `cloud_crop` is read) that asks the device to measure while it is read, and a verb for the fit's settings and a re-seed, and the same for the people's; GRAPH then hands the pane the device's role, not the device. The `in_process` marker then goes.
-- **Cost while it stays:** the pane cannot be drawn in another process (a panel in its own process says so in words where the pane would be, `ui_graph.KINECT_ELSEWHERE`), and a change to the body fit's settings is no command: no client label, and nothing another client can see or refuse.
-
 ### desk-words-for-the-pad
 
 - **Where:** `hyperspace/ui_desk.py:text`, `_edge`, which `hyperspace/ui_pad.py` calls

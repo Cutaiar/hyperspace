@@ -5,7 +5,7 @@ drives the sensor by itself, and nothing moves it when the pane opens.
 
 **Controls** (each a ``request`` command through the panel's client
 (`surface.kinects`), served on the device's own thread; the pane never
-touches libfreenect and never waits):
+touches the device and never waits):
 
 - *tilt*: a target (±31°, libfreenect's clamp), sent when the slider is let
   go, by **go**, or as 0 by **level**: never while it is being dragged. There
@@ -33,15 +33,16 @@ touches libfreenect and never waits):
   (`DeviceRegistry.crop`), so an edit on a deck off air shows on the sensor
   when that deck goes on air.
 
-**Body** (a device with a `tracker`, `bodytrack.BodyTracker`), a fold at the
+**Body** (a device with a body tracker), a fold at the
 very end of the pane, closed until opened (`_fold`), so opening it moves
 nothing above: *fit a body* asks the tracker for the body while the pane is
 open, the fold open or closed (a body mask asks too);
 the fit's state, confidence, residual, height and cost; the skeleton seen
 from the front, mirrored as the cloud; each term's weight (0 is off) beside
 its share of the cost after the last settle; the settle's budget; the
-person's height (0: measured); **re-seed** (forget the person). The weights
-are the tracker's for this run and are not saved.
+person's height (0: measured); **re-seed** (forget the person). Each is a
+``fit`` command; the weights are the tracker's for this run and are not
+saved.
 
 A control the device cannot use now is drawn disabled, with the word why
 beside it (`Telemetry.can`). **Telemetry**: the model, the status, the
@@ -52,11 +53,10 @@ The pictures themselves stay on the MEDIA page (`kinect:<role>/depth`).
 What a ``place`` or ``crop`` command is refused with, or the device says of
 it, stays under its section until the next one is heard.
 
-The rest the pane reads and drives on the device object GRAPH hands it, not
-through the client: the telemetry, options and status it draws; `watch`,
-called each frame it draws, which has the device's thread measure; and the
-body tracker, asked for the body (`want`), re-seeded (`reset`) and given the
-fit's weights, budget and height in place.
+What the pane draws is one read by the device's role each frame it is drawn
+(`PanelClient.kinect`), which has the device's thread measure for the radar
+and the telemetry; while *fit a body* is on it also asks for the body
+(`kinect_ask`).
 
 View state only (`_state`): a slider's value while it is being edited. Ids
 are `kinect.*`, after the ``##``."""
@@ -66,11 +66,13 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 from functools import lru_cache
+from types import SimpleNamespace
 
+import numpy as np
 from imgui_bundle import imgui
 
-from . import cropquads, ui, ui_client, ui_fields, ui_kit
-from .bodyspec import HEIGHT_MAX, HEIGHT_MIN, NJ, TERMS, TUBES, WEIGHT_MAX, J
+from . import cropquads, graphmodel, ui, ui_client, ui_fields, ui_kit
+from .bodyspec import HEIGHT_MAX, HEIGHT_MIN, ITERATIONS_MAX, NJ, TERMS, TUBES, WEIGHT_MAX, J
 from .dkit.tokens import SPACE
 from .kinectspec import (
     EXPOSURE_MAX,
@@ -139,12 +141,17 @@ CROP_ROWS = (("x", "x", -5.0, 5.0, "%.2f m", "its centre: metres to the sensor's
              ("roll", "roll", -90.0, 90.0, "%.0f°", "turned in its plane: + counter-clockwise as the sensor sees it"))
 
 
-def is_kinect_node(n) -> bool:
-    """Is `n` a Kinect's device node?"""
+def is_kinect_node(n, kind: str = "kinect") -> bool:
+    """Is `n` the device node of an enabled Kinect of `kind`?"""
     ref = getattr(n, "ref", None)
     # a disabled entry is an `OffDevice` that keeps the kind and has no panel to draw: it stays on the generic pane
-    return (getattr(n, "kind", "") == "device" and getattr(ref, "kind", "") == "kinect"
-            and hasattr(ref, "telemetry") and callable(getattr(ref, "request", None)))
+    return (getattr(n, "kind", "") == "device" and getattr(ref, "kind", "") == kind
+            and not graphmodel.is_a(ref, "OffDevice"))
+
+
+def sensor(seen: dict) -> tuple[SimpleNamespace, SimpleNamespace]:
+    """The telemetry and this run's placement of a Kinect as `PanelClient.kinect` read them."""
+    return SimpleNamespace(**seen["telemetry"]), SimpleNamespace(**seen["options"])
 
 
 def _state(panel, role: str) -> dict:
@@ -230,39 +237,33 @@ def _choice(panel, key: str, names, cur: int, tip: str = "", *, disabled: bool =
     return got
 
 
-def body(panel, dev) -> None:
-    """The selected Kinect's pane. `dev` is its `KinectDevice` (or anything with
-    `role`, `telemetry`, `options` and `status`); the commands the pane sends
-    reach it by its role, through the device registry."""
-    st = _state(panel, str(getattr(dev, "role", "kinect")))
-    # DEBT: kinect-pane-device-object
-    watch = getattr(dev, "watch", None)
-    if watch is not None:
-        watch()                     # the thread measures for the radar and telemetry only while this is called
-    t = dev.telemetry
+def body(panel, role: str, seen: dict) -> None:
+    """The selected Kinect's pane: `role` its device's, `seen` what
+    `PanelClient.kinect` read of it."""
+    st = _state(panel, role)
+    t, o = sensor(seen)
     live = bool(t.live)
 
-    driven = getattr(dev, "driven", frozenset())
+    driven = seen["driven"]
 
     def why(key: str) -> str:
         base = t.can.get(key, "") if live else NO_SENSOR
         return base or (DRIVEN if key in ("ir", "exposure") and key in driven else "")
 
-    _status(dev, t)
-    cloud, quads = _crop_target(panel, str(getattr(dev, "role", "")))
+    _status(seen["status"], t)
+    cloud, quads = _crop_target(panel, role)
     shown = st["crop_drag"] if st["crop_drag"] is not None and cloud else quads
-    _radar(dev, t, shown)
-    _tilt(panel, dev, t, st, why("tilt"))
-    _led(panel, dev, t, why("led"))
-    _infrared(panel, dev, t, st, why("ir"))
-    _video(panel, dev, t, st, why)
-    _streams(panel, dev, why("restart"), why("reconnect"))
-    _placement(panel, dev, st)
-    _crop(panel, dev, t, st, cloud, quads)
+    _radar(o, t, shown)
+    _tilt(panel, role, t, st, why("tilt"))
+    _led(panel, role, t, why("led"))
+    _infrared(panel, role, t, st, why("ir"))
+    _video(panel, role, t, st, why)
+    _streams(panel, role, why("restart"), why("reconnect"))
+    _placement(panel, role, o, st)
+    _crop(panel, role, o, t, st, cloud, quads)
     _telemetry(t)
-    tracker = getattr(dev, "tracker", None)
-    if tracker is not None:
-        _body(panel, dev, tracker, st)
+    if seen["fit"] is not None:
+        _body(panel, role, seen["fit"], st)
 
 
 @dataclass(frozen=True)
@@ -406,7 +407,7 @@ def _size(t) -> tuple[int, int]:
     return int(w), int(h)
 
 
-def _radar(dev, t, quads=(), spec: tuple[float, ...] = SPEC_RANGE, tip: str = RADAR_TIP) -> None:
+def _radar(o, t, quads=(), spec: tuple[float, ...] = SPEC_RANGE, tip: str = RADAR_TIP) -> None:
     """The top-down radar: read-only, asks for nothing. Not live: the sensor's fan, your
 frustum and the crop quads `quads`, no readings. `spec` is the sensor's working range."""
     w = max(imgui.get_content_region_avail().x, 40.0)
@@ -417,7 +418,6 @@ frustum and the crop quads `quads`, no readings. `spec` is the sensor's working 
     dl = imgui.get_window_draw_list()
     dl.add_rect(r0, r1, ui.u32(ui.LINE))
     live = bool(t.live)
-    o = dev.options
     focal = t.focal if t.focal > 0 else FOCAL
     width = _size(t)[0]
     scale = radar_scale(focal, w, h, width=width)
@@ -462,58 +462,64 @@ frustum and the crop quads `quads`, no readings. `spec` is the sensor's working 
         ui.tooltip(tip)
 
 
-def _body(panel, dev, tracker, st: dict) -> None:
+def _body(panel, role: str, fit: dict, st: dict) -> None:
     """The body fit, folded: on or off for the pane (asked while on, the fold
     open or not), what it found, the front view, the terms' weights and
     shares, the budget, the height and a re-seed."""
-    if st["body"]:
-        tracker.want()
-    b = tracker.body
+    client = ui_client.of(panel)
+    if st["body"] and client is not None:
+        client.kinect_ask(role, "body")
+    b = None if fit["body"] is None else SimpleNamespace(**fit["body"])
     if not _fold("body fit" + (f" · {b.state if b is not None else 'fitting'}" if st["body"] else ""),
                  "body"):
         return
+
+    def tune(args: dict) -> None:
+        _send(panel, role, "fit", args, st, "fit_said")
+
     changed, on = ui.checkbox("fit a body##kinect.body.on", bool(st["body"]))
     if changed:
         st["body"] = on
-        if on:
-            tracker.want()
     _tip("Fits one person's skeleton to the cloud while this is on (a body mask fits one too).")
-    if not tracker.wanted:
+    if not (st["body"] or fit["wanted"]):
         _why("not fitting: nothing asks for the body")
     elif b is None:
         _why("no person found yet")
     else:
         _kv("state", f"{b.state} · {b.confidence:.0%} sure")
-        rms = f"{b.residual * 100:.1f} cm" if b.residual < 1e3 else "—"
+        rms = f"{b.residual * 100:.1f} cm" if b.residual is not None and b.residual < 1e3 else "—"
         _kv("fit", f"{rms} off · {b.height:.2f} m tall")
-        _kv("cost", f"{b.settle_ms:.1f} ms · {tracker.rate:.0f} fits/s · {tracker.drops} dropped")
-    if tracker.error:
-        _why(tracker.error)
+        _kv("cost", f"{b.settle_ms:.1f} ms · {fit['rate']:.0f} fits/s · {fit['drops']} dropped")
+    if fit["error"]:
+        _why(fit["error"])
     _front(b)
-    fit = tracker.fit
+    weights = fit["weights"]
     shares = b.shares if b is not None else {}
     for name, label in TERMS:
         share = shares.get(name)
-        tail = "off" if not fit.weights.get(name, 0.0) else (
+        tail = "off" if not weights.get(name, 0.0) else (
             "—" if share is None else f"{share:.0%}")
         got = _field(panel, f"body.{name}", f"{label} · {tail}",
-                     fit.weights.get(name, 0.0), 0.0, WEIGHT_MAX, "%.3g",
+                     weights.get(name, 0.0), 0.0, WEIGHT_MAX, "%.3g",
                      f"{label}: its weight (0 is off), and its share of the cost after the last settle",
                      log=True)
         if got.changed:
-            fit.weights[name] = max(got.value, 0.0)
-    got = _field(panel, "body.iterations", "budget", fit.iterations, 1, 30, "%d steps a frame",
-                 whole=True)
+            tune({"weights": {name: min(max(float(got.value), 0.0), WEIGHT_MAX)}})
+    got = _field(panel, "body.iterations", "budget", fit["iterations"], 1, ITERATIONS_MAX,
+                 "%d steps a frame", whole=True)
     if got.changed:
-        fit.iterations = int(got.value)
-    got = _field(panel, "body.height", "height", fit.height or 0.0, 0.0, HEIGHT_MAX,
-                 "%.2f m" if fit.height else "measured",
+        tune({"iterations": int(got.value)})
+    height = fit["height"]
+    got = _field(panel, "body.height", "height", height or 0.0, 0.0, HEIGHT_MAX,
+                 "%.2f m" if height else "measured",
                  "The person's height: 0 measures it when the fit is seeded")
     if got.changed:
-        fit.height = got.value if got.value >= HEIGHT_MIN else None
+        tune({"height": min(float(got.value), HEIGHT_MAX) if got.value >= HEIGHT_MIN else None})
     if ui.chip("re-seed##kinect.body.reseed"):
-        tracker.reset()
+        tune({"reseed": True})
     _tip("Forget the person: the next frame places the skeleton afresh")
+    if st.get("fit_said"):
+        _why(st["fit_said"])
     _why(BODY_NOT_SAVED)
 
 
@@ -527,7 +533,7 @@ def _front(b) -> None:
     dl = imgui.get_window_draw_list()
     dl.add_rect(r0, r1, ui.u32(ui.LINE))
     if b is not None:
-        p = b.joints
+        p = np.asarray(b.joints, np.float32)
         k = BODY_H / BODY_SPAN
         cx, cy = (r0.x + r1.x) / 2, (r0.y + r1.y) / 2
         mid = p[J["pelvis"]]
@@ -548,18 +554,26 @@ def _front(b) -> None:
         ui.tooltip(BODY_TIP)
 
 
-def _ask(panel, dev, kind: str, value=None) -> None:
+def _send(panel, role: str, verb: str, args: dict, st: dict, key: str) -> None:
+    """The Kinect verb `verb` through the panel's client, what comes of it left in `st[key]`."""
+    client = ui_client.of(panel)
+    if client is not None and not client.send(Command(verb, role, args), label=f"kinect {verb}",
+                                              heard=_heard(st, key)):
+        st[key] = client.said                   # not queued: no reply comes
+
+
+def _ask(panel, role: str, kind: str, value=None) -> None:
     """Ask the Kinect for `kind` (with `value` where it takes one): a
     ``request`` through the panel's client."""
     client = ui_client.of(panel)
     if client is None:
         return
     args = {"kind": kind} if value is None else {"kind": kind, "value": value}
-    client.send(Command("request", str(getattr(dev, "role", "")), args), label=f"kinect {kind}")
+    client.send(Command("request", role, args), label=f"kinect {kind}")
 
 
-def _status(dev, t) -> None:
-    imgui.text_wrapped(f"{dev.status}")
+def _status(status: str, t) -> None:
+    imgui.text_wrapped(status)
     if t.said:
         imgui.push_style_color(imgui.Col_.text, ui.DIM)
         imgui.text_wrapped(t.said)
@@ -586,7 +600,7 @@ def _slider_row(panel, label: str, tip: str, key: str, st: dict, shown, lo, hi, 
     return st[key], got.let_go
 
 
-def _tilt(panel, dev, t, st: dict, why: str) -> None:
+def _tilt(panel, role: str, t, st: dict, why: str) -> None:
     _head("tilt")
     seed = t.target if t.target is not None else t.tilt
     if st["tilt"] is None and seed is not None:
@@ -594,22 +608,22 @@ def _tilt(panel, dev, t, st: dict, why: str) -> None:
     v, let_go = _slider_row(panel, "target", "tilt target, degrees: " + HOLD_TIP, "tilt", st, None,
                             -TILT_MAX, TILT_MAX, "%.1f°", whole=False, ident="kinect.tilt", why=why)
     if let_go:
-        _ask(panel, dev, "tilt", v)
+        _ask(panel, role, "tilt", v)
     imgui.begin_disabled(bool(why))
     if ui.chip("go##kinect.tilt.go"):
-        _ask(panel, dev, "tilt", v)
+        _ask(panel, role, "tilt", v)
     _tip(why or "send the target now")
     imgui.same_line()
     if ui.chip("level##kinect.tilt.level"):
         st["tilt"] = 0.0
-        _ask(panel, dev, "tilt", 0.0)
+        _ask(panel, role, "tilt", 0.0)
     _tip(why or "tilt to 0°")
     imgui.end_disabled()
     if why:
         _why(why)
 
 
-def _led(panel, dev, t, why: str) -> None:
+def _led(panel, role: str, t, why: str) -> None:
     _head("LED")
     names = [n for n, _ in LEDS]
     now = names.index(t.led) if t.led in names else -1
@@ -617,22 +631,22 @@ def _led(panel, dev, t, why: str) -> None:
                 why or ("the light on the front; the sensor cannot say which it shows"
                         if now < 0 else "the light on the front"), disabled=bool(why))
     if i is not None:
-        _ask(panel, dev, "led", LEDS[i][1])
+        _ask(panel, role, "led", LEDS[i][1])
     if why:
         _why(why)
 
 
-def _infrared(panel, dev, t, st: dict, why: str) -> None:
+def _infrared(panel, role: str, t, st: dict, why: str) -> None:
     _head("infrared brightness")
     v, let_go = _slider_row(panel, "brightness", "the IR camera's brightness, 1–50: " + HOLD_TIP, "ir", st, t.ir,
                             IR_MIN, IR_MAX, "%d", whole=True, ident="kinect.ir", why=why)
     if let_go:
-        _ask(panel, dev, "ir", int(v))
+        _ask(panel, role, "ir", int(v))
     if why:
         _why(why)
 
 
-def _video(panel, dev, t, st: dict, why) -> None:
+def _video(panel, role: str, t, st: dict, why) -> None:
     _head("video")
     imgui.begin_disabled(bool(why("video")))
     hit = ui.chip_group([f"{words}##kinect.video.{key}" for key, words in VIDEO_LABELS],
@@ -641,7 +655,7 @@ def _video(panel, dev, t, st: dict, why) -> None:
                               "the infrared picture"])
     imgui.end_disabled()
     if hit is not None and VIDEO_LABELS[hit][0] != t.video:
-        _ask(panel, dev, "video", VIDEO_LABELS[hit][0])
+        _ask(panel, role, "video", VIDEO_LABELS[hit][0])
     if why("video"):
         _why(why("video"))
     for key, label in (("auto_exposure", "auto exposure"), ("white_balance", "auto white balance"),
@@ -653,7 +667,7 @@ def _video(panel, dev, t, st: dict, why) -> None:
         _tip(w or ("what was last sent: libfreenect cannot read it back"
                    if key not in t.flags else ""))
         if changed:
-            _ask(panel, dev, key, on)
+            _ask(panel, role, key, on)
     if why("auto_exposure"):
         _why(f"auto settings: {why('auto_exposure')}")
     w = why("exposure")
@@ -661,34 +675,32 @@ def _video(panel, dev, t, st: dict, why) -> None:
                             EXPOSURE_MIN, EXPOSURE_MAX, "%d µs", whole=True,
                             ident="kinect.exposure", why=w)
     if let_go:
-        _ask(panel, dev, "exposure", int(v))
+        _ask(panel, role, "exposure", int(v))
     if w and w != why("auto_exposure"):
         _why(f"exposure time: {w}")
 
 
-def _streams(panel, dev, why_restart: str, why_reconnect: str) -> None:
+def _streams(panel, role: str, why_restart: str, why_reconnect: str) -> None:
     _head("streams")
     imgui.begin_disabled(bool(why_restart))
     if ui.chip("restart##kinect.restart"):
-        _ask(panel, dev, "restart")
+        _ask(panel, role, "restart")
     _tip(why_restart or "stop every stream and start it again")
     imgui.end_disabled()
     imgui.same_line()
     imgui.begin_disabled(bool(why_reconnect))
     if ui.chip("reconnect##kinect.reconnect"):
-        _ask(panel, dev, "reconnect")
+        _ask(panel, role, "reconnect")
     _tip(why_reconnect or "close the sensor and open it again")
     imgui.end_disabled()
 
 
-def _placement(panel, dev, st: dict) -> None:
+def _placement(panel, role: str, o, st: dict) -> None:
     _head("placement")
-    o = dev.options
     settings = (("near", o.near, 0.0, max(o.far - 0.05, 0.0), "%.2f m"),
                 ("far", o.far, o.near + 0.05, 8.0, "%.2f m"),
                 ("centre", o.centre, 0.0, 8.0, "%.2f m"))
     client = ui_client.of(panel)
-    role = str(getattr(dev, "role", ""))
 
     def place(name: str, v) -> None:
         if client is not None and not client.send(Command("place", role, {name: v}),
@@ -735,14 +747,13 @@ def _crop_with(q: cropquads.CropQuad, name: str, v: float) -> cropquads.CropQuad
     return replace(q, **{name: v})
 
 
-def _crop(panel, dev, t, st: dict, cloud: str, quads: tuple) -> None:
+def _crop(panel, role: str, o, t, st: dict, cloud: str, quads: tuple) -> None:
     """The loaded patch's crop quads for this Kinect: picked, added, removed, turned on
     or off and placed, each an edit of the patch (the graph verb ``crop``); a slider
     lands when let go. The crop view."""
     _head("crop")
-    o = dev.options
     if not cloud:
-        _why(CROP_NO_CLOUD.format(role=getattr(dev, "role", "this Kinect")))
+        _why(CROP_NO_CLOUD.format(role=role))
         return
     client = ui_client.of(panel)
 

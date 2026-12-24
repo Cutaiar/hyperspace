@@ -51,7 +51,9 @@ The verbs and their arguments (`VERBS`):
   (`learns`), each a batch of its own, in the ``panel`` role alone.
 - ``request``: Kinect `id` (a device's role) asked for ``kind`` with
   ``value`` where it takes one; ``place``: its ``near``, ``far``,
-  ``centre``, ``step`` or ``mirror`` for this run. A Kinect's verbs
+  ``centre``, ``step`` or ``mirror`` for this run; ``fit``: its body fit's
+  ``weights``, ``iterations``, ``height`` or ``reseed``; ``people``: its
+  people tracker's ``most``, ``cut``, ``cut_far`` or ``forget``. A Kinect's verbs
   (`kinects`), each a batch of its own, in the ``panel`` role alone.
 - ``move_player``: player `id` (its number) to ``duty``; ``register``: it
   holds ``role``. The players' verbs (`players`), each a batch of its own,
@@ -305,6 +307,8 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "complete": ((), ("source",)),
     "request": ((), ("kind", "value")),
     "place": ((), ("near", "far", "centre", "step", "mirror")),
+    "fit": ((), ("weights", "iterations", "height", "reseed")),
+    "people": ((), ("most", "cut", "cut_far", "forget")),
     "crop": ((), ("quads",)),
     "picture": ((), ("show",)),
     "cloud_device": (("device",), ()),
@@ -383,7 +387,7 @@ VERBS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 # Learn's verbs (`learns`)
 LEARN_VERBS = ("arm", "disarm", "unbind", "sink", "map", "pick", "complete")
 # a Kinect's verbs (`kinects`)
-KINECT_VERBS = ("request", "place")
+KINECT_VERBS = ("request", "place", "fit", "people")
 # the players' moves (`players`)
 PLAYER_VERBS = ("move_player", "register")
 # an analyzer's bands (`analyzers`)

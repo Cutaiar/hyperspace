@@ -370,9 +370,7 @@ PATCH_W = 232.0          # the patch's block on the head (`_patch_block`)
 CANVAS_W = 232.0         # …and the canvas's (`_canvas_block`)
 PATCH_NAME_Y = 20.0      # px from a block's top to the row under its title
 NO_PATCH = "no patch loaded"
-KINECT_KINDS = ("kinect", "kinect2")     # the device kinds whose panes drive the device itself
-KINECT_ELSEWHERE = ("this Kinect's controls read the device itself, so only a panel in the engine's "
-                    "own process draws them")
+KINECT_PANES = {"kinect": ui_kinect, "kinect2": ui_kinect2}     # by device kind
 RAIL_PAD = 8.0           # px between the rail's edge and its cards
 RAIL_LIFT = 2.0          # px the rail's child starts over its first card (`_rail`)
 RAIL_ID = "graph.rail.toggle"       # the rail's shut / open button
@@ -6605,17 +6603,7 @@ def _node_side(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode) -> N
             ui._micro("dials")
             panel._dials()
         return                                  # — the picture says what the port lines would
-    client = ui_client.of(panel)
-    if (client is not None and client.remote and n.kind == "device"
-            and getattr(n.ref, "kind", "") in KINECT_KINDS):
-        imgui.push_text_wrap_pos(0.0)
-        imgui.text_disabled(KINECT_ELSEWHERE)   # DEBT: kinect-pane-device-object
-        imgui.pop_text_wrap_pos()
-        return
-    found = _kinect_of(panel, n)
-    if found is not None:                       # a Kinect's controls and telemetry
-        pane, kinect = found
-        pane.body(panel, kinect)
+    if _kinect_pane(panel, n):                  # a Kinect's controls and telemetry
         return
     if ui_analyzers.is_analyzer_node(n):        # an analyzer device: meters, knobs, its strip
         ui_analyzers.body(panel, n.ref)
@@ -7372,30 +7360,20 @@ MENU = "##graph.menu"
 REFUSED_RGB = (1.0, 0.45, 0.35, 1.0)       # ui.WARN: a drag the table would refuse
 
 
-
-
-
-
-
-
-def _kinect_of(panel, n: graphmodel.VNode):
-    """The Kinect device node `n` stands for, as its pane drives it, and the
-    pane that draws it: (`ui_kinect` or `ui_kinect2`, the panel's device
-    list's entry of the node's role), when it has a sensor's controls
-    (`ui_kinect.is_kinect_node`, `ui_kinect2.is_kinect2_node`; a disabled
-    entry has none); else None.
-    DEBT: kinect-pane-device-object"""
-    panes = {"kinect": (ui_kinect, ui_kinect.is_kinect_node),
-             "kinect2": (ui_kinect2, ui_kinect2.is_kinect2_node)}
-    if n.kind != "device" or getattr(n.ref, "kind", "") not in panes:
-        return None
-    pane, has_controls = panes[n.ref.kind]
+def _kinect_pane(panel, n: graphmodel.VNode) -> bool:
+    """The pane of the Kinect device node `n` stands for, drawn, when it has a
+    sensor's controls (`ui_kinect.is_kinect_node`: a disabled entry has
+    none) and a listed Kinect has its role; False: the node's pane is
+    another's. Nothing is drawn while the read is on its way."""
+    client = ui_client.of(panel)
+    kind = getattr(n.ref, "kind", "")
+    if client is None or kind not in KINECT_PANES or not ui_kinect.is_kinect_node(n, kind):
+        return False
     role = getattr(n.ref, "role", "")
-    dev = next((d for d in getattr(panel, "devices", None) or ()
-                if getattr(d, "role", None) == role), None)
-    return (pane, dev) if has_controls(SimpleNamespace(kind="device", ref=dev)) else None
-
-
+    seen = client.kinect(role)
+    if seen:
+        KINECT_PANES[kind].body(panel, role, seen)
+    return seen is not None
 
 
 class Refused(str):

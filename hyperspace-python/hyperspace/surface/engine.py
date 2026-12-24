@@ -754,6 +754,22 @@ class Surface:
         (`read.Watch.since`; the snapshot gives both)."""
         return self.watched.since(since, run)
 
+    def kinect(self, by: Client, role: str) -> dict[str, Any] | None | Refusal:
+        """Kinect `role` as its pane draws it, the device asked to measure
+        (`kinects.read`); None: no listed Kinect has the role. The ``panel``
+        role's alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a Kinect")
+        return kinects.read(self._devices(self.deck_of(by)), role)
+
+    def kinect_ask(self, by: Client, role: str, what: str) -> bool | Refusal:
+        """Kinect `role`'s ``body`` or ``people`` asked for (`kinects.ask`),
+        for as long as the client goes on reading this. The ``panel`` role's
+        alone."""
+        if by.role != PANEL:
+            return Refusal(ROLE, f"a {by.role} client may not read a Kinect")
+        return kinects.ask(self._devices(self.deck_of(by)), role, what)
+
     def cloud_crop(self, by: Client, role: str) -> dict[str, Any] | None:
         """The crop of the first cloud node naming device `role` in `by`'s
         deck's patch (`kinects.cloud_crop`): its ``cloud`` and its ``quads``

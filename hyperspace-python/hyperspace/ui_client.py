@@ -776,6 +776,20 @@ class PanelClient:
         got = self.api.cloud_crop(self.me, role)
         return got if isinstance(got, dict) else None
 
+    def kinect(self, role: str) -> dict[str, Any] | None:
+        """Kinect `role` as its pane draws it (`Surface.kinect`), the device
+        asked to measure by being read; None: no listed Kinect has the role;
+        empty: not heard yet by a panel in its own process."""
+        got = self.api.kinect(self.me, role)
+        if not_yet(got):
+            return {}
+        return got if isinstance(got, dict) else None
+
+    def kinect_ask(self, role: str, what: str) -> None:
+        """Ask Kinect `role` for its ``body`` or ``people``
+        (`Surface.kinect_ask`): asked while this is called each frame."""
+        self.api.kinect_ask(self.me, role, what)
+
     def node_mode(self, node: str) -> dict[str, Any] | None:
         """Node mode on `node` of the deck's patch (`Surface.node_mode`): the
         controllers that can point at it, where each is, why it may not

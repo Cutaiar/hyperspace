@@ -105,7 +105,6 @@ API = ("surface",)
 # entry that names it, how many sites it has). Nothing else reaches the engine.
 EXCEPTIONS: dict[tuple[str, str], tuple[str, int]] = {
     ("ui_client", "_local"): ("panel-local-client", 1),
-    ("ui_graph", "_kinect_of"): ("kinect-pane-device-object", 1),
 }
 # Engine leaves of pure functions and constants: every site into one is static. Each is
 # held to the standard library, `PURE_LIBS` and the other leaves here

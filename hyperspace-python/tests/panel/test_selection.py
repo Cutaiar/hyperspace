@@ -450,6 +450,7 @@ def kinect_rig(tmp_path):
 
 def _node_side(rig, n) -> None:
     st = ui_graph._state(rig.panel)
+    ui_client.frame(rig.panel)
     imgui.new_frame()
     imgui.begin(PANE_WINDOW)
     ui_graph._node_side(rig.panel, st, st["view"], n)       # must not raise
@@ -457,13 +458,12 @@ def _node_side(rig, n) -> None:
     imgui.end_frame()
 
 
-@pytest.mark.in_process   # DEBT: kinect-pane-device-object
 def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeypatch):
     """The Kinect's body is for a kinect device only: another kind's node, and a disabled
     kinect entry (an `OffDevice` that keeps its kind and has no panel), never reach it."""
     rig = kinect_rig
     calls = []
-    monkeypatch.setattr(ui_kinect, "body", lambda panel, dev: calls.append(dev))
+    monkeypatch.setattr(ui_kinect, "body", lambda panel, role, seen: calls.append((role, seen["status"])))
     for kind in ("gamepad", "midi", "hands", "osc", "cloud", ""):
         n = graphview.VNode(f"device:{kind or 'x'}", "device", kind or "x",
                             ref=NS(kind=kind, io=None))
@@ -472,9 +472,10 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     assert ui_kinect.is_kinect_node(_kinect_node(Dev()))
     assert not ui_kinect.is_kinect_node(graphview.VNode("render:acid.1", "render", "acid", ref=Dev()))
     dev = Dev()
-    rig.panel.devices = devices.DeviceRegistry(devices=[dev])
-    _node_side(rig, _drawn(_kinect_node(dev)))
-    assert calls == [dev]
+    rig.api.devices = rig.panel.devices = devices.DeviceRegistry(devices=[dev])
+    for _ in range(3):                              # a read over the wire is answered a frame later
+        _node_side(rig, _drawn(_kinect_node(dev)))
+    assert calls and set(calls) == {("room", "connected")}
 
     calls.clear()
     reg = devices.DeviceRegistry([{"role": "room", "kind": "kinect", "enabled": False}],
@@ -483,8 +484,9 @@ def test_only_an_enabled_kinect_node_reaches_the_kinect_pane(kinect_rig, monkeyp
     assert off.kind == "kinect" and not hasattr(off, "telemetry")
     n = graphview.device_node(off)[0]
     assert not ui_kinect.is_kinect_node(n)
-    rig.panel.devices = reg
-    _node_side(rig, _drawn(n))
+    rig.api.devices = rig.panel.devices = reg
+    for _ in range(3):
+        _node_side(rig, _drawn(n))
     assert calls == []
 
 
