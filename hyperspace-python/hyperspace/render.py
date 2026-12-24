@@ -1062,13 +1062,42 @@ LINE_FORMAT = "3f 3f 2f 1f 1f 3f"
 POINT_FORMAT = "3f 2f 1f 1f 3f"
 INST_FORMAT = "4f/i"
 
-# a point's quad: two triangles over its four corners
-_POINT_CORNERS = np.array([(-1, -1), (1, -1), (-1, 1), (1, -1), (1, 1), (-1, 1)],
-                          dtype=np.float32)
-# an edge's quad: (a, b, c) and (b, e, c) over its ends' two sides —
-# (end, side): a = (0, +1), b = (0, −1), c = (1, +1), e = (1, −1)
-_EDGE_CORNERS = np.array([(0, 1), (0, -1), (1, 1), (0, -1), (1, -1), (1, 1)],
-                         dtype=np.float32)
+# a point's quad, by its four corners
+_POINT_CORNERS = np.array([(-1, -1), (1, -1), (-1, 1), (1, 1)], dtype=np.float32)
+# an edge's quad, by its ends' two sides: (end, side)
+_EDGE_CORNERS = np.array([(0, 1), (0, -1), (1, 1), (1, -1)], dtype=np.float32)
+# a quad's two triangles over its four corners. The strokes and dots are drawn
+# through these indices, so a corner two triangles share is transformed once
+_QUAD = np.array([0, 1, 2, 1, 3, 2], dtype=np.uint32)
+
+
+def _quad_indices(n: int) -> np.ndarray:
+    """The indices of `n` quads of four vertices each, in order."""
+    return (np.arange(n, dtype=np.uint32)[:, None] * 4 + _QUAD).ravel()
+
+
+def _line_top(lverts: np.ndarray, inst: np.ndarray, wsc: float) -> float:
+    """At least the most alpha a fragment of the strokes `lverts` has over the
+    copies `inst`: LINE_VS's `v_alpha`, whose sub-pixel width folds into it, at
+    the largest and the most opaque copy's (they may be two copies)."""
+    scale = 1.0 + wsc * (float(inst[:, 2].max()) - 1.0)
+    width, alpha = lverts[::4, 8], lverts[::4, 9]
+    return _over(float((alpha * np.minimum(width * scale, 1.0)).max()) * float(inst[:, 3].max()))
+
+
+def _point_top(pverts: np.ndarray, inst: np.ndarray, wsc: float) -> float:
+    """`_line_top` of the dots `pverts`: POINT_VS's `v_alpha`, 0 where every dot
+    is under half a pixel across, which POINT_FS discards."""
+    scale = 1.0 + wsc * (float(inst[:, 2].max()) - 1.0)
+    size, alpha = pverts[::4, 5], pverts[::4, 6]
+    # (the shader rounds in float32: a diameter just under a half counts as one)
+    across = np.floor(2.0 * size * scale + 0.5 + 1e-3)
+    return _over(float((alpha * np.minimum(across, 1.0)).max()) * float(inst[:, 3].max()))
+
+
+def _over(top: float) -> float:
+    """A bound worked out here, kept over what the GPU's float32 makes of it."""
+    return top * (1.0 + 1e-4)
 
 
 
@@ -1260,8 +1289,8 @@ class PosedShape:
     its `shapeframe` frame (the 4D turn and the projection to 3D), its pose
     as the world transform (`model`, the world's offset `off` on it), its
     depth cue's ends and its stroke weights, and the faces', edges' and
-    points' vertices, painter-sorted (None: not drawn) with the most alpha a
-    fragment of each can have — none of it any eye's or any copy's. Each
+    points' vertices, painter-sorted (None: not drawn), a face's with the
+    most alpha a fragment of it can have — none of it any eye's or any copy's. Each
     scene that sees it draws it through its own camera, with the copies it
     is handed (`Renderer.draw_posed`)."""
 
@@ -1279,7 +1308,7 @@ class PosedShape:
         self.face_ids: tuple[object, int] | None = None
         self.lverts: np.ndarray | None = None
         self.pverts: np.ndarray | None = None
-        self.f_top = self.l_top = self.p_top = 0.0
+        self.f_top = 0.0
 
 
 class ScenePass:
@@ -2053,8 +2082,11 @@ class Renderer:
         # (`draw_posed` uploads each pose once, however many scenes draw it)
         self._in_bufs = None
         self._blank = ctx.texture((1, 1), 4)
-        self._lbuf = ctx.buffer(reserve=1200 * 6 * 13 * 4, dynamic=True)
-        self._pbuf = ctx.buffer(reserve=600 * 6 * 10 * 4, dynamic=True)
+        self._lbuf = ctx.buffer(reserve=1200 * 4 * 13 * 4, dynamic=True)
+        self._pbuf = ctx.buffer(reserve=600 * 4 * 10 * 4, dynamic=True)
+        # the strokes' and the dots' quads (`_quad_indices`), as many as either
+        # has needed: one index buffer for both
+        self._qbuf = ctx.buffer(_quad_indices(1200).tobytes(), dynamic=True)
         self._fbuf = ctx.buffer(reserve=2160 * 3 * 9 * 4, dynamic=True)
         self._ibuf = ctx.buffer(reserve=MAX_INSTANCES * 4 * 4, dynamic=True)   # the copies
         self._build_wire_programs()
@@ -2250,7 +2282,7 @@ class Renderer:
             inst = (self._ibuf, INST_FORMAT, "in_inst")
             lvao = ctx.vertex_array(lines, [(self._lbuf, LINE_FORMAT, "in_a", "in_b",
                                              "in_corner", "in_width", "in_alpha", "in_rgb"),
-                                            inst])
+                                            inst], index_buffer=self._qbuf, index_element_size=4)
             made.append(lvao)
             # the coverage pass reads the face buffer's position and divisor only
             cover_prog = ctx.program(vertex_shader=COVER_VS, fragment_shader=COVER_FS)
@@ -2265,7 +2297,8 @@ class Renderer:
                                     [(self._fbuf, "3f 1f 20x", "in_pos", "in_w4"), inst])
             made.append(rvao)
             pvao = ctx.vertex_array(points, [(self._pbuf, POINT_FORMAT, "in_pos", "in_corner",
-                                              "in_size", "in_alpha", "in_rgb"), inst])
+                                              "in_size", "in_alpha", "in_rgb"), inst],
+                                    index_buffer=self._qbuf, index_element_size=4)
         except Exception:
             for res in made:
                 res.release()
@@ -2286,6 +2319,8 @@ class Renderer:
                 self._rvao, self._relief_prog)
         if getattr(self, "_ibuf", None) is None:     # a renderer from before the instanced draws
             self._ibuf = self.ctx.buffer(reserve=MAX_INSTANCES * 4 * 4, dynamic=True)
+        if getattr(self, "_qbuf", None) is None:     # … and from before the indexed quads
+            self._qbuf = self.ctx.buffer(_quad_indices(1200).tobytes(), dynamic=True)
         self._build_wire_programs()
         for res in olds:
             res.release()
@@ -4751,9 +4786,9 @@ class Renderer:
             width = width * st["e_width"][order]
         # the edges' alpha: depth × brightness × density (floored above),
         # × the lines opacity — before the vertex fill, so the depth pass's
-        # skip test (`draws`) sees the faded alpha. The shape's scale (`sz`)
-        # is in the width; LINE_VS folds a sub-pixel width into alpha per
-        # copy (this alpha an upper bound)
+        # skip test (`_line_top`) sees the faded alpha. The shape's scale
+        # (`sz`) is in the width; LINE_VS folds a sub-pixel width into alpha
+        # per copy, as that test does
         width = width * sz
         alpha = alpha * sh.lines_alpha
         ps.near, ps.span, ps.dens, ps.heavy, ps.wscale, ps.wsc = near, span, dens, heavy, wscale, wsc
@@ -4834,15 +4869,15 @@ class Renderer:
             eo = E[order]
             m = g["m"]
             rgb = st["e_rgb"][order] if st is not None else (1.0, 1.0, 1.0)
-            verts = np.empty((m * 6, 13), dtype=np.float32)
-            for k in range(6):
-                verts[k::6, 0:3] = P[eo[:, 0]]
-                verts[k::6, 3:6] = P[eo[:, 1]]
-                verts[k::6, 6:8] = _EDGE_CORNERS[k]
-                verts[k::6, 8] = width
-                verts[k::6, 9] = alpha
-                verts[k::6, 10:13] = rgb
-            ps.lverts, ps.l_top = verts, float(alpha.max())
+            verts = np.empty((m * 4, 13), dtype=np.float32)
+            for k in range(4):
+                verts[k::4, 0:3] = P[eo[:, 0]]
+                verts[k::4, 3:6] = P[eo[:, 1]]
+                verts[k::4, 6:8] = _EDGE_CORNERS[k]
+                verts[k::4, 8] = width
+                verts[k::4, 9] = alpha
+                verts[k::4, 10:13] = rgb
+            ps.lverts = verts
 
         if sh.points and not g.get("curve"):   # a curve has no corners to dot
             # V's corners only: the rows after them (a pentagram's
@@ -4868,14 +4903,14 @@ class Renderer:
                 pa = pa * st["p_alpha"]
                 r = r * np.sqrt(st["p_alpha"])
                 prgb = np.where(st["p_tinted"][:, None], st["p_rgb"], RED)[order_p]
-            pverts = np.empty((n * 6, 10), dtype=np.float32)
-            for k in range(6):
-                pverts[k::6, 0:3] = P[order_p]
-                pverts[k::6, 3:5] = _POINT_CORNERS[k]
-                pverts[k::6, 5] = r[order_p]
-                pverts[k::6, 6] = pa[order_p]
-                pverts[k::6, 7:10] = prgb
-            ps.pverts, ps.p_top = pverts, float(pa.max())
+            pverts = np.empty((n * 4, 10), dtype=np.float32)
+            for k in range(4):
+                pverts[k::4, 0:3] = P[order_p]
+                pverts[k::4, 3:5] = _POINT_CORNERS[k]
+                pverts[k::4, 5] = r[order_p]
+                pverts[k::4, 6] = pa[order_p]
+                pverts[k::4, 7:10] = prgb
+            ps.pverts = pverts
         return ps
 
     def _upload_posed(self, ps: PosedShape) -> None:
@@ -4883,11 +4918,15 @@ class Renderer:
         drawing the same pose this frame finds them there (`_in_bufs`)."""
         if self.__dict__.get("_in_bufs") is ps:
             return
-        for buf, verts in ((self._fbuf, ps.fverts), (self._lbuf, ps.lverts),
-                           (self._pbuf, ps.pverts)):
-            if verts is not None:
-                buf.orphan(verts.nbytes)
-                buf.write(verts.tobytes())
+        # (the quads' indices never change, so only a shape of more than the
+        # buffer holds writes them)
+        quads = max((len(v) // 4 for v in (ps.lverts, ps.pverts) if v is not None), default=0)
+        indices = _quad_indices(quads) if quads * _QUAD.nbytes > self._qbuf.size else None
+        for buf, rows in ((self._fbuf, ps.fverts), (self._lbuf, ps.lverts),
+                          (self._pbuf, ps.pverts), (self._qbuf, indices)):
+            if rows is not None:
+                buf.orphan(rows.nbytes)
+                buf.write(rows.tobytes())
         self._in_bufs = ps
 
     def _rows_into_ibuf(self, inst: np.ndarray) -> None:
@@ -5019,8 +5058,9 @@ class Renderer:
                 self._camera_uniforms(self._lines, mats, -1.0)
                 self._lines["u_size"].value = (float(w), float(h))
                 self._lines["u_wscale"].value = wsc
-                self._lvao.render(moderngl.TRIANGLES, vertices=len(verts), instances=drawn)
-                draws.append((self._lvao, len(verts), self._lines, ps.l_top))
+                n = len(verts) // 4 * len(_QUAD)
+                self._lvao.render(moderngl.TRIANGLES, vertices=n, instances=drawn)
+                draws.append((self._lvao, n, self._lines, _line_top(verts, inst, wsc)))
 
             if sh.points and not g.get("curve") and sf.walk is None and ps.pverts is not None:
                 pverts = ps.pverts
@@ -5028,9 +5068,11 @@ class Renderer:
                 vpx = self.ctx.viewport
                 self._points["u_px"].value = (float(max(vpx[2], 1)), float(max(vpx[3], 1)))
                 self._points["u_wscale"].value = wsc
-                self._pvao.render(moderngl.TRIANGLES, vertices=len(pverts), instances=drawn)
-                self._point_verts = len(pverts)
-                draws.append((self._pvao, len(pverts), self._points, ps.p_top))
+                n, top = len(pverts) // 4 * len(_QUAD), _point_top(pverts, inst, wsc)
+                if top > 0.0:              # (else every fragment of them is discarded)
+                    self._pvao.render(moderngl.TRIANGLES, vertices=n, instances=drawn)
+                    self._point_verts = n
+                    draws.append((self._pvao, n, self._points, top))
 
             if has_depth:
                 self._depth_pass(fbo, draws, mats, blend, drawn)

@@ -9,11 +9,13 @@ from support.camera import _draw, _view
 from support.faces_view import faces_view
 
 from hyperspace import graph as G
+from hyperspace.geometry import geom, shape_index
 from hyperspace.overlay import Output
 from hyperspace.view import (
     SHAPE,
     CameraState,
     CompositeState,
+    InstancesState,
     Orbit,
     ShapeState,
     orbit_pose,
@@ -177,7 +179,6 @@ def test_only_a_shapes_corners_are_dotted(ctx):
     # 60 points where its pentagrams' edges cross, which only its faces use
     # (geometry.geom's "corners"): a dot — one quad, six vertices — on each
     # corner and none on a crossing; a shape without them dots every row
-    from hyperspace.geometry import geom, shape_index
     from hyperspace.render import Renderer
 
     fbo = ctx.framebuffer(color_attachments=[ctx.renderbuffer((300, 200))])
@@ -410,3 +411,69 @@ def test_an_opaque_fading_face_shows_over_a_solid_one_behind_it_in_either_order(
     near_first, far_first = _two_faces(ctx, True), _two_faces(ctx, False)
     assert near_first == pytest.approx(far_first, abs=1)
     assert near_first < solid - 3
+
+
+def _strokes_and_dots(ctx, r, form: int, scale: float, count: int):
+    """`count` copies of a wire shape at `scale`: its picture, its depth and
+    how many draws it took."""
+    sh = ShapeState.at(form=form, ang=list(VIEW["ang"]), yaw=VIEW["yaw"], pitch=VIEW["pitch"])
+    sh.zoom, sh.lines, sh.points, sh.faces, sh.bright = scale, True, True, False, 4.0
+    copies = InstancesState()
+    copies.count, copies.fit = count, False
+    tex, depth = ctx.texture((W, H), 4), ctx.depth_texture((W, H))
+    fbo = ctx.framebuffer([tex], depth)
+    fbo.use()
+    fbo.clear()
+    ctx.viewport = (0, 0, W, H)
+    draws, real = [], moderngl.VertexArray.render
+
+    def counted(vao, *a, **k):
+        draws.append(k.get("vertices"))
+        return real(vao, *a, **k)
+
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(moderngl.VertexArray, "render", counted)
+        r.draw_shape(faces_view(nodes={SHAPE: sh}), W, H, 1.0, 0.0, copies=copies)
+    got = np.frombuffer(tex.read(), "u1").copy(), np.frombuffer(depth.read(), "f4").copy()
+    for res in (fbo, tex, depth):
+        res.release()
+    return *got, len(draws)
+
+
+W, H = 240, 150
+TESSERACT, BORROMEAN = 3, shape_index("Borromean rings")
+
+
+@pytest.mark.parametrize("scale", [0.017, 0.05, 0.08, 0.11, 0.14, 0.2, 0.3, 0.5, 1.3])
+def test_a_pass_that_cannot_show_is_left_out_and_the_frame_is_the_same(ctx, monkeypatch, scale):
+    from hyperspace import render
+
+    r = render.Renderer(ctx)
+    picture, depth, draws = _strokes_and_dots(ctx, r, TESSERACT, scale, 40)
+    assert _ink(picture.reshape(H, W, 4)) > 0
+    # every pass drawn, whatever it can show
+    monkeypatch.setattr(render, "_line_top", lambda *_a: 1.0)
+    monkeypatch.setattr(render, "_point_top", lambda *_a: 1.0)
+    whole_picture, whole_depth, whole_draws = _strokes_and_dots(ctx, r, TESSERACT, scale, 40)
+    assert whole_draws == 4                     # strokes and dots, then their depth
+    np.testing.assert_array_equal(picture, whole_picture)
+    np.testing.assert_array_equal(depth, whole_depth)
+    if scale == 0.017:                          # hair-thin strokes, dots under half a pixel
+        assert draws == 1
+    if scale == 1.3:
+        assert draws == 4
+
+
+def test_a_shape_of_more_quads_than_the_index_buffer_held_draws_them_all(ctx):
+    from hyperspace import render
+
+    r, grown = render.Renderer(ctx), render.Renderer(ctx)
+    quads = 5000
+    assert geom(BORROMEAN)["m"] * render._QUAD.nbytes > r._qbuf.size
+    grown._qbuf.orphan(quads * render._QUAD.nbytes)
+    grown._qbuf.write(render._quad_indices(quads).tobytes())
+    first = _strokes_and_dots(ctx, r, BORROMEAN, 1.0, 1)
+    held = _strokes_and_dots(ctx, grown, BORROMEAN, 1.0, 1)
+    assert _ink(first[0].reshape(H, W, 4)) > 0
+    np.testing.assert_array_equal(first[0], held[0])
+    np.testing.assert_array_equal(first[1], held[1])

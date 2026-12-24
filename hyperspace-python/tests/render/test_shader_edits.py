@@ -256,12 +256,12 @@ def test_build_wire_programs_releases_what_it_made_when_a_step_raises():
         def release(self):
             released.append(self)
 
-    def vertex_array(*_):
+    def vertex_array(*_, **__):
         raise RuntimeError("no VAO today")
 
     r = Renderer.__new__(Renderer)
     r.ctx = SimpleNamespace(program=lambda **_: Prog(), vertex_array=vertex_array)
-    r._lbuf = r._pbuf = r._fbuf = r._ibuf = object()
+    r._lbuf = r._pbuf = r._fbuf = r._ibuf = r._qbuf = object()
     r._lines = r._points = r._lvao = r._cover_prog = r._cvao = r._pvao = "live"
     with pytest.raises(RuntimeError):
         r._build_wire_programs()
