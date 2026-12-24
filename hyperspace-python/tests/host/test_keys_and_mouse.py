@@ -19,6 +19,7 @@ from hyperspace.control import Control
 from hyperspace.deck import MOUSE
 from hyperspace.params import Registry, build_registry
 from hyperspace.render import ViewState
+from hyperspace.routing import Binding
 
 OCT = tapers.OCT                                   # T_DEPTH: detents per octave of (depth − 1)
 
@@ -165,6 +166,20 @@ def test_the_panels_chords_in_a_render_window_are_claimed_from_the_table():
             h = _host([], pressed={key}, super_=sup)
             app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
             assert h.keys.pressed(key) is not sup, (key, sup)
+
+
+def test_a_panels_chord_in_a_render_window_is_never_the_bare_keys_row_with_no_panel_attached(rig):
+    """⌘K is the panel's command palette: pressed in a render window with no
+    panel saying its rows, it leaves the table's bare K alone."""
+    g = app.glfw
+    rig.one.router.table.add(Binding("key:K", "shape.1.points", "toggle"))
+    was = rig.one.reg["shape.1.points"].value
+    for sup, fires in ((True, False), (False, True)):
+        h = _host([], pressed={g.KEY_K}, super_=sup)
+        h.stage.nav_chords = [("K", frozenset({"SUPER"}))]
+        h.router.keys = rig.one.router.keys
+        app.frame(h, now=1.0, dt=1 / 60, fps=60.0)
+        assert (rig.one.reg["shape.1.points"].value != was) is fires, sup
 
 
 @pytest.mark.parametrize("performer", [True, False], ids=["performer", "no-performer"])

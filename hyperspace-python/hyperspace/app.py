@@ -1809,7 +1809,9 @@ class Stage:
     behind its nodes and of what is on air (`monitor`), the canvas tap of the
     panel drawn here, the displays' rows, the playlist, where this Mac's NDI
     out choice is kept (None with ``--laptop``), the render window's overlay,
-    why there is no dream worker, and whether ``app.restart`` was asked for."""
+    why there is no dream worker, whether ``app.restart`` was asked for, and
+    this Mac's panel key rows as (key name, modifiers), which the table's key
+    rows settle a chord with whether or not a panel is there to say them."""
 
     outputs: list = field(default_factory=list)
     recorder: Recorder | None = None
@@ -1822,6 +1824,7 @@ class Stage:
     output: Output | None = None
     dream_error: str = ""
     restart_requested: bool = False
+    nav_chords: list = field(default_factory=list)
 
     def restart(self) -> None:
         """``app.restart`` asked: the frame restarts the process at its end."""
@@ -2172,9 +2175,10 @@ def frame(h: Host, now: float, dt: float, fps: float) -> bool:
         for key in panel_keys.PANEL_CHORDS:
             keys.pressed(key)
     # the table's key rows (B / ⇧B, R, F1–F8 / ⇧F1–F8, and the rest), a chord
-    # settled with the panels' own rows (H, the number row, - and =), which
-    # each panel says with its keys and fires itself
-    on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()))
+    # settled with the panels' own rows (H, the number row, - and =, ⌘K), which
+    # a panel fires itself: this Mac's, and what each panel says with its keys.
+    # So ⌘K in a render window is never the bare K row, with no panel attached too
+    on_keys.router.keys(keys, beside=[*h.stage.nav_chords, *getattr(keys, "panel_chords", ())])
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
@@ -2947,6 +2951,7 @@ def main(argv: list[str] | None = None) -> None:
     panel.nav = ui_nav.Table.load(home / ui_nav.FILE)
     if panel.nav.said:
         cfg["notes"].append(panel.nav.said)
+    stage.nav_chords = ui_nav.key_chords(panel)
     # …or that wants a key renamed, and what the device registry did since
     # (the registry appends to this very list, so the page follows)
     panel.config_notes = cfg["notes"]
