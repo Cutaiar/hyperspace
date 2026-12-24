@@ -159,6 +159,16 @@ def test_an_intersection_round_trips_and_takes_only_a_shape():
     assert bad.notes == (f"wire hands.1 → intersect.1.geometry — {took}",)
 
 
+def test_the_plane_spans_only_the_corners_on_a_face(ctx):
+    """A compound shape's wire-only layers reach past its faces; the plane's
+    ends and the fit are the faces' alone, so slice 0.75 still cuts it."""
+    name = "Mysterium Cosmographicum"
+    sh = ShapeState(form=_form(name), playing=False)
+    P, tris = intersect.surface(sh, 1)
+    assert len(P) == len(np.unique(tris)) and tris.max() == len(P) - 1
+    assert _mask(ctx, _s(name, slice=0.75))[0].max() == 255
+
+
 def test_a_fractals_cells_are_cut_fewer_carvings_deep_past_the_triangle_budget():
     sponge = ShapeState(form=_form("Menger sponge"), playing=False)
     one = intersect.surface(sponge, 1)[1]

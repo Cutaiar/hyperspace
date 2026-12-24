@@ -105,10 +105,21 @@ def test_every_solid_draws_something_somewhere(ctx, solid):
 @pytest.mark.parametrize("solid", [MOSELY, VICSEK])
 def test_slice_runs_end_to_end_of_a_solid_whose_corners_are_carved(ctx, solid):
     """Mosely's and Vicsek's corners are carved away, so the plane's ends are
-    where their kept cells reach, not the cube's corners."""
+    where their carved limit reaches, not the cube's corners."""
     for depth in (1, 3):
         for end in (-0.9, 0.9):
             assert render(ctx, solid=solid, facing=CORNER, slice=end, depth=depth).max() > 0
+
+
+@pytest.mark.parametrize("solid", [MOSELY, VICSEK])
+def test_between_two_depths_nothing_shows_that_neither_shows(ctx, solid):
+    """A fractional Depth only fades the next carving's holes in: the plane
+    holds still, so no pixel lights that both whole depths leave dark."""
+    for facing, at in ((EDGE, 0.9), (CORNER, 0.6)):
+        a = render(ctx, solid=solid, facing=facing, slice=at, depth=0).astype(int)
+        b = render(ctx, solid=solid, facing=facing, slice=at, depth=1).astype(int)
+        mid = render(ctx, solid=solid, facing=facing, slice=at, depth=0.5).astype(int)
+        assert (mid <= np.maximum(a, b) + 1).all()
 
 
 def test_a_portrait_picture_fits_the_widest_cut_across_its_width(ctx):

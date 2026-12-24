@@ -114,7 +114,11 @@ def surface(sh, depth: int, w: int = 1, h: int = 1) -> tuple[np.ndarray, np.ndar
         return NONE
     if not len(tris):
         return NONE
-    return np.asarray(sf.P, dtype=np.float64), tris[:, :3].astype(np.int32)
+    # only the corners on a face: a compound's wire-only layers and a morph's
+    # spare rows would stretch the plane's span and the fit past the faces
+    used, idx = np.unique(tris[:, :3], return_inverse=True)
+    return (np.asarray(sf.P, dtype=np.float64)[used],
+            idx.reshape(-1, 3).astype(np.int32))
 
 
 def in_plane(P: np.ndarray, tris: np.ndarray, *, slice_: float, tilt: float, turn: float,

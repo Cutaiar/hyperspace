@@ -13,7 +13,7 @@
 
 uniform int u_solid;     // @param choice [menger sponge|sierpinski tetrahedron|mosely snowflake|vicsek cross|menger 4D] 0 "Solid" The fractal the plane cuts through.
 uniform float u_depth;   // @param 0 7 4 "Depth" How many times the solid is carved; between two whole numbers the next carving's holes fade in.
-uniform float u_slice;   // @param -1 1 0 bipolar "Slice" Where the plane is: −1 and 1 just touch the solid at either end, 0 is through its middle.
+uniform float u_slice;   // @param -1 1 0 bipolar "Slice" Where the plane is: −1 and 1 just touch the fully carved solid at either end, 0 is through its middle.
 uniform float u_sweep;   // @param -1 1 0 bipolar "Sweep" Moves the plane on its own, end to end and back, in slices a second (a whole pass is 4).
 uniform int u_facing;    // @param choice [corner|edge|face] 0 "Facing" What the plane is square to before Tilt and Turn: a corner (the long diagonal), an edge, or a face.
 uniform float u_tilt;    // @param -90 90 0 bipolar "Tilt" Degrees the solid is tipped about the picture's horizontal, away from Facing.
@@ -104,13 +104,13 @@ vec2 carve(vec4 p, float depth) {
     return vec2(1.0, -1.0);
 }
 
-// the solid's half-extent and centre along unit direction n (its coordinates),
-// `depth` carvings deep. A carving keeps copies × ⅓ about its kept cells'
-// centres c, so its reach h obeys h' = h / 3 + max(c · n): from the cube's
-// h₀ it closes on the carved limit h∞ = 1.5 max(c · n), h_d = h∞ + 3⁻ᵈ (h₀ − h∞).
-// A Menger sponge keeps its corner cells, so its reach is the cube's; a Mosely
-// snowflake's farthest kept cells are on its edges, a Vicsek cross's on its faces
-vec2 extent(vec4 n, float depth) {
+// the solid's half-extent and centre along unit direction n (its coordinates):
+// how far its carved limit reaches. A carving keeps copies × ⅓ about its kept
+// cells' centres c, so the limit's reach is h = 1.5 max(c · n). A Menger
+// sponge keeps its corner cells, so its reach is the cube's; a Mosely
+// snowflake's farthest kept cells are on its edges, a Vicsek cross's on its
+// faces. The same at every Depth, so the plane holds still while Depth moves
+vec2 extent(vec4 n) {
     if (u_solid == 1) {
         vec4 t = vec4(dot(n.xyz, TA), dot(n.xyz, TB), dot(n.xyz, TC), dot(n.xyz, TD));
         float hi = max(max(t.x, t.y), max(t.z, t.w)), lo = min(min(t.x, t.y), min(t.z, t.w));
@@ -120,11 +120,10 @@ vec2 extent(vec4 n, float depth) {
     if (u_solid != 4) a.w = 0.0;
     float big = max(max(a.x, a.y), max(a.z, a.w));
     float least = min(min(a.x, a.y), a.z);
-    float whole = 0.5 * (a.x + a.y + a.z + a.w);
-    float most = u_solid == 2 ? 0.5 * (a.x + a.y + a.z - least)     // mosely: an edge's
-               : u_solid == 3 ? 0.5 * big                           // vicsek: a face's
-               : whole;
-    return vec2(most + pow(3.0, -depth) * (whole - most), 0.0);
+    float reach = u_solid == 2 ? 0.5 * (a.x + a.y + a.z - least)    // mosely: an edge's
+                : u_solid == 3 ? 0.5 * big                          // vicsek: a face's
+                : 0.5 * (a.x + a.y + a.z + a.w);
+    return vec2(reach, 0.0);
 }
 
 vec4 effect(vec2 uv) {
@@ -144,10 +143,10 @@ vec4 effect(vec2 uv) {
     vec4 fourth = vec4(to_solid * vec3(0.0, 0.0, -sin(fa)), cos(fa));
     vec4 right = vec4(to_solid[0], 0.0), up = vec4(to_solid[1], 0.0);
 
-    vec2 ext = extent(normal, depth);
+    vec2 ext = extent(normal);
     float s = fold(u_slice + u_sweep_t);
     vec4 origin = normal * (ext.y + s * ext.x);
-    if (four) origin += fourth * (u_w * extent(fourth, depth).x);
+    if (four) origin += fourth * (u_w * extent(fourth).x);
 
     // zoom 1 fits the widest cut to the picture's shorter side
     float scale = FIT / u_zoom / min(1.0, u_res.x / u_res.y);
