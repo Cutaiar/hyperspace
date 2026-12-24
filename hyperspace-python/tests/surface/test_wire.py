@@ -1099,6 +1099,23 @@ def test_an_older_host_time_never_replaces_a_newer_one(rig, daw):
         ctx.destroy(linger=0)
 
 
+def test_a_value_read_before_its_lane_was_let_go_does_not_make_the_lane():
+    from hyperspace import ingest
+
+    lanes = ingest.Lanes()
+    assert lanes.put("a", "daw", "x", None, 3.0) and lanes.order == []
+    assert lanes.put("a", "daw", "x", 1.0, 2.0) and lanes.order == [] and lanes.late == 1
+    lanes.put("b", "other", "x", 1.0, 2.0)                                # another client's own
+    assert lanes.order == ["other.x"]
+    lanes.put("a", "daw", "x", 0.5, 4.0)
+    assert lanes.values[lanes.names["daw.x"]] == 0.5
+    for i in range(ingest.MAX_LANES + 5):
+        lanes.put("c", "third", f"n{i}", None, 9.0)
+    assert len(lanes.unmade["c"]) == ingest.MAX_LANES
+    lanes.drop("c")
+    assert lanes.put("c", "third", "n0", 1.0, 1.0) and "third.n0" in lanes.names
+
+
 def test_a_wrong_or_stale_key_is_dropped_and_counted(rig, eng, daw):
     stale = Engine.connect(rig.dir, name="stale")
     key = stale.welcome["ingest_key"]

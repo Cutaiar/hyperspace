@@ -15,38 +15,27 @@
 namespace hs
 {
 /** What the host has said, written from whatever thread the host uses (the
-    audio thread among them) and read by the link's: `moves` counts the changes
-    made in real time. `bounced`: `value` is what an offline render left, which
-    never reaches the engine. */
+    audio thread among them) and read by the link's: `live` in real time, which
+    is what the engine hears and the project saves, `moves` counting its
+    changes; `rendered` in an offline render, which only the host reads back. */
 struct HostValue
 {
-    std::atomic<float> value { 0.0f };
+    std::atomic<float> live { 0.0f }, rendered { 0.0f };
     std::atomic<uint32_t> moves { 0 };
-    std::atomic<bool> bounced { false };
 
     /** Take `v`; a value that is no change is no move, nor is one of an offline render. */
     void hostSet (float v, bool offline)
     {
-        if (offline)
-        {
-            if (! juce::approximatelyEqual (value.load(), v))
-            {
-                bounced.store (true); // before the value, which the link may read at any time
-                value.store (v);
-            }
-            return;
-        }
-        const bool stood = juce::approximatelyEqual (value.exchange (v), v);
-        if (! bounced.exchange (false) && stood)
-            return;
-        moves.fetch_add (1);
+        rendered.store (v);
+        if (! offline && ! juce::approximatelyEqual (live.exchange (v), v))
+            moves.fetch_add (1);
     }
 
     /** `v` stands, by no move of the host's. */
     void rest (float v)
     {
-        value.store (v);
-        bounced.store (false);
+        live.store (v);
+        rendered.store (v);
     }
 };
 
@@ -188,7 +177,7 @@ private:
     void requestLoad (int place);
     void pumpLoad();
     void askPatchText (std::function<void()> then = {});
-    void onPatchText (const juce::String& name, const juce::String& text, int placeAsked, int loads);
+    void onPatchText (const juce::String& name, const juce::String& text, int placeAsked, int load);
     void place();
     void detach();
     uint32_t& drivenNow();
@@ -228,8 +217,8 @@ private:
     double snapAt = -1e9, descAt = -1e9, textAt = -1e9;
 
     juce::String patchName, liveText;
-    int liveLoads = 0; // the engine's count of loads when `liveText` was read
-    int loadsAt = 0;   // … and when the project's copy was the patch loaded: another count is another load
+    int liveLoad = 0; // the engine's number for the load `liveText` came from
+    int loadAt = 0;   // … and for the one the project's copy is of: another number is another load
     bool dirty = false;
     SlotMap slots;
     std::shared_ptr<const Catalog> catalog;

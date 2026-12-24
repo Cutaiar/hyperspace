@@ -332,6 +332,13 @@ def test_a_patch_loaded_again_from_the_library_leaves_the_projects_copy_alone(en
     assert routes(engine) == {"1": BRIGHT}
 
 
+def near_routes(e, want: dict[str, str], wait: float = 5.0) -> None:
+    end = time.monotonic() + wait
+    while routes(e) != want and time.monotonic() < end:
+        time.sleep(0.02)
+    assert routes(e) == want
+
+
 def saved(p: Plugin, f: Path) -> list[dict | None]:
     p.do("save", f)
     return json.loads(f.read_text())["set"]["patches"]
@@ -364,6 +371,24 @@ def test_a_patch_with_no_slots_keeps_its_edits_when_the_library_loads_it_again(e
     with engine.held() as r:
         assert r.undo.undo()                                  # the load taken back: the project's copy again
     p.until(lambda v: v["current"] == 0)
+
+
+def test_an_undo_back_to_the_librarys_patch_leaves_the_projects_copy_alone(engine, plugins, tmp_path):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.until(lambda v: v["current"] == 0)
+    with engine.held() as r:
+        r.loaded_patch.load("kinetic/kinetic-tunnel")
+    p.until(lambda v: v["current"] == -1)
+    kept = saved(p, tmp_path / "a")
+    p.do("choose", 0)
+    p.until(lambda v: v["current"] == 0 and v["loading"] < 0)
+    near_routes(engine, {"1": BRIGHT})
+    with engine.held() as r:
+        assert r.undo.undo()
+    p.until(lambda v: v["current"] == -1)
+    assert saved(p, tmp_path / "b") == kept
 
 
 def test_a_save_on_the_panel_leaves_the_project_on_its_patch(engine, plugins, tmp_path):
@@ -454,6 +479,24 @@ def test_an_offline_render_moves_nothing(engine, plugins):
     p.do("patch", 0)
     p.do("set", 1, 0.5)
     near(engine, BRIGHT, at(engine, BRIGHT, 0.5))
+
+
+def test_a_project_saved_after_a_bounce_holds_what_was_there_before_it(engine, plugins, tmp_path):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    p.do("set", 1, 1.0)
+    near(engine, BRIGHT, at(engine, BRIGHT, 1.0))
+    p.do("save", tmp_path / "before")
+    p.do("offline", "on")
+    p.do("set", 1, 0.0)
+    p.do("patch", 5)
+    p.do("save", tmp_path / "during")
+    p.do("offline", "off")
+    p.do("save", tmp_path / "after")
+    was, during, after = (json.loads((tmp_path / f).read_text()) for f in ("before", "during", "after"))
+    assert was["slots"][0] == 1.0
+    assert (was["slots"], was["patch"]) == (during["slots"], during["patch"]) == (after["slots"], after["patch"])
 
 
 def test_a_project_opened_beside_another_changes_nothing_until_it_takes_over(engine, plugins, tmp_path):

@@ -559,7 +559,7 @@ void EngineLink::takeHostMoves()
     if (const auto n = host.patch.moves.load(); n != patchMoves)
     {
         patchMoves = n;
-        const int at = placeOfValue (host.patch.value.load());
+        const int at = placeOfValue (host.patch.live.load());
         if (at >= 0)
             requestLoad (at);
     }
@@ -567,7 +567,7 @@ void EngineLink::takeHostMoves()
         if (const auto n = host.slots[(size_t) i].moves.load(); n != slotMoves[(size_t) i])
         {
             slotMoves[(size_t) i] = n;
-            slotSaid[(size_t) i] = host.slots[(size_t) i].value.load();
+            slotSaid[(size_t) i] = host.slots[(size_t) i].live.load();
             auto& driven = drivenNow();
             if ((driven & (1u << i)) == 0)
             {
@@ -581,8 +581,8 @@ void EngineLink::takeHostMoves()
                 place();
             changed();
         }
-        else if (const float v = host.slots[(size_t) i].value.load(); ! host.slots[(size_t) i].bounced.load())
-            slotSaid[(size_t) i] = v;
+        else
+            slotSaid[(size_t) i] = host.slots[(size_t) i].live.load();
 }
 
 juce::var EngineLink::lanesNow (uint32_t mask, double now)
@@ -686,10 +686,7 @@ void EngineLink::setDriven (int slot, bool on)
         const uint32_t bit = 1u << slot;
         auto& driven = drivenNow();
         if (on)
-        {
-            host.slots[(size_t) slot].bounced.store (false);
-            slotSaid[(size_t) slot] = host.slots[(size_t) slot].value.load();
-        }
+            slotSaid[(size_t) slot] = host.slots[(size_t) slot].live.load();
         driven = on ? driven | bit : driven & ~bit;
         told.push_back ([this] { listener.stateChanged(); });
         changed();
@@ -735,7 +732,7 @@ void EngineLink::pumpLoad()
                current = at;
                patchName = set.places[(size_t) at]->name;
                slots = slotsOfPatch (set.places[(size_t) at]->text);
-               loadsAt = r["results"][0]["loads"];
+               loadAt = r["results"][0]["load"];
                if (auto* missing = r["results"][0]["missing"].getArray(); missing != nullptr && ! missing->isEmpty())
                    words = patchName + ": " + juce::String (missing->size()) + " of its params are not in this build";
                told.push_back ([this] {
@@ -761,28 +758,28 @@ void EngineLink::askPatchText (std::function<void()> then)
                }
                else
                    onPatchText (r["results"][0]["name"].toString(), r["results"][0]["patch"].toString(), at,
-                                r["results"][0]["loads"]);
+                                r["results"][0]["load"]);
                if (then)
                    then();
            });
 }
 
-void EngineLink::onPatchText (const juce::String& name, const juce::String& doc, int at, int loads)
+void EngineLink::onPatchText (const juce::String& name, const juce::String& doc, int at, int load)
 {
     if (at == current)
     {
         liveText = doc;
-        liveLoads = loads;
+        liveLoad = load;
     }
     if (at >= 0)
     {
         if (! set.has (at))
             return;
         auto& p = *set.places[(size_t) at];
-        if (name == p.name && (loads == loadsAt || p.text == doc))
+        if (name == p.name && (load == loadAt || p.text == doc))
         {
             if (at == current)
-                loadsAt = loads;
+                loadAt = load;
             if (p.text != doc)
             {
                 p.text = doc;
@@ -802,7 +799,7 @@ void EngineLink::onPatchText (const juce::String& name, const juce::String& doc,
     if (same >= 0 && set.places[(size_t) same]->text == doc)
     {
         current = set.last = same;
-        loadsAt = loads;
+        loadAt = load;
         changed();
     }
 }
@@ -844,7 +841,7 @@ void EngineLink::place()
             set.places[(size_t) at] = Patch { name, liveText, was | looseDriven };
             looseDriven = 0;
             current = set.last = at;
-            loadsAt = liveLoads;
+            loadAt = liveLoad;
             snapDue = true;
             changed();
             told.push_back ([this, at] {
@@ -928,7 +925,7 @@ void EngineLink::openProject (PatchSet opened)
     for (int i = 0; i < kSlots; ++i)
     {
         slotMoves[(size_t) i] = host.slots[(size_t) i].moves.load();
-        slotSaid[(size_t) i] = host.slots[(size_t) i].value.load();
+        slotSaid[(size_t) i] = host.slots[(size_t) i].live.load();
     }
     projectOpened = true;
     if (ready && deck.isNotEmpty())

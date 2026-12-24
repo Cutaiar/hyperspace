@@ -15,7 +15,7 @@ public:
     HostParameter (HostValue& v, const std::atomic<bool>& offlineNow, const juce::String& id, const juce::String& plain)
         : juce::AudioProcessorParameterWithID (juce::ParameterID { id, 1 }, plain), held (v), offline (offlineNow), said (plain) {}
 
-    float getValue() const override { return held.value.load(); }
+    float getValue() const override { return (offline.load() ? held.rendered : held.live).load(); }
     void setValue (float v) override { held.hostSet (juce::jlimit (0.0f, 1.0f, v), offline.load()); }
     float getDefaultValue() const override { return 0.0f; }
 

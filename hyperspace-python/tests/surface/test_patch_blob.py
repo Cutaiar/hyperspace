@@ -94,23 +94,26 @@ def test_patch_out_writes_nothing_and_is_no_undo_step(rig):
     assert len(rig.undo.stack) == steps
 
 
-def test_the_count_of_loads_tells_a_patch_loaded_again_from_one_edited_saved_or_undone(rig):
+def test_the_number_of_a_load_stays_through_edits_and_saves_and_an_undo_puts_it_back(rig):
     c = _plugin(rig)
-    was = _out(rig, c)["loads"]
+    was = _out(rig, c)["load"]
     rig.reg[PID].set_norm(0.9)
     _frame(rig, SETTLE)
     rig.loaded_patch.save_as("kept")
     assert rig.undo.undo()
     _frame(rig)
-    assert _out(rig, c)["loads"] == was
+    assert _out(rig, c)["load"] == was
     rig.loaded_patch.load("kept")
     again = _out(rig, c)
-    assert again["loads"] == was + 1
-    assert _in(rig, c, again["patch"], air=True).results[0]["loads"] == was + 2
-    assert _out(rig, c)["loads"] == was + 2
+    assert again["load"] != was
+    third = _in(rig, c, again["patch"], air=True).results[0]["load"]
+    assert third not in (was, again["load"]) and _out(rig, c)["load"] == third
     assert rig.undo.undo()
     _frame(rig)
-    assert _out(rig, c)["loads"] == was + 2
+    assert _out(rig, c)["load"] == again["load"]
+    assert rig.undo.redo()
+    _frame(rig)
+    assert _out(rig, c)["load"] == third
 
 
 def test_patch_out_says_the_patch_is_dirty_once_it_moved(rig):

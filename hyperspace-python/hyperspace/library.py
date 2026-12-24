@@ -2742,8 +2742,6 @@ class Library:
             if shown is None or (shown != name and self.path_of(group, shown) != path):
                 shown = name if path is not None else (doc.get("name") or name)
             self._landed(group, shown, kind.signature())
-            if (owner := self._owner(group)) is not None:
-                owner.loads = getattr(owner, "loads", 0) + 1
         else:
             # a module preset load, step or file-watch re-apply: one undo
             # step, the layout it may rebuild included (undo.py)

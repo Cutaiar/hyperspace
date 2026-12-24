@@ -196,9 +196,10 @@ most once a second; keep the last one in memory for `getStateInformation`):
   Store it as it is (it is valid JSON, but the plugin never needs to parse
   it). Store `schema` beside it if the host's state has room.
 - It writes nothing and is no undo step.
-- `loads` counts the patches loaded on the deck; `patch_in`'s result says it
-  too. The same count is the patch you last read, edited or saved since;
-  another is another load, which may be the library's file of the same name.
+- `load` is a number naming the load the patch on the deck came from;
+  `patch_in`'s result says it too. The same number is the patch you last
+  read, edited or saved since; another is another load, which may be the
+  library's file of the same name. An undo across a load puts its number back.
 - A patch over 60 KB as a request carries it is refused `bad-value`
   ("patch_out: the patch is N KB as a request carries it; a blob is 60 KB at
   most…"): it could not come back in. Say the words and keep the last blob that fitted.

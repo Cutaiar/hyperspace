@@ -131,11 +131,11 @@ void Processor::getStateInformation (juce::MemoryBlock& out)
     const juce::var state (o);
     juce::Array<juce::var> slots;
     for (auto& s : values.slots)
-        slots.add (s.value.load());
+        slots.add (s.live.load());
     o->setProperty ("version", kStateVersion);
     o->setProperty ("set", engine->patchSet().toVar());
     o->setProperty ("slots", slots);
-    o->setProperty ("patch", values.patch.value.load());
+    o->setProperty ("patch", values.patch.live.load());
     const auto text = juce::JSON::toString (state, true).toStdString();
     out.replaceAll (text.data(), text.size());
 }
