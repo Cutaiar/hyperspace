@@ -2,7 +2,9 @@
 param, a source's name, and the table's verbs.
 
 The table's verbs, each named by the param it acts on (its target), landed
-through `routing.Bindings`' own doors, the ``panel`` role's alone:
+through `routing.Bindings`' own doors, the ``panel`` role's alone but for
+``route`` and ``unroute``, which a ``plugin`` has on its own lanes
+(`Client.own_lane`):
 
 - ``route`` (`Bindings.add`): a performer row from ``source`` into param
   `id`, of ``op`` (one of `routing.MOD_OPS`; ``push`` when not given) at
@@ -257,6 +259,8 @@ def check(surface: Any, by: Any, deck: Any, cmd: Command, words: str) -> Landing
         return _modifier(deck, table, cmd)
     if cmd.verb in ("route", *MACRO_VERBS) and deck.reg.get(cmd.id) is None:   # a row may outlive its param
         return Refusal(NO_PARAM, f"there is no param {cmd.id} on {words}")
+    if cmd.verb in ("route", "unroute") and (why := by.own_lane(cmd.args.get("source"))) is not None:
+        return why
     op = cmd.args.get("op")
     if op is not None and op not in MOD_OPS:
         return Refusal(BAD_VALUE, f"{cmd.verb} {cmd.id} takes op as one of "

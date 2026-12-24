@@ -1,0 +1,81 @@
+# The DAW plugin (hyperspace-vst/): built and driven against a real engine on
+# Linux, and built for the Mac, whose plugin is kept as an artifact to install.
+# It runs when the plugin or the engine's side of its protocol changes.
+name: vst
+
+on:
+  pull_request:
+    paths: &paths
+      - hyperspace-vst/**
+      - hyperspace-python/hyperspace/ingest.py
+      - hyperspace-python/hyperspace/surface/**
+      - hyperspace-python/tests/support/wire.py
+      - .github/workflows/vst.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vst-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLUGINVAL: https://github.com/Tracktion/pluginval/releases/download/v1.0.4
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      UV_NO_GROUP: hands dream
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: JUCE's libraries
+        run: >
+          sudo apt-get update && sudo apt-get install -y ninja-build libx11-dev libxext-dev libxi-dev
+          libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libxrender-dev libfreetype-dev libfontconfig1-dev
+      - name: Build
+        run: |
+          cmake -G Ninja -S hyperspace-vst -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target Hyperspace_VST3 hsvst_rig
+      - name: Against a running engine
+        working-directory: hyperspace-python
+        run: >
+          HSVST_RIG="$GITHUB_WORKSPACE/build/hsvst_rig_artefacts/Release/hsvst_rig"
+          xvfb-run -a uv run pytest ../hyperspace-vst/tests -c pyproject.toml -q -n 2 --timeout 90
+      - name: pluginval
+        run: |
+          curl -sSfL -o pluginval.zip "$PLUGINVAL/pluginval_Linux.zip" && unzip -q pluginval.zip
+          xvfb-run -a ./pluginval --strictness-level 10 --validate build/Hyperspace_artefacts/Release/VST3/Hyperspace.vst3
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          cmake -S hyperspace-vst -B build -DCMAKE_BUILD_TYPE=Release -DHYPERSPACE_RIG=OFF "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          cmake --build build --config Release --parallel 4
+      - name: Sign ad hoc and pack
+        run: |
+          mkdir out
+          cp -R build/Hyperspace_artefacts/Release/VST3/Hyperspace.vst3 build/Hyperspace_artefacts/Release/AU/Hyperspace.component out/
+          codesign --force --deep --sign - out/Hyperspace.vst3 out/Hyperspace.component
+          codesign --verify --deep --strict out/Hyperspace.vst3 out/Hyperspace.component
+          lipo -archs out/Hyperspace.vst3/Contents/MacOS/Hyperspace
+          cd out && zip -qry ../hyperspace-vst-macos.zip .
+      - name: pluginval
+        run: |
+          curl -sSfL -o pluginval.zip "$PLUGINVAL/pluginval_macOS.zip" && unzip -q pluginval.zip
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate out/Hyperspace.vst3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperspace-vst-macos
+          path: hyperspace-vst-macos.zip
+          if-no-files-found: error

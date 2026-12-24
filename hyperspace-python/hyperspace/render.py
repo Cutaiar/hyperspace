@@ -109,7 +109,7 @@ from typing import Any, Self, cast
 import moderngl
 import numpy as np
 
-from . import filewatch, fractal_gl, gpu, poi, shapeframe
+from . import copystamps, filewatch, fractal_gl, gpu, poi, shapeframe
 from . import fractal as _fractal
 from .field import (  # noqa: F401 — re-exported: the layouts were render.py's
     LAYOUT_GRID,
@@ -2329,6 +2329,10 @@ class Renderer:
         if cells is not None:
             cells.release()
         self._cells = None
+        stamps = getattr(self, "_stamps", None)      # the small copies', likewise
+        if stamps is not None:
+            stamps.release()
+        self._stamps = None
         self._build_face_program()
         # the faces' pictures are made again from the module as it is now
         # (app.py's reloader does not re-class them), rebuilt on next use. A
@@ -5014,6 +5018,7 @@ class Renderer:
             fbo.use()
             self.ctx.enable(moderngl.DEPTH_TEST)
         draws: list[tuple] = []        # (vao, vertices, program, the most alpha a fragment has)
+        solid = False                  # opaque faces, whose depth hides strokes behind them
         try:
             if sf.walk is not None:
                 # a fractal on the GPU (fractal_gl.py): its cells, one
@@ -5059,8 +5064,22 @@ class Renderer:
                 self._lines["u_size"].value = (float(w), float(h))
                 self._lines["u_wscale"].value = wsc
                 n = len(verts) // 4 * len(_QUAD)
-                self._lvao.render(moderngl.TRIANGLES, vertices=n, instances=drawn)
-                draws.append((self._lvao, n, self._lines, _line_top(verts, inst, wsc)))
+                stamped = None if solid else self._small_copies(ps, inst, vp, blend)
+                if stamped is None:
+                    self._lvao.render(moderngl.TRIANGLES, vertices=n, instances=drawn)
+                    draws.append((self._lvao, n, self._lines, _line_top(verts, inst, wsc)))
+                else:
+                    # the small ones first: they are the far ones, but for a
+                    # layout that gives its copies sizes of their own
+                    self._copy_stamps().draw(stamped, n, mats, (float(w), float(h)), blend)
+                    large = inst[~stamped.small]
+                    if len(large):
+                        def strokes() -> None:
+                            self._rows_into_ibuf(large)
+                            self._lvao.render(moderngl.TRIANGLES, vertices=n, instances=len(large))
+                            self._rows_into_ibuf(inst)
+                        strokes()
+                        draws.append((None, 0, self._lines, _line_top(verts, large, wsc), strokes))
 
             if sh.points and not g.get("curve") and sf.walk is None and ps.pverts is not None:
                 pverts = ps.pverts
@@ -5089,6 +5108,26 @@ class Renderer:
                 ids = self._face_ids = FaceIds(self.ctx, self._fbuf, self._ibuf)
             ids.draw(*ps.face_ids, mats, len(ps.fverts), drawn)
             ps.face_ids = None
+
+    def _small_copies(self, ps: PosedShape, inst: np.ndarray, vp: np.ndarray, blend: tuple
+                      ) -> copystamps.Plan | None:
+        """The stamps that stand in for the strokes of `inst`'s small copies,
+        or None to draw every stroke: they save too little, the strokes keep
+        their weight on screen whatever the copy's size, the blend squares
+        alpha (`cut_through`, which a premultiplied stamp cannot), or a small
+        copy has strokes opaque enough for the depth pass."""
+        if ps.wsc != 1.0 or len(blend) != 4 or ps.lverts is None:
+            return None
+        got = copystamps.plan(ps.sf.P, inst, vp, ps.model, ps.h, len(ps.lverts) // 4)
+        if got is None or _line_top(ps.lverts, inst[got.small], ps.wsc) > DEPTH_ALPHA:
+            return None
+        return got
+
+    def _copy_stamps(self) -> copystamps.CopyStamps:
+        got = self.__dict__.get("_stamps")
+        if got is None:
+            got = self._stamps = copystamps.CopyStamps(self.ctx, self._lbuf, self._qbuf, LINE_FORMAT, LINE_FS)
+        return got
 
     def _draw_cells(self, sf, s: ViewState, sh: ShapeState, pat: str | None, w: int, h: int,
                     dpr: float, inst: np.ndarray, mats: tuple, blend: tuple, near: float,

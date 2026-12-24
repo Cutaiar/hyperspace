@@ -48,6 +48,10 @@ is ZeroMQ"), and a fourth for what clients feed:
   already holds: a conflating SUB's pipe keeps only its newest message, so
   a leave and a rejoin can reach the server as the rejoin alone, and a
   reconnect's subscription can arrive before its old connection's goes.
+  XPUB_NODROP refuses a message a full pipe (a subscriber that has stopped
+  reading) would drop unsaid: the feed says a value once, as it changes, so
+  the session is told its feed whole again, as last read, each frame until
+  its pipe takes it.
 - **PULL** for **ingest**: a performer's input as fast as its source moves
   it (a DAW's host lanes at 60–120 Hz, an XY pad under a finger), never a
   command. It writes no base: each value goes to a lane of
@@ -59,7 +63,8 @@ is ZeroMQ"), and a fourth for what clients feed:
   message is the session's ingest key (`KEY_LEN` bytes) followed by one
   JSON object, ``{"lanes": {<lane>: value | [value, at]}}`` (at most
   `MAX_LANES` entries; one with more is dropped whole): each value on 0–1
-  (clamped; one that is not a finite number is dropped), `at` the sender's
+  (clamped; one that is not a finite number is dropped) or null, which lets
+  the lane go (its rows stop acting until its next value), `at` the sender's
   monotonic clock in seconds when it read the value. A lane is made by its
   first value (a name of `LANE` form, at most `MAX_LANES` a client); it
   holds its last value, as an OSC axis does, and goes when its session
@@ -269,8 +274,9 @@ class Session:
     whole, whether it said hello with the owner's token, its ingest `key`
     (empty: its role may not ingest), the `prefix` its lanes are named
     under, whether its subscriber has joined the topic (`joined`),
-    whether it has been sent `feed` since it joined (`told`), and a panel
-    process's last report of its own frames (`frames`) and when it came."""
+    whether it has been sent `feed` as it is now since it joined (`told`),
+    and a panel process's last report of its own frames (`frames`) and when
+    it came."""
 
     ident: bytes
     client: Any
@@ -513,7 +519,7 @@ class Server:
         self.router = self._socket(zmq.ROUTER, ROUTER_MANDATORY=1, MAXMSGSIZE=MAX_BYTES,
                                    HEARTBEAT_IVL=HEARTBEAT_MS[0], HEARTBEAT_TIMEOUT=HEARTBEAT_MS[1])
         self.events = self._socket(zmq.PUB, SNDHWM=EVENT_HWM)
-        self.feeds = self._socket(zmq.XPUB, SNDHWM=FEED_HWM, XPUB_VERBOSE=1)
+        self.feeds = self._socket(zmq.XPUB, SNDHWM=FEED_HWM, XPUB_VERBOSE=1, XPUB_NODROP=1)
         self.pull = self._socket(zmq.PULL, RCVHWM=INGEST_HWM, MAXMSGSIZE=MAX_REQUEST)
         self.addr: dict[str, str] = {}
         try:
@@ -624,9 +630,17 @@ class Server:
             got = surface.take_feed(s.client)
             if got:
                 s.feed.update(got)
-            if s.joined and s.feed and (got or not s.told):
-                self._pub(self.feeds, s.topic + encode({"ids": s.feed}))
-                s.told = True
+                s.told = False
+            if s.joined and s.feed and not s.told:
+                s.told = self._feed(s)
+
+    def _feed(self, s: Session) -> bool:
+        """`s`'s feed sent whole; False when its subscriber's pipe is full."""
+        try:
+            self.feeds.send(s.topic + encode({"ids": s.feed}), self.zmq.NOBLOCK)
+        except self.zmq.Again:
+            return False
+        return True
 
     def _joins(self) -> None:
         """The feed subscriptions that arrived, at most `MAX_MESSAGES`: a
@@ -685,16 +699,17 @@ class Server:
             self.unread += 1
             return
         for name, said in got.items():
+            go = said is None or (isinstance(said, list) and len(said) == 2 and said[0] is None)
             if isinstance(said, list) and len(said) == 2:
                 v, at = _number(said[0]), said[1]
                 if at is not None:
                     at = _number(at)
                     if at is None:
-                        v = None
+                        v, go = None, False
             else:
                 v, at = _number(said), None
             # DEBT: ingest-lanes-by-session-id
-            if v is None or not lanes.put(s.ident, s.prefix, name, v, at):
+            if (v is None and not go) or not lanes.put(s.ident, s.prefix, name, v, at):
                 self.unread += 1
 
     def _pub(self, sock: Any, data: bytes) -> None:
@@ -816,6 +831,7 @@ class Server:
             else:
                 held = {o.prefix for o in self.sessions.values() if o is not s}
                 s.prefix = name if name not in held else got.id
+            got.prefix = s.prefix
             welcome.update(ingest=self.addr["ingest"], ingest_key=s.key.decode(), scheme=lanes.scheme,
                            prefix=s.prefix, max_lanes=MAX_LANES, clock=time.monotonic())
         self.send(ident, welcome)

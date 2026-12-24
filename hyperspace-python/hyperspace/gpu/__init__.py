@@ -8,7 +8,8 @@ finished with it and ``glFinish`` each wait for the GPU's whole queue
 of them (`tools/gpu_wall.py`, and `glguard` at run time); it uses the safe
 forms here instead:
 
-- `upload` fills a texture from memory by way of an orphaned buffer;
+- `upload` fills a texture from memory by way of an orphaned buffer, and
+  `refill` a vertex buffer in fresh storage;
 - `LateRead` packs a framebuffer or texture into a buffer and reads it once
   a fence (`fence.Fence`) says the GPU has finished, returning None until
   then; it never waits;
@@ -41,11 +42,11 @@ from .budget import BUDGETS, FRAME_MS, HITCH_MS, Row, Stages, slowdown
 from .defer import ATLAS, PREVIEW, READBACK, THUMBNAIL, TIMER, Deferred
 from .fence import FALLBACK_FRAMES, Fence, bind, frame, tick_frame
 from .late import LateRead, read_waiting
-from .upload import upload
+from .upload import refill, upload
 
 __all__ = ["ATLAS", "BUDGETS", "FALLBACK_FRAMES", "FRAME_MS", "HITCH_MS", "PREVIEW", "READBACK",
            "THUMBNAIL", "TIMER", "Deferred", "Fence", "Gpu", "LateRead", "Row", "Stages", "bind",
-           "frame", "read_waiting", "slowdown", "tick_frame", "upload"]
+           "frame", "read_waiting", "refill", "slowdown", "tick_frame", "upload"]
 
 
 @dataclass

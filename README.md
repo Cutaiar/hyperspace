@@ -40,6 +40,10 @@ run it. Leave them alone unless a task names one.
   script command that starts the app, on the rig or on a laptop, in one
   command from the launcher.
 
+- **[`hyperspace-vst/`](hyperspace-vst/)** — a VST3 (and Audio Unit) plugin
+  that automates a patch's settings, and which patch is on, from a DAW's
+  timeline.
+
 - **[`prototypes/edge-lab/`](prototypes/edge-lab/)** — a browser lab for the
   DualSense Edge: Chrome reads it over USB or Bluetooth through
   WebHID — every control live, three readouts, the touchpad / shake /
