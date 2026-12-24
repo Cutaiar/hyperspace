@@ -808,6 +808,9 @@ def _dance_bar(address: str, v: float | None, h: float, *, centred: bool = False
 
 
 def _out_text(feel) -> str:
+    """An axis's out as its row says it; "" while its channel or number is not heard yet."""
+    if feel["channel"] is None or feel["number"] is None:
+        return ""
     out, ch, n = feel["out"], int(feel["channel"]), int(feel["number"])
     if out == "cc":
         return f"{ch}·cc{n}"
@@ -888,6 +891,7 @@ def _mirror(client, a) -> None:
     if a["twin"] is None:
         return
     src, dst = f"{GROUP}.{a['name']}", f"{GROUP}.{a['twin']}"
+    client.ready([f"{src}.{key}" for key in SHAPE_PARAMS])     # one wait for every setting copied
     sets = [c for key in SHAPE_PARAMS if (c := _copy(client, f"{src}.{key}", f"{dst}.{key}"))]
     if sets:
         client.send(*sets, label=f"mirror {a['name']}")
@@ -895,7 +899,7 @@ def _mirror(client, a) -> None:
 
 def _copy(client, src: str, dst: str) -> Command | None:
     """A `set` of `dst` to `src`'s base, by the word its kind takes."""
-    v = client.view(src)
+    v = client.view(src, act=True)
     if v is None or v.base is None or client.describe(dst) is None:
         return None
     if v.kind is Kind.TOGGLE:

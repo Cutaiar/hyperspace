@@ -356,12 +356,14 @@ class Watch:
                 self.say({"kind": "params", "deck": words})
         rec = getattr(surface, "recorder", None)
         if rec is not None:
+            status = str(getattr(rec, "status", ""))
             mark = (bool(getattr(rec, "on", False)), getattr(rec, "finished", 0),
-                    getattr(rec, "starts", 0), str(getattr(rec, "status", "")).startswith("error"))
+                    getattr(rec, "starts", 0), status.startswith("error"), status.startswith("starting"))
             was = self.__dict__.get("recorder")
             self.__dict__["recorder"] = mark
             if was is not None and mark != was:
-                self.say({"kind": "recorder", "on": mark[0], "made": mark[1], "error": mark[3], "line": rec.line(),
+                self.say({"kind": "recorder", "on": mark[0], "made": mark[1], "error": mark[3],
+                          "starting": mark[4], "line": rec.line(),
                           "file": str(getattr(rec, "file", "")),
                           "done": [str(f) for f in getattr(rec, "done", ())]})
         tables = {id(t): t for deck in decks_of(surface)

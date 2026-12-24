@@ -1518,6 +1518,7 @@ class PassTimer:
 
     LAG = 3          # frames between a query's end and its read
     WINDOW = 60      # frames in the rolling median
+    SHOWN_EVERY = 15    # frames read back between two makings of what `shown` says
 
     def __init__(self, ctx: moderngl.Context):
         self.ctx = ctx
@@ -1528,6 +1529,8 @@ class PassTimer:
         # frames ended, not yet read: (the frame's node names, its queries)
         self._pending: list[tuple[list[str], list[tuple[str, object]]]] = []
         self._ms: dict[str, list[float]] = {}
+        self._read = 0                                      # frames read back
+        self._shown: tuple[int, dict[str, float]] = (0, {})     # `_read` when made, the medians
         # Every name that asks this frame, while GRAPH's **gpu cost**
         # chip is lit (`Renderer._draw_frame` sets it); None, nothing noted
         self.watch: set[str] | None = None
@@ -1607,11 +1610,22 @@ class PassTimer:
                 window.append(ms)
                 del window[:-self.WINDOW]
             self._ms = ms_by             # that frame's nodes, in its order
+            self._read += 1
 
     def medians(self) -> dict[str, float]:
         """Node → median ms over the window, in the graph's order; empty
         until the first frame has been read back, and with no timer."""
         return {name: float(np.median(w)) for name, w in self._ms.items() if w}
+
+    def shown(self) -> dict[str, float]:
+        """`medians` for a page to show every frame: made again once
+        `SHOWN_EVERY` more frames are read back, and at once when the nodes
+        or their order change. A dict given out is never changed after."""
+        at, said = self._shown
+        if self._read - at >= self.SHOWN_EVERY or list(said) != list(self._ms):
+            said = self.medians()
+            self._shown = (self._read, said)
+        return said
 
 
 def gpu_made(graph: Graph, frame: Frame, asked) -> dict:
@@ -2739,7 +2753,7 @@ class Renderer:
             self.canvas_tex = frame.canvas
         finally:
             timer.end_frame(graph.timed_in(frame))
-            stats["gpu_ms"] = timer.medians()
+            stats["gpu_ms"] = timer.shown()
             stats["gpu_note"] = timer.note
             asked, timer.watch = timer.watch, None
             if asked is not None:
@@ -4762,9 +4776,10 @@ class Renderer:
                 fa = (0.010 + 0.055 * tt * tt) * sh.bright * (0.35 + 0.65 * fdens)
                 to = tris[torder]
                 weight = np.ones(len(tris))
-                if st is not None:
-                    fa = fa * st["f_alpha"][to[:, 3]]
-                    weight = weight * st["f_alpha"][to[:, 3]]
+                fw = None if st is None else st.get("f_alpha")
+                if fw is not None:
+                    fa = fa * fw[to[:, 3]]
+                    weight = weight * fw[to[:, 3]]
                 if tri_alpha is not None:
                     # each triangle's own weight (a fractal's solid: out as
                     # it splits, in the fog)

@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from imgui_bundle import imgui, implot
 from support.ui_shell import build_rig
+from support.wire import heard, settled
 
 from hyperspace import devices as D
 from hyperspace import ui, ui_analyzers, ui_client, ui_routing, ui_spectrogram, undo
@@ -34,7 +35,12 @@ def rig(tmp_path):
 
 
 def _draw(r) -> None:
-    """One frame of the pane, its lanes' names published first, as the app's frame does."""
+    """One frame of the pane once its reads are in, its lanes' names published
+    first, as the app's frame does."""
+    settled(r.panel, lambda: _frame(r))
+
+
+def _frame(r) -> None:
     r.eng.publish(r.router.sources)
     imgui.new_frame()
     ui_client.frame(r.panel)
@@ -68,7 +74,7 @@ def test_adding_a_band_appends_it_through_the_layout_and_keeps_every_number(rig)
     _land(rig)
     assert lst.chain.n == 7 and lst.chain.params[2].atk == 0.37
     assert "band.scar-1.6.atk" in rig.reg
-    assert ui_analyzers.selected(rig.panel, "scar-1") == 6
+    assert heard(ui_client.of(rig.panel), lambda: ui_analyzers.selected(rig.panel, "scar-1")) == 6
     assert json.loads(rig.reg["band.scar-1.layout"].value)["bands"][-1]["q"] == 1.0
     ui_analyzers.remove_band(rig.panel, "scar-1", 6)
     _land(rig)
@@ -94,7 +100,7 @@ def test_the_route_picker_lists_an_analyzers_lanes_by_its_name(rig):
     rig.eng.publish(router.sources)
     router.sources.schemes = lambda: ["lfo", "lane@scar-1"]
     router.schemes = lambda: ["lfo", "lane@scar-1"]
-    got = ui_routing._sources(rig.panel)
+    got = heard(ui_client.of(rig.panel), lambda: ui_routing._sources(rig.panel))
     mine = [(a, w) for a, w in got if a.startswith("lane@scar-1:")]
     assert mine[0] == ("lane@scar-1:0", "kick sub") and len(mine) == 6
     assert [a for a, _ in got][:6] == [a for a, _ in mine], "an analyzer's lanes lead the list"
@@ -127,7 +133,7 @@ def test_two_analyzers_of_one_name_are_told_apart_and_an_unlisted_one_keeps_its_
     rig.eng.publish(router.sources)
     router.schemes = lambda: ["lane", "lane@scar-1", "lane@scar-2", "lane@gone", "lfo"]
     router.table.add(Binding("lane@gone:2", "shape.1.bright", "push", 0.2))
-    got = dict(ui_routing._sources(rig.panel))
+    got = dict(heard(ui_client.of(rig.panel), lambda: ui_routing._sources(rig.panel)))
     assert got["lane@scar-1:0"] == "kick (scar-1) sub" and got["lane@scar-2:0"] == "kick (scar-2) sub"
     labels = [w for a, w in ui_routing._sources(rig.panel) if a.startswith("lane@")]
     assert len(labels) == len(set(labels)), "every lane its own words (and widget id)"
@@ -158,15 +164,17 @@ def test_the_pane_picks_among_the_analyzers_and_selects_the_one_chosen(rig, monk
     other = D.make({"role": "scar-2", "kind": "analyzer", "source": "scarlett", "taps": [[2, 1.0]],
                     "name": "snare"}, D.Context(audio=rig.eng))
     other.open()
-    assert [x["id"] for x in ui_analyzers.listed(rig.panel)] == ["scar-1", "scar-2"]
+    assert [x["id"] for x in heard(ui_client.of(rig.panel), lambda: ui_analyzers.listed(rig.panel))] == [
+        "scar-1", "scar-2"]
+    _draw(rig)                                    # the pane's reads in before a button is pressed
     chosen = []
     monkeypatch.setattr(rig.panel, "select_graph_node", chosen.append)
     monkeypatch.setattr(ui, "button", lambda label, *a, **k: label == "›")
-    _draw(rig)
+    _frame(rig)
     assert chosen == ["device:scar-2"]
     chosen.clear()
     monkeypatch.setattr(ui, "button", lambda label, *a, **k: label == "‹")
-    _draw(rig)
+    _frame(rig)
     assert chosen == ["device:scar-2"], "‹ wraps round to the last"
 
 

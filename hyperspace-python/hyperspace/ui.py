@@ -45,6 +45,7 @@ from . import (
     ui_desk,
     ui_dialog,
     ui_displays,
+    ui_env,
     ui_feel,
     ui_fields,
     ui_graph,
@@ -1437,6 +1438,8 @@ class Panel:
         stands for, each a view or a param's id."""
         said = self._learn_said()
         v, r = self._view_of(a), self._view_of(p)
+        if v is not None and r is not None and (v.placeholder or r.placeholder):
+            return                              # not heard yet: nothing to offer
         if said is None or v is None or r is None:
             m.note("no learn")
         elif v.learning:
@@ -1681,7 +1684,7 @@ class Panel:
         `choice`, `on` or `text`). `drag`: this frame's write of that held control,
         one undo step however long it is held; else a click, a step of its own."""
         c = ui_client.of(self)
-        if c is None:
+        if c is None or v.placeholder:
             return
         cmd = Command("set", v.id, args)
         if drag:
@@ -1708,7 +1711,7 @@ class Panel:
     def _press(self, v: ParamView) -> None:
         """A button's press: a trigger fired, a toggle flipped."""
         c = ui_client.of(self)
-        if c is None:
+        if c is None or v.placeholder:
             return
         if v.kind is Kind.TRIGGER:
             c.send(Command("press", v.id), label=v.label)
@@ -2508,6 +2511,7 @@ class Panel:
         from . import ui_command
         ui_command.draw(self)   # ⌘K, ⌘P: the command palette, its own popup while it is up
         self.canvas_px = None   # the GRAPH page sets it when it draws (replay.grab reads it)
+        self.canvas_free = None  # …and the part of it nothing lies over
         ui_desk.tick(self)      # a picked control lets go by itself (ui_desk.PICK_S)
         ui_graph.settle(self)   # a loadable patch landed without the published node: let it go
         if self.cheatsheet:
@@ -2577,6 +2581,7 @@ class Panel:
         imgui.end_child()
         imgui.pop_style_var()
         imgui.end()
+        ui_env.drawer(self)     # over the canvas's foot, while an envelope is open in it
 
     def panel_rect(self) -> tuple[float, float, float, float]:
         """`panel_rect` for this frame's control window and what is up in
@@ -2752,7 +2757,9 @@ class Panel:
         "dim black"), through the client's view of ``output.dim``; "" at full."""
         c = ui_client.of(self)
         v = c.view("output.dim") if c is not None else None
-        return f"dim {v.eff_text()}" if v is not None and v.value is not None and v.value < 1.0 else ""
+        if v is None or v.placeholder or v.value is None:
+            return ""                   # none, or not heard yet
+        return f"dim {v.eff_text()}" if v.value < 1.0 else ""
 
     def _footer(self, fps: float) -> None:
         # flush left, in a slot as wide as three digits: what follows on

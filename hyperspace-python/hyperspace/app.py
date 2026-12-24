@@ -82,6 +82,7 @@ import setproctitle
 from imgui_bundle import imgui
 
 from . import (
+    LAUNCHED,
     config,
     daemon,
     detected,
@@ -133,7 +134,7 @@ from .imgui_gl import ControlRenderer
 from .learn import Learn
 from .library import LAUNCH_SCREEN, NO_LIBRARY, Library
 from .library import home as library_home
-from .library import host_saver as library_saver
+from .media import live as media_live
 from .media import pool as media_pool
 from .media import proxy as media_proxy
 from .media import publish, record
@@ -524,6 +525,7 @@ def _restart(audio, adapters, impl, ctrl_win, save=None, windows=()) -> None:
     _quiet(impl.shutdown)
     _destroy_windows(windows)        # every window before terminate: the exit crash
     _quiet(glfw.terminate)
+    _quiet(media_live.end_warms)     # a child still warming a library would outlive the image
     os.execv(sys.executable, _command_line())
 
 
@@ -1381,6 +1383,7 @@ def _open_devices(cfg: dict, ctx: devices.Context, store: detected.DeviceSet,
 
 # torch is an ordinary dependency: `uv sync`
 # installs it. A missing torch means the virtualenv was not synced.
+FIRST_FRAME = "first frame {s:.1f} s after launch"   # said once, to stdout (the engine's log)
 DREAM_SETUP = "run `uv sync`, then launch with `uv run hyperspace`"
 
 
@@ -2513,16 +2516,18 @@ def _args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--engine", action="store_true",
                    help="run as this user's engine (`hyperspace engine start` launches it): one "
                         "at a time, its control server on in the engine's folder whatever the "
-                        "device list says, and stopped by `hyperspace engine stop`")
+                        "device list says, and stopped by `hyperspace engine stop`; implied by "
+                        "--panel process, the default")
     p.add_argument("--no-window", action="store_true",
                    help="with --engine: no window is shown, neither the controls nor an output; "
                         "output 1 is drawn all the same, for a recording or a publisher")
     panelwatch.flags(p)
     args = p.parse_args(argv)
-    if args.panel == panelwatch.PROCESS and not args.engine:
-        p.error("--panel process runs the engine, whose folder the panel finds it by: give --engine "
-                "too, or `hyperspace engine start --panel process`")
-    args.panel = args.panel or panelwatch.DEFAULT_MODE
+    # --no-window shows no window, so with no --panel it starts no panel either
+    args.panel = args.panel or (panelwatch.NONE if args.no_window else panelwatch.DEFAULT_MODE)
+    # a panel process finds its engine by the engine's folder and says hello with
+    # its owner token: a launch that supervises one is this user's engine
+    args.engine = args.engine or args.panel == panelwatch.PROCESS
     if args.no_window and not args.engine:
         p.error("--no-window runs the engine: give --engine too")
     return args
@@ -2570,6 +2575,7 @@ def main(argv: list[str] | None = None) -> None:
     # here on, before the control server says the engine is up; stalls looked for from `start`
     loaded: list[Callable[[], str | None]] = [lambda: None]   # what names the loaded patch, once there is one
     watchdog = Watchdog(home / LOG_NAME, loadable=lambda: loaded[0]()).listen()
+    media_live.prewarm()                  # the cameras' and NDI's libraries, in a child: off this GIL
     # what is plugged in is listed (`detected.py`), beside the meta controller's own devices
     scans = {"pads": detected.glfw_scan}
     scans["midi"] = detected.midi_scan(lambda: detected.sink_ports(_meta_devices(library)))
@@ -2902,8 +2908,6 @@ def main(argv: list[str] | None = None) -> None:
         held=lambda: any(imgui.is_mouse_down(b) for b in (0, 1, 2)))
     if drawn:
         api.draws(panel.client.me)          # the panel window here: a drop on output 1 is its
-    # a save no panel asked for (the desk's, a key's, the bank's) writes this panel's layout
-    library_saver(panel.client.layout)
     node_desk.install(meta, device_reg)     # what each deck's patch points its desks at
     # who holds what names a pad's rows, so the list is read again when it
     # changes; a mapping on either deck moves the controller mapped
@@ -2915,7 +2919,7 @@ def main(argv: list[str] | None = None) -> None:
     # the panel's process, when it has one: started once the frames run, watched
     # off the frame, said on the event feed and SYSTEM (`panelwatch`)
     served = getattr(device_reg.first("control"), "io", None)
-    panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder)
+    panel_watch = panelwatch.Watch(panel_mode, panelwatch.command_for(served.folder, laptop=args.laptop)
                                   if served is not None else [])
     api.panels = panel_watch
     file_watch = filewatch.start()      # what stats the files hot reload watches, off the frame
@@ -3167,6 +3171,7 @@ def main(argv: list[str] | None = None) -> None:
         quitting.at = time.perf_counter()
 
     last = time.perf_counter()
+    first_frame = True
     fps, frame_s = 0.0, 0.0     # the panel's rate: frames a second over the mean frame, unclamped
     # the loop ends when a person closes a window (the smoke run closes output 1), or when
     # a Ctrl-C asked (`_install_quit_signals`). A window whose display went is
@@ -3241,6 +3246,9 @@ def main(argv: list[str] | None = None) -> None:
             gpu_layer.mark("swap")
             gpu_layer.end_frame()      # the frame's row and the hitch log; fences count it
             watchdog.pet(now)          # a frame completed: one float write
+            if first_frame:
+                first_frame = False
+                print(FIRST_FRAME.format(s=time.perf_counter() - LAUNCHED), flush=True)
 
     except KeyboardInterrupt:
         # something replaced our handler after the line above and the signal

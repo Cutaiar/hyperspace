@@ -230,19 +230,26 @@ def _weights(f: ShapeFrame) -> dict:
     """A frame's per-row weights as a compound shape's `style` has them: its
     own (a compound shape's), else every one 1 but the points a shape does
     not dot (a curve's, the rows after its corners)."""
-    g, (tris, _, _) = f.g, f.faces()
-    n, m = len(f.P), len(g["E"])
+    tris = f.faces()[0]
     nf = int(tris[:, 3].max()) + 1 if len(tris) else 0
     if f.style is not None:
         st = {k: np.array(v, copy=True) for k, v in f.style.items()}
         if len(st["f_alpha"]) < nf:
             st["f_alpha"] = np.concatenate([st["f_alpha"], np.ones(nf - len(st["f_alpha"]))])
         return st
+    return {**_plain_weights(f.g, len(f.P), f.dens_m), "f_alpha": np.ones(nf)}
+
+
+def _plain_weights(g: dict, n: int, dens_m: int) -> dict:
+    """The edge and point weights of a shape with no `style` of its own
+    (`_weights`), `n` rows, `dens_m` the edge count its strokes read; no
+    face weights, so no faces made."""
+    m = len(g["E"])
     p_alpha = np.zeros(n) if g.get("curve") else np.ones(n)
     p_alpha[g.get("corners", n):] = 0.0
     return {"e_alpha": np.ones(m), "e_width": np.ones(m), "e_rgb": np.ones((m, 3)),
-            "e_m": np.full(m, float(max(f.dens_m, 1))), "p_alpha": p_alpha,
-            "p_rgb": np.ones((n, 3)), "p_tinted": np.zeros(n, bool), "f_alpha": np.ones(nf)}
+            "e_m": np.full(m, float(max(dens_m, 1))), "p_alpha": p_alpha,
+            "p_rgb": np.ones((n, 3)), "p_tinted": np.zeros(n, bool)}
 
 
 class Morph:
@@ -322,8 +329,12 @@ class Morph:
 
 @cache
 def _form_weights(i: int) -> dict:
-    """Shape i's per-row weights as `_weights` gives them for its frame."""
+    """Shape i's per-row weights as `_weights` gives them for its frame;
+    a shape with no `style` of its own has no "f_alpha" (every face
+    weighs 1), so its faces are made only when they are drawn."""
     g = geom(i)
+    if g.get("style") is None:
+        return _plain_weights(g, g["n"], g["m"])
     sf = ShapeFrame(g, np.zeros((g["n"], 3)), np.ones(g["n"]), np.zeros(g["n"]),
                     dens_m=g["m"], _faces=lambda: (face_triangles(i), None, None))
     return _weights(sf)
@@ -379,8 +390,9 @@ def swarm_frame(sw: Swarm, offset=None, eye=None) -> ShapeFrame:
         "p_alpha": Wt["p_alpha"][a] * sw.alpha,
         "p_rgb": Wt["p_rgb"][a],
         "p_tinted": Wt["p_tinted"][a],
-        "f_alpha": Wt["f_alpha"],
     }
+    if "f_alpha" in Wt:
+        st["f_alpha"] = Wt["f_alpha"]
     gg = {"V": sw.X, "E": E, "n": len(sw.X), "m": len(E), "style": st}
 
     def faces():

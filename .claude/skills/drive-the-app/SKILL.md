@@ -60,6 +60,27 @@ the app's own loop; every 2nd frame of each window lands in
 draws no cursor, so overlay one from it). `tools/drive_instances.py` is the
 worked example.
 
+## 4. A panel process: `tools/panel_harness.py`
+
+```sh
+uv run hyperspace engine start
+uv run python tools/panel_harness.py tools/drive_panel_pages.py --out <scratch>/pages
+uv run hyperspace engine stop
+```
+
+The panel as it runs on its own (its window, wire and pacing), stepped by a
+script `script(d, panel, h)`: `d` the driver above, `h` the harness's
+`section`, `select`, `chord`, `shot` and `watch` (what flickers), with timings
+in `report.json`. Use it for what `app_driver.py` cannot show: first opens,
+reads that block, pictures that drop out.
+
+- It joins the engine that runs, with this user's library. Look, don't edit,
+  unless the engine is one you started on a home of your own
+  (`HYPERSPACE_HOME`, `HYPERSPACE_ENGINE`).
+- A real window on the primary screen: ask before opening one on a Mac in use.
+- A chord goes to the panel's key reader, past macOS. A file drop and a native
+  dialog are not driven.
+
 ## Driving rules
 
 - **Find controls by id**, never by coordinates: the text after `##` —

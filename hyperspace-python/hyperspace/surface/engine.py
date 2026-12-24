@@ -188,7 +188,7 @@ NOT_KIND = {
 # the verbs that land no undo step on any stack: a panel's batch of these alone
 # leaves the undo focus where it is
 NO_STEP = ("select", "disarm", "dismiss", "rename", "retap", "open_band", "save_band_patch", "pick", "surface_editor",
-           "crossfade", "point", "patch_out", *FILE_VERBS, *SOURCE_VERBS)
+           "crossfade", "point", "patch_out", "keep_layout", *FILE_VERBS, *SOURCE_VERBS)
 
 
 class Surface:
@@ -878,6 +878,11 @@ class Surface:
             return Refusal(ROLE, f"a {by.role} client may not read the pickers")
         return picks.params(self, self.deck_of(by), rule, args)
 
+    def ids(self, by: Client) -> list[str]:
+        """The id of every param of `by`'s deck, sorted: what a panel in its
+        own process reads ahead by (`wire.remote`)."""
+        return sorted(p.id for p in self.deck_of(by).reg)
+
     def shape(self, by: Client, i: Any) -> dict[str, Any] | Refusal:
         """Shape `i` of the catalog, by the index a shape node's form holds
         (`read.shape`): its names, cells, dimension, family, symmetry,
@@ -1471,6 +1476,8 @@ class Surface:
             return self._group(deck, cmd)
         if cmd.verb == "save_patch":
             return patching.save(self, deck, cmd)
+        if cmd.verb == "keep_layout":
+            return patching.keep_layout(self, deck, cmd)
         if cmd.verb in GRAPH_VERBS:
             return self._graph(c, deck, cmd)
         if cmd.verb in CABLE_VERBS:

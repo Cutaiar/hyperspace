@@ -827,6 +827,7 @@ class FxState(writes.Observed):
     def __init__(self, directory: Path | str = FX_DIR):
         self.dir = Path(directory)
         self._t_last: float | None = None      # the frame time of the last advance_to
+        self._moved: tuple[int, float] | None = None    # the drawn frame it was for, and its time
         self.specs: dict[str, EffectSpec] = {}
         self.files: dict[str, EffectSpec] = {}  # every file on disk, held or not
         # the instances a landed graph names (None: none landed —
@@ -1156,12 +1157,19 @@ class FxState(writes.Observed):
         self.phase[name] = now
         return now - was, lock
 
-    def advance_to(self, t: float) -> float:
+    def advance_to(self, t: float, frame: int = 0) -> float:
         """Every effect's clock up to the frame time `t`: advance(dt) with
         dt the time since the last call, clamped to 0…0.25 s, 0 on the
         first. A second call with the same `t` advances nothing — every
         effect node of a frame calls it, and the first moves the clocks.
-        Returns the dt applied."""
+        `frame`: the drawn frame's number (`FxChain._frame`, 0 outside one);
+        a later call of the same frame and time returns at once. Without one
+        every call visits every effect, so one whose clock was synced since at
+        the same `t` still takes its lock. Returns the dt applied."""
+        now = (frame, t) if frame else None
+        if now is not None and getattr(self, "_moved", None) == now:
+            return 0.0
+        self._moved = now
         # getattr: an FxState from before a hot reload has no _t_last
         last = getattr(self, "_t_last", None)
         dt = 0.0 if last is None else max(0.0, min(t - last, 0.25))
@@ -1603,6 +1611,8 @@ class FxChain:
         # keeps the last good entry and records why in `errors`
         self._progs: dict[str, tuple[str, moderngl.Program, moderngl.VertexArray]] = {}
         self._tried: dict[str, str] = {}        # name → source of the last attempt
+        # (effect, wired knobs) → (the spec, lib and common it was built from, the whole source)
+        self._sources: dict[tuple[str, tuple[str, ...]], tuple[EffectSpec, str, str, str]] = {}
         self.errors: dict[str, str] = {}
         self._frame = 0
         self.dt = FRAME_S       # this chain frame's interval (`u_dt`, `_clock`)
@@ -1710,6 +1720,7 @@ class FxChain:
             prog.release()
         self._progs.clear()
         self._tried.clear()
+        self._sources = {}
 
     def _opaque(self) -> int:
         """u_opaque for a pass that says none: 1 over an opaque ground (a
@@ -1802,7 +1813,7 @@ class FxChain:
         one texture to several pictures in a frame)."""
         self._clock(t)
         self.fed_by = source
-        self.state.advance_to(t)
+        self.state.advance_to(t, self._frame)
         spec = self.state.specs.get(name)
         given = knobs or {}
         ok = field_knobs(spec) if spec is not None and given else ()
@@ -1984,14 +1995,20 @@ class FxChain:
         spec = st.specs.get(name)
         if spec is None:
             return None
-        try:
-            source = with_knob_fields(spec, knobs)
-        except SpecError as e:
-            self.errors[spec.name] = str(e)
-            return None
-        src = fragment_source(st.lib, source, st.common, getattr(spec, "clocks", ()),
-                              getattr(spec, "makes", PICTURE), knob_declarations(spec, knobs),
-                              stack=getattr(spec, "takes", {}).get(STACK_PORT) == STACK)
+        # a save replaces the spec, the lib or the common text, never edits one in place
+        made = self._sources.get((name, knobs))
+        if made is not None and made[0] is spec and made[1] is st.lib and made[2] is st.common:
+            src = made[3]
+        else:
+            try:
+                source = with_knob_fields(spec, knobs)
+            except SpecError as e:
+                self.errors[spec.name] = str(e)
+                return None
+            src = fragment_source(st.lib, source, st.common, getattr(spec, "clocks", ()),
+                                  getattr(spec, "makes", PICTURE), knob_declarations(spec, knobs),
+                                  stack=getattr(spec, "takes", {}).get(STACK_PORT) == STACK)
+            self._sources[name, knobs] = (spec, st.lib, st.common, src)
         # the file: every instance of it runs one program (A4); with knobs
         # wired to a field, one per set of them
         key = spec.name if not knobs else f"{spec.name}|{','.join(knobs)}"

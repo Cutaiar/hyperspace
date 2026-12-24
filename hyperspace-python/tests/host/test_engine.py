@@ -89,6 +89,8 @@ def test_an_engine_starts_takes_the_verbs_and_stops_leaving_nothing(rig):
     assert st.returncode == cli.OK, st.stderr
     assert f"pid {pid}" in st.stdout and found["cmd"] in st.stdout
     assert "  panel (panel) on deck 1" in st.stdout          # the engine's own panel, unseen
+    said = re.search(r"^first frame (\d+\.\d) s after launch$", daemon.log_path(base).read_text(), re.MULTILINE)
+    assert said and float(said[1]) < UP_S                     # said once its first frame ran
 
     got = hs("load", "kinetic/kinetic-tunnel")                  # as a pad loads it: off air
     assert got.returncode == cli.OK, got.stderr
@@ -169,7 +171,10 @@ def test_kill_usr1_dumps_an_engine_into_its_stall_log_each_dump_whole(rig):
             time.sleep(0.05)
     text = log.read_text()
     assert text.count("Current thread") == 2 and daemon.alive(pid), text[-2000:]
-    assert all(ln.startswith(("Current thread", "Thread 0x", "  File ", "  <", "<")) or not ln
+    # every line one faulthandler writes in a dump (a thread caught in a
+    # collection has "  Garbage-collecting" over its frames)
+    assert all(ln.startswith(("Current thread", "Thread 0x", "  File ", "  <", "<"))
+               or ln == "  Garbage-collecting" or not ln
                for ln in text.splitlines()), text[-2000:]
     assert hs("engine", "stop").returncode == cli.OK and _gone(pid)
     assert sorted(p.name for p in home.glob("stall.log*")) == ["stall.log"]

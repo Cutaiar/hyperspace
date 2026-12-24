@@ -7,8 +7,9 @@ from types import SimpleNamespace as NS
 import pytest
 from imgui_bundle import imgui
 from support.ui_shell import NARROW_CONTROL, build_rig, deck_of, frame, landed, rig  # noqa: F401
+from support.wire import heard
 
-from hyperspace import apc40, placement, ui, ui_desk, ui_pad
+from hyperspace import apc40, placement, ui, ui_client, ui_desk, ui_pad
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.pads import layout
 from hyperspace.ui import Panel
@@ -214,7 +215,8 @@ def test_the_banner_says_the_render_watch_and_its_dismiss_lands_the_next_frame(r
 
     panel = rig.panel
     panel.render_watch, panel.dream_error = Watch(), "no dream worker"
-    assert panel.alerts() == ["render stalled", "output 2 is covered", "no dream worker"]
+    assert heard(ui_client.of(panel), panel.alerts) == ["render stalled", "output 2 is covered",
+                                                        "no dream worker"]
     panel.dismiss_alerts()
     assert panel.alerts() == ["render stalled", "output 2 is covered"]   # the verb lands next frame
     frame(panel)

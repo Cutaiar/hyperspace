@@ -201,8 +201,9 @@ def test_an_engine_that_keeps_no_panels_frames_says_it_is_older_and_is_told_none
     with Engine(_owner(served), name="cli", role="panel", read=False) as old:
         assert probe.panels(old)["note"] == probe.OLDER
     conn = remote.Connection.connect(served.dir, name="panel")
+    api = remote.RemoteSurface(conn)
     sent = conn.requests
-    remote.RemoteSurface(conn).say_frames({"pid": 7})
+    api.say_frames({"pid": 7})
     assert conn.requests == sent
     conn.close()
 

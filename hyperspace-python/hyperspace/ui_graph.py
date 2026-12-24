@@ -1082,7 +1082,8 @@ def page(panel, dt: float) -> None:
     st["hide"] = hidden_ids(st, view)       # before anything asks `drawn_node`
     _fit_on_a_load(panel, st, view)
     sel = _selection(st, view)
-    if sel is not None and escaped():           # Esc closes the details: nothing selected
+    # Esc closes a channel's source picker, else the details: nothing selected
+    if sel is not None and escaped() and not ui_media.close_picker(panel):
         st["deselect"], sel = True, None
     publish(panel, st, sel)
     # the one node selected, if it is a page node: the section its selection shows
@@ -1192,6 +1193,7 @@ def page(panel, dt: float) -> None:
     # (the part of the canvas neither lies over, as the inset's)
     free = (show_x0, origin.y)
     clear = (show_x1 - show_x0, canvas.y - (size[1] if up and not wide else 0.0))
+    panel.canvas_free = (*free, *clear)      # where a drawer may lie (ui_env)
     shown = _backdrop(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
     _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y), panel)
     with _dimmed(panel):
@@ -1600,21 +1602,24 @@ def settle(panel) -> None:
     if st is None or client is None:
         return
     epoch = client.graph_epoch()
-    if epoch == st.get("spec_seen"):
-        return
+    if epoch < 0 or epoch == st.get("spec_seen"):
+        return                          # (below 0: not heard yet)
+    held = still_held(panel, nid) if nid is not None else True
+    if held is None:
+        return                          # not heard yet: this epoch is looked at again next frame
     st["spec_seen"] = epoch
-    if nid is not None and not still_held(panel, nid):
+    if not held:
         panel.graph_selected = None
         panel.graph_selected_at = imgui.get_frame_count()
         _published(panel, None)
 
 
-def still_held(panel, nid: str) -> bool:
+def still_held(panel, nid: str) -> bool | None:
     """Does the loadable patch as it now stands hold canvas node `nid`
     (`ui_client.PanelClient.holds`): a frame node (`render:…`) its graph
     names, a modifier (`mod.N`, `modifiers.next_id`) the table holds; any
     other node — a device's, a lane's, a group's — is not the loadable
-    patch's and stays. True with no client."""
+    patch's and stays. True with no client; None while not heard yet."""
     client = ui_client.of(panel)
     return client is None or client.holds(nid)
 
@@ -4946,7 +4951,8 @@ def take_over(panel, asked: dict) -> ui_client.Asked:
 def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
     """**Save** on the side pane's form: the control API's ``save_patch``,
     landed in the next frame's slot, carrying this panel's positions of the
-    group's nodes (`_saved_layout`): the patch's file written and nothing else.
+    group's nodes (`_saved_layout`) and the map they are over: the patch's file
+    written and nothing else.
     A meta controller's group (`graphmodel.META_GROUP`) carries its patch's group's.
     Once landed, its words on the footer's line and the form closed; a refusal
     on the footer, nothing written, the form open. False when it was not sent."""
@@ -4956,8 +4962,10 @@ def save_patch(panel, gid: str, name: str, note: str = "") -> bool:
         return False
     st = _state(panel)
     view = view_of(panel)
+    pre = view.layouts[0] if view is not None else None
+    over = {} if pre is None else {"token": pre.token, "serial": pre.serial}
     cmd = Command("save_patch", gid, {"name": name, "note": note,
-                                      "layout": _saved_layout(panel, view, gid)})
+                                      "layout": _saved_layout(panel, view, gid), **over})
 
     def heard(reply) -> None:
         if not reply.ok:
@@ -4989,11 +4997,11 @@ def _saved_layout(panel, view: graphmodel.View | None, gid: str) -> dict:
 
 def open_patch_form(panel, g, update: bool = False) -> None:
     """The side pane's name / note form for group `g`: its name (or, to
-    update, the patch's own name and note, the patches read asked at the
-    click) filled in."""
+    update, the patch's own name and note, the patches read asked at once
+    at the click) filled in."""
     name, note = g.name, ""
     client = ui_client.of(panel) if update and g.patch else None
-    rows = (client.patches() or []) if client is not None else []
+    rows = (client.patches(now=True) or []) if client is not None else []
     row = next((r for r in rows if r["slug"] == g.patch), None)
     if row is not None:
         name, note = row["title"] or g.name, row["note"]
@@ -7207,8 +7215,8 @@ def _switch_block(panel, view: graphmodel.View, n: graphmodel.VNode) -> None:
     other rows."""
     pid = side_words(n).switch
     v = panel._view_of(pid) if pid else None
-    if v is None:
-        return
+    if v is None or v.placeholder:
+        return                          # none, or its choices not heard yet
     try:
         cur = int(v.value)
     except (TypeError, ValueError):
@@ -7310,7 +7318,8 @@ def _route_row(panel, view: graphmodel.View, c: graphmodel.VCable) -> None:
                 ui_routing.edit(panel, Command("unroute", r.target, args),
                                 label=f"delete route {r.source} → {r.target}")
             return
-    imgui.text_wrapped(cable_tip(view, c))
+    if view is not None:                        # else GRAPH's view not heard yet: nothing to say
+        imgui.text_wrapped(cable_tip(view, c))
 
 
 def route_rows(panel, rows) -> None:
@@ -7681,11 +7690,12 @@ def remove_node(panel, nid: str) -> ui_client.Asked:
     return _node_said(panel, st, Command("drop", nid)).then(heard)
 
 
-def voice_refusal(panel, n) -> str | None:
+def voice_refusal(panel, n, *, act: bool = False) -> str | None:
     """Why a bank voice's node may not be deleted (a lane envelope), in the
-    engine's words (`PanelClient.node_menu`'s ``kept``), or None."""
+    engine's words (`PanelClient.node_menu`'s ``kept``), or None; `act`: as
+    Delete is pressed, the answer waited for if not heard yet."""
     client = ui_client.of(panel)
-    menu = client.node_menu(n.id) if client is not None and n is not None else None
+    menu = client.node_menu(n.id, act=act) if client is not None and n is not None else None
     return (menu or {}).get("kept")
 
 
@@ -7928,6 +7938,8 @@ def onto_refusals(panel) -> dict[str, str]:
         return held[1]
     client = ui_client.of(panel)
     got = client.onto_refusals() if client is not None else {}
+    if got is None:
+        return {}                       # not heard yet: nothing kept, asked again next frame
     st["onto_why"] = (key, got)
     return got
 
@@ -8592,7 +8604,7 @@ def remove_devices(panel, *nids: str) -> ui_client.Asked:
     if client is None:
         _note(st, NO_REMOVE)
         return ui_client.Asked.now(NO_REMOVE)
-    if not any((client.node_menu(nid) or {}).get("removable") for nid in nids):
+    if not any((client.node_menu(nid, act=True) or {}).get("removable") for nid in nids):
         return ui_client.Asked.now(None)
     nodes = list(dict.fromkeys(nids))
     heard: list = []
@@ -8634,7 +8646,7 @@ def _device_node_cut(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode
     canvas until the sheet is answered (`remove_devices`); any other device is the meta
     controller's, as `_fixture_node_cut` says."""
     client = ui_client.of(panel)
-    if client is None or not (client.node_menu(n.id) or {}).get("removable"):
+    if client is None or not (client.node_menu(n.id, act=True) or {}).get("removable"):
         _fixture_node_cut(panel, st, view, n)
         return
     ed.reject_deleted_item()
@@ -8645,7 +8657,7 @@ def _voice_node_cut(panel, st: dict, view: graphmodel.View, n: graphmodel.VNode)
     """Delete pressed on an LFO or an envelope node: it goes
     through its bank, without its cables (a route on its lane stays,
     dormant); a lane envelope is kept, said."""
-    why = voice_refusal(panel, n)
+    why = voice_refusal(panel, n, act=True)
     if why is not None:
         ed.reject_deleted_item()
         _note(st, why)

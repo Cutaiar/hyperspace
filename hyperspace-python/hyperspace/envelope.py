@@ -24,10 +24,12 @@ modulatable, Learnable and saved in the loadable patch like an LFO's):
   sustain   0–1, a fraction of the peak
   release   the same as attack (the voice's attribute is `rel`: `release`
             is the method that closes the gate)
-  curve     −1…1, one curve shared by every stage: a stage x ∈ [0, 1] of
+  curve     −1…1, the curve every stage starts from: a stage x ∈ [0, 1] of
             the way through has travelled ``x ** CURVE_POW ** curve`` of
             its distance — the modifiers' curve — so −1 is the snappy
             analog shape (fast out of every corner) and +1 the slow start
+  attack_curve, decay_curve, release_curve
+            −2…2, one stage's bend, added to `curve` (the sum is held to −1…1)
   sync      s · beats — in beats the times are beats, ``× 60 / bpm``,
             the bpm read every step, so a tempo change mid-stage changes
             the stage's rate from there, never its place
@@ -107,9 +109,10 @@ RETRIGS = ["legato", "reset"]
 SECONDS, BEATS = 0, 1
 LEGATO, RESET = 0, 1
 REST = 0.0
+BEND_HI = 2.0                # a bend reaches either end of the curve from any `curve`
 GROUP = ENV_GROUP            # the registry group and the id prefix ``env.<n>``
 KNOBS = ("mode", "attack", "hold", "decay", "sustain", "release", "curve", "sync",
-         "retrig", "amount", "velocity")
+         "retrig", "amount", "velocity", "attack_curve", "decay_curve", "release_curve")
 # a knob's attribute on the voice, where it differs from its param key
 ATTR = {"release": "rel"}
 _FIRE, _RELEASE = 0, 1
@@ -131,6 +134,9 @@ class Envelope(Observed):
     retrig: int = LEGATO
     amount: float = 1.0
     velocity: float = 0.0        # the sensitivity; the note's own velocity is `vel`
+    attack_curve: float = 0.0    # one stage's bend, added to `curve`
+    decay_curve: float = 0.0
+    release_curve: float = 0.0
     # runtime, never saved
     stage: int = field(default=IDLE, repr=False)
     p: float = field(default=0.0, repr=False)            # progress through the stage, 0–1
@@ -186,7 +192,10 @@ class Envelope(Observed):
 
     def level(self) -> float:
         """The level in note units (1 is the peak) at the current progress."""
-        s, g = self.stage, shape(self.p, self.curve)
+        s = self.stage
+        bend = {ATTACK: self.attack_curve, DECAY: self.decay_curve,
+                RELEASE: self.release_curve}.get(s, 0.0)
+        g = shape(self.p, self.curve + bend)
         if s == ATTACK:
             return self.y0 + (1.0 - self.y0) * g
         if s == HOLD:
@@ -351,6 +360,11 @@ def declare(reg, n: int, env: Envelope) -> None:
                    lo=-1.0, hi=1.0, fmt=lambda v: f"curve {v:+.2f}", group=GROUP,
                    tip="One shape for every stage: below 0 snaps out of each corner, "
                        "above 0 starts slow; 0 is straight.")
+    for stage in ("attack", "decay", "release"):
+        key = f"{stage}_curve"
+        reg.continuous(f"{p}.{key}", f"{name} {stage} bend", *cell(key, float),
+                       lo=-BEND_HI, hi=BEND_HI, fmt=lambda v: f"bend {v:+.2f}", group=GROUP,
+                       tip=f"Bends the {stage} alone: added to the envelope's curve.")
     reg.enum(f"{p}.sync", f"{name} sync", *cell("sync", int), SYNCS,
              group=GROUP,
              tip="The times in seconds, or in beats of the clock — a tempo change "

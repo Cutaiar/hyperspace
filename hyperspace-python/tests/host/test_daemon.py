@@ -358,3 +358,21 @@ def test_an_engine_that_did_not_run_keeps_its_log_to_say_why(base):
     held = daemon.hold(base)
     held.release(keep_log=True)
     assert [p.name for p in base.iterdir()] == [daemon.LOG]
+
+
+def test_a_timed_recording_counts_from_when_its_encoder_takes_frames_not_its_ask(capsys, monkeypatch):
+    starting = {"kind": "recorder", "on": True, "starting": True, "made": 0, "line": "starting", "file": "a.mp4",
+                "done": []}
+    monkeypatch.setattr(cli, "RECORD_START_S", 0.2)
+    monkeypatch.setattr(cli, "WARM_S", 0.0)
+    eng = FakeEngine(events=[[starting]])
+    assert cli.do_record(eng, None, None, 1.0) == cli.REFUSED     # still loading: no clip counted yet
+    assert "did not start" in capsys.readouterr().err
+    eng = FakeEngine(events=[
+        [starting],
+        [{**starting, "starting": False, "line": "REC"}],
+        [], [{"kind": "recorder", "on": False, "made": 1, "line": "saved /m/a.mp4 (00:01)", "file": "",
+              "done": ["a.mp4"]}]])
+    assert cli.do_record(eng, None, None, 0.0) == cli.OK
+    assert capsys.readouterr().out.splitlines()[-1] == "saved /m/a.mp4 (00:01)"
+    assert eng.sent == [(cli.RECORD_ON, True), (cli.RECORD_ON, False)]

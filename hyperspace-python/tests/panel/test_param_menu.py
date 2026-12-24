@@ -25,14 +25,16 @@ from support.ui_shell import (
     page_frame,
     with_instances,
 )
+from support.wire import SETTLE_FRAMES, heard, reads_in
 
-from hyperspace import learn, routing, ui, ui_routing
+from hyperspace import learn, routing, ui, ui_client, ui_routing
 from hyperspace.app import CONTROL_SIZE
 from hyperspace.learn import LANE_DEPTH
 from hyperspace.params import PLANES, Kind
 from hyperspace.players import Players
 from hyperspace.routing import Binding, Bindings, Router
 from hyperspace.surface import ClientsDevice, Surface
+from hyperspace.surface.wire import remote
 from hyperspace.ui import Panel
 from hyperspace.ui_client import PanelClient
 from panel._1 import TALL, shape_pane
@@ -271,6 +273,17 @@ def _a_file_path(rig, monkeypatch) -> str:
     return pid
 
 
+def _menu(panel, monkeypatch, pid: str, page: str, click: str | None = None
+          ) -> tuple[list[str], list[str]]:
+    """`menu`, drawn once the reads the open menu asks have come in, as the
+    menu a person opened shows them a frame after it opens."""
+    for _ in range(SETTLE_FRAMES):
+        menu(panel, monkeypatch, pid, page)
+        if reads_in(panel):
+            break
+    return menu(panel, monkeypatch, pid, page, click)
+
+
 def _learn_items(items: list[str]) -> list[str]:
     return [i for i in items if i.startswith(("Learn", "Cancel"))]
 
@@ -283,34 +296,35 @@ def _learn_desk_and_hand(rig, monkeypatch):
     panel = rig.panel
     lrn = _learn_over(rig)
     assert panel.hands is not None and panel.midi is None
-    _, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+    _, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert _learn_items(items) == ["Learn desk", "Learn hand ▸", "Learn hand/left",
                                    "Learn hand/right"]
     assert "Learn" not in items
     # unmapped, an environment with hands: Learn desk, Learn hand, Route a lane here
     # (and Route from ▸ after the Learn items)
     rig.router.table.unbind("shape.1.speed")
-    _, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+    _, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert [i for i in items if "/" not in i] == ["Learn desk", "Learn hand ▸",
                                                   "Route from ▸", "Route a lane here…"]
     # each arms with its want
-    menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Learn desk")
+    _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Learn desk")
     assert (lrn.learning, lrn.want) == ("shape.1.speed", "desk")
-    lines, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+    lines, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert _learn_items(items) == ["Cancel learn"]
     assert "click a control on the desk diagram…" in lines   # no adapter: the on-screen desk
     panel.midi = SimpleNamespace(table=rig.router.table)
-    lines, _ = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+    lines, _ = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert "turn a knob or press a button on the desk, or click one on the diagram…" in lines
     panel.midi = None
-    menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Cancel learn")
+    _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Cancel learn")
     assert lrn.learning is None and lrn.want is None
     for side in ("left", "right"):
-        menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click=f"Learn hand/{side}")
+        _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click=f"Learn hand/{side}")
         assert (lrn.learning, lrn.want) == ("shape.1.speed", f"hand:{side}")
-        lines, _ = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+        lines, _ = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
         assert f"move the {side} hand…" in lines
         lrn.arm(None)
+        landed(panel)               # a panel process reads the learn the frame after it moved
     # a bare learn (no want) keeps the old words
     lrn.arm("shape.1.speed")
     landed(panel)                   # a panel process reads the learn the frame after it moved
@@ -320,16 +334,16 @@ def _learn_desk_and_hand(rig, monkeypatch):
     # (no page draws such a knob, so a drawn knob stands in, made one)
     monkeypatch.setattr(rig.reg["shape.1.bright"], "modulatable", False)
     rig.reg.serial += 1             # the registry's params moved: a panel describes them again
-    _, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
+    _, items = _menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert _learn_items(items) == ["Learn desk"]
     # a file path: nothing to learn (a knob cannot set a path)
     path = _a_file_path(rig, monkeypatch)
     assert rig.reg[path].kind is Kind.TEXT
-    lines, items = menu(panel, monkeypatch, path, "seq")
+    lines, items = _menu(panel, monkeypatch, path, "seq")
     assert items == [] and "not modulatable" in lines
     # no tracker: Learn desk only, and Route a lane here
     panel.hands = None
-    _, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+    _, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert [i for i in items if "/" not in i] == ["Learn desk", "Route from ▸",
                                                   "Route a lane here…"]
     # an environment whose axes are one hand's: that side only
@@ -368,6 +382,25 @@ PAD = Dev(role="xbox", kind="gamepad", entry={"controller": "xbox"}, status="los
           schemes=("pad", "hat", "axis"), feeds=("axis",), model=None)
 
 
+def _answered(client, ask):
+    """`ask()` once the reads it makes have come in. The stand-in engine has
+    no frame of its own to run, so a panel in its own process has only its
+    reads answered: its first asks sent and the engine's answers read."""
+    got = ask()
+    api = client.api
+    for _ in range(SETTLE_FRAMES):
+        if not isinstance(api, remote.RemoteSurface) or not any(
+                r.first and not r.ahead for r in api.kept.values()):
+            break
+        api.flush()
+        for _ in range(200):
+            if not api.asking():
+                break
+            api.conn.pump(0.005)
+        got = ask()
+    return got
+
+
 def _panel(players):
     """A panel whose client reads the players off a stand-in meta controller of one deck."""
     deck = SimpleNamespace(name="one")
@@ -388,7 +421,8 @@ def _players_controllers(rig, monkeypatch):
     ps.hold("ddj-flx4", 2)
     panel = _panel(ps)
     p = rig.reg["instances.1.amplitude"]
-    items = {n: ui.Panel.player_learns(panel, p, p, n) for n in (1, 2, 3, 4)}
+    items = {n: _answered(panel.client, lambda n=n: ui.Panel.player_learns(panel, p, p, n))
+             for n in (1, 2, 3, 4)}
     assert len(items[1]) == 2 and items[1][0] == ("APC40", "@apc40")
     assert items[1][1][1] is None and items[1][1][0].endswith("not connected")
     assert items[2] == [("DDJ-FLX4", "@ddj-flx4")]      # its role is its name: said once
@@ -424,7 +458,7 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
 
     # Brightness: a knob and two step buttons, no route -> a plain Unbind
     assert len(desk("shape.1.bright")) == 3 and not table.routes_to("shape.1.bright")
-    lines, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
+    lines, items = _menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert lines[0] == "shape.1.bright"
     assert len(lines[1:]) == 3 and all(lines[1:])                # one line per desk row
     assert "Unbind" in items and not any("▸" in i and "Unbind" in i for i in items)
@@ -435,7 +469,7 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
     rig.router.labels["hand"] = ["L x", "L depth", "L height", "L pitch", "L roll", "L yaw",
                                  "R x", "R depth", "R height"]
     assert len(desk("shape.1.speed")) == 1 and len(table.routes_to("shape.1.speed")) == 2
-    lines, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+    lines, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert lines[0] == "shape.1.speed" and len(lines[1:]) == 3      # the desk row, two routes
     assert "R height" in lines[2] and lines[3].endswith("(off)")
     assert not any(s.startswith("performed by") for s in lines)
@@ -443,15 +477,15 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
     assert len(unbind) == 4 and unbind[0] == "Unbind ▸" and unbind[3] == "Unbind/both"
     assert unbind[1].startswith("Unbind/desk") and unbind[2].startswith("Unbind/route")
     # by kind, from the submenu
-    menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click=unbind[1])
+    _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click=unbind[1])
     assert not desk("shape.1.speed")
     assert len(table.routes_to("shape.1.speed")) == 2 and "shape.1.speed" in lrn.last
-    lines, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+    lines, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert len(lines[1:]) == 2                                   # the two routes
     assert "Unbind" in items and "Unbind ▸" not in items       # routes only now: plain
-    menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Unbind")
+    _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY, click="Unbind")
     assert not table.routes_to("shape.1.speed")
-    lines, items = menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
+    lines, items = _menu(panel, monkeypatch, "shape.1.speed", SHAPE_BODY)
     assert lines == ["shape.1.speed"] and not any(i.startswith("Unbind") for i in items)
     # both at once
     table.add(Binding("lfo:1", "shape.1.bright", "push", 0.2))
@@ -459,15 +493,15 @@ def _lists_and_unbinds_with_no_midi_adapter(rig, monkeypatch):
               if b.target == "shape.1.bright" and not (b.is_midi or b.op == "push")]
     # the menu's rows, last read when it was last open: a panel process reads them afresh
     # the frame after the menu opens again
-    menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
-    menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY, click="Unbind/both")
+    _menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
+    _menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY, click="Unbind/both")
     assert not [b for b in table.bindings if b.target == "shape.1.bright" and (b.is_midi or b.op == "push")]
     assert [b.to_json() for b in table.bindings if b.target == "shape.1.bright"] == others
     assert "shape.1.bright" in lrn.last
     # a panel with no learn object: the lines, and no Unbind
     table.bindings.append(Binding("cc:0:48", "shape.1.bright", "abs", layer="preset"))
     deck_of(panel).learn = None
-    lines, items = menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
+    lines, items = _menu(panel, monkeypatch, "shape.1.bright", SHAPE_BODY)
     assert lines[0] == "shape.1.bright" and len(lines[1:]) >= len(desk("shape.1.bright"))
     assert not any(i.startswith("Unbind") for i in items)
 
@@ -478,13 +512,13 @@ def _no_unbind_on_a_meta_only_param(rig, monkeypatch):
     route alone."""
     panel, table = rig.panel, rig.router.table
     _learn_over(rig)
-    lines, items = menu(panel, monkeypatch, "output.dim", "output")
+    lines, items = _menu(panel, monkeypatch, "output.dim", "output")
     assert "SM (MASTER fader) · invariant" in lines
     assert not any(i.startswith("Unbind") for i in items)
     meta_rows = [b.to_json() for b in table.midi() if b.layer != "preset"]
     # (no door lets this row in: one a hot reload left in the table)
     table.bindings.append(Binding("lfo:0", "output.dim", "push", 0.1))
-    lines, items = menu(panel, monkeypatch, "output.dim", "output", click="Unbind")
+    lines, items = _menu(panel, monkeypatch, "output.dim", "output", click="Unbind")
     assert "Unbind" in items and "Unbind ▸" not in items
     assert not table.routes_to("output.dim")
     assert [b.to_json() for b in table.midi() if b.layer != "preset"] == meta_rows
@@ -530,6 +564,9 @@ def _says_why_on_a_meta_param(rig, monkeypatch, tmp_path):
     monkeypatch.setattr(ui_routing.imgui, "text_disabled", seen.append)
     monkeypatch.setattr(ui_routing.imgui, "menu_item_simple",
                         lambda label, *a, **k: items.append(label) or False)
+    client = ui_client.of(panel)
+    for pid in ("band.analyzer.gain", "shape.1.bright"):    # the menu's read, its answer in
+        heard(client, lambda pid=pid: client.params("any", ids=[pid]))
     ui_routing.ctx_item(panel, reg["band.analyzer.gain"])
     assert seen == [ui_routing.META_LINE] and items == []
     seen.clear()

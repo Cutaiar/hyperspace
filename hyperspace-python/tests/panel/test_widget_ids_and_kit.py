@@ -23,6 +23,7 @@ from support.ui_shell import (
     shape_frame,
     with_instances,
 )
+from support.wire import settled
 from ui_driver import WIDGETS, Driver
 
 from hyperspace import (
@@ -265,11 +266,15 @@ def _tempo_row(tmp_path, monkeypatch, ids):
         rig.lfos.step(1 / 60, 0.5, rig.clock)
         for _ in range(2):
             lfo_frame(rig.panel)
+
+        def drawn(panel, dt):
+            ui_tempo.view(panel)
+            return ui_lfo.view(panel, f"lfo.{ids[-1]}")
+        settled(rig.panel, lambda: (ui_client.frame(rig.panel), _draw_page(drawn, rig.panel)))
         seen = record_ids(monkeypatch, *LFO_WIDGETS)
 
         def body(panel, dt):
-            ui_tempo.view(panel)
-            assert ui_lfo.view(panel, f"lfo.{ids[-1]}")
+            assert drawn(panel, dt)
         _draw_page(body, rig.panel)
         assert seen
         no_repeats(seen)
@@ -337,6 +342,9 @@ class FacesRig(PageRig):
         monkeypatch.setattr(ui, "tooltip", lambda t: (self.tips.append(t), real_tip(t))[1])
 
     def frame(self) -> None:
+        settled(self.panel, self._frame)
+
+    def _frame(self) -> None:
         self.rects.clear()
         self.texts.clear()
         self.wrapped.clear()

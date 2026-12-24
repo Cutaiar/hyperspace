@@ -21,7 +21,7 @@ from hyperspace.ui import PAGE_KEYS, PageHistory, Panel, apply_style, load_fonts
 from hyperspace.view import ViewState
 from support.analyzer import engine
 from support.routing import legacy6_routes
-from support.wire import inner
+from support.wire import inner, settled
 
 
 class PanelDeck:
@@ -327,9 +327,12 @@ def frame(panel, page=None):
     if page is not None:
         panel.go_page(PAGE_KEYS.index(page))
         panel.__dict__.pop("_body_frames", None)    # the real route again (`_mouse`)
-    imgui.new_frame()
-    panel.draw(1 / 60, 60.0)
-    imgui.end_frame()
+
+    def draw() -> None:
+        imgui.new_frame()
+        panel.draw(1 / 60, 60.0)
+        imgui.end_frame()
+    settled(panel, draw)
 
 
 SHAPE_NODE = "render:shape.1"
@@ -473,18 +476,21 @@ def page_frame(panel, page=None):
         body = getattr(panel, f"_page_{PAGE_KEYS[panel.page]}")
     io = imgui.get_io()
     size = (io.display_size.x, io.display_size.y)
-    imgui.new_frame()
-    ui_client.frame(panel)              # first, as `Panel._draw` runs it: what was sent lands
-    panel._fine_frame()
-    panel.ghosts = 0
-    imgui.set_next_window_pos(imgui.ImVec2(0, 0))
-    imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1]))
-    imgui.begin("CONTROLS")
-    if imgui.begin_child("##page", imgui.ImVec2(0, -imgui.get_frame_height_with_spacing())):
-        body(1 / 60)
-    imgui.end_child()
-    imgui.end()
-    imgui.end_frame()
+
+    def draw() -> None:
+        imgui.new_frame()
+        ui_client.frame(panel)          # first, as `Panel._draw` runs it: what was sent lands
+        panel._fine_frame()
+        panel.ghosts = 0
+        imgui.set_next_window_pos(imgui.ImVec2(0, 0))
+        imgui.set_next_window_size(imgui.ImVec2(panel_w(size), size[1]))
+        imgui.begin("CONTROLS")
+        if imgui.begin_child("##page", imgui.ImVec2(0, -imgui.get_frame_height_with_spacing())):
+            body(1 / 60)
+        imgui.end_child()
+        imgui.end()
+        imgui.end_frame()
+    settled(panel, draw)
 
 
 def _drawn(monkeypatch) -> list[str]:

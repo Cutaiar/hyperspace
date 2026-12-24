@@ -5,6 +5,7 @@ from ui_driver import Driver
 
 from hyperspace import ui_players
 from hyperspace.ui import PAGE_KEYS
+from support.wire import settled
 
 
 def _driver(r, monkeypatch, size=(1280, 900)) -> Driver:
@@ -13,7 +14,7 @@ def _driver(r, monkeypatch, size=(1280, 900)) -> Driver:
         imgui.new_frame()
         r.panel.draw(1 / 60, 60.0)
         imgui.end_frame()
-    d = Driver(step=step)
+    d = Driver(step=lambda: settled(r.panel, step))
     d.record(monkeypatch.setattr)
     return d
 

@@ -39,32 +39,79 @@ GONE = 0.01
 # a swarm is settled once every particle is within this of its row (× the
 # shape's own size)
 SETTLED = 2e-3
+# the most entries `distances` works on at once (a block of rows)
+_BLOCK = 1 << 15
 
 
-def match(A: np.ndarray, B: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def distances(A: np.ndarray, B: np.ndarray) -> np.ndarray:
+    """Every row of `A` (n × 3)'s distance to every row of `B` (m × 3),
+    n × m, each the square root of its squared differences summed x, y, z
+    in that order: bit for bit `np.linalg.norm(A[:, None] - B[None], axis=2)`
+    without the n × m × 3 array between, a block of rows at a time so the
+    work stays in cache."""
+    A = np.asarray(A, dtype=np.float64).reshape(-1, 3)
+    B = np.asarray(B, dtype=np.float64).reshape(-1, 3)
+    n, m = len(A), len(B)
+    D = np.empty((n, m))
+    step = max(1, _BLOCK // max(m, 1))
+    d = np.empty((min(step, n), m))
+    for r in range(0, n, step):
+        out, tmp = D[r:r + step], d[:min(step, n - r)]
+        np.subtract.outer(A[r:r + step, 0], B[:, 0], out=out)
+        np.multiply(out, out, out=out)
+        for k in (1, 2):
+            np.subtract.outer(A[r:r + step, k], B[:, k], out=tmp)
+            np.multiply(tmp, tmp, out=tmp)
+            out += tmp
+        np.sqrt(out, out=out)
+    return D
+
+
+def match(A: np.ndarray, B: np.ndarray, D: np.ndarray | None = None
+          ) -> tuple[np.ndarray, np.ndarray]:
     """A one-to-one matching of the rows of `A` (n × 3) with the rows of
     `B` (m × 3), min(n, m) pairs (rows of A, rows of B), short pairs
     first: each round every free row of A takes its nearest free row of B,
     and a row of B wanted by several goes to the nearest of them. A greedy
     match, so not the least total distance an optimal assignment (the
-    Hungarian method) would find, but each pair is a near one and it runs
-    in a few array passes."""
-    D = np.linalg.norm(A[:, None, :] - B[None, :, :], axis=2)
-    fa, fb = np.arange(len(A)), np.arange(len(B))
+    Hungarian method) would find, but each pair is a near one. `D`: the
+    rows' `distances`, if already at hand (read, never written).
+
+    Ties go to the lower index, a row of B to the nearer row of A; the
+    pairs come round by round, each round's in order of its rows of B.
+    Only a row of A whose nearest row of B was taken last round looks
+    again, along the free columns of its own row of `D`, so the work after
+    the first round is a small share of one pass over `D`, not a pass each
+    round."""
+    D = distances(A, B) if D is None else np.asarray(D, dtype=np.float64)
+    n, m = D.shape
+    if not n or not m:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    free_a = np.ones(n, bool)
+    taken = np.zeros(m, bool)
+    near = D.argmin(axis=1)
+    dist = D[np.arange(n), near]
+    look = np.zeros(0, np.int64)
     ia: list[np.ndarray] = []
     ib: list[np.ndarray] = []
-    while len(fa) and len(fb):
-        sub = D[np.ix_(fa, fb)]
-        near = sub.argmin(axis=1)
-        order = np.argsort(sub[np.arange(len(fa)), near], kind="stable")
-        _, first = np.unique(near[order], return_index=True)
+    left = min(n, m)
+    while left:
+        if len(look):
+            fb = np.flatnonzero(~taken)
+            R = D[np.ix_(look, fb)]
+            k = R.argmin(axis=1)
+            near[look] = fb[k]
+            dist[look] = R[np.arange(len(look)), k]
+        fa = np.flatnonzero(free_a)
+        order = fa[np.argsort(dist[fa], kind="stable")]
+        b, first = np.unique(near[order], return_index=True)
         won = order[first]
-        ia.append(fa[won])
-        ib.append(fb[near[won]])
-        fa = np.delete(fa, won)
-        fb = np.delete(fb, near[won])
-    if not ia:
-        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+        ia.append(won)
+        ib.append(b)
+        left -= len(won)
+        free_a[won] = False
+        taken[b] = True
+        look = np.flatnonzero(free_a & taken[near])
     return np.concatenate(ia), np.concatenate(ib)
 
 
@@ -125,18 +172,19 @@ class Swarm:
         self.ghost, self.ghost_w = self.own[E], 1.0
         self.ghost_form, self.ghost_edges = self.form, np.arange(len(E))
         T = np.asarray(P, dtype=np.float64)
-        ip, ir = match(self.X, T)
+        Dxt = distances(self.X, T)
+        ip, ir = match(self.X, T, Dxt)
         m = len(T)
         own = np.full(m, -1, np.int64)
         own[ir] = ip
         held = np.zeros(len(self.X), bool)
         held[ip] = True
-        aim = np.linalg.norm(self.X[:, None, :] - T[None, :, :], axis=2).argmin(axis=1)
+        aim = Dxt.argmin(axis=1)
         aim[ip] = ir
         free = np.flatnonzero(own < 0)
         if len(free):
             # each row left over splits off the particle nearest it
-            near = np.linalg.norm(T[free][:, None, :] - self.X[None, :, :], axis=2).argmin(axis=1)
+            near = Dxt[:, free].argmin(axis=0)
             k = len(self.X)
             own[free] = np.arange(k, k + len(free))
             self.X = np.concatenate([self.X, self.X[near]])
