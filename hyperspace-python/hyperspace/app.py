@@ -323,8 +323,9 @@ def _install_quit_signals(quitting: Quit | None = None, *, clock=time.perf_count
 
 def _restore_quit_signals(quitting: Quit) -> None:
     """Disarm the hard exit and put back whatever was handling SIGINT (and
-    SIGALRM) before `main` — `tools/app_driver.py` and `tools/control_shots.py`
-    call it and go on working, and a Ctrl-C of theirs is theirs. A handler
+    SIGALRM) before `main` — a tool that runs `main` in its own process
+    (`tools/driven_engine.py`) goes on working after it, and a Ctrl-C of its
+    is its own. A handler
     that is no longer ours was installed by someone who meant it, and is left
     alone.
     """

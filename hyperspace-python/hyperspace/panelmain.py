@@ -233,7 +233,10 @@ class PanelHost:
         client = panel.__dict__.get("client")
         pad = panel.__dict__.get("_pad_nvg")
         nav = panel.__dict__.get("nav")
+        wire = [(o, "surface.wire.remote", type(o).__name__) for o in
+                (self.conn, self.api, client.device if client is not None else None) if o is not None]
         return [(panel, "ui", "Panel"),
+                *wire,
                 *(client.targets() if client is not None else []),
                 *([(pad, "ui_pad_nvg", "Surface")] if pad is not None else []),
                 *([(self.reader, "ui_keys", "Reader")] if self.reader is not None else []),

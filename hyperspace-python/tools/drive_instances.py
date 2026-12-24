@@ -6,24 +6,19 @@ dragged, then 4096 copies of cubic.
     uv run python tools/app_driver.py tools/drive_instances.py --out /tmp/instances
 """
 
-from support.graph_edit import panel_edit
-from support.ui_shell import deck_of
-
 from hyperspace.field import NAMES
 
 
-def script(d, panel):
-    reg = deck_of(panel).reg
-    reg["shape.1.scale"].set_value(1.0)          # a known placement, whatever the home opened on
-    reg["shape.1.orientation.y"].set_value(0.45)
-    reg["shape.1.orientation.x"].set_value(0.3)
-    e = panel_edit(panel)                 # the node between the shape and its scene
-    print("add:", e.add_node("instances"), e.added)
-    print("unwire:", e.unwire("rout:shape.1", "rin:scene/geometry"))
-    print("wire:", e.wire("rout:shape.1", f"rin:{e.added}/geometry"))
-    print("wire:", e.wire(f"rout:{e.added}", "rin:scene/geometry"))
-    node = e.added
-    panel.select_graph_node(f"render:{node}")      # its panel, the pane's view
+def script(d, panel, h):
+    yield from h.set("shape.1.scale", 1.0)          # a known placement, whatever the home opened on
+    yield from h.set("shape.1.orientation.y", 0.45)
+    yield from h.set("shape.1.orientation.x", 0.3)
+    node = yield from h.add("instances")            # the node between the shape and its scene
+    print("add:", node)
+    yield from h.unwire("rout:shape.1", "rin:scene/geometry")
+    yield from h.wire("rout:shape.1", f"rin:{node}/geometry")
+    yield from h.wire(f"rout:{node}", "rin:scene/geometry")
+    panel.select_graph_node(f"render:{node}")       # its panel, the pane's view
     yield from d.wait(20)
     yield from d.enter(f"{node}.count", 12, frames=20)
     yield from d.park()
