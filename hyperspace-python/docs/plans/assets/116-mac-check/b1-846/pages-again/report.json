@@ -1,0 +1,394 @@
+{
+ "notes": [
+  {
+   "turn": 1
+  },
+  {
+   "section": "selection",
+   "first_reads": 0,
+   "longest_ms": 18.2,
+   "settled_ms": 0.0
+  },
+  {
+   "turn": 1
+  },
+  {
+   "section": "loadable",
+   "first_reads": 5,
+   "longest_ms": 106.2,
+   "settled_ms": 106.1
+  },
+  {
+   "turn": 1
+  },
+  {
+   "section": "seq",
+   "first_reads": 6,
+   "longest_ms": 72.0,
+   "settled_ms": 120.9
+  },
+  {
+   "turn": 1
+  },
+  {
+   "section": "hands",
+   "first_reads": 8,
+   "longest_ms": 100.4,
+   "settled_ms": 151.1
+  },
+  {
+   "turn": 1
+  },
+  {
+   "section": "routing",
+   "first_reads": 4,
+   "longest_ms": 63.5,
+   "settled_ms": 110.7
+  },
+  {
+   "turn": 1
+  },
+  {
+   "section": "audio",
+   "first_reads": 3,
+   "longest_ms": 49.9,
+   "settled_ms": 82.7
+  },
+  {
+   "turn": 1
+  },
+  {
+   "section": "output",
+   "first_reads": 7,
+   "longest_ms": 83.5,
+   "settled_ms": 161.7
+  },
+  {
+   "turn": 1
+  },
+  {
+   "section": "system",
+   "first_reads": 5,
+   "longest_ms": 80.5,
+   "settled_ms": 130.5
+  },
+  {
+   "turn": 1
+  },
+  {
+   "section": "players",
+   "first_reads": 1,
+   "longest_ms": 35.6,
+   "settled_ms": 35.6
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "selection",
+   "first_reads": 0,
+   "longest_ms": 18.3,
+   "settled_ms": 0.0
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "loadable",
+   "first_reads": 3,
+   "longest_ms": 78.5,
+   "settled_ms": 78.4
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "seq",
+   "first_reads": 4,
+   "longest_ms": 66.5,
+   "settled_ms": 132.6
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "hands",
+   "first_reads": 5,
+   "longest_ms": 83.6,
+   "settled_ms": 143.5
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "routing",
+   "first_reads": 2,
+   "longest_ms": 50.1,
+   "settled_ms": 82.1
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "audio",
+   "first_reads": 3,
+   "longest_ms": 67.9,
+   "settled_ms": 115.9
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "output",
+   "first_reads": 5,
+   "longest_ms": 69.6,
+   "settled_ms": 117.7
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "system",
+   "first_reads": 2,
+   "longest_ms": 66.9,
+   "settled_ms": 98.9
+  },
+  {
+   "turn": 2
+  },
+  {
+   "section": "players",
+   "first_reads": 1,
+   "longest_ms": 33.6,
+   "settled_ms": 33.6
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "selection",
+   "first_reads": 0,
+   "longest_ms": 18.3,
+   "settled_ms": 0.0
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "loadable",
+   "first_reads": 4,
+   "longest_ms": 100.6,
+   "settled_ms": 100.6
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "seq",
+   "first_reads": 4,
+   "longest_ms": 66.5,
+   "settled_ms": 132.2
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "hands",
+   "first_reads": 5,
+   "longest_ms": 59.8,
+   "settled_ms": 119.1
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "routing",
+   "first_reads": 2,
+   "longest_ms": 56.6,
+   "settled_ms": 90.2
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "audio",
+   "first_reads": 3,
+   "longest_ms": 67.3,
+   "settled_ms": 117.1
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "output",
+   "first_reads": 5,
+   "longest_ms": 77.3,
+   "settled_ms": 138.1
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "system",
+   "first_reads": 2,
+   "longest_ms": 39.1,
+   "settled_ms": 71.7
+  },
+  {
+   "turn": 3
+  },
+  {
+   "section": "players",
+   "first_reads": 1,
+   "longest_ms": 50.8,
+   "settled_ms": 33.1
+  }
+ ],
+ "frames": {
+  "frames": 536,
+  "current_ms": 15.295,
+  "mean_ms": 20.634,
+  "p50_ms": 16.644,
+  "p99_ms": 85.769,
+  "max_ms": 104.217,
+  "count": 485,
+  "over": {
+   "16.7": 235,
+   "20": 54,
+   "33.4": 45
+  },
+  "window_s": 10.007,
+  "loop_hz": 48.46,
+  "parts": {
+   "pace": {
+    "mean_ms": 10.167,
+    "max_ms": 15.506
+   },
+   "events": {
+    "mean_ms": 0.134,
+    "max_ms": 4.958
+   },
+   "wire": {
+    "mean_ms": 4.605,
+    "max_ms": 83.076
+   },
+   "pictures": {
+    "mean_ms": 0.282,
+    "max_ms": 5.269
+   },
+   "draw": {
+    "mean_ms": 4.765,
+    "max_ms": 12.544
+   },
+   "render": {
+    "mean_ms": 0.14,
+    "max_ms": 0.83
+   },
+   "swap": {
+    "mean_ms": 0.536,
+    "max_ms": 3.774
+   },
+   "other": {
+    "mean_ms": 0.005,
+    "max_ms": 0.043
+   }
+  },
+  "hitches": [
+   {
+    "ms": 353.9,
+    "ago_s": 11.0,
+    "part": "wire",
+    "parts": {
+     "pace": 0.1,
+     "events": 10.9,
+     "draw": 15.6,
+     "wire": 321.6,
+     "render": 2.3,
+     "swap": 3.4
+    },
+    "cpu_ms": 3.6,
+    "preempted": 0,
+    "preempted_of": "process",
+    "frame_cpu_ms": 33.6,
+    "load": 19.0
+   },
+   {
+    "ms": 104.2,
+    "ago_s": 9.1,
+    "part": "wire",
+    "parts": {
+     "pace": 12.2,
+     "events": 0.1,
+     "draw": 12.5,
+     "wire": 78.4,
+     "pictures": 0.2,
+     "render": 0.6,
+     "swap": 0.3
+    },
+    "cpu_ms": 1.2,
+    "preempted": 0,
+    "preempted_of": "process",
+    "frame_cpu_ms": 14.8,
+    "load": 19.0
+   },
+   {
+    "ms": 102.0,
+    "ago_s": 2.8,
+    "part": "wire",
+    "parts": {
+     "pace": 10.8,
+     "events": 0.1,
+     "draw": 7.3,
+     "wire": 83.1,
+     "pictures": 0.2,
+     "render": 0.2,
+     "swap": 0.4
+    },
+    "cpu_ms": 1.6,
+    "preempted": 0,
+    "preempted_of": "process",
+    "frame_cpu_ms": 9.8,
+    "load": 21.0
+   },
+   {
+    "ms": 96.6,
+    "ago_s": 8.3,
+    "part": "wire",
+    "parts": {
+     "pace": 8.6,
+     "events": 0.1,
+     "draw": 6.8,
+     "wire": 80.2,
+     "pictures": 0.2,
+     "render": 0.5,
+     "swap": 0.3
+    },
+    "cpu_ms": 1.8,
+    "preempted": 0,
+    "preempted_of": "process",
+    "frame_cpu_ms": 9.6,
+    "load": 19.0
+   },
+   {
+    "ms": 88.1,
+    "ago_s": 7.2,
+    "part": "wire",
+    "parts": {
+     "pace": 12.9,
+     "events": 0.1,
+     "draw": 5.0,
+     "wire": 69.4,
+     "pictures": 0.3,
+     "render": 0.1,
+     "swap": 0.3
+    },
+    "cpu_ms": 0.8,
+    "preempted": 0,
+    "preempted_of": "process",
+    "frame_cpu_ms": 6.6,
+    "load": 20.2
+   }
+  ]
+ },
+ "error": null
+}

@@ -1,0 +1,288 @@
+{
+ "notes": [
+  {
+   "nodes": [
+    "device:ndi",
+    "device:syphon",
+    "device:camera",
+    "device:control",
+    "device:macbook-pro-microphone",
+    "device:room",
+    "lfo.1",
+    "lfo.2",
+    "lfo.3",
+    "lfo.4",
+    "env.1",
+    "env.2",
+    "env.3",
+    "env.4",
+    "env.5",
+    "seq",
+    "render:channel.a",
+    "render:accumulate.1",
+    "render:combine.1",
+    "render:combine.2",
+    "render:combine.3",
+    "render:combine.4",
+    "render:combine.5",
+    "render:flow.1",
+    "render:line.1",
+    "render:mosh.1",
+    "render:point.1",
+    "render:rings.1",
+    "render:rings.2",
+    "render:scale.1",
+    "render:scale.2",
+    "render:scale.3",
+    "render:scale.4",
+    "render:tofield.1",
+    "render:segment.1",
+    "render:delay.1",
+    "render:composite.1",
+    "render:output.all",
+    "render:output.1",
+    "render:canvas",
+    "render:ground",
+    "group:view",
+    "group:rot",
+    "group:transform",
+    "macro.1",
+    "macro.2",
+    "macro.3",
+    "macro.4",
+    "macro.5",
+    "macro.6",
+    "macro.7",
+    "macro.8",
+    "group:tempo",
+    "group:grip",
+    "group:audio",
+    "group:output",
+    "group:preset",
+    "group:ui",
+    "group:deck",
+    "group:band",
+    "group:hands",
+    "group:desk",
+    "group:missing",
+    "source:key",
+    "device:pad",
+    "device:apc40"
+   ]
+  },
+  {
+   "key_source_choices": 0
+  },
+  {
+   "fixed": "out:lfo:1",
+   "target": "render:rings.1",
+   "expanded": []
+  },
+  {
+   "check": "picker",
+   "choices": 11,
+   "allowed": 5,
+   "first": [
+    "mod:rings.1.on",
+    "mod:rings.1.mix",
+    "mod:rings.1.blend",
+    "mod:rings.1.scale"
+   ]
+  },
+  {
+   "check": "connected",
+   "ok": true,
+   "wanted": [
+    "out:lfo:1",
+    "mod:rings.1.on"
+   ],
+   "new": [
+    [
+     "out:lfo:1",
+     "mod:rings.1.on"
+    ]
+   ],
+   "footer": ""
+  },
+  {
+   "devices": [
+    "device:ndi",
+    "device:syphon",
+    "device:camera",
+    "device:control",
+    "device:macbook-pro-microphone",
+    "device:room",
+    "device:leap",
+    "device:pad",
+    "source:lane@analyzer",
+    "source:key",
+    "device:apc40"
+   ]
+  },
+  {
+   "selected": "device:macbook-pro-microphone",
+   "before": "delete"
+  },
+  {
+   "check": "delete",
+   "node": "device:macbook-pro-microphone",
+   "asked": true,
+   "question": "[{'id': 'q2', 'type': 'removal', 'deck': 'deck 1 \u00b7 on air', 'words': ['Every patch loses:', 'macbook-pro-microphone (interface)', 'room (analyzer)'], 'choices': ['remove', 'cancel'], 'default': 'cancel', 'destructive': 'remove', 'asker': 'panel.2', 'detail': {'roles': ['macbook-pro-microphone', 'roo",
+   "buttons": [
+    "\u00d7##interface.room.remove",
+    "interface.room.remove",
+    "Remove##removal",
+    "Cancel##removal"
+   ]
+  },
+  {
+   "check": "cancelled",
+   "ok": true,
+   "node_kept": true
+  }
+ ],
+ "frames": {
+  "frames": 852,
+  "current_ms": 14.932,
+  "mean_ms": 11.459,
+  "p50_ms": 9.679,
+  "p99_ms": 20.522,
+  "max_ms": 249.297,
+  "count": 852,
+  "over": {
+   "16.7": 47,
+   "20": 9,
+   "33.4": 5
+  },
+  "window_s": 9.763,
+  "loop_hz": 87.27,
+  "parts": {
+   "pace": {
+    "mean_ms": 4.785,
+    "max_ms": 54.676
+   },
+   "events": {
+    "mean_ms": 0.269,
+    "max_ms": 69.775
+   },
+   "wire": {
+    "mean_ms": 0.492,
+    "max_ms": 7.839
+   },
+   "pictures": {
+    "mean_ms": 0.363,
+    "max_ms": 12.068
+   },
+   "draw": {
+    "mean_ms": 4.274,
+    "max_ms": 163.018
+   },
+   "render": {
+    "mean_ms": 0.189,
+    "max_ms": 1.742
+   },
+   "swap": {
+    "mean_ms": 1.083,
+    "max_ms": 240.305
+   },
+   "other": {
+    "mean_ms": 0.005,
+    "max_ms": 0.058
+   }
+  },
+  "hitches": [
+   {
+    "ms": 249.3,
+    "ago_s": 6.7,
+    "part": "swap",
+    "parts": {
+     "pace": 3.5,
+     "events": 0.2,
+     "draw": 3.9,
+     "wire": 0.5,
+     "pictures": 0.7,
+     "render": 0.2,
+     "swap": 240.3
+    },
+    "cpu_ms": 239.3,
+    "preempted": 194,
+    "preempted_of": "process",
+    "frame_cpu_ms": 244.7,
+    "load": 3.8
+   },
+   {
+    "ms": 219.7,
+    "ago_s": 5.6,
+    "part": "draw",
+    "parts": {
+     "pace": 54.7,
+     "events": 0.1,
+     "draw": 163.0,
+     "wire": 0.6,
+     "pictures": 0.6,
+     "render": 0.2,
+     "swap": 0.5
+    },
+    "cpu_ms": 13.3,
+    "preempted": 152,
+    "preempted_of": "process",
+    "frame_cpu_ms": 15.3,
+    "load": 3.8
+   },
+   {
+    "ms": 139.1,
+    "ago_s": 0.9,
+    "part": "swap",
+    "parts": {
+     "pace": 3.4,
+     "draw": 4.7,
+     "wire": 0.4,
+     "pictures": 0.3,
+     "render": 0.2,
+     "swap": 130.1
+    },
+    "cpu_ms": 128.3,
+    "preempted": 137,
+    "preempted_of": "process",
+    "frame_cpu_ms": 133.8,
+    "load": 3.8
+   },
+   {
+    "ms": 78.7,
+    "ago_s": 9.7,
+    "part": "events",
+    "parts": {
+     "events": 69.8,
+     "draw": 5.2,
+     "wire": 0.3,
+     "render": 1.7,
+     "swap": 1.5
+    },
+    "cpu_ms": 43.7,
+    "preempted": 208,
+    "preempted_of": "process",
+    "frame_cpu_ms": 52.4,
+    "load": 3.7
+   },
+   {
+    "ms": 33.6,
+    "ago_s": 9.6,
+    "part": "pictures",
+    "parts": {
+     "events": 6.5,
+     "draw": 3.8,
+     "wire": 7.8,
+     "pictures": 12.1,
+     "render": 0.8,
+     "swap": 2.6
+    },
+    "cpu_ms": 10.3,
+    "preempted": 0,
+    "preempted_of": "process",
+    "frame_cpu_ms": 27.2,
+    "load": 3.7
+   }
+  ]
+ },
+ "error": null
+}
