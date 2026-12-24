@@ -247,7 +247,7 @@ def drawer(panel) -> None:
     c = ui_client.of(panel)
     s = None if c is None or n is None else c.sequencer()
     free = getattr(panel, "canvas_free", None)
-    if s is None or n not in s["envs"]["ids"] or free is None:
+    if s is None or n is None or n not in s["envs"]["ids"] or free is None:
         return
     env = next(v for v in s["envs"]["voices"] if v["id"] == n)
     x, y, w, h = free
