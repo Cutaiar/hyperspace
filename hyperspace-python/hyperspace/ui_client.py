@@ -261,6 +261,8 @@ class PanelClient:
     _wants: tuple[dict[str, Any], ...]
     _groups: dict[tuple[str, str], dict[str, Any] | None]
     _waiting: set[str]
+    _fed: set[str]
+    _asking: bool
     answers: list[tuple[Asked, Callable[[Reply], Any] | None, Reply]]
     _dry: Dry
 
@@ -300,6 +302,8 @@ class PanelClient:
         d.setdefault("_seen", (None, -1, None))  # (deck id, event seq, run) the frame last saw
         d.setdefault("_missing", set())         # ids the deck lacked, until an event says again
         d.setdefault("_waiting", set())         # ids whose values are on their way (`entry`)
+        d.setdefault("_fed", set())             # ids watched, or asked to be, whose value the feed has said
+        d.setdefault("_asking", False)          # a `subscribe` sent whose answer is not taken yet
         d.setdefault("_armed", ())              # (the id a Learn is armed on,) once read this frame
         d.setdefault("_playlist", ())           # (the playlist's read,) once read this frame
         d.setdefault("_clock", ())              # (the clock's reading,) once read this frame
@@ -328,11 +332,20 @@ class PanelClient:
 
     # ---- the frame ----
 
+    def _to_watch(self, ids: tuple[str, ...]) -> bool:
+        """Must the feed be asked to watch `ids`? Not when it watches them,
+        or was asked just them, unless a later ask is on its way: the engine
+        takes that one up whatever this client asks since, so `ids` are
+        asked again, though they are the ones `watching` names."""
+        return self._asking or (ids != self.watching and ids != self.__dict__.get("_subscribed"))
+
     def frame(self) -> None:
+        self._kept()
         ahead = getattr(self.api, "ask_subscription", None)
         want = tuple(sorted(self.asked))
-        if ahead is not None and want != self.watching and want != self.__dict__.get("_subscribed"):
+        if ahead is not None and self._to_watch(want):
             ahead(want)                         # sent before the landing poll: answered within it
+            self._asking = True
         if self.lands:
             self._ticks += 1 / 60
             self.device.poll(1 / 60, self._ticks)
@@ -341,11 +354,12 @@ class PanelClient:
             pics.frame()
         for pid, e in self.api.take_feed(self.me).items():
             self.mirror[pid] = e
+            if pid in self.asked or pid in self.watching:   # else a watch that has ended said it, late
+                self._fed.add(pid)
         got = self.api.events(self.__dict__.get("seq", -1), self.__dict__.get("run"))
         self.seq, self.run = got["seq"], got["run"]
         self._read_events(got["events"])
         self.pending = {}
-        self._kept()
         self._keep_layout()
         self._armed = self._playlist = ()
         self._clock = ()
@@ -359,16 +373,21 @@ class PanelClient:
         self._groups = {}
         self._stale(got["events"])
         asked, self.asked = tuple(sorted(self.asked)), set()
-        if asked != self.watching and asked != self.__dict__.get("_subscribed"):
+        if self._to_watch(asked):
             got = self.api.subscribe(self.me, list(asked))
-            if not not_yet(got):                # else asked again at the next frame
+            self._asking = not_yet(got)         # asked again at the next frame
+            if not self._asking:
                 self._subscribed = asked        # an id it could not watch is not asked for again
                 fresh = [p for p in (got.get("ids", ()) if isinstance(got, dict) else ())
-                         if p not in self.watching]
+                         if p not in self.watching and p not in self._fed]
                 self.watching = tuple(got.get("ids", ())) if isinstance(got, dict) else ()
                 for pid in [p for p in self.mirror if p not in asked]:
                     del self.mirror[pid]
-                if fresh:       # until the feed's first word on them: as they stand now
+                self._fed.intersection_update(self.watching)
+                # until the feed's first word on them, as they stand now: never over that word,
+                # which can come before the answer (another socket) and is not said twice, while
+                # a panel process's read is answered from a mirror a frame or more old
+                if fresh:
                     read = self.api.values(self.me, fresh)
                     self.mirror.update(read if isinstance(read, dict) else {})
         down = self.held() if self.held is not None else False
@@ -451,7 +470,8 @@ class PanelClient:
         what its feed says of it."""
         self.asked.add(pid)
         got = self.mirror.get(pid)
-        if got is None or (pid not in self.watching and pid not in self.pending):
+        # the feed's word stands over a read, whose answer can be older (`frame`)
+        if got is None or (pid not in self.watching and pid not in self._fed and pid not in self.pending):
             read = self.api.values(self.me, [pid])
             if not_yet(read):
                 self._waiting.add(pid)  # on its way to a panel in its own process

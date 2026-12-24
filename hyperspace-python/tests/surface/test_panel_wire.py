@@ -25,6 +25,7 @@ from hyperspace.surface.wire.client import Engine, EngineError
 from hyperspace.surface.wire.remote import Connection, EngineGone, RemoteDevice, RemoteSurface
 
 BRIGHT = "shape.1.bright"
+SPEED = "shape.1.speed"
 
 
 @pytest.fixture()
@@ -439,6 +440,59 @@ def test_the_feed_is_subscribed_without_waiting_and_answered_once_for_the_ids_as
     got = _heard(over, lambda: over.api.subscribe(over.pc.me, [BRIGHT]))
     assert got["ids"] == [BRIGHT] and over.api.watched == {BRIGHT}
     assert waits == []
+
+
+@pytest.mark.parametrize("late", [0, 2])
+def test_the_feeds_word_stands_over_an_older_read_when_the_subscribe_answer_comes_with_or_after_it(
+        over, monkeypatch, late):
+    """The feed says a value once. The read the panel stood in with until
+    then is older, and is never put back over it: not as the `subscribe`
+    answer is taken, nor in the `late` frames the answer is behind the word."""
+    pc, api, conn = over.pc, over.api, over.conn
+    old = _heard(over, lambda: api.values(pc.me, [BRIGHT]))[BRIGHT]["value"]
+    api.tick()
+    assert pc.base(BRIGHT) == old != pytest.approx(2.0)
+    pc.frame()                                          # asks the feed to watch it
+    assert pc.base(BRIGHT) == old
+    _settled(over)                                      # the read's refresh is from before the change
+    with over.served.held() as r:
+        r.reg[BRIGHT].set(2.0)
+    end = time.monotonic() + 30
+    while api.asking() or conn.feed.get(BRIGHT, {}).get("value") != pytest.approx(2.0):
+        assert time.monotonic() < end, "the feed or the answer never came"
+        conn.pump(0.005)
+    subscribe, behind = api.subscribe, iter(range(late))
+    monkeypatch.setattr(api, "subscribe", lambda by, ids: (
+        remote.not_yet() if next(behind, None) is not None else subscribe(by, ids)), raising=False)
+    with over.served.held():                            # no refresh of the read is answered meanwhile
+        for _ in range(late + 2):
+            api.tick()
+            pc.frame()
+            assert pc.base(BRIGHT) == pytest.approx(2.0)
+    assert pc.watching == (BRIGHT,)
+
+
+def test_ids_asked_again_while_the_feed_is_moving_to_others_are_watched_again(over):
+    """A page that reads other ids for one frame has asked the feed to watch
+    those; back on the first before the answer, the panel asks for them
+    again, since the engine watches what it was asked last."""
+    _warm(over)
+    assert over.pc.watching == (BRIGHT,)
+    with over.served.held():                            # the engine answers nothing meanwhile
+        for read in ((SPEED,), (BRIGHT,), (BRIGHT,)):
+            over.api.tick()
+            over.pc.frame()
+            for pid in read:
+                over.pc.base(pid)
+    _warm(over)
+    with over.served.held() as r:
+        assert over.served.api.clients[over.conn.id].feed.ids == (BRIGHT,)
+        r.reg[BRIGHT].set(2.0)
+    end = time.monotonic() + 5
+    while over.pc.base(BRIGHT) != pytest.approx(2.0):
+        assert time.monotonic() < end, "the feed never said it"
+        _panel_frame(over)
+        time.sleep(0.002)
 
 
 def test_graphs_first_view_is_not_yet_and_comes_without_waiting(over, monkeypatch):
