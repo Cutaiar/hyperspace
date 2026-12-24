@@ -7,6 +7,7 @@ folder a whole file is moved into."""
 
 from __future__ import annotations
 
+import queue
 import threading
 import time
 from itertools import pairwise
@@ -430,3 +431,69 @@ def test_the_folder_holds_nothing_of_a_recording_until_the_file_is_whole(ctx, tm
     assert not w.error, w.error
     assert w.saved == w.path and w.path.parent == tmp_path / "drive"
     assert list((tmp_path / "work").iterdir()) == [] and str(w.path) in rec.last
+
+
+@pytest.mark.slow
+def test_a_recording_whose_encoder_still_loads_starts_when_it_is_in_and_drops_nothing(
+        ctx, tmp_path, monkeypatch):
+    pytest.importorskip("av")
+    from hyperspace.media import live
+
+    loaded, real = threading.Event(), live.need
+
+    def need(lib):
+        if lib == "av":
+            loaded.wait(10)                      # its first import, warming in a child
+        return real(lib)
+
+    monkeypatch.setattr(live, "need", need)
+    clock = _Clock()
+    rec = Recorder(ctx, tmp_path / "out", clock=clock, codecs=("libx264",))
+    rec.ask(True)
+    assert rec.take(ctx)
+    tex = _texture(ctx, _blocks(64, 36))
+    for _ in range(40):                          # more frames than the pool holds
+        rec.publish(tex, clock.t)
+        clock.t += 1 / 60
+    assert rec.status == record.STARTING and rec.dropped == 0 and rec.elapsed() > 0
+    loaded.set()
+    rec._writer.ready.wait(10)
+    for _ in range(30):
+        rec.publish(tex, clock.t)
+        clock.t += 1 / 60
+        time.sleep(0.002)
+    assert rec.status == "recording" and rec.elapsed() == pytest.approx(30 / 60, abs=0.02)
+    rec.ask(False)
+    assert rec.take(ctx)
+    w = rec._finishing[0]
+    w.thread.join(20)
+    assert not w.error and rec.dropped == 0 and 28 <= w.frames <= 31
+
+
+def test_the_sound_heard_while_the_encoder_loads_is_no_part_of_the_clip():
+    class Capture:
+        def __init__(self):
+            self.blocks = []
+
+        def drain(self):
+            got, self.blocks = self.blocks, []
+            return np.concatenate(got) if got else np.empty((0, 1), np.float32), 48000.0
+
+    rec = Recorder()
+    cap = rec._capture = Capture()
+    jobs = queue.Queue()
+    rec._writer = SimpleNamespace(sound=True, ready=threading.Event(), preset=preset_of("hd"), jobs=jobs,
+                                  error="")
+    rec.on, rec.audio = True, "device:mic"
+    for _ in range(3):
+        cap.blocks.append(np.full((480, 1), 0.9, np.float32))     # a clap before the clip
+        rec.hear(None)
+    assert jobs.empty() and rec.status == record.STARTING
+    cap.blocks.append(np.full((480, 1), 0.9, np.float32))
+    rec._writer.ready.set()
+    rec.hear(None)                                                 # the clip starts: the backlog goes
+    assert jobs.empty() and rec.status == "recording"
+    cap.blocks.append(np.full((480, 1), 0.1, np.float32))
+    rec.hear(None)
+    (kind, got, _rate) = jobs.get_nowait()
+    assert kind == "a" and len(got) == 480 and float(got.max()) == pytest.approx(0.1)

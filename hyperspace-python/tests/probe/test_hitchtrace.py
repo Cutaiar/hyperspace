@@ -8,6 +8,7 @@ import argparse
 import faulthandler
 import importlib.util
 import json
+import subprocess
 import sys
 import threading
 import time
@@ -132,3 +133,17 @@ def test_summary_writes_its_files_from_a_runs_folder(tmp_path):
     s = json.loads((tmp_path / "summary.json").read_text())
     assert s["dumps"] == 1 and s["stacks"][0]["frame_max_ms"] == 30.0
     assert (tmp_path / "summary.txt").read_text().startswith("frames 2:")
+
+
+def test_a_load_puts_the_patch_on_air_so_the_frames_recorded_draw_it(monkeypatch):
+    asked = []
+
+    def run(argv, **_):
+        asked.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(ht.subprocess, "run", run)
+    said: list[str] = []
+    ht.load_when_up("flow/flow-obstacle", said)
+    assert asked[0][-3:] == ["load", "flow/flow-obstacle", "--air"]
+    assert said == ["load flow/flow-obstacle: exit 0: "]

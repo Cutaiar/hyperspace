@@ -187,13 +187,13 @@ def test_entries_logged_together_from_threads_and_processes_land_whole(tmp_path)
     assert len(entries) == 6 * 40 and wd.error == ""
 
 
-@pytest.mark.skipif(not hasattr(signal, "SIGUSR1"), reason="no SIGUSR1 on this platform")
 def _usr1_moved(wd: Watchdog) -> int:
     """The bytes of kill -USR1 dumps the watchdog has moved from its side file into the log."""
     got = wd._side.get("usr1")
     return got[2] if got is not None else 0
 
 
+@pytest.mark.skipif(not hasattr(signal, "SIGUSR1"), reason="no SIGUSR1 on this platform")
 def test_sigusr1_while_entries_are_written_breaks_none_and_each_dump_lands_whole(tmp_path):
     wd = Watchdog(tmp_path / "stall.log", limit=60.0, period=0.02).start()
     try:

@@ -1192,6 +1192,7 @@ def page(panel, dt: float) -> None:
     # (the part of the canvas neither lies over, as the inset's)
     free = (show_x0, origin.y)
     clear = (show_x1 - show_x0, canvas.y - (size[1] if up and not wide else 0.0))
+    panel.canvas_free = (*free, *clear)      # where a drawer may lie (ui_env)
     shown = _backdrop(panel, st, (origin.x, origin.y), (canvas.x, canvas.y))
     _scroll(st, (origin.x, origin.y), (canvas.x, canvas.y), panel)
     with _dimmed(panel):
