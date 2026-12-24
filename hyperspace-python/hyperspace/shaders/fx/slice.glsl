@@ -21,12 +21,12 @@ uniform float u_turn;    // @param -180 180 0 wrap bipolar "Turn" Degrees the so
 uniform float u_spin;    // @param -1 1 0 bipolar "Spin" Turns a second of the cut in its own plane; 0 holds it.
 uniform float u_w;       // @param -1 1 0 bipolar "W" The 4D Menger sponge only: where the cut is along the fourth axis, −1 to 1 end to end.
 uniform float u_fold;    // @param 0 90 0 unipolar "Into 4D" The 4D Menger sponge only: degrees the plane is tipped into the fourth axis.
-uniform float u_zoom;    // @param 0.25 8 1 log "Zoom" How large the solid is: 1 fits its widest cut in the picture.
+uniform float u_zoom;    // @param 0.25 8 1 log "Zoom" How large the solid is: 1 fits its widest cut in the picture's shorter side.
 uniform int u_style;     // @param choice [solid|by depth|holes] 0 "Style" Solid: what the plane cuts white, the rest black. By depth: the holes coloured by the carving that made them. Holes: the holes white, what is left black.
 uniform float u_colours; // @param 0 1 0.14 unipolar "Colours" The way round the colour wheel from one carving to the next (By depth).
 
 const int LEVELS = 8;           // > the most Depth, so its fraction has a level to fade
-const float FIT = 1.6;          // solid units a frame height at zoom 1
+const float FIT = 1.6;          // solid units across the picture's shorter side at zoom 1
 const float ROOT3 = 1.7320508;
 const float ROOT2 = 1.4142136;
 
@@ -104,15 +104,27 @@ vec2 carve(vec4 p, float depth) {
     return vec2(1.0, -1.0);
 }
 
-// the solid's half-extent and centre along unit direction n (its coordinates)
-vec2 extent(vec4 n) {
+// the solid's half-extent and centre along unit direction n (its coordinates),
+// `depth` carvings deep. A carving keeps copies × ⅓ about its kept cells'
+// centres c, so its reach h obeys h' = h / 3 + max(c · n): from the cube's
+// h₀ it closes on the carved limit h∞ = 1.5 max(c · n), h_d = h∞ + 3⁻ᵈ (h₀ − h∞).
+// A Menger sponge keeps its corner cells, so its reach is the cube's; a Mosely
+// snowflake's farthest kept cells are on its edges, a Vicsek cross's on its faces
+vec2 extent(vec4 n, float depth) {
     if (u_solid == 1) {
         vec4 t = vec4(dot(n.xyz, TA), dot(n.xyz, TB), dot(n.xyz, TC), dot(n.xyz, TD));
         float hi = max(max(t.x, t.y), max(t.z, t.w)), lo = min(min(t.x, t.y), min(t.z, t.w));
         return vec2(0.5 * (hi - lo), 0.5 * (hi + lo));
     }
     vec4 a = abs(n);
-    return vec2(0.5 * (a.x + a.y + a.z + (u_solid == 4 ? a.w : 0.0)), 0.0);
+    if (u_solid != 4) a.w = 0.0;
+    float big = max(max(a.x, a.y), max(a.z, a.w));
+    float least = min(min(a.x, a.y), a.z);
+    float whole = 0.5 * (a.x + a.y + a.z + a.w);
+    float most = u_solid == 2 ? 0.5 * (a.x + a.y + a.z - least)     // mosely: an edge's
+               : u_solid == 3 ? 0.5 * big                           // vicsek: a face's
+               : whole;
+    return vec2(most + pow(3.0, -depth) * (whole - most), 0.0);
 }
 
 vec4 effect(vec2 uv) {
@@ -132,12 +144,13 @@ vec4 effect(vec2 uv) {
     vec4 fourth = vec4(to_solid * vec3(0.0, 0.0, -sin(fa)), cos(fa));
     vec4 right = vec4(to_solid[0], 0.0), up = vec4(to_solid[1], 0.0);
 
-    vec2 ext = extent(normal);
+    vec2 ext = extent(normal, depth);
     float s = fold(u_slice + u_sweep_t);
     vec4 origin = normal * (ext.y + s * ext.x);
-    if (four) origin += fourth * (u_w * extent(fourth).x);
+    if (four) origin += fourth * (u_w * extent(fourth, depth).x);
 
-    float scale = FIT / u_zoom;
+    // zoom 1 fits the widest cut to the picture's shorter side
+    float scale = FIT / u_zoom / min(1.0, u_res.x / u_res.y);
     vec3 col = vec3(0.0);
     float cover = 0.0;
     // four samples a pixel: a carving's edge is sharp at every depth

@@ -74,7 +74,7 @@ def _at(m, x, y):
 
 def test_a_cube_cut_through_its_middle_face_on_is_a_square(ctx):
     m, node = _mask(ctx, _s())
-    assert node.refused == "" and node.said.startswith("slice +0.00")
+    assert node.refused == "" and node.said == "slice +0.00"
     # the cube's half side against its reach (half its long diagonal), × FILL
     side = intersect.FILL / math.sqrt(3)
     assert _at(m, 0, 0) == 255
@@ -103,6 +103,24 @@ def test_the_cut_shrinks_to_nothing_at_either_end_and_inverts(ctx):
     assert _at(m, 0, 0) == 0 and _at(m, 0.95, 0.95) == 255 and "inverted" in node.said
 
 
+def test_at_either_end_a_cube_face_on_is_its_whole_face(ctx):
+    """The plane at ±1 lies on a face; it is kept just inside, so both ends
+    show the whole square alike."""
+    middle = (_mask(ctx, _s())[0] / 255).mean()
+    for end in (-1.0, 1.0):
+        assert abs((_mask(ctx, _s(slice=end))[0] / 255).mean() - middle) < 0.01
+
+
+def test_a_fractals_surface_is_made_only_for_its_mask(ctx, monkeypatch):
+    """Saying what the node does costs a fractal nothing: its cells are made
+    once a frame, for the mask a consumer pulls."""
+    made = []
+    real = intersect.surface
+    monkeypatch.setattr(intersect, "surface", lambda *a, **k: made.append(1) or real(*a, **k))
+    _mask(ctx, _s("Menger sponge", depth=2))
+    assert len(made) == 1
+
+
 def test_a_menger_sponge_is_cut_as_its_cells(ctx):
     """Face on through its middle, one carving deep: the four corner ninths
     of the face's square pass, the cross between them does not (its middle
@@ -120,8 +138,8 @@ def test_a_menger_sponge_is_cut_as_its_cells(ctx):
 def test_with_no_shape_or_no_faces_it_passes_nothing_and_says_why(ctx):
     m, node = _mask(ctx, _s(), pairs=[("intersect.1", "output.2.image")])
     assert m.max() == 0 and node.said == G.INTERSECT_UNWIRED
-    curve = next(f.name for f in geometry.SHAPES if not intersect.surface(
-        ShapeState(form=_form(f.name), playing=False), 1).size)
+    curve = next(f.name for f in geometry.SHAPES if not len(intersect.surface(
+        ShapeState(form=_form(f.name), playing=False), 1)[1]))
     m, node = _mask(ctx, _s(curve))
     assert m.max() == 0 and node.said == G.INTERSECT_NO_FACES.format(shape=SHAPE)
 
@@ -143,8 +161,8 @@ def test_an_intersection_round_trips_and_takes_only_a_shape():
 
 def test_a_fractals_cells_are_cut_fewer_carvings_deep_past_the_triangle_budget():
     sponge = ShapeState(form=_form("Menger sponge"), playing=False)
-    one = intersect.surface(sponge, 1)
+    one = intersect.surface(sponge, 1)[1]
     assert len(one) == 20 * 12
-    deep = intersect.surface(sponge, 5)
+    deep = intersect.surface(sponge, 5)[1]
     assert len(deep) <= intersect.MOST_TRIANGLES
     assert len(deep) == 20 ** 3 * 12             # four carvings pass the budget; three do not

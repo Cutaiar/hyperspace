@@ -5034,35 +5034,35 @@ class IntersectNode(Node):
     def reads(self, frame: Frame) -> bool:
         return True               # (a mask is made every frame: nothing, with no cut)
 
-    def cut(self, frame: Frame) -> tuple[np.ndarray, str]:
-        """This frame's triangles in the plane's frame
-        (`intersect.in_plane`), and why there are none ("" when there are),
-        made once a frame (the root's data)."""
+    def cut(self, frame: Frame) -> tuple[np.ndarray, np.ndarray, str]:
+        """This frame's surface in the plane's frame: its corners
+        (`intersect.in_plane`) and triangles, and why there are none (""
+        when there are), made once a frame (the root's data)."""
         root = frame.root
         key = self.name + "#cut"
         got = root.data.get(key)
         if got is not None:
             return got
-        empty = np.zeros((0, 3, 3), dtype=np.float32)
+        empty = (np.zeros((0, 3), dtype=np.float32), np.zeros((0, 3), dtype=np.int32))
         shape = self.inputs["geometry"]
         sh = frame.state(shape.name, None) if isinstance(shape, Shape) else None
         if sh is None or not isinstance(shape, Shape):
-            got = (empty, INTERSECT_UNWIRED)
+            got = (*empty, INTERSECT_UNWIRED)
         else:
             st = self.state(frame)
             w, h = root.size
             depth = min(max(int(st.depth), INTERSECT_DEPTH[0]), INTERSECT_DEPTH[1])
-            tris = _intersect.surface(sh, depth, w, h)
+            P, tris = _intersect.surface(sh, depth, w, h)
             if not len(tris):
-                got = (empty, INTERSECT_NO_FACES.format(shape=shape.name))
+                got = (*empty, INTERSECT_NO_FACES.format(shape=shape.name))
             else:
                 placed, _ = _intersect.in_plane(
-                    tris, slice_=float(st.slice),
+                    P, tris, slice_=float(st.slice),
                     tilt=min(max(float(st.tilt), -INTERSECT_TILT), INTERSECT_TILT),
                     turn=float(st.turn),
                     zoom=min(max(float(st.zoom), INTERSECT_ZOOM[0]), INTERSECT_ZOOM[1]),
                     aspect=max(w, 1) / max(h, 1))
-                got = (placed, "")
+                got = (placed, tris, "")
         root.data[key] = got
         return got
 
@@ -5072,9 +5072,9 @@ class IntersectNode(Node):
         key = self.name + "#mask"
         if key in root.data:
             return root.data[key]
-        tris, _ = self.cut(frame)
+        points, tris, _ = self.cut(frame)
         with frame.timed(self.name):
-            out = frame.r.mask_passes().parity(tris, key, root.size,
+            out = frame.r.mask_passes().parity(points, tris, key, root.size,
                                                invert=bool(self.state(frame).invert))
         root.data[key] = out
         return out
@@ -5088,14 +5088,19 @@ class IntersectNode(Node):
         return mask_port(self, frame)
 
     def run(self, frame: Frame) -> None:
-        """What it says (GRAPH's summary)."""
-        tris, why = self.cut(frame)
+        """What it says (GRAPH's summary). A fractal's cut is made only when
+        its mask is asked for (`made`); any other shape's is cheap, and made
+        here to say whether it has faces."""
+        shape = self.inputs["geometry"]
+        sh = frame.state(shape.name, None) if isinstance(shape, Shape) else None
+        why = INTERSECT_UNWIRED if sh is None else (
+            "" if _intersect.is_fractal(sh) else self.cut(frame)[2])
         st = self.state(frame)
         self.refused = why
         if why:
             self.said = why
             return
-        said = f"slice {float(st.slice):+.2f} · {len(tris)} triangles"
+        said = f"slice {float(st.slice):+.2f}"
         if float(st.tilt) or float(st.turn):
             said += f" · tilt {float(st.tilt):+.0f}° turn {float(st.turn):+.0f}°"
         if st.invert:

@@ -28,7 +28,8 @@ target's viewport (`glsl.QUAD_VS`), premultiplied in and out:
   its edge `feather` px wide (a one-pixel anti-aliased edge at 0), scaled by
   `strength`, `invert`. No picture is read.
 - The intersection (`graph.IntersectNode`): `PARITY_VS` / `PARITY_FS`,
-  the triangles of a shape's surface in a plane's frame (`intersect`) → a
+  a shape's surface in a plane's frame (`intersect`), corners and
+  triangles by index → a
   mask passing where the plane is inside the surface: each triangle past
   the plane flips the pixels under it (`parity`), at twice the size, then
   `PARITY_DOWN_FS` averages each 2 × 2 into the mask, `invert`.
@@ -601,15 +602,16 @@ class MaskPasses:
                   u_invert=int(bool(invert)))
         return out
 
-    def parity(self, tris, key, size: tuple[int, int], *, invert: bool = False
+    def parity(self, points, tris, key, size: tuple[int, int], *, invert: bool = False
                ) -> moderngl.Texture:
         """A surface cut by a plane → a one-channel mask at `size`, kept under
-        frame key `key`: `tris` (T, 3, 3) float32 in the plane's frame
-        (`intersect.in_plane`: x, y clip units, z past the plane). A pixel
-        passes where an odd number of triangles lie over it past the plane
-        (`PARITY_FS`), counted at twice `size` and averaged down, so its
-        edge is anti-aliased; `invert` passes the rest. No triangles: a mask
-        that passes nothing (everything, inverted). Returns the mask."""
+        frame key `key`: its corners `points` (n, 3) float32 in the plane's
+        frame (`intersect.in_plane`: x, y clip units, z past the plane), its
+        triangles `tris` (T, 3) into them. A pixel passes where an odd number
+        of triangles lie over it past the plane (`PARITY_FS`), counted at
+        twice `size` and averaged down, so its edge is anti-aliased; `invert`
+        passes the rest. No triangles: a mask that passes nothing
+        (everything, inverted). Returns the mask."""
         size = (int(size[0]), int(size[1]))
         big = (2 * size[0], 2 * size[1])
         ctx = self.ctx
@@ -617,21 +619,23 @@ class MaskPasses:
         fbo2.use()
         ctx.viewport = (0, 0, *big)
         fbo2.clear(0.0, 0.0, 0.0, 0.0)
-        data = np.ascontiguousarray(tris, dtype=np.float32).reshape(-1, 3)
-        if len(data):
+        idx = np.ascontiguousarray(tris, dtype=np.int32).reshape(-1)
+        if len(idx) and len(points):
             # fresh storage each frame: a buffer made with its data never
             # waits on a draw still reading the last frame's
-            buf = ctx.buffer(data.tobytes())
-            vao = ctx.vertex_array(self._parity, [(buf, "3f", "in_pos")])
+            vbuf = ctx.buffer(np.ascontiguousarray(points, dtype=np.float32).tobytes())
+            ibuf = ctx.buffer(idx.tobytes())
+            vao = ctx.vertex_array(self._parity, [(vbuf, "3f", "in_pos")], index_buffer=ibuf,
+                                   index_element_size=4)
             ctx.disable(moderngl.DEPTH_TEST | moderngl.CULL_FACE)
             ctx.enable(moderngl.BLEND)
             ctx.blend_func = moderngl.ONE_MINUS_DST_COLOR, moderngl.ZERO
             try:
-                vao.render(moderngl.TRIANGLES, vertices=len(data))
+                vao.render(moderngl.TRIANGLES, vertices=len(idx))
             finally:
                 ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
-                vao.release()
-                buf.release()
+                for res in (vao, ibuf, vbuf):
+                    res.release()
         out, fbo = self.frame_target((key, size), size, components=1)
         self._run("parity_down", fbo, (0, 0, *size), (flips,), u_invert=int(bool(invert)))
         return out

@@ -87,9 +87,9 @@ def test_a_fractional_depth_fades_the_next_carving_in(ctx):
 
 
 def test_holes_is_solids_negative_inside_the_solid(ctx):
-    solid = render(ctx, solid=MOSELY, facing=CORNER, slice=0.1, depth=3).astype(int)
-    holes = render(ctx, solid=MOSELY, facing=CORNER, slice=0.1, depth=3, style=2).astype(int)
-    whole = render(ctx, solid=MOSELY, facing=CORNER, slice=0.1, depth=0).astype(int)
+    solid = render(ctx, solid=MOSELY, facing=CORNER, slice=0.0, depth=3).astype(int)
+    holes = render(ctx, solid=MOSELY, facing=CORNER, slice=0.0, depth=3, style=2).astype(int)
+    whole = render(ctx, solid=MOSELY, facing=CORNER, slice=0.0, depth=0).astype(int)
     inside = whole == 255
     assert np.abs(solid[inside] + holes[inside] - 255).max() <= 1
     assert holes[whole == 0].max() == 0
@@ -100,3 +100,27 @@ def test_every_solid_draws_something_somewhere(ctx, solid):
     best = max(render(ctx, solid=solid, facing=f, slice=s, w=0.2).mean()
                for f in (CORNER, EDGE, FACE) for s in (-0.5, 0.0, 0.4))
     assert best > 2
+
+
+@pytest.mark.parametrize("solid", [MOSELY, VICSEK])
+def test_slice_runs_end_to_end_of_a_solid_whose_corners_are_carved(ctx, solid):
+    """Mosely's and Vicsek's corners are carved away, so the plane's ends are
+    where their kept cells reach, not the cube's corners."""
+    for depth in (1, 3):
+        for end in (-0.9, 0.9):
+            assert render(ctx, solid=solid, facing=CORNER, slice=end, depth=depth).max() > 0
+
+
+def test_a_portrait_picture_fits_the_widest_cut_across_its_width(ctx):
+    st = FxState()
+    st.values["slice.1"].update(on=True, solid=MENGER, facing=CORNER, slice=0.0, depth=2)
+    chain = FxChain(ctx, st)
+    w, h = 90, 160
+    src = ctx.texture((w, h), 4, bytes(w * h * 4))
+    out = ctx.framebuffer(color_attachments=[ctx.texture((w, h), 4)])
+    chain.run_one("slice.1", src, out, 0.0, opaque=1)
+    px = np.frombuffer(out.read(components=4), dtype=np.uint8).reshape(h, w, 4)[:, :, 0]
+    assert px.max() == 255
+    assert px[:, 0].max() == 0 and px[:, -1].max() == 0       # nothing cut off at the sides
+    for o in (src, out, *out.color_attachments):
+        o.release()
