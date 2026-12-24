@@ -1,0 +1,48 @@
+{
+  "of": "engine",
+  "current_ms": 7.58,
+  "mean_ms": 8.702,
+  "p50_ms": 8.488,
+  "p99_ms": 13.612,
+  "max_ms": 15.232,
+  "count": 1150,
+  "over": {
+    "16.7": 0,
+    "20": 0,
+    "33.4": 0
+  },
+  "window_s": 10.007,
+  "loop_hz": 114.91,
+  "panels": [
+    {
+      "of": "panel",
+      "panel": "panel.2",
+      "pid": 8312,
+      "heard_s": 0.1,
+      "said": [],
+      "frames": 7147,
+      "current_ms": 8.671,
+      "mean_ms": 9.883,
+      "p50_ms": 9.214,
+      "p99_ms": 17.175,
+      "max_ms": 19.039,
+      "count": 1012,
+      "over": {
+        "16.7": 20,
+        "20": 0,
+        "33.4": 0
+      },
+      "window_s": 10.001,
+      "loop_hz": 101.19,
+      "stalest": {
+        "read": "key_chords",
+        "age_s": 0.0
+      },
+      "worst_hitch": {
+        "ms": 33.5,
+        "ago_s": 59.9,
+        "part": "pace"
+      }
+    }
+  ]
+}

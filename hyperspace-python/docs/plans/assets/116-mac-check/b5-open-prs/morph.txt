@@ -1,0 +1,12 @@
+main 94402908
+shape.1.morph = on
+shape.1.form = 600-cell
+120-cell -> 600-cell: worst frame 147.905 ms, p50 16.666
+shape.1.form = Septafoil knot
+Borromean rings -> Septafoil knot: worst frame 86.006 ms, p50 16.667
+origin/claude/morph-switch-hitch 3a9a7c88
+shape.1.morph = on
+shape.1.form = 600-cell
+120-cell -> 600-cell: worst frame 19.486 ms, p50 16.666
+shape.1.form = Septafoil knot
+Borromean rings -> Septafoil knot: worst frame 28.195 ms, p50 16.667
