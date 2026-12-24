@@ -23,7 +23,9 @@ every row on it stops acting and its param is back on its base, until the
 lane's next value.
 
 A Learn armed while lanes move (`learn`) takes a lane a value moved
-`LEARN_TRAVEL` from where it was when that arm began.
+`LEARN_TRAVEL` from where it was when that arm began. An owner whose lanes
+are faders (`fader`: a DAW plugin's slots) learns each as the param's fader,
+end to end, on a target centred on zero too.
 
 Imports `devices` (`Port`) and `devicecatalog` (the scheme's name), nothing else of the app."""
 
@@ -32,7 +34,8 @@ from __future__ import annotations
 import math
 import re
 import time
-from collections.abc import Hashable
+from collections.abc import Hashable, Mapping
+from types import MappingProxyType
 from typing import Any
 
 from .devicecatalog import CONTROL
@@ -71,6 +74,15 @@ class Lanes:
         self.owned: dict[Hashable, dict[str, str]] = {}     # owner → its lane's name → the lane
         self.armed: tuple[Any, dict[str, float]] | None = None
 
+    # on the class, and replaced rather than changed: `Lanes` from before a hot reload have them
+    faders: frozenset[Hashable] = frozenset()     # the owners whose lanes are faders
+    # owner → the name of a lane it has not made yet → the host time it was let go at
+    unmade: Mapping[Hashable, Mapping[str, float]] = MappingProxyType({})
+
+    def fader(self, owner: Hashable) -> None:
+        """`owner`'s lanes are faders, for a Learn that takes one."""
+        self.faders = self.faders | {owner}
+
     def begin(self) -> None:
         """A frame's values start: nothing has moved."""
         self.moved = set()
@@ -80,12 +92,25 @@ class Lanes:
         """`owner`'s lane `name` (``<prefix>.<name>``, made by this value)
         given `v` (None: let go), read at host time `at`, reaching the engine at `now`
         (monotonic; None: now). False when the lane cannot be made: a name
-        not of `LANE` form, `MAX_LANES` the owner's already, or nothing to let go."""
+        not of `LANE` form, `MAX_LANES` the owner's already, or nothing to let go.
+        A lane let go before any value made it stays unmade, and a value read
+        before that does not make it: the two may come by different sockets."""
         mine = self.owned.setdefault(owner, {})
         full = mine.get(name)
         if full is None:
-            if v is None or not isinstance(name, str) or not LANE.fullmatch(name) or len(mine) >= MAX_LANES:
+            if not isinstance(name, str) or not LANE.fullmatch(name) or len(mine) >= MAX_LANES:
                 return False
+            let_go = self.unmade.get(owner, {})
+            if v is None:
+                if at is None or (name not in let_go and len(let_go) >= MAX_LANES):
+                    return False
+                self.unmade = {**self.unmade, owner: {**let_go, name: max(at, let_go.get(name, at))}}
+                return True
+            if name in let_go:
+                if at is not None and at < let_go[name]:
+                    self.late += 1
+                    return True
+                self.unmade = {**self.unmade, owner: {k: t for k, t in let_go.items() if k != name}}
             full = mine[name] = f"{prefix}.{name}"
             self.names = {**self.names, full: len(self.order)}
             self.order.append(full)
@@ -106,6 +131,8 @@ class Lanes:
     def drop(self, owner: Hashable) -> None:
         """`owner`'s lanes gone, the others kept in their order (and what
         moved since `begin` among them)."""
+        self.faders = self.faders - {owner}
+        self.unmade = {o: names for o, names in self.unmade.items() if o != owner}
         mine = self.owned.pop(owner, None)
         if not mine:
             return
@@ -168,5 +195,6 @@ class Lanes:
             if math.isnan(was.get(full, 0.0)):
                 was[full] = v
             if abs(v - was.setdefault(full, v)) >= LEARN_TRAVEL and learn.accepts(source):
-                learn.learn_source(source)
+                learn.learn_source(source, fader=any(full in self.owned.get(o, {}).values()
+                                                     for o in self.faders))
                 return

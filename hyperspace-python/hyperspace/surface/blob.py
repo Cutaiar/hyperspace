@@ -5,7 +5,11 @@ of it: what a DAW plugin keeps inside its host's project.
   blob. The reply's result carries ``patch``, the text a save of it would
   write (`loadable.dumps` of `LoadedPatch.document`), ``schema``, the
   version that text is in (`schema.SAVE_SCHEMA`), the patch's ``name``,
-  whether it is ``dirty`` and ``unsaved``, and the ``deck``. It writes
+  whether it is ``dirty`` and ``unsaved``, the ``deck``, and ``load``, a
+  number naming the load it came from (`library.gave_layout`): an edit or a
+  save keeps it, any other load has another, whichever road it came by and
+  whatever its name, and an undo or redo across a load puts back the number
+  of the one it returns to. ``patch_in`` answers with its own. It writes
   nothing and is no undo step. A patch whose text, as a request carries it, is over
   `PATCH_MAX` (60 KB) is refused in words, since it could not come back in.
 - ``patch_in`` (``patch``, the text ``patch_out`` gave; ``air``): that
@@ -128,7 +132,7 @@ def check(surface: Any, deck: Any, cmd: Any) -> Landing | Refusal:
             raise RuntimeError(lib.error) from e
         lp.unsaved = True               # (after the load hook cleared it)
         return {"verb": "patch_in", "id": "", "current": lib.current(LOADABLE), "name": name,
-                "missing": list(missing), "deck": words}
+                "missing": list(missing), "deck": words, "load": getattr(lp, "layout_serial", 0)}
     land.label = f"patch_in {name}"    # type: ignore[attr-defined]
     return land
 
@@ -144,4 +148,5 @@ def _too_big(verb: str, text: str) -> Refusal | None:
 def _out(surface: Any, deck: Any, lib: Any, lp: Any, name: str, text: str) -> dict[str, Any]:
     return {"verb": "patch_out", "id": "", "schema": schema.SAVE_SCHEMA,
             "name": name, "patch": text, "dirty": bool(lp.is_dirty()),
-            "unsaved": bool(lib.unsaved(LOADABLE)), "deck": surface.words(deck)}
+            "unsaved": bool(lib.unsaved(LOADABLE)), "deck": surface.words(deck),
+            "load": getattr(lp, "layout_serial", 0)}

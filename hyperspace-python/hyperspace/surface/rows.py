@@ -366,13 +366,16 @@ def _route(surface: Any, by: Any, deck: Any, table: Any, cmd: Command,
         return _ask(surface, by, deck, cmd, lambda qid: route_pair_question(qid, deck, pair, by.id),
                     f"{b.describe()} would stand beside a mapping of a pair of controls: "
                     "which acts")
-    if cur is not None:
+    if cur is not None and not by.owns(cur.source):
         taking = RouteAsk(table, b, cur)
         return _ask(surface, by, deck, cmd, lambda qid: route_question(qid, deck, taking, by.id),
                     _performed(cmd.id, cur))
 
     def route() -> dict[str, Any]:
-        table.add(b)
+        if cur is None:
+            table.add(b)
+        else:
+            table.replace_owner(b)
         return {"verb": cmd.verb, "id": cmd.id, "source": src, "op": op, "depth": b.value}
     return route
 

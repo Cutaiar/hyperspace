@@ -72,7 +72,9 @@ is ZeroMQ"), and a fourth for what clients feed:
   ``instance`` (`LANE` form; a plugin keeps it in its DAW project): the
   prefix is then ``<name>-<instance>``, the same at every run, so two
   plugins named alike never swap, and a newer session of that instance
-  ends an older one still held. Without one it is the name the session
+  ends an older one still held, unless its hello says ``"wait": true``:
+  then it is refused (``held``) while a live session has the instance, and
+  ends nothing. Without one it is the name the session
   said hello with, so a client that connects again feeds the lanes its
   rows name, unless another live session holds that name: then it is the
   session's id (`ingest-lanes-by-session-id`). Latest wins per
@@ -93,6 +95,12 @@ is ZeroMQ"), and a fourth for what clients feed:
   most `MAX_INGEST` of them, every client's together, for at most
   `INGEST_MS`, keeping the newest per lane. A sender faster than that costs
   the frame no more: what it sent waits in the socket for the next frame.
+
+  A ``batch`` request may carry ``lanes`` of its own, read as an ingest
+  message's are, before its batch is queued: two sockets keep no order
+  between them, so a patch handed in beside a message that lets its lanes go
+  could land first and meet the old patch's values. Its values want an `at`,
+  or one sent earlier on the ingest socket and read later replaces them.
 
 **Who may connect.** `dir` is the user's alone (mode 0700; one readable by
 others is refused), and in it `control.json` (mode 0600) names the protocol,
@@ -189,6 +197,7 @@ from ..refusal import (
     BAD_TOKEN,
     BAD_VALUE,
     BUSY,
+    HELD,
     NO_CLIENT,
     REFUSED,
     ROLE,
@@ -251,6 +260,7 @@ ROLE_WORDS = "this engine admits {roles} over the wire, not {role!r}"
 COMMANDS_WORDS = "a batch holds at most {most} commands over the wire, not {n}; send them as more batches"
 REQUEST_WORDS = "a request holds at most {most} bytes over the wire, not {n}; send less in each"
 HELLO_FIRST = "say hello first"
+HELD_WORDS = "another client is connected as {prefix}, and this one waits for it to leave"
 INSTANCE_WORDS = "an instance is 1 to 32 letters, digits, '_' or '-', not {instance!r}"
 QUIT_OWNER = "only the engine's owner may stop it: `hyperspace engine stop`"
 QUIT_NONE = "this engine is not stopped over the wire: quit it where it runs"
@@ -693,6 +703,10 @@ class Server:
             got = decode(body).get("lanes")
         except (ValueError, AttributeError, RecursionError):
             got = None
+        self._put(s, got, lanes)
+
+    def _put(self, s: Session, got: Any, lanes: Lanes) -> None:
+        """Session `s`'s ``lanes``, as a message says them, into `lanes`."""
         if not isinstance(got, dict) or len(got) > MAX_LANES:
             self.unread += 1
             return
@@ -750,6 +764,8 @@ class Server:
                          surface.share_picture(c, msg.get("kind"), msg.get("id", ""), msg.get("ids"),
                                                msg.get("page", 0)))
         elif op == "batch":
+            if "lanes" in msg and s.key and self.lanes is not None:
+                self._put(s, msg["lanes"], self.lanes)
             self._batch(s, ask, msg.get("batch"), clients)
         elif op == "keys":    # DEBT: panel-keys-read-in-step-2
             why = clients.keys(c, msg.get("keys"))
@@ -791,6 +807,13 @@ class Server:
         if role not in (ROLES if owner else self.roles):
             self._refuse(ident, ask, Refusal(ROLE, ROLE_WORDS.format(roles=", ".join(self.roles), role=role)))
             return
+        if instance is not None and msg.get("wait") is True:
+            prefix = f"{msg.get('name', '')}-{instance}"
+            for o in [o for o in self.sessions.values() if o.prefix == prefix and o.ident != ident]:
+                self.send(o.ident, {"op": "here"})     # one whose peer has gone ends here
+                if o.ident in self.sessions:
+                    self._refuse(ident, ask, Refusal(HELD, HELD_WORDS.format(prefix=prefix)))
+                    return
         old = self.sessions.get(ident)
         if old is not None:
             self._end(old, surface)
@@ -832,6 +855,8 @@ class Server:
             got.prefix = s.prefix
             welcome.update(ingest=self.addr["ingest"], ingest_key=s.key.decode(), scheme=lanes.scheme,
                            prefix=s.prefix, max_lanes=MAX_LANES, clock=time.monotonic())
+            if got.role == PLUGIN:
+                lanes.fader(ident)
         self.send(ident, welcome)
 
     def _batch(self, s: Session, ask: Any, doc: Any, clients: Any) -> None:

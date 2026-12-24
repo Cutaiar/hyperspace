@@ -41,7 +41,8 @@ them, so switches are automated like anything else. Clicking one sets it.
   never written.
 - **Numbers don't move.** Taking a patch out leaves its number empty, so
   automation of **Patch** still means what it did.
-- Loading some other patch on the panel leaves the project's copies alone.
+- Loading a patch on the panel, one of the project's names too, leaves the
+  project's copies alone.
 
 Reopening the project loads its last patch, with its slots and values. This
 replaces what Hyperspace is showing (one undo on the panel brings that back).
@@ -52,8 +53,9 @@ stands) or to take hold at the DAW's value. Hold Shift while dragging for small 
 ### Limits
 
 - One plugin drives Hyperspace at a time. A second says so and offers **Use this
-  one**.
-- Real time only: an offline bounce renders no visuals.
+  one**; nothing changes until it is pressed, or the first goes. The one that
+  takes over loads its own project's patch.
+- Real time only: an offline bounce renders no visuals, and moves none.
 - The DAW's tempo and sound are not sent to Hyperspace.
 - Automation of a flat line that never moves is not seen as a move: use **Take
   hold**, or give the clip a first point at another value.

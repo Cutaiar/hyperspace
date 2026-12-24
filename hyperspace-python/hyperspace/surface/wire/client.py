@@ -157,7 +157,8 @@ class Engine:
 
     def __init__(self, found: dict[str, Any], *, name: str = "telephone", role: str = "performer",
                  timeout: float = TIMEOUT_S, token: str | None = None,
-                 refuse_questions: bool = True, read: bool = True, instance: str | None = None):
+                 refuse_questions: bool = True, read: bool = True, instance: str | None = None,
+                 wait: bool = False):
         self.found, self.timeout = found, timeout
         self.ctx = zmq.Context()
         self.dealer = self._socket(zmq.DEALER)
@@ -180,7 +181,8 @@ class Engine:
             hello = self.ask({"op": "hello", "proto": PROTOCOL, "name": name, "role": role,
                               "token": found.get("token", "") if token is None else token,
                               "refuse_questions": refuse_questions,
-                              **({} if instance is None else {"instance": instance})})
+                              **({} if instance is None else {"instance": instance}),
+                              **({"wait": True} if wait else {})})
             self.welcome = hello
             self.id, self.role = hello["client"], hello["role"]
             self.events_sock = self._socket(zmq.SUB, RCVHWM=EVENT_HWM)

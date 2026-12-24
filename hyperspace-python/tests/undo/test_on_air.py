@@ -22,6 +22,17 @@ def test_a_copy_onto_an_empty_deck_latches_the_room(rig):
     assert p.base == moved
 
 
+def test_a_copy_onto_a_deck_is_another_load_there_and_none_on_air(rig):
+    """What a client that keeps a copy of the patch on a deck goes by (`surface.blob`'s
+    ``load``): a second copy of the same patch is another load too."""
+    air, seen = rig.one.loaded_patch.layout_serial, set()
+    for _ in range(2):
+        rig.meta.copy_on_air()
+        seen.add(rig.two.loaded_patch.layout_serial)
+    assert len(seen) == 2 and air not in seen
+    assert rig.one.loaded_patch.layout_serial == air
+
+
 @pytest.mark.parametrize("settled", [True, False])
 def test_a_failed_load_shuts_nothing(rig, settled):
     """A load that changes nothing on the other deck: the room's ⌘Z is as it was, at the
