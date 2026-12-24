@@ -19,14 +19,20 @@ Marks: **[M]** measured, here or on the show Mac as said; **[I]** inferred;
 The owner chose to measure on the Mac before building (D1, option A). Tables:
 [`assets/115-rust-render-core/mac.md`](assets/115-rust-render-core/mac.md).
 
-**The gate is undecided: one run is still missing. Nothing seen so far calls for building
-the render thread now.**
+**The render thread waits: on today's evidence the app does not need it.** One check is
+left, a show with its devices attached.
 
-- **The camera patch is not settled.** With `flow/flow-obstacle` on air and the panel in
-  its own process, the app held 60 fps for a minute (p99 17.6 ms, worst 19.6, none over
-  25) [M]. But the engine said its camera was `lost`: no picture arrived, so the camera,
-  segmentation and flow work that gave the 65–165 ms spikes earlier did not run. The run
-  shows that the rest of the patch is cheap (4.3 ms of the frame drawing it), and no more.
+- **The camera patch runs clean.** Plan 116 ran §12's step 4 with the camera connected and
+  the panel in its own process: 6,194 frames in a minute, p99 13.0 ms, worst 22.9, none over
+  25 [M, #901]. (The run made for this plan had no camera picture and proves little.)
+- **So does nearly all of the library.** Of the 262 patches, 258 held 60 fps on air [M, #901].
+- **Four did not**: 37, 49, 54 and 57 fps, the first with frames past 50 ms. Which part of the
+  frame is late was not recorded [?]. They are the one place left where Rust could still
+  earn its keep: if their time is Python in `render`, Stage 2 has a customer; if it is
+  the GPU, it does not.
+- **The open GIL work this plan leaned on has all landed**: #874, #880, #882, and #900, after
+  which the panel no longer waits on a read while it draws. That takes away most of what
+  Stage 1's net thread was for.
 - **An ordinary worker hardly costs the real engine**: p99 from 14 to 18 ms at 120 Hz [M].
 - **The danger is real on the Mac too.** Beside a thread that never rests, today's small
   loop showed a frame every 268 ms and the real engine one every 63 [M]. So the rule "no
@@ -40,13 +46,20 @@ the render thread now.**
 - **The net thread's gain is smaller here.** A read of today's engine takes 3.4 ms at the
   median and 12.5 at p99, against 0.4 and 1.6 [M].
 
-**Still to run, by the owner**, from a terminal that may use the camera: steps 4 and 5 of
-§12, step 5 with the show's Kinect, cameras, hands and desk. They decide the gate:
+**What is left, in order**
 
-- late frames whose stacks are GL calls: plan 113's fixes, not Rust;
-- late frames in Python on the main thread: Stage 2;
-- another thread holding the GIL: move that thread;
-- no late frames: the render thread waits.
+1. **The four slow patches**, on the show Mac: each on air, then `hyperspace probe stages` and
+   `hyperspace probe passes`. A high `render` stage beside low GPU times means Python;
+   high GPU times mean the shader or the render size.
+2. **Step 5 of §12, with the Kinect, cameras, hands and desk**: who holds the GIL in a show.
+   It needs `sudo`, so it is the owner's. A thread other than the main one over about 5 % is
+   a finding, and is moved to a process.
+3. **A baseline from `tools/bench.py`** on the show Mac. Its *work per frame* shows a loss long
+   before a frame is late, and `--ref main` is how any later stage of this plan would
+   prove its worth.
+
+**Reopen this plan if** 1 finds Python in `render`, a show with devices drops frames in Python
+on the main thread, or the owner wants the guarantee for its own sake (D1, option B).
 
 ## 1. The recommendation
 
@@ -600,7 +613,7 @@ different rates.
 
 ## 14. The owner's decisions
 
-**D1. How far to commit.** *Answered 2026-12-23: A. §0 has the result.*
+**D1. How far to commit.** *Answered 2026-12-23: A. The result is §0's: it waits.*
 - A. Stage 0, then decide at the gate.
 - B. Stages 0–2 now, for the guarantee, whatever the gate says.
 - C. The full road now.
