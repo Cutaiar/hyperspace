@@ -43,11 +43,13 @@ fi
 LOG="$HOME/Hyperspace/launch.log"
 
 # Already up? Bring it forward rather than starting a second process. The app
-# names its own process Hyperspace; until it has, a few seconds into a launch,
-# it is still python running bin/hyperspace. That pattern is bracketed so that
+# names its own process Hyperspace, or Hyperspace Engine where its app bundles
+# are built (the panel is then Hyperspace Controls); until it has, a few
+# seconds into a launch, it is still python running bin/hyperspace. That pattern is bracketed so that
 # it matches the app's command line and not the pgrep of a second press racing
 # this one.
-PID=$(pgrep -x Hyperspace | head -1)
+PID=$(pgrep -x "Hyperspace Engine" | head -1)
+[ -n "$PID" ] || PID=$(pgrep -x Hyperspace | head -1)
 [ -n "$PID" ] || PID=$(pgrep -f "[b]in/hyperspace" | head -1)
 if [ -n "$PID" ]; then
   # The app fronts itself when it gets SIGURG: an activation asked for from

@@ -116,7 +116,12 @@ while the panel runs, and a frame that began on a stranded framebuffer
 each append every thread's stack, with the time and the loaded preset.
 `kill -USR1 $(pgrep -x Hyperspace)` from another terminal dumps
 on demand. The process is named Hyperspace, so
-`pkill -x Hyperspace` quits it; the Dock still calls it python. The SYSTEM page shows the log's line once it has entries; a
+`pkill -x Hyperspace` quits it; the Dock still calls it python.
+`uv run python tools/make_apps.py` builds the Mac app bundles, which give the
+engine and the panel their own names and icons in the Dock: the engine's process
+is then `Hyperspace Engine` (use that name in the two commands above) and the
+panel's is `Hyperspace Controls`. Build again after moving the checkout or changing the
+Python version; `--remove` goes back. The SYSTEM page shows the log's line once it has entries; a
 live render error is a red banner at the bottom of the control window.
 
 ## Layout

@@ -764,6 +764,7 @@ nuance). Built so far: D1, D2, D3, D4.
 
 | Decision | Where | Who |
 |---|---|---|
+| **On the Mac the engine is `Hyperspace Engine` and the panel `Hyperspace Controls`**, each an app bundle built by hand (`tools/make_apps.py`) with its own icon: the engine's a 2 × 2 matrix of x, y, z and ω, the panel's a tesseract. | `macapp.NAMES`, `tools/make_apps.py` | owner, 2026-12-24 |
 | Legibility at a distance comes first: rounded frames, pill chips, filled faders, no page scroll at the control size. The master faders are on the AUDIO page. | `ui.py` | owner |
 | The Replace / Keep prompt is drawn on every page, even with the panel collapsed. | `ui_routing.py` | owner |
 | **An analyzer is opened and edited from its node on GRAPH, and only there** (plan 99 WP E; the owner's ruling: no analyzer shortcut in the pane menu): its side pane shows what it listens to (`scarlett:1`), "controls: this one" on the analyzer a desk controls, "waiting for <source>" while its lanes rest, its band patch, the meters, its drive, dynamics and trim, and one band's strip at a time (a picker, + and −). **+ appends a band** to the layout, so no route on another band moves; − drops the picked band. The pane's sections menu lists no analyzer. The route picker lists each analyzer's lanes by its name ("kick sub"); SYSTEM lists an analyzer under the interface it hears, indented. | `ui_analyzers.py`, `ui_pane.SECTIONS`, `ui_routing.analyzer_words`, `surface.status.device_lines` | plan 99 WP E; owner (plan 101) |

@@ -98,6 +98,7 @@ from . import (
     daemon,
     frametimes,
     glfwreads,
+    macapp,
     machinestore,
     navtable,
     placement,
@@ -425,6 +426,7 @@ def main(argv: list[str] | None = None, *, host: PanelHost | None = None) -> int
     if args.supervised:             # the supervisor holds our stdin: its end is the supervisor's
         threading.Thread(target=_until_eof, args=(sys.stdin, ended), name="supervisor", daemon=True).start()
     fronting = Front().install()
+    glfw.init_hint(glfw.COCOA_CHDIR_RESOURCES, False)   # in a bundle, paths stay the caller's
     if not glfw.init():
         raise SystemExit(daemon.no_display("GLFW failed to initialise"))
     glfwreads.hold(glfw)
@@ -556,7 +558,8 @@ def _measured(pics: Any, pacing: Any, frames: int, secs: float, cpu: float) -> s
 
 
 def run() -> None:
-    """The console entry point."""
+    """The console entry point: in the panel's app bundle where one is built."""
+    macapp.enter(macapp.PANEL)
     sys.exit(main(sys.argv[1:]))
 
 

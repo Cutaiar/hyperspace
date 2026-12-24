@@ -253,7 +253,7 @@ def test_every_package_module_but_the_cold_core_is_watched():
     cold = {"app", "hotreload", "offline", "watchdog", "headless", "pinch", "multitouch",
             "segment", "bodytrack", "peopletrack", "hwload", "media.record",
             "hot_slots",
-            "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "controlwindow", "glguard"}
+            "imgui_gl", "cli", "probe", "probe_sample", "browser", "browser.bridge", "panelmain", "controlwindow", "glguard", "macapp"}
     names = {n for n in names if n != "dkit.dev" and not n.startswith("dkit.dev.")}
     assert names - cold == set(MODULES), sorted((names - cold) ^ set(MODULES))
 

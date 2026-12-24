@@ -699,6 +699,9 @@ def main(argv: list[str]) -> int:
 def run() -> None:
     """The console entry point: a verb is the command line's, anything else the app's."""
     argv = sys.argv[1:]
+    if argv[:1] == ["panel"] and argv[1:2] != ["restart"]:
+        from . import macapp
+        macapp.enter(macapp.PANEL)
     if not argv or argv[0] not in VERBS:
         from .app import run as app_run
         app_run()

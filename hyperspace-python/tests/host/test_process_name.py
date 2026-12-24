@@ -9,6 +9,7 @@ import pytest
 NAMED = """
 import sys, time
 import hyperspace.app as app
+app.macapp.enter = lambda kind: None   # this checks the name, not the bundle
 app.main = lambda: (print("up", flush=True), time.sleep(60))
 app.run()
 """
