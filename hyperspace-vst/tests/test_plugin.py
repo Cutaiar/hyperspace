@@ -138,6 +138,12 @@ def mapped(p: Plugin, slot: int, pid: str) -> dict:
                    and v["loading"] < 0)
 
 
+def shown(p: Plugin, slot: int) -> dict:
+    """Slot `slot`, once the window has a reading of its param."""
+    p.until(lambda v: any(s["slot"] == slot and s["text"] for s in v["slots"]))
+    return p.slot(slot)
+
+
 OTHER = next(f.stem for f in sorted(LOADABLE.glob("*.json")) if f.stem != "kinetic-tunnel")
 
 
@@ -626,6 +632,37 @@ def test_a_click_on_a_slots_name_changes_clears_or_lets_go_of_it_and_one_on_its_
     p.do("click", "clear", 5, 5)
     p.until(lambda v: not v["slots"])
     assert routes(engine) == {}
+
+
+def test_a_hand_that_slips_on_a_slots_name_still_chooses_and_moves_nothing(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    mapped(p, 1, BRIGHT)
+    was = shown(p, 1)
+    p.do("click", "slot1", *NAME, "slip")
+    assert p.do("rows")
+    got = p.slot(1)
+    assert got["host"] == was["host"] and not got["driven"]
+    p.do("click", "slot1", *CONTROL, "slip")                 # its control is what a drag moves
+    p.until(lambda v: v["slots"][0]["driven"] and v["slots"][0]["host"] > was["host"])
+
+
+def test_a_switch_let_go_of_is_taken_again_by_a_click_to_the_value_the_daw_had(engine, plugins):
+    p = plugins(engine.dir)
+    p.live()
+    on = "hueturn.1.on"
+    mapped(p, 1, on)
+    shown(p, 1)
+    own = base(engine, on)
+    p.do("click", "slot1", *CONTROL)
+    near(engine, on, 1 - own)
+    p.do("click", "slot1", *NAME)
+    p.do("click", "letgo", 5, 5)
+    near(engine, on, own)
+    p.until(lambda v: not v["slots"][0]["driven"])
+    p.do("click", "slot1", *CONTROL)
+    near(engine, on, 1 - own)
+    assert p.slot(1)["driven"]
 
 
 def test_the_params_are_listed_under_their_nodes_shut_until_one_is_opened(engine, plugins):

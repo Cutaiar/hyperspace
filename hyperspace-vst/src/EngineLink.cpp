@@ -689,6 +689,12 @@ void EngineLink::letGo (int slot)
     });
 }
 
+void EngineLink::tookHold (int slot)
+{
+    if (juce::isPositiveAndBelow (slot, kSlots) && ! host.offline.load())
+        host.slots[(size_t) slot].moves.fetch_add (1);
+}
+
 // ---- the set ----
 
 void EngineLink::requestLoad (int at)

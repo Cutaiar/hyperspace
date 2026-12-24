@@ -130,9 +130,11 @@ public:
     // ---- from the window (any thread but the audio thread) ----
     void map (int slot, const juce::String& id);
     void unmap (int slot);
-    /** Whether the host moves slot `slot`'s param in this patch: off puts it back on its base. */
     /** The patch's own value stands until the host moves the slot again. */
     void letGo (int slot);
+    /** A person moved the slot in the window: it is the host's to move from
+        then on, though the value be the one the host had already. */
+    void tookHold (int slot);
     /** The loaded patch into the set, or over the patch of its name there. */
     void addPatch();
     void removePatch (int place);

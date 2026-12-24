@@ -126,6 +126,12 @@ void SlotCell::paint (juce::Graphics& g)
     g.drawLine ({ knob.getCentre(), tip }, 2.0f);
 }
 
+void SlotCell::move (float to)
+{
+    processor.slot (slot).setValueNotifyingHost (to);
+    processor.link().tookHold (slot);
+}
+
 void SlotCell::mouseMove (const juce::MouseEvent& e)
 {
     setMouseCursor (live && picksAt (e.getPosition()) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
@@ -145,10 +151,9 @@ void SlotCell::mouseDown (const juce::MouseEvent& e)
     {
         if (picking)
             return;
-        auto& p = processor.slot (slot);
         dragging = true;
-        p.beginChangeGesture();
-        p.setValueNotifyingHost (now.kind == "trigger" || shown() < 0.5f ? 1.0f : 0.0f);
+        processor.slot (slot).beginChangeGesture();
+        move (now.kind == "trigger" || shown() < 0.5f ? 1.0f : 0.0f);
     }
     else
         from = shown();
@@ -156,18 +161,17 @@ void SlotCell::mouseDown (const juce::MouseEvent& e)
 
 void SlotCell::mouseDrag (const juce::MouseEvent& e)
 {
-    if (e.mods.isPopupMenu() || now.kind == "toggle" || now.kind == "trigger")
+    if (picking || e.mods.isPopupMenu() || now.kind == "toggle" || now.kind == "trigger")
         return;
-    auto& p = processor.slot (slot);
     if (! dragging)
     {
         if (e.getDistanceFromDragStart() < 3)
             return;
         dragging = true;
-        p.beginChangeGesture();
+        processor.slot (slot).beginChangeGesture();
     }
     const float travel = (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY());
-    p.setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, from + travel / (e.mods.isShiftDown() ? 1200.0f : 180.0f)));
+    move (juce::jlimit (0.0f, 1.0f, from + travel / (e.mods.isShiftDown() ? 1200.0f : 180.0f)));
     repaint();
 }
 

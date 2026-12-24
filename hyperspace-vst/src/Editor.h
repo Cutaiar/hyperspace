@@ -39,6 +39,7 @@ private:
     /** Whether a click at `at` chooses what the slot moves: anywhere on an empty one, all but the control of another. */
     bool picksAt (juce::Point<int> at) const;
     float shown() const;
+    void move (float to);
 
     Processor& processor;
     const int slot;

@@ -82,8 +82,9 @@ struct Window : juce::AudioProcessorEditorHostContext
         return nullptr;
     }
 
-    /** A click in the part named `id`, `x` and `y` from its top left (from its right and bottom when negative). */
-    void click (hs::Processor& p, const juce::String& id, int x, int y, bool right)
+    /** A click in the part named `id`, `x` and `y` from its top left (from its right and bottom when negative);
+        `how`: "right" for the other button, "slip" to move 6 to the right before letting go. */
+    void click (hs::Processor& p, const juce::String& id, int x, int y, const juce::String& how)
     {
         if (editor == nullptr)
         {
@@ -105,7 +106,7 @@ struct Window : juce::AudioProcessorEditorHostContext
         const auto pos = c->getLocalPoint (part, at).toFloat();
         const auto now = juce::Time::getCurrentTime();
         const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), pos,
-                                  right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier,
+                                  how == "right" ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier,
                                   juce::MouseInputSource::defaultPressure, 0, 0, 0, 0, c, c, now, pos, now, 1, false);
         if (auto* b = dynamic_cast<juce::Button*> (c))
         {
@@ -113,7 +114,15 @@ struct Window : juce::AudioProcessorEditorHostContext
             return;
         }
         c->mouseDown (e);
-        c->mouseUp (e);
+        if (how != "slip")
+        {
+            c->mouseUp (e);
+            return;
+        }
+        const juce::MouseEvent moved (e.source, pos.translated (6.0f, 0.0f), e.mods, juce::MouseInputSource::defaultPressure,
+                                      0, 0, 0, 0, c, c, now, pos, now, 1, true);
+        c->mouseDrag (moved);
+        c->mouseUp (moved);
     }
 
     /** What each row of the open list of params says. */
@@ -200,7 +209,7 @@ static juce::var run (hs::Processor& p, const juce::StringArray& a)
     else if (verb == "hostmenu")
         window->kind = a[1];
     else if (verb == "click")
-        window->click (p, a[1], a[2].getIntValue(), a[3].getIntValue(), a[4] == "right");
+        window->click (p, a[1], a[2].getIntValue(), a[3].getIntValue(), a[4]);
     else if (verb == "rows")
         return window->rows();
     else if (verb == "type")
