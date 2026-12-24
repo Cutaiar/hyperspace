@@ -772,8 +772,11 @@ class PanelClient:
 
     def cloud_crop(self, role: str) -> dict[str, Any] | None:
         """The crop of the patch's first cloud node naming device `role`
-        (`Surface.cloud_crop`), read at once; None: no cloud node names it."""
+        (`Surface.cloud_crop`); None: no cloud node names it; empty: not heard
+        yet by a panel in its own process."""
         got = self.api.cloud_crop(self.me, role)
+        if not_yet(got):
+            return {}
         return got if isinstance(got, dict) else None
 
     def kinect(self, role: str) -> dict[str, Any] | None:

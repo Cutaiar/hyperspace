@@ -101,7 +101,7 @@ def body(panel, role: str, seen: dict) -> None:
 
     K._status(seen["status"], t)
     cloud, quads = K._crop_target(panel, role)
-    shown = st["crop_drag"] if st["crop_drag"] is not None and cloud else quads
+    shown = K._crop_shown(st, quads)
     K._radar(o, t, shown, spec=SPEC_RANGE, tip=RADAR_TIP)
     _led(panel, role, t, why("led"))
     _video(panel, role, t, st, why)

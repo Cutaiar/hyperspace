@@ -252,7 +252,7 @@ def body(panel, role: str, seen: dict) -> None:
 
     _status(seen["status"], t)
     cloud, quads = _crop_target(panel, role)
-    shown = st["crop_drag"] if st["crop_drag"] is not None and cloud else quads
+    shown = _crop_shown(st, quads)
     _radar(o, t, shown)
     _tilt(panel, role, t, st, why("tilt"))
     _led(panel, role, t, why("led"))
@@ -723,13 +723,14 @@ def _placement(panel, role: str, o, st: dict) -> None:
     _why(NOT_SAVED)
 
 
-def _crop_target(panel, role: str) -> tuple[str, tuple[cropquads.CropQuad, ...]]:
+def _crop_target(panel, role: str) -> tuple[str | None, tuple[cropquads.CropQuad, ...]]:
     """(the name of the loaded patch's first cloud node naming `role` — "" when
-    none — and that node's crop quads), read through the panel's client."""
+    none, None when not heard yet — and that node's crop quads), read through
+    the panel's client."""
     client = ui_client.of(panel)
     got = client.cloud_crop(role) if client is not None and role else None
-    if got is None:
-        return "", ()
+    if not got:
+        return "" if got is None else None, ()
     return got["cloud"], cropquads.read(got["quads"])
 
 
@@ -747,11 +748,27 @@ def _crop_with(q: cropquads.CropQuad, name: str, v: float) -> cropquads.CropQuad
     return replace(q, **{name: v})
 
 
-def _crop(panel, role: str, o, t, st: dict, cloud: str, quads: tuple) -> None:
+def _crop_shown(st: dict, quads: tuple) -> tuple:
+    """`quads` with the fields this pane has slid and not yet read back laid
+    over them; a list of another length is shown as it is (its places are
+    not the ones slid)."""
+    drag = st["crop_drag"]
+    if drag is None or drag["n"] != len(quads):
+        return quads
+    out = list(quads)
+    for i, fields in drag["set"].items():
+        for name, v in fields.items():
+            out[i] = _crop_with(out[i], name, v)
+    return tuple(out)
+
+
+def _crop(panel, role: str, o, t, st: dict, cloud: str | None, quads: tuple) -> None:
     """The loaded patch's crop quads for this Kinect: picked, added, removed, turned on
     or off and placed, each an edit of the patch (the graph verb ``crop``); a slider
-    lands when let go. The crop view."""
+    lands when let go, its field over the quads as they are read then. The crop view."""
     _head("crop")
+    if cloud is None:
+        return
     if not cloud:
         _why(CROP_NO_CLOUD.format(role=role))
         return
@@ -771,32 +788,32 @@ def _crop(panel, role: str, o, t, st: dict, cloud: str, quads: tuple) -> None:
         if not st["crop_waiting"]:              # not queued: no reply comes
             st["crop_said"] = client.said
 
+    shown = _crop_shown(st, quads)
+    # the stored pick is left be: an added quad is picked once its list is read
+    i = max(min(int(st["crop"]), len(quads) - 1), 0)
     if quads:
-        st["crop"] = min(max(int(st["crop"]), 0), len(quads) - 1)
-        hit = ui.chip_group([f"{i + 1}##kinect.crop.pick.{i}" for i in range(len(quads))],
-                            lit=[i == st["crop"] for i in range(len(quads))],
-                            tips=[f"edit crop quad {i + 1}" for i in range(len(quads))])
+        hit = ui.chip_group([f"{k + 1}##kinect.crop.pick.{k}" for k in range(len(quads))],
+                            lit=[k == i for k in range(len(quads))],
+                            tips=[f"edit crop quad {k + 1}" for k in range(len(quads))])
         if hit is not None:
-            st["crop"] = hit
+            i = st["crop"] = hit
         imgui.same_line()
     imgui.begin_disabled(len(quads) >= cropquads.MAX_QUADS)
     if ui.chip("add##kinect.crop.add"):
-        land((*quads, CROP_NEW))
+        land((*shown, CROP_NEW))
         st["crop"] = len(quads)
     imgui.end_disabled()
     _tip(CROP_TIP if len(quads) < cropquads.MAX_QUADS else f"at most {cropquads.MAX_QUADS} quads")
-    shown = st["crop_drag"] if st["crop_drag"] is not None else quads
-    _crop_view(o, t, shown, int(st["crop"]))
+    _crop_view(o, t, shown, i)
     if quads:
-        i = min(int(st["crop"]), len(quads) - 1)
-        q = shown[i] if i < len(shown) else quads[i]
+        q = shown[i]
         changed, on = ui.checkbox("on##kinect.crop.on", bool(q.on))
         _tip("off: it hides nothing, and is kept")
         if changed:
-            land((*quads[:i], replace(q, on=on), *quads[i + 1:]))
+            land((*shown[:i], replace(q, on=on), *shown[i + 1:]))
         imgui.same_line()
         if ui.chip("remove##kinect.crop.remove"):
-            land((*quads[:i], *quads[i + 1:]))
+            land((*shown[:i], *shown[i + 1:]))
             st["crop"] = max(i - 1, 0)
         dragging = False
         for name, label, lo, hi, fmt, tip in CROP_ROWS:
@@ -804,10 +821,12 @@ def _crop(panel, role: str, o, t, st: dict, cloud: str, quads: tuple) -> None:
                          f"{tip}: {HOLD_TIP}")
             dragging = dragging or got.active
             if got.changed:
+                if st["crop_drag"] is None or st["crop_drag"]["n"] != len(quads):
+                    st["crop_drag"] = {"n": len(quads), "set": {}}
+                st["crop_drag"]["set"].setdefault(i, {})[name] = got.value
                 q = _crop_with(q, name, got.value)
-                st["crop_drag"] = (*quads[:i], q, *quads[i + 1:])
             if got.let_go:
-                land((*quads[:i], q, *quads[i + 1:]))
+                land(_crop_shown(st, quads))
         if not dragging and not st.get("crop_waiting"):
             st["crop_drag"] = None
         _why(CROP_WHICH.format(cloud=cloud))
