@@ -1,0 +1,46 @@
+[
+ {
+  "cell": "engine:idle",
+  "frames": 491,
+  "interval": "24.2 / 31.1 / 32.7",
+  "late": "38.9 %",
+  "motion": "\u2013",
+  "params": "\u2013",
+  "cpu": "12.6",
+  "read": "24.2 / 30.0 / 33.2",
+  "schedule": ""
+ },
+ {
+  "cell": "engine:worker",
+  "frames": 382,
+  "interval": "31.8 / 43.0 / 50.1",
+  "late": "88.7 %",
+  "motion": "\u2013",
+  "params": "\u2013",
+  "cpu": "12.9",
+  "read": "32.2 / 47.1 / 49.0",
+  "schedule": ""
+ },
+ {
+  "cell": "engine-warm:idle",
+  "frames": 306,
+  "interval": "31.5 / 187.2 / 609.7",
+  "late": "100.0 %",
+  "motion": "\u2013",
+  "params": "\u2013",
+  "cpu": "15.1",
+  "read": "31.5 / 320.0 / 616.5",
+  "schedule": ""
+ },
+ {
+  "cell": "engine:hog",
+  "frames": 9,
+  "interval": "1508.5 / 1691.4 / 1691.4",
+  "late": "100.0 %",
+  "motion": "\u2013",
+  "params": "\u2013",
+  "cpu": "47.9",
+  "read": "1644.7 / 1894.3 / 1894.3",
+  "schedule": ""
+ }
+]
