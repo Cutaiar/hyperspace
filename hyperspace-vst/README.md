@@ -53,8 +53,9 @@ With **Send tempo** on (bottom right, on unless you turn it off), Hyperspace's
 clock takes the project's tempo and time signature, and while the DAW plays,
 its beat and bar, so bar 1 needs no trigger. Press Hyperspace's trigger to pick
 which bar a longer pattern starts on. Unlink from Rekordbox first: a link wins.
-If your DAW stops processing idle plugins (FL Studio's **Smart disable**), turn
-that off for Hyperspace, or tempo changes made while stopped are not seen.
+While the DAW is not processing the plugin, Hyperspace's clock runs free. If
+yours stops processing idle plugins (FL Studio's **Smart disable**), turn that
+off for Hyperspace, or tempo changes made while stopped are not seen.
 
 ### The window
 

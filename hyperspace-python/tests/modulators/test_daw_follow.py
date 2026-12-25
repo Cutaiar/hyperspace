@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from hyperspace.sequencer import Sequencer
 from hyperspace.tempo import Clock, Daw
 
 
@@ -63,11 +64,31 @@ def test_a_meter_the_clock_has_no_word_for_leaves_its_bar_alone():
     assert clock.beat(100.0) % 1.0 == pytest.approx(0.5)
 
 
+def test_a_beat_value_past_the_clocks_range_is_followed_in_quarters():
+    clock, _, _ = following(bpm=174.0, meter=[7, 8], ppq=9.0)
+    clock.tick(100.0)
+    assert (clock.meter_words, clock.bpm) == ("4/4", 174.0)
+    assert clock.beat(100.0) % 1.0 == pytest.approx(0.0, abs=1e-9)
+
+
+def test_a_trigger_mid_bar_fires_one_sequencer_step():
+    clock, _, _ = following()
+    seq = Sequencer()
+    seq.run = True
+    seq.lanes[0].steps = [1.0] * len(seq.lanes[0].steps)
+    fired = []
+    clock.tick(100.0)
+    seq.step(100.0, clock, lambda *a: fired.append(a))
+    fired.clear()
+    clock.trigger(100.0)
+    seq.step(100.0, clock, lambda *a: fired.append(a))
+    assert len(fired) == 1
+
+
 def test_the_trigger_lands_on_the_daws_nearest_bar():
     clock, _, now = following()
     clock.tick(now.t)
     clock.trigger(now.t)
-    clock.tick(now.t)
     assert clock.bar() == pytest.approx(1.5)
     assert clock.beat() == pytest.approx(1.5)
 

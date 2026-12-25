@@ -616,13 +616,13 @@ juce::var EngineLink::transportNow (double now)
         const juce::SpinLock::ScopedLockType guard (host.transportLock);
         t = host.transport;
     }
-    if (t.at <= 0)
+    // a host that has stopped calling has a playhead nobody can vouch for, and
+    // the engine lets go of a transport it stops hearing
+    if (t.at <= 0 || now - t.at >= kBlockGoneS)
         return {};
-    // a host that has stopped calling has a playhead nobody can vouch for
-    const bool playing = t.playing && now - t.at < kBlockGoneS;
     toldAt = t.at;
     return object ({ { "bpm", t.bpm }, { "ppq", t.ppq }, { "bar", t.bar }, { "at", t.at },
-                     { "meter", juce::Array<juce::var> { t.num, t.den } }, { "playing", playing } });
+                     { "meter", juce::Array<juce::var> { t.num, t.den } }, { "playing", t.playing } });
 }
 
 void EngineLink::feedLanes (double now)

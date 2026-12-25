@@ -252,7 +252,8 @@ class Sequencer(writes.Observed):
         if restart:
             # step 0's boundary is the trigger's time, and it fires this call
             # even when the float puts s a hair under 0 (the nudge folded in)
-            self.k_last, k = -1, max(k, 0)
+            k = max(k, 0)            # past step 0, the step it is on fires alone
+            self.k_last = k - 1
         elif self.k_last is None or spb != self.last_spb:
             # first call, or a new span: start at the next boundary — one
             # exactly now counts, so a fresh clock at beat 0 fires step 0

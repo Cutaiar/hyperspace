@@ -110,7 +110,7 @@ class Daw:
     [beats, value], "playing": bool, "at": seconds on the machine's monotonic
     clock at "ppq"}``. ``bar`` and ``meter`` may be left out. A meter in METERS
     is followed: the clock counts its beat value, from the DAW's bar. One that
-    is not leaves the clock's meter and bar alone, and the beat is followed in
+    is not, or whose beat value counts past the clock's range, leaves the clock's meter and bar alone, and the beat is followed in
     quarter notes. Stopped, only the tempo and the meter are followed. A
     reading `STALE` seconds old is none."""
 
@@ -138,6 +138,8 @@ class Daw:
             at = heard
         words = f"{num}/{den}"
         meter = METERS.index(words) if words in METERS else None
+        if meter is not None and not BPM_LO <= bpm * den / 4.0 <= BPM_HI:
+            meter = None
         scale = den / 4.0 if meter is not None else 1.0
         beat = (ppq - bar if meter is not None else ppq) * scale
         self.owner = owner
@@ -191,6 +193,9 @@ class Clock:
         """Once a frame: the loop's `now`, the default `t` for everything below,
         and the tempo and beat of the link, or else the DAW, when it follows one."""
         self.t = t
+        self._follow_source(t)
+
+    def _follow_source(self, t: float) -> None:
         source = self.link if self.link is not None else self.daw
         if source is not None:
             got = source.poll(t)
@@ -249,10 +254,13 @@ class Clock:
         LFO reads phase 0 this frame whatever the nudge. The nudge value is
         untouched — it is folded into where the downbeat is placed, so a
         *later* change of it still shifts the running phase as it should.
-        The burst keeps counting."""
+        The burst keeps counting. A clock that follows a link or a DAW goes
+        straight to the source's nearest beat or bar."""
         t = self._t(t)
         self.t0 = t + self.nudge * 60.0 / self.bpm
         self.epoch += 1
+        # in the same call, so nothing reads a beat the source is about to move
+        self._follow_source(t)
 
     # ---- phase ----
 

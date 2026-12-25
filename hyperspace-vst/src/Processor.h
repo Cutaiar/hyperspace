@@ -85,6 +85,8 @@ public:
     bool isBusesLayoutSupported (const BusesLayout&) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override { readPlayHead(); } // the sound passes through
     void processBlock (juce::AudioBuffer<double>&, juce::MidiBuffer&) override { readPlayHead(); }
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override { readPlayHead(); }
+    void processBlockBypassed (juce::AudioBuffer<double>&, juce::MidiBuffer&) override { readPlayHead(); }
     bool supportsDoublePrecisionProcessing() const override { return true; }
 
     juce::AudioProcessorEditor* createEditor() override;
