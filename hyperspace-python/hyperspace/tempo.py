@@ -116,6 +116,8 @@ class Daw:
 
     STALE = 2.0      # s a reading is followed for
     SKEW = 5.0       # s past which "at" is taken to be on another clock
+    MAX_BPM = 1000.0 # quarter notes a minute, and MAX_PPQ quarter notes: past
+    MAX_PPQ = 1e9    # these a reading is nonsense, and its arithmetic unsafe
 
     def __init__(self, now=time.perf_counter):
         self.now = now
@@ -131,7 +133,8 @@ class Daw:
             at, playing = float(said["at"]), said["playing"] is True
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
             return False
-        if not (all(map(math.isfinite, (bpm, ppq, bar, at))) and bpm > 0.0):
+        if not (math.isfinite(at) and 0.0 < bpm <= self.MAX_BPM
+                and abs(ppq) <= self.MAX_PPQ and abs(bar) <= self.MAX_PPQ):
             return False
         heard = self.now()
         if abs(heard - at) > self.SKEW:
@@ -173,6 +176,10 @@ class Clock:
     # moves `beat` the same way. Class-level so a clock from before a hot
     # reload has it
     epoch: int = 0
+    # how many times a DAW has moved the playhead out from under the clock (a
+    # loop, a seek): the step sequencer plays on from where it landed
+    jumps: int = 0
+    JUMP = 0.2          # beats; a followed bar moving further than this has jumped
     meter: int = METER      # an index into METERS; class-level so a reloaded clock has it
     # what the clock follows: `poll(t)` → (bpm, beat) or None. Class-level
     # so a clock from before a hot reload has it
@@ -219,6 +226,8 @@ class Clock:
         span = self.beats_per_bar if meter is not None else 1.0
         err = (beat - (self.beat(t) - self.nudge) + span / 2) % span - span / 2
         self.t0 -= err * 60.0 / self.bpm
+        if meter is not None and abs(err) > self.JUMP:
+            self.jumps += 1
 
     def _t(self, t: float | None) -> float:
         return self.t if t is None else t

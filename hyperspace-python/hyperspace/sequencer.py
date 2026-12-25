@@ -147,6 +147,7 @@ class Sequencer(writes.Observed):
     # what it has and one from before an attribute existed gets a default
     k_last: int | None = None       # the last step boundary crossed (absolute, off the clock)
     epoch_seen: int | None = None   # the clock epoch last seen
+    jumps_seen: int = 0             # the clock's `jumps` last seen
     playhead: int | None = None     # 0..length-1 while running, else None
     pulses: tuple | list = (0.0,) * LANES   # per lane: the velocity fired this call
     shift: float = 0.0              # beats: seq.trigger's offset from the clock
@@ -238,6 +239,8 @@ class Sequencer(writes.Observed):
             self.shift = 0.0             # the global trigger re-aligns the grid to the clock
             restart = True
         self.epoch_seen = epoch
+        jumps = getattr(clock, "jumps", 0)
+        jumped, self.jumps_seen = jumps != self.jumps_seen, jumps
         running = bool(self.run)
         # after the epoch: a held restart is the later word. While stopped
         # it stays held — a restart then play puts step 0 on the frame that
@@ -254,6 +257,8 @@ class Sequencer(writes.Observed):
             # even when the float puts s a hair under 0 (the nudge folded in)
             k = max(k, 0)            # past step 0, the step it is on fires alone
             self.k_last = k - 1
+        elif jumped and self.k_last is not None:
+            self.k_last = k - 1      # the step it landed on fires, and no other
         elif self.k_last is None or spb != self.last_spb:
             # first call, or a new span: start at the next boundary — one
             # exactly now counts, so a fresh clock at beat 0 fires step 0

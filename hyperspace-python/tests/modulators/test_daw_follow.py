@@ -85,6 +85,20 @@ def test_a_trigger_mid_bar_fires_one_sequencer_step():
     assert len(fired) == 1
 
 
+def test_a_loop_shorter_than_the_bar_plays_its_steps_every_pass():
+    clock, daw, now = following(ppq=8.0)
+    seq = Sequencer()
+    seq.run = True
+    seq.lanes[0].steps = [1.0] * len(seq.lanes[0].steps)
+    fired = []
+    for frame in range(150):                    # three passes of a one-beat loop
+        now.t = 100.0 + frame * 0.01
+        daw.hear(said(ppq=8.0 + (frame % 50) * 0.02, at=now.t), "plugin")
+        clock.tick(now.t)
+        seq.step(now.t, clock, lambda *a: fired.append(a))
+    assert len(fired) == 6
+
+
 def test_the_trigger_lands_on_the_daws_nearest_bar():
     clock, _, now = following()
     clock.tick(now.t)
@@ -115,6 +129,7 @@ def test_an_old_reading_or_a_gone_sender_lets_the_clock_run_free():
     assert daw.poll(now.t) is None
 
 
-@pytest.mark.parametrize("bad", [None, [], {}, said(bpm=0), said(ppq=float("nan")), said(meter=[4])])
+@pytest.mark.parametrize("bad", [None, [], {}, said(bpm=0), said(ppq=float("nan")), said(meter=[4]),
+                                 said(ppq=1e308, bar=-1e308), said(bpm=1e308)])
 def test_what_is_no_reading_is_refused(bad):
     assert not Daw().hear(bad)
