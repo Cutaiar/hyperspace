@@ -158,6 +158,34 @@ def bundle(folder: Path, kind: str, name: str, root: Path) -> Path:
     return app
 
 
+def repair_framework(framework: Path) -> None:
+    """A versioned framework's links made again where a wheel carried copies:
+    codesign refuses the copies as neither an app nor a framework."""
+    versions = framework / "Versions"
+    version = versions / "A"
+    if not version.is_dir():
+        return
+    for entry in list(framework.iterdir()):
+        if entry == versions or entry.is_symlink():
+            continue
+        kept = version / entry.name
+        if entry.is_dir():
+            shutil.copytree(entry, kept, dirs_exist_ok=True)    # what only the copy has
+            shutil.rmtree(entry)
+        else:
+            if not kept.exists():
+                shutil.copy2(entry, kept)
+            entry.unlink()
+    current = versions / "Current"
+    if current.is_dir() and not current.is_symlink():
+        shutil.rmtree(current)
+    if not current.is_symlink():
+        current.symlink_to("A")
+    for entry in version.iterdir():
+        if entry.name != "_CodeSignature" and not (framework / entry.name).is_symlink():
+            (framework / entry.name).symlink_to(Path("Versions") / "Current" / entry.name)
+
+
 def check_self_contained(app: Path) -> None:
     bad = [f"{p.relative_to(app)} loads {d}" for p in app.rglob("*") if macho(p)
            for d in links(p) if d.startswith(FOREIGN)]
@@ -167,9 +195,14 @@ def check_self_contained(app: Path) -> None:
 
 def sign(app: Path, nested: Path) -> None:
     """Ad hoc, from the inside out."""
+    frameworks = [p for p in app.rglob("*.framework") if p.is_dir()]
     for path in sorted(app.rglob("*")):
-        if macho(path) and path.parent.name != "MacOS":
+        # a bundle's own executables are signed with their bundle
+        if macho(path) and path.parent.name != "MacOS" and not any(
+                path.is_relative_to(f) for f in frameworks):
             run("codesign", "--force", "--sign", "-", path)
+    for framework in frameworks:
+        run("codesign", "--force", "--sign", "-", framework)
     run("codesign", "--force", "--sign", "-", nested)
     run("codesign", "--force", "--sign", "-", app)
     run("codesign", "--verify", "--deep", "--strict", app)
@@ -212,6 +245,8 @@ def build(out: Path) -> Path:
     # a dependency's own broken or template files fail there and are no matter
     subprocess.run([str(c) for c in (*compileall, "-qq", root / "lib")], check=False)
     check_self_contained(app)
+    for framework in root.rglob("*.framework"):
+        repair_framework(framework)
     sign(app, nested)
     return dmg(app, out)
 
