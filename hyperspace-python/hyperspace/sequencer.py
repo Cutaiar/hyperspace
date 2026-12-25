@@ -112,6 +112,7 @@ GATE_LO, GATE_HI, GATE = 0.05, 1.0, 0.5   # a fired note's gate, in steps
 ENV_HI = 64
 REST = 0.0                   # a trigger lane rests low: a pulse is its rising edge
 STALL = 8                    # more steps than this in one call is a stall, not a slow frame
+HAIR = 1e-6          # steps; the float error a trigger's position may carry
 REALIGN = STEPS              # a jump back further than this is a re-anchor, not a nudge
 GROUP = SEQ_GROUP
 
@@ -255,7 +256,8 @@ class Sequencer(writes.Observed):
         if restart:
             # step 0's boundary is the trigger's time, and it fires this call
             # even when the float puts s a hair under 0 (the nudge folded in)
-            k = max(k, 0)            # past step 0, the step it is on fires alone
+            if s > -HAIR:            # short of 0 by more: the clock is before the downbeat
+                k = max(k, 0)        # off 0, the step it is on fires alone
             self.k_last = k - 1
         elif jumped and self.k_last is not None:
             self.k_last = k - 1      # the step it landed on fires, and no other
