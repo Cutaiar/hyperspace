@@ -73,6 +73,8 @@ public:
     EngineLink& link() { return *engine; }
     SlotParameter& slot (int i) { return *slotParams[(size_t) i]; }
     PatchParameter& patch() { return *patchParam; }
+    bool followsTempo() const { return values.followTempo.load(); }
+    void followTempo (bool);
     /** Load the set's patch at `place` as the host's Patch parameter would. */
     void choosePatch (int place);
 
@@ -81,8 +83,8 @@ public:
     /** An offline render moves nothing: Hyperspace is live, and the render is not. */
     void setNonRealtime (bool) noexcept override;
     bool isBusesLayoutSupported (const BusesLayout&) const override;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override {} // the sound passes through
-    void processBlock (juce::AudioBuffer<double>&, juce::MidiBuffer&) override {}
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override { readPlayHead(); } // the sound passes through
+    void processBlock (juce::AudioBuffer<double>&, juce::MidiBuffer&) override { readPlayHead(); }
     bool supportsDoublePrecisionProcessing() const override { return true; }
 
     juce::AudioProcessorEditor* createEditor() override;
@@ -102,6 +104,7 @@ public:
     void setStateInformation (const void*, int) override;
 
 private:
+    void readPlayHead();
     void namesChanged() override;
     void stateChanged() override;
     void slotMapped (int slot, float norm) override;

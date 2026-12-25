@@ -13,6 +13,8 @@ static constexpr double kPingS = 1.0;
 static constexpr double kSnapshotS = 0.3; // the engine refuses a client's snapshots any closer
 static constexpr double kTextS = 1.0;     // how often an edited patch's text is read back
 static constexpr double kFedAgainS = 0.25; // a lane unfed for a second is marked stale on the panel
+static constexpr double kTransportS = 0.015; // the engine reads the transport once a frame
+static constexpr double kBlockGoneS = 0.5;
 static constexpr double kHeldS = 2.0;     // how often a plugin that waits its turn asks again
 static constexpr int kPollMs = 4;
 
@@ -605,18 +607,46 @@ juce::var EngineLink::lanesNow (uint32_t mask, double now)
     return held;
 }
 
+juce::var EngineLink::transportNow (double now)
+{
+    if (! host.followTempo.load())
+        return {};
+    Transport t;
+    {
+        const juce::SpinLock::ScopedLockType guard (host.transportLock);
+        t = host.transport;
+    }
+    if (t.at <= 0)
+        return {};
+    // a host that has stopped calling has a playhead nobody can vouch for
+    const bool playing = t.playing && now - t.at < kBlockGoneS;
+    toldAt = t.at;
+    return object ({ { "bpm", t.bpm }, { "ppq", t.ppq }, { "bar", t.bar }, { "at", t.at },
+                     { "meter", juce::Array<juce::var> { t.num, t.den } }, { "playing", playing } });
+}
+
 void EngineLink::feedLanes (double now)
 {
-    // Every message carries every lane, since the socket keeps only the newest.
+    // Every message carries every lane, and the transport, since the socket keeps only the newest.
     const uint32_t mask = drivenNow();
     bool moved = mask != fedMask;
     for (int i = 0; i < kSlots && ! moved; ++i)
         moved = (mask & (1u << i)) != 0
                 && ! juce::exactlyEqual (fedValue[(size_t) i], slotSaid[(size_t) i]);
+    if (host.followTempo.load() && ! moved)
+    {
+        const juce::SpinLock::ScopedLockType guard (host.transportLock);
+        moved = ! juce::exactlyEqual (host.transport.at, toldAt) && now - fedAt >= kTransportS;
+    }
     if (! moved && now - fedAt < kFedAgainS)
         return;
-    if ((fed | mask) != 0)
-        Sockets::send (io->lanes, io->key + text (object ({ { "lanes", lanesNow (mask, now) } })));
+    const auto transport = transportNow (now);
+    if ((fed | mask) == 0 && ! transport.isObject())
+        return;
+    const auto message = object ({ { "lanes", lanesNow (mask, now) } });
+    if (transport.isObject())
+        message.getDynamicObject()->setProperty ("transport", transport);
+    Sockets::send (io->lanes, io->key + text (message));
 }
 
 void EngineLink::map (int slot, const juce::String& id)

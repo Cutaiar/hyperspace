@@ -150,6 +150,7 @@ def block(panel) -> None:
 
 LINK = "tempo.link"   # the row's imgui id: the link is no param
 LINK_WORDS = "Link to Rekordbox"
+DAW_WORDS = "Following the DAW"
 LINK_TIP = ("Follow Rekordbox's tempo and beat. In Rekordbox (Performance mode) turn on "
             "the global LINK button, and LINK on the deck that sets the tempo. Nothing "
             "here changes Rekordbox's tempo. Linked, one still says which beat is bar 1.")
@@ -161,7 +162,9 @@ LINKED_TIP = ("{words}. Rekordbox's tempo and beat drive the clock; one puts bar
 def link_words(t: dict[str, Any]) -> str:
     """The link row's words, from a clock's reading `t`: the offer, or what the link hears."""
     link = t["link"]
-    return LINK_WORDS if link is None else link["words"]
+    if link is None:
+        return DAW_WORDS if t.get("daw") else LINK_WORDS
+    return link["words"]
 
 
 def linked(t: dict[str, Any]) -> bool:

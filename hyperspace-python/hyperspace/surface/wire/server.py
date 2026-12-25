@@ -190,6 +190,7 @@ from ...daemon import alive
 from ...devices import Base, Port
 from ...graphmodel import View
 from ...ingest import LANE, MAX_LANES, SCHEME, Lanes, unpublish
+from ...tempo import Daw
 from ..clients import PANEL, PERFORMER, PLUGIN, ROLES, VERBS_OF
 from ..commands import PROTOCOL, VERBS, Batch, Reply
 from ..refusal import (
@@ -499,6 +500,7 @@ class Server:
     keys: dict[bytes, Session] = {}     # noqa: RUF012 — never written on the class: a server with a PULL has its own
     ingested = 0
     ingest_cost = 0.0
+    daw = None
     unkeyed = unread = 0
     read_cost = 0.0                 # the last frame's ``read`` requests, in ms
     reads_answered = 0              # …and the reads they answered
@@ -563,6 +565,7 @@ class Server:
         self.reads = 0                      # the last frame's requests read
         self.keys = {}                      # ingest key → its session
         self.lanes = Lanes()          # the lanes clients feed, each session's under its ident
+        self.daw = Daw()              # the transport a plugin sends, for the clocks to follow
         self.ingested = 0                   # the last frame's ingest messages read
         self.ingest_cost = 0.0              # the last frame's ingest, in ms
         self.unkeyed = 0                    # ingest messages under no live session's key
@@ -700,9 +703,13 @@ class Server:
 
     def _fed(self, s: Session, body: bytes, lanes: Lanes) -> None:
         try:
-            got = decode(body).get("lanes")
+            msg = decode(body)
+            got, transport = msg.get("lanes"), msg.get("transport")
         except (ValueError, AttributeError, RecursionError):
-            got = None
+            got = transport = None
+        if transport is not None and (s.client.role != PLUGIN or self.daw is None
+                                      or not self.daw.hear(transport, s.ident)):
+            self.unread += 1
         self._put(s, got, lanes)
 
     def _put(self, s: Session, got: Any, lanes: Lanes) -> None:
@@ -1007,6 +1014,8 @@ class Server:
         self.keys.pop(s.key, None)
         if self.lanes is not None:
             self.lanes.drop(s.ident)
+        if self.daw is not None:
+            self.daw.drop(s.ident)
 
     def _end(self, s: Session, surface: Any) -> None:
         self._forget(s)
@@ -1095,6 +1104,8 @@ class ControlDevice(Base):
             raise RuntimeError("this engine has no control API to serve")
         io.settle(clients.surface)
         io.serve(clients, now)
+        if io.daw is not None:
+            clients.surface.follow_daw(io.daw)
 
     def learn(self, learn) -> bool:
         """An armed Learn a lane its clients feed may complete (`Lanes.learn`)."""

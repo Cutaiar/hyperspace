@@ -1,0 +1,99 @@
+"""A clock following a DAW's transport (`tempo.Daw`): its tempo, meter and bar."""
+
+from __future__ import annotations
+
+import pytest
+
+from hyperspace.tempo import Clock, Daw
+
+
+class Time:
+    def __init__(self) -> None:
+        self.t = 100.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def said(**over):
+    return {"bpm": 120.0, "ppq": 9.5, "bar": 8.0, "meter": [4, 4], "playing": True, "at": 100.0, **over}
+
+
+def following(**over) -> tuple[Clock, Daw, Time]:
+    now = Time()
+    clock, daw = Clock(100.0, now=now), Daw(now=now)
+    clock.daw = daw
+    assert daw.hear(said(**over), "plugin")
+    return clock, daw, now
+
+
+def test_a_playing_daw_gives_the_tempo_and_the_place_in_the_bar():
+    clock, _, now = following()
+    for now.t in (100.0, 100.25, 101.5):
+        clock.tick(now.t)
+        assert clock.bpm == 120.0
+        assert clock.bar() == pytest.approx((1.5 + (now.t - 100.0) * 2.0) % 4.0)
+
+
+def test_a_reading_read_earlier_is_carried_forward():
+    clock, _, _ = following(at=99.75)
+    clock.tick(100.0)
+    assert clock.bar() == pytest.approx(2.0)
+
+
+def test_a_stopped_daw_gives_the_tempo_and_leaves_the_beat():
+    clock, _, _ = following(playing=False)
+    before = clock.beat(100.0)
+    clock.tick(100.0)
+    assert clock.bpm == 120.0
+    assert clock.beat(100.0) == pytest.approx(before)
+
+
+def test_the_meter_is_the_daws_and_its_beat_value_is_what_the_clock_counts():
+    clock, _, _ = following(meter=[6, 8], ppq=9.0, bar=8.0)
+    clock.tick(100.0)
+    assert (clock.meter_words, clock.bpm) == ("6/8", 240.0)
+    assert clock.bar() == pytest.approx(2.0)
+
+
+def test_a_meter_the_clock_has_no_word_for_leaves_its_bar_alone():
+    clock, _, _ = following(meter=[13, 16], ppq=9.5)
+    clock.tick(100.0)
+    assert clock.meter_words == "4/4"
+    assert clock.beat(100.0) % 1.0 == pytest.approx(0.5)
+
+
+def test_the_trigger_lands_on_the_daws_nearest_bar():
+    clock, _, now = following()
+    clock.tick(now.t)
+    clock.trigger(now.t)
+    clock.tick(now.t)
+    assert clock.bar() == pytest.approx(1.5)
+    assert clock.beat() == pytest.approx(1.5)
+
+
+def test_a_link_is_followed_instead():
+    class Link:
+        def poll(self, t):
+            return 90.0, 0.0
+
+    clock, _, _ = following()
+    clock.link = Link()
+    clock.tick(100.0)
+    assert clock.bpm == 90.0
+
+
+def test_an_old_reading_or_a_gone_sender_lets_the_clock_run_free():
+    _, daw, now = following()
+    daw.drop("another")
+    assert daw.poll(now.t) is not None
+    now.t += Daw.STALE + 0.1
+    assert daw.poll(now.t) is None
+    now.t = 100.0
+    daw.drop("plugin")
+    assert daw.poll(now.t) is None
+
+
+@pytest.mark.parametrize("bad", [None, [], {}, said(bpm=0), said(ppq=float("nan")), said(meter=[4])])
+def test_what_is_no_reading_is_refused(bad):
+    assert not Daw().hear(bad)

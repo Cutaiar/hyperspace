@@ -4,7 +4,8 @@
   (`tempo.Clock.t`): its tempo, where the beat is in the bar, whether the beat
   light is on, the meter's beats and the beats that start a group, the tap
   burst still running and the seconds since its last tap, and the Link it
-  follows (`linkfollow.Follower.words`, and whether it is linked) or None.
+  follows (`linkfollow.Follower.words`, and whether it is linked) or None, and
+  whether it is following a DAW (`tempo.Daw`) instead.
   JSON as it stands; None where the deck has no clock.
 - **``link``** (`check`): the clock follows Rekordbox's Link session
   (``on`` true, `linkfollow.connect`, the follower watching Rekordbox's
@@ -45,6 +46,7 @@ def reading(clock: Any) -> dict[str, Any] | None:
         "taps": len(taps) if since is not None and since <= GAP else 0,
         "since_tap": since,
         "link": None if link is None else _link(link),
+        "daw": link is None and clock.daw is not None and clock.daw.poll(clock.t) is not None,
     }
 
 

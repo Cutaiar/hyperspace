@@ -62,10 +62,15 @@ while linked, it lands on the session's nearest beat — and the nudge still
 shifts the grid, now against the DJ's beat. A tap, a step or a typed BPM
 holds for one frame. While the session is silent the clock runs free from
 where it left it.
+
+**A DAW's transport** (`daw`, a `Daw`) is followed the same way while no link
+is, its bar with it: the DAW says which beat is one, and the trigger lands on
+the nearest of the DAW's bars.
 """
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Protocol
 
@@ -84,14 +89,77 @@ GROUP = TEMPO_GROUP
 
 
 class Followed(Protocol):
-    """What a clock may follow (`linkfollow.Follower`): a tempo and a beat at `t`."""
+    """What a clock may follow (`linkfollow.Follower`, `Daw`): at `t`, a tempo,
+    a beat (None: the tempo alone) and, from one that knows where bars start,
+    a meter (an index into METERS) after them."""
 
-    def poll(self, t: float) -> tuple[float, float] | None: ...
+    def poll(self, t: float) -> tuple | None: ...
 
 
 def _clamp(x, a, b):
     # tapers.clamp again — the price of importing nothing from the host
     return a if x < a else min(x, b)
+
+
+class Daw:
+    """A DAW's transport as the plugin in it sends it (`hear`), for a clock to
+    follow (`poll`).
+
+    A reading is ``{"bpm": quarter notes a minute, "ppq": the playhead in
+    quarter notes, "bar": where its bar started, in quarter notes, "meter":
+    [beats, value], "playing": bool, "at": seconds on the machine's monotonic
+    clock at "ppq"}``. ``bar`` and ``meter`` may be left out. A meter in METERS
+    is followed: the clock counts its beat value, from the DAW's bar. One that
+    is not leaves the clock's meter and bar alone, and the beat is followed in
+    quarter notes. Stopped, only the tempo and the meter are followed. A
+    reading `STALE` seconds old is none."""
+
+    STALE = 2.0      # s a reading is followed for
+    SKEW = 5.0       # s past which "at" is taken to be on another clock
+
+    def __init__(self, now=time.perf_counter):
+        self.now = now
+        self.owner = None          # who sent the reading held
+        self.got: tuple | None = None
+
+    def hear(self, said, owner=None) -> bool:
+        """Keep `said` as `owner`'s reading; False when it is not one."""
+        try:
+            bpm, ppq = float(said["bpm"]), float(said["ppq"])
+            bar = float(said.get("bar", 0.0))
+            num, den = (int(x) for x in said.get("meter", (4, 4)))
+            at, playing = float(said["at"]), said["playing"] is True
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+            return False
+        if not (all(map(math.isfinite, (bpm, ppq, bar, at))) and bpm > 0.0):
+            return False
+        heard = self.now()
+        if abs(heard - at) > self.SKEW:
+            at = heard
+        words = f"{num}/{den}"
+        meter = METERS.index(words) if words in METERS else None
+        scale = den / 4.0 if meter is not None else 1.0
+        beat = (ppq - bar if meter is not None else ppq) * scale
+        self.owner = owner
+        self.got = (bpm * scale, beat if playing else None, meter, at, heard)
+        return True
+
+    def drop(self, owner) -> None:
+        """`owner` has gone, and its reading with it."""
+        if owner == self.owner:
+            self.got = None
+
+    def poll(self, t: float) -> tuple | None:
+        """``(bpm, beat or None, meter or None)`` as of now, or None."""
+        if self.got is None:
+            return None
+        bpm, beat, meter, at, heard = self.got
+        now = self.now()
+        if now - heard > self.STALE:
+            return None
+        if beat is not None:
+            beat += (now - at) * bpm / 60.0
+        return bpm, beat, meter
 
 
 class Clock:
@@ -107,6 +175,8 @@ class Clock:
     # what the clock follows: `poll(t)` → (bpm, beat) or None. Class-level
     # so a clock from before a hot reload has it
     link: Followed | None = None
+    # the DAW's transport (`Daw`), followed while no `link` is
+    daw: Followed | None = None
 
     def __init__(self, bpm: float = 120.0, now=time.perf_counter):
         self.bpm = float(bpm)
@@ -119,23 +189,30 @@ class Clock:
 
     def tick(self, t: float) -> None:
         """Once a frame: the loop's `now`, the default `t` for everything below,
-        and the link's tempo and beat when the clock follows one."""
+        and the tempo and beat of the link, or else the DAW, when it follows one."""
         self.t = t
-        if self.link is not None:
-            got = self.link.poll(t)
+        source = self.link if self.link is not None else self.daw
+        if source is not None:
+            got = source.poll(t)
             if got is not None:
-                bpm, beat = got
-                self.follow(bpm, beat, t)
+                bpm, beat, *meter = got
+                self.follow(bpm, beat, t, *meter)
 
-    def follow(self, bpm: float, beat: float, t: float | None = None) -> None:
+    def follow(self, bpm: float, beat: float | None, t: float | None = None,
+               meter: int | None = None) -> None:
         """Take `bpm`, and put the clock's beat (nudge aside) on `beat`'s phase
-        by the shorter way round; its whole beats, so the bar, stay. A BPM
-        past the clock's range is clamped, and its phase is not followed."""
+        by the shorter way round. Its whole beats, so the bar, stay; with a
+        `meter`, `beat` counts from a bar's start, the meter is taken and the
+        bar is put on it too. A `beat` of None leaves the phase alone, as does
+        a BPM past the clock's range, which is clamped."""
         t = self._t(t)
+        if meter is not None:
+            self.set_meter(meter)
         self.set_bpm(bpm, t)
-        if self.bpm != bpm:
+        if self.bpm != bpm or beat is None:
             return
-        err = (beat - (self.beat(t) - self.nudge) + 0.5) % 1.0 - 0.5
+        span = self.beats_per_bar if meter is not None else 1.0
+        err = (beat - (self.beat(t) - self.nudge) + span / 2) % span - span / 2
         self.t0 -= err * 60.0 / self.bpm
 
     def _t(self, t: float | None) -> float:

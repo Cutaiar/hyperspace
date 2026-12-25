@@ -1157,6 +1157,13 @@ class Surface:
 
     # ---- where a client lands ----
 
+    def follow_daw(self, daw: Any) -> None:
+        """Every deck's clock follows `daw` (`tempo.Daw`) while it has no link."""
+        for deck in getattr(self.meta, "decks", None) or (self.deck,):
+            clock = getattr(deck, "clock", None)
+            if clock is not None:
+                clock.daw = daw
+
     def deck_of(self, c: Client) -> Any:
         return c.pointer.deck if c.pointer is not None else self.deck
 
