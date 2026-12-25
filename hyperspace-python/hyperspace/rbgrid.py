@@ -121,8 +121,8 @@ class Library:
             try:
                 from pyrekordbox import MasterDatabase  # type: ignore[import-not-found]
             except ImportError:
-                from pyrekordbox import (
-                    Rekordbox6Database as MasterDatabase,  # type: ignore[import-not-found]
+                from pyrekordbox import (  # type: ignore[import-not-found]
+                    Rekordbox6Database as MasterDatabase,
                 )
             for name in list(logging.root.manager.loggerDict):
                 if name.startswith("pyrekordbox"):
