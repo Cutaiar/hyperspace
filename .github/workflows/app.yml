@@ -1,0 +1,80 @@
+# Hyperspace.app and its .dmg, built on an Apple Silicon runner, checked from a
+# copy of the disk image and kept as an artifact to give someone.
+name: app
+
+on:
+  pull_request:
+    paths: &paths
+      - hyperspace-python/tools/make_dist.py
+      - hyperspace-python/tools/make_apps.py
+      - hyperspace-python/tools/dist/**
+      - hyperspace-python/uv.lock
+      - .github/workflows/app.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: hyperspace-python
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: hyperspace-python/uv.lock
+      - name: Sync
+        run: uv sync --locked --no-group hands --no-group dev
+      - name: Build
+        run: uv run --no-sync python tools/make_dist.py --out ../dist
+      - name: Install from the disk image, away from the build
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/volume" ../dist/Hyperspace.dmg
+          ditto "$RUNNER_TEMP/volume/Hyperspace.app" "$RUNNER_TEMP/installed/Hyperspace.app"
+          hdiutil detach "$RUNNER_TEMP/volume"
+          rm -rf ../dist/Hyperspace.app vendor/freenect2-shim/out native/*/out
+          brew uninstall --ignore-dependencies libfreenect libusb jpeg-turbo
+          du -sh "$RUNNER_TEMP/installed/Hyperspace.app" ../dist/Hyperspace.dmg
+          du -sh "$RUNNER_TEMP"/installed/Hyperspace.app/Contents/Resources/{lib,torch,python,app}
+      - name: Everything it carries is found
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin \
+            "$RUNNER_TEMP/installed/Hyperspace.app/Contents/MacOS/Hyperspace" "$PWD/tools/dist/smoke.py"
+      - name: Open it
+        run: |
+          app="$RUNNER_TEMP/installed/Hyperspace.app"
+          env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/Hyperspace" &
+          pid=$!
+          sleep 60
+          screencapture -x "$RUNNER_TEMP/screen.png" || true
+          ps -axo pid,command | grep -i "[h]yperspace" || true
+          cat "$RUNNER_TEMP/home/Hyperspace/app.log" || true
+          kill -0 "$pid"
+          pgrep -f "hyperspace.panelmain"
+          kill "$pid"
+          codesign --verify --deep --strict "$app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hyperspace-app-screen
+          path: ${{ runner.temp }}/screen.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperspace-app-macos
+          path: dist/Hyperspace.dmg
+          if-no-files-found: error
+          compression-level: 0
