@@ -253,14 +253,16 @@ class Sequencer(writes.Observed):
         s = (clock.beat(t) + self.shift) * spb
         cycle = self.columns(clock)
         k = self.reached(s, cycle)
+        landed = False               # a hit for a step the clock was put inside, not one it crossed
         if restart:
             # step 0's boundary is the trigger's time, and it fires this call
             # even when the float puts s a hair under 0 (the nudge folded in)
             if s > -HAIR:            # short of 0 by more: the clock is before the downbeat
                 k = max(k, 0)        # off 0, the step it is on fires alone
-            self.k_last = k - 1
+            self.k_last, landed = k - 1, k != 0
         elif jumped and self.k_last is not None:
-            self.k_last = k - 1      # the step it landed on fires, and no other
+            k = self.reached(s + HAIR, cycle)   # a loop's start, a hair short of it
+            self.k_last, landed = k - 1, True   # the step it landed on fires, and no other
         elif self.k_last is None or spb != self.last_spb:
             # first call, or a new span: start at the next boundary — one
             # exactly now counts, so a fresh clock at beat 0 fires step 0
@@ -288,7 +290,8 @@ class Sequencer(writes.Observed):
                 crossed = range(k, k + 1)
             if running:
                 for j in crossed:
-                    at = self.time_of(j, clock)
+                    # a step landed inside has no boundary that was ever played
+                    at = t if landed else self.time_of(j, clock)
                     if t_prev is not None and at < t_prev:
                         continue
                     i_step = j % length

@@ -96,7 +96,23 @@ def test_a_trigger_just_before_the_daws_bar_stamps_no_hit_in_the_future():
     fired.clear()
     clock.trigger(100.0)
     seq.step(100.0, clock, lambda *a: fired.append(a))
-    assert len(fired) == 1 and fired[0][2] <= 100.0 + 1e-9
+    assert len(fired) == 1 and fired[0][2] == 100.0
+
+
+@pytest.mark.parametrize("ppq, column", [(9.25, 2), (8.5 - 1e-9, 1)])
+def test_a_seek_fires_the_step_it_lands_on_at_that_frame(ppq, column):
+    clock, daw, now = following(ppq=10.75)
+    seq = Sequencer()
+    seq.run = True
+    seq.lanes[0].steps = [(i + 1) / 16.0 for i in range(len(seq.lanes[0].steps))]
+    fired = []
+    clock.tick(now.t)
+    seq.step(now.t, clock, lambda *a: fired.append(a))
+    fired.clear()
+    daw.hear(said(ppq=ppq), "plugin")
+    clock.tick(now.t)
+    seq.step(now.t, clock, lambda *a: fired.append(a))
+    assert [(a[2], a[3]) for a in fired] == [(now.t, (column + 1) / 16.0)]
 
 
 def test_a_loop_shorter_than_the_bar_plays_its_steps_every_pass():
