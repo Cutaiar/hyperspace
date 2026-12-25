@@ -112,6 +112,7 @@ GATE_LO, GATE_HI, GATE = 0.05, 1.0, 0.5   # a fired note's gate, in steps
 ENV_HI = 64
 REST = 0.0                   # a trigger lane rests low: a pulse is its rising edge
 STALL = 8                    # more steps than this in one call is a stall, not a slow frame
+HAIR = 1e-6          # steps; the float error a trigger's position may carry
 REALIGN = STEPS              # a jump back further than this is a re-anchor, not a nudge
 GROUP = SEQ_GROUP
 
@@ -147,6 +148,7 @@ class Sequencer(writes.Observed):
     # what it has and one from before an attribute existed gets a default
     k_last: int | None = None       # the last step boundary crossed (absolute, off the clock)
     epoch_seen: int | None = None   # the clock epoch last seen
+    jumps_seen: int = 0             # the clock's `jumps` last seen
     playhead: int | None = None     # 0..length-1 while running, else None
     pulses: tuple | list = (0.0,) * LANES   # per lane: the velocity fired this call
     shift: float = 0.0              # beats: seq.trigger's offset from the clock
@@ -238,6 +240,8 @@ class Sequencer(writes.Observed):
             self.shift = 0.0             # the global trigger re-aligns the grid to the clock
             restart = True
         self.epoch_seen = epoch
+        jumps = getattr(clock, "jumps", 0)
+        jumped, self.jumps_seen = jumps != self.jumps_seen, jumps
         running = bool(self.run)
         # after the epoch: a held restart is the later word. While stopped
         # it stays held — a restart then play puts step 0 on the frame that
@@ -249,10 +253,16 @@ class Sequencer(writes.Observed):
         s = (clock.beat(t) + self.shift) * spb
         cycle = self.columns(clock)
         k = self.reached(s, cycle)
+        landed = False               # a hit for a step the clock was put inside, not one it crossed
         if restart:
             # step 0's boundary is the trigger's time, and it fires this call
             # even when the float puts s a hair under 0 (the nudge folded in)
-            self.k_last, k = -1, max(k, 0)
+            if s > -HAIR:            # short of 0 by more: the clock is before the downbeat
+                k = max(k, 0)        # off 0, the step it is on fires alone
+            self.k_last, landed = k - 1, k != 0
+        elif jumped and self.k_last is not None:
+            k = self.reached(s + HAIR, cycle)   # a loop's start, a hair short of it
+            self.k_last, landed = k - 1, True   # the step it landed on fires, and no other
         elif self.k_last is None or spb != self.last_spb:
             # first call, or a new span: start at the next boundary — one
             # exactly now counts, so a fresh clock at beat 0 fires step 0
@@ -280,7 +290,8 @@ class Sequencer(writes.Observed):
                 crossed = range(k, k + 1)
             if running:
                 for j in crossed:
-                    at = self.time_of(j, clock)
+                    # a step landed inside has no boundary that was ever played
+                    at = t if landed else self.time_of(j, clock)
                     if t_prev is not None and at < t_prev:
                         continue
                     i_step = j % length

@@ -150,6 +150,9 @@ def block(panel) -> None:
 
 LINK = "tempo.link"   # the row's imgui id: the link is no param
 LINK_WORDS = "Link to Rekordbox"
+DAW_WORDS = "Following the DAW"
+DAW_TIP = ("The DAW's plugin drives the tempo, and the bar while it plays; its Send tempo "
+           "switch stops it. Click to follow Rekordbox instead.")
 LINK_TIP = ("Follow Rekordbox's tempo and beat. In Rekordbox (Performance mode) turn on "
             "the global LINK button, and LINK on the deck that sets the tempo. Nothing "
             "here changes Rekordbox's tempo. Linked, one still says which beat is bar 1.")
@@ -161,7 +164,9 @@ LINKED_TIP = ("{words}. Rekordbox's tempo and beat drive the clock; one puts bar
 def link_words(t: dict[str, Any]) -> str:
     """The link row's words, from a clock's reading `t`: the offer, or what the link hears."""
     link = t["link"]
-    return LINK_WORDS if link is None else link["words"]
+    if link is None:
+        return DAW_WORDS if t.get("daw") else LINK_WORDS
+    return link["words"]
 
 
 def linked(t: dict[str, Any]) -> bool:
@@ -185,7 +190,8 @@ def link_row(panel, width: float) -> None:
         client.send(Command("link", args={"on": free}),
                     label=LINK_WORDS if free else "Unlink from Rekordbox")
     if imgui.is_item_hovered():
-        ui.tooltip(LINK_TIP if free else LINKED_TIP.format(words=words))
+        ui.tooltip((DAW_TIP if t.get("daw") else LINK_TIP) if free
+                   else LINKED_TIP.format(words=words))
 
 
 # ---------------------------------------------------------------- the pad

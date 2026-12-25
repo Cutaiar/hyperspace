@@ -47,6 +47,16 @@ them, so switches are automated like anything else. Clicking one sets it.
 Reopening the project loads its last patch, with its slots and values. This
 replaces what Hyperspace is showing (one undo on the panel brings that back).
 
+### Tempo
+
+With **Send tempo** on (bottom right, on unless you turn it off), Hyperspace's
+clock takes the project's tempo and time signature, and while the DAW plays,
+its beat and bar, so bar 1 needs no trigger. Press Hyperspace's trigger to pick
+which bar a longer pattern starts on. Unlink from Rekordbox first: a link wins.
+While the DAW is not processing the plugin, Hyperspace's clock runs free. If
+yours stops processing idle plugins (FL Studio's **Smart disable**), turn that
+off for Hyperspace, or tempo changes made while stopped are not seen.
+
 ### The window
 
 - **Drag a slot's dial**, or click its switch, to move it. Hold Shift for small moves.
@@ -65,7 +75,7 @@ replaces what Hyperspace is showing (one undo on the panel brings that back).
   one**; nothing changes until it is pressed, or the first goes. The one that
   takes over loads its own project's patch.
 - Real time only: an offline bounce renders no visuals, and moves none.
-- The DAW's tempo and sound are not sent to Hyperspace.
+- The DAW's sound is not sent to Hyperspace.
 - Automation of a flat line that never moves is not seen as a move: nudge the
   slot's dial, or give the clip a first point at another value.
 

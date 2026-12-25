@@ -170,6 +170,14 @@ struct Window : juce::AudioProcessorEditorHostContext
 };
 static std::unique_ptr<Window> window;
 
+/** The host's transport, as its last block had it. */
+struct Head : juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override { return now; }
+    PositionInfo now;
+};
+static Head head;
+
 static juce::var run (hs::Processor& p, const juce::StringArray& a)
 {
     const auto verb = a[0];
@@ -182,6 +190,19 @@ static juce::var run (hs::Processor& p, const juce::StringArray& a)
         p.choosePatch (a[1].getIntValue());
     else if (verb == "offline")
         p.setNonRealtime (a[1] == "on");
+    else if (verb == "block") // block <bpm> <ppq> <bar ppq> <beats> <value> playing|stopped: one audio block
+    {
+        head.now.setBpm (a[1].getDoubleValue());
+        head.now.setPpqPosition (a[2].getDoubleValue());
+        head.now.setPpqPositionOfLastBarStart (a[3].getDoubleValue());
+        head.now.setTimeSignature (juce::AudioPlayHead::TimeSignature { a[4].getIntValue(), a[5].getIntValue() });
+        head.now.setIsPlaying (a[6] == "playing");
+        p.setPlayHead (&head);
+        juce::AudioBuffer<float> sound (2, 512);
+        juce::MidiBuffer midi;
+        sound.clear();
+        p.processBlock (sound, midi);
+    }
     else if (verb == "map")
         p.link().map (slot, a[2]);
     else if (verb == "unmap")
