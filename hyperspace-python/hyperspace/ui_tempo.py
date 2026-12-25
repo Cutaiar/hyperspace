@@ -150,12 +150,13 @@ def block(panel) -> None:
 
 LINK = "tempo.link"   # the row's imgui id: the link is no param
 LINK_WORDS = "Link to Rekordbox"
-LINK_TIP = ("Follow Rekordbox's tempo and beat. In Rekordbox (Performance mode) turn on "
-            "the global LINK button, and LINK on the deck that sets the tempo. Nothing "
-            "here changes Rekordbox's tempo. Linked, one still says which beat is bar 1.")
-LINKED_TIP = ("{words}. Rekordbox's tempo and beat drive the clock; one puts bar 1 on the "
-              "nearest beat, nudge shifts the grid against it. Click to unlink: the clock "
-              "runs free from where it is.")
+LINK_TIP = ("Follow Rekordbox's tempo and beat, read off its window: macOS asks for "
+            "Accessibility permission. Away from macOS it follows Rekordbox over Link "
+            "instead (LINK on, globally and on the deck). Nothing here changes Rekordbox. "
+            "Linked, one still says which beat is bar 1.")
+LINKED_TIP = ("{words}. Rekordbox drives the clock; one puts bar 1 on the nearest beat, "
+              "nudge shifts the grid against it. Click to unlink: the clock runs free "
+              "from where it is.")
 
 
 def link_words(t: dict[str, Any]) -> str:

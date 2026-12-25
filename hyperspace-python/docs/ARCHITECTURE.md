@@ -1996,10 +1996,27 @@ the bpm slider and nudge − / + when selected (`ui_tempo.view`). `lfo.trigger` 
 (bindings, the APC's map and ⇧B name it) and is registered per deck, since
 it also restarts that deck's synced LFOs.
 
-**Linked to Rekordbox** (`linkfollow.py`). The link row under the tempo
-block (`ui_tempo.link_row`) puts a `linkfollow.Follower` on the clock
-(`Clock.link`, `linkfollow.connect`) and takes it off again
-(`disconnect`). The follower is an Ableton Link listener that never
+**Linked to Rekordbox.** The link row under the tempo block
+(`ui_tempo.link_row`) puts a `tempo.Followed` on the clock (`Clock.link`)
+and takes it off again (`linkfollow.disconnect`). On macOS it is
+`rekordboxfollow.Follower`, which reads Rekordbox's window; elsewhere
+`linkfollow.Follower`, an Ableton Link listener.
+
+The window reader is three leaves and the follower. `rbscreen` walks the
+accessibility tree and finds each deck's fields by Rekordbox's tooltips and
+tree order (read only: no AX action or value set). `rbgrid` finds a track by
+title in a temporary copy of `master.db` (the ANLZ files by path where that
+cannot be read), parses its beatgrid and fits the playhead to the changes of
+the 0.1 s elapsed text. `rekordboxfollow` runs a thread that reads every deck
+each `SLOW_S` and the followed deck's elapsed time at `FAST_HZ`, and keeps the
+last answer for `poll`: the deck's BPM, and the beat under the fitted
+playhead, or None where there is no grid or no good fit, which leaves the
+clock's phase alone. It follows the deck it already follows while that plays,
+else the first that does. A reading `STALE_S` old is none. Reading needs
+Accessibility permission; without it the row says so.
+`tools/rekordbox_ax_spike.py` measures the same reader and fit on a Mac.
+
+**The Link listener** (`linkfollow.py`) never
 announces itself: it joins Link's multicast group (224.76.78.75:20808)
 on the loopback and the default interface beside every Link app on the
 computer, keeps the peers it hears until their TTL or bye-bye, and pings
@@ -2017,7 +2034,9 @@ tap or typed tempo holds one frame, and a BPM past `BPM_LO`–`BPM_HI` is
 clamped and its phase not followed. A follow is no trigger (`epoch` is
 unmoved). Silent, the clock runs free at the last tempo and phase. The
 link is no param: it is not saved, learned or undone
-(`tests/modulators/test_link_follow.py`, `tests/panel/test_tempo_block.py`).
+(`tests/modulators/test_link_follow.py`,
+`tests/modulators/test_rekordbox_follow.py`,
+`tests/panel/test_tempo_block.py`).
 
 `lfo.LFOs` is a modulator bank (`modbank.Bank`, plan 31): **a new patch
 has none** (`LFOs.FRESH`; `LoadedPatch.new` and the default patch write

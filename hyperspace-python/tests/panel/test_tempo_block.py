@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from imgui_bundle import imgui
 
-from hyperspace import idle_lights, linkfollow, ui_graph, ui_tempo
+from hyperspace import idle_lights, linkfollow, rekordboxfollow, ui_graph, ui_tempo
 from hyperspace.surface.tempo import reading
 from hyperspace.tempo import GAP, METERS, Clock
 
@@ -151,6 +151,7 @@ def test_the_link_row_links_the_clock_says_what_it_hears_and_unlinks(pane,  # no
         made.append(real(sockets=(None, None)))
         return made[-1]
 
+    monkeypatch.setattr(rekordboxfollow, "available", lambda: False)
     monkeypatch.setattr(linkfollow, "Follower", follower)
     monkeypatch.setattr(idle_lights, "AppWatch", lambda names: None)
     pad, row = d.rects[ui_tempo.TAP], d.rects[ui_tempo.LINK]

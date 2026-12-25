@@ -84,9 +84,10 @@ GROUP = TEMPO_GROUP
 
 
 class Followed(Protocol):
-    """What a clock may follow (`linkfollow.Follower`): a tempo and a beat at `t`."""
+    """What a clock may follow (`linkfollow.Follower`, `rekordboxfollow.Follower`):
+    at `t`, a tempo and a beat (None: the tempo alone)."""
 
-    def poll(self, t: float) -> tuple[float, float] | None: ...
+    def poll(self, t: float) -> tuple[float, float | None] | None: ...
 
 
 def _clamp(x, a, b):
@@ -127,13 +128,14 @@ class Clock:
                 bpm, beat = got
                 self.follow(bpm, beat, t)
 
-    def follow(self, bpm: float, beat: float, t: float | None = None) -> None:
+    def follow(self, bpm: float, beat: float | None, t: float | None = None) -> None:
         """Take `bpm`, and put the clock's beat (nudge aside) on `beat`'s phase
-        by the shorter way round; its whole beats, so the bar, stay. A BPM
-        past the clock's range is clamped, and its phase is not followed."""
+        by the shorter way round; its whole beats, so the bar, stay. A `beat`
+        of None leaves the phase alone, as does a BPM past the clock's range,
+        which is clamped."""
         t = self._t(t)
         self.set_bpm(bpm, t)
-        if self.bpm != bpm:
+        if self.bpm != bpm or beat is None:
             return
         err = (beat - (self.beat(t) - self.nudge) + 0.5) % 1.0 - 0.5
         self.t0 -= err * 60.0 / self.bpm

@@ -1,0 +1,174 @@
+"""Following Rekordbox off its window: the layout, the grid, the followed deck
+and what the clock takes from it."""
+
+import struct
+
+import pytest
+
+from hyperspace import rbgrid, rbscreen, rekordboxfollow, tempo
+from hyperspace.rekordboxfollow import Deck, Follower, Unreadable
+
+
+class Time:
+    def __init__(self):
+        self.t = 100.0
+
+    def __call__(self):
+        return self.t
+
+
+class Screen:
+    """Two decks whose elapsed time runs as a 0.1 s display would show it."""
+
+    def __init__(self, now):
+        self.now = now
+        self.decks_ = {0: {"title": "one", "bpm": 120.0, "since": None, "from": 0.0}}
+
+    def play(self, d, title="one", bpm=120.0, at=0.0):
+        self.decks_[d] = {"title": title, "bpm": bpm, "since": self.now(), "from": at}
+
+    def stop(self, d):
+        deck = self.decks_[d]
+        deck["from"], deck["since"] = self.elapsed(d), None
+
+    def elapsed(self, d):
+        deck = self.decks_[d]
+        run = 0.0 if deck["since"] is None else self.now() - deck["since"]
+        return int((deck["from"] + run) * 10 + 1e-6) / 10
+
+    def decks(self):
+        return {d: Deck(v["title"], v["bpm"], self.elapsed(d), 300.0)
+                for d, v in self.decks_.items()}
+
+
+class Track:
+    anlz = "grid"
+
+
+class Library:
+    def find(self, title, length_s=None):
+        return [] if title == "unknown" else [Track()]
+
+    def close(self):
+        pass
+
+
+# a beat every half second from 0.25 s: 120 BPM
+GRID = rbgrid.Grid([0.25 + 0.5 * i for i in range(600)], [1 + i % 4 for i in range(600)],
+                   [120.0] * 600)
+
+
+@pytest.fixture
+def rig(monkeypatch):
+    monkeypatch.setattr(rbgrid, "parse_anlz", lambda path: (GRID, None))
+    now = Time()
+    screen = Screen(now)
+    follower = Follower(screen=lambda: screen, library=Library, now=now, start=False)
+
+    def run(seconds):
+        for _ in range(int(seconds * 71)):
+            now.t += 1 / 71
+            follower.step()
+
+    return now, screen, follower, run
+
+
+def test_a_playing_deck_gives_its_tempo_and_the_beat_under_its_playhead(rig):
+    now, screen, follower, run = rig
+    screen.play(0, at=10.0)
+    run(5)
+    bpm, beat = follower.poll(now.t)
+    assert bpm == 120.0
+    truth = (10.0 + (now.t - screen.decks_[0]["since"]) - 0.25) / 0.5
+    assert abs((beat - truth + 0.5) % 1.0 - 0.5) < 0.1
+    assert follower.words() == "Deck 1 · 120.00"
+
+
+def test_a_track_with_no_grid_gives_its_tempo_alone(rig):
+    now, screen, follower, run = rig
+    screen.play(0, title="unknown", bpm=128.0)
+    run(3)
+    assert follower.poll(now.t) == (128.0, None)
+    assert follower.words() == "Deck 1 · 128.00 · tempo only"
+
+
+def test_the_followed_deck_is_kept_until_it_stops(rig):
+    now, screen, follower, run = rig
+    screen.play(0)
+    run(2)
+    screen.play(1, title="two", bpm=130.0)
+    run(2)
+    assert follower.poll(now.t)[0] == 120.0
+    screen.stop(0)
+    run(2)
+    assert follower.poll(now.t)[0] == 130.0 and follower.words().startswith("Deck 2")
+
+
+def test_nothing_playing_is_nothing_to_follow(rig):
+    now, screen, follower, run = rig
+    screen.play(0)
+    run(2)
+    screen.stop(0)
+    run(2)
+    assert follower.poll(now.t) is None and not follower.linked
+    assert follower.words() == "Play a deck"
+
+
+def test_an_unreadable_rekordbox_is_said_and_tried_again():
+    now, tries = Time(), []
+
+    def screen():
+        tries.append(now.t)
+        raise Unreadable(rekordboxfollow.NOT_ALLOWED)
+
+    follower = Follower(screen=screen, now=now, start=False)
+    follower.step()
+    follower.step()
+    assert follower.words() == "Allow Accessibility access" and len(tries) == 1
+    now.t += rekordboxfollow.RETRY_S
+    follower.step()
+    assert len(tries) == 2 and follower.poll(now.t) is None
+
+
+def test_the_clock_takes_a_tempo_with_no_beat_and_keeps_its_phase():
+    now = Time()
+    clock = tempo.Clock(120.0, now=now)
+    now.t += 1.3
+    before = clock.beat(now.t)
+    clock.follow(128.0, None, now.t)
+    assert clock.bpm == 128.0 and clock.beat(now.t) == pytest.approx(before)
+
+
+def test_a_grid_is_read_from_an_anlz_file(tmp_path):
+    beats = [(1 + i % 4, 12800, 100 + 469 * i) for i in range(8)]
+    body = struct.pack(">III", 0, 0x00080000, len(beats))
+    body += b"".join(struct.pack(">HHI", *b) for b in beats)
+    tag = b"PQTZ" + struct.pack(">II", 24, 12 + len(body)) + body
+    path = tmp_path / "ANLZ0000.DAT"
+    path.write_bytes(b"PMAI" + struct.pack(">II", 12, 12 + len(tag)) + tag)
+    grid, _ = rbgrid.parse_anlz(path)
+    assert grid.times_s[:2] == [0.1, 0.569] and grid.bpms[0] == 128.0
+    assert grid.beat_in_bar[:5] == [1, 2, 3, 4, 1]
+
+
+def _nodes():
+    """A one-deck window, flat, as Rekordbox draws a loaded deck."""
+    rows = [("AXStaticText", "My Track", None, (400, 18)),
+            ("AXStaticText", "8A", "Key:", (30, 12)),
+            ("AXButton", None, "Key Sync:", None),
+            ("AXStaticText", "-03:00", None, None), ("AXStaticText", ".4", None, None),
+            ("AXStaticText", "01:02", None, None), ("AXStaticText", ".5", None, None),
+            ("AXButton", None, "Sync Master:", None),
+            ("AXTextArea", "124.00", "Deck BPM display:", (90, 24)),
+            ("AXStaticText", "+", None, None), ("AXStaticText", "1.5", None, None),
+            ("AXStaticText", "%", None, None), ("AXStaticText", "± 6", None, None)]
+    return [rbscreen.Node(i, (i,), role, None, value, hlp, size)
+            for i, (role, value, hlp, size) in enumerate(rows)]
+
+
+def test_a_decks_fields_are_found_and_parsed():
+    layout = rbscreen.build_layout(_nodes())
+    vals = {(d, name): n.value for d, name, n in layout.poll_set()}
+    s = rbscreen.deck_state(vals, 0)
+    assert (s["title"], s["bpm"], s["tempo_pct"]) == ("My Track", 124.0, 1.5)
+    assert s["elapsed_s"] == pytest.approx(62.5) and s["remaining_s"] == pytest.approx(180.4)

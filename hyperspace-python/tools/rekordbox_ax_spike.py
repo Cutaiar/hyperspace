@@ -10,14 +10,13 @@ the track's own beatgrid (its ANLZ analysis file) lands on the beat.
 Strictly a reader. It never performs an AX action, never sets an AX value,
 never sends a key or a click, and never opens Rekordbox's database or
 analysis files for writing: the library is read from a copy of
-``master.db`` (and its WAL) made in a temporary folder. It imports nothing
-from the app except, with ``phase --link``, the Ableton Link listener
-``hyperspace.linkfollow``, which never announces itself.
+``master.db`` (and its WAL) made in a temporary folder. The reading, the
+beatgrid and the playhead fit are the app's own (`hyperspace.rbscreen`,
+`hyperspace.rbgrid`); this measures them.
 
-Run from ``hyperspace-python/`` with throwaway extras::
+Run from ``hyperspace-python/``::
 
-    uv run --with pyobjc-framework-ApplicationServices --with pyrekordbox \\
-        python tools/rekordbox_ax_spike.py <command> [--out DIR] ...
+    uv run python tools/rekordbox_ax_spike.py <command> [--out DIR] ...
 
 Commands:
 
@@ -45,30 +44,36 @@ import csv
 import ctypes
 import ctypes.util
 import json
-import logging
 import math
-import re
-import shutil
 import statistics
 import struct
-import subprocess
 import sys
-import tempfile
 import time
-from collections import deque
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 from itertools import pairwise
 from pathlib import Path
 
-RB_ROOT = Path.home() / "Library" / "Pioneer" / "rekordbox"
-RB_SHARE = RB_ROOT / "share"
-USBANLZ = RB_SHARE / "PIONEER" / "USBANLZ"
-PROCESS = "rekordbox"
-WALK_ATTRS = ["AXRole", "AXTitle", "AXValue", "AXHelp", "AXSize", "AXChildren"]
-K_AX_ERROR_INVALID_ELEMENT = -25202
-K_AX_ERROR_CANNOT_COMPLETE = -25204
-K_AX_ERROR_NO_VALUE = -25212
-
+from hyperspace.rbgrid import (
+    Grid,
+    Library,
+    PlayheadFit,
+    linfit,
+    parse_anlz,
+)
+from hyperspace.rbscreen import (
+    AX,
+    DECK_BUTTONS,
+    K_AX_ERROR_INVALID_ELEMENT,
+    LOCATORS,
+    Layout,
+    Reader,
+    WindowGone,
+    _clock,
+    _text,
+    deck_state,
+    discover_layout,
+    rekordbox_pid,
+)
 
 # ---------------------------------------------------------------- statistics
 
@@ -92,16 +97,33 @@ def summary(xs, scale=1.0, digits=3):
             "p95": r(pct(xs, 95)), "max": r(max(xs)), "mean": r(statistics.fmean(xs))}
 
 
-def linfit(xs, ys):
-    """Least-squares y = a + b·x; (a, b, residuals). Needs two distinct xs."""
-    n = len(xs)
-    mx, my = sum(xs) / n, sum(ys) / n
-    sxx = sum((x - mx) ** 2 for x in xs)
-    if sxx <= 0:
-        return my, 0.0, [y - my for y in ys]
-    b = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
-    a = my - b * mx
-    return a, b, [y - (a + b * x) for x, y in zip(xs, ys)]
+def grid_summary(g: Grid) -> dict:
+    iv = [b - a for a, b in pairwise(g.times_s)]
+    return {"beats": len(g.times_s),
+            "first_beat_s": round(g.times_s[0], 4) if g.times_s else None,
+            "last_beat_s": round(g.times_s[-1], 4) if g.times_s else None,
+            "bpm_min": min(g.bpms) if g.bpms else None,
+            "bpm_max": max(g.bpms) if g.bpms else None,
+            "variable_tempo": len(set(g.bpms)) > 1,
+            "interval_ms": summary(iv, 1e3, 2)}
+
+
+def running_pid() -> int:
+    pid = rekordbox_pid()
+    if pid is None:
+        sys.exit("Rekordbox is not running (no process named 'rekordbox')")
+    return pid
+
+
+def open_ax(pid: int) -> AX:
+    try:
+        axr = AX(pid)
+    except ImportError:
+        sys.exit("needs pyobjc-framework-ApplicationServices (a macOS dependency of the app)")
+    if not axr.trusted:
+        print("warning: this process is not trusted for Accessibility; reads will fail",
+              file=sys.stderr)
+    return axr
 
 
 # ---------------------------------------------------------------- CPU
@@ -154,680 +176,9 @@ class CpuMeter:
 
 # ---------------------------------------------------------------- Accessibility
 
-def ax():
-    """The ApplicationServices module, or exit with the command that provides it."""
-    try:
-        import ApplicationServices as AS
-    except ImportError:
-        sys.exit("needs pyobjc-framework-ApplicationServices: "
-                 "uv run --with pyobjc-framework-ApplicationServices ...")
-    return AS
-
-
-def rekordbox_pid() -> int:
-    out = subprocess.run(["pgrep", "-x", PROCESS], capture_output=True, text=True, check=False).stdout.split()
-    if not out:
-        sys.exit("Rekordbox is not running (no process named 'rekordbox')")
-    return int(out[0])
-
-
-@dataclass
-class Node:
-    """One element of the window, flattened in pre-order."""
-    index: int                    # position in the flat pre-order list
-    path: tuple                   # child indices from the window
-    role: str | None
-    title: str | None
-    value: str | None
-    help: str | None              # first line of AXHelp (Rekordbox's tooltip)
-    size: tuple | None            # (w, h) points
-    ref: object = field(repr=False, default=None)
-
-    def sig(self) -> dict:
-        return {"index": self.index, "path": list(self.path), "role": self.role,
-                "title": self.title, "value": self.value, "help": self.help,
-                "size": list(self.size) if self.size else None}
-
-
-class AX:
-    """Read-only access to one process's accessibility tree."""
-
-    def __init__(self, pid: int):
-        self.AS = ax()
-        self.pid = pid
-        if not self.AS.AXIsProcessTrusted():
-            print("warning: this process is not trusted for Accessibility; reads will fail",
-                  file=sys.stderr)
-        self.app = self.AS.AXUIElementCreateApplication(pid)
-        from CoreFoundation import CFEqual, CFGetTypeID
-        self._typeid, self.equal = CFGetTypeID, CFEqual
-        self._axvalue_typeid = self.AS.AXValueGetTypeID()
-
-    def get(self, el, attr):
-        """(error, value) of one attribute; value None on error."""
-        err, v = self.AS.AXUIElementCopyAttributeValue(el, attr, None)
-        return err, (v if err == 0 else None)
-
-    def value(self, el):
-        """(error, AXValue as text). A button with no value reads ('', no-value error)."""
-        err, v = self.AS.AXUIElementCopyAttributeValue(el, "AXValue", None)
-        if err == 0:
-            return 0, _text(v)
-        return err, None
-
-    def many(self, el, attrs):
-        """Several attributes in one call; an attribute it lacks comes back None."""
-        err, vals = self.AS.AXUIElementCopyMultipleAttributeValues(el, attrs, 0, None)
-        if err != 0 or vals is None:
-            return err, [None] * len(attrs)
-        return 0, [self._clean(v) for v in vals]
-
-    def _clean(self, v):
-        if v is not None and self._typeid(v) == self._axvalue_typeid:
-            t = self.AS.AXValueGetType(v)
-            if t == self.AS.kAXValueAXErrorType:
-                return None
-            if t == self.AS.kAXValueCGSizeType:
-                ok, s = self.AS.AXValueGetValue(v, t, None)
-                return (round(s.width), round(s.height)) if ok else None
-            if t == self.AS.kAXValueCGPointType:
-                ok, p = self.AS.AXValueGetValue(v, t, None)
-                return (round(p.x), round(p.y)) if ok else None
-        return v
-
-    def window(self):
-        """Rekordbox's main window: the largest AXWindow titled 'rekordbox'.
-
-        Raises `WindowGone` when the application lists no AXWindow at all.
-        Rekordbox has been seen in that state with its window on screen: the
-        application then reports itself as its own window and child, so a
-        walk from it never ends.
-        """
-        err, wins = self.get(self.app, "AXWindows")
-        if err or not wins:
-            raise WindowGone(f"no windows (AX error {err}); is Accessibility allowed?")
-        best, area = None, -1
-        roles = []
-        for w in wins:
-            _, (role, title, size) = self.many(w, ["AXRole", "AXTitle", "AXSize"])
-            roles.append(_text(role))
-            if role != "AXWindow":
-                continue
-            a = size[0] * size[1] if size else 0
-            if (title or "").lower().startswith("rekordbox") and a > area:
-                best, area = w, a
-        if best is None:
-            raise WindowGone(
-                f"Rekordbox lists no AXWindow (its windows report roles {roles}). Its "
-                "accessibility tree has lost the main window; a dialog or menu left open, "
-                "or Rekordbox's own state, can do this. Close any dialog in Rekordbox and run again.")
-        return best
-
-    def walk(self, max_depth=48) -> list[Node]:
-        """Every element under the main window, pre-order, one IPC per element.
-        An element that is the application, or deeper than `max_depth`, is not entered."""
-        nodes: list[Node] = []
-
-        def visit(el, path):
-            _, (role, title, val, hlp, size, kids) = self.many(el, WALK_ATTRS)
-            nodes.append(Node(len(nodes), path, _text(role), _text(title), _text(val),
-                              (_text(hlp) or "").split("\n")[0] or None, size, el))
-            if role == "AXApplication" or len(path) >= max_depth:
-                return
-            for i, k in enumerate(kids or ()):
-                visit(k, path + (i,))
-
-        visit(self.window(), ())
-        return nodes
-
-
-class WindowGone(RuntimeError):
-    """Rekordbox's accessibility tree shows no main window."""
-
-
-def _text(v):
-    if v is None:
-        return None
-    if isinstance(v, bool):
-        return "1" if v else "0"
-    return str(v)
-
-
-# ---------------------------------------------------------------- layout
-
-DECK_TEXT = ("title", "info_0", "info_1", "key", "remaining", "remaining_tenths",
-             "elapsed", "elapsed_tenths", "bpm", "tempo", "tempo_range")
-DECK_BUTTONS = ("beat_sync", "key_sync", "master", "play", "master_tempo", "tempo_mode", "quantize")
-HELP = {  # first line of Rekordbox's tooltip → field
-    "Key:": "key", "Beat Sync:": "beat_sync", "Key Sync:": "key_sync",
-    "Sync Master:": "master", "PLAY/PAUSE:": "play", "Master Tempo:": "master_tempo",
-    "Switch ABSOLUTE / RELATIVE / INTERNAL mode.": "tempo_mode", "Quantize:": "quantize",
-}
-GLOBAL_HELP = {
-    "CROSSFADER:": "crossfader", "Channel Fader:": "channel_fader",
-    "CROSSFADER Assign button:": "xfader_assign", "Trim knob:": "trim",
-    "Enable/disable Ableton Link.": "link", "Sampler BPM:": "sampler_bpm",
-    "Change layout:": "layout",
-}
-LOCATORS = {
-    "title": "AXStaticText, height 16–20, width ≥ 300, the nearest such before a 'Key:' text",
-    "header block": "from the title to the deck's 'Sync Master:' button (else the next '%')",
-    "info_*": "AXStaticTexts with no tooltip between the title and the 'Key:' text, in order",
-    "key": "AXStaticText whose AXHelp starts 'Key:'",
-    "remaining": "after 'Key Sync:', the AXStaticText whose value looks like '-MM:SS'",
-    "remaining_tenths": "the AXStaticText '.N' right after remaining",
-    "elapsed": "after remaining, the AXStaticText whose value looks like 'MM:SS'",
-    "elapsed_tenths": "the AXStaticText '.N' right after elapsed",
-    "bpm": "before the k-th '%' text, the one whose AXHelp is 'Deck BPM display:' (a loaded "
-           "deck's AXTextArea), else the AXStaticText of height ≥ 18 nearest before it",
-    "tempo": "the AXStaticTexts between bpm and '%', joined (sign and number)",
-    "tempo_range": "the AXStaticText right after '%' ('± N')",
-    "buttons": "AXButton by the first line of AXHelp: " + ", ".join(HELP),
-    "deck order": "k-th header block pairs with k-th BPM block, in tree order; "
-                  "screen positions are not used (deck 2 reports deck 1's)",
-}
-REMAINING = re.compile(r"^-\d+:\d\d$")
-ELAPSED = re.compile(r"^\d+:\d\d$")
-TENTHS = re.compile(r"^\.\d$")
-
-
-@dataclass
-class Layout:
-    """Where each deck's fields sit in a flat walk, and what was not found."""
-    decks: list[dict]                       # field → Node, one dict per deck
-    globals: dict                           # field → Node or [Node]
-    missing: list[str]
-    nodes: list[Node]
-
-    def poll_set(self, decks=None, extras=False):
-        """[(deck, field, Node)] read on every poll."""
-        out = []
-        for d, fields in enumerate(self.decks):
-            if decks is not None and d not in decks:
-                continue
-            for name, n in fields.items():
-                if isinstance(n, list):
-                    out += [(d, f"{name}_{i}", x) for i, x in enumerate(n)]
-                else:
-                    out.append((d, name, n))
-        if extras:
-            for name, n in self.globals.items():
-                if isinstance(n, list):
-                    out += [(-1, f"{name}_{i}", x) for i, x in enumerate(n)]
-                else:
-                    out.append((-1, name, n))
-        return out
-
-
-def build_layout(nodes: list[Node]) -> Layout:
-    texts = [n for n in nodes if n.role == "AXStaticText"]
-    missing: list[str] = []
-
-    # header blocks: anchored on each 'Key:' text
-    keys = [n for n in nodes if n.role == "AXStaticText" and n.help == "Key:"]
-    headers = []
-    for k, key in enumerate(keys):
-        nxt = keys[k + 1].index if k + 1 < len(keys) else len(nodes)
-        end = next((n.index + 1 for n in nodes[key.index:nxt]
-                    if n.role == "AXButton" and n.help == "Sync Master:"), None)
-        if end is None:
-            end = next((t.index for t in texts if t.index > key.index and (t.value or "").strip() == "%"), nxt)
-        nxt = min(nxt, end)
-        title = next((t for t in reversed(texts) if t.index < key.index and t.size
-                      and 16 <= t.size[1] <= 20 and t.size[0] >= 300), None)
-        start = title.index if title else key.index
-        block = nodes[start:nxt]
-        f: dict = {}
-        if title:
-            f["title"] = title
-        else:
-            missing.append(f"deck {k + 1}: title")
-        infos = [t for t in block if t.role == "AXStaticText" and not t.help
-                 and t.index < key.index and t is not title]
-        for i, t in enumerate(infos[:2]):
-            f[f"info_{i}"] = t
-        f["key"] = key
-        after = []
-        for n in block:
-            fld = HELP.get(n.help or "")
-            if fld and n.role == "AXButton" and fld not in f:
-                f[fld] = n
-            if n.role == "AXStaticText" and n.index > key.index and not n.help:
-                after.append(n)
-        for i, n in enumerate(after):
-            v = n.value or ""
-            nxt_t = after[i + 1] if i + 1 < len(after) else None
-            if REMAINING.match(v) and "remaining" not in f:
-                f["remaining"] = n
-                if nxt_t is not None and TENTHS.match(nxt_t.value or ""):
-                    f["remaining_tenths"] = nxt_t
-            elif ELAPSED.match(v) and "elapsed" not in f:
-                f["elapsed"] = n
-                if nxt_t is not None and TENTHS.match(nxt_t.value or ""):
-                    f["elapsed_tenths"] = nxt_t
-        headers.append(f)
-
-    # BPM blocks: anchored on each '%' text
-    # (a loaded deck's BPM readout is an AXTextArea whose tooltip is
-    # 'Deck BPM display:'; an empty deck's is an AXStaticText)
-    readable = [n for n in nodes if n.role in ("AXStaticText", "AXTextArea")]
-    pcts = [t for t in texts if (t.value or "").strip() == "%"]
-    bpms = []
-    for k, p in enumerate(pcts):
-        f = {}
-        before = [t for t in readable if p.index - 8 <= t.index < p.index]
-        big = next((t for t in reversed(before) if t.help == "Deck BPM display:"), None) \
-            or next((t for t in reversed(before) if t.size and t.size[1] >= 18), None)
-        if big is None:
-            missing.append(f"deck {k + 1}: bpm")
-        else:
-            f["bpm"] = big
-            f["tempo"] = [t for t in before if t.index > big.index]
-        rng = next((t for t in texts if t.index > p.index), None)
-        if rng is not None and "±" in (rng.value or ""):
-            f["tempo_range"] = rng
-        nxt = pcts[k + 1].index if k + 1 < len(pcts) else len(nodes)
-        for n in nodes[p.index:nxt]:
-            fld = HELP.get(n.help or "")
-            if fld and n.role == "AXButton" and fld not in f:
-                f[fld] = n
-        bpms.append(f)
-
-    if len(headers) != len(bpms):
-        missing.append(f"header blocks ({len(headers)}) and BPM blocks ({len(bpms)}) differ in number")
-    decks = []
-    for k in range(max(len(headers), len(bpms))):
-        d = {}
-        d.update(headers[k] if k < len(headers) else {})
-        for name, n in (bpms[k] if k < len(bpms) else {}).items():
-            d.setdefault(name, n)
-        for name in DECK_TEXT + DECK_BUTTONS:
-            if name.startswith("info_"):
-                continue
-            if name not in d:
-                missing.append(f"deck {k + 1}: {name}")
-        decks.append(d)
-    if not decks:
-        missing.append("no decks: no 'Key:' text and no '%' text in the tree")
-
-    g: dict = {}
-    for n in nodes:
-        fld = GLOBAL_HELP.get(n.help or "")
-        if fld in ("channel_fader", "xfader_assign", "trim"):
-            g.setdefault(fld, []).append(n)
-        elif fld and fld not in g:
-            g[fld] = n
-    clock = next((t for t in texts if re.match(r"^\d\d:\d\d$", t.value or "")
-                  and (not decks or t.index < min(x.index for x in _flat(decks[0])))), None)
-    if clock is not None:
-        g["clock"] = clock
-    for name in ("crossfader", "channel_fader", "link"):
-        if name not in g:
-            missing.append(f"global: {name}")
-    return Layout(decks, g, missing, nodes)
-
-
-def _flat(fields: dict):
-    for n in fields.values():
-        yield from (n if isinstance(n, list) else [n])
-
-
-def discover_layout(axr: AX):
-    t = time.perf_counter()
-    nodes = axr.walk()
-    walk_ms = (time.perf_counter() - t) * 1e3
-    return build_layout(nodes), walk_ms
-
-
-# ---------------------------------------------------------------- reading a deck
-
-class Reader:
-    """Reads a layout's poll set, re-discovering when a cached element dies."""
-
-    def __init__(self, axr: AX, decks=None, extras=False, fields=None):
-        self.ax, self.decks, self.extras = axr, decks, extras
-        self.fields = fields
-        self.rediscoveries: list[dict] = []
-        self.errors: dict = {}
-        self.tears = 0
-        self.layout, self.walk_ms = discover_layout(axr)
-        self.items = self._select(self.layout.poll_set(decks, extras))
-        self.child_count = self._child_count()
-
-    def _select(self, items):
-        """Only the fields named in `fields`; 'tempo' also takes its parts tempo_0, tempo_1 …"""
-        if not self.fields:
-            return items
-        return [it for it in items
-                if any(it[1] == f or re.fullmatch(re.escape(f) + r"_\d+", it[1]) for f in self.fields)]
-
-    def _child_count(self):
-        """Number of elements, cheaply: the size of the largest container's children."""
-        parents = {}
-        for n in self.layout.nodes:
-            if n.path:
-                parents[n.path[:-1]] = parents.get(n.path[:-1], 0) + 1
-        self._container = max(parents, key=parents.get) if parents else ()
-        node = next((n for n in self.layout.nodes if n.path == self._container), None)
-        self._container_ref = node.ref if node else None
-        return parents.get(self._container, 0)
-
-    def structure_changed(self) -> bool:
-        """True when the main container's child count moved (a layout change)."""
-        if self._container_ref is None:
-            return False
-        err, n = self.ax.AS.AXUIElementGetAttributeValueCount(self._container_ref, "AXChildren", None)
-        return err != 0 or n != self.child_count
-
-    def rediscover(self, why: str) -> bool:
-        """Walk again; False, keeping the old layout, while the window is gone."""
-        t = time.perf_counter()
-        try:
-            self.layout, self.walk_ms = discover_layout(self.ax)
-        except WindowGone as e:
-            self.rediscoveries.append({"at": t, "why": why, "failed": str(e)[:80]})
-            return False
-        self.items = self._select(self.layout.poll_set(self.decks, self.extras))
-        self.child_count = self._child_count()
-        self.rediscoveries.append({"at": t, "why": why,
-                                   "ms": round((time.perf_counter() - t) * 1e3, 2)})
-        return True
-
-    def read(self, retry=True) -> dict:
-        """{(deck, field): text} for one poll. An invalid element triggers one re-walk;
-        while the window is gone every field reads None."""
-        out = {}
-        for d, name, n in self.items:
-            err, v = self.ax.value(n.ref)
-            if err == K_AX_ERROR_INVALID_ELEMENT:
-                if retry and self.rediscover(f"invalid element at deck {d + 1} {name}"):
-                    return self.read(retry=False)
-                return {(dd, nm): None for dd, nm, _ in self.items}
-            if err not in (0, K_AX_ERROR_NO_VALUE):
-                self.errors[err] = self.errors.get(err, 0) + 1
-            out[(d, name)] = v
-        self._untear(out)
-        return out
-
-    def _untear(self, out: dict):
-        """Re-read a deck's elapsed MM:SS after its tenths, so a rollover between
-        the two reads (12:34 then .0 of 12:35) is not taken for a jump back."""
-        for d, name, n in self.items:
-            if name != "elapsed":
-                continue
-            err, again = self.ax.value(n.ref)
-            if err == 0 and again != out.get((d, name)):
-                self.tears += 1
-                out[(d, name)] = again
-                tn = next((x for dd, nm, x in self.items if dd == d and nm == "elapsed_tenths"), None)
-                if tn is not None:
-                    out[(d, "elapsed_tenths")] = self.ax.value(tn.ref)[1]
-
-
-def deck_state(vals: dict, d: int) -> dict:
-    """One deck's parsed numbers from a poll."""
-    g = lambda k: vals.get((d, k))
-    s = {"title": g("title"), "bpm": _num(g("bpm"))}
-    parts = [vals[k] or "" for k in sorted(vals) if k[0] == d and k[1].startswith("tempo_")
-             and k[1] != "tempo_range" and k[1] != "tempo_mode"]
-    s["tempo_pct"] = _num("".join(parts).replace("−", "-").replace(" ", ""))
-    s["elapsed_s"] = _clock(g("elapsed"), g("elapsed_tenths"))
-    s["remaining_s"] = _clock((g("remaining") or "").lstrip("-"), g("remaining_tenths"))
-    return s
-
-
-def _num(text):
-    try:
-        return float(text)
-    except (TypeError, ValueError):
-        return None
-
-
-def _clock(mmss, tenths):
-    if not mmss or not ELAPSED.match(mmss):
-        return None
-    m, s = mmss.split(":")
-    t = _num(tenths) if tenths and TENTHS.match(tenths) else 0.0
-    return int(m) * 60 + int(s) + (t or 0.0)
-
-
 # ---------------------------------------------------------------- library and beatgrid
 
-@dataclass
-class Track:
-    title: str
-    artist: str | None
-    bpm: float | None              # the library's BPM
-    length_s: float | None
-    anlz: str | None               # absolute path of ANLZ0000.DAT
-    file: str | None
-    source: str                    # "master.db" or "USBANLZ scan"
-
-
-@dataclass
-class Grid:
-    times_s: list[float]           # each beat's time in the track
-    beat_in_bar: list[int]         # 1–4
-    bpms: list[float]              # the tempo the grid carries at each beat
-
-    def summary(self) -> dict:
-        iv = [b - a for a, b in pairwise(self.times_s)]
-        return {"beats": len(self.times_s),
-                "first_beat_s": round(self.times_s[0], 4) if self.times_s else None,
-                "last_beat_s": round(self.times_s[-1], 4) if self.times_s else None,
-                "bpm_min": min(self.bpms) if self.bpms else None,
-                "bpm_max": max(self.bpms) if self.bpms else None,
-                "variable_tempo": len(set(self.bpms)) > 1,
-                "interval_ms": summary(iv, 1e3, 2)}
-
-    def bpm_at(self, pos: float) -> float | None:
-        i = self.index_after(pos) - 1
-        return self.bpms[max(0, min(i, len(self.bpms) - 1))] if self.bpms else None
-
-    def period_at(self, j: int) -> float:
-        """Seconds from beat j to the next (to the previous one at the end)."""
-        ts = self.times_s
-        if len(ts) < 2:
-            return 0.5
-        return ts[j + 1] - ts[j] if j + 1 < len(ts) else ts[j] - ts[j - 1]
-
-    def index_after(self, pos: float) -> int:
-        lo, hi = 0, len(self.times_s)
-        while lo < hi:
-            mid = (lo + hi) // 2
-            if self.times_s[mid] <= pos:
-                lo = mid + 1
-            else:
-                hi = mid
-        return lo
-
-
-def parse_anlz(path: str | Path) -> tuple[Grid | None, str | None]:
-    """The PQTZ beatgrid and PPTH path of an ANLZ ``.DAT`` file.
-
-    The file is ``PMAI``, a 4-byte header length and a 4-byte file length,
-    then tagged sections, each a 4-byte type, header length and section
-    length, all big-endian. PQTZ: after its 12-byte tag header, two unknown
-    words and a beat count, then 8 bytes a beat — beat in bar (u16), tempo
-    in BPM × 100 (u16), time in ms (u32). PPTH: a 4-byte length, then the
-    track's path in UTF-16BE.
-    """
-    data = Path(path).read_bytes()
-    if data[:4] != b"PMAI":
-        raise ValueError(f"{path}: not an ANLZ file")
-    off = struct.unpack(">I", data[4:8])[0]
-    grid, ppth = None, None
-    while off + 12 <= len(data):
-        tag = data[off:off + 4]
-        _, ltag = struct.unpack(">II", data[off + 4:off + 12])
-        if ltag <= 0:
-            break
-        if tag == b"PQTZ":
-            n = struct.unpack(">I", data[off + 20:off + 24])[0]
-            beats = [struct.unpack(">HHI", data[off + 24 + 8 * i:off + 32 + 8 * i]) for i in range(n)]
-            grid = Grid([b[2] / 1000.0 for b in beats], [b[0] for b in beats], [b[1] / 100.0 for b in beats])
-        elif tag == b"PPTH":
-            ln = struct.unpack(">I", data[off + 12:off + 16])[0]
-            ppth = data[off + 16:off + 16 + ln].decode("utf-16-be", "replace").rstrip("\0")
-        off += ltag
-    return grid, ppth
-
-
-class Library:
-    """Rekordbox's collection, read from a private copy of master.db."""
-
-    def __init__(self):
-        self.error = None
-        self.db = None
-        self._tmp = Path(tempfile.mkdtemp(prefix="rb-spike-"))
-        self._scan: list[tuple[str, str]] | None = None
-        try:
-            for name in ("master.db", "master.db-wal"):
-                if (RB_ROOT / name).exists():
-                    shutil.copy2(RB_ROOT / name, self._tmp / name)
-            logging.getLogger("pyrekordbox").setLevel(logging.ERROR)
-            try:
-                from pyrekordbox import MasterDatabase
-            except ImportError:
-                from pyrekordbox import Rekordbox6Database as MasterDatabase
-            for name in list(logging.root.manager.loggerDict):
-                if name.startswith("pyrekordbox"):
-                    logging.getLogger(name).setLevel(logging.ERROR)
-            self.db = MasterDatabase(str(self._tmp / "master.db"))
-        except Exception as e:  # noqa: BLE001 — any failure falls back to the USBANLZ scan
-            self.error = f"{type(e).__name__}: {e}"
-
-    def close(self):
-        try:
-            if self.db is not None:
-                self.db.close()
-        finally:
-            shutil.rmtree(self._tmp, ignore_errors=True)
-
-    def find(self, title: str, length_s: float | None = None,
-             bpm_hint: float | None = None) -> list[Track]:
-        """Tracks titled `title`, best first by length and BPM agreement."""
-        if not title or title == "Not Loaded.":
-            return []
-        found = self._find_db(title) if self.db is not None else []
-        if not found:
-            found = self._find_scan(title)
-
-        def score(t: Track):
-            s = 0.0
-            if length_s and t.length_s:
-                s += abs(t.length_s - length_s)
-            if bpm_hint and t.bpm:
-                s += min(abs(t.bpm - bpm_hint * k) for k in (0.5, 1, 2)) / 10.0
-            return s
-        return sorted(found, key=score)
-
-    def _find_db(self, title):
-        out = []
-        for c in self.db.get_content(Title=title).all():
-            anlz = str(RB_SHARE) + c.AnalysisDataPath if c.AnalysisDataPath else None
-            out.append(Track(c.Title, getattr(c, "ArtistName", None),
-                             c.BPM / 100.0 if c.BPM else None,
-                             float(c.Length) if c.Length else None, anlz, c.FolderPath, "master.db"))
-        return out
-
-    def _find_scan(self, title):
-        if self._scan is None:
-            self._scan = []
-            for dat in USBANLZ.glob("*/*/ANLZ0000.DAT"):
-                try:
-                    _, p = parse_anlz(dat)
-                except (OSError, ValueError, struct.error):
-                    continue
-                if p:
-                    self._scan.append((str(dat), p))
-        key = title.casefold()
-        return [Track(title, None, None, None, dat, p, "USBANLZ scan")
-                for dat, p in self._scan if key in Path(p).stem.casefold()]
-
-    def some_track(self) -> Track | None:
-        """An analysed track: the first in the library with an ANLZ file on disk."""
-        if self.db is not None:
-            for c in self.db.get_content().limit(200):
-                if c.AnalysisDataPath and (Path(str(RB_SHARE) + c.AnalysisDataPath)).exists():
-                    return Track(c.Title, getattr(c, "ArtistName", None),
-                                 c.BPM / 100.0 if c.BPM else None,
-                                 float(c.Length) if c.Length else None,
-                                 str(RB_SHARE) + c.AnalysisDataPath, c.FolderPath, "master.db")
-        dat = next(iter(USBANLZ.glob("*/*/ANLZ0000.DAT")), None)
-        if dat is None:
-            return None
-        _, p = parse_anlz(dat)
-        return Track(Path(p or "?").stem, None, None, None, str(dat), p, "USBANLZ scan")
-
-
 # ---------------------------------------------------------------- playhead fit
-
-class PlayheadFit:
-    """Track position against perf_counter time, fitted from the elapsed text.
-
-    Each change of the displayed elapsed time is one event: the display
-    moved to `pos` somewhere between the previous poll and this one, so the
-    event is stamped at their midpoint. Events older than `window_s` drop
-    out; a jump (seek, loop, cue) or a pause clears them.
-
-    With a known playback rate (from the BPM or tempo text), the fit keeps
-    the integral R(t) of that rate over time, so every event projects to a
-    position now even across a tempo move: position(t) = c + R(t), c the
-    mean of pos − R(τ) over the events, and ahead of now R grows at the
-    current rate. Without one, a straight line through the events gives
-    the rate as well.
-    """
-
-    def __init__(self, window_s=8.0, min_events=8, jump_s=0.3):
-        self.window_s, self.min_events, self.jump_s = window_s, min_events, jump_s
-        self.events: deque = deque()          # (τ, pos, R(τ))
-        self.resets = 0
-        self.last_change_t = None
-        self.R, self.t_last, self.r_last = 0.0, None, None
-
-    def observe(self, t_prev: float, t_now: float, pos: float | None, prev: float | None,
-                rate_hint: float | None):
-        r = rate_hint or self.r_last or 1.0
-        if self.t_last is not None:
-            self.R += r * (t_now - self.t_last)
-        self.t_last, self.r_last = t_now, r
-        if pos is None:
-            return
-        if prev is not None and pos == prev:
-            step = 0.1 / max(r, 0.1)
-            if self.last_change_t is not None and t_now - self.last_change_t > 3 * step + 0.1:
-                self._reset()
-            return
-        tau = 0.5 * (t_prev + t_now)
-        fit = self.fit(rate_hint)
-        if fit is not None and abs(pos - (fit[0] + fit[1] * tau)) > self.jump_s:
-            self._reset()
-        self.events.append((tau, pos, self.R - r * (t_now - tau)))
-        self.last_change_t = t_now
-        while self.events and tau - self.events[0][0] > self.window_s:
-            self.events.popleft()
-
-    def _reset(self):
-        if self.events:
-            self.resets += 1
-        self.events.clear()
-
-    def fit(self, rate=None):
-        """(a, r, residual rms s): position = a + r·t from the latest poll on;
-        None while too few events."""
-        if len(self.events) < self.min_events or self.events[-1][0] - self.events[0][0] < 1.0:
-            return None
-        if rate:
-            offs = [p - R for _, p, R in self.events]
-            c = statistics.fmean(offs)
-            rms = math.sqrt(statistics.fmean((o - c) ** 2 for o in offs))
-            return c + self.R - rate * self.t_last, rate, rms
-        ts = [e[0] for e in self.events]
-        ps = [e[1] for e in self.events]
-        a, r, res = linfit(ts, ps)
-        return a, r, math.sqrt(statistics.fmean(x * x for x in res))
-
 
 # ---------------------------------------------------------------- references
 
@@ -979,7 +330,7 @@ def describe(layout: Layout) -> dict:
 # ---------------------------------------------------------------- discover
 
 def cmd_discover(args):
-    axr = AX(rekordbox_pid())
+    axr = open_ax(running_pid())
     layout, walk_ms = discover_layout(axr)
     d = out_dir(args, "discover")
     roles: dict = {}
@@ -1057,8 +408,8 @@ def time_calls(fn, n):
 
 
 def cmd_cost(args):
-    pid = rekordbox_pid()
-    axr = AX(pid)
+    pid = running_pid()
+    axr = open_ax(pid)
     d = out_dir(args, "cost")
     walks = [discover_layout(axr)[1] for _ in range(5)]
     reader = Reader(axr, decks=_decks(args), extras=False, fields=_fields(args))
@@ -1199,8 +550,8 @@ def run_loop_for(seconds: float):
 
 
 def cmd_watch(args):
-    pid = rekordbox_pid()
-    axr = AX(pid)
+    pid = running_pid()
+    axr = open_ax(pid)
     d = out_dir(args, "watch")
     reader = Reader(axr, decks=_decks(args), extras=args.extras, fields=_fields(args))
     obs = Observer(axr, reader.items) if not args.no_notify else None
@@ -1457,8 +808,8 @@ def _live_line(vals: dict, n_decks: int, only, live: dict) -> None:
 
 
 def cmd_phase(args):
-    pid = rekordbox_pid()
-    axr = AX(pid)
+    pid = running_pid()
+    axr = open_ax(pid)
     d = out_dir(args, "phase")
     deck_choice = None if args.deck == "auto" else int(args.deck) - 1
     only = None if deck_choice is None else {deck_choice}
@@ -1515,7 +866,7 @@ def cmd_phase(args):
                 grids[title] = parse_anlz(found[0].anlz)[0] if found and found[0].anlz else None
                 print(f"deck {dk + 1}: {title!r} → "
                       f"{asdict(tracks[title]) if tracks[title] else 'not in library'}; "
-                      f"grid {grids[title].summary()['beats'] if grids[title] else 'none'} beats")
+                      f"grid {len(grids[title].times_s) if grids[title] else 'none'} beats")
             fit = fits.setdefault(dk, PlayheadFit(window_s=args.window))
             grid = grids.get(title)
             pos = s["elapsed_s"]
@@ -1556,7 +907,7 @@ def cmd_phase(args):
     res = {"seconds": args.seconds, "rate_hz": args.rate, "rate_from": args.rate_from,
            "window_s": args.window, "library_error": lib.error,
            "tracks": {k: (asdict(v) if v else None) for k, v in tracks.items()},
-           "grids": {k: (g.summary() if g else None) for k, g in grids.items()},
+           "grids": {k: (grid_summary(g) if g else None) for k, g in grids.items()},
            "fit_resets": {str(k + 1): f.resets for k, f in fits.items()},
            "fast_poll_ms": summary(poll_s, 1e3, 3), "cpu": cpu_res,
            "slow_every": args.slow_every, "untorn_reads": fast.tears,
@@ -1743,7 +1094,7 @@ def cmd_simulate(args):
     res = {"track": found[0].title, "rate_hz": args.rate, "ui_hz": args.ui_hz,
            "tempo_pct": args.tempo, "ride_pct": args.ride, "ride_period_s": args.ride_period,
            "hint_lag_s": args.hint_lag, "rate_from": args.rate_from, "window_s": args.window,
-           "grid": grid.summary(), "vs_truth": _err_stats(errs, len(preds)), "fit_resets": fit.resets}
+           "grid": grid_summary(grid), "vs_truth": _err_stats(errs, len(preds)), "fit_resets": fit.resets}
     write_json(d, "simulate.json", res)
     r = res["vs_truth"]
     print(f"simulated {args.seconds:g} s of {found[0].title!r}, poll {args.rate:g} Hz, UI {args.ui_hz:g} Hz, "
@@ -1770,7 +1121,7 @@ def cmd_grid(args):
         tr = found[0]
         grid, ppth = parse_anlz(tr.anlz)
         res = {"track": asdict(tr), "matches": len(found), "ppth": ppth, "library_error": lib.error,
-               "grid": grid.summary() if grid else None}
+               "grid": grid_summary(grid) if grid else None}
         if grid:
             res["first_beats"] = [{"t_s": t, "beat_in_bar": b, "bpm": bp}
                                   for t, b, bp in list(zip(grid.times_s, grid.beat_in_bar, grid.bpms))[:8]]
