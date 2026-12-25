@@ -764,6 +764,7 @@ nuance). Built so far: D1, D2, D3, D4.
 
 | Decision | Where | Who |
 |---|---|---|
+| **The app given to someone else needs nothing installed or downloaded**: everything it uses is inside it, with one Dream net, GoogLeNet, and both Kinect drivers; the Ultraleap hands are left out. It is signed ad hoc until there is a developer licence. | `tools/make_dist.py`, `tools/dist/` | owner, 2026-12-25 |
 | **On the Mac the engine is `Hyperspace Engine` and the panel `Hyperspace Controls`**, each an app bundle built by hand (`tools/make_apps.py`) with its own icon: the engine's a 2 × 2 matrix of x, y, z and ω, the panel's a tesseract. | `macapp.NAMES`, `tools/make_apps.py` | owner, 2026-12-24 |
 | Legibility at a distance comes first: rounded frames, pill chips, filled faders, no page scroll at the control size. The master faders are on the AUDIO page. | `ui.py` | owner |
 | The Replace / Keep prompt is drawn on every page, even with the panel collapsed. | `ui_routing.py` | owner |

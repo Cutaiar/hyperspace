@@ -55,6 +55,20 @@ The `hands` group compiles against Ultraleap Hand Tracking, so a plain
 `uv sync` (and a plain `uv run`, which syncs first) fails on a Mac without
 it. Everything but the hands runs without that group.
 
+## An app to give someone
+
+`uv run python tools/make_dist.py` on an Apple Silicon Mac builds
+`dist/Hyperspace.dmg`, and the `app` workflow keeps one for every change to the
+build. It needs no Python, Homebrew or download on the Mac that runs it. It is
+not notarised, so after dragging it to Applications, run this once there:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Hyperspace.app
+```
+
+Its log is `~/Hyperspace/app.log`. Dream has GoogLeNet alone, and the
+Ultraleap hands are left out.
+
 ## Quickstart
 
 Requires macOS on Apple Silicon with [`uv`](https://docs.astral.sh/uv/)
