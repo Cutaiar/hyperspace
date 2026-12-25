@@ -33,6 +33,11 @@ DIST = HERE / "tools" / "dist"
 NAME = "Hyperspace"
 # a dependency under one of these is on the building Mac, not on a friend's
 FOREIGN = ("/opt/", "/usr/local/", "/Users/")
+# locked dependencies the app never imports, left out with what only they need:
+# MLX is the benchmarks', Bumble is tools/wmr_bumble.py's
+TOOLS_ONLY = ("mlx", "bumble")
+# what a dependency carries for building against it, not for running
+BUILD_FILES = {".c", ".cpp", ".h", ".hpp", ".pyx", ".pxd"}
 
 
 def run(*cmd: object, **kw) -> None:
@@ -68,10 +73,30 @@ def copy_python(root: Path) -> None:
     shutil.copytree(Path(sys.base_prefix).resolve(), root, symlinks=True)
     requirements = root.parent / "requirements.txt"
     run("uv", "export", "--frozen", "--no-dev", "--no-group", "hands", "--no-hashes",
-        "--no-emit-project", "-o", requirements, cwd=HERE)
+        "--no-emit-project", *(a for name in TOOLS_ONLY for a in ("--prune", name)),
+        "-o", requirements, cwd=HERE)
     run("uv", "pip", "install", "--python", root / "bin" / "python3", "--break-system-packages",
         "--no-deps", "-r", requirements)
     requirements.unlink()
+
+
+def trim(site: Path) -> None:
+    """Delete from the installed dependencies what only a developer reads: C
+    sources and headers, test folders, and PyTorch's headers and protobuf compiler."""
+    shutil.rmtree(site / "torch" / "include", ignore_errors=True)
+    for compiler in (site / "torch" / "bin").glob("protoc*"):
+        compiler.unlink()
+    for path in sorted(site.rglob("*"), reverse=True):
+        if any(part.endswith(".framework") for part in path.relative_to(site).parts):
+            continue
+        if path.is_dir() and not path.is_symlink() and path.name == "tests":
+            shutil.rmtree(path)
+        elif path.is_file() and path.suffix in BUILD_FILES:
+            path.unlink()
+
+
+def site_packages(root: Path) -> Path:
+    return next((root / "lib").glob("python3.*")) / "site-packages"
 
 
 def copy_app(app: Path, root: Path) -> None:
@@ -81,7 +106,7 @@ def copy_app(app: Path, root: Path) -> None:
     for crate in ("hs_body", "hs_mandel"):
         shutil.copytree(HERE / "native" / crate / "out", app / "native" / crate / "out")
     shutil.copy2(DIST / "hyperspace_boot.py", app)
-    site = next((root / "lib").glob("python3.*")) / "site-packages"
+    site = site_packages(root)
     # relative to site-packages, so it holds wherever the app is put
     (site / "hyperspace.pth").write_text(os.path.relpath(app, site) + "\n")
 
@@ -227,6 +252,7 @@ def build(out: Path) -> Path:
     resources.mkdir(parents=True)
     root = resources / "python"
     copy_python(root)
+    trim(site_packages(root))
     copy_app(resources / "app", root)
     bundle_libs(resources / "lib")
     python = root / "bin" / "python3"

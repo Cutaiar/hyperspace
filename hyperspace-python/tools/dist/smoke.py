@@ -16,7 +16,7 @@ import hyperspace_boot  # noqa: E402
 os.environ.update(hyperspace_boot.carried(resources))
 
 for name in ("av", "cyndilib", "glfw", "hid", "imgui_bundle", "libusb_package", "mido",
-             "mlx.core", "moderngl", "numpy", "Quartz", "rtmidi", "sounddevice", "soundfile",
+             "moderngl", "numpy", "Quartz", "rtmidi", "sounddevice", "soundfile",
              "syphon", "torch", "torchvision", "Vision", "zmq", "hyperspace.app",
              "hyperspace.panelmain"):
     importlib.import_module(name)
@@ -36,5 +36,10 @@ assert macapp.launcher(macapp.PANEL).is_file(), macapp.launcher(macapp.PANEL)
 weights = dream.find_weights("googlenet", resources / "nowhere")
 assert weights is not None and resources in weights.parents, weights
 stack = dream.net_stack("googlenet", dream.load_state("googlenet", resources / "nowhere"))
-assert stack
+import torch  # noqa: E402
+
+picture = torch.zeros(1, 3, 64, 64)
+with torch.no_grad():
+    for _, layer in stack:
+        picture = layer.eval()(picture)
 print("the Dream weights load from the app")
