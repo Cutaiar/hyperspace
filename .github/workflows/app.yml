@@ -56,18 +56,40 @@ jobs:
           mkdir -p "$RUNNER_TEMP/home"
           env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin \
             "$RUNNER_TEMP/installed/Hyperspace.app/Contents/MacOS/Hyperspace" "$PWD/tools/dist/smoke.py"
+      # A runner may have no accelerated OpenGL, where no window of the app's
+      # can open. The build's own Python says which, apart from the app: with a
+      # context the app has to stay up with its panel, without one it has to
+      # get as far as asking for its window and say why it stopped.
       - name: Open it
         run: |
+          gl=no
+          uv run --no-sync python - <<'PY' && gl=yes
+          import glfw, sys
+          if not glfw.init():
+              sys.exit(1)
+          for hint, value in ((glfw.CONTEXT_VERSION_MAJOR, 3), (glfw.CONTEXT_VERSION_MINOR, 3),
+                              (glfw.OPENGL_PROFILE, glfw.OPENGL_CORE_PROFILE),
+                              (glfw.OPENGL_FORWARD_COMPAT, True), (glfw.VISIBLE, False)):
+              glfw.window_hint(hint, value)
+          sys.exit(0 if glfw.create_window(64, 64, "probe", None, None) else 1)
+          PY
+          echo "OpenGL on this runner: $gl"
           app="$RUNNER_TEMP/installed/Hyperspace.app"
+          log="$RUNNER_TEMP/home/Hyperspace/app.log"
           env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin "$app/Contents/MacOS/Hyperspace" &
           pid=$!
           sleep 60
           screencapture -x "$RUNNER_TEMP/screen.png" || true
           ps -axo pid,command | grep -i "[h]yperspace" || true
-          cat "$RUNNER_TEMP/home/Hyperspace/app.log" || true
-          kill -0 "$pid"
-          pgrep -f "hyperspace.panelmain"
-          kill "$pid"
+          cat "$log" || true
+          if [ "$gl" = yes ]; then
+            kill -0 "$pid"
+            pgrep -f "hyperspace.panelmain"
+            kill "$pid"
+          else
+            echo "::warning::no OpenGL here: the app's windows were not opened"
+            grep -q "could not create the render context's window" "$log"
+          fi
           codesign --verify --deep --strict "$app"
       - uses: actions/upload-artifact@v4
         if: always()
