@@ -224,6 +224,9 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if sys.platform != "darwin" or platform.machine() != "arm64":
         raise SystemExit("an Apple Silicon Mac is needed")
+    if sysconfig.get_config_var("PYTHONFRAMEWORK"):
+        raise SystemExit(f"{sys.base_prefix} is a framework Python, which cannot be copied into "
+                         "an app: use uv's own (`UV_PYTHON_PREFERENCE=only-managed uv sync`)")
     out = args.out.resolve()
     if out.exists() and not (out / f"{NAME}.app").exists() and any(out.iterdir()):
         raise SystemExit(f"{out} holds other files: it is emptied, so give an empty folder")

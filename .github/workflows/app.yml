@@ -26,6 +26,9 @@ jobs:
   macos:
     runs-on: macos-15
     timeout-minutes: 60
+    env:
+      # the app carries this interpreter: a Homebrew one cannot be copied
+      UV_PYTHON_PREFERENCE: only-managed
     defaults:
       run:
         working-directory: hyperspace-python
