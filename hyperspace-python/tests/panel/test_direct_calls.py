@@ -1,5 +1,5 @@
-"""A handful of panel tests run with direct calls into the control API, as
-the app's in-process panel makes them. CI runs the rest of tests/panel/ over
+"""A handful of panel tests run with direct calls into the control API, as a
+page test that builds its own panel makes them. CI runs the rest of tests/panel/ over
 the real transport (tests/conftest.py's `wired_panel`); these keep the direct
 path exercised there: a write from a knob, ⌘Z under the mouse on and off the
 players board, the patch strip's dirty dot and live edits, and the deck
