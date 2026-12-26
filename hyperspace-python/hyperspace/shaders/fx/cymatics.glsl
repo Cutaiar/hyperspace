@@ -34,23 +34,22 @@ vec4 effect(vec2 uv) {
     vec2 p = centred(uv) * a / u_zoom;
     vec2 d = vec2(u_drive_x * 0.5 * a, u_drive_y * 0.5 * b);
     float c = 0.001 * u_thick * plate_stiffness(u_material);   // m²/s
-    vec2 ringing;
-    float u = plate_motion(p, d, u_shape, a, b, c, u_hz, u_q, ringing);
+    vec2 slope, ringing;
+    float u = plate_motion(p, d, u_shape, a, b, c, u_hz, u_q, slope, ringing);
+    float frame = a / u_zoom;                                   // m in a frame height
     bool on = on_plate(p, u_shape, a, b);
     float v;
     if (u_look == 1) {
-        // the surface u cos ωt, its slope (per frame height) by the pixel's
-        // neighbours, lit from the top left
-        float h = u * cos(TAU * u_shimmer_t) * max(u_power, 0.25);
-        vec2 slope = vec2(dFdx(h), dFdy(h)) * u_res.y * 0.03;
-        vec3 n = normalize(vec3(-slope, 1.0));
+        // the surface u cos ωt, its slope per frame height, lit from the top left
+        float swing = cos(TAU * u_shimmer_t) * max(u_power, 0.25);
+        vec3 n = normalize(vec3(-slope * swing * frame * 0.03, 1.0));
         vec3 sun = normalize(vec3(-0.5, 0.6, 0.65));
         v = 0.08 + 0.45 * max(dot(n, sun), 0.0)
             + 0.7 * pow(max(dot(reflect(-sun, n), vec3(0, 0, 1)), 0.0), 16.0);
     } else if (u_look == 2) {
         // a plate that does not ring has no still lines, only stillness
-        v = (1.0 - smoothstep(0.75, 1.75, abs(u) / max(fwidth(u), 1e-6)))
-            * step(1e-6, ringing.x);
+        float px = abs(u) / max(length(slope), 1e-6) / frame * u_res.y;   // pixels to the line
+        v = (1.0 - smoothstep(0.75, 1.75, px)) * step(1e-6, ringing.x);
     } else {
         // sand leaves where the plate's swing throws it (acceleration past
         // gravity, at Power 1 its peak) and heaps up on the still lines beside
@@ -58,10 +57,9 @@ vec4 effect(vec2 uv) {
         // sine's crest, wherever on it), says how hard the plate swings round
         // a still line, where u is 0
         float swing = u_power * abs(u);
-        float stays = 1.0 - smoothstep(0.8, 1.2, swing);
-        float slope = length(vec2(dFdx(u), dFdy(u))) * u_zoom * u_res.y / a;   // per m
-        float crest = length(vec2(u, slope / max(ringing.y, 1e-3)));
-        float thrown = smoothstep(0.8, 2.4, u_power * crest);
+        float stays = 1.0 - smoothstep(1.0, 1.3, swing);
+        float crest = length(vec2(u, length(slope) / max(ringing.y, 1e-3)));
+        float thrown = smoothstep(1.0, 2.4, u_power * crest);
         float heaped = thrown * pow(1.0 - smoothstep(0.0, 0.8, swing), 2.0);
         float density = stays * (0.35 + 0.65 * heaped);
         vec2 q = p / a * u_grain;

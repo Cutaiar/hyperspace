@@ -22,19 +22,25 @@ STEEL, ALUMINIUM, BRASS, GLASS = range(4)
 STEEL_C = 1527.0 * 0.001        # a 1 mm steel plate's stiffness, m²/s (`plate_stiffness`)
 
 
-def render(ctx, name: str, **values) -> np.ndarray:
+def render(ctx, name: str, fields: dict | None = None, **values) -> np.ndarray:
     """Channel 0 of effect `name` at float precision, top row first, the
-    plate filling the frame's height."""
+    plate filling the frame's height. `fields`: knob → (a scalar field,
+    top row first, depth) wired into it."""
     st = FxState()
     st.values[f"{name}.1"].update({"on": True, "zoom": 1.0, **values})
     chain = FxChain(ctx, st)
     src = ctx.texture((W, H), 4, bytes(W * H * 4))
     out = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4, dtype="f4")])
-    chain.run_one(f"{name}.1", src, out, 0.0, opaque=1)
+    knobs = {}
+    for key, (f, depth) in (fields or {}).items():
+        rgba = np.zeros((H, W, 4), np.float32)
+        rgba[..., 0] = f[::-1]
+        knobs[key] = (ctx.texture((W, H), 4, rgba.tobytes(), dtype="f4"), depth)
+    chain.run_one(f"{name}.1", src, out, 0.0, opaque=1, knobs=knobs or None)
     assert ctx.error == "GL_NO_ERROR" and st.errors == {}
     px = np.frombuffer(out.read(components=4, dtype="f4"), dtype=np.float32)
     px = px.reshape(H, W, 4)[::-1, :, 0].copy()
-    for o in (src, out, *out.color_attachments):
+    for o in (src, out, *out.color_attachments, *(t for t, _ in knobs.values())):
         o.release()
     return px
 
@@ -187,12 +193,32 @@ def test_sand_thrown_off_one_place_heaps_on_the_still_lines_beside_it(ctx):
     # shaken off its middle: the middle swings past the throw, the drive point does not
     knobs = {"shape": CIRCLE, "hz": 248.0, "q": 30.0, "drive_x": 0.48}
     u = np.abs(render(ctx, "plate", **knobs))
-    assert 8.0 * u.max() > 1.5
+    assert 12.0 * u.max() > 1.5
     x, y = plate_xy()
     near = np.hypot(x - 0.5, y - 0.5) < 0.45
     still = near & (u < 0.03)
-    moving = 8.0 * u > 1.3
-    sand = render(ctx, "cymatics", power=8.0, grain=200.0, **knobs) > 0.1
+    moving = 12.0 * u > 1.3
+    sand = render(ctx, "cymatics", power=12.0, grain=200.0, **knobs) > 0.1
     calm = render(ctx, "cymatics", power=0.0, grain=200.0, **knobs) > 0.1
     assert sand[moving].mean() < 0.02
     assert sand[still].mean() > 1.25 * calm[still].mean()
+
+
+def test_below_power_1_no_sand_heaps_even_on_a_sharp_resonance(ctx):
+    knobs = {"shape": RECTANGLE, "aspect": 0.4, "q": 300.0, "hz": square_mode_hz(2, 0)}
+    assert np.abs(render(ctx, "plate", **knobs)).max() > 0.9
+    sand = render(ctx, "cymatics", power=0.95, grain=200.0, **knobs) > 0.1
+    calm = render(ctx, "cymatics", power=0.0, grain=200.0, **knobs) > 0.1
+    assert (sand == calm).all()
+
+
+def test_a_frequency_varying_across_the_plate_raises_no_false_heaps(ctx):
+    # the slope is the modes', not the pixels': neighbours either side of
+    # where every mode drops out read no wave between them
+    x, _ = plate_xy()
+    across = {"hz": ((x - 0.5).astype(np.float32), 20.0)}
+    knobs = {"shape": RECTANGLE, "aspect": 0.4, "q": 30.0, "hz": 46.5}
+    assert 8.0 * np.abs(render(ctx, "plate", fields=across, **knobs)).max() < 1.0
+    sand = render(ctx, "cymatics", fields=across, power=8.0, grain=200.0, **knobs) > 0.1
+    calm = render(ctx, "cymatics", fields=across, power=0.0, grain=200.0, **knobs) > 0.1
+    assert (sand == calm).all()

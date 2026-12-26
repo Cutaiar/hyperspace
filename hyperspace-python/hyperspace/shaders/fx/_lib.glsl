@@ -328,13 +328,15 @@ const float PLATE_JP[32] = float[32](
     5.3176, 9.2824, 12.6819, 15.9641,   6.4156, 10.5199, 13.9872, 17.3128,
     7.5013, 11.7349, 15.2682, 18.6374,  8.5778, 12.9324, 16.5294, 19.9419);
 
-// J_n(x) by Bessel's integral, (1/π) ∫₀^π cos(nτ − x sin τ) dτ, at 40 midpoints:
-// good to 1e-4 for n + x below 30, the most a circle's modes reach
-float plate_bessel(int n, float x) {
-    float s = 0.0;
+// J_n(x) and J_n′(x) by Bessel's integrals, (1/π) ∫₀^π cos(nτ − x sin τ) dτ and
+// (1/π) ∫₀^π sin τ sin(nτ − x sin τ) dτ, at 40 midpoints: good to 1e-4 for n + x
+// below 30, the most a circle's modes reach
+vec2 plate_bessel(int n, float x) {
+    vec2 s = vec2(0.0);
     for (int i = 0; i < 40; i++) {
         float t = (float(i) + 0.5) * (PI / 40.0);
-        s += cos(float(n) * t - x * sin(t));
+        float g = float(n) * t - x * sin(t);
+        s += vec2(cos(g), sin(t) * sin(g));
     }
     return s / 40.0;
 }
@@ -356,46 +358,60 @@ bool on_plate(vec2 p, int shape, float a, float b) {
 // circle's past its rim taken at the rim) at f Hz: a plate a × b (a square
 // a × a, a circle a across) of stiffness c. Signed, −1 … 1: 1 at most when a
 // mode is driven at its own frequency from a place where it moves most.
-// `ringing` says how: x, the most the modes could add to, 0 … 1 (0: no
-// mode rings); y, their wavenumber (1/m) averaged by how much each rings, so
-// a slope s on a still line means a crest of about s / y beside it
+// `slope` is its gradient at p (per m, worked from the modes, so a knob that
+// varies across the frame does not read as a slope); `ringing` says how it
+// rings: x, the most the modes could add to, 0 … 1 (0: no mode rings); y,
+// their wavenumber (1/m) averaged by how much each rings, so a slope s on a
+// still line means a crest of about s / y beside it
 float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f, float q,
-                   out vec2 ringing) {
+                   out vec2 slope, out vec2 ringing) {
     float u = 0.0, most = 0.0;   // |a mode's shape| ≤ 1, so most bounds |u|
     float waves = 0.0;
+    vec2 g = vec2(0.0);
     if (shape == PLATE_CIRCLE) {
         float r = 0.5 * a, rp = length(p) / r, rd = min(length(d) / r, 1.0);
         float turn = atan(p.y, p.x) - (rd > 1e-4 ? atan(d.y, d.x) : 0.0);
+        vec2 out_ = length(p) > 1e-6 ? normalize(p) : vec2(1.0, 0.0);
+        vec2 round_ = vec2(-out_.y, out_.x);
         for (int n = 0; n < 8; n++) {
             for (int s = 0; s < 4; s++) {
                 float k = PLATE_JP[n * 4 + s];
                 float w = plate_ring(c * k * k / (TAU * r * r), f, q);
                 if (w < PLATE_FLOOR) continue;
-                float at_d = plate_bessel(n, k * rd);
+                float at_d = plate_bessel(n, k * rd).x;
                 if (abs(w * at_d) < PLATE_FLOOR) continue;
-                u += w * at_d * plate_bessel(n, k * rp) * cos(float(n) * turn);
+                vec2 j = plate_bessel(n, k * rp);
+                float cn = cos(float(n) * turn), sn = sin(float(n) * turn);
+                u += w * at_d * j.x * cn;
+                // d/dr and (1/r) d/dθ; J_n(x) / x stays finite at 0 (n ≥ 1: J_n′(0) / 1)
+                float over_r = rp > 1e-4 ? j.x / (rp * r) : (n == 1 ? 0.5 * k / r : 0.0);
+                g += w * at_d * (out_ * (k / r) * j.y * cn - round_ * float(n) * over_r * sn);
                 most += abs(w * at_d);
                 waves += abs(w * at_d) * k / r;
             }
         }
-        ringing = vec2(min(most, 1.0), waves / max(most, 1e-6));
-        return u / max(most, 1.0);
-    }
-    if (shape == PLATE_SQUARE) b = a;
-    vec2 x = p / vec2(a, b) + 0.5, y = d / vec2(a, b) + 0.5;   // 0 … 1 across
-    for (int n = 0; n <= PLATE_N; n++) {
-        for (int m = 0; m <= PLATE_N; m++) {
-            if (n + m < 2 && n * m == 0) continue;   // the rigid slide and tilts
-            float fm = 0.5 * PI * c * (float(n * n) / (a * a) + float(m * m) / (b * b));
-            float w = plate_ring(fm, f, q);
-            if (w < PLATE_FLOOR) continue;
-            float at_d = cos(float(n) * PI * y.x) * cos(float(m) * PI * y.y);
-            if (abs(w * at_d) < PLATE_FLOOR) continue;
-            u += w * at_d * cos(float(n) * PI * x.x) * cos(float(m) * PI * x.y);
-            most += abs(w * at_d);
-            waves += abs(w * at_d) * PI * length(vec2(float(n) / a, float(m) / b));
+    } else {
+        if (shape == PLATE_SQUARE) b = a;
+        vec2 x = p / vec2(a, b) + 0.5, y = d / vec2(a, b) + 0.5;   // 0 … 1 across
+        for (int n = 0; n <= PLATE_N; n++) {
+            for (int m = 0; m <= PLATE_N; m++) {
+                if (n + m < 2 && n * m == 0) continue;   // the rigid slide and tilts
+                vec2 kk = PI * vec2(float(n) / a, float(m) / b);
+                float fm = 0.5 * c * dot(kk, kk) / PI;
+                float w = plate_ring(fm, f, q);
+                if (w < PLATE_FLOOR) continue;
+                float at_d = cos(float(n) * PI * y.x) * cos(float(m) * PI * y.y);
+                if (abs(w * at_d) < PLATE_FLOOR) continue;
+                float cx = cos(float(n) * PI * x.x), cy = cos(float(m) * PI * x.y);
+                float sx = sin(float(n) * PI * x.x), sy = sin(float(m) * PI * x.y);
+                u += w * at_d * cx * cy;
+                g -= w * at_d * kk * vec2(sx * cy, cx * sy);
+                most += abs(w * at_d);
+                waves += abs(w * at_d) * length(kk);
+            }
         }
     }
+    slope = g / max(most, 1.0);
     ringing = vec2(min(most, 1.0), waves / max(most, 1e-6));
     return u / max(most, 1.0);
 }
