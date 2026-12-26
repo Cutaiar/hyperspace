@@ -48,7 +48,11 @@ vec4 effect(vec2 uv) {
             + 0.7 * pow(max(dot(reflect(-sun, n), vec3(0, 0, 1)), 0.0), 16.0);
     } else if (u_look == 2) {
         // a plate that does not ring has no still lines, only stillness
-        float px = abs(u) / max(length(slope), 1e-6) / frame * u_res.y;   // pixels to the line
+        // pixels to the line, by the modes' slope or by the step to the next
+        // pixel, whichever is steeper: a knob that varies across the frame
+        // moves the plate under the pixels, which only the step sees
+        float per_px = max(length(slope) * frame / u_res.y, length(vec2(dFdx(u), dFdy(u))));
+        float px = abs(u) / max(per_px, 1e-9);
         v = (1.0 - smoothstep(0.75, 1.75, px)) * step(1e-6, ringing.x);
     } else {
         // sand leaves where the plate's swing throws it (acceleration past
