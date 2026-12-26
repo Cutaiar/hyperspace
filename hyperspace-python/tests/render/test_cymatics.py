@@ -170,7 +170,7 @@ def test_a_plate_that_does_not_ring_draws_no_lines(ctx):
 def test_sand_heaps_only_when_the_plate_throws_it_somewhere(ctx):
     # a circle shaken off its middle, its modes' bound past the throw while
     # its motion stays below it everywhere
-    knobs = dict(shape=CIRCLE, drive_x=0.5, hz=170.0, q=8.0)
+    knobs = {"shape": CIRCLE, "drive_x": 0.5, "hz": 170.0, "q": 8.0}
     assert 8.0 * np.abs(render(ctx, "plate", **knobs)).max() < 0.8
     sand = render(ctx, "cymatics", power=8.0, grain=200.0, **knobs) > 0.1
     calm = render(ctx, "cymatics", power=0.0, grain=200.0, **knobs) > 0.1
