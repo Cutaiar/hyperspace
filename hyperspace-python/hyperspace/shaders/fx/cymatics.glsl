@@ -34,7 +34,7 @@ vec4 effect(vec2 uv) {
     vec2 p = centred(uv) * a / u_zoom;
     vec2 d = vec2(u_drive_x * 0.5 * a, u_drive_y * 0.5 * b);
     float c = 0.001 * u_thick * plate_stiffness(u_material);   // m²/s
-    float ringing;
+    vec2 ringing;
     float u = plate_motion(p, d, u_shape, a, b, c, u_hz, u_q, ringing);
     bool on = on_plate(p, u_shape, a, b);
     float v;
@@ -50,14 +50,18 @@ vec4 effect(vec2 uv) {
     } else if (u_look == 2) {
         // a plate that does not ring has no still lines, only stillness
         v = (1.0 - smoothstep(0.75, 1.75, abs(u) / max(fwidth(u), 1e-6)))
-            * smoothstep(0.0, 0.02, ringing);
+            * step(1e-6, ringing.x);
     } else {
         // sand leaves where the plate's swing throws it (acceleration past
-        // gravity, at Power 1 its peak) and heaps up where it is still, once
-        // somewhere on the plate throws it
+        // gravity, at Power 1 its peak) and heaps up on the still lines beside
+        // where it is thrown. The wave's height here, u² + (slope / k)² (a
+        // sine's crest, wherever on it), says how hard the plate swings round
+        // a still line, where u is 0
         float swing = u_power * abs(u);
         float stays = 1.0 - smoothstep(0.8, 1.2, swing);
-        float thrown = smoothstep(1.0, 3.0, u_power * ringing);
+        float slope = length(vec2(dFdx(u), dFdy(u))) * u_zoom * u_res.y / a;   // per m
+        float crest = length(vec2(u, slope / max(ringing.y, 1e-3)));
+        float thrown = smoothstep(0.8, 2.4, u_power * crest);
         float heaped = thrown * pow(1.0 - smoothstep(0.0, 0.8, swing), 2.0);
         float density = stays * (0.35 + 0.65 * heaped);
         vec2 q = p / a * u_grain;

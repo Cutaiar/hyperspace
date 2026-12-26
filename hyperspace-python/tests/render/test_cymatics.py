@@ -175,3 +175,24 @@ def test_sand_heaps_only_when_the_plate_throws_it_somewhere(ctx):
     sand = render(ctx, "cymatics", power=8.0, grain=200.0, **knobs) > 0.1
     calm = render(ctx, "cymatics", power=0.0, grain=200.0, **knobs) > 0.1
     assert (sand == calm).all()
+
+
+def test_a_weak_standing_wave_still_draws_its_lines(ctx):
+    knobs = {"shape": CIRCLE, "hz": 248.0, "q": 100.0, "drive_x": 0.62}
+    assert 0 < np.abs(render(ctx, "plate", **knobs)).max() < 0.05
+    assert render(ctx, "cymatics", look=LINES, **knobs).max() > 0.5
+
+
+def test_sand_thrown_off_one_place_heaps_on_the_still_lines_beside_it(ctx):
+    # shaken off its middle: the middle swings past the throw, the drive point does not
+    knobs = {"shape": CIRCLE, "hz": 248.0, "q": 30.0, "drive_x": 0.48}
+    u = np.abs(render(ctx, "plate", **knobs))
+    assert 8.0 * u.max() > 1.5
+    x, y = plate_xy()
+    near = np.hypot(x - 0.5, y - 0.5) < 0.45
+    still = near & (u < 0.03)
+    moving = 8.0 * u > 1.3
+    sand = render(ctx, "cymatics", power=8.0, grain=200.0, **knobs) > 0.1
+    calm = render(ctx, "cymatics", power=0.0, grain=200.0, **knobs) > 0.1
+    assert sand[moving].mean() < 0.02
+    assert sand[still].mean() > 1.25 * calm[still].mean()
