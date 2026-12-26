@@ -293,3 +293,96 @@ vec3 field_grey(vec4 f) {
     vec3 c = f.a > 0.5 ? vec3(0.5 + 0.5 * f.xy, 0.5) : vec3(0.5 + 0.5 * f.x);
     return clamp(c, 0.0, 1.0);
 }
+
+// ---- cymatics: a thin plate driven at one point -----------------------------
+// The steady motion of a thin plate (Kirchhoff) shaken at one point at one
+// frequency, as a sum of its modes. Each mode rings by how close the drive is
+// to its own frequency (a resonance of quality Q, 1 at its peak) and by how
+// much the drive point moves in it, so a drive at the middle of a square sets
+// off only the modes whose middle moves. Cymatics and Plate read it.
+//
+// A mode's frequency is f = c k² / 2π, k its wavenumber (1/m), with the
+// plate's stiffness c = h √(E / 12ρ(1 − ν²)) (m²/s, h the thickness). The free
+// edges are the cosine modes (a rectangle: cos(nπx/a) cos(mπy/b), the rigid
+// slide and tilts left out) and a circle's are J_n(kr) cos nθ with kR a zero
+// of J_n′: the free membrane's shapes beside the plate's own law f ∝ k².
+
+const int PLATE_SQUARE = 0, PLATE_RECTANGLE = 1, PLATE_CIRCLE = 2;
+const int PLATE_N = 12;          // a rectangle's cosine modes, 0 … PLATE_N each way
+const float PLATE_FLOOR = 0.01;  // a mode ringing less than this is left out
+
+// √(E / 12ρ(1 − ν²)), m/s: steel, aluminium, brass, glass
+float plate_stiffness(int material) {
+    if (material == 1) return 1546.0;
+    if (material == 2) return 1053.0;
+    if (material == 3) return 1566.0;
+    return 1527.0;
+}
+
+// zeros of J_n′ (n 0 … 7, the first four each; n = 0's skips the rigid 0)
+const float PLATE_JP[32] = float[32](
+    3.8317, 7.0156, 10.1735, 13.3237,   1.8412, 5.3314, 8.5363, 11.7060,
+    3.0542, 6.7061, 9.9695, 13.1704,    4.2012, 8.0152, 11.3459, 14.5858,
+    5.3176, 9.2824, 12.6819, 15.9641,   6.4156, 10.5199, 13.9872, 17.3128,
+    7.5013, 11.7349, 15.2682, 18.6374,  8.5778, 12.9324, 16.5294, 19.9419);
+
+// J_n(x) by Bessel's integral, (1/π) ∫₀^π cos(nτ − x sin τ) dτ, at 40 midpoints:
+// good to 1e-4 for n + x below 30, the most a circle's modes reach
+float plate_bessel(int n, float x) {
+    float s = 0.0;
+    for (int i = 0; i < 40; i++) {
+        float t = (float(i) + 0.5) * (PI / 40.0);
+        s += cos(float(n) * t - x * sin(t));
+    }
+    return s / 40.0;
+}
+
+// how hard a mode of frequency fm rings driven at f: 1 at its peak, its
+// width fm / q
+float plate_ring(float fm, float f, float q) {
+    float d = fm * fm - f * f;
+    return (fm * fm / q) / sqrt(d * d + (f * fm / q) * (f * fm / q));
+}
+
+// whether p (m from the middle; a rectangle a × b, a circle a across) is on the plate
+bool on_plate(vec2 p, int shape, float a, float b) {
+    if (shape == PLATE_CIRCLE) return length(p) <= 0.5 * a;
+    return abs(p.x) <= 0.5 * a && abs(p.y) <= 0.5 * b;
+}
+
+// the plate's motion at p, shaken at the point d (both m from the middle) at
+// f Hz: a plate a × b (a square a × a, a circle a across) of stiffness c.
+// Signed, its peak about 1 when a mode is driven at its own frequency from a
+// place where it moves most
+float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f, float q) {
+    float u = 0.0;
+    if (shape == PLATE_CIRCLE) {
+        float r = 0.5 * a, rp = length(p) / r, rd = length(d) / r;
+        float turn = atan(p.y, p.x) - (rd > 1e-4 ? atan(d.y, d.x) : 0.0);
+        for (int n = 0; n < 8; n++) {
+            for (int s = 0; s < 4; s++) {
+                float k = PLATE_JP[n * 4 + s];
+                float w = plate_ring(c * k * k / (TAU * r * r), f, q);
+                if (w < PLATE_FLOOR) continue;
+                float at_d = plate_bessel(n, k * rd);
+                if (abs(w * at_d) < PLATE_FLOOR) continue;
+                u += w * at_d * plate_bessel(n, k * rp) * cos(float(n) * turn);
+            }
+        }
+        return u;
+    }
+    if (shape == PLATE_SQUARE) b = a;
+    vec2 x = p / vec2(a, b) + 0.5, y = d / vec2(a, b) + 0.5;   // 0 … 1 across
+    for (int n = 0; n <= PLATE_N; n++) {
+        for (int m = 0; m <= PLATE_N; m++) {
+            if (n + m < 2 && n * m == 0) continue;   // the rigid slide and tilts
+            float fm = 0.5 * PI * c * (float(n * n) / (a * a) + float(m * m) / (b * b));
+            float w = plate_ring(fm, f, q);
+            if (w < PLATE_FLOOR) continue;
+            w *= cos(float(n) * PI * y.x) * cos(float(m) * PI * y.y);
+            if (abs(w) < PLATE_FLOOR) continue;
+            u += w * cos(float(n) * PI * x.x) * cos(float(m) * PI * x.y);
+        }
+    }
+    return u;
+}
