@@ -48,10 +48,14 @@ vec4 effect(vec2 uv) {
             + 0.7 * pow(max(dot(reflect(-sun, n), vec3(0, 0, 1)), 0.0), 16.0);
     } else if (u_look == 2) {
         // a plate that does not ring has no still lines, only stillness
-        // pixels to the line, by the modes' slope or by the step to the next
-        // pixel, whichever is steeper: a knob that varies across the frame
-        // moves the plate under the pixels, which only the step sees
-        float per_px = max(length(slope) * frame / u_res.y, length(vec2(dFdx(u), dFdy(u))));
+        // pixels to the line, by the modes' slope, or by the step to the next
+        // pixel where the motion changes sign across it: a knob that varies
+        // across the frame moves the plate under the pixels, which only the
+        // step sees, and a step with no change of sign is no still line
+        vec2 step_ = vec2(dFdx(u), dFdy(u));
+        bool crosses = u * (u + step_.x) < 0.0 || u * (u - step_.x) < 0.0
+                    || u * (u + step_.y) < 0.0 || u * (u - step_.y) < 0.0;
+        float per_px = max(length(slope) * frame / u_res.y, crosses ? length(step_) : 0.0);
         float px = abs(u) / max(per_px, 1e-9);
         v = (1.0 - smoothstep(0.75, 1.75, px)) * step(1e-6, ringing.x);
     } else {
