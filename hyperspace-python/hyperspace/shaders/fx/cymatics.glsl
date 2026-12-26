@@ -48,7 +48,9 @@ vec4 effect(vec2 uv) {
         v = 0.08 + 0.45 * max(dot(n, sun), 0.0)
             + 0.7 * pow(max(dot(reflect(-sun, n), vec3(0, 0, 1)), 0.0), 16.0);
     } else if (u_look == 2) {
-        v = 1.0 - smoothstep(0.75, 1.75, abs(u) / max(fwidth(u), 1e-6));
+        // a plate that does not ring has no still lines, only stillness
+        v = (1.0 - smoothstep(0.75, 1.75, abs(u) / max(fwidth(u), 1e-6)))
+            * smoothstep(0.0, 0.02, ringing);
     } else {
         // sand leaves where the plate's swing throws it (acceleration past
         // gravity, at Power 1 its peak) and heaps up where it is still, once

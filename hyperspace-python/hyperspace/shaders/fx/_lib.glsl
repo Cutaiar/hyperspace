@@ -356,10 +356,12 @@ bool on_plate(vec2 p, int shape, float a, float b) {
 // circle's past its rim taken at the rim) at f Hz: a plate a × b (a square
 // a × a, a circle a across) of stiffness c. Signed, −1 … 1: 1 at most when a
 // mode is driven at its own frequency from a place where it moves most.
-// `ringing` is the most it could reach anywhere, 0 … 1: how hard the plate rings
+// `ringing` is its motion at the drive point, 0 … 1: every mode adds there
+// with one sign, so the plate moves at least that much somewhere
 float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f, float q,
                    out float ringing) {
     float u = 0.0, most = 0.0;   // |a mode's shape| ≤ 1, so most bounds |u|
+    float at_drive = 0.0;
     if (shape == PLATE_CIRCLE) {
         float r = 0.5 * a, rp = length(p) / r, rd = min(length(d) / r, 1.0);
         float turn = atan(p.y, p.x) - (rd > 1e-4 ? atan(d.y, d.x) : 0.0);
@@ -372,9 +374,10 @@ float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f
                 if (abs(w * at_d) < PLATE_FLOOR) continue;
                 u += w * at_d * plate_bessel(n, k * rp) * cos(float(n) * turn);
                 most += abs(w * at_d);
+                at_drive += w * at_d * at_d;
             }
         }
-        ringing = min(most, 1.0);
+        ringing = at_drive / max(most, 1.0);
         return u / max(most, 1.0);
     }
     if (shape == PLATE_SQUARE) b = a;
@@ -385,12 +388,13 @@ float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f
             float fm = 0.5 * PI * c * (float(n * n) / (a * a) + float(m * m) / (b * b));
             float w = plate_ring(fm, f, q);
             if (w < PLATE_FLOOR) continue;
-            w *= cos(float(n) * PI * y.x) * cos(float(m) * PI * y.y);
-            if (abs(w) < PLATE_FLOOR) continue;
-            u += w * cos(float(n) * PI * x.x) * cos(float(m) * PI * x.y);
-            most += abs(w);
+            float at_d = cos(float(n) * PI * y.x) * cos(float(m) * PI * y.y);
+            if (abs(w * at_d) < PLATE_FLOOR) continue;
+            u += w * at_d * cos(float(n) * PI * x.x) * cos(float(m) * PI * x.y);
+            most += abs(w * at_d);
+            at_drive += w * at_d * at_d;
         }
     }
-    ringing = min(most, 1.0);
+    ringing = at_drive / max(most, 1.0);
     return u / max(most, 1.0);
 }

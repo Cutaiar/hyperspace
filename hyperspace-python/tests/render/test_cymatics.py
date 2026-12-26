@@ -160,3 +160,18 @@ def test_a_circle_shaken_past_its_rim_is_shaken_at_the_rim(ctx):
     rim = render(ctx, "plate", shape=CIRCLE, hz=760.0, drive_x=0.5 ** 0.5, drive_y=0.5 ** 0.5)
     assert np.abs(rim).max() > 0.1
     np.testing.assert_allclose(corner, rim, atol=1e-4)
+
+
+def test_a_plate_that_does_not_ring_draws_no_lines(ctx):
+    assert render(ctx, "cymatics", look=LINES, hz=20.0).max() == 0
+    assert render(ctx, "cymatics", look=LINES, hz=square_mode_hz(4, 2)).max() > 0.5
+
+
+def test_sand_heaps_only_when_the_plate_throws_it_somewhere(ctx):
+    # a circle shaken off its middle, its modes' bound past the throw while
+    # its motion stays below it everywhere
+    knobs = dict(shape=CIRCLE, drive_x=0.5, hz=170.0, q=8.0)
+    assert 8.0 * np.abs(render(ctx, "plate", **knobs)).max() < 0.8
+    sand = render(ctx, "cymatics", power=8.0, grain=200.0, **knobs) > 0.1
+    calm = render(ctx, "cymatics", power=0.0, grain=200.0, **knobs) > 0.1
+    assert (sand == calm).all()
