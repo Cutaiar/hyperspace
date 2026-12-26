@@ -71,9 +71,9 @@ def test_twice_as_thick_rings_twice_as_high(ctx):
 
 
 def test_twice_as_wide_rings_a_quarter_as_high(ctx):
-    a = render(ctx, "plate", shape=CIRCLE, hz=1200.0, size=24.0, drive_x=0.3)
-    b = render(ctx, "plate", shape=CIRCLE, hz=300.0, size=48.0, drive_x=0.3)
-    assert np.abs(a).max() > 0.2
+    a = render(ctx, "plate", shape=CIRCLE, hz=760.0, size=24.0, drive_x=0.3)
+    b = render(ctx, "plate", shape=CIRCLE, hz=190.0, size=48.0, drive_x=0.3)
+    assert np.abs(a).max() > 0.1
     np.testing.assert_allclose(a, b, atol=1e-3)
 
 
@@ -137,3 +137,26 @@ def test_every_look_draws_something_on_the_plate_and_nothing_off_it(ctx, look, s
     px = render(ctx, "cymatics", shape=shape, look=look, hz=1100.0, q=8.0, zoom=0.8)
     assert px.max() > 0.5
     assert px[:, :20].max() == 0 and px[:, -20:].max() == 0
+
+
+@pytest.mark.parametrize("shape", [SQUARE, RECTANGLE, CIRCLE])
+def test_the_field_stays_within_its_range_at_a_resonance(ctx, shape):
+    swing = render(ctx, "plate", shape=shape, hz=833.0)
+    amplitude = render(ctx, "plate", shape=shape, hz=833.0, out=1)
+    assert np.abs(swing).max() <= 1.0 + 1e-5
+    assert 0.0 <= amplitude.min() and amplitude.max() <= 1.0 + 1e-5
+
+
+def test_far_below_its_first_frequency_the_plate_barely_moves(ctx):
+    lowest = square_mode_hz(2, 0)                     # the first a middle drive sets off
+    assert np.abs(render(ctx, "plate", hz=0.12 * lowest)).max() < 0.05
+    sand = render(ctx, "cymatics", hz=0.12 * lowest, grain=200.0) > 0.1
+    calm = render(ctx, "cymatics", hz=0.12 * lowest, grain=200.0, power=0.0) > 0.1
+    assert (sand == calm).all()                       # at its usual Power, no grain moves
+
+
+def test_a_circle_shaken_past_its_rim_is_shaken_at_the_rim(ctx):
+    corner = render(ctx, "plate", shape=CIRCLE, hz=760.0, drive_x=1.0, drive_y=1.0)
+    rim = render(ctx, "plate", shape=CIRCLE, hz=760.0, drive_x=0.5 ** 0.5, drive_y=0.5 ** 0.5)
+    assert np.abs(rim).max() > 0.1
+    np.testing.assert_allclose(corner, rim, atol=1e-4)

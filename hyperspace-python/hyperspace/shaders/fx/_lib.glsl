@@ -300,6 +300,8 @@ vec3 field_grey(vec4 f) {
 // to its own frequency (a resonance of quality Q, 1 at its peak) and by how
 // much the drive point moves in it, so a drive at the middle of a square sets
 // off only the modes whose middle moves. Cymatics and Plate read it.
+// The sum is divided by the most its modes could add to anywhere when that
+// passes 1, so it stays within −1 … 1 and keeps its size off resonance.
 //
 // A mode's frequency is f = c k² / 2π, k its wavenumber (1/m), with the
 // plate's stiffness c = h √(E / 12ρ(1 − ν²)) (m²/s, h the thickness). The free
@@ -338,10 +340,10 @@ float plate_bessel(int n, float x) {
 }
 
 // how hard a mode of frequency fm rings driven at f: 1 at its peak, its
-// width fm / q
+// width fm / q, falling away to 0 on either side
 float plate_ring(float fm, float f, float q) {
-    float d = fm * fm - f * f;
-    return (fm * fm / q) / sqrt(d * d + (f * fm / q) * (f * fm / q));
+    float d = fm * fm - f * f, width = f * fm / q;
+    return width / sqrt(d * d + width * width);
 }
 
 // whether p (m from the middle; a rectangle a × b, a circle a across) is on the plate
@@ -350,14 +352,16 @@ bool on_plate(vec2 p, int shape, float a, float b) {
     return abs(p.x) <= 0.5 * a && abs(p.y) <= 0.5 * b;
 }
 
-// the plate's motion at p, shaken at the point d (both m from the middle) at
-// f Hz: a plate a × b (a square a × a, a circle a across) of stiffness c.
-// Signed, its peak about 1 when a mode is driven at its own frequency from a
-// place where it moves most
-float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f, float q) {
-    float u = 0.0;
+// the plate's motion at p, shaken at the point d (both m from the middle; a
+// circle's past its rim taken at the rim) at f Hz: a plate a × b (a square
+// a × a, a circle a across) of stiffness c. Signed, −1 … 1: 1 at most when a
+// mode is driven at its own frequency from a place where it moves most.
+// `ringing` is the most it could reach anywhere, 0 … 1: how hard the plate rings
+float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f, float q,
+                   out float ringing) {
+    float u = 0.0, most = 0.0;   // |a mode's shape| ≤ 1, so most bounds |u|
     if (shape == PLATE_CIRCLE) {
-        float r = 0.5 * a, rp = length(p) / r, rd = length(d) / r;
+        float r = 0.5 * a, rp = length(p) / r, rd = min(length(d) / r, 1.0);
         float turn = atan(p.y, p.x) - (rd > 1e-4 ? atan(d.y, d.x) : 0.0);
         for (int n = 0; n < 8; n++) {
             for (int s = 0; s < 4; s++) {
@@ -367,9 +371,11 @@ float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f
                 float at_d = plate_bessel(n, k * rd);
                 if (abs(w * at_d) < PLATE_FLOOR) continue;
                 u += w * at_d * plate_bessel(n, k * rp) * cos(float(n) * turn);
+                most += abs(w * at_d);
             }
         }
-        return u;
+        ringing = min(most, 1.0);
+        return u / max(most, 1.0);
     }
     if (shape == PLATE_SQUARE) b = a;
     vec2 x = p / vec2(a, b) + 0.5, y = d / vec2(a, b) + 0.5;   // 0 … 1 across
@@ -382,7 +388,9 @@ float plate_motion(vec2 p, vec2 d, int shape, float a, float b, float c, float f
             w *= cos(float(n) * PI * y.x) * cos(float(m) * PI * y.y);
             if (abs(w) < PLATE_FLOOR) continue;
             u += w * cos(float(n) * PI * x.x) * cos(float(m) * PI * x.y);
+            most += abs(w);
         }
     }
-    return u;
+    ringing = min(most, 1.0);
+    return u / max(most, 1.0);
 }

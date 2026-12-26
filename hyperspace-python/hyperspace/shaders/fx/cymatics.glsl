@@ -18,7 +18,7 @@ uniform float u_aspect;   // @param 0.2 1 0.6 unipolar "Aspect" Rectangle only: 
 uniform float u_thick;    // @param 0.2 5 1 log "Thickness" mm. A thicker plate is stiffer and rings higher.
 uniform int u_material;   // @param choice [steel|aluminium|brass|glass] 0 "Material" Steel, aluminium and glass ring about alike; brass a third lower.
 uniform float u_q;        // @param 2 300 30 log "Ring" How sharply each frequency rings (the Q): high, a pattern only right on it; low, neighbours blend.
-uniform float u_power;    // @param 0 16 4 unipolar "Power" How hard it is shaken. Below 1 no sand moves; higher, it clears more and the lines thin.
+uniform float u_power;    // @param 0 16 8 unipolar "Power" How hard it is shaken. Below 1 no sand moves; higher, it clears more and the lines thin.
 uniform float u_drive_x;  // @param -1 1 0 bipolar "Drive X" Where it is shaken, across: −1 one edge, 0 the middle, 1 the other.
 uniform float u_drive_y;  // @param -1 1 0 bipolar "Drive Y" Where it is shaken, up and down. Off the middle, modes the middle keeps still ring too.
 uniform int u_look;       // @param choice [sand|water|lines] 0 "Look" Sand: grains on the still lines. Water: the moving surface, lit. Lines: just the still lines.
@@ -34,7 +34,8 @@ vec4 effect(vec2 uv) {
     vec2 p = centred(uv) * a / u_zoom;
     vec2 d = vec2(u_drive_x * 0.5 * a, u_drive_y * 0.5 * b);
     float c = 0.001 * u_thick * plate_stiffness(u_material);   // m²/s
-    float u = plate_motion(p, d, u_shape, a, b, c, u_hz, u_q);
+    float ringing;
+    float u = plate_motion(p, d, u_shape, a, b, c, u_hz, u_q, ringing);
     bool on = on_plate(p, u_shape, a, b);
     float v;
     if (u_look == 1) {
@@ -50,10 +51,12 @@ vec4 effect(vec2 uv) {
         v = 1.0 - smoothstep(0.75, 1.75, abs(u) / max(fwidth(u), 1e-6));
     } else {
         // sand leaves where the plate's swing throws it (acceleration past
-        // gravity, at Power 1 its peak) and heaps up where it is still
+        // gravity, at Power 1 its peak) and heaps up where it is still, once
+        // somewhere on the plate throws it
         float swing = u_power * abs(u);
         float stays = 1.0 - smoothstep(0.8, 1.2, swing);
-        float heaped = smoothstep(1.0, 3.0, u_power) * pow(1.0 - smoothstep(0.0, 0.8, swing), 2.0);
+        float thrown = smoothstep(1.0, 3.0, u_power * ringing);
+        float heaped = thrown * pow(1.0 - smoothstep(0.0, 0.8, swing), 2.0);
         float density = stays * (0.35 + 0.65 * heaped);
         vec2 q = p / a * u_grain;
         vec2 cell = floor(q);

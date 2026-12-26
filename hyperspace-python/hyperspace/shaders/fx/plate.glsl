@@ -31,6 +31,7 @@ vec4 effect(vec2 uv) {
     if (!on_plate(p, u_shape, a, b)) return as_scalar(0.0);
     vec2 d = vec2(u_drive_x * 0.5 * a, u_drive_y * 0.5 * b);
     float c = 0.001 * u_thick * plate_stiffness(u_material);
-    float u = plate_motion(p, d, u_shape, a, b, c, u_hz, u_q);
+    float ringing;
+    float u = plate_motion(p, d, u_shape, a, b, c, u_hz, u_q, ringing);
     return as_scalar(u_out == 1 ? abs(u) : u * cos(TAU * u_shimmer_t));
 }
