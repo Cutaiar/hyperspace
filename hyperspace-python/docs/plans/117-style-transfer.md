@@ -273,6 +273,20 @@ footage's flow and by the zoom inside each place, and takes three steps from 500
   toward the prompt, and the stars and small Mandelbrots of the deep end make a weaker map than spirals do.
 - *Shimmer:* 8 to 12 a frame, most of it beyond the tracked motion; the footage's own is 2 to 7.
 - The map must show arms against the room between them. Lighting all fine detail alike made pale blobs, and the curls dissolved. The one-step model needs about four steps for it: one step breaks the picture, two are
+
+**Free of the base** [T: the owner's footage in motion, a generated street as a still, the same settings and words]. Curls come out as leaves in one, as
+brick, stone and car parts in the other. What it took:
+
+- *The prompt describes the control, never the scene:* "intricate fractal spirals, everything curling into ornate spiral tendrils", mixed 0.7 (0.6 after the
+  first frame) with "a detailed photograph". A prompt naming ferns had been giving both the leaves and the curl. With the neutral prompt alone
+  the curls go; with the control's alone the room between them goes flat.
+- *Material comes from the base's own frame,* read into the same self-attention at half size, textured parts only, at 0.5.
+- *Light comes from the base:* arms and gaps are drawn within the brightness range near them. Fixed levels made white cut-outs.
+- *Drift is stopped* by mixing 0.22 of the base's latent into each frame's start. 72 frames, 7½ octaves: spirals are as clear at the end as
+  at the start, at 6 to 9 a frame.
+
+Weak in the middle third, frames 25 to 48, where the zoom crosses dense wheels with no arms: it reads as plain foliage. ControlNet 2.4, look-up 0.4, about
+40 s a frame at 1344×768 on four CPU cores. Not tested: other footage in motion, bases with little texture, controls without spirals.
 weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
 
 ### Rejected: composing the control out of the base
