@@ -236,8 +236,20 @@ values from that picture, so it finds the pattern that suits it, wherever that l
 the start picture, its octaves (below), and its own brightness through the ControlNet at 0.8.
 
 On one frame of the owner's footage, with a spiral and a Julia set, four steps [T]: foliage becomes fractal curls and
-edges, sky and sun stay clear, and the control's layout does not appear. Faults: the control's flat areas come through as blur, and
-the footage's own leaves are gone. The one-step model needs about four steps for it: one step breaks the picture, two are
+edges, sky and sun stay clear, and the control's layout does not appear.
+
+**Two gates, on the owner's direction,** keep the control's smooth areas out [T, two fractals, one frame]:
+
+- *What is read.* Only control tokens that score as novel are kept as keys and values. Per 8 px cell of log brightness: the
+  geometric mean of the energy in four octaves (detail at every scale), times how far the cell's energies and edge
+  directions lie from even its nearest quarter of the other cells (unlike the rest). It kept 34 % of the spiral and 69 % of the
+  Julia set. Plain local variance kept 42 % and 78 % and looks nearly the same, so it is the cheap fallback.
+- *Where it is applied.* The look-up is weighted by the base's own local variance; elsewhere the base attends to itself.
+  Without this the first gate fills the sky with debris, since a smooth place finds nothing smooth to match.
+
+Textured area left without fine detail, at 1536×896: 11.4 % and 12.6 % ungated, 3.5 % and 5.3 % gated, the footage 4.9 %.
+
+Faults: the pattern comes out at one small size, larger curls are lost, and the footage's own leaves are gone. The one-step model needs about four steps for it: one step breaks the picture, two are
 weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
 
 ### Rejected: composing the control out of the base
