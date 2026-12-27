@@ -551,6 +551,16 @@ class PanelClient:
         got = self.api.trash(self.me)
         return got if isinstance(got, list) else None
 
+    def action_log(self) -> dict[str, Any] | None:
+        """The log of what the person does, as it stands (`Surface.actions`);
+        None: refused."""
+        got = self.api.actions(self.me)
+        return got if isinstance(got, dict) else None
+
+    def log_actions(self, do: str) -> bool:
+        """Start, mark or stop the action log (``actions``)."""
+        return self.send(Command("actions", "", {"do": do}), label=f"actions {do}")
+
     def lines(self, *, dirty: bool = True) -> dict[str, Any] | None:
         """The library's warning, error and status lines, how many times each
         was said, and the meta controller's (`Surface.lines`), with `dirty`

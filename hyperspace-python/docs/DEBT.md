@@ -20,6 +20,13 @@ fix deletes the entry and its pointers.
 
 ## Entries
 
+### action-log-reads-every-param
+
+- **Where:** `hyperspace/surface/actions.py:_values` (a `WIDE` command, a trigger key, and a context record)
+- **What it does now:** while the action log runs, a button, a load, an undo and a key that fires a trigger read every param of the deck twice on the frame thread (about 1.5 ms a read for 700 params on a Linux container) to find what moved, and a new patch or graph reads them once more.
+- **The proper fix:** take the changed bases from the write marks (`writes`) or from the undo step the command pushed, and read those alone.
+- **Cost while it stays:** a few milliseconds on a frame that already does a button's or a load's work, only while logging.
+
 ### config-toml-reader
 
 - **Where:** `hyperspace/config.py:read_toml`, `loads`, `older_form`, `MIGRATE_WORDS`, `OLDER_SECTIONS`, `OLDER_KEYS`, `OLDER_SCREEN_KEYS`, `FILE`; the tests that build a config from TOML text (`config.loads`, `config.read_toml`)

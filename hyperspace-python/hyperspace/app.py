@@ -165,6 +165,7 @@ from .players import Players
 from .pointer import Pointer, Through
 from .render import Renderer
 from .routing import SLEW_DEFAULT_S, Bindings, Router, bindings_path, register_desk
+from .surface import actions as action_log
 from .surface import keys as panel_keys
 from .surfacelist import Kept, SurfaceList
 from .surfaces import Surface
@@ -2153,14 +2154,20 @@ def frame(h: Host, now: float, dt: float) -> bool:
     # has said any, this Mac's as read at launch. So ⌘K in a render window is
     # never the bare K row, with no panel attached too, and a row a panel
     # started since no longer holds stops nothing
-    on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords)
+    api = getattr(getattr(h.devices, "clients", None), "surface", None)
+    watch = action_log.key_watch(api, on_keys) if api is not None else None
+    on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords,
+                        watch=watch)
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
         if hold > 0.0:
             ramp = min(hold / D4_RAMP, 1.0)
             rate = D4_RATE0 + (D4_RATE1 - D4_RATE0) * ramp * ramp
+            done = watch("shape.1.depth4", held=True) if watch is not None else None
             _ride_depth(on_keys.reg["shape.1.depth4"], sgn * rate * dt)
+            if done is not None:
+                done()
 
     # ---- the devices, polled (devices.py): the pad (a second
     # hand on the same controls — imgui never claims it, so it works even
