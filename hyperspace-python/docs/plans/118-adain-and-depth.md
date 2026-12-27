@@ -12,7 +12,7 @@ a CPU with software GL, so no speed here was measured on a target machine.
 
 | | Good for here | Not good for |
 |---|---|---|
-| **AdaIN** | Colour and texture from the control, steady, no prompt. Shape too, once it is measured and applied only where the control is lit (§2) | A new object or scene. As published it turns the base nearly black. 20–30 ms on the Mac at 960×540 |
+| **AdaIN, and feed-forward transfer** | **Live/live on the Mac**, at about 512×288. Colour and texture from the control, no prompt; its shape too, once it is applied only where the control is lit. **Magenta's network, a relative, does it better than AdaIN** (§2) | A new object or scene. As published, a control on black turns the base nearly black. 960×540 |
 | **Estimated depth** | **The base:** a control shape can pass behind and in front of parts of the scene, **in today's engine**, from a baked depth clip (§3) | The control: wrong on wireframes, points and glowing fractals |
 | **Engine depth** | Solid, well-formed objects from a depth ControlNet; relighting, fog, displacement | Colour or face patterns: it holds neither |
 
@@ -22,14 +22,80 @@ a CPU with software GL, so no speed here was measured on a target machine.
 2. **S0 keeps the edge T2I-Adapter first and adds a depth ControlNet as its second look,** in
    place of the brightness one unless the owner prefers that. For one mesh shape `scene.relief`
    can feed it now (§4).
-3. **S1 as written should not run:** its limit of 25 ms a job is out of reach for AdaIN at both
-   sizes it names (§2). Run it on the desktop, or on the Mac with a much smaller network.
+3. **S1 is the road for live/live, with other numbers:** Magenta's network first and AdaIN beside it,
+   at 512×288 and 384×216, not 512² and 960×540 (§2). The script for it is ready.
 4. **Build the depth port (§4) before P1,** if the owner likes the depth look in S0.
 
 ## 2. AdaIN
 
-"Aidin" is taken to mean AdaIN, adaptive instance normalisation (Huang and Belongie, 2017)
-[S1]. No better match was found.
+AdaIN is adaptive instance normalisation (Huang and Belongie, 2017) [S1]; the owner has confirmed
+it is what "aidin" meant. It is judged here first for live/live on the Mac.
+
+### Live/live on the Mac
+
+![A moving base and control; AdaIN two ways; Magenta's network on the shape and everywhere](assets/118/live.jpg)
+
+Both pictures move: a generated picture of ferns before the sea with a handheld-like drift, and a turning
+marble shape; 12 frames at 15 a second, 1280×720, the networks at 512×288 [T].
+
+**Magenta's network** (Ghiasi and others, 2017 [S7]) turns the style picture into a short vector and
+redraws the base by it: AdaIN's idea with the scale and shift learnt at every layer. On our
+controls it is the better of the two: a clean, strong pattern that follows the leaves.
+
+| Kept from the last result | none | 0.7, moved with the base |
+|---|---|---|
+| The base itself | 0.5 | |
+| AdaIN, lit part, on the shape | 15.9 | 6.1 |
+| AdaIN, in place, with detail | 19.0 | 7.5 |
+| **Magenta, on the shape** | **9.7** | **3.9** |
+| Off the shape, all of them | 0.4 | 0.4 |
+
+Mean change a frame on the shape, 0–255, with the base's own motion taken out [T].
+
+Five things make it work, all in the script and none needing training:
+
+1. **Read the style from inside the lit part.** From the whole control, Magenta's result also goes black.
+2. **Lay the result on the control's shape only.** The rest is the base, untouched and still.
+3. **Hold the style:** keep 0.8 of the last frame's statistics or vector.
+4. **Settle:** keep 0.7 of the last result, moved along the base's motion. Without it the strokes boil as the
+   base drifts. A fast shape may trail a little.
+5. **Give back half of the base's fine detail,** lost at the small size.
+
+**What it does not do:** the style is one for the whole shape, so a face's colours do not stay on that face. Only
+AdaIN *in place* does that, with more boil and a faint grid.
+
+| Network at | GMAC, both moving | M3 Max, GPU all its own | With the engine using half |
+|---|---|---|---|
+| **Magenta, 512×288** | 67 | 17–27 ms | 34–54 ms, 19–30 fps |
+| Magenta, 384×216 | 39 | 10–16 | 20–31, 32–51 |
+| AdaIN, 512×288, control at half size | 80 | 20–32 | 40–64, 16–25 |
+| AdaIN, 384×216, the same | 45 | 11–18 | 23–36, 28–44 |
+| AdaIN, 960×540, both full (plan 117's S1) | 376 | 94–150 | 190–300, 3–5 |
+
+GMACs are counted [T]; times are estimates [I] from the rates under "Speed" below. "Half" is an assumption, not a reading of a show patch.
+
+- **The risk is the engine's frame, not the network's speed.** macOS gives no public way to put the engine's GPU work
+  first (DECISIONS, "The frame thread") [V], so a 20 ms job can delay a 16.7 ms frame. Plan 117's S1 test of the engine's
+  p99 decides it.
+- **Try the Neural Engine.** Both networks are nearly all convolutions, which suit it, and Depth Anything's 58 GMAC take 25 ms there
+  (§3). At that rate Magenta at 512×288 is about 28 ms with the GPU left alone [I]. Whether Core ML puts these layers there is
+  unknown [?].
+- **Against one-step diffusion for live/live:** about 9 fps on the M3 Max with an idle GPU (plan 117). It invents a new object; this
+  repaints the scene. They are two looks, and only this one can share the Mac.
+
+**Run it on real footage** with [`live_style.py`](assets/118/live_style.py): folders of base and control frames in,
+a folder of frames for each mode, a comparison sheet and a report out. Its head names the three weight files.
+
+```sh
+python live_style.py --base BASE --control CONTROL --out OUT --weights WEIGHTS \
+    --modes magenta,magenta-all,shape,detail --settle 0.7
+python live_style.py ... --modes magenta,shape --device mps --half --bench 100    # speed, on the Mac
+```
+
+`--device mps` runs AdaIN on the GPU and Magenta through onnxruntime's Core ML provider, where it is installed. `ms` in the report
+includes scaling and laying a full-size picture, so it is above the network's own time. Tested on a CPU only.
+
+### AdaIN itself, on still bases
 
 A fixed VGG encoder turns both pictures into 512 feature channels. Each channel of the *content*
 is shifted and scaled to the mean and spread of the same channel in the *style*, and a decoder
@@ -81,7 +147,8 @@ compare it within this table only, not with plan 117's [T].
 |---|---|
 | **WCT** (matches how channels vary together) | Tested at one layer with AdaIN's weights [T]. Stronger strokes, more damage to the base, the same near-black result. Not worth its matrix step |
 | **SANet, AdaAttN, StyTr2** (attention) | Not run. 512² took 55 ms (SANet), 112 ms on a P40 (AdaAttN) and 661 ms on a P100 (StyTr2) [O]. No official weights on Hugging Face |
-| **MicroAST** | 0.47M parameters, 0.52 s at 4K on an RTX 2080 [O]. The only relative that looks small enough for the Mac beside the engine. Not run: its weights are in its GitHub repository, not reachable from this session |
+| **Magenta's network** | Run, above. 28 GMAC to draw at 256² and 3.3 for the style [T] |
+| **MicroAST** | 0.47M parameters, 0.52 s at 4K on an RTX 2080 [O]. The one to try if Magenta is too slow. Not run: its weights are in its GitHub repository, not reachable from this session |
 | **CAP-VSTNet** | Made for steady video, 0.12 s at 1024×512 on an RTX 3090 [O]. Photorealistic: colour only |
 
 ### Speed: plan 117's guess
@@ -256,6 +323,7 @@ that output's `syphon` or `ndi` name; wired to a future `style` effect's aux, it
 
 | Step | Do | Go on if |
 |---|---|---|
+| **S1** | On the show Mac: `live_style.py --bench`, then the same beside a running show patch; Magenta and AdaIN at 512×288 and 384×216, GPU and Neural Engine | ≥ 15 fps with the engine's p99 unharmed, and the owner likes it on the real footage |
 | **D0** | Bake depth for one base clip on the desktop; pack it beside the picture; matte, cut and composite as in §3, Key on a fader | the owner wants shapes inside the scene |
 | **S0**, added | Depth ControlNet beside the edge T2I-Adapter, fed by `scene.relief` with one mesh shape | the solid look is worth 2 fps or so |
 | **The depth port** | §4 | either of the two above is kept |
@@ -264,6 +332,8 @@ that output's `syphon` or `ndi` name; wired to a future `style` effect's aux, it
 ## 6. Limits of the tests
 
 - One frame and one seed a cell, two bases (one photograph, one generated), judged partly by eye.
+- The live test's base is one generated still, moved: no leaf moves by itself and nothing is uncovered. Real footage will boil more.
+- Magenta's ONNX file is a community copy with no licence stated. Before it ships, take the authors' release and read its licence.
 - AdaIN's encoder and decoder are community copies on Hugging Face. They gave the expected result on an ordinary
   photograph and flower; they were not checked against the authors' files.
 - Not run: any model on a target machine, StyTr2 and the other relatives, Video Depth Anything, Depth Pro 2, or real video as a base.
@@ -276,3 +346,4 @@ that output's `syphon` or `ndi` name; wired to a future `style` effect's aux, it
 - S4 Video Depth Anything: <https://arxiv.org/abs/2501.12375>, <https://github.com/DepthAnything/Video-Depth-Anything>
 - S5 Depth Anything 3: <https://arxiv.org/abs/2511.10647>, <https://github.com/ByteDance-Seed/Depth-Anything-3>
 - S6 Depth Pro 2: <https://arxiv.org/abs/2611.26603>, <https://huggingface.co/apple/DepthPro2-coreml>
+- S7 Magenta's network: <https://arxiv.org/abs/1705.06830>
