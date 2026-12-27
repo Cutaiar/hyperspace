@@ -6,55 +6,131 @@ quality, perhaps only where a mask reveals it; and **baked, baked**, for a slow
 introduction of high-fidelity work. The starting point was an ADR on real-time SD-Turbo
 and SDXS; §2 checks its claims.
 
-Marks: **[V]** read in this repo's code or docs; **[S]** from an outside source, read
-through search extracts, since the pages could not be opened from the session;
-**[I]** inferred; **[?]** unknown.
+Marks: **[T]** tested for this plan with the real weights; **[V]** read in this repo's code
+or docs; **[O]** read in the paper, model card or source itself; **[S]** only seen in search
+extracts; **[I]** inferred; **[?]** unknown.
 
 ## 1. The recommendation
 
-1. **Bake first, live second.** Baking has no frame budget and shows which looks are worth
-   having. Playing a bake, crossfading to it and revealing it by a mask already work.
-2. **Live diffusion runs off the show Mac.** SDXS on the M3 Max would give about 12–14 fps
-   with the GPU to itself [I], and the show is using that GPU.
-3. **Prove the live loop over NDI before writing engine code** (§5, S0). Outputs publish
-   NDI and channels receive it today [V].
-4. **For live/live on the Mac, test a feed-forward network** (AdaIN class), which the ADR
-   leaves out. It takes a second picture as the style and needs no prompt or sampler.
-5. **In the engine it is one effect, `style`,** on the dream's pattern: `src` is the picture
+1. **Build on one-step SD 1.5, not SD-Turbo.** SD 1.5 with the Hyper-SD one-step LoRA took
+   the stock SD 1.5 ControlNet, T2I-Adapter and IP-Adapter, and a base frame, with no
+   training [T]. Its UNet costs the same as SD-Turbo's (402 GMAC a pass at 512 [T]).
+2. **The ADR's Path A stands with that swap.** Its frame rate on the RX 6900 XT is the open
+   question, and only that card can answer it (§5, S0).
+3. **Path B waits.** SDXS is the fastest on a Mac, but it blurred a base frame badly and took
+   the SD 1.5 adapters poorly [T], so it does need training.
+4. **Bake as well.** Baking has no frame budget and shows which looks are worth having.
+   Playing a bake, crossfading to it and revealing it by a mask already work [V].
+5. **Prove the live loop over NDI before writing engine code** (§5, S0). Outputs publish NDI
+   and channels receive it today [V].
+6. **In the engine it is one effect, `style`,** on the dream's pattern: `src` is the picture
    restyled, `aux` the picture that steers it, and the worker sits behind a protocol so it
    can be local or on another machine.
-6. **No adapter training** (the ADR's Path B, 90–160 hours).
 
-## 2. The ADR's claims, checked
+## 2. The models, tested
+
+![Adapters on three one-step models](assets/117/adapters.jpg)
+
+One UNet pass each at 512², on a CPU, with TAESD as the VAE. *Edge lock* is the share of the
+control's edges that the output also has, less the share expected by chance: 0 is no control.
+Three seeds and two prompts a row [T].
+
+| One-step model | Adapter | Edge lock, mean (range) |
+|---|---|---|
+| SD-Turbo (SD 2.1) | none | 0.04 (−0.08 to 0.13) |
+| | SD 2.1 ControlNet, canny (`thibaud`) | **0.71** (0.63 to 0.78) |
+| | SD 1.5 ControlNet, given SD 1.5's own text embedding | 0.16 (0.02 to 0.23) |
+| | SD 1.5 T2I-Adapter | 0.10 (−0.04 to 0.26) |
+| SD 1.5 + Hyper-SD one-step | none | −0.01 (−0.13 to 0.06) |
+| | SD 1.5 ControlNet | **0.76** (0.74 to 0.78) |
+| | SD 1.5 T2I-Adapter | **0.50** (0.41 to 0.56) |
+| SDXS-512-DreamShaper (SD 1.5) | none | 0.12 (0.05 to 0.16) |
+| | its own sketch ControlNet | 0.46 (0.43 to 0.49) |
+| | SD 1.5 T2I-Adapter | 0.31 (0.27 to 0.36), and the picture breaks up |
+
+- **IP-Adapter** (judged by eye, one seed): strong on one-step SD 1.5; on SD-Turbo it changes
+  the scene but carries none of the reference; on SDXS a tint at full strength.
+- **A base frame as the start** (one frame, one seed, noised to t = 500): SD-Turbo and
+  one-step SD 1.5 follow it and stay sharp. SDXS-0.9 follows it but comes out soft.
+  SDXS-DreamShaper turns to fog.
+- **Not tested:** motion and flicker, any speed, real footage, other control types, and
+  adapter strengths beyond 0.5 to 1.5.
+
+The first row's no-adapter picture is also the base frame. The seed for the base-frame test
+differs from the one that made the base.
+
+### Distilled models, by family
+
+| Family | One step | Two to eight steps |
+|---|---|---|
+| **SD 2.1** (text width 1024) | SD-Turbo; SiD-LSG (four checkpoints); SwiftBrush; SDXS-0.9 | TCD LoRA |
+| **SD 1.5** (text width 768) | Hyper-SD LoRA; DMD2; SiD-LSG and SiDA; SDXS-DreamShaper | LCM-LoRA; Hyper-SD; TCD |
+
+All of these have weights on Hugging Face [O].
+
+Published scores, COCO-2014, 30k prompts, one table [S14] [O]; lower FID and higher CLIP are
+better:
+
+| Model | Steps | FID | CLIP |
+|---|---|---|---|
+| SD 1.5, undistilled | 50 | 8.78 (CFG 3), 13.45 (CFG 8) | 0.322 (CFG 8) |
+| SiDA, SD 1.5 | 1 | 7.89 to 10.10 | 0.304 to 0.321 |
+| DMD2, SD 1.5 | 1 | 8.35 | 0.30 |
+| SD-Turbo | 1 | 16.25 | 0.335 |
+| Hyper-SD, SD 1.5 | 1 | 20.54 | 0.316 |
+| LCM-LoRA, SD 1.5 | 4 | 23.62 | 0.30 |
+
+FID mostly rewards variety, so it does not rank looks. DMD2 and SiDA are worth trying under
+the same adapters: same UNet, better scores, not yet tested here.
+
+### Adapters made for SD 2.1
+
+| Adapter | SD 2.1 version |
+|---|---|
+| ControlNet | **Yes.** The authors shipped training code, not weights. `thibaud/controlnet-sd21` has canny, depth, HED, scribble, line art, pose, colour, segmentation and normals; `DionTimmer` has a QR-pattern one; ControlNet-XS has canny and depth [O] |
+| T2I-Adapter | **None found** on Hugging Face or in the authors' repository [O] |
+| IP-Adapter | **None found**; the authors list SD 1.5 and SDXL only [O] |
+| X-Adapter (runs SD 1.5 plugins on newer models) | The paper shows SD 2.1; the released weights are one file, whose scripts run SDXL. It keeps the SD 1.5 UNet running beside the new one [O] |
+
+### How hard training one is
+
+| Adapter | Published recipe [O] |
+|---|---|
+| ControlNet, SD 2 depth | 200k images, **one RTX 3090 Ti, 5 days** |
+| T2I-Adapter | 164k images, 4 × V100, up to 3 days |
+| IP-Adapter | 10M image and text pairs, 8 × V100, 1M steps |
+| SDXS's one-step ControlNet | training code not released; batches of 1024 to 2048 by accumulation |
+
+So a spatial adapter is a one-card job, and an IP-Adapter is not. The ADR's 40–75 hours for a
+ControlNet and 25–40 for an IP-Adapter on an RX 6900 XT are below every recipe found.
+
+### The ADR's other claims
 
 | Claim | Finding |
 |---|---|
-| Stock SD 1.5 ControlNet, T2I-Adapter and IP-Adapter work on SD-Turbo | **Wrong.** SD-Turbo is distilled from SD 2.1 [S1], whose text width is 1024 against SD 1.5's 768 [S2]. Daydream's StreamDiffusion says IP-Adapters are not available for SD-Turbo [S3]. Either use SD 2.1 ControlNets (ControlNet-XS has SD 2.1 depth weights [S4]) and give up IP-Adapter, or use an SD 1.5 few-step model with the SD 1.5 adapters |
-| SDXS runs at 18–22 fps on an M3 Max | **Not supported.** 22.7 fps was an M3 **Ultra** [S5]. The same project lists an M4 Max (40-core) at 15.4 measured [S6]. Scaled by the 12–26 % gap between the chips [S7], an M3 Max gives about 12–14 [I], before adapters and before the show's own GPU work |
-| SD-Turbo runs at 10–13 fps on an M3 Max | **Too high.** 13.8 fps is the M3 Ultra's CoreML figure [S5]; expect less on the Max |
-| The RX 6900 XT gives 20–40 fps on all four effects | **No evidence found.** The one figure found is about 10 it/s, on an old stack [S8]. If that ran guidance (two UNet passes an iteration), a pass is about 50 ms: under 20 fps at one step, 13–15 with a ControlNet, half that at two steps [I]. A compiled graph may do better; S0 measures it |
-| ROCm 7.x on the RX 6900 XT | **Works, not on AMD's official list.** The table has the same chip (gfx1030) as the PRO W6800 but not the 6900 XT [S9]; TheRock lists gfx1030 as release-ready on Linux. Pin versions. MIGraphX on it is [?] |
-| Precompute the base's latents | **Small gain, real cost.** A tiny VAE's encode is about 5 ms on the Ultra [S5]. A stored latent cannot pass through the graph, so the base could take no effect, crop or warp first. A recorded base's better use is **look-ahead** (§4) |
-| Interpolate control residuals at 10 Hz | **[?]** A ControlNet's residuals depend on the noised input as well as the control, so they go stale when the base moves [I] |
-| Avoid optical flow; hold a fixed seed and an EMA | **Half supported.** Linear interpolation between frames flickered badly, and flow warping cost speed and quality in that paper [S5]. Smoothing belongs in the graph here: Delay, Trail, Flow and Accumulate exist [V] |
-| Dropping below 512 saves little on a Mac | **[?]** Not confirmed |
-| Quantising buys nothing | **Supported** on the Ultra [S5]. The Neural Engine is no escape either: 329 ms a UNet pass there [S5] |
-| 60 fps display over a slower generator | **Right, and already how the dream works** [V] |
-| Hyper-SD's one-step SD 1.5 LoRA as the fix for row 1 | **Only for text plus control.** It ships with a ControlNet example, but one step with img2img strength under 1 gives empty latents [S10]. A base video as the init needs two or more steps, or another model |
+| Stock SD 1.5 adapters work on SD-Turbo | **No** [T]. The stock loader refuses the ControlNet and the IP-Adapter on shape; the T2I-Adapter loads and does close to nothing |
+| Adapter sizes 361M, 77M, 22M; ControlNet about 1.35×, T2I about 1.05× | **Right.** 361M, 77M, 22M; +35 % and +7 % of the UNet's arithmetic [T]. An IP-Adapter's own layers add almost nothing |
+| "Latent warp" works on SDXS out of the box | **Doubtful** [T]: see the base-frame result above |
+| SDXS at 18–22 fps on an M3 Max | **Optimistic.** 22.7 fps was a 60-core M3 Ultra [S5] [O]. Scaled to 40 cores: 15–16, or about 18 without the encode, with an idle GPU and no adapter [I] |
+| SD-Turbo at 10–13 fps on an M3 Max | **Optimistic.** 13.8 on the same Ultra [O]; about 9 scaled [I] |
+| 256² saves only 17 % on a Mac | **Right for PyTorch** (95.8 to 79.5 ms) [O]. **Not for CoreML:** in the same paper Tiny-SD fell from 31.3 to 16.4 ms going from 512² to 320². Small live patches may be worth it, at a cost in quality |
+| Quantising buys nothing on a Mac; the Neural Engine is slower | **Right** on the Ultra [O] |
+| ROCm on the RX 6900 XT | **Likely fine.** AMD's ROCm 10.2 matrix lists the chip, gfx1030, for the PRO W6800 and V620 but does not list the 6900 XT [S9] [O]; TheRock names the card. Several AMD speed libraries leave gfx1030 out [O], so attention may be slow |
+| 20–40 fps on the RX 6900 XT | **[?]** No trustworthy figure found either way |
+| Reuse control features at 10 Hz | **Sound for the T2I-Adapter and the IP-Adapter's image encoder**, which see only the control. A ControlNet also sees the noised frame and the timestep [O], so its output goes stale as the base moves [I] |
+| Precompute the base's latents | **Small gain:** a tiny VAE's encode is 5 to 6.5 ms on the Ultra [O]. The base could then take no effect, crop or warp first |
+| Fixed seed, latent feedback of 0.3, and an EMA; no flow warping | **Matches the Mac paper** [O]; plain EMA there left ghosts on fast movement |
 
 **Left out of the ADR:** the engine shares the Mac's GPU, and macOS gives an app no public
 way to rank one process's GPU work under another's (DECISIONS, "The frame thread") [V].
 So a frame rate measured on an idle Mac is not the show's.
-
-**Licences to settle before a paid show:** SD-Turbo sends commercial users to Stability's
-licence page [S1]; SDXS's is unclear in what could be read. Wan VACE is Apache-2.0 [S11].
 
 ## 3. What each mode needs
 
 | Mode | Runs on | Method | Missing today |
 |---|---|---|---|
 | **Baked / baked** | the desktop, overnight, or a rented GPU | Wan 2.1 VACE: control video plus a reference picture. The 1.3B is 480p; the 14B does 720p but its weights are about 32 GB [S11], so not whole on a 16 GB card | the video proxy's size cap; locking a bake to its base |
-| **Recorded / live** | the desktop over the LAN | few-step SD 1.5 with one adapter | the worker and the effect |
+| **Recorded / live** | the desktop over the LAN | one-step SD 1.5 with a T2I-Adapter or ControlNet, and an IP-Adapter for colour | the worker and the effect |
 | **Live / live** | the Mac | feed-forward transfer at about 512 | the same effect, a local backend |
 
 **A mask does not make the network cheaper by itself.** It saves work only if the engine
@@ -118,30 +194,37 @@ S1's guess: 20–30 ms at 960×540 [I]. The dream's conv3_3 took 36 ms there (pl
 and AdaIN is about three forward halves of such a net; the pass count behind the 36 ms was
 not recorded, so this could be out by two.
 
-If S0 misses its line, the next step is an NVIDIA GPU, rented or on the LAN, not training:
+S0 runs SD 1.5 with the Hyper-SD one-step LoRA, and DMD2 beside it, with the same three
+adapters. Without the frame rate, try 448² and the T2I-Adapter alone first.
+
+If S0 still misses its line, the next step is an NVIDIA GPU, rented or on the LAN, not training:
 2026 streaming editors report 24 fps at 1280×704 on an RTX 5090 [S12], and 27–30 fps on an
 RTX 3090 Ti but 0.5–1.0 s late [S13]. The protocol does not change.
 
 ## 6. The owner's decisions
 
 1. **What does the control steer: shape, or colour and texture?** Shape means ControlNet;
-   colour and texture means AdaIN or IP-Adapter. *Recommended:* try both in B0.
+   colour and texture means IP-Adapter or AdaIN. One-step SD 1.5 can do both at once [T].
+   *Recommended:* try both in S0.
 2. **May a show depend on the desktop?** *Recommended:* yes for recorded/live, with a baked
    fallback in the next bin slot. If no, live diffusion is out and S1 is the only live road.
-3. **Is any show commercial?** It decides the models.
+
+Decided: this is an art project with no commercial shows, so non-commercial weights (DMD2,
+SwiftBrush) are open to use.
 
 ## 7. Sources
 
 - S1 <https://huggingface.co/stabilityai/sd-turbo>
-- S2 <https://github.com/Mikubill/sd-webui-controlnet/issues/634>
-- S3 <https://daydreamlive.canny.io/changelog/community-beta-release-sdxl-ipadapters>
-- S4 <https://github.com/vislearn/ControlNet-XS> (this one was opened)
+- S2 ControlNet: <https://github.com/lllyasviel/ControlNet>, <https://arxiv.org/abs/2302.05543>
+- S3 T2I-Adapter: <https://arxiv.org/abs/2302.08453>; IP-Adapter: <https://arxiv.org/abs/2308.06721>, <https://huggingface.co/h94/IP-Adapter>
+- S4 SD 2.1 ControlNets: <https://huggingface.co/thibaud/controlnet-sd21>, <https://huggingface.co/DionTimmer/controlnet_qrcode-control_v11p_sd21>, <https://huggingface.co/CVL-Heidelberg/ControlNet-XS>
 - S5 <https://arxiv.org/abs/2605.16259>
-- S6 <https://github.com/ochyai/streamdiffusion-mac>
-- S7 <https://nanoreview.net/en/gpu-compare/apple-m4-max-gpu-40-core-vs-apple-m3-max-gpu-40-core> (12 %); 26 % is a Cinebench GPU figure
-- S8 <https://huggingface.co/datasets/John6666/forum2/blob/main/amd_radeon_sd_1.md> (torch 2.0.1, ROCm 5.4)
-- S9 <https://rocm.docs.amd.com/projects/install-on-linux/en/docs-7.0.2/reference/system-requirements.html>, <https://github.com/ROCm/TheRock/blob/main/SUPPORTED_GPUS.md>
-- S10 <https://huggingface.co/ByteDance/Hyper-SD>, and its discussion 10
+- S6 SDXS: <https://arxiv.org/abs/2403.16627>, <https://huggingface.co/IDKiro/sdxs-512-dreamshaper>
+- S7 X-Adapter: <https://arxiv.org/abs/2312.02238>
+- S8 Distilled weights: <https://huggingface.co/tianweiy/DMD2>, <https://huggingface.co/UT-Austin-PML/SiD-LSG>, <https://huggingface.co/UT-Austin-PML/SiDA-LSG>, <https://huggingface.co/thuanz123/swiftbrush>, <https://huggingface.co/h1t/TCD-SD21-base-LoRA>
+- S9 <https://rocm.docs.amd.com/en/latest/compatibility/compatibility-matrix.html>, <https://github.com/ROCm/TheRock>
+- S10 <https://huggingface.co/ByteDance/Hyper-SD>
 - S11 <https://github.com/ali-vilab/VACE>, <https://docs.comfy.org/tutorials/video/wan/vace>
 - S12 <https://arxiv.org/abs/2605.30409>
 - S13 <https://arxiv.org/abs/2606.05981>
+- S14 <https://arxiv.org/abs/2505.12674>, table 5
