@@ -241,6 +241,9 @@ effect [T]. The sky's part of the fractal becomes clouds, the foliage's part bec
   footage at 0.97–0.99. It costs almost nothing: under 2 ms at 256² on a CPU.
 - **Steadiness,** change a frame over 24 frames: mirrored copies 2.5 to 3.4; zoomed out with the large shapes removed
   3.4 to 6.6. The footage's own is 4.7, and the zooming fractals' 10 to 13.
+  The fractal's speed is the lever: the spiral at 800 fell from 6.1 to 3.8 with its zoom at a third of the speed. Strength
+  500 is not steadier: 4.8 on the slow spiral over 4 s against 3.6 at 800 and the footage's 4.3, by eye because more of the
+  footage's own movement and detail comes through.
 - **Strength trades the control against the scene.** One frame, two fractals, seed fixed:
 
   | Strength, weight | Follows the control's small features | Near-black area (footage 0.1 %) | By eye |
