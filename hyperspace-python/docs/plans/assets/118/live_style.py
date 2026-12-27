@@ -278,9 +278,15 @@ class Small(nn.Module):
     def w(self, name: str) -> torch.Tensor:
         return getattr(self, name.replace("/", "_"))
 
-    def vector(self, x: torch.Tensor) -> torch.Tensor:
-        """`x` (1, 3, 256, 256), 0 to 1."""
-        return F.conv2d(self.see(x).mean((2, 3), True), self.w("Conv/weights"), self.w("Conv/biases"))
+    def vector(self, x: torch.Tensor, local: float = 0.0) -> torch.Tensor:
+        """`x` (1, 3, 256, w), 0 to 1. With `local` a vector for each place, that share of it read
+        about the place and the rest over the whole picture."""
+        seen = self.see(x)
+        whole = seen.mean((2, 3), True)
+        if local > 0:
+            near = F.avg_pool2d(seen, 3, 1, 1, count_include_pad=False)
+            whole = whole + local * (near - whole)
+        return F.conv2d(whole, self.w("Conv/weights"), self.w("Conv/biases"))
 
     def conv(self, x: torch.Tensor, name: str, stride: int = 1) -> torch.Tensor:
         w = self.w(f"transformer/{name}/weights")
@@ -293,6 +299,8 @@ class Small(nn.Module):
         at = f"style_params/transformer/{name}/StyleNorm"
         shift, scale = (F.conv2d(v, self.w(f"{at}/{k}/weights"), self.w(f"{at}/{k}/biases"))
                         for k in ("Conv", "Conv_1"))
+        if v.shape[-1] > 1:
+            shift, scale = (F.interpolate(m, x.shape[-2:], mode="bilinear") for m in (shift, scale))
         return x * scale + shift
 
     def forward(self, x: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
@@ -348,13 +356,15 @@ class Live:
     def __init__(self, weights: Path, device: str, size: tuple[int, int], control_scale: float,
                  hold: float, half: bool, settle: float = 0.0,
                  lit: float = 0.1, close: int = 20,
-                 octaves: tuple[float, ...] = (), keep: float = 0.0):
+                 octaves: tuple[float, ...] = (), keep: float = 0.0,
+                 local: float = 0.0):
         self.dtype = torch.float16 if half else torch.float32
         to = {"device": device, "dtype": self.dtype}
         self.weights, self.to, self.enc, self.dec, self.magenta = weights, to, None, None, None
         self.small: Small | None = None
         self.device, self.hold, self.kept = device, hold, {}
         self.lit, self.close, self.octaves, self.keep = lit, close, octaves, keep
+        self.local = local
         self.settle, self.last, self.last_grey = settle, None, None
         self.flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
         self.size = tuple(n // 8 * 8 for n in size)
@@ -417,8 +427,12 @@ class Live:
         if mode.startswith("small"):
             if self.small is None:
                 self.small = Small(self.weights / "ghiasi.npz").to(**self.to)
-            seen = self.tensor(inside(control, self.lit), (256, 256))
-            style, = self.steady("style", (self.small.vector(seen),))
+            if self.local > 0:                         # the whole control, so places line up
+                wide = round(256 * control.shape[1] / control.shape[0])
+                seen = self.tensor(control, (wide, 256))
+            else:
+                seen = self.tensor(inside(control, self.lit), (256, 256))
+            style, = self.steady("style", (self.small.vector(seen, self.local),))
             if strength < 1:
                 own = self.small.vector(self.tensor(base, (256, 256)))
                 style = style * strength + own * (1 - strength)
@@ -543,6 +557,8 @@ def main() -> None:
                    help="how much of the change each size of feature takes, finest first")
     p.add_argument("--keep", type=float, default=0.0,
                    help="with --octaves: 1 keeps the base's detail where the control adds none")
+    p.add_argument("--local", type=float, default=0.0,
+                   help="small, small-all: how far each place takes the style of the control there")
     p.add_argument("--limit", type=int, default=0, help="most frames read; 0, all")
     p.add_argument("--device", default="cpu", choices=("cpu", "mps", "cuda"))
     p.add_argument("--half", action="store_true", help="16-bit floats")
@@ -558,7 +574,7 @@ def main() -> None:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     report = {"size": a.size, "control_scale": a.control_scale, "hold": a.hold, "settle": a.settle, "lit": a.lit, "close": a.close,
-              "octaves": a.octaves, "keep": a.keep,
+              "octaves": a.octaves, "keep": a.keep, "local": a.local,
               "device": a.device, "half": a.half, "frames": n}
     if not a.bench:
         report["base_itself"] = unsteady(base, base, control, a.lit, a.close)
@@ -567,7 +583,7 @@ def main() -> None:
         if mode not in MODES:
             raise SystemExit(f"no mode {mode!r}: {', '.join(MODES)}")
         live = Live(Path(a.weights), a.device, size, a.control_scale, a.hold, a.half, a.settle,
-                    a.lit, a.close, a.octaves, a.keep)
+                    a.lit, a.close, a.octaves, a.keep, a.local)
         outs, ms = [], []
         for i in range(a.bench or n):
             b, c = (base[0], control[0]) if a.bench else (base[i], control[i])
