@@ -249,7 +249,21 @@ edges, sky and sun stay clear, and the control's layout does not appear.
 
 Textured area left without fine detail, at 1536×896: 11.4 % and 12.6 % ungated, 3.5 % and 5.3 % gated, the footage 4.9 %.
 
-Faults: the pattern comes out at one small size, larger curls are lost, and the footage's own leaves are gone. The one-step model needs about four steps for it: one step breaks the picture, two are
+Alone this gives one small size of pattern: each place looks up by itself, so nothing holds a large curl together, and holding the
+base's octaves at full strength on every step cuts mid-sized forms several times over.
+
+**Large curls with their small patterns about them** come from growing the control where the base already bends like it [T]:
+
+- Pieces of the control are cut that hold a whole curl and its surroundings (novel in the middle, room about that, novel round it).
+- Each is matched against the base's own form (log brightness, band-passed to the piece's size) at 12 turns, both ways round, and
+  placed where it correlates best: about 460 px pieces first, then 260, then 150, at 1536×896, only on textured parts. Matches score 0.5 to 0.75.
+- The placed lace, bright on shade over the base's own brightness, is the ControlNet's picture at 1.8. The gated look-up at 0.3 to 0.45
+  fills it with small patterns; above about 0.8 it washes the curls out. The octave gains are spread over the steps (each to the power 1/steps).
+
+Two looks, both wanted: *replaced*, over the whole textured area; and *kept*, where the result is held to the base outside the
+curls' arms at every step and in the final picture, so the footage's own leaves stay. Faults: in *kept*, the arms often come out as gaps
+showing sky; recolouring the control from the foliage alone cured that but lost the curls. Curls are placed for one frame: motion
+needs the places tracked with the base, not searched again. It takes about 50 s a frame on four CPU cores, and 17 s for the search. The one-step model needs about four steps for it: one step breaks the picture, two are
 weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
 
 ### Rejected: composing the control out of the base
