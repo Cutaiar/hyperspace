@@ -12,12 +12,12 @@ extracts; **[I]** inferred; **[?]** unknown.
 
 ## 1. The recommendation
 
-1. **Start with one-step SD 1.5 and the edge T2I-Adapter, with the control's colours blended
-   over the base first.** SD 1.5 with the Hyper-SD one-step LoRA took the stock SD 1.5
-   ControlNet, T2I-Adapter and IP-Adapter, and a base frame, with no training [T]. It held the
-   shape on all six Hyperspace looks tried (§3).
+1. **Start with one-step SD 1.5 and the brightness ControlNet** (`monster-labs` QR). The effect wanted is
+   the base's own scene composing the control's picture, not an object laid in it, so edges are out
+   (§8). Two rules make it work: **shrink the control**, and **hold the base's large octaves** (§3).
+   No training is needed [T].
 2. **The ADR's Path A stands with that swap.** Scaled from benchmarks, the RX 6900 XT gives
-   about 11–14 fps at 512² and may touch 20 at 448² (§2); S0 confirms it (§7).
+   about 9–12 fps at 512² and 17 at 448² (§2); S0 confirms it (§7).
 3. **Path B is a training job we can afford.** SDXS is the fastest on a Mac but turns a base to
    fog as shipped. A pilot on 240 examples made here, on a CPU, brought back the scene and most
    of the control, still too soft (§4). Next is about 10,000 examples and a sharper loss.
@@ -222,6 +222,22 @@ frames. To judge by eye in S0.
 - **The §4 pilot student is not ready for it:** recognisable, but blurred, and thin lines vanish.
 - 768×448 is 1.3 times the pixels of 512², so take a quarter off the frame rates in §2 [I].
 
+### Composing the control out of the base
+
+The wanted effect, on the same clip, with full-screen Mandelbrot and Julia pictures from the engine's own
+effect [T]. The sky's part of the fractal becomes clouds, the foliage's part becomes leaves.
+
+- **Strength 800, weight 1.5** make it read. At the 600 and 1.2 used in the tables above it is barely there.
+- **Shrink the control.** At full size a fractal's biggest shapes take over the frame. At half size, mirrored to
+  fill the frame, its shapes land at the size of plants and clouds. At a quarter the copies are plainly copies.
+  Zooming the fractal out in the engine would avoid copies; not tried.
+- **Hold the base by octave.** The change from the base is parted into octaves in the latent, and each is let through
+  by 1, 0.85, 0.5, 0.2, 0.05, finest first. Features of 16–32 px keep over 0.9 of their change, 128 px 0.56, 384 px 0.19.
+  The sun, the sky's gradient and the dark foreground come back, and the scene's largest forms match the
+  footage at 0.97–0.99. It costs almost nothing: under 2 ms at 256² on a CPU.
+- **Steady:** 2.5 to 3.4 a frame against the footage's own 4.7, over 24 frames.
+- **What it still does not do:** keep the footage's own plants. Fine detail is made new from the prompt.
+
 **The engine knows its own lines, faces and depth.** It could send those as the control in place
 of an edge detector's guess from the picture. Not built, not tested.
 
@@ -278,6 +294,7 @@ the higher frame rate. The prize is SDXS with a T2I-Adapter at about 14 fps on t
 the 6900 XT, against 9 and 11–14 for SD 1.5.
 
 A student copies its teacher's look, faults included, so choose the teacher by eye in S0 first.
+It should be the brightness ControlNet with the control shrunk and the octaves held (§3): the pilot's teacher, set better.
 
 ## 5. What each mode needs
 
@@ -349,8 +366,9 @@ S1's guess: 20–30 ms at 960×540 [I]. The dream's conv3_3 took 36 ms there (pl
 and AdaIN is about three forward halves of such a net; the pass count behind the 36 ms was
 not recorded, so this could be out by two.
 
-S0 runs SD 1.5 with the Hyper-SD one-step LoRA, and DMD2 beside it, with the T2I-Adapter and the
-colour blend first, then the soft-edge and brightness ControlNets. Without the frame rate, try 448² and the T2I-Adapter alone first.
+**S0's script is `tools/style_bench/live_style.py`:** `bench` times each part, `files` restyles a pair of videos,
+`live` takes the pair in by NDI and sends the result back. It has run only on a CPU, with NDI between processes of one
+machine [T]. On the desktop: a ROCm build of PyTorch, then `bench` first. Without the frame rate, try 448² first.
 
 If S0 is worth performing but misses its frame rate, train the SDXS student (T1, §4). Past that, an
 NVIDIA GPU, rented or on the LAN:
@@ -359,13 +377,12 @@ RTX 3090 Ti but 0.5–1.0 s late [S13]. The protocol does not change.
 
 ## 8. The owner's decisions
 
-1. **Which look in §3?** An object in the scene (edges) or the scene itself rearranged
-   (brightness). It picks the teacher, and so what T1 learns. *Recommended:* the T2I-Adapter with
-   the colour blend; keep brightness as the calm second look.
-2. **May a show depend on the desktop?** *Recommended:* yes for recorded/live, with a baked
+1. **May a show depend on the desktop?** *Recommended:* yes for recorded/live, with a baked
    fallback in the next bin slot. If no, live diffusion is out and S1 is the only live road.
 
-Decided: the control is Hyperspace's own abstract picture, not outside footage. This is an art project with no commercial shows, so non-commercial weights (DMD2,
+Decided: brightness over edges, since composing the control out of the base is the effect and edges look like a
+depth-driven displacement; the control's features are shrunk before they are applied; the larger an octave of the
+base, the less it changes. The control is Hyperspace's own abstract picture, not outside footage. This is an art project with no commercial shows, so non-commercial weights (DMD2,
 SwiftBrush) are open to use.
 
 ## 9. Sources
