@@ -24,6 +24,15 @@ Modes (the control is the style):
                    magenta.onnx  nkyygitt/magenta-style-transfer-onnx, style_transfer.onnx
                        sha256 e2ab8d62713c150060cbd4cfde0dcd5ee5da19271351e8b405d376eaad0c8c33
     magenta-all  the same, on the whole base
+    small, small-all  as the two above with the network the Magenta authors released, which does
+               under half the work; needs torchvision and `ghiasi.npz`. Make that once, on any
+               machine with tensorflow, from the checkpoint their README links:
+                   https://storage.googleapis.com/download.magenta.tensorflow.org/models/arbitrary_style_transfer.tar.gz
+                   python live_style.py --convert arbitrary_style_transfer/model.ckpt WEIGHTS/ghiasi.npz
+
+`--octaves` says how much of the change each size of feature takes, finest first: the base's large
+forms can be held while its texture changes. `1,.85,.5,.2,.05` with magenta-all and `--settle 0.7`
+weaves the control through the scene. The bands part at 8, 16, 32 and 64 px of a 448-line picture.
 """
 
 from __future__ import annotations
@@ -31,8 +40,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import pickle
 import statistics
+import sys
 import time
 from pathlib import Path
 from typing import ClassVar
@@ -44,7 +55,8 @@ import torch.nn.functional as F
 from PIL import Image
 from torch import nn
 
-MODES = ("published", "lit", "shape", "place", "detail", "magenta", "magenta-all")
+MODES = ("published", "lit", "shape", "place", "detail", "magenta", "magenta-all",
+         "small", "small-all")
 SHA256 = {
     "vgg_normalised.pth": "804ca2835ecf7539f0cd2a7ac3c18ce81e6f8468969ae7117ac0c148d286bb4a",
     "decoder.pth": "730aa53686c21cd05f7282dceb7beac9994ff9d695dfafc91fb76a6844368868",
@@ -121,6 +133,29 @@ def box(x: torch.Tensor, k: int) -> torch.Tensor:
     return F.avg_pool2d(F.pad(x, [k // 2] * 4, mode="replicate"), k, 1)
 
 
+def soft(x: torch.Tensor, sigma: float) -> torch.Tensor:
+    """`x` blurred by a Gaussian of `sigma` px, made at a reduced size when it is wide."""
+    f = max(int(sigma // 4), 1)
+    small = F.avg_pool2d(x, f, ceil_mode=True, count_include_pad=False)
+    r = max(math.ceil(3 * sigma / f), 1)
+    at = torch.arange(-r, r + 1, device=x.device, dtype=x.dtype)
+    k = torch.exp(-(at**2) / (2 * (sigma / f) ** 2))
+    k = (k / k.sum()).view(1, 1, 1, -1)
+    y = F.pad(small.transpose(0, 1), (r, r, r, r), mode="replicate")
+    y = F.conv2d(F.conv2d(y, k), k.transpose(2, 3)).transpose(0, 1)
+    return y if f == 1 else F.interpolate(y, x.shape[-2:], mode="bilinear")
+
+
+def by_octave(out: torch.Tensor, base: torch.Tensor, gains: tuple[float, ...]) -> torch.Tensor:
+    """`base` with its change to `out` let through by a gain for each size of feature, finest first."""
+    left, got = out - base, base
+    for i, gain in enumerate(gains[:-1]):
+        wide = soft(left, 8 * 2**i * base.shape[-2] / 448)
+        got = got + gain * (left - wide)
+        left = wide
+    return got + gains[-1] * left
+
+
 def stats(f: torch.Tensor, w: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
     """Each channel's mean and spread, over the weight `w`."""
     w = torch.ones_like(f[:, :1]) if w is None else w
@@ -187,6 +222,87 @@ class Magenta:
         return torch.from_numpy(out).permute(0, 3, 1, 2)
 
 
+class Small(nn.Module):
+    """The authors' released network: a style picture to 100 numbers (InceptionV3 to Mixed_6e),
+    and a base redrawn by them, a scale and a shift for every channel of its later layers."""
+
+    STEM = ("Conv2d_1a_3x3", "Conv2d_2a_3x3", "Conv2d_2b_3x3", "pool", "Conv2d_3b_1x1",
+            "Conv2d_4a_3x3", "pool", "Mixed_5b", "Mixed_5c", "Mixed_5d", "Mixed_6a", "Mixed_6b",
+            "Mixed_6c", "Mixed_6d", "Mixed_6e")
+
+    def __init__(self, path: Path):
+        super().__init__()
+        from torchvision.models.inception import BasicConv2d, inception_v3
+
+        got = {k: torch.from_numpy(a.transpose(3, 2, 0, 1).copy() if a.ndim == 4 else a)
+               for k, a in np.load(path).items()}
+        net, parts = inception_v3(weights=None, init_weights=False, aux_logits=False), []
+        for name in self.STEM:
+            if name == "pool":
+                parts.append(nn.MaxPool2d(3, 2))
+                continue
+            part = getattr(net, name)
+            theirs = sorted(k[:-8] for k in got
+                            if k.startswith(f"InceptionV3/{name}/") and k.endswith("/weights"))
+            ours = [m for m in part.modules() if isinstance(m, BasicConv2d)]
+            for k, m in zip(theirs, ours, strict=True):      # both list a block's branches in order
+                m.conv.weight.data.copy_(got[k + "/weights"])
+                m.bn.weight.data.fill_(1)
+                m.bn.bias.data.copy_(got[k + "/BatchNorm/beta"])
+                m.bn.running_mean.copy_(got[k + "/BatchNorm/moving_mean"])
+                m.bn.running_var.copy_(got[k + "/BatchNorm/moving_variance"])
+            parts.append(part)
+        self.see = nn.Sequential(*parts)
+        for k, v in got.items():
+            if not k.startswith("InceptionV3"):
+                self.register_buffer(k.replace("/", "_"), v)
+        self.eval()
+
+    def w(self, name: str) -> torch.Tensor:
+        return getattr(self, name.replace("/", "_"))
+
+    def vector(self, x: torch.Tensor) -> torch.Tensor:
+        """`x` (1, 3, 256, 256), 0 to 1."""
+        return F.conv2d(self.see(x).mean((2, 3), True), self.w("Conv/weights"), self.w("Conv/biases"))
+
+    def conv(self, x: torch.Tensor, name: str, stride: int = 1) -> torch.Tensor:
+        w = self.w(f"transformer/{name}/weights")
+        return F.conv2d(F.pad(x, [w.shape[-1] // 2] * 4, mode="reflect"), w, None, stride)
+
+    def styled(self, x: torch.Tensor, name: str, v: torch.Tensor) -> torch.Tensor:
+        x = self.conv(x, name)
+        mean = x.mean((2, 3), True)
+        x = (x - mean) / (((x - mean) ** 2).mean((2, 3), True) + 1e-5).sqrt()
+        at = f"style_params/transformer/{name}/StyleNorm"
+        shift, scale = (F.conv2d(v, self.w(f"{at}/{k}/weights"), self.w(f"{at}/{k}/biases"))
+                        for k in ("Conv", "Conv_1"))
+        return x * scale + shift
+
+    def forward(self, x: torch.Tensor, v: torch.Tensor) -> torch.Tensor:
+        for i, stride in ((1, 1), (2, 2), (3, 2)):
+            name = f"contract/conv{i}"
+            x, norm = self.conv(x, name, stride), f"transformer/{name}/BatchNorm"
+            mean, var, beta = (self.w(f"{norm}/{k}")[:, None, None]
+                               for k in ("moving_mean", "moving_variance", "beta"))
+            x = F.relu((x - mean) / (var + 1e-3).sqrt() + beta)
+        for i in range(1, 6):
+            name = f"residual/residual{i}"
+            x = x + self.styled(F.relu(self.styled(x, f"{name}/conv1", v)), f"{name}/conv2", v)
+        for i in (1, 2):
+            x = F.relu(self.styled(F.interpolate(x, scale_factor=2), f"expand/conv{i}/conv", v))
+        return torch.sigmoid(self.styled(x, "expand/conv3/conv", v))
+
+
+def convert(checkpoint: str, to: str) -> None:
+    """The authors' TensorFlow checkpoint, less its training state, as arrays."""
+    import tensorflow as tf
+
+    r = tf.train.load_checkpoint(checkpoint)
+    skip = ("Adam", "Momentum", "RMSProp", "_power", "global_step")
+    names = [k for k in r.get_variable_to_shape_map() if not any(x in k for x in skip)]
+    np.savez(to, **{k: r.get_tensor(k).astype(np.float32) for k in names})
+
+
 def inside(control: np.ndarray, lit: float) -> np.ndarray:
     """A square of the control that is mostly lit, as large as can be and near the shape's middle:
     its colours and pattern, little of its ground."""
@@ -214,12 +330,14 @@ class Live:
 
     def __init__(self, weights: Path, device: str, size: tuple[int, int], control_scale: float,
                  hold: float, half: bool, settle: float = 0.0,
-                 lit: float = 0.1, close: int = 20):
+                 lit: float = 0.1, close: int = 20,
+                 octaves: tuple[float, ...] = ()):
         self.dtype = torch.float16 if half else torch.float32
         to = {"device": device, "dtype": self.dtype}
         self.weights, self.to, self.enc, self.dec, self.magenta = weights, to, None, None, None
+        self.small: Small | None = None
         self.device, self.hold, self.kept = device, hold, {}
-        self.lit, self.close = lit, close
+        self.lit, self.close, self.octaves = lit, close, octaves
         self.settle, self.last, self.last_grey = settle, None, None
         self.flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
         self.size = tuple(n // 8 * 8 for n in size)
@@ -279,6 +397,16 @@ class Live:
             own = self.magenta.vector(base) if strength < 1 else style
             out = self.magenta(b, style * strength + own * (1 - strength)).to(b)
             return self.finish(self.settled(out, base), base, b, lit, sharp, mode == "magenta")
+        if mode.startswith("small"):
+            if self.small is None:
+                self.small = Small(self.weights / "ghiasi.npz").to(**self.to)
+            seen = self.tensor(inside(control, self.lit), (256, 256))
+            style, = self.steady("style", (self.small.vector(seen),))
+            if strength < 1:
+                own = self.small.vector(self.tensor(base, (256, 256)))
+                style = style * strength + own * (1 - strength)
+            return self.finish(self.settled(self.small(b, style), base), base, b, lit, sharp,
+                               mode == "small")
         if self.enc is None:
             self.enc = fill(encoder(), read_weights(self.weights / "vgg_normalised.pth")).to(**self.to)
             self.dec = fill(decoder(), read_weights(self.weights / "decoder.pth")).to(**self.to)
@@ -316,8 +444,10 @@ class Live:
         out = F.interpolate(out, full[::-1], mode="bilinear").clamp(0, 1)
         big = self.tensor(base, full)
         if sharp > 0:                                  # the base's fine detail, lost to the small size
-            soft = F.interpolate(b, full[::-1], mode="bilinear")
-            out = (out + sharp * (big - soft)).clamp(0, 1)
+            out = out + sharp * (big - F.interpolate(b, full[::-1], mode="bilinear"))
+        if self.octaves:
+            out = by_octave(out, big, self.octaves)
+        out = out.clamp(0, 1)
         if on_shape:
             on = box(F.interpolate(lit, full[::-1], mode="bilinear"), max(full[1] // 90, 1) | 1)
             out = big * (1 - on) + out * on
@@ -374,6 +504,8 @@ def wait(device: str) -> None:
 
 
 def main() -> None:
+    if len(sys.argv) == 4 and sys.argv[1] == "--convert":
+        return convert(sys.argv[2], sys.argv[3])
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--base", required=True)
     p.add_argument("--control", required=True)
@@ -390,11 +522,14 @@ def main() -> None:
     p.add_argument("--lit", type=float, default=0.1, help="how bright counts as the shape, 0 to 1")
     p.add_argument("--close", type=int, default=20,
                    help="fills gaps between lines: 20 for a wireframe, 0 to keep a fractal's edge")
+    p.add_argument("--octaves", default=(), type=lambda v: tuple(float(x) for x in v.split(",")),
+                   help="how much of the change each size of feature takes, finest first")
     p.add_argument("--limit", type=int, default=0, help="most frames read; 0, all")
     p.add_argument("--device", default="cpu", choices=("cpu", "mps", "cuda"))
     p.add_argument("--half", action="store_true", help="16-bit floats")
     p.add_argument("--bench", type=int, default=0)
     a = p.parse_args()
+    torch.set_flush_denormal(True)                     # tiny numbers slow a CPU many times over
     size = tuple(int(n) for n in a.size.split("x"))
     base, control = frames(a.base, a.limit), frames(a.control, a.limit)
     n = max(len(base), len(control))
@@ -404,6 +539,7 @@ def main() -> None:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     report = {"size": a.size, "control_scale": a.control_scale, "hold": a.hold, "settle": a.settle, "lit": a.lit, "close": a.close,
+              "octaves": a.octaves,
               "device": a.device, "half": a.half, "frames": n}
     if not a.bench:
         report["base_itself"] = unsteady(base, base, control, a.lit, a.close)
@@ -412,7 +548,7 @@ def main() -> None:
         if mode not in MODES:
             raise SystemExit(f"no mode {mode!r}: {', '.join(MODES)}")
         live = Live(Path(a.weights), a.device, size, a.control_scale, a.hold, a.half, a.settle,
-                    a.lit, a.close)
+                    a.lit, a.close, a.octaves)
         outs, ms = [], []
         for i in range(a.bench or n):
             b, c = (base[0], control[0]) if a.bench else (base[i], control[i])

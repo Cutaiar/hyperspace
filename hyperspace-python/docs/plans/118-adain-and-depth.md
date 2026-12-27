@@ -22,8 +22,8 @@ a CPU with software GL, so no speed here was measured on a target machine.
 2. **S0 keeps the edge T2I-Adapter first and adds a depth ControlNet as its second look,** in
    place of the brightness one unless the owner prefers that. For one mesh shape `scene.relief`
    can feed it now (§4).
-3. **S1 is the road for live/live, with other numbers:** Magenta's network first and AdaIN beside it,
-   at 512×288 and 384×216, not 512² and 960×540 (§2). The script for it is ready.
+3. **S1 is the road for live/live, with other numbers:** the network Magenta's authors released, at 512×288
+   to 768×432, with its change held back by octave (§2). The script for it is ready.
 4. **Build the depth port (§4) before P1,** if the owner likes the depth look in S0.
 
 ## 2. AdaIN
@@ -94,6 +94,28 @@ python live_style.py ... --modes magenta,shape --device mps --half --bench 100  
 
 `--device mps` runs AdaIN on the GPU and Magenta through onnxruntime's Core ML provider, where it is installed. `ms` in the report
 includes scaling and laying a full-size picture, so it is above the network's own time. Tested on a CPU only.
+
+### The look the owner chose, and the network the authors released
+
+**Decided by the owner:** the control is woven through the whole scene, not laid on it as a shape; the larger a feature
+of the base, the less it changes; fractals are zoomed out in the engine so their features are small.
+
+- **By octave.** `--octaves` parts the change from the base into five sizes, finest first, each with its own gain. `1,.85,.5,.2,.05`
+  keeps the sun, the sky's gradient and the dark foreground, and gives the fine and middle sizes to the control. Each gain could be a
+  param. It works after any network.
+- **The copy of Magenta's network used above is not the authors' release** [T]: it has 20 residual blocks, theirs has 5, and no weight
+  matches. The authors' checkpoint is linked from their README [S7] and runs here in plain PyTorch (`small`, `small-all`).
+- **It does under half the work** [T]: 23 GMAC to draw at 512×288 and 3.3 for the style, 26 against 67.
+
+| Authors' network, both moving | GMAC | M3 Max, GPU all its own | With the engine using half |
+|---|---|---|---|
+| 384×216 | 16 | 4–6 ms | 8–13 ms |
+| **512×288** | **26** | **7–10 ms** | **13–21 ms, 48–77 fps** |
+| 768×432 | 54 | 14–22 ms | 27–43 ms, 23–37 fps |
+
+Times are estimates [I] on the same rates. This makes 768×432 worth trying on the Mac.
+
+- **Licence:** the Magenta repository is Apache-2.0; its README does not say whether that covers the checkpoint [O].
 
 ### AdaIN itself, on still bases
 
@@ -323,7 +345,7 @@ that output's `syphon` or `ndi` name; wired to a future `style` effect's aux, it
 
 | Step | Do | Go on if |
 |---|---|---|
-| **S1** | On the show Mac: `live_style.py --bench`, then the same beside a running show patch; Magenta and AdaIN at 512×288 and 384×216, GPU and Neural Engine | ≥ 15 fps with the engine's p99 unharmed, and the owner likes it on the real footage |
+| **S1** | On the show Mac: `live_style.py --bench`, then the same beside a running show patch; `small-all` at 512×288 and 768×432 with the octave gains, `magenta-all` beside it | ≥ 15 fps with the engine's p99 unharmed, and the owner likes it on the real footage |
 | **D0** | Bake depth for one base clip on the desktop; pack it beside the picture; matte, cut and composite as in §3, Key on a fader | the owner wants shapes inside the scene |
 | **S0**, added | Depth ControlNet beside the edge T2I-Adapter, fed by `scene.relief` with one mesh shape | the solid look is worth 2 fps or so |
 | **The depth port** | §4 | either of the two above is kept |
@@ -346,4 +368,4 @@ that output's `syphon` or `ndi` name; wired to a future `style` effect's aux, it
 - S4 Video Depth Anything: <https://arxiv.org/abs/2501.12375>, <https://github.com/DepthAnything/Video-Depth-Anything>
 - S5 Depth Anything 3: <https://arxiv.org/abs/2511.10647>, <https://github.com/ByteDance-Seed/Depth-Anything-3>
 - S6 Depth Pro 2: <https://arxiv.org/abs/2611.26603>, <https://huggingface.co/apple/DepthPro2-coreml>
-- S7 Magenta's network: <https://arxiv.org/abs/1705.06830>
+- S7 Magenta's network: <https://arxiv.org/abs/1705.06830>, <https://github.com/magenta/magenta/tree/main/magenta/models/arbitrary_image_stylization>
