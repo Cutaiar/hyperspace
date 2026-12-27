@@ -100,9 +100,11 @@ includes scaling and laying a full-size picture, so it is above the network's ow
 **Decided by the owner:** the control is woven through the whole scene, not laid on it as a shape; the larger a feature
 of the base, the less it changes; fractals are zoomed out in the engine so their features are small.
 
-- **By octave.** `--octaves` parts the change from the base into five sizes, finest first, each with its own gain. `1,.85,.5,.2,.05`
+- **By octave.** `--octaves` parts the change from the base into five sizes, finest first, each with its own gain. `1,.85,.4,.1,0`
   keeps the sun, the sky's gradient and the dark foreground, and gives the fine and middle sizes to the control. Each gain could be a
-  param. It works after any network.
+  param. It works after any network. **The largest gain must be 0:** the network changes that size several times more than any
+  other, so at 0.05 it still came through more than the two sizes below it [T].
+- **Detail kept.** `--keep 1` leaves the base's own detail where the network draws none; without it dark foliage goes flat [T].
 - **The copy of Magenta's network used above is not the authors' release** [T]: it has 20 residual blocks, theirs has 5, and no weight
   matches. The authors' checkpoint is linked from their README [S7] and runs here in plain PyTorch (`small`, `small-all`).
 - **It does under half the work** [T]: 23 GMAC to draw at 512×288 and 3.3 for the style, 26 against 67.

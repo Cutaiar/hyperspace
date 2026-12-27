@@ -31,7 +31,7 @@ Modes (the control is the style):
                    python live_style.py --convert arbitrary_style_transfer/model.ckpt WEIGHTS/ghiasi.npz
 
 `--octaves` says how much of the change each size of feature takes, finest first: the base's large
-forms can be held while its texture changes. `1,.85,.5,.2,.05` with magenta-all and `--settle 0.7`
+forms can be held while its texture changes. `1,.85,.4,.1,0` with magenta-all and `--settle 0.7`
 weaves the control through the scene. The bands part at 8, 16, 32 and 64 px of a 448-line picture.
 """
 
@@ -146,14 +146,31 @@ def soft(x: torch.Tensor, sigma: float) -> torch.Tensor:
     return y if f == 1 else F.interpolate(y, x.shape[-2:], mode="bilinear")
 
 
-def by_octave(out: torch.Tensor, base: torch.Tensor, gains: tuple[float, ...]) -> torch.Tensor:
-    """`base` with its change to `out` let through by a gain for each size of feature, finest first."""
-    left, got = out - base, base
+def by_octave(out: torch.Tensor, base: torch.Tensor, gains: tuple[float, ...],
+              keep: float = 0.0) -> torch.Tensor:
+    """`base` with its change to `out` let through by a gain for each size of feature, finest
+    first, 0 to 1. Fine change that clips at black or white leaves a large one behind, which is
+    taken out again. `keep` holds the base's own detail, 0 to 1, where `out` has less of that
+    size than it: a flat patch of `out` then erases nothing."""
+    left, own, got = out - base, base, base
+    unit = base.shape[-2] / 448
     for i, gain in enumerate(gains[:-1]):
-        wide = soft(left, 8 * 2**i * base.shape[-2] / 448)
-        got = got + gain * (left - wide)
+        wide = soft(left, 8 * 2**i * unit)
+        change = left - wide
+        if keep > 0:
+            next_own = soft(own, 8 * 2**i * unit)
+            mine = own - next_own
+            near = 8 * 2**i * unit
+            theirs = soft(((mine + change) ** 2).mean(1, True), near)
+            share = (theirs / (soft((mine**2).mean(1, True), near) + 1e-5)).sqrt().clamp(0, 1)
+            change, own = change * (1 - keep * (1 - share)), next_own
+        got = got + gain * change
         left = wide
-    return got + gains[-1] * left
+    got = got + gains[-1] * left
+    for _ in range(2):
+        kept = got.clamp(0, 1)
+        got = got - soft(kept - got, 32 * unit)
+    return got.clamp(0, 1)
 
 
 def stats(f: torch.Tensor, w: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
@@ -331,13 +348,13 @@ class Live:
     def __init__(self, weights: Path, device: str, size: tuple[int, int], control_scale: float,
                  hold: float, half: bool, settle: float = 0.0,
                  lit: float = 0.1, close: int = 20,
-                 octaves: tuple[float, ...] = ()):
+                 octaves: tuple[float, ...] = (), keep: float = 0.0):
         self.dtype = torch.float16 if half else torch.float32
         to = {"device": device, "dtype": self.dtype}
         self.weights, self.to, self.enc, self.dec, self.magenta = weights, to, None, None, None
         self.small: Small | None = None
         self.device, self.hold, self.kept = device, hold, {}
-        self.lit, self.close, self.octaves = lit, close, octaves
+        self.lit, self.close, self.octaves, self.keep = lit, close, octaves, keep
         self.settle, self.last, self.last_grey = settle, None, None
         self.flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
         self.size = tuple(n // 8 * 8 for n in size)
@@ -446,7 +463,7 @@ class Live:
         if sharp > 0:                                  # the base's fine detail, lost to the small size
             out = out + sharp * (big - F.interpolate(b, full[::-1], mode="bilinear"))
         if self.octaves:
-            out = by_octave(out, big, self.octaves)
+            out = by_octave(out, big, self.octaves, self.keep)
         out = out.clamp(0, 1)
         if on_shape:
             on = box(F.interpolate(lit, full[::-1], mode="bilinear"), max(full[1] // 90, 1) | 1)
@@ -524,6 +541,8 @@ def main() -> None:
                    help="fills gaps between lines: 20 for a wireframe, 0 to keep a fractal's edge")
     p.add_argument("--octaves", default=(), type=lambda v: tuple(float(x) for x in v.split(",")),
                    help="how much of the change each size of feature takes, finest first")
+    p.add_argument("--keep", type=float, default=0.0,
+                   help="with --octaves: 1 keeps the base's detail where the control adds none")
     p.add_argument("--limit", type=int, default=0, help="most frames read; 0, all")
     p.add_argument("--device", default="cpu", choices=("cpu", "mps", "cuda"))
     p.add_argument("--half", action="store_true", help="16-bit floats")
@@ -539,7 +558,7 @@ def main() -> None:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     report = {"size": a.size, "control_scale": a.control_scale, "hold": a.hold, "settle": a.settle, "lit": a.lit, "close": a.close,
-              "octaves": a.octaves,
+              "octaves": a.octaves, "keep": a.keep,
               "device": a.device, "half": a.half, "frames": n}
     if not a.bench:
         report["base_itself"] = unsteady(base, base, control, a.lit, a.close)
@@ -548,7 +567,7 @@ def main() -> None:
         if mode not in MODES:
             raise SystemExit(f"no mode {mode!r}: {', '.join(MODES)}")
         live = Live(Path(a.weights), a.device, size, a.control_scale, a.hold, a.half, a.settle,
-                    a.lit, a.close, a.octaves)
+                    a.lit, a.close, a.octaves, a.keep)
         outs, ms = [], []
         for i in range(a.bench or n):
             b, c = (base[0], control[0]) if a.bench else (base[i], control[i])
