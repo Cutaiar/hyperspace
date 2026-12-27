@@ -15,8 +15,8 @@ extracts; **[I]** inferred; **[?]** unknown.
 1. **Build on one-step SD 1.5, not SD-Turbo.** SD 1.5 with the Hyper-SD one-step LoRA took
    the stock SD 1.5 ControlNet, T2I-Adapter and IP-Adapter, and a base frame, with no
    training [T]. Its UNet costs the same as SD-Turbo's (402 GMAC a pass at 512 [T]).
-2. **The ADR's Path A stands with that swap.** Its frame rate on the RX 6900 XT is the open
-   question, and only that card can answer it (§5, S0).
+2. **The ADR's Path A stands with that swap.** Scaled from benchmarks, the RX 6900 XT
+   gives about 12 fps at 512² and may touch 20 at 448² (§2); S0 confirms it (§5).
 3. **Path B waits.** SDXS is the fastest on a Mac, but it blurred a base frame badly and took
    the SD 1.5 adapters poorly [T], so it does need training.
 4. **Bake as well.** Baking has no frame budget and shows which looks are worth having.
@@ -104,19 +104,47 @@ the same adapters: same UNet, better scores, not yet tested here.
 So a spatial adapter is a one-card job, and an IP-Adapter is not. The ADR's 40–75 hours for a
 ControlNet and 25–40 for an IP-Adapter on an RX 6900 XT are below every recipe found.
 
+### Speed on both machines
+
+All frame rates here are estimates [I]: a base frame encoded and decoded with TAESD (132 GMAC),
+10 ms of other work, an otherwise idle GPU. GMACs are counted [T].
+
+| Approach | GMAC | M3 Max | RX 6900 XT | Twice the compute / twice the bandwidth: M3 Max | the same: 6900 XT |
+|---|---|---|---|---|---|
+| SDXS alone | 185 | 15 | 17–22 | +69 % / +10 % | +46 % / +23 % |
+| SDXS + T2I-Adapter | 213 | 14 | 16–21 | +69 % / +10 % | +47 % / +22 % |
+| SDXS + sketch ControlNet | 258 | 13 | 15–19 | +68 % / +10 % | +46 % / +23 % |
+| SD 1.5 alone, or IP-Adapter with a fixed reference | 402 | 9 | 11–15 | +54 % / +17 % | +32 % / +35 % |
+| SD 1.5 + T2I-Adapter | 430 | 9 | 11–14 | +55 % / +17 % | +32 % / +34 % |
+| SD 1.5 + ControlNet | 544 | 7 | 9–12 | +53 % / +18 % | +31 % / +36 % |
+| SD 1.5 + IP-Adapter, moving reference | 569 | 7 | 9–12 | +56 % / +16 % | +33 % / +33 % |
+| SD 1.5 + T2I-Adapter + moving IP-Adapter | 597 | 7 | 8–11 | +57 % / +16 % | +34 % / +33 % |
+
+- **RX 6900 XT anchor:** 38 Linux runs in a public benchmark [S15], median 8.8 it/s, best 10.9.
+  An iteration is two UNet passes, and the time includes a full VAE decode, so a pass is about
+  46–57 ms. That gives 0.11–0.15 ms a GMAC. The runs date from 2023 and 2024. Windows runs
+  have a median of 3.6.
+- **M3 Max anchor:** the M3 Ultra paper [S5], scaled by GPU cores.
+- **The gain columns are a model, not a measurement.** They split GPU time between arithmetic and
+  memory traffic by each chip's rated speeds (14.1 TFLOPS and 400 GB/s; 46.1 FP16 and 512 GB/s)
+  and count all traffic as reaching memory. The 6900 XT's 128 MB cache absorbs some, so its
+  bandwidth gains are upper bounds.
+- **At 448² on the 6900 XT**, with stored base latents and the other work on its own thread:
+  SD 1.5 + T2I-Adapter about 20 fps, + ControlNet about 17.
+
 ### The ADR's other claims
 
 | Claim | Finding |
 |---|---|
 | Stock SD 1.5 adapters work on SD-Turbo | **No** [T]. The stock loader refuses the ControlNet and the IP-Adapter on shape; the T2I-Adapter loads and does close to nothing |
-| Adapter sizes 361M, 77M, 22M; ControlNet about 1.35×, T2I about 1.05× | **Right.** 361M, 77M, 22M; +35 % and +7 % of the UNet's arithmetic [T]. An IP-Adapter's own layers add almost nothing |
+| Adapter sizes 361M, 77M, 22M; ControlNet about 1.35×, T2I about 1.05× | **Right.** 361M, 77M, 22M; +35 % and +7 % of the UNet's arithmetic [T]. An IP-Adapter's own layers add almost nothing, but a moving reference re-runs its image encoder, 167 GMAC a frame |
 | "Latent warp" works on SDXS out of the box | **Doubtful** [T]: see the base-frame result above |
 | SDXS at 18–22 fps on an M3 Max | **Optimistic.** 22.7 fps was a 60-core M3 Ultra [S5] [O]. Scaled to 40 cores: 15–16, or about 18 without the encode, with an idle GPU and no adapter [I] |
 | SD-Turbo at 10–13 fps on an M3 Max | **Optimistic.** 13.8 on the same Ultra [O]; about 9 scaled [I] |
 | 256² saves only 17 % on a Mac | **Right for PyTorch** (95.8 to 79.5 ms) [O]. **Not for CoreML:** in the same paper Tiny-SD fell from 31.3 to 16.4 ms going from 512² to 320². Small live patches may be worth it, at a cost in quality |
 | Quantising buys nothing on a Mac; the Neural Engine is slower | **Right** on the Ultra [O] |
 | ROCm on the RX 6900 XT | **Likely fine.** AMD's ROCm 10.2 matrix lists the chip, gfx1030, for the PRO W6800 and V620 but does not list the 6900 XT [S9] [O]; TheRock names the card. Several AMD speed libraries leave gfx1030 out [O], so attention may be slow |
-| 20–40 fps on the RX 6900 XT | **[?]** No trustworthy figure found either way |
+| 20–40 fps on the RX 6900 XT | **Too high for the full UNet at 512²:** about 9–14 fps [I]; see "Speed on both machines" |
 | Reuse control features at 10 Hz | **Sound for the T2I-Adapter and the IP-Adapter's image encoder**, which see only the control. A ControlNet also sees the noised frame and the timestep [O], so its output goes stale as the base moves [I] |
 | Precompute the base's latents | **Small gain:** a tiny VAE's encode is 5 to 6.5 ms on the Ultra [O]. The base could then take no effect, crop or warp first |
 | Fixed seed, latent feedback of 0.3, and an EMA; no flow warping | **Matches the Mac paper** [O]; plain EMA there left ghosts on fast movement |
@@ -228,3 +256,4 @@ SwiftBrush) are open to use.
 - S12 <https://arxiv.org/abs/2605.30409>
 - S13 <https://arxiv.org/abs/2606.05981>
 - S14 <https://arxiv.org/abs/2505.12674>, table 5
+- S15 <https://github.com/vladmandic/sd-data>
