@@ -238,6 +238,13 @@ effect [T]. The sky's part of the fractal becomes clouds, the foliage's part bec
 - **Steady:** 2.5 to 3.4 a frame against the footage's own 4.7, over 24 frames.
 - **What it still does not do:** keep the footage's own plants. Fine detail is made new from the prompt.
 
+**Live/live has a candidate** in plan 118 (branch `claude/adain-depth-research-1798344108`): Magenta's feed-forward
+network (Ghiasi and others, 2017) at 512×288, estimated there at 17–27 ms on an idle M3 Max. On the same clip, restyling the
+whole picture and holding the base's octaves as above, it keeps the footage's own plants and colours and weaves the
+fractal's texture through them [T]. It carries texture only: the fractal's outline is not composed. Steady: with the
+footage's motion taken out, before the octaves were held, 3.9 to 4.0 a frame on a Julia set and 1.8 to 2.0 on a soft pattern.
+Its weights are a community copy with no licence stated.
+
 **The engine knows its own lines, faces and depth.** It could send those as the control in place
 of an edge detector's guess from the picture. Not built, not tested.
 
