@@ -187,15 +187,25 @@ class Magenta:
         return torch.from_numpy(out).permute(0, 3, 1, 2)
 
 
-def inside(control: np.ndarray) -> np.ndarray:
-    """The middle of the control's lit part: its colours and pattern, none of its ground."""
-    y, x = np.nonzero(control.max(-1) > 25)
+def inside(control: np.ndarray, lit: float) -> np.ndarray:
+    """A square of the control that is mostly lit, as large as can be and near the shape's middle:
+    its colours and pattern, little of its ground."""
+    on = (control.max(-1) > lit * 255).astype(np.float32)
+    y, x = np.nonzero(on)
     if len(y) < 100:
         return control
     (y0, y1), (x0, x1) = np.percentile(y, (20, 80)), np.percentile(x, (20, 80))
-    side = max(y1 - y0, x1 - x0, 32) / 2
-    cy, cx = (y0 + y1) / 2, (x0 + x1) / 2
-    return control[max(int(cy - side), 0):int(cy + side), max(int(cx - side), 0):int(cx + side)]
+    whole = max(y1 - y0, x1 - x0, 48)
+    gy, gx = np.ogrid[: on.shape[0], : on.shape[1]]
+    away = np.hypot(gy - (y0 + y1) / 2, gx - (x0 + x1) / 2) / whole
+    for share in (1.0, 0.7, 0.5, 0.35, 0.25):
+        side = max(int(whole * share), 32)
+        full = cv2.boxFilter(on, -1, (side, side), borderType=cv2.BORDER_CONSTANT)
+        cy, cx = np.unravel_index(np.argmax(full - 0.2 * away), on.shape)
+        if full[cy, cx] > 0.8:
+            break
+    top, left = max(cy - side // 2, 0), max(cx - side // 2, 0)
+    return control[top:top + side, left:left + side]
 
 
 class Live:
@@ -203,11 +213,13 @@ class Live:
     `settle` keeps that share of the last result, carried along by the base's motion."""
 
     def __init__(self, weights: Path, device: str, size: tuple[int, int], control_scale: float,
-                 hold: float, half: bool, settle: float = 0.0):
+                 hold: float, half: bool, settle: float = 0.0,
+                 lit: float = 0.1, close: int = 20):
         self.dtype = torch.float16 if half else torch.float32
         to = {"device": device, "dtype": self.dtype}
         self.weights, self.to, self.enc, self.dec, self.magenta = weights, to, None, None, None
         self.device, self.hold, self.kept = device, hold, {}
+        self.lit, self.close = lit, close
         self.settle, self.last, self.last_grey = settle, None, None
         self.flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
         self.size = tuple(n // 8 * 8 for n in size)
@@ -224,6 +236,18 @@ class Live:
         a = cv2.resize(a, size, interpolation=cv2.INTER_AREA)
         t = torch.from_numpy(a).to(self.device).permute(2, 0, 1)[None]
         return t.to(self.dtype) / 255
+
+    def mask(self, control: np.ndarray) -> torch.Tensor:
+        """1 where the control is lit, 360 lines high; gaps between lines up to twice `close`
+        pixels are filled."""
+        h = 360
+        lit = self.tensor(control, (round(control.shape[1] * h / control.shape[0]), h))
+        lit = (lit.amax(1, True) > self.lit).to(self.dtype)
+        if self.close > 0:
+            k, p = 2 * self.close + 1, self.close
+            for sign in (1, -1):
+                lit = sign * F.max_pool2d(F.max_pool2d(sign * lit, (k, 1), 1, (p, 0)), (1, k), 1, (0, p))
+        return lit
 
     def settled(self, out: torch.Tensor, base: np.ndarray) -> torch.Tensor:
         """`out` mixed with the last result moved as the base moved (flow on the CPU)."""
@@ -247,12 +271,11 @@ class Live:
               sharp: float) -> np.ndarray:
         """Base and control as (H, W, 3) uint8; the result at the base's own size."""
         b, c = self.tensor(base, self.size), self.tensor(control, self.control_size)
-        lit = (c.amax(1, True) > 0.1).to(self.dtype)
-        lit = -F.max_pool2d(-F.max_pool2d(lit, 17, 1, 8), 17, 1, 8)      # holes between lines closed
+        lit = self.mask(control)
         if mode.startswith("magenta"):
             if self.magenta is None:
                 self.magenta = Magenta(self.weights / "magenta.onnx", self.size, self.device)
-            style, = self.steady("style", (self.magenta.vector(inside(control)),))
+            style, = self.steady("style", (self.magenta.vector(inside(control, self.lit)),))
             own = self.magenta.vector(base) if strength < 1 else style
             out = self.magenta(b, style * strength + own * (1 - strength)).to(b)
             return self.finish(self.settled(out, base), base, b, lit, sharp, mode == "magenta")
@@ -318,7 +341,8 @@ def fit(a: np.ndarray, size: tuple[int, int]) -> np.ndarray:
     return cv2.resize(a[y:y + ch, x:x + cw], size, interpolation=cv2.INTER_AREA)
 
 
-def unsteady(outs: list[np.ndarray], bases: list[np.ndarray], controls: list[np.ndarray]) -> dict:
+def unsteady(outs: list[np.ndarray], bases: list[np.ndarray], controls: list[np.ndarray],
+             bright: float, close: int) -> dict:
     """Mean change a frame (0-255) once the base's own motion is taken out by optical flow, on
     the control's shape and off it."""
     flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
@@ -331,11 +355,13 @@ def unsteady(outs: list[np.ndarray], bases: list[np.ndarray], controls: list[np.
         last = cv2.remap(outs[i - 1], x + v[..., 0], y + v[..., 1], cv2.INTER_LINEAR,
                          borderMode=cv2.BORDER_REPLICATE)
         d = np.abs(outs[i].astype(float) - last).mean(-1)
-        lit = (np.maximum(controls[i], controls[i - 1]).max(-1) > 25).astype(np.uint8)
-        lit = cv2.dilate(cv2.morphologyEx(lit, cv2.MORPH_CLOSE, np.ones((33, 33))), np.ones((9, 9))) > 0
+        lit = (np.maximum(controls[i], controls[i - 1]).max(-1) > bright * 255).astype(np.uint8)
+        lit = cv2.morphologyEx(lit, cv2.MORPH_CLOSE, np.ones((4 * close + 1,) * 2, np.uint8))
+        lit = cv2.dilate(lit, np.ones((9, 9), np.uint8)) > 0
         if lit.any():
             on.append(d[lit].mean())
-        off.append(d[~lit].mean())
+        if not lit.all():
+            off.append(d[~lit].mean())
     return {"on_shape": round(float(np.mean(on)), 2) if on else None,
             "elsewhere": round(float(np.mean(off)), 2) if off else None}
 
@@ -361,6 +387,9 @@ def main() -> None:
     p.add_argument("--hold", type=float, default=0.8, help="share of the last frame's statistics kept")
     p.add_argument("--settle", type=float, default=0.0,
                    help="share of the last result kept, moved with the base: 0.7 calms the strokes")
+    p.add_argument("--lit", type=float, default=0.1, help="how bright counts as the shape, 0 to 1")
+    p.add_argument("--close", type=int, default=20,
+                   help="fills gaps between lines: 20 for a wireframe, 0 to keep a fractal's edge")
     p.add_argument("--limit", type=int, default=0, help="most frames read; 0, all")
     p.add_argument("--device", default="cpu", choices=("cpu", "mps", "cuda"))
     p.add_argument("--half", action="store_true", help="16-bit floats")
@@ -374,15 +403,16 @@ def main() -> None:
     control = [fit(control[i % len(control)], full) for i in range(n)]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    report = {"size": a.size, "control_scale": a.control_scale, "hold": a.hold, "settle": a.settle,
+    report = {"size": a.size, "control_scale": a.control_scale, "hold": a.hold, "settle": a.settle, "lit": a.lit, "close": a.close,
               "device": a.device, "half": a.half, "frames": n}
     if not a.bench:
-        report["base_itself"] = unsteady(base, base, control)
+        report["base_itself"] = unsteady(base, base, control, a.lit, a.close)
     rows = []
     for mode in a.modes.split(","):
         if mode not in MODES:
             raise SystemExit(f"no mode {mode!r}: {', '.join(MODES)}")
-        live = Live(Path(a.weights), a.device, size, a.control_scale, a.hold, a.half, a.settle)
+        live = Live(Path(a.weights), a.device, size, a.control_scale, a.hold, a.half, a.settle,
+                    a.lit, a.close)
         outs, ms = [], []
         for i in range(a.bench or n):
             b, c = (base[0], control[0]) if a.bench else (base[i], control[i])
@@ -395,7 +425,7 @@ def main() -> None:
         late = sorted(ms[min(5, len(ms) - 1):])        # the first runs compile
         report[mode] = {"ms_median": round(statistics.median(late), 1), "ms_worst": round(late[-1], 1)}
         if not a.bench:
-            report[mode] |= unsteady(outs, base, control)
+            report[mode] |= unsteady(outs, base, control, a.lit, a.close)
             (out / mode).mkdir(exist_ok=True)
             for i, x in enumerate(outs):
                 Image.fromarray(x).save(out / mode / f"{i:05d}.png")
