@@ -12,6 +12,8 @@ extracts; **[I]** inferred; **[?]** unknown.
 
 ## 1. The recommendation
 
+0. **The look has changed (§3, "The control's patterns, found by the base").** Point 1's model stands; its ControlNet on the
+   control does not, and `live_style.py` still makes the rejected look.
 1. **Start with one-step SD 1.5 and the brightness ControlNet** (`monster-labs` QR). The effect wanted is
    the base's own scene composing the control's picture, not an object laid in it, so edges are out
    (§8). Two rules make it work: **make the control's features small**, and **hold the base's large octaves** (§3).
@@ -222,7 +224,23 @@ frames. To judge by eye in S0.
 - **The §4 pilot student is not ready for it:** recognisable, but blurred, and thin lines vanish.
 - 768×448 is 1.3 times the pixels of 512², so take a quarter off the frame rates in §2 [I].
 
-### Composing the control out of the base
+### The control's patterns, found by the base
+
+The owner rejected the look in the next section: a ControlNet, brightness or edges, draws the control where it lies in the
+frame, so its layout lands on the base at any scale. Shrinking, tiling and scattering it only copy smaller layouts [T].
+What is wanted is the control's patterns, large and small, at scales that leave the base's composition alone.
+
+**The way that does it is a look-up in SD 1.5's self-attention** (the decoder's layers), with no ControlNet on the control.
+The control is a separate small picture in the base's own colours. Each place of the base takes its keys and
+values from that picture, so it finds the pattern that suits it, wherever that lies in the control. The base holds the layout three ways:
+the start picture, its octaves (below), and its own brightness through the ControlNet at 0.8.
+
+On one frame of the owner's footage, with a spiral and a Julia set, four steps [T]: foliage becomes fractal curls and
+edges, sky and sun stay clear, and the control's layout does not appear. Faults: the control's flat areas come through as blur, and
+the footage's own leaves are gone. The one-step model needs about four steps for it: one step breaks the picture, two are
+weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
+
+### Rejected: composing the control out of the base
 
 The wanted effect, on the same clip, with full-screen Mandelbrot and Julia pictures from the engine's own
 effect [T]. The sky's part of the fractal becomes clouds, the foliage's part becomes leaves.
