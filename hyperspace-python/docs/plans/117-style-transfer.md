@@ -209,6 +209,19 @@ With edges the material inside the shape is made afresh each frame, and the scen
 nothing there moved. Mixing 0.3 of the last latent into the base did not lower this within five
 frames. To judge by eye in S0.
 
+**On moving footage.** A handheld 16:9 clip of foliage, sea and sun as the base, 24 frames at 12 fps,
+768×448, T2I-Adapter with the colour blend unless said [T]:
+
+- **Outside the shape the picture changes little more than the footage does:** 5.3 to 6.8 a frame against
+  4.3 to 4.4, across four approaches. With a moving base the shimmer is mostly hidden.
+- **The strength (the starting step) is the main knob.** At 250 to 400 the footage's own plants survive and
+  the control's greens and purples come through; from 500 the prompt's plants replace them and the colours
+  wash out. The shape holds at every setting from 250 to 750. Start at 250 to 400, not the 600 used above.
+- **The prompt sets the material and the world.** The same frame became stained glass, or a coral reef,
+  with the shape in the same place.
+- **The §4 pilot student is not ready for it:** recognisable, but blurred, and thin lines vanish.
+- 768×448 is 1.3 times the pixels of 512², so take a quarter off the frame rates in §2 [I].
+
 **The engine knows its own lines, faces and depth.** It could send those as the control in place
 of an edge detector's guess from the picture. Not built, not tested.
 
