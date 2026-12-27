@@ -241,16 +241,16 @@ effect [T]. The sky's part of the fractal becomes clouds, the foliage's part bec
   footage at 0.97–0.99. It costs almost nothing: under 2 ms at 256² on a CPU.
 - **Steadiness,** change a frame over 24 frames: mirrored copies 2.5 to 3.4; zoomed out with the large shapes removed
   3.4 to 6.6. The footage's own is 4.7, and the zooming fractals' 10 to 13.
-- **The fractal's dark parts** can come out as near-black gaps in the foliage.
-- **What it still does not do:** keep the footage's own plants. Fine detail is made new from the prompt.
+- **Strength trades the control against the scene.** One frame, two fractals, seed fixed:
 
-**Live/live on the Mac is plan 118's** (branch `claude/adain-depth-research-1798344108`), feed-forward follow-up
-included; this plan is the diffusion work. Its candidate is Magenta's feed-forward
-network (Ghiasi and others, 2017) at 512×288, estimated there at 17–27 ms on an idle M3 Max. On the same clip, restyling the
-whole picture and holding the base's octaves as above, it keeps the footage's own plants and colours and weaves the
-fractal's texture through them [T]. It carries texture only: the fractal's outline is not composed. Steady: with the
-footage's motion taken out, before the octaves were held, 3.9 to 4.0 a frame on a Julia set and 1.8 to 2.0 on a soft pattern.
-Its weights are a community copy with no licence stated.
+  | Strength, weight | Follows the control's small features | Near-black area (footage 0.1 %) | By eye |
+  |---|---|---|---|
+  | 800, 1.5 | 0.61, 0.61 | 2.4 %, 2.0 % | strongest fractal; plants and some sea replaced |
+  | 650, 1.5 | 0.48, 0.52 | 0.9 %, 1.0 % | between the two |
+  | 500, 2.0 | 0.47, 0.51 | 0.3 %, 0.9 % | the shapes still read; horizon, sun and yellow fronds are the footage's; fainter in the sky |
+
+  Halving the control's darks instead, at 800, cuts the gaps as well but costs more of the fractal (0.43, 0.48).
+- **What it still does not do:** keep the footage's own plants. Fine detail is made new from the prompt.
 
 **The engine knows its own lines, faces and depth.** It could send those as the control in place
 of an edge detector's guess from the picture. Not built, not tested.
@@ -316,7 +316,7 @@ It should be the brightness ControlNet with the control's large shapes removed a
 |---|---|---|---|
 | **Baked / baked** | the desktop, overnight, or a rented GPU | Wan 2.1 VACE: control video plus a reference picture. The 1.3B is 480p; the 14B does 720p but its weights are about 32 GB [S11], so not whole on a 16 GB card | the video proxy's size cap; locking a bake to its base |
 | **Recorded / live** | the desktop over the LAN | one-step SD 1.5 with a T2I-Adapter or ControlNet, and an IP-Adapter for colour | the worker and the effect |
-| **Live / live** | the Mac | feed-forward transfer at about 512 | the same effect, a local backend |
+| **Live / live** | the Mac | the SDXS student (§4), small and only where a mask shows it | the same effect, a local backend |
 
 **A mask does not make the network cheaper by itself.** It saves work only if the engine
 stops submitting while the mask is empty, or crops to the mask's bounds. Both are worth
@@ -371,14 +371,9 @@ control ► aux┘    │   ▲               └► cut (mask) ► …
 | **B0** bake by hand | Record a control pass; run VACE 1.3B on 5 s of base at two strengths; play it in a channel, faded and masked | the look is wanted on stage |
 | **S0** live over NDI, no engine code | A patch puts base and control side by side on a second output (1024×512, so the pair cannot slip); a script on the desktop restyles and sends back `ndi:` into a channel. Log UNet ms, fps and knob-to-eye ms | ≥ 12 fps, ≤ 200 ms, and it is worth performing |
 | **T1** the SDXS student (§4) | On the desktop overnight, copying the S0 look the owner picked | sharpness ≥ 0.8 of the teacher's, and preferred by eye |
-| **S1** feed-forward on the Mac (now plan 118's) | A bench beside `tools/dream_bench`: AdaIN-class at 512² and 960×540, on MPS, alone and with the engine running | ≤ 25 ms a job, and the engine's p99 holds |
-| **P1** the effect | `style`, its protocol, a numpy fake for tests, one backend: whichever of S0 or S1 won | `bench.py` and `bench_hw.py` clean on the show Mac |
+| **P1** the effect | `style`, its protocol, a numpy fake for tests, one backend: S0's | `bench.py` and `bench_hw.py` clean on the show Mac |
 | **P2** the second backend, mask gating and crop | | |
 | **P3** channel follow, and the proxy opt-out | Can come first if B0 wins | |
-
-S1's guess: 20–30 ms at 960×540 [I]. The dream's conv3_3 took 36 ms there (plan 90 §12),
-and AdaIN is about three forward halves of such a net; the pass count behind the 36 ms was
-not recorded, so this could be out by two.
 
 **S0's script is `tools/style_bench/live_style.py`:** `bench` times each part, `files` restyles a pair of videos,
 `live` takes the pair in by NDI and sends the result back. It has run only on a CPU, with NDI between processes of one
@@ -392,7 +387,7 @@ RTX 3090 Ti but 0.5–1.0 s late [S13]. The protocol does not change.
 ## 8. The owner's decisions
 
 1. **May a show depend on the desktop?** *Recommended:* yes for recorded/live, with a baked
-   fallback in the next bin slot. If no, live diffusion is out and S1 is the only live road.
+   fallback in the next bin slot. If no, live diffusion is out.
 
 Decided: brightness over edges, since composing the control out of the base is the effect and edges look like a
 depth-driven displacement; the control's features are made small before they are applied, fractals by zooming out in the engine; the larger an octave of the
