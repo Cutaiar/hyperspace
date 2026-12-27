@@ -14,7 +14,7 @@ extracts; **[I]** inferred; **[?]** unknown.
 
 1. **Start with one-step SD 1.5 and the brightness ControlNet** (`monster-labs` QR). The effect wanted is
    the base's own scene composing the control's picture, not an object laid in it, so edges are out
-   (§8). Two rules make it work: **shrink the control**, and **hold the base's large octaves** (§3).
+   (§8). Two rules make it work: **make the control's features small**, and **hold the base's large octaves** (§3).
    No training is needed [T].
 2. **The ADR's Path A stands with that swap.** Scaled from benchmarks, the RX 6900 XT gives
    about 9–12 fps at 512² and 17 at 448² (§2); S0 confirms it (§7).
@@ -228,17 +228,24 @@ The wanted effect, on the same clip, with full-screen Mandelbrot and Julia pictu
 effect [T]. The sky's part of the fractal becomes clouds, the foliage's part becomes leaves.
 
 - **Strength 800, weight 1.5** make it read. At the 600 and 1.2 used in the tables above it is barely there.
-- **Shrink the control.** At full size a fractal's biggest shapes take over the frame. At half size, mirrored to
-  fill the frame, its shapes land at the size of plants and clouds. At a quarter the copies are plainly copies.
-  Zooming the fractal out in the engine would avoid copies; not tried.
+- **Make the control's features small.** At full size a fractal's biggest shapes take over the frame. Two steps, both needed:
+  - *Zoom out in the engine* (the `mandel` effect's `zoom`), which keeps the detail and makes no copies. Alone it is not
+    enough: a fractal has shapes of every size, so zooming out only brings new large ones into the frame.
+  - *Take the large shapes out of the control* (`--fine`): each point is set against its surroundings, so forms over about
+    112 px go and the contrast evens out. Over six zooms of three fractals, how far the result's small features follow the
+    control's rose from 0.22–0.61 to 0.46–0.69, up in each; most where the control has big flat areas.
+  - For a picture that cannot be zoomed out, `--shrink` fills the frame with mirrored copies. At a quarter they show.
 - **Hold the base by octave.** The change from the base is parted into octaves in the latent, and each is let through
   by 1, 0.85, 0.5, 0.2, 0.05, finest first. Features of 16–32 px keep over 0.9 of their change, 128 px 0.56, 384 px 0.19.
   The sun, the sky's gradient and the dark foreground come back, and the scene's largest forms match the
   footage at 0.97–0.99. It costs almost nothing: under 2 ms at 256² on a CPU.
-- **Steady:** 2.5 to 3.4 a frame against the footage's own 4.7, over 24 frames.
+- **Steadiness,** change a frame over 24 frames: mirrored copies 2.5 to 3.4; zoomed out with the large shapes removed
+  3.4 to 6.6. The footage's own is 4.7, and the zooming fractals' 10 to 13.
+- **The fractal's dark parts** can come out as near-black gaps in the foliage.
 - **What it still does not do:** keep the footage's own plants. Fine detail is made new from the prompt.
 
-**Live/live has a candidate** in plan 118 (branch `claude/adain-depth-research-1798344108`): Magenta's feed-forward
+**Live/live on the Mac is plan 118's** (branch `claude/adain-depth-research-1798344108`), feed-forward follow-up
+included; this plan is the diffusion work. Its candidate is Magenta's feed-forward
 network (Ghiasi and others, 2017) at 512×288, estimated there at 17–27 ms on an idle M3 Max. On the same clip, restyling the
 whole picture and holding the base's octaves as above, it keeps the footage's own plants and colours and weaves the
 fractal's texture through them [T]. It carries texture only: the fractal's outline is not composed. Steady: with the
@@ -301,7 +308,7 @@ the higher frame rate. The prize is SDXS with a T2I-Adapter at about 14 fps on t
 the 6900 XT, against 9 and 11–14 for SD 1.5.
 
 A student copies its teacher's look, faults included, so choose the teacher by eye in S0 first.
-It should be the brightness ControlNet with the control shrunk and the octaves held (§3): the pilot's teacher, set better.
+It should be the brightness ControlNet with the control's large shapes removed and the octaves held (§3): the pilot's teacher, set better.
 
 ## 5. What each mode needs
 
@@ -364,7 +371,7 @@ control ► aux┘    │   ▲               └► cut (mask) ► …
 | **B0** bake by hand | Record a control pass; run VACE 1.3B on 5 s of base at two strengths; play it in a channel, faded and masked | the look is wanted on stage |
 | **S0** live over NDI, no engine code | A patch puts base and control side by side on a second output (1024×512, so the pair cannot slip); a script on the desktop restyles and sends back `ndi:` into a channel. Log UNet ms, fps and knob-to-eye ms | ≥ 12 fps, ≤ 200 ms, and it is worth performing |
 | **T1** the SDXS student (§4) | On the desktop overnight, copying the S0 look the owner picked | sharpness ≥ 0.8 of the teacher's, and preferred by eye |
-| **S1** feed-forward on the Mac | A bench beside `tools/dream_bench`: AdaIN-class at 512² and 960×540, on MPS, alone and with the engine running | ≤ 25 ms a job, and the engine's p99 holds |
+| **S1** feed-forward on the Mac (now plan 118's) | A bench beside `tools/dream_bench`: AdaIN-class at 512² and 960×540, on MPS, alone and with the engine running | ≤ 25 ms a job, and the engine's p99 holds |
 | **P1** the effect | `style`, its protocol, a numpy fake for tests, one backend: whichever of S0 or S1 won | `bench.py` and `bench_hw.py` clean on the show Mac |
 | **P2** the second backend, mask gating and crop | | |
 | **P3** channel follow, and the proxy opt-out | Can come first if B0 wins | |
@@ -388,7 +395,7 @@ RTX 3090 Ti but 0.5–1.0 s late [S13]. The protocol does not change.
    fallback in the next bin slot. If no, live diffusion is out and S1 is the only live road.
 
 Decided: brightness over edges, since composing the control out of the base is the effect and edges look like a
-depth-driven displacement; the control's features are shrunk before they are applied; the larger an octave of the
+depth-driven displacement; the control's features are made small before they are applied, fractals by zooming out in the engine; the larger an octave of the
 base, the less it changes. The control is Hyperspace's own abstract picture, not outside footage. This is an art project with no commercial shows, so non-commercial weights (DMD2,
 SwiftBrush) are open to use.
 

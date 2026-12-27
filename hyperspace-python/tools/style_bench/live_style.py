@@ -21,10 +21,13 @@ newest frame, never queues, and sends the result as `--send`. The `held` time
 it prints runs from a frame's arrival to its result being sent; the network
 and the engine's own capture and drawing are not in it.
 
-`--shrink n` applies the control at 1/n of its size, mirrored copies filling
-the frame, so its features land small on the base. `--protect` holds the base's
-large forms: 0 lets every octave change, 1 keeps the largest and frees only the
-finest. `--strength` is the timestep the base is noised to, of 1000: higher lets
+The control's features should land small on the base. `--fine` takes its large
+forms out, keeping what is smaller than about that many pixels: zooming a
+fractal out is not enough alone, as larger forms of the same kind come into the
+frame. `--shrink n` applies the control at 1/n of its size, mirrored copies
+filling the frame, for pictures that cannot be zoomed out. `--widen` thickens
+thin lines, for wireframes. `--protect` holds the base's large forms: 0 lets
+every octave change, 1 keeps the largest and frees only the finest. `--strength` is the timestep the base is noised to, of 1000: higher lets
 the scene move further to make the control. `--weight` is the ControlNet's.
 """
 
@@ -74,14 +77,27 @@ def pick_device(name: str) -> str:
     return "mps" if torch.backends.mps.is_available() else "cpu"
 
 
+def fined(g: np.ndarray, px: float) -> np.ndarray:
+    """`g` (h, w), 0 to 255, without its forms larger than about `px`: each
+    point against its surroundings, with the contrast evened over the frame."""
+    s = px / 4
+    d = g.astype(np.float32)
+    d = d - cv2.GaussianBlur(d, (0, 0), s)
+    around = np.sqrt(cv2.GaussianBlur(d * d, (0, 0), s)) + 12  # 12: flat areas stay flat
+    return np.clip(118 + d / around * 62, 0, 255)
+
+
 class Levels:
     """The control's brightness, 0 to 255: stretched to the full range by its
     own percentiles, eased over frames so it does not pulse, then shrunk
-    (`shrunk`) or, at full size, its thin lines widened to a width the latent
-    grid (8 px a cell) can hold."""
+    (`shrunk`), its thin lines widened to a width the latent grid (8 px a cell)
+    can hold, and its large forms taken out (`fined`), each where asked."""
 
-    def __init__(self, shrink: int = 1, ease: float = 0.9):
-        self.shrink, self.ease, self.lo, self.hi = shrink, ease, None, None
+    def __init__(self, shrink: int = 1, widen: bool = False, fine: float = 0.0,
+                 ease: float = 0.9):
+        self.shrink, self.widen, self.fine, self.ease = shrink, widen, fine, ease
+        self.lo: float | None = None
+        self.hi: float | None = None
 
     def __call__(self, rgb: np.ndarray) -> np.ndarray:
         g = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
@@ -92,10 +108,12 @@ class Levels:
             self.lo += (lo - self.lo) * (1 - self.ease)
             self.hi += (hi - self.hi) * (1 - self.ease)
         g = np.clip((g - self.lo) / max(self.hi - self.lo, FLOOR), 0, 1) * 255
-        if self.shrink > 1:  # its lines are meant to be fine: none widened
-            return shrunk(g, self.shrink).astype(np.uint8)
-        wide = cv2.GaussianBlur(cv2.dilate(g, np.ones((7, 7))), (0, 0), 5)
-        return np.maximum(g, wide).astype(np.uint8)
+        g = shrunk(g, self.shrink)
+        if self.widen:
+            g = np.maximum(g, cv2.GaussianBlur(cv2.dilate(g, np.ones((7, 7))), (0, 0), 5))
+        if self.fine > 0:
+            g = fined(g, self.fine)
+        return g.astype(np.uint8)
 
 
 class Styler:
@@ -242,7 +260,7 @@ def spread(ms: list[float]) -> str:
 def bench(a: argparse.Namespace, device: str) -> None:
     rows = []
     for size in a.sizes:
-        st, lv = Styler(device, size, a.prompt), Levels(a.shrink)
+        st, lv = Styler(device, size, a.prompt), Levels(a.shrink, a.widen, a.fine)
         pairs = [moving_pair(k, size) for k in range(a.frames)]
         for k in range(a.warm):  # kernels are built and picked on the first passes
             st(pairs[k % len(pairs)][0], lv(pairs[k % len(pairs)][1]), a.strength, a.weight, a.protect)
@@ -280,7 +298,7 @@ def bench(a: argparse.Namespace, device: str) -> None:
 
 
 def files(a: argparse.Namespace, device: str) -> None:
-    st, lv = Styler(device, a.size, a.prompt), Levels(a.shrink)
+    st, lv = Styler(device, a.size, a.prompt), Levels(a.shrink, a.widen, a.fine)
     ins = [cv2.VideoCapture(p) for p in (a.base, a.control)]
     for p, v in zip((a.base, a.control), ins):
         if not v.isOpened():
@@ -402,7 +420,7 @@ def live(a: argparse.Namespace, device: str) -> None:
         os.environ["NDI_CONFIG_DIR"] = str(folder)
     import cyndilib  # noqa: F401 - found missing before the models load, not after
 
-    st, lv = Styler(device, a.size, a.prompt), Levels(a.shrink)
+    st, lv = Styler(device, a.size, a.prompt), Levels(a.shrink, a.widen, a.fine)
     blank = np.zeros((a.size[1], a.size[0], 3), np.uint8)
     for _ in range(a.warm):
         st(blank, blank[..., 0], a.strength, a.weight, a.protect)
@@ -451,7 +469,10 @@ def main(argv: list[str] | None = None) -> None:
     common.add_argument("--prompt", default=PROMPT, help="what the scene is made of")
     common.add_argument("--strength", type=int, default=800, help="1 to 999 (800)")
     common.add_argument("--weight", type=float, default=1.5, help="the control's weight (1.5)")
-    common.add_argument("--shrink", type=int, default=2, help="the control at 1/n size (2)")
+    common.add_argument("--shrink", type=int, default=1, help="the control at 1/n size (1)")
+    common.add_argument("--fine", type=float, default=112,
+                        help="take out the control's forms larger than this, px; 0: none (112)")
+    common.add_argument("--widen", action="store_true", help="thicken the control's thin lines")
     common.add_argument("--protect", type=float, default=1.0,
                         help="how far the base's large forms are held, 0 to 1 (1)")
     sub = ap.add_subparsers(dest="do", required=True)
@@ -478,8 +499,8 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     if not 1 <= a.strength <= 999:
         ap.error("--strength is 1 to 999")
-    if a.shrink < 1 or not 0 <= a.protect <= 1:
-        ap.error("--shrink is 1 or more, --protect 0 to 1")
+    if a.shrink < 1 or a.fine < 0 or not 0 <= a.protect <= 1:
+        ap.error("--shrink is 1 or more, --fine 0 or more, --protect 0 to 1")
     device = pick_device(a.device)
     if device == "cpu":
         print("no GPU found: running on the CPU, seconds a frame", file=sys.stderr)
