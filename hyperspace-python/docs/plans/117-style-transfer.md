@@ -262,8 +262,17 @@ base's octaves at full strength on every step cuts mid-sized forms several times
 
 Two looks, both wanted: *replaced*, over the whole textured area; and *kept*, where the result is held to the base outside the
 curls' arms at every step and in the final picture, so the footage's own leaves stay. Faults: in *kept*, the arms often come out as gaps
-showing sky; recolouring the control from the foliage alone cured that but lost the curls. Curls are placed for one frame: motion
-needs the places tracked with the base, not searched again. It takes about 50 s a frame on four CPU cores, and 17 s for the search. The one-step model needs about four steps for it: one step breaks the picture, two are
+showing sky; recolouring the control from the foliage alone cured that but lost the curls. It takes about 50 s a frame at 1536×896 on four CPU cores.
+
+**In motion** [T, one clip: 60 frames, 1344×768, a zoom of 9 octaves into the Mandelbrot set's seahorse valley]. The places are found once, carried by
+the footage's optical flow, and show the zoom inside themselves, the smaller running further ahead. Each frame starts from the last one, moved by the
+footage's flow and by the zoom inside each place, and takes three steps from 500. The smooth sky is held to the footage.
+
+- *Works:* spirals read clearly and stay put, and the picture changes with the fractal, for about 40 frames.
+- *Fails:* the last 15 or so slide into rows of plain fern. Two likely causes, not separated: each frame inherits the last one's drift
+  toward the prompt, and the stars and small Mandelbrots of the deep end make a weaker map than spirals do.
+- *Shimmer:* 8 to 12 a frame, most of it beyond the tracked motion; the footage's own is 2 to 7.
+- The map must show arms against the room between them. Lighting all fine detail alike made pale blobs, and the curls dissolved. The one-step model needs about four steps for it: one step breaks the picture, two are
 weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
 
 ### Rejected: composing the control out of the base
