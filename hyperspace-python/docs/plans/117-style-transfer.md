@@ -298,8 +298,8 @@ arm and leave white cut-outs. The fern footage hid it: its composition is little
 - 64 places in four sizes, down to 80 pixels; the control's words alone as the prompt; ControlNet 3.0, look-up into the control 0.1.
 
 The scene and the falling mud stay readable for all 72 frames, and the dense middle of the zoom shows as small wheels. Faults: curls look
-laid on rather than grown, in one furry texture; places whose piece has no clear arm leave pale flat patches; shimmer, 10 to 14 a frame where
-the footage has 3 to 4. These settings are not yet run on the ferns, where an earlier form of them was much milder than the full repaint.
+laid on rather than grown, in one furry texture; places whose piece has no clear arm leave pale flat patches; shimmer, 10 to 13 a frame where
+the footage has under 5. These settings are not yet run on the ferns, where an earlier form of them was much milder than the full repaint.
 
 Footage with a fast camera needs places found again as they leave the frame; people need a mask that holds them to the footage. Neither is built.
 weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
