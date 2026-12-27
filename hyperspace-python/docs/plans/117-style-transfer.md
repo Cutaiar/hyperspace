@@ -274,7 +274,7 @@ footage's flow and by the zoom inside each place, and takes three steps from 500
 - *Shimmer:* 8 to 12 a frame, most of it beyond the tracked motion; the footage's own is 2 to 7.
 - The map must show arms against the room between them. Lighting all fine detail alike made pale blobs, and the curls dissolved. The one-step model needs about four steps for it: one step breaks the picture, two are
 
-**Free of the base** [T: the owner's footage in motion, a generated street as a still, the same settings and words]. Curls come out as leaves in one, as
+**Toward any base** [T: the owner's footage in motion, a generated street as a still, the same settings and words]. Curls come out as leaves in one, as
 brick, stone and car parts in the other. What it took:
 
 - *The prompt describes the control, never the scene:* "intricate fractal spirals, everything curling into ornate spiral tendrils", mixed 0.7 (0.6 after the
@@ -286,7 +286,22 @@ brick, stone and car parts in the other. What it took:
   at the start, at 6 to 9 a frame.
 
 Weak in the middle third, frames 25 to 48, where the zoom crosses dense wheels with no arms: it reads as plain foliage. ControlNet 2.4, look-up 0.4, about
-40 s a frame at 1344×768 on four CPU cores. Not tested: other footage in motion, bases with little texture, controls without spirals.
+40 s a frame at 1344×768 on four CPU cores. Not tested: bases with little texture, controls without spirals.
+
+**A built scene breaks those settings** [T: a crane emptying its bucket, 72 frames, the same control]. Unchanged, they lose the bucket and the crane's
+arm and leave white cut-outs. The fern footage hid it: its composition is little more than a skyline. What kept the scene:
+
+- *Repaint only the arms and the shade beside them* (about 0.6 of the frame); the rest is the footage. Holding the larger octaves harder was not
+  enough, nor was starting from 600.
+- *Brightness and colour from the surface underneath:* the base with its texture filtered off and its edges kept.
+- *Material from nearby only:* the look-up into the base's frame falls off with distance, 0.09 of the width.
+- 64 places in four sizes, down to 80 pixels; the control's words alone as the prompt; ControlNet 3.0, look-up into the control 0.1.
+
+The scene and the falling mud stay readable for all 72 frames, and the dense middle of the zoom shows as small wheels. Faults: curls look
+laid on rather than grown, in one furry texture; places whose piece has no clear arm leave pale flat patches; shimmer, 10 to 14 a frame where
+the footage has 3 to 4. These settings are not yet run on the ferns, where an earlier form of them was much milder than the full repaint.
+
+Footage with a fast camera needs places found again as they leave the frame; people need a mask that holds them to the footage. Neither is built.
 weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
 
 ### Rejected: composing the control out of the base
