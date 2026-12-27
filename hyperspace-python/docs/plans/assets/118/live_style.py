@@ -359,14 +359,14 @@ class Live:
                  hold: float, half: bool, settle: float = 0.0,
                  lit: float = 0.1, close: int = 20,
                  octaves: tuple[float, ...] = (), keep: float = 0.0,
-                 local: float = 0.0, where: float = 0.0):
+                 local: float = 0.0, where: float = 0.0, press: float = 0.0):
         self.dtype = torch.float16 if half else torch.float32
         to = {"device": device, "dtype": self.dtype}
         self.weights, self.to, self.enc, self.dec, self.magenta = weights, to, None, None, None
         self.small: Small | None = None
         self.device, self.hold, self.kept = device, hold, {}
         self.lit, self.close, self.octaves, self.keep = lit, close, octaves, keep
-        self.local, self.where, self.light = local, where, None
+        self.local, self.where, self.light, self.press = local, where, None, press
         self.settle, self.last, self.last_grey = settle, None, None
         self.flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
         self.size = tuple(n // 8 * 8 for n in size)
@@ -383,6 +383,19 @@ class Live:
         a = cv2.resize(a, size, interpolation=cv2.INTER_AREA)
         t = torch.from_numpy(a).to(self.device).permute(2, 0, 1)[None]
         return t.to(self.dtype) / 255
+
+    def pressed(self, base: np.ndarray, control: np.ndarray) -> np.ndarray:
+        """`base` with its brightness moved up and down by the control's, its colours kept: `press`
+        stops each way between the control's darkest and brightest."""
+        full = (base.shape[1], base.shape[0])
+        g = cv2.cvtColor(cv2.resize(control, full, interpolation=cv2.INTER_AREA),
+                         cv2.COLOR_RGB2GRAY).astype(np.float32)
+        lo, hi, mid = self.steady("levels", tuple(
+            float(v) for v in (*np.percentile(g[::4, ::4], (2, 98)), g[::4, ::4].mean())))
+        by = 2 ** (2 * self.press * (np.clip(g, lo, hi) - mid) / max(hi - lo, 32.0))[..., None]
+        a = base.astype(np.float32) / 255
+        a = 1 - (1 - a * np.minimum(by, 1)) ** np.maximum(by, 1)   # up toward white, down toward black
+        return (a * 255).round().astype(np.uint8)
 
     def mask(self, control: np.ndarray) -> torch.Tensor:
         """1 where the control is lit, 360 lines high; gaps between lines up to twice `close`
@@ -418,11 +431,15 @@ class Live:
               sharp: float) -> np.ndarray:
         """Base and control as (H, W, 3) uint8; the result at the base's own size."""
         b, c = self.tensor(base, self.size), self.tensor(control, self.control_size)
+        pressed = base
+        if self.press > 0:
+            pressed = self.pressed(base, control)
+            b = self.tensor(pressed, self.size)
         lit = self.mask(control)
         if self.where > 0:                             # the control's brightness, as shares of its brightest
-            light = self.tensor(control, (256, 144)).amax(1, True)
+            light = self.tensor(control, self.size).amax(1, True)
             top, = self.steady("top", (light.flatten().quantile(0.95).clamp_min(0.1),))
-            self.light = 1 - self.where * (1 - soft((light / top).clamp(0, 1), 2))
+            self.light = 1 - self.where * (1 - (light / top).clamp(0, 1))
         if mode.startswith("magenta"):
             if self.magenta is None:
                 self.magenta = Magenta(self.weights / "magenta.onnx", self.size, self.device)
@@ -442,7 +459,7 @@ class Live:
                 own = self.small.vector(self.tensor(base, (256, 256)))
                 style = style * strength + own * (1 - strength)
             return self.finish(self.settled(self.small(b, style), base), base, b, lit, sharp,
-                               mode == "small")
+                               mode == "small", pressed)
         if self.enc is None:
             self.enc = fill(encoder(), read_weights(self.weights / "vgg_normalised.pth")).to(**self.to)
             self.dec = fill(decoder(), read_weights(self.weights / "decoder.pth")).to(**self.to)
@@ -474,13 +491,15 @@ class Live:
         return self.finish(out, base, b, lit, sharp, mode in ("shape", "place", "detail"))
 
     def finish(self, out: torch.Tensor, base: np.ndarray, b: torch.Tensor, lit: torch.Tensor,
-               sharp: float, on_shape: bool) -> np.ndarray:
-        """The network's picture at the base's size, over the base, as (H, W, 3) uint8."""
+               sharp: float, on_shape: bool, seen: np.ndarray | None = None) -> np.ndarray:
+        """The network's picture at the base's size, over the base, as (H, W, 3) uint8.
+        `seen`: the picture it was drawn from, when that is not the base."""
         full = (base.shape[1], base.shape[0])
         out = F.interpolate(out, full[::-1], mode="bilinear").clamp(0, 1)
         big = self.tensor(base, full)
         if sharp > 0:                                  # the base's fine detail, lost to the small size
-            out = out + sharp * (big - F.interpolate(b, full[::-1], mode="bilinear"))
+            fine = big if seen is None else self.tensor(seen, full)
+            out = out + sharp * (fine - F.interpolate(b, full[::-1], mode="bilinear"))
         if self.light is not None:
             out = big + (out - big) * F.interpolate(self.light, big.shape[-2:], mode="bilinear")
         if self.octaves:
@@ -568,6 +587,8 @@ def main() -> None:
                    help="small, small-all: how far each place takes the style of the control there")
     p.add_argument("--where", type=float, default=0.0,
                    help="how far the control's brightness says where the change shows")
+    p.add_argument("--press", type=float, default=0.0,
+                   help="small, small-all: stops the control's light moves the base's, before the style")
     p.add_argument("--limit", type=int, default=0, help="most frames read; 0, all")
     p.add_argument("--device", default="cpu", choices=("cpu", "mps", "cuda"))
     p.add_argument("--half", action="store_true", help="16-bit floats")
@@ -583,7 +604,7 @@ def main() -> None:
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     report = {"size": a.size, "control_scale": a.control_scale, "hold": a.hold, "settle": a.settle, "lit": a.lit, "close": a.close,
-              "octaves": a.octaves, "keep": a.keep, "local": a.local, "where": a.where,
+              "octaves": a.octaves, "keep": a.keep, "local": a.local, "where": a.where, "press": a.press,
               "device": a.device, "half": a.half, "frames": n}
     if not a.bench:
         report["base_itself"] = unsteady(base, base, control, a.lit, a.close)
@@ -592,7 +613,7 @@ def main() -> None:
         if mode not in MODES:
             raise SystemExit(f"no mode {mode!r}: {', '.join(MODES)}")
         live = Live(Path(a.weights), a.device, size, a.control_scale, a.hold, a.half, a.settle,
-                    a.lit, a.close, a.octaves, a.keep, a.local, a.where)
+                    a.lit, a.close, a.octaves, a.keep, a.local, a.where, a.press)
         outs, ms = [], []
         for i in range(a.bench or n):
             b, c = (base[0], control[0]) if a.bench else (base[i], control[i])
