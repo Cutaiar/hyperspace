@@ -63,6 +63,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -2155,19 +2156,17 @@ def frame(h: Host, now: float, dt: float) -> bool:
     # never the bare K row, with no panel attached too, and a row a panel
     # started since no longer holds stops nothing
     api = getattr(getattr(h.devices, "clients", None), "surface", None)
-    watch = action_log.key_watch(api, on_keys) if api is not None else None
-    on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords,
-                        watch=watch)
+    watch = action_log.watcher(api) if api is not None else None
+    with watch("key", "keys", on_keys.router) if watch is not None else nullcontext():
+        on_keys.router.keys(keys, beside=getattr(keys, "panel_chords", ()) or h.stage.nav_chords)
     # ↑/↓ ride depth4 toward its range limit, accelerating with hold
     for key, sgn in ((glfw.KEY_UP, 1.0), (glfw.KEY_DOWN, -1.0)):
         hold = keys.held(key, now)
         if hold > 0.0:
             ramp = min(hold / D4_RAMP, 1.0)
             rate = D4_RATE0 + (D4_RATE1 - D4_RATE0) * ramp * ramp
-            done = watch("shape.1.depth4", held=True) if watch is not None else None
-            _ride_depth(on_keys.reg["shape.1.depth4"], sgn * rate * dt)
-            if done is not None:
-                done()
+            with watch("key", "keys", on_keys.router) if watch is not None else nullcontext():
+                _ride_depth(on_keys.reg["shape.1.depth4"], sgn * rate * dt)
 
     # ---- the devices, polled (devices.py): the pad (a second
     # hand on the same controls — imgui never claims it, so it works even
@@ -2181,7 +2180,7 @@ def frame(h: Host, now: float, dt: float) -> bool:
     _mark(h, "input")
     devs = h.devices
     if devs is not None:
-        devs.poll(dt, now, router=router, learn=h.learn)
+        devs.poll(dt, now, router=router, learn=h.learn, watch=watch)
         if devs.error:
             ok, reloader.runtime_error = False, devs.error
         devs.crop(on_air_crops(h))      # the sensors cut what the on-air patch's crop quads hide

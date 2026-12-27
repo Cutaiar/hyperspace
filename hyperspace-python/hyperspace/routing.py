@@ -3333,8 +3333,7 @@ class Router:
 
     # ---- discrete adapters ----
 
-    def keys(self, keys, beside: Iterable[tuple[str, frozenset[str]]] = (),
-             watch: Callable[[str], Callable[[], None]] | None = None) -> None:
+    def keys(self, keys, beside: Iterable[tuple[str, frozenset[str]]] = ()) -> None:
         """One frame of keyboard rows; `keys` is anything with
         pressed(glfw_key) — an edge, asked once per key — and shift() /
         super() / control() for the modifier state (app.Keys; a keys
@@ -3348,9 +3347,7 @@ class Router:
 
         `beside`: another table's key rows on the same keys, as (key name,
         modifiers) — the panel's own (`ui_nav.keys`) — whose modifiers take
-        part in the chord rule here as they would in one table. `watch` is
-        told each enabled row's target before the row acts, and what it
-        returns is called after.
+        part in the chord rule here as they would in one table.
         """
         others: dict[str, set[str]] = {}
         for name, mods in beside:
@@ -3368,10 +3365,7 @@ class Router:
                 held = frozenset(m for m in MODIFIERS
                                  if getattr(keys, m.lower(), bool)())
             for b in chord_rows(rows, held, others.get(rows[0].key_name.upper(), ())):
-                done = watch(b.target) if watch is not None and b.enabled else None
                 act(self.reg, b)
-                if done is not None:
-                    done()
 
     def pad(self, pad, now: float | None = None, *, buttons: bool = True,
             role: str = "", skip=frozenset(), quiet=frozenset()) -> None:

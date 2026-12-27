@@ -188,13 +188,16 @@ to make a group work: a unit with no entry runs on its model's defaults.
 (`actions` over the control API, panel role alone; SYSTEM, ⌘K and a badge),
 `surface.actions` writes what the person does at the panel to
 `<machine>/actions/<when>.jsonl` (`actionlog`): each landed batch of a
-panel session and each key row the panel's or a render window's keys fire,
-with every changed param's value before and after, and the patch, graph and
-routes it happened in. `Surface.land` is where the batches are taken; a key
-row writes without a batch, so the frame tells the log of each
-(`Router.keys`, ``watch``). Not logged: refused and dry batches, reads,
-other clients' writes, a desk's or a pad's, the render window's mouse, and
-the panel's own settings (its pane, its layout). Nothing in the app reads a
+panel session, and what the keys (the panel's and the render windows') and
+the controllers (a desk, a pad) write and fire, with every changed param's
+value before and after, and the patch, graph and routes it happened in.
+`Surface.land` is where the batches are taken. Keys and controllers pass no
+batch: the frame enters `actions.watcher` around the keys and around each
+controller's turn in `DeviceRegistry.poll`, and `Param.set` and a trigger's
+`fire` tell it (`writes.tap`, None at every other time). Not logged: refused
+and dry batches, reads, other clients' writes, what a performer adds to a
+base, the render window's mouse, and the panel's own settings (its pane, its
+layout). Nothing in the app reads a
 log back. `tools/action_review.py` serves a page on 127.0.0.1 that cuts a
 log into stretches and takes a person's words for each, saved beside it
 (`<when>.review.json`), and exports pairs of words and `set` commands

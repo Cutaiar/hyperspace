@@ -16,7 +16,7 @@ import glfw
 import pytest
 from support.undo import boot, labels
 
-from hyperspace import actionlog, surface, undo
+from hyperspace import actionlog, devices, surface, undo, writes
 from hyperspace.surface import Batch, Command
 from hyperspace.surface import actions as action_log
 from tools import action_pairs, action_review
@@ -158,19 +158,51 @@ def test_marks_and_pauses_cut_stretches_and_only_described_ones_export(rig):
     assert not any(left.values())
 
 
-def test_the_panels_keys_are_logged_and_a_logs_failure_stops_neither_key_nor_batch(rig):
-    start(rig)
-    keys = SimpleNamespace(pressed=lambda code: code == glfw.KEY_PERIOD)
-    before = rig.reg[SPEED].norm
-    rig.router.keys(keys, watch=action_log.key_watch(rig.api, rig.deck))
-    assert rig.reg[SPEED].norm != before
-    (do,) = dos(logged(rig)[1])
-    assert do["via"] == "key" and SPEED in do["changes"]
+def _keys(rig, code):
+    edges = SimpleNamespace(pressed=lambda c: c == code)
+    watch = action_log.watcher(rig.api)
+    with watch("key", "keys", rig.router):
+        rig.router.keys(edges)
 
+
+def test_a_key_that_writes_and_a_button_that_fires_are_logged(rig):
+    start(rig)
+    _keys(rig, glfw.KEY_PERIOD)
+    _keys(rig, glfw.KEY_R)
+    _keys(rig, glfw.KEY_F12)                    # no row: nothing to say
+    step, press = dos(logged(rig)[1])
+    assert step["via"] == "key" and step["commands"][0]["verb"] == "set" and SPEED in step["changes"]
+    assert press["commands"] == [{"verb": "press", "id": "shape.1.reset", "args": {}}]
+    assert press["gesture"] is None
+
+
+def test_what_a_controller_writes_in_its_turn_is_logged_and_still_one_move(rig):
+    class Stick(devices.Base):
+        kind = "stick"
+
+        def act(self, router):
+            rig.reg[BRIGHT].nudge(-0.1)
+
+    devs = devices.DeviceRegistry(devices=[Stick("pad", io=SimpleNamespace())])
+    start(rig)
+    was = rig.reg[BRIGHT].norm
+    for k in range(3):
+        devs.poll(1 / 60, k / 60, router=rig.router, watch=action_log.watcher(rig.api))
+    rig.reg[SPEED].set_norm(0.9)                # outside any turn: nobody's move
+    records = logged(rig)[1]
+    assert [d["via"] for d in dos(records)] == ["device"] * 3
+    assert {i for d in dos(records) for i in d["changes"]} == {BRIGHT}
+    (unit,) = action_pairs.units(records)
+    assert action_pairs.net([unit])[BRIGHT][0][0] == pytest.approx(was, abs=1e-5)
+
+
+def test_a_log_that_raises_stops_and_neither_key_nor_batch_does(rig):
     start(rig)
     action_log.of(rig.api).context = lambda *a: 1 / 0
-    rig.router.keys(keys, watch=action_log.key_watch(rig.api, rig.deck))
-    assert action_log.of(rig.api) is None
+    before = rig.reg[SPEED].norm
+    _keys(rig, glfw.KEY_PERIOD)
+    assert rig.reg[SPEED].norm != before
+    assert action_log.of(rig.api) is None and writes.tap is None
     assert "ZeroDivisionError" in rig.api.actions(rig.panel)["error"]
     start(rig)
     action_log.of(rig.api).context = lambda *a: 1 / 0

@@ -34,6 +34,7 @@ if str(ROOT) not in sys.path:
 from hyperspace import actionlog
 
 IDLE_S = 3.0          # a pause this long ends a stretch
+TURN_S = 0.5          # a controller or a key still this long has finished its move
 # verbs whose effect is all in the values they move
 SAID_BY_VALUES = frozenset({"set", "nudge", "ramp", "cancel", "undo", "redo", "select"})
 UNDO_KEYS = frozenset({"edit.undo", "edit.redo"})
@@ -59,8 +60,10 @@ def units(records: list[dict]) -> list[dict]:
         elif kind == "do":
             gesture = rec.get("gesture")
             last = out[-1] if out else None
+            # a panel's drag says when it ends; a controller's does not
             if (gesture and last and not mark and last["gesture"] == gesture
-                    and last["via"] == rec.get("via")):
+                    and last["via"] == rec.get("via")
+                    and (rec.get("via") == "panel" or rec["at"] - last["end"] <= TURN_S)):
                 last["records"].append(rec)
                 last["end"] = rec["at"]
             else:

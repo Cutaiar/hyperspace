@@ -3,10 +3,11 @@ marks and stops it, and what it takes from each landing (`actionlog` says
 the records).
 
 What is logged is what the person did: a ``panel`` session's batches as they
-land (never a refused or a dry one, nor a read), and the key rows the
-panel's and the render windows' keys fire, which write without a batch
-(`Recorder.key`). Another client's writes, and a desk's or a pad's, show only
-as the values the next change starts from.
+land (never a refused or a dry one, nor a read), and what the keys and the
+controllers (a desk, a pad) write and fire, which pass no batch: the frame
+enters `watcher` around each, and `params` tells it of every write through
+`Param.set` and every trigger (`writes.tap`). Another client's writes show
+only as the values the next change starts from.
 
 With no log running, a landing costs one look for it (`of`). With one, a
 value's command reads the params it names before and after; a command that
@@ -14,21 +15,22 @@ may move any param (`WIDE`) reads them all; and a context record, which
 reads them all too, is written only when the deck, its patch or its graph is
 another than the last one said.
 
-Imports `actionlog`, `params`' `Kind`, and of the surface `clients`' roles,
-`commands`, `read`'s `real` and `refusal`; the surface is duck-typed."""
+Imports `actionlog`, `writes`, `params`' `Kind`, and of the surface `clients`' roles,
+`commands`, `read`'s `real` and `decks_of`, and `refusal`; the surface is duck-typed."""
 
 from __future__ import annotations
 
+import contextlib
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
-from .. import actionlog
+from .. import actionlog, writes
 from ..params import Kind
 from .clients import PANEL
 from .commands import Batch, Command
-from .read import real
+from .read import decks_of, real
 from .refusal import BAD_VALUE, NOTHING, Refusal
 
 DO = ("start", "mark", "stop")
@@ -236,18 +238,6 @@ class Recorder:
                     [c.id for c in commands if c.verb in VALUE],
                     any(c.verb in WIDE for c in commands))
 
-    def key(self, surface: Any, deck: Any, pid: str, held: bool = False) -> Callable[[], None]:
-        """A key row about to write param `pid` (or fire it); the call that
-        logs it once it has. `held`: a key held down, one gesture while it
-        is."""
-        self.context(surface, deck)
-        p = deck.reg.get(pid)
-        wide = p is not None and p.kind is Kind.TRIGGER
-        record = {"t": "do", "seq": self._next(), "via": "key", "deck": surface.words(deck),
-                  "gesture": f"key:{pid}" if held else None, "label": "",
-                  "commands": [{"verb": "press" if wide else "set", "id": pid, "args": {}}]}
-        return Take(self, surface, deck, record, [pid], wide).done
-
     def _next(self) -> int:
         self.seq += 1
         return self.seq
@@ -261,27 +251,98 @@ def _copied(doc: Any) -> Any:
     return doc
 
 
-def key_watch(surface: Any, deck: Any) -> Callable[..., Callable[[], None]] | None:
-    """What the frame tells of each key row it is about to act on `deck`
-    (``watch(pid)``, then the call it returns), or None with no log running:
-    a log that raises stops, and the key still acts."""
+class Heard:
+    """What one controller, or the keys, wrote in a frame: told of each
+    write and trigger (`writes.tap`), logged at `done`."""
+
+    def __init__(self, recorder: Recorder, surface: Any, deck: Any, via: str, role: str):
+        self.recorder, self.surface, self.deck = recorder, surface, deck
+        self.via, self.role = via, role
+        self.before: dict[str, tuple[Any, list[Any]]] = {}
+        self.pressed_ids: list[str] = []
+        self.all: dict[str, list[Any]] = {}     # every value, as at the first trigger
+        self.mark: tuple | None = None
+        self.broke: Exception | None = None
+
+    def _begin(self) -> None:
+        if self.mark is None:
+            self.recorder.context(self.surface, self.deck)
+            self.mark = _mark(self.deck)[0]
+
+    def wrote(self, p: Any) -> None:
+        try:
+            if p.kind is Kind.TRIGGER:
+                return
+            if p.alias:
+                p = real(self.deck.reg, p)
+            if p.id not in self.before:
+                self._begin()
+                self.before[p.id] = (p, _value(p))
+        except Exception as e:  # noqa: BLE001 — the log never stops a write
+            self.broke = e
+
+    def pressed(self, p: Any) -> None:
+        try:
+            self._begin()
+            self.pressed_ids.append(p.id)
+            if not self.all:
+                self.all = _values(self.deck)
+        except Exception as e:  # noqa: BLE001 — the log never stops a press
+            self.broke = e
+
+    def done(self) -> None:
+        if self.broke is not None:
+            raise self.broke
+        if self.mark is None:
+            return
+        after = _values(self.deck) if self.pressed_ids else {}
+        was = {**self.all, **{i: v for i, (_, v) in self.before.items()}}
+        now = {**after, **{i: _value(p) for i, (p, _) in self.before.items()}}
+        changes = {i: [v, now[i]] for i, v in was.items() if i in now and now[i] != v}
+        reshaped = _mark(self.deck)[0] != self.mark
+        if not (changes or reshaped or self.pressed_ids):
+            return
+        commands = ([{"verb": "press", "id": i, "args": {}} for i in self.pressed_ids]
+                    or [{"verb": "set", "id": i, "args": {}} for i in changes])
+        self.recorder.put({
+            "t": "do", "seq": self.recorder._next(), "via": self.via,
+            "deck": self.surface.words(self.deck),
+            # a knob turning or a stick held is one gesture while it goes on
+            "gesture": None if self.pressed_ids else f"{self.via}:{self.role}",
+            "label": self.role, "commands": commands, "changes": changes,
+            "reshaped": reshaped, "failed": False})
+
+
+@contextlib.contextmanager
+def _heard(surface: Any, deck: Any, via: str, role: str) -> Iterator[None]:
     rec = of(surface)
     if rec is None:
-        return None
-
-    def watch(pid: str, held: bool = False) -> Callable[[], None]:
+        yield
+        return
+    heard = Heard(rec, surface, deck, via, role)
+    was, writes.tap = writes.tap, heard
+    try:
+        yield
+    finally:
+        writes.tap = was
         try:
-            done = rec.key(surface, deck, pid, held)
-        except Exception as e:  # noqa: BLE001 — the log never stops a key
+            heard.done()
+        except Exception as e:  # noqa: BLE001
             fail(surface, e)
-            return lambda: None
 
-        def after() -> None:
-            try:
-                done()
-            except Exception as e:  # noqa: BLE001
-                fail(surface, e)
-        return after
+
+def watcher(surface: Any) -> Callable[..., contextlib.AbstractContextManager] | None:
+    """What the frame enters around the writes that are the person's but no
+    batch: ``watch(via, role, router)``, around the keys (``key``) and each
+    controller's turn (``device``), on the deck that `router` is; None with
+    no log running."""
+    if of(surface) is None:
+        return None
+    decks = decks_of(surface)
+
+    def watch(via: str, role: str, router: Any) -> contextlib.AbstractContextManager:
+        deck = next((d for d in decks if d.router is router), decks[0])
+        return _heard(surface, deck, via, role)
     return watch
 
 

@@ -1,5 +1,5 @@
-"""The action log's controls (`surface.actions`): what the person does at the
-panel, logged to be described afterwards (``tools/action_review.py``).
+"""The action log's controls (`surface.actions`): what the person does, on the
+panel, the keys and the controllers, logged to be described afterwards (``tools/action_review.py``).
 
 - **The SYSTEM section** (`section`) starts and stops it, marks a stretch,
   and says where it goes.
@@ -22,8 +22,8 @@ from . import ui, ui_client
 BADGE = "##actions.badge"
 BADGE_GAP = 12.0          # px from the window's left edge
 BADGE_RAISE = 44.0        # px above its foot: clear of the status line
-IDLE = ("Log what you do at this panel, to describe it afterwards and export it as "
-        "training pairs. It stays on this Mac.")
+IDLE = ("Log what you do (panel, keys, controllers), to describe it afterwards and export "
+        "it as training pairs. It stays on this Mac.")
 MARK = "Cut here: what comes next is another stretch."
 REVIEW = "Describe it with: uv run python tools/action_review.py"
 

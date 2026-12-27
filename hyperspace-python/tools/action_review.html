@@ -110,7 +110,7 @@ function card(s, i) {
       cut.onclick = () => split(u.seq);
       row.append(cut);
     }
-    row.append(clock(u.at) + (u.via === "key" ? " key " : " ") + u.words);
+    row.append(clock(u.at) + (u.via === "panel" ? " " : u.via === "key" ? " key " : " controller ") + u.words);
     units.append(row);
   });
   const c = el("div", {className: "card" + (s.discard ? " discard" : "")},
