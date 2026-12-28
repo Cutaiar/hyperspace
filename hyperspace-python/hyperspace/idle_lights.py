@@ -136,7 +136,11 @@ FLX4_NAMES: dict[tuple[str, int, int], str] = {lt.key: name for name, lt in _flx
 def _apc40() -> tuple[Light, ...]:
     """The APC40's clip grid (notes 0x35-0x39, a track a channel) and scene
     launch column, in green, yellow, red as they brighten (apc40.py's
-    velocities: 1 green, 5 yellow, 3 red)."""
+    velocities: 1 green, 5 yellow, 3 red).
+
+    No knob rings: a ring CC also re-bases its encoder
+    (`apc40.RING_REBASES_KNOB`), so the turn that wakes the desk would carry
+    on from the animation's value and jump the knob's param."""
     grid = (0, 1, 5, 3)
     out = [Light("note", track, 0x35 + row, float(track), float(row), grid)
            for row in range(5) for track in range(8)]

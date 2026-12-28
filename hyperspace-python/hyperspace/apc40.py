@@ -303,9 +303,8 @@ BANK_PADS: list[tuple[int, int]] = [
 # params not on K1–K8 that act on every loadable patch whatever is switched on —
 # the 4D perspective, the shape's turn about the world's up and right — and the face pattern (an
 # enum on an absolute knob: it steps through the patterns). D5–D8 stay dark.
-# A fresh loadable patch, a file with no `desk` key and every scene-only factory
-# loadable patch get these; a loadable patch with knobs of its own replaces all eight
-# (loadable.knob_desk)
+# A fresh loadable patch and a file with no `desk` key get these; a file's own `desk`
+# replaces the whole patch layer (loadable.fresh_desk)
 SCENE = ("shape.1.depth4", "shape.1.orientation.y", "shape.1.orientation.x", "pattern.1.mode")
 
 # The render toggles on scene launch 1–4: invariant rows, so

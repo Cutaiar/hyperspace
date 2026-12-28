@@ -578,7 +578,7 @@ def migrate(doc: dict, specs: Specs, *, desk: list | None = None,
     try:
         spec = O.read(section, effects=_files(specs), placements=True)
     except G.GraphError:
-        spec = None                     # the loader says so and takes the default graph
+        spec = None                     # left as it is; the loader says why
     if spec is None or spec.wired:
         # (a wired frame is the loadable patch's own words — nothing to add,
         # nothing to rename; but each hidden edge its builder read is written

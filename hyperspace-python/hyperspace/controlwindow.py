@@ -5,7 +5,8 @@ to the front (`Front`), which the engine (`app.main`) takes too and passes on.
 Two 4:3 panes side by side: the desk diagram on the left, the panel on the
 right, the same size (`ui.panel_w` splits it). 900 tall is what every page
 is laid out to fit; on a screen narrower than this the window opens as wide
-as the screen and the desk gives up the width (`placement.default_rect`).
+as the screen (`placement.default_rect`) and `ui.panel_w` splits what there
+is.
 
 A leaf: imports nothing from the package."""
 

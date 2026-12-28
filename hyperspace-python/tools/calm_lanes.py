@@ -10,9 +10,9 @@ loadable patches are made by copying and editing older ones, so old rows
 would otherwise keep their old depth and feel. This tool sets every existing
 analyzer route to those defaults, as an upper bound on what audio pushes.
 
-For each loadable patch in ``<library>/presets/*.json`` (not ``trash/``, not a
-backup, not a dot-file), every route whose source is an analyzer lane
-(the ``lane`` scheme, ``lane:<k>``) is rewritten:
+For each loadable patch under ``<library>/loadable/`` or ``presets/``, every
+folder down (not ``trash/``, not a backup, not a dot-file), every route whose
+source is an analyzer lane (the ``lane`` scheme, ``lane:<k>``) is rewritten:
 
 - **depth**: a ``push`` keeps its sign and is held to ``--cap``
   (`learn.LANE_DEPTH`, the depth a new band route lands at); a
