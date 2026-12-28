@@ -2266,8 +2266,8 @@ doing its job while a learn is armed.
 
 | Control | Layer | Does |
 |---|---|---|
-| SM | invariant | master gain (the audio drive) |
-| X (crossfader) | invariant | **master dim**: left black, right full |
+| SM | invariant | **master dim**: down black, up full |
+| X (crossfader) | invariant | the crossfader (`output.xfade`): deck 1 left, deck 2 right |
 | Clip row 1 (G1·1–8) | invariant | pads 1–8 (as F1–F8) |
 | Clip rows 4–5 (G4·*, G5·*) | invariant | pads 9–16 and 17–24 |
 | Clip stop 8 (G6·8) | invariant | **SAVE**: held, a bank pad's tap saves into its slot (lit while held) |
@@ -3083,7 +3083,7 @@ the loadable patch wires that this Mac has not open is asked for in words
 (`graphview.wanted_windows`, `WINDOW_WANTED`). The OUTPUT page says in
 words what each output shows.
 
-**The master dim** (`output.dim`, the crossfader, the OUTPUT page's first
+**The master dim** (`output.dim`, the MASTER fader, the OUTPUT page's first
 row) multiplies the finished frame — whatever is wired into the
 output — on every output: 0 black, 1 full. It is a meta setting: not
 saved, not modulatable, not in any loadable patch or undo step, so every

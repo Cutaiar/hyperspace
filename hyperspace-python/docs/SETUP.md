@@ -184,8 +184,8 @@ name contains "APC40" and listed as `apc40`. The desk map is
   drive, S7 dynamics, S8 trim). Without SHIFT the knobs and track faders
   are the loaded patch's.
 - **Points, lines, faces, rotate** are scene launch 1–4, the same with
-  or without SHIFT. The **MASTER** fader is the audio drive and the
-  **crossfader** the master dim, on both layers.
+  or without SHIFT. The **MASTER** fader is the master dim and the
+  **crossfader** fades between the two decks, on both layers.
 - **The track buttons, columns 1–6** (one per band): **select** (G7)
   opens that band's strip — the device knobs follow it under SHIFT;
   **solo** (G9) steps that band's transfer curve to the next one; **rec
