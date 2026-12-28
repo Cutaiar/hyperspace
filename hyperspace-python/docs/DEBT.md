@@ -258,6 +258,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** read a section's reads ahead before it opens (on hover over its chip, or the sections' descriptions as the panel connects), so the first frame it draws already holds them.
 - **Cost while it stays:** a section's first open fills in over a few frames (16–80 ms), its controls drawn empty, and in the wrong shape for an enum or a toggle, until their descriptions come. The panel's frame never stalls for it.
 
+### shape-map-laid-out-in-a-panel-frame
+
+- **Where:** `hyperspace/ui_shape_map.py:model` (`build`, `layout`)
+- **What it does now:** the first frame that draws the shape map (the shape node's side pane, the atlas or the node view) runs the whole force layout of the catalog in the panel's draw, once a panel process.
+- **The proper fix:** lay the map out before it is first drawn, off the panel's loop or a few steps a frame, the map left undrawn until it is ready.
+- **Cost while it stays:** the panel freezes for hundreds of milliseconds the first time the map is drawn.
+
 ### wire-spectrum-whole
 
 - **Where:** `hyperspace/surface/wire/server.py:encode` (`_listed`)
@@ -369,6 +376,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** decide whether a patch may move the panel at all; if so, the panel reads a loaded patch's rows on navigation ids as its own while the patch is loaded; if not, the tool drops them with a note and a loadable schema bump.
 - **Cost while it stays:** such a row, if any library holds one, silently does nothing.
 
+### undo-reads-everything-while-a-dive-moves
+
+- **Where:** `hyperspace/params.py:Param.follow` (called by `fractal._land`), `hyperspace/undo.py:Undo._still`
+- **What it does now:** `follow` marks a write, so in every frame a fractal's view moves (a dive rate, a zoom, a pan) `Undo.tick` takes its whole fingerprint, though the follows make no step.
+- **The proper fix:** let a follow move a base without moving `writes.serial`, and keep the fingerprint undo holds right about the drift some other way.
+- **Cost while it stays:** inside a moving fractal the frame pays for a read of every watched setting, which the marks exist to avoid.
+
 ### undo-tag-unused
 
 - **Where:** `hyperspace/undo.py:Undo.__init__` (`tag`, `tagged`; `State.tag`, `_differs`, `_restore`)
@@ -378,7 +392,7 @@ fix deletes the entry and its pointers.
 
 ### private-multitouch
 
-- **Where:** `hyperspace/multitouch.py` (the whole module), read by `hyperspace/ui_graph.py:_scroll`, switched on by `trackpad.multitouch` in `machine.json` (`hyperspace/config.py`), started in `hyperspace/app.py:main`
+- **Where:** `hyperspace/multitouch.py` (the whole module), read by `hyperspace/ui_graph.py:_scroll`, switched on by `trackpad.multitouch` in `machine.json` (`hyperspace/config.py`), started in `hyperspace/panelmain.py:main`
 - **What it does now:** the GRAPH canvas can pan and zoom from one trackpad gesture, which it does by binding the private `MultitouchSupport.framework` through `ctypes` and reading every contact's position out of an undocumented per-contact record, 96 bytes on this Mac, at about 125 Hz. The public API cannot do it: macOS arbitrates a touch into a scroll or a magnify and never both, holds that lane until the fingers lift, and sends magnify events with no touches on them, so there is no centroid to pan by. Because the record is undocumented, every frame is checked before it is read — the frame number and timestamp the callback is handed must also be in the record's bytes and a position must be in [0, 1] — and the first frame that fails is the last one read for the rest of the run.
 - **The proper fix:** there may not be one. No public API reports simultaneous contacts on a trackpad; `NSEvent`'s touches are only on gesture events, and magnify events carry none. The fix would be Apple shipping a trackpad API that does not arbitrate, or the canvas going without simultaneous pan and zoom. Until then the only honest improvement is narrowing what is believed: the module already reads four fields of the record and ignores the rest. The pad's own dimensions come from `MTDeviceGetSensorSurfaceDimensions`, which is the same private framework but a documented-shaped call, and a device that will not answer it leaves distances unscaled rather than guessed.
 - **Cost while it stays:** a macOS update that moves a field in the record is a silent change in a private struct. What it looks like here is one line on stderr (`multitouch: a contact frame is not the layout this build knows`) and the trackpad behaving exactly as it does with the flag off — the two-finger scroll pans and the pinch zooms, one at a time — so a show does not stop, but the feature is gone until the offsets are measured again against a real trackpad. The flag is off by default, so nothing ships depending on it, and a machine that never sets it runs no private code at all. The canvas also ignores the turn the module reports, since `imgui_node_editor` has no canvas rotation to give it.
@@ -509,6 +523,13 @@ fix deletes the entry and its pointers.
 - **What it does now:** a joint's depth is the median of the readings in a 7 × 7 square of the depth picture round it. A joint at a limb's edge (a wrist, an ankle, a hand against the body) can take its square's median from what is behind or in front of it; only a depth more than `depth_gate` (1 m) off the torso's is dropped.
 - **The proper fix:** take each joint's depth from the person's own pixels: the nearest cluster of the square's readings, or a person mask (Vision's instance mask stops at four people, so a depth segmentation seeded at the torso), then measure on recorded takes of real people against a tape.
 - **Cost while it stays:** a limb's joint can sit up to a metre behind or in front of where it is, on the edge of an arm or a leg; a body mask's polygon and anything reading that joint jump with it. Unmeasured on real people.
+
+### people-false-finds-inside-the-far
+
+- **Where:** `hyperspace/people.py:cut_picture`, `lift`, `Tracks.step`
+- **What it does now:** depth is what tells the pose model's false people from real ones: the cut (`Settings.cut`) hides what lies outside its range or reads no depth, and the lift asks for enough confident joints whose depth is in range and near the torso's. Furniture or a plant inside the far that reads depth is still shown to the model and can be kept as a person, and a surface that reads none is cut from a real person as much as from a chair.
+- **The proper fix:** tell a person from a thing that stands still (a learned background of the room's depth, or a track dropped when no joint ever moves), and measure it on takes (`tools/kinect2_people_take.py`) that include clothes dark in infrared.
+- **Cost while it stays:** a false person can be seen in the pane, take a track number and, while it is the one found in the most frames (`people.first`), be the one the body mask and the joint lanes follow.
 
 ### people-identity-by-nearest-centroid
 
@@ -796,6 +817,13 @@ fix deletes the entry and its pointers.
 - **The proper fix:** keep the walk and `default_name`'s answer while `filewatch.serial("library", …)` stands still, once every write into the tree goes through `Library._sync`, so a write of the app's own is listed at once; read the log's size where it is written. Then `hyperspace probe sample` on the Mac for what is left.
 - **Cost while it stays:** a slow disk or a cloud-synced folder can stretch a frame by the length of a `stat` while the library's list is on screen.
 
+### library-files-read-on-the-frame-thread
+
+- **Where:** `hyperspace/library.py:Library.load`, `read`, `_doc`
+- **What it does now:** a load, and any read of a patch file that is new or whose mtime moved, opens and parses the file on the thread that asks, which for the app's commands is the frame thread.
+- **The proper fix:** read and parse on a worker (as `filework.Worker` keeps a stalled disk off the frame), and land the parsed document between frames.
+- **Cost while it stays:** a stalled cloud-synced library (a file not yet downloaded, a drive not answering) freezes the picture until the read returns.
+
 ### stall-log-blind-below-two-seconds
 
 - **Where:** `hyperspace/watchdog.py` (`LIMIT`), `hyperspace/app.py:main`
@@ -872,3 +900,10 @@ fix deletes the entry and its pointers.
 - **What it does now:** the on-hardware benchmark has run only on Linux, where its dream, Vision, camera, Syphon and MLX cases are skipped. Their patches, timers and drivers are tested with fakes (`tests/contracts/test_bench_hw.py`); the real ones have never run. The minute a run is said to take is an estimate.
 - **The proper fix:** on a calm show Mac, run `uv run python tools/bench_hw.py --ref HEAD` (the same code twice). Every case should be measured, none `BROKEN` or `skipped`, with "no change past the noise"; fix what is not, correct the time in `docs/ENGINEERING.md`, and delete this entry.
 - **Cost while it stays:** a first run may find a case broken, or a threshold that flags noise as a change.
+
+### laid-over-stops-at-switch-delay-resize
+
+- **Where:** `hyperspace/graph.py:_Build.laid_over`
+- **What it does now:** it follows a picture to a composite's `over` through effects, cuts and segments only. A scene that gets there through a switch, a delay or a resize clears to the window's ground, and an effect before one of them does not keep see-through.
+- **The proper fix:** follow those three nodes' picture paths too, make the ground each paints when it has no picture see-through where it is laid over, and pin each path in `tests/graph/test_scenes_and_composites.py`.
+- **Cost while it stays:** on an opaque window such a scene covers the whole of the composite's `under`, so the layering looks like a replace.

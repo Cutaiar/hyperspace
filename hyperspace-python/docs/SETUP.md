@@ -88,9 +88,9 @@ On by default. torch and torchvision are the `dream` dependency group,
 on by default, so plain `uv sync` installs them. The first time the dream
 runs it downloads the pretrained weights (VGG16, or GoogLeNet for some
 layers) into `~/Hyperspace/weights` unless they are already there or in
-torch's hub cache. If the worker cannot start, the app runs the echoes
-alone and says why on the red banner, the SYSTEM page and the LOOKBACK
-page. To turn it off, in `machine.json`:
+torch's hub cache. If the worker cannot start, the dream passes its picture
+through, the app says why on the red banner and the SYSTEM page, and the
+dream's node says there is no worker. To turn it off, in `machine.json`:
 
 ```json
 "dream": {"enabled": false}
@@ -395,6 +395,18 @@ cannot pair them: do not pair them in System Settings.
    usb:2357:0604 --want 2` (a line a second per controller; Ctrl-C ends it
    and prints the timing). `--check --side left` walks one through every
    control.
+
+## The Xbox 360 Kinect
+
+It needs its 12 V adapter and `brew install libfreenect`. Logitech G Hub
+claims its camera, and the app then says another app holds the Kinect. Killing
+`lghub_agent` alone does not last, because G Hub's tray starts it again; stop
+the tray's launch agent first, and load it again afterwards:
+
+```bash
+launchctl bootout gui/$(id -u)/com.logi.ghub; pkill -x lghub_agent
+launchctl bootstrap gui/$(id -u) /Library/LaunchAgents/com.logi.ghub.plist   # G Hub back
+```
 
 ## The Kinect v2
 

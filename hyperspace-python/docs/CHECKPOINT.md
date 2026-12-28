@@ -213,12 +213,6 @@ an idealized control object; draft PR #342 is its record.
   flip, renaming "pad" (proposal: handheld), a role picker in the app —
   each with where it starts in [`plans/42-controllers.md`](plans/42-controllers.md) "To
   revisit". Joy-Cons: plan 46.
-- **Plan 37: the owner's list of face patterns** (register row 417, D1).
-  The sheets are in `plans/assets/37-faces/`. With the list, the owner
-  also says whether to renumber `view.pattern` or keep tombstones. Then
-  P2 runs: shaders and modes dropped, loadable patches migrated to their
-  nearest kept mode with a note, and only their goldens re-recorded. Only the second half of check
-  375 waits for P2.
 - **The hand checks.** Few have been run by a person. Start from
   [`TESTING-GUIDE.md`](TESTING-GUIDE.md), on a copy of `~/Hyperspace`;
   plans 24, 26 and 27 add checks 144–218, plans 30 and 28 checks
@@ -270,6 +264,10 @@ an idealized control object; draft PR #342 is its record.
 - Tests and agents never read or write the owner's real `~/Hyperspace`.
   Tests run against a temp home (`HYPERSPACE_HOME`, set by
   `tests/conftest.py`).
+- While the owner is at the APC40, an agent's run of the app on that Mac
+  keeps off it: a scratch home still detects the desk, and the exit puts it
+  in Generic mode under the owner's app. The scratch home's `machine.json`
+  holds `devices.apc40.enabled: false`.
 - Never push to `main`. The owner merges.
 - **The app leaves by one door.** Ctrl-C asks the frame loop to quit
   (`app._install_quit_signals`); nothing in `app.main` may let a signal
