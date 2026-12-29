@@ -269,6 +269,10 @@ an idealized control object; draft PR #342 is its record.
   in Generic mode under the owner's app. The scratch home's `machine.json`
   holds `devices.apc40.enabled: false`.
 - Never push to `main`. The owner merges.
+- **A hand check does not hold up a merge.** Most work is done away from the
+  hardware, so changes stack up on `main` and the checks are run together
+  when someone is at it. Write each check in `TESTING-GUIDE.md`, say in the PR
+  which are still to run, and never report one as done that was not.
 - **The app leaves by one door.** Ctrl-C asks the frame loop to quit
   (`app._install_quit_signals`); nothing in `app.main` may let a signal
   unwind the stack, or the teardown after the loop is skipped and the
@@ -287,6 +291,13 @@ an idealized control object; draft PR #342 is its record.
 
 ## Ideas for later (not started)
 
+- Audio reactivity that stays through a load: today a patch carries its own
+  band routes, so each load needs them set again. The owner wants it; the
+  design is open. It meets the rule that no patch route drives a meta
+  controller param, and must say how a patch opts out.
+- Install mode: an idle rig goes to a playlist and a touch brings it back.
+  `idle_lights.py` already tells an untouched desk from a touched one, and
+  `playlist.py` has no idle trigger. The owner has put it off.
 - An IMU prop feeding rotation phase offsets over UDP: packet
   `struct {uint8 ver; uint8 id; float qw, qx, qy, qz}`, little-endian,
   100 Hz; orientation deltas go to the XW / YW / ZW phase offsets, never
