@@ -228,9 +228,25 @@ In `machine.json`, under the desk's role:
 ```
 
 All the keys, with their defaults: `"lights": "ddj-flx4", "after": 30,
-"pattern": "wave", "yield_to": ["rekordbox"], "never": []`. `lights` is
+"pattern": "wave", "each": 20, "shape": "Tesseract", "dither": false,
+"yield_to": ["rekordbox"], "never": []`. `lights` is
 `"ddj-flx4"` or `"apc40"`; the APC40's can say just `"idle": true`.
-`pattern` is `"wave"` or `"breathe"`. `never` lists lights to leave alone,
+`pattern` is one name, a list played in turn (each for `each` seconds; the
+next idle spell starts on the one after), or `"all"`:
+
+- `wave` and `breathe`: a brightness per light;
+- `wash` (a diagonal band), `ripple`, `wobble` (wiggly ripples), `heat` (a
+  drifting heat map), `fireworks`, `hearts` (heart-shaped ripples),
+  `heartbeat`, and `zoom` (the outline of `shape`, any shape the app draws,
+  turning in 4D and growing from the centre): one animation over the whole
+  desk.
+
+On the APC40 the animations colour the clip grid green, yellow and red and
+run across every button below it. The knob rings keep showing their values,
+because drawing on a ring moves its knob. On the DDJ-FLX4 they run as shapes
+in its one colour. `dither` flickers lights fast to fake the brightness in
+between. `tools/idle_lights_demo.py` plays any of them on a desk with the
+app closed. `never` lists lights to leave alone,
 as a row's source names them without the role (`"note:0:11"` is deck 1's
 play, `"cc:0:2"` its level meter). With `"yield_to": []` the animation also
 runs while Rekordbox is open. Then put every light Rekordbox uses in

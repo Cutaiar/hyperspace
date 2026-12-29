@@ -190,7 +190,7 @@ MODULE_CLASS = {
     "generic": "device", "multitouch": "device", "displays": "device", "hotplug": "device",
     "bodytrack": "device", "skeleton": "device", "people": "device", "peopletrack": "device", "hwload": "device", "handmesh": "device", "handmodels": "device",
     "pinch": "device", "grip": "device", "segment": "device",
-    "bandrig": "device", "idle_lights": "device",
+    "bandrig": "device", "idle_effects": "device", "idle_lights": "device",
     "learn": "learn",
     "outputs": "picture/texture", "previews": "picture/texture", "media_tex": "picture/texture",
     "replay": "picture/texture", "media": "picture/texture", "overlay": "picture/texture",
