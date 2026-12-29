@@ -119,6 +119,53 @@ Times are estimates [I] on the same rates. This makes 768×432 worth trying on t
 
 - **Licence:** the Magenta repository is Apache-2.0; its README does not say whether that covers the checkpoint [O].
 
+### Which settings go into the app (proposal; the owner to confirm)
+
+The look now draws in **two passes** with the authors' network: a medium one at 512×288 with the control read at 256 px, then a
+fine one at 768×432 over its result with the control read at 96 px. It replaces the single pass above. Nothing in the control's
+layout may show: `--where`, `--press` and `--local` put it across the frame, and the owner refused that.
+
+Each setting was moved alone, on one frame of three clips with one patch. "Moves" is how far the picture goes from the one used
+now, as a share of how far that one is from the footage [T]; the range is over the three clips.
+
+**Live: six knobs.** Each is one idea, does something at every value and is safe to drive.
+
+| Knob | What it does | Moves | Now |
+|---|---|---|---|
+| **Medium** | How much medium features change | 71–109% at 0 | 1 |
+| **Fine** | How much small features change | 71–79% at 0 | 1 |
+| **Mark size** | Scales both sizes the control is read at together: small gives thin dense lines, large bold shapes. No added cost | 32–68%, each read alone | 256 and 96 px |
+| **Colour** | The footage's own colour to the control's | 82–89% at 0 | 1 |
+| **Reach** | Only where the footage has detail, to everywhere | 0–115% with the gate off: nothing on a busy clip, the whole sky on an open one | detail over 0.02 |
+| **Steady** | How much of the last result is kept, moved by the footage's motion. Shimmer 4.6 at 0, 2.7 at 0.5, 2.1 at 0.75; the footage's own is 2.3 | in time | 0.5 |
+
+**Set up once: Quality**, a choice of drawing sizes. It sets the cost, and it also changes the size of the marks (54–79%), so it is
+chosen before a show and not driven.
+
+**Already in the app, so not added:** On and Mix (every effect has them); the control's own colour, contrast, zoom and speed (its
+patch); a mask by place (Matte and Cut); colour after (Palette, Curve). The control goes into the `aux` port effects have.
+
+**Frozen:**
+
+| Setting | At | Why |
+|---|---|---|
+| The two largest sizes of feature | 0 | The owner's rule |
+| The next size down, in the medium pass | 0.45 of Medium | Moves 13–25%; follows Medium |
+| The fine pass's share of medium features | 0.25 of Fine | 7–27%; follows Fine |
+| `keep` | 0.7 | 5–41%; at 0 dark areas go flat |
+| Finest detail mixed back | 0.5 | 9–12% |
+| `sharp` | 0.5 | 4–12% |
+| Control read turned four ways, averaged | on | Without it the marks lean the control's way (39–65%) |
+| Style strength | 1 | Lower adds texture of its own; Mix, Medium and Fine do the job |
+| Style `hold` | 0.5 | Hardly changes the shimmer: 2.72 at 0, 2.68 at 0.5 |
+
+**Dropped:** AdaIN and its modes, the community copy of Magenta's network, the shape mask and its `--lit` and `--close`,
+`--where`, `--press`, `--local`, and a copy of the control in each feature (it added shimmer and little shape).
+
+**Not settled:** Mark size was tried on stills with both sizes moved together, not swept live, and no knob was driven by music.
+The two passes and the turned reading are about 90 GMAC a frame, 24–35 ms on the M3 Max alone [I]; reading one turn a frame would
+save about 10 of them. `live_style.py` still draws one pass.
+
 ### AdaIN itself, on still bases
 
 A fixed VGG encoder turns both pictures into 512 feature channels. Each channel of the *content*
