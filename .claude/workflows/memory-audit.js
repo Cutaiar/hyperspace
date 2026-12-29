@@ -46,9 +46,10 @@ const CHALLENGED = {
   type: 'object',
   properties: {
     changed: { type: 'array', items: { type: 'object', properties: { id: { type: 'string', description: 'the id of the claim, as given' }, verdict: CLAIMS.items.properties.verdict, why: { type: 'string' } }, required: ['id', 'verdict', 'why'] }, description: 'only claims whose verdict you overturned' },
+    missed: { type: 'array', items: { type: 'object', properties: { memory: { type: 'string' }, ...CLAIMS.items.properties }, required: ['memory', 'claim', 'verdict', 'why'] }, description: 'claims in a memory that its audit left out, with your verdict' },
     files: FILES,
   },
-  required: ['changed', 'files'],
+  required: ['changed', 'missed', 'files'],
 }
 const REVIEWED = {
   type: 'object',
@@ -75,7 +76,7 @@ for (let i = 0; i < audited.length; i += BATCH) batches.push(audited.slice(i, i 
 const challenged = (await parallel(batches.map((b, i) => () => run(
   `Challenge a batch of finished memory audits. ${PROC}
 
-You did not do these audits. For each claim marked stale, covered, outside or owner, ask: would a person or agent with only the repository now make a mistake this memory would have prevented? Check the named place for each covered claim that states a rule, trap or decision. Overturn a verdict only with evidence from the code; then act on the new verdict as the procedure says. Pure run history needs no check. A claim the audit missed has no id: act on it and list the files you edited. Read the memory itself (${A.dir}/<name>) wherever the claim list looks thinner than the memory could be.
+You did not do these audits. For each claim marked stale, covered, outside or owner, ask: would a person or agent with only the repository now make a mistake this memory would have prevented? Check the named place for each covered claim that states a rule, trap or decision. Overturn a verdict only with evidence from the code; then act on the new verdict as the procedure says. Pure run history needs no check. Act on a claim the audit left out too, and return it under missed. Read the memory itself (${A.dir}/<name>) wherever the claim list looks thinner than the memory could be.
 
 ${JSON.stringify(b.map(a => ({ memory: a.memory, claims: a.claims.filter(c => c.verdict !== 'aligned') })))}`,
   { phase: 'Challenge', label: `challenge ${i + 1}/${batches.length}`, schema: CHALLENGED },
@@ -108,7 +109,10 @@ if (unreviewed.length) log(`not reviewed: ${unreviewed.join(', ')}`)
 
 const overturned = challenged.flatMap(c => c.changed)
 const final = new Map(overturned.map(c => [c.id, c]))
-const all = audited.flatMap(a => a.claims.map(c => ({ memory: a.memory, ...c, ...final.get(c.id) })))
+const all = [
+  ...audited.flatMap(a => a.claims.map(c => ({ memory: a.memory, ...c, ...final.get(c.id) }))),
+  ...challenged.flatMap(c => c.missed),
+]
 const tally = all.reduce((t, c) => ({ ...t, [c.verdict]: (t[c.verdict] || 0) + 1 }), {})
 return {
   audited: audited.length, failed, tally, files, unreviewed,
