@@ -37,6 +37,7 @@ GROUP = "analyzer"      # the analyzer devices' param group (`params.build_meta`
 STRIP_KEYS = ("f", "q", "curve", "fn", "norm", "trim", "pre", "post", "atk", "dec", "thr",
               "exp", "trn")
 MASTER_KEYS = ("gain", "dyn", "trim")
+NOTE_KEYS = ("notes", "floor")
 # the words under a knob's label: short, since a knob field's room is narrow
 MASTER_WORDS = {"gain": "drive", "dyn": "dynamics", "trim": "trim"}
 STRIP_WORDS = {k.key: k.label.lower() for k in tapers.KNOBS}
@@ -187,6 +188,7 @@ def body(panel, device) -> None:
     _meters(panel, client, device, a)
     imgui.separator()
     _rows(panel, client, f"band.{ident}", MASTER_KEYS, MASTER_WORDS)
+    _rows(panel, client, f"band.{ident}", NOTE_KEYS, {})
     imgui.separator()
     names = list(a["bands"])
     n, k = len(names), int(a["open"])

@@ -60,6 +60,8 @@ from .pads.models import PAIR_SEP
 BUILTIN_LANES = ("lfo", "env", "seq")
 # an analyzer device's lane scheme, less its ``@<id>``
 LANE_SCHEME = "lane"
+# the scheme of the note an analyzer hears, less its ``@<id>``
+TONE_SCHEME = "tone"
 # the schemes a deck makes for itself and no device feeds: its banks' lanes
 # and its modifiers'. Each router keeps its own
 # (`LaneLayer`), so two decks' `lfo:0` are two lanes; held equal to the
@@ -68,7 +70,7 @@ DECK_SCHEMES = frozenset(("lfo", "env", "seq", "mod"))
 
 # the schemes no controller feeds: an analyzer's lanes and a deck's own. A route from one is
 # no mapping for node mode: it rides on the knob that fills its param
-MODULATOR_SCHEMES = frozenset((LANE_SCHEME, *BUILTIN_LANES)) | DECK_SCHEMES
+MODULATOR_SCHEMES = frozenset((LANE_SCHEME, TONE_SCHEME, *BUILTIN_LANES)) | DECK_SCHEMES
 
 MIDI_SCHEMES = ("cc", "note", "pitch")
 # the row kinds the table dispatches itself: the keys

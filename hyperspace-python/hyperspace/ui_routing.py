@@ -1882,7 +1882,8 @@ def modifiers(panel) -> None:
     ui._micro("modifiers")
     if imgui.is_item_hovered():
         ui.tooltip("Nodes between a source and a route: curve, scale, smooth, "
-                          "combine two, a threshold that fires, a one-frame delay")
+                          "combine two, a threshold that fires, a one-frame delay, "
+                          "keys: a value for each key of the keyboard")
     sp = imgui.get_style().item_spacing.x
     ui.flush_right(MOD_KIND_W + ui.chip_w("+ modifier") + sp)
     imgui.set_next_item_width(MOD_KIND_W)

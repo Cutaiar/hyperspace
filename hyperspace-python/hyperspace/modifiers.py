@@ -15,6 +15,8 @@ and never in `meta.desk`.
                      balance
   threshold  1       on, off (hysteresis), hold        trigger
   delay      1       —                                 value (last frame's input)
+  keys       1       a value per key C … B, glide,     value
+                     hold
 
 `step(m, inputs, state, dt)` is pure but for `state` (the smoother's
 follower, the threshold's gate and hold, the delay's held value); the
@@ -46,11 +48,16 @@ GROUP = "mod"               # the registry group (params.PATCH_GROUPS)
 KINDS = MODIFIER_KINDS
 HOW = ("add", "mul", "min", "max", "cross")
 # how many inputs each kind reads
-INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "delay": 1}
+INPUTS = {"curve": 1, "scale": 1, "smooth": 1, "combine": 2, "threshold": 1, "delay": 1,
+          "keys": 1}
 VALUE, TRIGGER = "value", "trigger"     # the two signal kinds
 OUT = {"threshold": TRIGGER}            # every other kind's output is a value
 REST = 0.0                  # where every modifier's lane rests (`Router.rests`)
 CURVE_POW = 4.0             # `curve`'s shape ±1 is an exponent of 4^±1
+NOTE_TOP = 127              # a note lane's 1.0 as a MIDI number (`tones.NOTE_TOP`, restated)
+# the keys of an octave: a `keys` modifier's param and what the panel calls it
+KEYS = (("c", "C"), ("cs", "C#"), ("d", "D"), ("eb", "Eb"), ("e", "E"), ("f", "F"),
+        ("fs", "F#"), ("g", "G"), ("ab", "Ab"), ("a", "A"), ("bb", "Bb"), ("b", "B"))
 SPRING_BOUNCE = 0.4         # `smooth` with spring on: motion.Motion's bounce (ζ 0.6)
 
 
@@ -100,6 +107,15 @@ PARAMS: dict[str, tuple[Spec, ...]] = {
         Spec("hold", "hold", 0.1, 0.0, 2.0, tip="Seconds the output stays at 1 after a fire"),
     ),
     "delay": (),
+    "keys": (
+        *(Spec(key, name, round(k / (len(KEYS) - 1), 2),
+               tip=f"The output while {name} is played, in any octave")
+          for k, (key, name) in enumerate(KEYS)),
+        Spec("glide", "glide", 0.05, 0.0, 2.0,
+             tip="Seconds to move to a new key's value (a one-pole's time constant); 0 jumps"),
+        Spec("hold", "hold", 1.0, kind="toggle",
+             tip="Keep the last key's value between notes; off, it falls to 0"),
+    ),
 }
 
 
@@ -225,7 +241,8 @@ def param_id(mid: str, key: str) -> str:
 class ModState:
     """A modifier's memory between frames: the smoother's follower, the
     threshold's gate and the time its fire has left, the delay's held
-    input. Fresh when the modifier is made, or when its input goes away."""
+    input or the value of the last key played. Fresh when the modifier is
+    made, or when its input goes away."""
 
     follower: Follower | None = None
     gate: bool = False
@@ -292,6 +309,20 @@ def _threshold(x: float, p: dict, state: ModState, dt: float) -> float:
     return 0.0
 
 
+def _keys(x: float, p: dict, state: ModState, dt: float) -> float:
+    """`x` is a note lane: a MIDI number / `NOTE_TOP`, 0 while no note sounds."""
+    note = round(clamp(x, 0.0, 1.0) * NOTE_TOP)
+    if note > 0:
+        to = p.get(KEYS[note % len(KEYS)][0], 0.0)
+    else:
+        to = REST if state.held is None or p.get("hold", 1.0) < 0.5 else state.held
+    state.held = to
+    if state.follower is None:
+        state.follower = Follower(to)
+    glide = max(0.0, p.get("glide", 0.0))
+    return state.follower.step(to, dt, Motion("follow", atk=glide, rel=glide))
+
+
 def step(m: Modifier, inputs: tuple[float, ...], state: ModState, dt: float) -> float:
     """One frame of `m` on its inputs' readings (every one live: the
     caller makes the node dormant otherwise), reading its params as they
@@ -308,6 +339,8 @@ def step(m: Modifier, inputs: tuple[float, ...], state: ModState, dt: float) -> 
         return _combine(x, float(inputs[1]), p)
     if k == "threshold":
         return _threshold(x, p, state, dt)
+    if k == "keys":
+        return _keys(x, p, state, dt)
     # delay: last frame's input — at its rest on the first frame
     out = REST if state.held is None else state.held
     state.held = x

@@ -41,6 +41,8 @@ from .analysis import FFT_SIZE, Analyser, to_db
 from .analyzer import Analyzer
 from .analyzer_pool import Pool
 from .bands import CEIL
+from .tones import LANES as TONE_LANES
+from .tones import NoteTracker
 
 MIX_IDLE_FRAMES = 6    # frames with no push from the mixer before the mix reads silence
 _SILENCE = np.zeros(FFT_SIZE)    # the analyser's window of nothing (mix mode, no push)
@@ -52,6 +54,8 @@ _QUIET = np.zeros(FFT_SIZE // 2)  # the spectrum (magnitude or power) of nothing
 SILENT_DB = -100.0
 SILENT_S = 1.0
 _SILENT_PEAK = 10.0 ** (SILENT_DB / 20)
+
+TONE_NAMES = {name: i for i, name in enumerate(TONE_LANES)}    # a note lane by its name
 
 LOOPBACK_NAMES = ("blackhole", "loopback", "soundflower")
 # the source AUDIO picks, whichever of mic, file or mix runs, as one mono
@@ -195,6 +199,7 @@ class Listener:
     ``(channel, gain)``, summed to mono; gain 0 mutes — and its own
     Analyser and Analyzer. `live` says whether its source was there this
     frame; while it is not, its lanes are not live and its routes rest.
+    `notes` on, it also names the note it hears (`tone`, a `NoteTracker`).
     A Listener outlives its device's absence (`listed` False): its
     layout and knobs wait for it to come back."""
 
@@ -207,6 +212,8 @@ class Listener:
         self.an = Analyser(rate)
         self.chain = Analyzer(self.an)
         self.chain.show_history = False
+        self.notes = False
+        self.tone = NoteTracker()
         self.live = False
         self.listed = True
 
@@ -641,6 +648,8 @@ class AudioEngine:
             members.append(lst.chain)
             rows.append(row)
             scales.append(scale)
+            if lst.notes:
+                self._hear_note(lst, block.shape[1], dt)
         self.pool.step(members, power, rows, scales, dt)
 
     def _hear_channels(self, dt: float) -> None:
@@ -680,7 +689,7 @@ class AudioEngine:
         out: list[tuple] = [(self.pool, "analyzer_pool", "Pool")]
         for lst in self.analyzers.values():
             out += [(lst, "audio", "Listener"), (lst.an, "analysis", "Analyser"),
-                    (lst.chain, "analyzer", "Analyzer"),
+                    (lst.chain, "analyzer", "Analyzer"), (lst.tone, "tones", "NoteTracker"),
                     *[(p, "bands", "Params") for p in lst.chain.params]]
         for c in self.channels.values():
             out += [(c, "audio", "Channel"), (c.an, "analysis", "Analyser")]
@@ -715,6 +724,16 @@ class AudioEngine:
         mag = lst.an.smooth(_QUIET if spec is None else np.abs(spec))
         power.append(mag * mag)
         return mag, len(power) - 1, 1.0
+
+    def _hear_note(self, lst: Listener, channels: int, dt: float) -> None:
+        """Step `lst`'s note tracker on the samples its taps hear, their gains
+        in: the channels' own windows, so nothing is buffered twice."""
+        x = None
+        for ch, g in lst.audible(channels):
+            c = self.channels[(lst.source, ch)]
+            if not c.silent:
+                x = g * c.an._buf if x is None else x + g * c.an._buf
+        lst.tone.step(x, lst.an.sample_rate, dt)
 
     def _hear_audio(self) -> None:
         """AUDIO's pick this frame as the ``audio`` source: one mono column at
@@ -752,14 +771,22 @@ class AudioEngine:
         nothing rests at 0 (`Router.rest_of`), which is where a lane idles.
         Each analyzer device's lanes are fed here as ``lane@<id>`` (out /
         CEIL, None while its source is not there), and one no longer listed
-        is fed None once, so its routes let go."""
+        is fed None once, so its routes let go. One that hears notes feeds
+        ``tone@<id>`` too, its lanes by name (`tones.LANES`)."""
         fed = set()
         for lst in self.listed():
             scheme = f"lane@{lst.id}"
             fed.add(scheme)
             sources.labels[scheme] = lst.chain.band_names
             sources.feed(scheme, self.lanes_of(scheme))
+            if lst.notes:
+                scheme = f"tone@{lst.id}"
+                fed.add(scheme)
+                sources.names[scheme] = TONE_NAMES
+                sources.labels[scheme] = list(TONE_LANES)
+                sources.feed(scheme, lst.tone.lanes if lst.live else None)
         for scheme in self.__dict__.get("_fed", set()) - fed:
             sources.feed(scheme, None)
             sources.labels.pop(scheme, None)
+            sources.names.pop(scheme, None)
         self._fed = fed

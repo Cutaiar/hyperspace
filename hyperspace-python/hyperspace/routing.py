@@ -34,6 +34,8 @@ Sources are one string, ``scheme:address``:
   cc:<ch>:<n>      MIDI control change n on 0-based channel ch, or * for any
   note:<ch>:<n>    MIDI note n
   pitch:<ch>       MIDI pitch bend
+  tone@<id>:<name> the note analyzer `id` hears: note, gate, level, bend
+                   (`tones.LANES`), fed while it hears notes
   lane@<id>:<i>    analyzer `id`'s lane i (an analyzer device's, `audio.Listener`) —
                    continuous, held every frame it is live
   ext:<i>          an external MIDI lane
@@ -304,6 +306,7 @@ from .routing_sources import (  # noqa: F401
     PAIR_SEP,
     QUALIFIER,
     ROW_SCHEMES,
+    TONE_SCHEME,
     LaneLayer,
     Layered,
     Sources,
@@ -814,6 +817,7 @@ def row_words(row: Binding | str, names=None) -> str:
 
       ``hand:right.y`` → "right hand y"    ``hands:gap`` → "hands gap"
       ``lane@kick:0`` → "analyzer 1"       ``pad:S`` → "pad south"
+      ``tone@horn:note`` → "heard note"
       ``hat:N`` → "d-pad up"              ``axis@p2:LX`` → "axis LX"
       ``cc:0:48`` → "CC 48 ch1"            ``pitch:*`` → "pitch bend any ch"
       ``lfo:0`` → "LFO 1"                  ``mod:3`` → "mod.3"
@@ -841,6 +845,8 @@ def row_words(row: Binding | str, names=None) -> str:
     k = int(n) + 1 if n.isdecimal() else None
     if scheme == "lane":
         return f"analyzer {k}" if k is not None else f"analyzer {addr}"
+    if scheme == TONE_SCHEME:
+        return f"heard {addr}"
     if scheme in ("lfo", "env"):
         return f"{scheme.upper() if scheme == 'lfo' else scheme} {k if k is not None else addr}"
     if scheme == "seq":

@@ -555,7 +555,7 @@ DESK_GROUPS = (INVARIANT, "track knobs", "device knobs", "knobs", "faders", "cli
 # scheme not here is a role of its own (an OSC device's scheme is its role)
 # — `SCHEME_ROLE`, devices.py's (imported above)
 # schemes that are no device's: the keyboard, the built-in lanes, the modifiers
-NO_DEVICE = ("key", "lane", "lfo", "env", SEQ, modmod.SCHEME)
+NO_DEVICE = ("key", "lane", "tone", "lfo", "env", SEQ, modmod.SCHEME)
 PLACEHOLDER_STATUS = ("not set up on this Mac: its cables wait for it. "
                       "it is listed once it is plugged in")
 
@@ -2761,7 +2761,7 @@ class Removal:
     """What deleting device nodes takes out of the meta controller: `roles`
     (in the registry's order: an interface before its analyzers) and `dormant`, the rows
     of the loaded patch that are live now and name a removed analyzer's lanes
-    (``lane@<role>:...``, as source or gate) and rest while it is gone."""
+    (``lane@<role>:...``, ``tone@<role>:...``, as source or gate) and rest while it is gone."""
 
     roles: tuple[str, ...]
     dormant: int
@@ -2792,7 +2792,7 @@ def device_removal(devices, nids: str | Iterable[str], rows=(),
     analyzers = list(dict.fromkeys(analyzers))
     gone = {*analyzers, *(r for r in asked if kinds[r] == "audio-in")}
     quiet = set(resting)
-    lanes = tuple(f"lane@{r}:" for r in analyzers if r not in quiet)
+    lanes = tuple(f"{s}@{r}:" for r in analyzers if r not in quiet for s in ("lane", "tone"))
     live = [b for b in rows if getattr(b, "enabled", True)]
     dormant = sum(1 for b in live
                   if str(getattr(b, "source", "")).startswith(lanes)
@@ -3230,7 +3230,8 @@ NO_BANK = "no {what} bank on this deck"
 LANE_BOUND = "lane {lane} fires env {env} already"
 
 # a continuous scheme's noun for the refusals ("a hand sets no base")
-NOUNS = {"hand": "a hand", "hands": "the hands", "lane": "an analyzer", "lfo": "an LFO",
+NOUNS = {"hand": "a hand", "hands": "the hands", "lane": "an analyzer", "tone": "a heard note",
+         "lfo": "an LFO",
          "env": "an envelope", SEQ: "a sequencer lane",
          "mod": "a modifier", "axis": "a stick", "pair": "a pair of pad buttons",
          "ext": "an outside lane"}

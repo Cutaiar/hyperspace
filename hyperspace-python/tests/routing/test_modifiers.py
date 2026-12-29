@@ -137,6 +137,21 @@ def test_threshold_fires_once_on_the_rising_edge_and_holds():
     assert run(m0, [0.0, 1.0, 1.0, 0.0, 1.0]) == [0, 1, 0, 0, 1]
 
 
+def test_keys_gives_each_key_its_value_in_every_octave_and_glides_between():
+    def note(n):
+        return n / M.NOTE_TOP
+    vals = {"glide": 0.0, "eb": 0.9, "bb": 0.2}
+    m = Modifier("mod.1", "keys", params=vals)
+    st = ModState()
+    #                 rest  Eb4       Bb4       silence    Eb2
+    assert run(m, [0.0, note(63), note(70), 0.0, note(39)], state=st) == [0.0, 0.9, 0.2, 0.2, 0.9]
+    loose = Modifier("mod.2", "keys", params={**vals, "hold": 0.0})
+    assert run(loose, [note(63), 0.0]) == [0.9, 0.0]
+    slow = Modifier("mod.3", "keys", params={**vals, "glide": 0.1})
+    ys = run(slow, [0.0] + [note(63)] * 6, dt=0.1 / 6)
+    assert ys[-1] == pytest.approx(0.9 * (1 - math.exp(-1.0)))
+
+
 def test_delay_outputs_last_frames_input():
     assert run(Modifier("mod.1", "delay"), [0.3, 0.6, 0.9, 0.1]) == [0.0, 0.3, 0.6, 0.9]
 
