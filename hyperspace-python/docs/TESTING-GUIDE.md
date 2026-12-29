@@ -5566,6 +5566,31 @@ or the hover reads "CC 48 ch1" instead of K1.
 
 *(check 398)*
 
+#### A51. The idle animations on the desk
+
+**Needs:** the APC40; the app closed for steps 1–3; the copy for step 4.
+
+**Do:**
+1. `uv run python tools/idle_lights_demo.py`: each pattern plays; touch the
+   desk to skip to the next.
+2. The same with `--dither`.
+3. `uv run python tools/idle_lights_demo.py --lamp`: each row lights in
+   turn.
+4. In the copy's `machine.json` set `"apc40": {"idle": {"after": 30,
+   "pattern": "all"}}` under `devices` and launch. Leave the desk alone for
+   half a minute, then turn a knob that drives something.
+
+**Right if:** each pattern reads as what its name says, across the clip grid
+and the rows below it; every row's colour is what you expect; in the app the
+animation stops at the touch, the desk's own lights come back, and the
+knob's setting carries on from where it was.
+
+**Wrong if:** a pattern is noise, a light stays lit after the touch, or the
+setting jumps. Say which patterns to keep, and whether `--dither` reads as
+dim or as flicker.
+
+**Changes:** take the `idle` setting back out of `machine.json`.
+
 ## (b) The hand camera
 
 **The whole of (b) waits for the Leap to be found.** Devices are
@@ -7476,6 +7501,18 @@ Return it says `lost`, then `connected` at the phone's next message.
 *(check 189)*
 
 ---
+
+#### G7. The idle animations on the DDJ-FLX4
+
+**Needs:** the DDJ-FLX4; the app and Rekordbox closed.
+
+**Do:** `uv run python tools/idle_lights_demo.py --lights ddj-flx4`; touch
+the desk to skip to the next pattern. Ctrl-C.
+
+**Right if:** the patterns read as shapes in the desk's one colour, and
+Ctrl-C leaves it dark.
+
+**Wrong if:** they read as random blinking, or a light stays lit.
 
 ## (h) The DAW plugin
 
