@@ -157,7 +157,7 @@ def test_the_analyzer_device_is_a_view_on_the_engine():
     eng, _ = _engine_with_scarlett()
     d = _device(eng, taps=[[2, 1.0]], name="kick drum")
     assert isinstance(d, D.AnalyzerDevice)
-    assert d.feeds == ("lane@kick",) and d.schemes == ("lane@kick",) and d.wants == ()
+    assert d.feeds == d.schemes == ("lane@kick", "tone@kick") and d.wants == ()
     d.open()
     assert eng.analyzer("kick") is d.io and d.io.taps == [(2, 1.0)]
     assert d.status == "lost" and d.last == "waiting for scarlett"
