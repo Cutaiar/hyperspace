@@ -314,6 +314,20 @@ the stamped look. What a control drawn in lines needs:
 Faults: shimmer is worse than the spirals', 19 to 23 a frame where the footage has under 5 (theirs 10 to 13); struts look like weathered timber
 and are part transparent over the trees.
 
+**The pattern's size follows the scene's distance** [T: the same 72 frames]. Large lattices look unnatural on a scene filmed from far off.
+Pieces of about 75, 53 and 40 px at 1344 wide sit on the barge and pier like timber bracing. What it took:
+
+- *Rendering at 1984×1152.* At 1344 pieces this small vanish: the strut is finer than the model can draw.
+- *Up to 220 places,* each kept only where the pattern fits the base (score 0.12 or more), and a wider repainted band beside each strut.
+- *Shimmer about halves.* Change a frame with the footage's motion taken out, all at 1344 wide: footage 4.2, this 10.3, the large
+  lattice 19.6, the spirals 11.9. Part of that is that less is repainted: 9.7 from the footage on average against 22.0.
+- *Cost:* about 2 min a frame on four CPU cores. Not timed on a GPU.
+
+Faults: the nesting is hard to read at this size; some struts come out as loose shards, or change from one frame to the next; faint mesh
+shows in the trees mid-clip; the bracing thins out over about the last ten frames. The cause of that is open: the part of the control
+the places look through loses half its lines there (0.23 to 0.11 of the area), yet the first frames have as few and are full of bracing.
+Not tried: each place following a busy part of the control.
+
 Footage with a fast camera needs places found again as they leave the frame; people need a mask that holds them to the footage. Neither is built.
 weak. So live use is open again, and recorded or baked use comes first. Not tested: motion, and speed on any GPU. No training is needed.
 
