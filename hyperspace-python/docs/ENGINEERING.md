@@ -292,10 +292,10 @@ interface (`shapeframe.frame`); a fractal's provider walks the cells the eye
 can see (`fractal.walk`: the cull, with the world's offset, and the split, on
 the CPU), then draws them one of two ways, `shape.1.frac_additive`:
 
-- **sorted** (the default) makes the frame's geometry on the CPU
+- **sorted** (the switch off) makes the frame's geometry on the CPU
   (`fractal.geometry_of`) and the scene pass painter-sorts it as any
   shape's;
-- **additive** uploads one row a cell (`fractal.cell_rows`: its centre in
+- **additive** (the default) uploads one row a cell (`fractal.cell_rows`: its centre in
   the view, its radius, its alpha) and draws each mesh, uploaded once, per
   cell on the GPU (`fractal_gl.py`), unsorted, colour adding up.
 
@@ -1535,8 +1535,9 @@ app closed. `config.py` still reads an older `config.toml` for
 ### Media
 
 Pictures, videos and live feeds go onto channels, each named by a letter
-(`media.channels.CHANNELS`; which a deck has is its patch's graph's); the
-MEDIA page is where they are picked.
+(`media.channels.CHANNELS`; which a deck has is its patch's graph's). A
+source is picked into a channel's bin from the channel's side pane on
+GRAPH: an empty cell opens the source picker.
 
 - **Folders.** `<library>/media/` is the shared folder (in the cloud
   folder, so both Macs see a file dropped into it; with no `library.path`
@@ -1545,8 +1546,8 @@ MEDIA page is where they are picked.
   `missing`, a cloud placeholder is `fetching`. A file added from anywhere
   (**Add file…**) is `file:<absolute path>`; **Copy to shared** turns it
   into `shared:`. A loadable patch that names a `local:`, `file:` or live source
-  this Mac lacks loads, shows black for it, and the MEDIA page's banner
-  lists it.
+  this Mac lacks loads, shows black for it, and the footer's **N channels
+  missing media** lists it.
 - **Formats.** Stills: png, jpg, webp, bmp, tiff, heic. Video: mp4, mov,
   m4v, webm, mkv, avi, gif (see `media.adapters.VIDEO_EXT`).
   Files are decoded to at most 1920×1080, live feeds to 1280×720.
@@ -1576,14 +1577,15 @@ MEDIA page is where they are picked.
   through `machinestore.keep` (on the pool, never the frame) and read at
   launch by `load_here`; it stands over the `output` namespace's `ndi`
   (`apply_here`). A publish-only output keeps the namespace's
-  word. On the receiving Mac: MEDIA ▸ Live ▸ **Find NDI** — switches the
+  word. On the receiving Mac: click an empty bin cell in a channel's side
+  pane, and on the picker's Live tab press **Find NDI** — it switches the
   app's own `ndi` receiver on in this Mac's device settings
   (`devices.ndi.enabled`); `ndi:<other Mac> out 1` lists within a second or
   two.
-  Pick it, click a channel's bin cell, and the channel's node on GRAPH is
+  Click it to put it in the cell, and the channel's node on GRAPH is
   the other Mac's picture — wire it like any media. Both Macs on one
   wired router: ~100 Mb/s at 1080p.
-- **The GRAPH canvas as a source.** The MEDIA page's Live tab lists
+- **The GRAPH canvas as a source.** The source picker's Live tab lists
   `panel:graph`, a source of the panel's own (`media.panel`): the node
   editor's view — output 1 behind it, the faded ground, the grid, the
   nodes and the cables — as a picture. Put it in a channel's bin and wire
@@ -1620,12 +1622,12 @@ MEDIA page is where they are picked.
   texture (name, size and the tap's generation of it — a texture made
   anew under a reused name is a new GL object with default sampler
   state, `MediaFrame.tex_gen`) shared by every channel, so a name that
-  changes every frame costs no GL object. Off the GRAPH page the last
-  frame holds 1 s, then the channel reads black and the source says
-  `off page` (read from the panel's own `canvas_px`; its row on MEDIA
-  says why — being on MEDIA is one such time; `lost` is for a page that
-  draws and a tap that gets nothing, a minimised window); back on the
-  page it is `ready` on the first frame. `replay.py` checks the
+  changes every frame costs no GL object. With the panel hidden (GRAPH
+  not drawn) the last frame holds 1 s, then the channel reads black and
+  the source says `off page` (read from the panel's own `canvas_px`; its
+  picker row's tooltip says why; `lost` is for a page that draws and a
+  tap that gets nothing, a minimised window); back on the page it is
+  `ready` on the first frame. `replay.py` checks the
   backend's private names it replays with when imported (uv.lock pins
   imgui_bundle).
 - **Dependencies** (all in the default install, imported only when a
@@ -1766,9 +1768,10 @@ back and forward through every view, the selection's with the node it showed; a 
 (2372 × 900 is the control size, `app.CONTROL_SIZE`).
 The window is two 4:3 panes: the panel opens at `ui.panel_w`, leaving
 the desk diagram left of it a 4:3 slice of the height and the panel
-the rest (never under `ui.PANEL_W`, 540). On a screen narrower than
-that the window opens as wide as the screen (`placement.default_rect`),
-the panel at 540 and the desk takes what is left.
+the rest; the desk's column takes at most half (`ui.COLUMN_MAX`) and
+the panel beside it is never under `ui.PANEL_W`. On a screen narrower
+than the control size the window opens as wide as the screen
+(`placement.default_rect`).
 
 GRAPH is the page (`ui_graph.page`); everything else is a view in its
 side pane. The sections, by their chips' words (`ui_pane.SECTIONS`; each
@@ -2266,8 +2269,8 @@ doing its job while a learn is armed.
 
 | Control | Layer | Does |
 |---|---|---|
-| SM | invariant | master gain (the audio drive) |
-| X (crossfader) | invariant | **master dim**: left black, right full |
+| SM | invariant | **master dim**: down black, up full |
+| X (crossfader) | invariant | the crossfader (`output.xfade`): deck 1 left, deck 2 right |
 | Clip row 1 (G1·1–8) | invariant | pads 1–8 (as F1–F8) |
 | Clip rows 4–5 (G4·*, G5·*) | invariant | pads 9–16 and 17–24 |
 | Clip stop 8 (G6·8) | invariant | **SAVE**: held, a bank pad's tap saves into its slot (lit while held) |
@@ -2317,7 +2320,7 @@ half strength with the loadable patch's name.
 (track 8's clip stop, `apc40.SAVE`) and tap a bank pad (clip rows 1, 4
 and 5), on either layer: the live state is saved as a **new** user
 loadable patch named from the loaded one with the next free number (moo → moo
-2; with nothing loaded, PRESET 1; it never overwrites a file), it
+2; with nothing loaded, PATCH 1; it never overwrites a file), it
 becomes the loaded patch and goes into
 *that* pad's slot, and the meta controller's bank saves itself ("saved TRIP 2 →
 F6", or "→ slot 10"); the pad blinks for 1.5 s (`midi.BLINK_S`). **A
@@ -2387,9 +2390,12 @@ comes, it gets its power-up and every light.
 **Several desks.** Each MIDI unit plugged in is a desk of its own — its
 role, its port and its `profile`: `apc40` (the APC40's catalog record), or
 `generic` (any other desk, the DDJ-FLX4 among them; `generic.py`: plain
-CC, note and pitch; the app sends it nothing but idle lights; every CC
-absolute with soft pickup, a note a toggle; no layout, so its tile counts 0
-sources). `meta.desk`'s top-level `"profile"` says which profile its
+CC, note and pitch; the app sends it nothing but idle lights; a CC
+absolute with soft pickup unless a learn reads it otherwise, a note a
+toggle; no layout, so its tile counts 0
+sources). A learn on such a desk hears the control first and writes the row
+the way it spoke (`midi.heard_as`): `abs14` for a 14-bit pair, `rel64` or
+`rel` for an encoder or jog, else `abs`. `meta.desk`'s top-level `"profile"` says which profile its
 unqualified rows were written for; the unit's profile is the desk's.
 **One desk owns the unqualified rows** — every row in `meta.desk` and in
 every loadable patch that names no role (`cc:0:48`): the first MIDI desk
@@ -2424,7 +2430,12 @@ how it is operated.
 **The right-click menu** opens on a param's widget, on a row's label and
 on every analyzer meter. It lists what is bound — the loadable patch's desk rows
 ("K2 (track knob 2)"), each route in words ("R height pushes +0.45"), the
-meta controller's rows dim — then:
+meta controller's rows dim — then the Learn items. In the app they are one
+**Learn** submenu: **Learn Player 1–4**, each listing by name the
+controllers that player holds that can drive the param, and arming what only
+that controller completes (`learn.only_want`); then **Any desk** and the
+pad's pair learns. A panel with no meta controller lists the Learns flat, as
+below; either way each kind of learn takes and lands what its entry says.
 
 - **Learn desk** — wherever a desk row can go, device plugged in or not.
   Completed only by the desk: a knob, a button, a fader, or a click on
@@ -2476,8 +2487,8 @@ from …"; one ⌘Z puts them back). An armed learn never times out.
 
 **The ROUTING page** is one page over the loaded preset: its head (the
 loadable patch, its dirty dot, save / as, which desk layer is up), then a
-pointer line, "routes and modifiers: the GRAPH page" (a click opens
-GRAPH: the routes and the MODIFIERS strip are drawn and edited there, ROUTING's own `_row` in GRAPH's side pane; their functions
+pointer line, "routes and modifiers: on the canvas" (text, not a link:
+the routes and the MODIFIERS strip are drawn and edited on GRAPH, ROUTING's own `_row` in GRAPH's side pane; their functions
 stay in `ui_routing`; while the filter holds text its red count takes the
 pointer's place), the desk with its dark controls, the macros and
 their subscribers, the meta controller's MIDI rows read-only, and the **sinks**
@@ -2617,13 +2628,14 @@ file's shape (DEBT `meta-state-in-an-install-files-shape`).
 **The pads** (the bank: twenty-four loadable patch names, `library.SLOTS`)
 are the desk's. The APC40's clip row 1 loads pads 1–8 (F1–F8 too), clip
 rows 4–5 pads 9–24. ⇧F1–F8 save the live state as that pad's loadable
-patch (`PRESET <n>` for an empty one); on the desk, hold **SAVE** and tap
+patch (`PATCH <n>` for an empty one); on the desk, hold **SAVE** and tap
 a pad, or hold an empty pad, to save a **new** loadable patch into it
 (§8). QUANT and the gamepad's B step to the next **filled** pad; a learned
 step or knob on `preset.select` also skips empty ones. An empty pad or a
 name with no file loads nothing and says so ("slot 13: an empty slot"). A
 pad change saves itself at once and is not an undo step; a load never
-changes the bank. Nothing on the panel assigns or frees a pad.
+changes the bank. Nothing on the panel puts an existing patch on a pad or frees one; a
+patch saved new from the patch card takes the next empty pad.
 
 **Home** — the Home key or the APC40's OVERDUB loads the meta controller's
 `startup` loadable patch, as a load like any other (one undo step, "home →
@@ -3000,8 +3012,8 @@ the mixer consumes: (n, 2) float32 from sample `at`, zeros where nothing
 is held, never blocking. [`plans/45-video-audio.md`](plans/45-video-audio.md).
 
 **The media mixer** (`media/mixer.py`). Tick a channel's
-`audio` (`media.<c>.audio`; MEDIA, on the selected channel's source line,
-or the channel node's side pane on GRAPH) and its video's sound plays at
+`audio` (`media.<c>.audio`: **sound**, in the channel node's side pane on
+GRAPH) and its video's sound plays at
 the channel's `gain` (`media.<c>.gain`: off, then −30…+6 dB, unity at
 the notch). One output stream, 48 kHz stereo, on the default output
 device, opened the first time any channel's sound is on (opened again
@@ -3083,7 +3095,7 @@ the loadable patch wires that this Mac has not open is asked for in words
 (`graphview.wanted_windows`, `WINDOW_WANTED`). The OUTPUT page says in
 words what each output shows.
 
-**The master dim** (`output.dim`, the crossfader, the OUTPUT page's first
+**The master dim** (`output.dim`, the MASTER fader, the OUTPUT page's first
 row) multiplies the finished frame — whatever is wired into the
 output — on every output: 0 black, 1 full. It is a meta setting: not
 saved, not modulatable, not in any loadable patch or undo step, so every
@@ -3176,12 +3188,11 @@ show: a log that will not open is kept as an error and the loop goes on.
 
 ```bash
 uv run pytest -q          # the fast tier, in parallel
-uv run pytest --all -q    # every tier: golden, slow, live
+uv run pytest --all -q    # every tier: fast, slow, live (golden frames are slow)
 uv run ruff check .
 ```
 
-**Measured:** `--collect-only` 6,753 fast tier and 6,976 with `--all` (`golden` 144,
-`slow` 44, `live` 36; one test is in two tiers); the fast tier at `-n 4`, `6750 passed,
+**Measured:** `--collect-only` 6,753 fast tier and 6,976 with `--all`; the fast tier at `-n 4`, `6750 passed,
 3 skipped` in 133 s on a shared "Apple M3 Max"; CI's `Fast tier` step on
 `ubuntu-24.04`, about four minutes; `--all` not yet timed.
 
@@ -3441,7 +3452,7 @@ are re-measured from the same list.
 - The modulation graph and the node editor, all headless:
   `tests/routing/test_modulation_graph.py` (the sort, the loops, the edges the design
   names, a param applied once a frame), `tests/routing/test_modifiers.py` (each
-  kind on a scripted input, the loadable patch key, templates, undo, the
+  kind on a scripted input, the loadable patch key, undo, the
   MODIFIERS strip), `tests/panel/test_canvas.py` (the model with no imgui,
   and the page drawn once on the real `imgui_node_editor` under the test
   imgui harness), `tests/graph/test_editor_groups.py` (every edit through the
@@ -3463,8 +3474,8 @@ are re-measured from the same list.
   reads (`presets/`, `patches/`, `modifiers/`, `macro-candidates/`,
   `desk-faders/`, `desk-findings/`, `dance-sources/`, `grab-follow/`,
   `osc/`, `clouds/`, `hands/`, `pads/`, `devices/found.json` — the units
-  the device probe printed on the Macs — and the rest). The folder is
-  gitignored at the repo root, so a new fixture is added with `git add -f`.
+  the device probe printed on the Macs — and the rest). Its `*.wav` files are
+  generated on demand (`tools/gen_test_audio.py`) and gitignored.
   A test builds the loadable patch it needs; a fresh test home is empty
   (`conftest.boot_home` seeds nothing).
 - Import boundaries are tests: the core never imports `midi`, `bridge`

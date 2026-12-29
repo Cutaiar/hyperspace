@@ -174,8 +174,11 @@ def _apc40() -> tuple[Light, ...]:
     (apc40.LAYOUT, x right, y down): the clip grid (notes 0x35-0x39, a track
     a channel) in green, yellow, red as they brighten, and colours for an
     effect; the five button rows under it; the scene launch column, STOP ALL
-    CLIPS and MASTER select, one colour each. Not the knob rings: a ring
-    value re-bases its knob (`idle_effects`)."""
+    CLIPS and MASTER select, one colour each.
+
+    No knob rings: a ring CC also re-bases its encoder
+    (`apc40.RING_REBASES_KNOB`), so the turn that wakes the desk would carry
+    on from the animation's value and jump the knob's param."""
     grid = (0, *(v for _c, v in _APC40_GRID))
     out = [Light("note", track, 0x35 + row, track + 0.5, row + 0.5, grid, _APC40_GRID)
            for row in range(5) for track in range(8)]

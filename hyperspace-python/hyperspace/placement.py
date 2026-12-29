@@ -24,8 +24,9 @@ The namespace (`WHERE` names it in a note)::
      "render": [{"x": 1744, "y": 41, "w": 1280, "h": 820, "screen": "DELL U2720Q"}]}
 
 ``x, y, w, h`` are GLFW screen coordinates of the content area, always the
-*windowed* rect (never a fullscreen or overlay cover: whether a launch is
-fullscreen is the config's say). ``render`` is a list, one entry
+*windowed* rect (never a fullscreen or overlay cover: whether a window opens
+fullscreen is its display row's say, `displays.py`, whose display a launch
+also puts in place of the config's ``monitor``). ``render`` is a list, one entry
 per render output in the config's order (``output.screens``;
 one entry with none), and `place` is called once per window, so
 nothing here assumes how many render windows there are. A file with one
@@ -297,9 +298,8 @@ def default_rect(kind: str, size: tuple[int, int], s: Screen) -> Rect:
     clipped size would be remembered at the quit and follow the window to
     a bigger screen. The control window's width is the one exception: it
     is two panes side by side (app.CONTROL_SIZE), wider than a laptop, so
-    it is clipped to the screen less a MARGIN each side — the panel keeps
-    its width and the desk diagram left of it takes what is left
-    (ui.panel_w), so a narrower window is still whole."""
+    it is clipped to the screen less a MARGIN each side; `ui.panel_w`
+    splits whatever width it gets, so a narrower window is still whole."""
     w, h = int(size[0]), int(size[1])
     x = s.x + MARGIN
     if kind == "control":

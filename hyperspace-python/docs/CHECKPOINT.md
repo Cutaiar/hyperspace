@@ -213,12 +213,6 @@ an idealized control object; draft PR #342 is its record.
   flip, renaming "pad" (proposal: handheld), a role picker in the app —
   each with where it starts in [`plans/42-controllers.md`](plans/42-controllers.md) "To
   revisit". Joy-Cons: plan 46.
-- **Plan 37: the owner's list of face patterns** (register row 417, D1).
-  The sheets are in `plans/assets/37-faces/`. With the list, the owner
-  also says whether to renumber `view.pattern` or keep tombstones. Then
-  P2 runs: shaders and modes dropped, loadable patches migrated to their
-  nearest kept mode with a note, and only their goldens re-recorded. Only the second half of check
-  375 waits for P2.
 - **The hand checks.** Few have been run by a person. Start from
   [`TESTING-GUIDE.md`](TESTING-GUIDE.md), on a copy of `~/Hyperspace`;
   plans 24, 26 and 27 add checks 144–218, plans 30 and 28 checks
@@ -270,7 +264,15 @@ an idealized control object; draft PR #342 is its record.
 - Tests and agents never read or write the owner's real `~/Hyperspace`.
   Tests run against a temp home (`HYPERSPACE_HOME`, set by
   `tests/conftest.py`).
+- While the owner is at the APC40, an agent's run of the app on that Mac
+  keeps off it: a scratch home still detects the desk, and the exit puts it
+  in Generic mode under the owner's app. The scratch home's `machine.json`
+  holds `devices.apc40.enabled: false`.
 - Never push to `main`. The owner merges.
+- **A hand check does not hold up a merge.** Most work is done away from the
+  hardware, so changes stack up on `main` and the checks are run together
+  when someone is at it. Write each check in `TESTING-GUIDE.md`, say in the PR
+  which are still to run, and never report one as done that was not.
 - **The app leaves by one door.** Ctrl-C asks the frame loop to quit
   (`app._install_quit_signals`); nothing in `app.main` may let a signal
   unwind the stack, or the teardown after the loop is skipped and the
@@ -289,6 +291,13 @@ an idealized control object; draft PR #342 is its record.
 
 ## Ideas for later (not started)
 
+- Audio reactivity that stays through a load: today a patch carries its own
+  band routes, so each load needs them set again. The owner wants it; the
+  design is open. It meets the rule that no patch route drives a meta
+  controller param, and must say how a patch opts out.
+- Install mode: an idle rig goes to a playlist and a touch brings it back.
+  `idle_lights.py` already tells an untouched desk from a touched one, and
+  `playlist.py` has no idle trigger. The owner has put it off.
 - An IMU prop feeding rotation phase offsets over UDP: packet
   `struct {uint8 ver; uint8 id; float qw, qx, qy, qz}`, little-endian,
   100 Hz; orientation deltas go to the XW / YW / ZW phase offsets, never
